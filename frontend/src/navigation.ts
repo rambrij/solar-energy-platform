@@ -109,7 +109,8 @@ export function resolveWorkspaceRoute(mode: WorkspaceMode, pathname = window.loc
     // purchase area; it is not public vendor discovery.
     if (pathMatchesRoute(path, '/customer/associate')) return 'customer-purchases';
     // Storefront slugs are public route selectors, not authorization evidence.
-    if (pathMatchesRoute(path, '/vendors') && path !== '/vendors') return 'storefront-products';
+    if (path === '/vendors') return 'vendor-directory';
+    if (pathMatchesRoute(path, '/vendors')) return 'storefront-products';
     if (pathMatchesRoute(path, '/marketplace/catalogue')) return 'vendor-directory';
   }
 

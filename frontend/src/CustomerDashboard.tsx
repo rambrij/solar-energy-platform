@@ -57,9 +57,13 @@ export default function CustomerDashboard() {
     {error && <div role="alert"><p>{error}</p><button type="button" onClick={() => setRetryCount(count => count + 1)} disabled={busy}>Retry dashboard</button></div>}
     {data && <>
       <header className="customer-dashboard-intro">
-        <span className="eyebrow">Your global customer account</span>
+        <span className="eyebrow">Your solar account</span>
         <h2 id="customer-dashboard-title">Welcome back, {greeting}</h2>
-        <p>Your purchases from different vendors stay together here, while each vendor’s private business records remain separate.</p>
+        <p>Track orders, follow deliveries and pick up where you left off.</p>
+        <div className="solar-dashboard-actions">
+          <a className="solar-hero-action" href="/marketplace/purchases">View your purchases</a>
+          <a className="solar-hero-secondary" href="/vendors">Explore solar vendors</a>
+        </div>
       </header>
       <div className="customer-dashboard-summary" aria-label="Account summary">
         <article className="customer-dashboard-stat"><span>Orders across vendors</span><strong>{data.orders.totalElements}</strong></article>

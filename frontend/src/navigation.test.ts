@@ -60,3 +60,10 @@ it('normalizes trailing slashes and never selects the first menu item for unknow
   expect(resolveWorkspaceRoute('online', '/marketplace/dashboard/', '')).toBe('customer-dashboard');
   expect(selectedNavigation(navigationItems('pos'), 'not-found')).toBeUndefined();
 });
+
+
+it('resolves the public vendor directory without treating a vendor storefront as the directory',()=>{
+ expect(resolveWorkspaceRoute('online','/vendors','')).toBe('vendor-directory');
+ expect(resolveWorkspaceRoute('online','/vendors/','')).toBe('vendor-directory');
+ expect(resolveWorkspaceRoute('online','/vendors/saumya','')).toBe('storefront-products');
+});

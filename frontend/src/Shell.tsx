@@ -199,7 +199,7 @@ export default function Shell({ mode, children, availableIds }: { mode: Workspac
                 </>}
               </ol>
             </nav>
-            <span className="workspace-mode-label">{mode === 'pos' ? 'RETAIL OPERATIONS' : 'PUBLIC MARKETPLACE'}</span>
+            <span className="workspace-mode-label">{mode === 'pos' ? 'RETAIL OPERATIONS' : publicRoute ? 'PUBLIC MARKETPLACE' : 'CUSTOMER PORTAL'}</span>
           </div>
           {selected && <div className="workspace-page-heading">
             <div><h1>{selected.label}</h1><p>{selected.description}</p></div>

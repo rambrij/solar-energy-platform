@@ -9,6 +9,7 @@ import VendorInvitationAcceptance from './VendorInvitationAcceptance';
 import CustomerEmailVerification from './CustomerEmailVerification';
 import WorkspaceErrorBoundary from './WorkspaceErrorBoundary';
 import './style.css';
+import './solar-portal.css';
 
 const path=window.location.pathname;
 const platform=path==='/platform'||path.startsWith('/platform/');

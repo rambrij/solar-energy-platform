@@ -1,0 +1,188 @@
+/* Public marketplace and customer workspace */
+.app-shell-online {
+  --solar-ink: #133f37;
+  --solar-muted: #426256;
+  --solar-leaf: #136550;
+  --solar-sun: #ffcf68;
+  --solar-border: #dbe8df;
+  --solar-surface: #f4f8f3;
+  background: var(--solar-surface);
+}
+
+.app-shell-online .site-header,
+.app-shell-online .workspace-menu {
+  border-color: var(--solar-border);
+}
+
+.app-shell-online .workspace-menu-group a[aria-current="page"] {
+  background: #e5f2e9;
+  border-left-color: var(--solar-leaf);
+  color: var(--solar-ink);
+}
+
+.app-shell-online .navigation-active-mark {
+  background: #c48318;
+}
+
+.app-shell-online :is(a, button, input, select, textarea):focus-visible {
+  outline: 2px solid var(--solar-leaf);
+  outline-offset: 3px;
+}
+
+.solar-directory #vendor-directory { scroll-margin-top: 5rem; }
+
+.solar-directory {
+  display: grid;
+  gap: clamp(18px, 3vw, 32px);
+}
+
+.solar-market-hero,
+.customer-dashboard .customer-dashboard-intro {
+  border-radius: clamp(16px, 2vw, 26px);
+  border: 0;
+  overflow: hidden;
+  background-color: #153e35;
+  background-image: linear-gradient(90deg, #143d34 0%, rgb(20 61 52 / 91%) 34%, rgb(20 61 52 / 35%) 77%), url('/solar-rooftop.jpg');
+  background-position: center, center 62%;
+  background-size: cover;
+  color: white;
+  box-shadow: 0 16px 32px rgb(20 61 52 / 15%);
+}
+
+.solar-market-hero {
+  display: grid;
+  min-height: clamp(250px, 34vw, 410px);
+  align-items: center;
+  padding: clamp(24px, 5vw, 64px);
+}
+
+.solar-hero-copy {
+  max-width: 38rem;
+}
+
+.solar-market-hero h2,
+.customer-dashboard .customer-dashboard-intro h2 {
+  color: white;
+  margin: 0 0 12px;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-weight: 600;
+  line-height: 1.04;
+  letter-spacing: -.035em;
+  overflow-wrap: anywhere;
+}
+
+.solar-market-hero h2 {
+  max-width: 14ch;
+  font-size: clamp(2.25rem, 5.4vw, 4.75rem);
+}
+
+.solar-market-hero p,
+.customer-dashboard .customer-dashboard-intro p {
+  max-width: 43ch;
+  color: #edf7ee;
+  font-size: clamp(.9rem, 1.5vw, 1.05rem);
+  line-height: 1.55;
+}
+
+.solar-hero-action,
+.solar-hero-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .6rem;
+  min-height: 44px;
+  padding: .65rem 1rem;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  font-size: .88rem;
+  font-weight: 750;
+  text-decoration: none;
+}
+
+.solar-hero-action {
+  background: var(--solar-sun);
+  color: #252a19;
+}
+
+.solar-market-hero .solar-hero-action { margin-top: .7rem; }
+.solar-hero-action:hover { background: #ffde94; color: #252a19; }
+.solar-hero-secondary { border-color: #afcaba; color: #fff; background: #153e35; }
+.solar-hero-secondary:hover { background: #27574a; color: #fff; }
+
+.app-shell-online :is(.solar-hero-action, .solar-hero-secondary):focus-visible {
+  outline-color: #fff;
+}
+
+.marketplace-workspace :is(.vendor-directory, .catalogue-panel, .customer-cart, .customer-profile, .customer-dashboard-card, .customer-dashboard-stat) {
+  border-color: var(--solar-border);
+  box-shadow: 0 5px 20px rgb(19 63 55 / 6%);
+}
+
+.solar-directory .vendor-grid > li {
+  border-color: var(--solar-border);
+  background: #f7faf5;
+}
+
+.solar-directory .vendor-grid > li:hover,
+.solar-directory .vendor-grid > li:focus-within {
+  border-color: var(--solar-leaf);
+}
+
+.solar-directory .vendor-monogram {
+  background: #e3f0e6;
+  color: var(--solar-ink);
+}
+
+.marketplace-workspace :is(.vendor-directory h2, .catalogue-panel h2, .customer-dashboard-card h3, .customer-dashboard-stat strong) {
+  color: var(--solar-ink);
+}
+
+.marketplace-workspace .customer-dashboard-intro {
+  padding: clamp(24px, 4vw, 48px);
+  background-image: linear-gradient(90deg, #153e35 0%, rgb(21 62 53 / 92%) 44%, rgb(21 62 53 / 62%) 100%), url('/solar-rooftop.jpg');
+}
+
+.customer-dashboard .customer-dashboard-intro .eyebrow { color: #ffdc91; }
+.customer-dashboard .customer-dashboard-intro h2 { margin-top: .45rem; font-size: clamp(1.75rem, 4vw, 3.35rem); }
+.solar-dashboard-actions { display: flex; flex-wrap: wrap; gap: .65rem; margin-top: 1.25rem; }
+.customer-dashboard .customer-dashboard-stat { border-top: 3px solid #4d8d72; }
+.customer-dashboard .customer-dashboard-stat:nth-child(3) { border-top-color: #c48318; }
+.customer-dashboard :is(.customer-dashboard-stat span, .customer-dashboard-card p, .customer-dashboard-order p) { color: var(--solar-muted); }
+.customer-dashboard .customer-dashboard-link { color: var(--solar-leaf); }
+
+@media (max-width: 600px) {
+  .solar-market-hero,
+  .marketplace-workspace .customer-dashboard-intro {
+    background-image: linear-gradient(90deg, rgb(20 61 52 / 97%), rgb(20 61 52 / 78%)), url('/solar-rooftop.jpg');
+    background-position: center, 62% center;
+  }
+
+  .solar-market-hero { min-height: 290px; }
+}
+
+.app-shell-online .workspace-page-heading h1 {
+  color: var(--solar-ink);
+}
+
+.marketplace-workspace :is(.vendor-search, .catalogue-toolbar, .market-search) input {
+  border-color: var(--solar-border);
+  background: #f9fcf8;
+}
+
+.marketplace-workspace :is(.vendor-search, .product-card, .customer-cart) button:not(.secondary):not(:disabled) {
+  background: var(--solar-leaf);
+  color: #fff;
+}
+
+.marketplace-workspace .product-card {
+  border-color: var(--solar-border);
+  border-radius: 14px;
+}
+
+.marketplace-workspace .product-art {
+  background: linear-gradient(145deg, #e2f0e6, #f8f5df);
+}
+
+.marketplace-workspace .product-card h3 {
+  color: var(--solar-ink);
+}

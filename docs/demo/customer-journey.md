@@ -214,7 +214,7 @@ Public vendor-directory, catalogue, product-detail and enquiry APIs are separate
 3. Open **My Warranties** after the vendor registers coverage. Open **Warranty Claims** to submit an eligible claim and follow the outcome.
 4. Open **Online Returns** for a delivered order eligible under that vendor's return policy. Select the order and items and provide a reason, then use the same page to follow the vendor decision.
 
-These pages require the `CUSTOMER` actor and show records tied to the signed-in customer's own transactions. The current customer UI has no saved address book, checkout delivery-address form, email change, or password recovery. Live provider checkout requires separate approval and configuration.
+These pages require the `CUSTOMER` actor and show records tied to the signed-in customer's own transactions. Cart checkout accepts an optional delivery address for that reservation. If the outcome is uncertain and you reload the page, re-enter the original address before retrying. Put the postal code on the final address line. If a vendor has a configured postal-code allowlist, checkout checks that code before reservation and again before payment. Development operators can set `CHECKOUT_SHIPPING_POSTAL_ALLOWLISTS` with entries like `vendor-slug=411001,411002`, separated by semicolons. An unconfigured vendor retains its existing checkout behavior. A quotation reservation without an address cannot proceed to payment for an allowlisted vendor. The customer profile has no saved address book, email change, or password recovery. Live provider checkout requires separate approval and configuration.
 
 ## 14. Acceptance checklist for a customer demo
 

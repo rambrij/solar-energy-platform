@@ -1650,6 +1650,24 @@ class PosTest {
   return asCustomer("customer",()->checkout.online("customer",key,new com.saumya.pos.checkout.CheckoutService.OnlineDraft(cart.id())));
  }
  void configureOnline(){customers();update("UPDATE tenants SET online_branch_id=id");}
+
+ @Test void onlineDeliveryAddressIsTenantScopedAndPartOfDraftIdempotency(){
+  configureOnline();
+  var cart=asCustomer("customer",()->marketplace.put(100,new CartService.Item("vendor-1",1,1)));
+  String address="18 Example Lane, Pune\n411001";
+  var request=new CheckoutService.OnlineDraft(cart.id(),address);
+  var draft=asCustomer("customer",()->checkout.online("customer","delivery-draft",request));
+  assertThat(db.queryForObject("SELECT address FROM order_buyer_snapshots WHERE tenant_id=? AND order_id=?",
+      String.class,1L,draft.id())).isEqualTo(address);
+  assertThat(asCustomer("customer",()->checkout.online("customer","delivery-draft",request)).id()).isEqualTo(draft.id());
+  assertThatThrownBy(()->asCustomer("customer",()->checkout.online("customer","delivery-draft",
+      new CheckoutService.OnlineDraft(cart.id(),"Different address"))))
+      .isInstanceOf(org.springframework.web.server.ResponseStatusException.class)
+      .hasMessageContaining("different draft request");
+  asCustomer("customer",()->checkout.cancelOnline("customer",draft.id(),"Cancelled"));
+  assertThat(db.queryForObject("SELECT COUNT(*) FROM order_buyer_snapshots WHERE tenant_id=? AND order_id=?",
+      Integer.class,1L,draft.id())).isZero();
+ }
  @Test void onlineDraftReservesCanonicalStockAndCancelReleasesExactlyOnce(){
   configureOnline();var draft=onlineDraft("online-hold1");
   assertThat(draft.channel()).isEqualTo("ONLINE");assertThat(draft.status()).isEqualTo("DRAFT");assertThat(draft.paymentAvailable()).isTrue();

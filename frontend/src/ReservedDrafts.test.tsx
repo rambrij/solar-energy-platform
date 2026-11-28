@@ -124,3 +124,26 @@ it('hides POS draft mutations and online payment fallback without tender grants'
  expect(screen.queryByText('Tender method')).toBeNull();
  expect(screen.queryByText('Continue to payment')).toBeNull();
 });
+
+
+it('submits the online delivery address without persisting it in retry storage', async () => {
+ vi.mocked(marketplaceApi).mockRejectedValue(new Error('Connection lost'));
+ const view=render(<ReservedDrafts mode="online" cartId="cart-1"/>);
+ const address='18 Example Lane, Pune 411001';
+ fireEvent.change(screen.getByLabelText('Delivery address'),{target:{value:address}});
+ fireEvent.click(screen.getByRole('button',{name:'Reserve cart without payment'}));
+ await screen.findByText(/Draft outcome is uncertain/);
+ expect(marketplaceApi).toHaveBeenCalledWith('/api/v1/customer/checkout/drafts','POST',
+  {expectedCartId:'cart-1',deliveryAddress:address},expect.any(String));
+ const saved=sessionStorage.getItem('online-reserved-attempt-v1')!;
+ expect(saved).not.toContain(address);
+ view.unmount();
+ render(<ReservedDrafts mode="online" cartId="cart-1"/>);
+ fireEvent.click(screen.getByText('Retry same draft operation'));
+ expect((await screen.findByRole('alert')).textContent).toContain('Re-enter the original delivery address');
+ expect(marketplaceApi).toHaveBeenCalledTimes(1);
+ fireEvent.change(screen.getByLabelText(/Delivery address/),{target:{value:address}});
+ fireEvent.click(screen.getByText('Retry same draft operation'));
+ await waitFor(()=>expect(marketplaceApi).toHaveBeenLastCalledWith('/api/v1/customer/checkout/drafts','POST',
+  {expectedCartId:'cart-1',deliveryAddress:address},JSON.parse(saved).key));
+});

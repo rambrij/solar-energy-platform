@@ -20,6 +20,8 @@ import static org.springframework.http.HttpStatus.*;
 @Service @Transactional
 public class PaymentCheckoutService {
  @org.springframework.beans.factory.annotation.Autowired private SaleDocumentsService documents;
+ @org.springframework.beans.factory.annotation.Autowired private ShippingEligibility shipping;
+ @org.springframework.beans.factory.annotation.Autowired private BuyerDetailsService buyers;
  @org.springframework.beans.factory.annotation.Autowired private org.springframework.context.ApplicationEventPublisher events;
  @org.springframework.beans.factory.annotation.Autowired private VendorPaymentAdapter adapter;
  @org.springframework.beans.factory.annotation.Autowired private BranchPolicyService terminalPolicies;
@@ -116,17 +118,26 @@ public class PaymentCheckoutService {
   policy.requireEnabled();policy.method(method);var order=owned(username,id,true);if("ONLINE".equals(order.channel()))requireOnlineEntitlement(order,true);
   var prior=attempts.findByTenantAndOrder(order.tenant(),id);
   if(prior.isPresent()){if(!prior.get().method().equals(method))conflict("Recover the existing payment; payment method is frozen");return view(order);}
+  requireShipping(order);
   payable(order);attempts.saveAndFlush(new PaymentAttempt(order.tenant(),id,method,order.total(),clock.instant()));return view(order);
  }
  public View confirm(String username,String id,String attemptId){
   policy.requireEnabled();var order=owned(username,id,true);if("ONLINE".equals(order.channel()))requireOnlineEntitlement(order,true);var attempt=attempts.findByTenantAndOrder(order.tenant(),id).orElseThrow(this::missing);
   if(!attempt.id().equals(attemptId))throw missing();
   if("CONFIRMED".equals(attempt.state()))return view(order);
+  requireShipping(order);
   payable(order);
   if(attempt.amount().compareTo(order.total())!=0||!attempt.merchant().equals("mock-vendor-"+order.tenant()))conflict("Vendor payment context mismatch");
   var confirmation=adapter.confirmSimulation(attempt.merchant(),attempt.id(),attempt.amount());
   if(!attempt.id().equals(confirmation.attemptId())||!attempt.merchant().equals(confirmation.merchantAccount())||attempt.amount().compareTo(confirmation.amount())!=0)conflict("Payment confirmation does not match vendor, attempt and amount");
   attempt.confirm(clock.instant(),confirmation.reference());attempts.flush();complete(order,attempt,true);attempts.flush();return view(order);
+ }
+ private void requireShipping(DraftOrder order){
+  if(shipping==null||!"ONLINE".equals(order.channel()))return;
+  String slug=catalogue.vendor(order.tenant()).slug();
+  if(!shipping.appliesTo(slug))return;
+  var delivery=buyers.snapshot(order.tenant(),order.id());
+  shipping.requireEligible(slug,delivery==null?null:delivery.address());
  }
  private void complete(DraftOrder order,PaymentAttempt attempt,boolean online){
   complete(order,attempt,online,null);

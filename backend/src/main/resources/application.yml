@@ -31,6 +31,7 @@ server:
         http-only: true
         same-site: strict
 checkout:
+  shipping-postal-allowlists: ${CHECKOUT_SHIPPING_POSTAL_ALLOWLISTS:}
   reservation-ttl-seconds: 600
   cleanup-enabled: true
   cleanup-delay-ms: 60000

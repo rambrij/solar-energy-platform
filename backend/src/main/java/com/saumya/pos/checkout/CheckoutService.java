@@ -25,6 +25,7 @@ import static org.springframework.http.HttpStatus.*;
 @Service @Transactional
 public class CheckoutService {
  @org.springframework.beans.factory.annotation.Autowired private CheckoutReceiptService receipts;
+ @org.springframework.beans.factory.annotation.Autowired private ShippingEligibility shipping;
  @org.springframework.beans.factory.annotation.Autowired private SaleDocumentsService documents;
  @org.springframework.beans.factory.annotation.Autowired private BuyerDetailsService buyers;
  @org.springframework.beans.factory.annotation.Autowired private org.springframework.context.ApplicationEventPublisher events;
@@ -44,7 +45,9 @@ public class CheckoutService {
     public record QuotationLineSnapshot(long productId,String name,int quantity,BigDecimal listPrice,BigDecimal unitPrice,BigDecimal discountPercent,BigDecimal taxRate,BigDecimal tax,BigDecimal total) {}
     public record Item(@Positive long productId,@Min(1) @Max(10000) int quantity) {}
     public record PosDraft(@NotBlank String sessionId,@NotEmpty @Size(max=100) List<@Valid Item> items,boolean invoiceRequested,SaleDiscountService.Request discounts,@Valid BuyerDetailsPolicy.Input buyer) {}
-    public record OnlineDraft(@NotBlank @Size(max=36) String expectedCartId) {}
+    public record OnlineDraft(@NotBlank @Size(max=36) String expectedCartId, @Size(max=1000) String deliveryAddress) {
+        public OnlineDraft(String expectedCartId) { this(expectedCartId, null); }
+    }
     public record CashSale(@NotBlank String sessionId,@NotEmpty @Size(max=100) List<@Valid Item> items,@NotNull @DecimalMin("0.00") @Digits(integer=12,fraction=2) BigDecimal cashReceived,boolean invoiceRequested,SaleDiscountService.Request discounts,@Valid BuyerDetailsPolicy.Input buyer) {}
     public record Cash(@NotNull @DecimalMin("0.00") @Digits(integer=12,fraction=2) BigDecimal cashReceived) {}
     public record Cancel(@NotBlank @Size(max=250) String reason) {}
@@ -59,16 +62,25 @@ public class CheckoutService {
     private Draft replay(DraftOrder order,String hash){if(!hash.equals(order.hash()))conflict("Idempotency key already used for a different draft request");return view(order);}
     public Draft online(String username,String clientKey,OnlineDraft request){
         retail.authorizeCustomer(username);
-        long customer=customers.resolve(username);customers.lock(customer);String key=key("ONLINE:"+customer,clientKey),hash=sha(request.expectedCartId());
+        long customer=customers.resolve(username);customers.lock(customer);
+        var delivery = request.deliveryAddress()==null ? null
+            : buyers.canonical(new BuyerDetailsPolicy.Input(null,null,null,request.deliveryAddress()));
+        if(request.deliveryAddress()!=null && delivery==null)
+            throw new ResponseStatusException(BAD_REQUEST,"Enter a delivery address");
+        String key=key("ONLINE:"+customer,clientKey);
+        String hash=sha(request.expectedCartId()+(delivery==null?"":"|DELIVERY|"+buyers.fingerprint(delivery)));
         var prior=orders.findByCustomerIdAndKey(customer,key);if(prior.isPresent())return replay(prior.get(),hash);
         var cart=carts.cart(customer);if(!Objects.equals(cart.id(),request.expectedCartId())||cart.items().isEmpty())conflict("Cart changed or is empty; reload first");
         var vendor=catalogue.activeVendor(cart.vendorSlug());
         if(entitlements==null)throw new ResponseStatusException(FORBIDDEN,"Tenant entitlement policy unavailable");
         entitlements.requireFeature(vendor.id(),"ORDERS",true);
         entitlements.requireFeature(vendor.id(),"CATALOG",false);
+        if(shipping!=null)shipping.requireEligible(vendor.slug(),delivery==null?null:delivery.address());
         long branch=catalogue.onlineBranch(vendor.id());
-        return create(vendor.id(),customer,null,null,null,"ONLINE",key,hash,branch,"ONLINE:"+customer,
+        var draft=create(vendor.id(),customer,null,null,null,"ONLINE",key,hash,branch,"ONLINE:"+customer,
             cart.items().stream().map(i->new Item(i.productId(),i.quantity())).toList(),false,null);
+        if(delivery!=null)buyers.capture(vendor.id(),draft.id(),delivery,false);
+        return draft;
     }
     
     public Draft pos(String username, String clientKey, PosDraft request) {

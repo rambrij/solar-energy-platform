@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useSession } from './session';
 import { api, ApiError } from './api';
 import { marketplaceApi, MarketplaceError } from './marketplaceApi';
@@ -15,7 +15,7 @@ import WalkInCustomer from './WalkInCustomer';
 import type {BuyerDetails} from './BuyerDetailsForm';
 import {countDrafts,filterDrafts,formatTimeLeft,heldTabs,type HeldTab} from './heldBills';
 
-type Attempt = { action: 'create' | 'cancel' | 'cash'; id?: string; body: unknown; key?: string };
+type Attempt = { action: 'create' | 'cancel' | 'cash'; id?: string; body: unknown; key?: string; needsDeliveryAddress?: boolean };
 type Props = { mode: 'online' | 'pos'; session?: string; cartId?: string | null; items?: { productId: number; quantity: number }[]; invoiceRequested?: boolean; buyer?:BuyerDetails; discounts?:SaleDiscounts; disabled?: boolean; createDisabled?: boolean; onBlocked?: (value: boolean) => void; onReceipt?: (value: Receipt, finalized: boolean) => void; onStockChange?: () => void; onPaymentComplete?: () => void };
 export default function ReservedDrafts({ mode, session, cartId, items = [], invoiceRequested = false, buyer, discounts, disabled = false, createDisabled = false, onBlocked, onReceipt, onStockChange, onPaymentComplete }: Props) {
   const {account}=useSession();
@@ -31,6 +31,8 @@ export default function ReservedDrafts({ mode, session, cartId, items = [], invo
   const visibleDrafts=recovered?[recovered,...drafts.filter(draft=>draft.id!==recovered.id)]:drafts;
   const [cashByDraft,setCashByDraft]=useState<Record<string,string>>({}),[reasonByDraft,setReasonByDraft]=useState<Record<string,string>>({});
   const [tab,setTab]=useState<HeldTab>('all');
+  const [deliveryAddress,setDeliveryAddress]=useState('');
+  const deliveryAddressId=useId();
   const generation = useRef(0);
   const [paymentBusy,setPaymentBusy]=useState(false);
   const held = visibleDrafts.some(draft => draft.status === 'DRAFT');
@@ -52,6 +54,7 @@ export default function ReservedDrafts({ mode, session, cartId, items = [], invo
   }
   useEffect(() => { if (mode === 'pos') void reload(); return () => { generation.current += 1; }; }, [mode, session]);
   async function run(attempt: Attempt) {
+    if(attempt.needsDeliveryAddress&&!deliveryAddress.trim()){setError('Re-enter the original delivery address to submit this reservation.');return;}
     if(attempt.action==='create'&&!canCreate){setError('POS_SALE_CREATE permission is required to reserve a walk-in sale.');return;}
     if(attempt.action==='cancel'&&!canCancel){setError('POS_SALE_CANCEL permission is required to cancel a walk-in draft.');return;}
     if(attempt.action==='cash'&&!canCashTender){setError('POS_TENDER_CASH_RECORD permission is required to complete a reserved cash sale.');return;}
@@ -60,25 +63,32 @@ export default function ReservedDrafts({ mode, session, cartId, items = [], invo
     generation.current += 1; setPending(attempt); onBlocked?.(true); setBusy(true); setError('');
     try {
       const suffix = attempt.action === 'create' ? '' : `/${attempt.id}/${attempt.action === 'cash' ? 'finalize-cash' : 'cancel'}`;
-      const value = await request(suffix, attempt.body, attempt.key);
+      const body=attempt.needsDeliveryAddress ? {...attempt.body as {expectedCartId:string},deliveryAddress:deliveryAddress.trim()} : attempt.body;
+      const value = await request(suffix, body, attempt.key);
       if (attempt.action === 'cash') { setRecovered(previous=>previous&&previous.id===attempt.id?{...previous,status:'PAID',expired:false,message:'Cash sale completed. Do not collect cash again.'}:previous);setDrafts(rows => rows.map(row => row.id === attempt.id ? { ...row, status: 'PAID', expired:false, message:'Cash sale completed. Do not collect cash again.' } : row)); onReceipt?.(value,true); setCashByDraft(values=>{const next={...values};delete next[attempt.id!];return next;}); }
       else {setRecovered(previous=>previous&&previous.id===value.id?value:previous);setDrafts(rows => [value, ...rows.filter(row => row.id !== value.id)]);}
-      sessionStorage.removeItem(storageKey); setPending(undefined); setReasonByDraft(values=>{const next={...values};if(attempt.id)delete next[attempt.id];return next;}); onStockChange?.();
+      sessionStorage.removeItem(storageKey); setPending(undefined); if(attempt.needsDeliveryAddress)setDeliveryAddress(''); setReasonByDraft(values=>{const next={...values};if(attempt.id)delete next[attempt.id];return next;}); onStockChange?.();
       await reload();
     } catch (e) {
       const status = e instanceof ApiError || e instanceof MarketplaceError ? e.status : undefined;
       if (!wasPending && status && [400,403,404,409].includes(status)) {
         sessionStorage.removeItem(storageKey); setPending(undefined);
-        setError('Request rejected. Check the open session, stock, prices, vendor stock location and permissions; resolve any existing draft first.');
+        setError(mode==='online'&&e instanceof MarketplaceError ? e.message : 'Request rejected. Check the open session, stock, prices, vendor stock location and permissions; resolve any existing draft first.');
         await reload();
       } else setError('Draft outcome is uncertain. Retry the same operation; do not collect cash again or create another draft.');
     } finally { setBusy(false); }
   }
-  function create() { void run({ action: 'create', key: crypto.randomUUID(), body: mode === 'pos' ? { sessionId: session, items, invoiceRequested, discounts,...(buyer?{buyer}:{}) } : { expectedCartId: cartId } }); }
+  function create() { void run({ action: 'create', key: crypto.randomUUID(), ...(mode==='online'&&deliveryAddress.trim()?{needsDeliveryAddress:true}:{}), body: mode === 'pos' ? { sessionId: session, items, invoiceRequested, discounts,...(buyer?{buyer}:{}) } : { expectedCartId: cartId } }); }
   return <section id={mode === 'online' ? 'online-checkout' : 'reserved-pos-checkout'} aria-label={mode === 'pos' ? 'Reserved POS sales' : 'Reserved online drafts'}>
     <h2>{mode === 'pos' ? 'Reserve and complete a walk-in sale' : 'Reserve your vendor cart'}</h2>
     <p>Stock is held until the displayed expiry. A draft is unpaid. Check the reserved order payment status/options before taking funds. Online simulation is separate from independently verified vendor terminal tenders.</p>
     {error && <p role="alert">{error}</p>}
+    {mode==='online'&&(cartId||pending?.needsDeliveryAddress)&&<div><label htmlFor={deliveryAddressId}>Delivery address</label>
+      <textarea id={deliveryAddressId} aria-describedby={deliveryAddressId+'-hint'} autoComplete="street-address" maxLength={1000} disabled={busy||disabled}
+        value={deliveryAddress} onChange={event=>setDeliveryAddress(event.target.value)}/>
+      <small id={deliveryAddressId+'-hint'}>Put the postal code on the last line.</small>
+      {pending?.needsDeliveryAddress&&<small>Use the original delivery address when retrying the reservation.</small>}
+    </div>}
     {(mode!=='pos'||canCreate)&&<button disabled={busy || disabled || statusFailed || createDisabled || !!pending || held || (mode === 'pos' ? !items.length : !cartId)} onClick={create}>Reserve {mode === 'pos' ? 'walk-in sale' : 'cart'} without payment</button>}
     <button disabled={busy||paymentBusy} onClick={() => { setError(''); void reload(); }}>Reload reserved drafts</button>
     <DraftReferenceRecovery mode={mode} requiredId={pending?.id} disabled={busy} onRecovered={value=>{generation.current++;setRecovered(value);setStatusFailed(false);setError('');setNow(Date.now());}}/>

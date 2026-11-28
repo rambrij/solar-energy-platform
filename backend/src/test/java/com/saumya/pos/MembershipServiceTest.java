@@ -8,6 +8,7 @@ import java.time.Instant;
 import java.util.*;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -118,14 +119,24 @@ class MembershipServiceTest {
         SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(
             "platform-admin","n/a",List.of(new SimpleGrantedAuthority("PLATFORM_TENANT_CREATE"),new SimpleGrantedAuthority(com.saumya.pos.security.AuthorizationContext.ACTOR_CONTEXT_PLATFORM))));
         var db=mock(JdbcTemplate.class);
-        when(db.queryForObject(startsWith("SELECT id FROM vendor_roles"),eq(Long.class),eq(7L),anyString())).thenReturn(99L);
+        var templates=StandardRoleTemplates.ALL.stream().filter(StandardRoleTemplates.Definition::supported).toList();
+        var roleIds=new HashMap<String,Long>();
+        for(var template:templates)roleIds.put(template.roleKey(),99L+roleIds.size());
+        long adminRoleId=roleIds.get(StandardRoleTemplates.standardRoleKey("VENDOR_ADMIN",1));
+        when(db.queryForObject(startsWith("SELECT id FROM vendor_roles"),eq(Long.class),eq(7L),anyString()))
+            .thenAnswer(call->roleIds.get(call.getArgument(3)));
         when(db.queryForObject(startsWith("SELECT COUNT(*) FROM employee_role_assignments"),eq(Integer.class),eq(7L),eq("admin@example.com"))).thenReturn(0);
-        when(db.queryForObject(startsWith("SELECT COUNT(*) FROM vendor_role_permissions"),eq(Integer.class),eq(7L),eq(99L))).thenReturn(77);
+        when(db.queryForObject(startsWith("SELECT COUNT(*) FROM vendor_role_permissions"),eq(Integer.class),eq(7L),eq(adminRoleId))).thenReturn(77);
         var service=new MembershipService(membershipRepo,activeTenant(),db,passThroughEntitlements());
         var result=service.provisionInitialVendorAdmin(7,12,"admin@example.com");
         assertThat(result.created()).isTrue();
         assertThat(result.permissionCount()).isEqualTo(77);
-        verify(db,times(8)).batchUpdate(contains("INSERT INTO vendor_role_permissions"),anyList());
-        verify(db).update(contains("INSERT INTO employee_role_assignments"),eq(7L),eq(12L),eq("admin@example.com"),eq(99L),eq("admin@example.com"));
+        ArgumentCaptor<List<Object[]>> grants=ArgumentCaptor.captor();
+        verify(db,times(templates.size())).batchUpdate(contains("INSERT INTO vendor_role_permissions"),grants.capture());
+        var expectedBatches=templates.stream().map(template->template.permissions().stream()
+            .map(permission->List.<Object>of(7L,roleIds.get(template.roleKey()),permission,"admin@example.com")).toList()).toList();
+        var actualBatches=grants.getAllValues().stream().map(batch->batch.stream().map(Arrays::asList).toList()).toList();
+        assertThat(actualBatches).containsExactlyInAnyOrderElementsOf(expectedBatches);
+        verify(db).update(contains("INSERT INTO employee_role_assignments"),eq(7L),eq(12L),eq("admin@example.com"),eq(adminRoleId),eq("admin@example.com"));
     }
 }

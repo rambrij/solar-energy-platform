@@ -18,13 +18,13 @@ export default function VendorInvoiceRegister(){
  const [register,setRegister]=useState<Register>();
  const [busy,setBusy]=useState(false);
  const [error,setError]=useState('');
- async function load(event:FormEvent<HTMLFormElement>){
-  event.preventDefault();
+ async function loadPage(filters:Pick<Register,'from'|'to'|'channel'>,page:number,size:number){
+  const {from,to,channel}=filters;
   const days=(Date.parse(to)-Date.parse(from))/86400000;
   if(!from||!to||!Number.isFinite(days)||days<0||days>365){setError('Choose an inclusive UTC date range of 1 to 366 days.');return;}
   setBusy(true);setError('');
   try{
-   const params=new URLSearchParams({from,to,channel,page:'0',size:'50'});
+   const params=new URLSearchParams({from,to,channel,page:String(page),size:String(size)});
    const value=await vendorApi('/invoices?'+params.toString()) as Register;
    setRegister(value);
   }catch{setError('Invoice register unavailable. INVOICE_VIEW permission and an active vendor membership are required. Check your connection and retry.');}
@@ -33,7 +33,7 @@ export default function VendorInvoiceRegister(){
  return <section className="sales-insights" aria-labelledby="invoice-register-title" aria-busy={busy}>
   <div className="section-heading"><div><span className="eyebrow">Vendor finance</span><h2 id="invoice-register-title">Invoice register</h2></div><span className="badge">Tenant-wide view</span></div>
   <p>Invoices and confirmed payment attempts issued for this vendor tenant. The register combines online and store sales without exposing another vendor's orders.</p>
-  <form className="insight-filters" onSubmit={load}>
+  <form className="insight-filters" onSubmit={(event:FormEvent<HTMLFormElement>)=>{event.preventDefault();void loadPage({from,to,channel},0,50);}}>
    <label>Invoices from (UTC)<input type="date" required disabled={busy} value={from} onChange={e=>setFrom(e.target.value)}/></label>
    <label>Invoices to (UTC)<input type="date" required disabled={busy} value={to} onChange={e=>setTo(e.target.value)}/></label>
    <label>Sales channel<select disabled={busy} value={channel} onChange={e=>setChannel(e.target.value)}><option value="ALL">All channels</option><option value="ONLINE">Online marketplace</option><option value="IN_STORE">Store POS</option></select></label>
@@ -52,6 +52,10 @@ export default function VendorInvoiceRegister(){
     <div className="table-scroll"><table className="data-table"><caption>Vendor invoice register</caption><thead><tr><th>Issued (UTC)</th><th>Invoice</th><th>Order</th><th>Channel</th><th>Outlet</th><th>Payment</th><th>Invoice total</th><th>Confirmed</th></tr></thead>
      <tbody>{register.items.map(row=><tr key={row.orderId}><td>{new Date(row.issuedAt).toLocaleString('en-IN',{timeZone:'UTC'})}</td><td>{row.invoiceNumber}</td><td><code>{row.orderId}</code></td><td>{channelLabel(row.channel)}</td><td>{row.outletName}</td><td>{row.paymentMethod}{row.paymentReference&&<small>{row.paymentReference}</small>}</td><td>{amount(row.total)}</td><td>{amount(row.confirmedPayments)}</td></tr>)}</tbody>
     </table></div>}
+   {register.totalPages>1&&<nav className="pagination-controls" aria-label="Invoice pages">
+    <button type="button" disabled={busy||register.page===0} onClick={()=>void loadPage(register,register.page-1,register.size)}>Previous invoices</button>
+    <button type="button" disabled={busy||register.page+1>=register.totalPages} onClick={()=>void loadPage(register,register.page+1,register.size)}>Next invoices</button>
+   </nav>}
    <p>Scope note: this is an invoice and confirmed-tender register, not a statutory tax filing, general ledger, bank statement, payout reconciliation or credit-note register. Invoice delivery, correction and void actions remain unavailable until their audited lifecycle is implemented.</p>
   </>}
  </section>;

@@ -40,3 +40,23 @@ it('reports denied/unavailable access without displaying stale data as current',
  expect(await screen.findByRole('alert')).toBeTruthy();
  expect(screen.queryByText('INV-1')).toBeNull();
 });
+
+
+it('pages the applied finance filters and resets to page one when new filters are submitted',async()=>{
+ const first={...register,totalPages:2,totalElements:51};
+ const second={...first,page:1,items:[{...register.items[0],invoiceNumber:'INV-51'}]};
+ vi.mocked(vendorApi).mockResolvedValueOnce(first).mockResolvedValueOnce(second).mockResolvedValueOnce(first);
+ render(<VendorInvoiceRegister/>);
+ dates();
+ fireEvent.change(screen.getByLabelText('Sales channel'),{target:{value:'ONLINE'}});
+ fireEvent.click(screen.getByText('Load invoice register'));
+ expect(await screen.findByText('INV-1')).toBeTruthy();
+ fireEvent.change(screen.getByLabelText('Sales channel'),{target:{value:'IN_STORE'}});
+ fireEvent.click(screen.getByRole('button',{name:'Next invoices'}));
+ expect(await screen.findByText('INV-51')).toBeTruthy();
+ expect(vendorApi).toHaveBeenLastCalledWith('/invoices?from=2026-11-01&to=2026-11-28&channel=ONLINE&page=1&size=50');
+ expect((screen.getByRole('button',{name:'Next invoices'}) as HTMLButtonElement).disabled).toBe(true);
+ fireEvent.click(screen.getByText('Refresh invoice register'));
+ await screen.findByText('INV-1');
+ expect(vendorApi).toHaveBeenLastCalledWith('/invoices?from=2026-11-01&to=2026-11-28&channel=IN_STORE&page=0&size=50');
+});

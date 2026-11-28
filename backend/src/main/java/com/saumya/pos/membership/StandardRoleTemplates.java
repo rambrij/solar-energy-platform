@@ -76,8 +76,9 @@ public final class StandardRoleTemplates {
         supported("SALES_EXECUTIVE", """
             LEAD_VIEW LEAD_UPDATE
             """),
-        new Definition("OPERATIONS_MANAGER", 1, List.of(),
-            "Shipment and installation fulfilment APIs are unavailable."),
+        supported("OPERATIONS_MANAGER", """
+            SHIPMENT_VIEW SHIPMENT_UPDATE INSTALLATION_VIEW INSTALLATION_ASSIGN INSTALLATION_UPDATE INSTALLATION_COMMISSION
+            """),
         supported("SERVICE_MANAGER", "SERVICE_VIEW SERVICE_CREATE SERVICE_ASSIGN SERVICE_UPDATE SERVICE_RESOLVE"),
         supported("SERVICE_ENGINEER", "SERVICE_VIEW SERVICE_UPDATE SERVICE_RESOLVE"),
         new Definition("CONTENT_MANAGER", 1, List.of(),

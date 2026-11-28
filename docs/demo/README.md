@@ -20,6 +20,7 @@ The local fixture supports these standard role grants and assignments:
 - VENDOR_ADMIN
 - POS_CASHIER
 - SALES_MANAGER
+- OPERATIONS_MANAGER
 - SALES_EXECUTIVE
 - SERVICE_MANAGER
 - SERVICE_ENGINEER
@@ -28,7 +29,6 @@ The local fixture supports these standard role grants and assignments:
 
 The following demo employee identities have no effective vendor permissions:
 
-- OPERATIONS_MANAGER
 - CONTENT_MANAGER
 
 ## Fresh local setup
@@ -63,7 +63,7 @@ If a disposable local database was seeded before the tenant-view, configuration,
 | Saumya Solar Rooftops | INVENTORY_MANAGER | saumya.inventory.manager@somya.local | Somya-Saumya-IM-2026! |
 | Saumya Solar Rooftops | POS_CASHIER | saumya.pos.cashier@somya.local | Somya-Saumya-POS-2026! |
 | Saumya Solar Rooftops | ACCOUNTANT | saumya.accountant@somya.local | Somya-Saumya-ACC-2026! |
-| Saumya Solar Rooftops | OPERATIONS_MANAGER (deferred; no role assignment) | saumya.operations.manager@somya.local | Somya-Saumya-OPS-2026! |
+| Saumya Solar Rooftops | OPERATIONS_MANAGER | saumya.operations.manager@somya.local | Somya-Saumya-OPS-2026! |
 | Saumya Solar Rooftops | SERVICE_MANAGER | saumya.service.manager@somya.local | Somya-Saumya-SVCM-2026! |
 | Saumya Solar Rooftops | SERVICE_ENGINEER | saumya.service.engineer@somya.local | Somya-Saumya-SVCE-2026! |
 | Saumya Solar Rooftops | CONTENT_MANAGER (deferred; no role assignment) | saumya.content.manager@somya.local | Somya-Saumya-CONTENT-2026! |
@@ -73,7 +73,7 @@ If a disposable local database was seeded before the tenant-view, configuration,
 | Helio Rural Energy | INVENTORY_MANAGER | helio.inventory.manager@somya.local | Somya-Helio-IM-2026! |
 | Helio Rural Energy | POS_CASHIER | helio.pos.cashier@somya.local | Somya-Helio-POS-2026! |
 | Helio Rural Energy | ACCOUNTANT | helio.accountant@somya.local | Somya-Helio-ACC-2026! |
-| Helio Rural Energy | OPERATIONS_MANAGER (deferred; no role assignment) | helio.operations.manager@somya.local | Somya-Helio-OPS-2026! |
+| Helio Rural Energy | OPERATIONS_MANAGER | helio.operations.manager@somya.local | Somya-Helio-OPS-2026! |
 | Helio Rural Energy | SERVICE_MANAGER | helio.service.manager@somya.local | Somya-Helio-SVCM-2026! |
 | Helio Rural Energy | SERVICE_ENGINEER | helio.service.engineer@somya.local | Somya-Helio-SVCE-2026! |
 | Helio Rural Energy | CONTENT_MANAGER (deferred; no role assignment) | helio.content.manager@somya.local | Somya-Helio-CONTENT-2026! |
@@ -83,7 +83,7 @@ If a disposable local database was seeded before the tenant-view, configuration,
 | Lumina Solar Lighting | INVENTORY_MANAGER | lumina.inventory.manager@somya.local | Somya-Lumina-IM-2026! |
 | Lumina Solar Lighting | POS_CASHIER | lumina.pos.cashier@somya.local | Somya-Lumina-POS-2026! |
 | Lumina Solar Lighting | ACCOUNTANT | lumina.accountant@somya.local | Somya-Lumina-ACC-2026! |
-| Lumina Solar Lighting | OPERATIONS_MANAGER (deferred; no role assignment) | lumina.operations.manager@somya.local | Somya-Lumina-OPS-2026! |
+| Lumina Solar Lighting | OPERATIONS_MANAGER | lumina.operations.manager@somya.local | Somya-Lumina-OPS-2026! |
 | Lumina Solar Lighting | SERVICE_MANAGER | lumina.service.manager@somya.local | Somya-Lumina-SVCM-2026! |
 | Lumina Solar Lighting | SERVICE_ENGINEER | lumina.service.engineer@somya.local | Somya-Lumina-SVCE-2026! |
 | Lumina Solar Lighting | CONTENT_MANAGER (deferred; no role assignment) | lumina.content.manager@somya.local | Somya-Lumina-CONTENT-2026! |

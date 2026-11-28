@@ -3556,13 +3556,14 @@ class PosTest {
             new org.springframework.security.core.authority.SimpleGrantedAuthority("ACTOR_CONTEXT_PLATFORM")));
   asAuthentication(platform,()->memberships.provisionInitialVendorAdmin(1,1,admin));
   asAuthentication(platform,()->memberships.provisionInitialVendorAdmin(1,1,admin));
-  assertThat(db.queryForObject("SELECT COUNT(*) FROM vendor_access_audit_events WHERE tenant_id=1 AND action='ROLE_TEMPLATE_APPLIED'",Integer.class)).isEqualTo(8);
+  assertThat(db.queryForObject("SELECT COUNT(*) FROM vendor_access_audit_events WHERE tenant_id=1 AND action='ROLE_TEMPLATE_APPLIED'",Integer.class)).isEqualTo(9);
   var roleService=applicationContext.getBean(com.saumya.pos.membership.VendorRoleService.class);
   String target="p102-worker@example.test";
   employee(target,1,1);
   Map<String,String> routes=Map.of("VENDOR_ADMIN","roles","POS_CASHIER","pos/products",
       "INVENTORY_MANAGER","products","SALES_MANAGER","pos/reports/sales","ACCOUNTANT","pos/reports/cash-refunds",
-      "SALES_EXECUTIVE","leads","SERVICE_MANAGER","service-requests","SERVICE_ENGINEER","service-requests");
+      "SALES_EXECUTIVE","leads","SERVICE_MANAGER","service-requests","SERVICE_ENGINEER","service-requests",
+      "OPERATIONS_MANAGER","installations");
   for (var template : com.saumya.pos.membership.StandardRoleTemplates.ALL) {
    if(template.deferredReason()!=null){
     assertThat(template.permissions()).isEmpty();
@@ -3585,6 +3586,14 @@ class PosTest {
       new PosService.OpenSession(cashierRegister,new BigDecimal("0"))));
    }
    mvc.perform(get("/api/v1/vendor/"+routes.get(template.key())).header("Authorization","Bearer "+token)).andExpect(status().isOk());
+   if(template.key().equals("OPERATIONS_MANAGER")){
+    mvc.perform(get("/api/v1/vendor/shipments").header("Authorization","Bearer "+token)).andExpect(status().isOk());
+    mvc.perform(get("/api/v1/vendor/invoices").header("Authorization","Bearer "+token)).andExpect(status().isForbidden());
+   }
+   if(template.key().equals("ACCOUNTANT")){
+    mvc.perform(get("/api/v1/vendor/invoices").header("Authorization","Bearer "+token)).andExpect(status().isOk());
+    mvc.perform(get("/api/v1/vendor/installations").header("Authorization","Bearer "+token)).andExpect(status().isForbidden());
+   }
    int before=db.queryForObject("SELECT COUNT(*) FROM vendor_roles",Integer.class);
    if(initial){
     long foreign=db.queryForObject("SELECT MIN(id) FROM vendor_roles WHERE tenant_id=2",Long.class);

@@ -51,7 +51,9 @@ class StandardRoleTemplatesTest {
             .collect(Collectors.toMap(StandardRoleTemplates.Definition::key,
                 StandardRoleTemplates.Definition::deferredReason));
         assertThat(deferred.keySet()).containsExactlyInAnyOrder(
-            "OPERATIONS_MANAGER", "CONTENT_MANAGER");
+            "CONTENT_MANAGER");
+        assertThat(StandardRoleTemplates.ALL.stream().filter(t -> t.key().equals("OPERATIONS_MANAGER")).findFirst().orElseThrow().permissions())
+            .containsExactlyInAnyOrder("SHIPMENT_VIEW", "SHIPMENT_UPDATE", "INSTALLATION_VIEW", "INSTALLATION_ASSIGN", "INSTALLATION_UPDATE", "INSTALLATION_COMMISSION");
         assertThat(StandardRoleTemplates.ALL.stream().filter(t -> t.key().equals("SALES_EXECUTIVE")).findFirst().orElseThrow().permissions())
             .containsExactlyInAnyOrder("LEAD_VIEW", "LEAD_UPDATE");
         assertThat(deferred.values()).allMatch(reason -> reason != null && !reason.isBlank());

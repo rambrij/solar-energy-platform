@@ -109,9 +109,16 @@ The [demo account matrix](README.md) lists the local usernames and credentials. 
 2. Sign in as the Service Manager and open **Fulfilment / Service Requests**. Open an eligible case and use the available assignment action with `SERVICE_ASSIGN` to assign a Service Engineer.
 3. In a separate session, sign in as that Service Engineer. Open **Service Requests** to review the assigned case. Use permitted updates with `SERVICE_UPDATE`. A case assigned to a different engineer stays outside this session's scope.
 
+### Operations Manager
+
+1. Sign in with a seeded `OPERATIONS_MANAGER` account. An active vendor membership and an eligible order in the same tenant are required.
+2. Open **Fulfilment / Shipments** to review and update tracking with `SHIPMENT_VIEW` and `SHIPMENT_UPDATE`.
+3. Open **Fulfilment / Installations** to view, assign, update and commission jobs with the four `INSTALLATION_*` grants. Follow the commissioning checklist before closing a job.
+4. Attempt to open the Invoice Register. This role does not include `INVOICE_VIEW`. Sign in as Accountant to open **Finance / Invoice Register**, apply dates and channel, and page through the results.
+
 ### Unassigned demo roles
 
-The local `OPERATIONS_MANAGER` and `CONTENT_MANAGER` fixtures have no active role grants.
+The local `CONTENT_MANAGER` fixtures have no active role grants.
 
 ## 9. Related walkthroughs
 

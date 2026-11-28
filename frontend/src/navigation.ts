@@ -137,3 +137,7 @@ export function navigateWorkspace(mode: WorkspaceMode, id: string, currentPath =
     window.dispatchEvent(new PopStateEvent('popstate'));
   }
 }
+
+export function customerReservationPath(reference: string) {
+  return navigationPath('online', 'online-checkout') + '?' + new URLSearchParams({ reservation: reference });
+}

@@ -145,3 +145,16 @@ it('shows serial numbers for the authenticated customer order only',async()=>{
  await screen.findByText('Solar inverter — Serial number SN-OWNED-44');
  expect(marketplaceApi).toHaveBeenCalledWith('/api/v1/customer/orders/'+order.id+'/serial-assets');
 });
+
+
+it('links a customer-owned online draft to checkout with its reservation reference', async () => {
+ const draft = {...order, channel: 'ONLINE', status: 'DRAFT', expiresAt: '2099-01-01T00:00:00Z'};
+ vi.mocked(marketplaceApi).mockImplementation(async path => path.includes('/shipments') ? []
+   : path.endsWith('/'+draft.id) ? {order: draft, items: []} : {...page, items: [draft]});
+ render(<OrderHistory mode="online"/>);
+ fireEvent.click(screen.getByText('Load order history'));
+ fireEvent.click(await screen.findByRole('button',{name:'View order '+draft.id}));
+ const link=await screen.findByRole('link',{name:'Recover online reservation'});
+ expect(link.getAttribute('href')).toBe('/marketplace/reserved-cart?reservation='+draft.id);
+ expect(marketplaceApi).not.toHaveBeenCalledWith('/api/v1/customer/checkout/drafts/'+draft.id);
+});

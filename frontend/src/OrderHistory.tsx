@@ -1,3 +1,4 @@
+import { customerReservationPath } from './navigation';
 import {useSession} from './session';
 import { useEffect, useRef, useState } from 'react';
 import { api } from './api';
@@ -109,7 +110,9 @@ export default function OrderHistory({ mode, onReceipt, onReturn }: { mode: 'pos
     {detail && <section className="order-detail" aria-label="Order details"><div className="section-heading"><h3>Order details</h3><button className="secondary" onClick={() => setDetail(undefined)}>Close order details</button></div><p className="order-reference">{detail.order.id}</p><p>{detail.order.status} · {detail.order.channel === 'ONLINE' ? 'Online' : 'Walk-in'} · Total {money(detail.order.total)}</p><p>Payment state: {detail.order.paymentState}</p><ul>{detail.items.map(line => <li key={line.productId}><strong>{line.name}</strong> × {line.quantity} · Unit {money(line.unitPrice)} · Tax {money(line.tax)} · Total {money(line.total)}{Number(line.discount??0)>0&&<> · Discount {money(line.discount??0)}</>}</li>)}</ul>
       {detail.cashReceived !== null && <p>Cash received {money(detail.cashReceived)} · Change {money(detail.changeGiven ?? 0)}</p>}
       {detail.cancellationReason && <p>Cancellation reason: {detail.cancellationReason}</p>}
-      {detail.order.status === 'DRAFT' && <p>Unpaid reservation · Expires {date(detail.order.expiresAt)}. Manage it in reserved drafts above.</p>}
+      {detail.order.status === 'DRAFT' && <p>Unpaid reservation · Expires {date(detail.order.expiresAt)}. {mode === 'online' && detail.order.channel === 'ONLINE'
+        ? <a href={customerReservationPath(detail.order.id)}>Recover online reservation</a>
+        : 'Manage it in Held Bills.'}</p>}
       {mode==='online'&&detail.order.channel==='ONLINE'&&<section aria-label="Serialized product traceability"><h4>Serialized product units</h4>{serialAssets.length===0?<p>No serial numbers have been recorded for this order yet.</p>:<ul>{serialAssets.map((asset,index)=><li key={asset.productId+'-'+asset.serialNumber+'-'+index}>{asset.productName} — Serial number {asset.serialNumber}</li>)}</ul>}</section>}
     {mode==='online'&&detail.order.channel==='ONLINE'&&<section aria-label="Shipment tracking"><h4>Shipment tracking</h4>{tracking.length===0?<p>No shipment has been registered for this order yet.</p>:tracking.map(shipment=><article key={shipment.id}><h5>{shipment.carrier}</h5><p>Tracking reference: {shipment.trackingReference}</p>{shipment.trackingUrl&&<a href={shipment.trackingUrl} target="_blank" rel="noreferrer">Open carrier tracking</a>}<ol>{shipment.events.map(event=><li key={event.id}><strong>{event.eventCode.replaceAll('_',' ')}</strong> · {event.description} · {date(event.occurredAt)}</li>)}</ol></article>)}</section>}
       {mode==='online'&&detail.order.channel==='IN_STORE'&&detail.order.status==='PAID'&&<section aria-label="Return and refund status">

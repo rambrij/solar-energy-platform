@@ -209,7 +209,7 @@ Public vendor-directory, catalogue, product-detail and enquiry APIs are separate
 
 ## 13. Follow-up purchases and account limits
 
-1. For an offer sent by a vendor against your verified enquiry, open **Purchases / My Quotations**. Review the revision and its valid-until date, then accept or reject the current offer. Use the revision PDF action to keep a copy. Acceptance creates an unpaid reservation. Copy its order reference, open **Cart / Reserve Vendor Cart**, then use **Recover reservation by reference** to resume the reservation and check its payment options.
+1. For an offer sent by a vendor against your verified enquiry, open **Purchases / My Quotations**. Review the revision and its valid-until date, then accept or reject the current offer. Use the revision PDF action to keep a copy. Acceptance creates an unpaid reservation. Follow **Open checkout to recover this reservation**, then select **Recover reservation by reference** to check its current status and payment options. You can also use **Recover online reservation** from the unpaid online order details in **Your Purchases**.
 2. For a paid eligible order, open **Purchases / My Installations** to see vendor-shared progress, or **Service & Support** to open a case and review updates. Open **Engineer Visits** after the vendor schedules a visit.
 3. Open **My Warranties** after the vendor registers coverage. Open **Warranty Claims** to submit an eligible claim and follow the outcome.
 4. Open **Online Returns** for a delivered order eligible under that vendor's return policy. Select the order and items and provide a reason, then use the same page to follow the vendor decision.

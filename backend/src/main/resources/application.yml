@@ -34,6 +34,8 @@ checkout:
   reservation-ttl-seconds: 600
   cleanup-enabled: true
   cleanup-delay-ms: 60000
+messaging:
+  mock-enabled: ${MOCK_MESSAGING_ENABLED:false}
 payments:
   mock-enabled: ${PAYMENTS_MOCK_ENABLED:false}
 subscriptions:

@@ -144,3 +144,11 @@ Expected: standard role rows have a non-null template key and version 1; only th
 In the vendor workspace, open **Receive stock** and enter a product ID under **Filter stock receipt history by product ID**. Choose **Load stock receipt history**. Leave the product ID blank to include all receipts in the assigned outlet. The filter stays applied when paging.
 
 `GET /api/v1/vendor/inventory/receipts` accepts optional `productId` alongside `page` and `size`. The server requires `INVENTORY_VIEW` and resolves the vendor and branch from the signed-in actor. A product with no matching receipts in that outlet returns an empty page.
+
+## Test the SMS and WhatsApp adapter locally
+
+1. Use the `local` or `test` Spring profile. The adapter is disabled by default. Set `MOCK_MESSAGING_ENABLED=true` to expose it to local application code. Compose forwards this flag to the backend.
+2. Run `mvn -B -f backend/pom.xml -Dtest=MessagingConfigurationTest test` from the repository root. The test exercises SMS and WhatsApp with synthetic recipients and verifies that retries keep the same channel-specific reference.
+3. Expect a `SIMULATED` result. The adapter makes no network call and logs no message text or recipient. The existing email journeys still use Mailpit.
+
+The current demo uses this adapter in tests. Automatic notifications and a messaging screen require a connected recipient and consent workflow.

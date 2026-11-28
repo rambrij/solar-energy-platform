@@ -41,3 +41,13 @@ it('downloads only the authenticated customer quotation revision document',async
   'quotation-12-revision-1.pdf'
  ));
 });
+
+
+it('offers the existing checkout recovery route for a previously converted quotation',async()=>{
+ apiMock.mockResolvedValueOnce([{...quote,status:'CONVERTED',acceptedRevisionNumber:1,convertedOrderId:'order-12'}]);
+ render(<CustomerQuotations/>);
+ const checkout=await screen.findByRole('link',{name:'Open checkout to recover this reservation'});
+ expect(checkout.getAttribute('href')).toBe('/marketplace/reserved-cart');
+ expect(screen.getByText('order-12',{selector:'strong'})).toBeTruthy();
+ expect(screen.queryByRole('button',{name:'Accept quotation'})).toBeNull();
+});

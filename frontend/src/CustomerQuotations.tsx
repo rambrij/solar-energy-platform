@@ -88,6 +88,10 @@ export default function CustomerQuotations(){
      </div>
     </div>}
     {orders[quote.id]&&<p role="status">Order reservation created: {orders[quote.id]}. This is unpaid; no payment has been taken. <a href="/marketplace/purchases">View purchases</a>.</p>}
+    {quote.convertedOrderId&&<p>
+     <a href="/marketplace/reserved-cart">Open checkout to recover this reservation</a>.
+     Use order reference <strong>{quote.convertedOrderId}</strong> to check its current status.
+    </p>}
     {!canDecide&&quote.status==='OPEN'&&<p>This revision is no longer available for a decision. Ask the vendor for a new revision.</p>}
    </article>;
   })}</div>

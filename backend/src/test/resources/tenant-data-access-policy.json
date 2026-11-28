@@ -1229,6 +1229,24 @@
       ]
     },
     {
+      "callee": "com.saumya.pos.installation.InstallationService#checklist",
+      "parameter": "tenant",
+      "callers": [
+        {
+          "caller": "com.saumya.pos.installation.InstallationService#completeChecklistItem",
+          "expression": "actor.tenantId()",
+          "argumentIndex": 0,
+          "expectedCallCount": 1
+        },
+        {
+          "caller": "com.saumya.pos.installation.InstallationService#vendorGet",
+          "expression": "actor.tenantId()",
+          "argumentIndex": 0,
+          "expectedCallCount": 1
+        }
+      ]
+    },
+    {
       "callee": "com.saumya.pos.installation.InstallationService#serialAssets",
       "parameter": "tenant",
       "callers": [

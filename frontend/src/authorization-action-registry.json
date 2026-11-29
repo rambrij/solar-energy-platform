@@ -2119,19 +2119,6 @@
       "backendOperation": "POST /api/v1/vendor/pos/returns/{id}/inspect"
     },
     {
-      "id": "pos-return-list",
-      "component": "PosReturns.tsx",
-      "trigger": "load",
-      "method": "GET",
-      "endpoint": "/api/v1/vendor/pos/returns",
-      "permissions": [
-        "POS_VIEW",
-        "POS_RETURN_VIEW"
-      ],
-      "actor": "VENDOR",
-      "backendOperation": "GET /api/v1/vendor/pos/returns"
-    },
-    {
       "id": "pos-return-queue",
       "component": "ReturnQueue.tsx",
       "trigger": "load",

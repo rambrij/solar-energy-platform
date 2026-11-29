@@ -29,17 +29,18 @@ afterEach(() => {
   window.history.replaceState({}, '', '/');
 });
 
-it('opens public home, directory and product URLs without granting commercial workspace access', async () => {
+it('opens the platform-selected public storefront and product URLs without granting commercial workspace access', async () => {
   authenticate();
   vi.mocked(marketplaceApi).mockImplementation(async path => {
-    if (path.includes('directory')) return { items: [{ id: 7, slug: 'solar', name: 'Solar Vendor' }], page: 0, totalPages: 1, totalElements: 1 };
+    if (path === '/api/v1/marketplace/storefront') return { id: 7, slug: 'solar', name: 'Solar Vendor', active: true };
     if (path.endsWith('/products/12')) return { id: 12, vendorName: 'Solar Vendor', name: 'Public panel', sku: 'P12', unitPrice: 12, unitTotal: 12, unitTax: 0, inStock: true };
     return { vendorSlug: 'solar', vendorName: 'Solar Vendor', items: [], categories: [], totalElements: 0 };
   });
   render(<AppRouter />);
-  expect(await screen.findByRole('heading', { name: 'Find the right solar setup.' })).toBeTruthy();
+  expect(await screen.findByRole('heading', { name: 'Solar Vendor' })).toBeTruthy();
   act(() => navigateTo('/vendors'));
-  expect((await screen.findByRole('link', { name: 'Solar Vendor' })).getAttribute('href')).toBe('/vendors/solar');
+  await waitFor(()=>expect(window.location.pathname).toBe('/vendors/solar/products'));
+  expect(screen.getByRole('heading', { name: 'Solar Vendor' })).toBeTruthy();
   act(() => navigateTo('/vendors/solar/products/12'));
   expect(await screen.findByRole('heading', { name: 'Public panel' })).toBeTruthy();
   expect(screen.queryByRole('button', { name: /add or update/i })).toBeNull();

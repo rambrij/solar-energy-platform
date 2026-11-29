@@ -68,6 +68,7 @@ class PosTest {
  PosService.Scope a=new PosService.Scope(1,1,"alice"),b=new PosService.Scope(2,2,"bob");
  String session;
  @BeforeEach void seed(){
+  update("DELETE FROM platform_configuration WHERE config_key='MARKETPLACE.ONLINE_VENDOR'");
   update("DELETE FROM pos_active_drafts");
   update("DELETE FROM pos_drawer_tenders");
   update("DELETE FROM inventory_receipts");
@@ -1497,7 +1498,7 @@ class PosTest {
 
  void customers(){
   update("UPDATE tenants SET slug=CONCAT('vendor-',id),online_branch_id=id");
-  update("INSERT INTO platform_configuration(config_key,category,plain_value,is_sensitive,updated_by) VALUES('MARKETPLACE.ONLINE_VENDOR','MARKETPLACE','vendor-1',FALSE,'test-fixture')");
+  update("INSERT INTO platform_configuration(config_key,category,plain_value,is_sensitive,updated_by) VALUES('MARKETPLACE.ONLINE_VENDOR','MARKETPLACE','vendor-1',FALSE,'alice')");
   update("INSERT INTO users(id,username,password_hash,enabled) VALUES(100,'customer',?,TRUE),(101,'other-customer',?,TRUE)",encoder.encode("CustomerPassword"),encoder.encode("OtherPassword"));
   update("INSERT INTO customer_profiles(id,user_id) VALUES(100,100),(101,101)");
  }

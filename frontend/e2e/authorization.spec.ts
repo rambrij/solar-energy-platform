@@ -26,7 +26,7 @@ test('Public marketplace: platform-selected store and catalogue are available wi
   // A public slug is not permission to select an unselected tenant. The
   // canonical application route must not redirect or expose another seller.
   await page.goto('/vendors/helio-rural/products');
-  await expect(page).toHaveURL(new RegExp('/vendors/helio-rural/products
+  await expect(page).toHaveURL(new RegExp('/vendors/helio-rural/products'));
 
   expect((await request.get('/api/v1/customer/cart')).status()).toBe(401);
   expect((await request.get('/api/v1/vendor/pos/sessions/active')).status()).toBe(401);

@@ -763,7 +763,7 @@ class PosTest {
   assertThat(db.queryForObject("SELECT COUNT(*) FROM inventory_ledger",Integer.class)).isZero();
  }
  @Test void mixedVendorCartReturnsStableProblem() throws Exception {
-  configureOnline();asCustomer("customer", () -> marketplace.put(100,new CartService.Item("vendor-1",1,1)));
+  configureOnline();asCustomer("customer", () -> marketplace.put(100,new CartService.Item(1,1)));
   mvc.perform(post("/api/v1/customer/cart/items").with(csrf()).with(user("customer").authorities(()->"CUSTOMER"))
    .contentType("application/json").content("{\"vendorSlug\":\"vendor-2\",\"productId\":2,\"quantity\":1}"))
    .andExpect(status().isConflict()).andExpect(content().contentTypeCompatibleWith("application/problem+json"))
@@ -826,7 +826,7 @@ class PosTest {
  }
  @Test void onlinePaymentKeepsEditedCartAndIssuesConfiguredTaxInvoice(){
   configureOnline();update("UPDATE inventory SET quantity=3 WHERE tenant_id=1");update("UPDATE branches SET invoice_required=TRUE WHERE id=1");var draft=onlineDraft("online-edited-cart");var attempt=asCustomer("customer", () -> payments.start("customer",draft.id(),"CARD"));
-  asCustomer("customer", () -> marketplace.put(100,new CartService.Item("vendor-1",1,2)));asCustomer("customer", () -> payments.confirm("customer",draft.id(),attempt.attemptId()));
+  asCustomer("customer", () -> marketplace.put(100,new CartService.Item(1,2)));asCustomer("customer", () -> payments.confirm("customer",draft.id(),attempt.attemptId()));
   assertThat(asCustomer("customer", () -> marketplace.cart(100)).items().getFirst().quantity()).isEqualTo(2);assertThat(db.queryForObject("SELECT COUNT(*) FROM vendor_invoices",Integer.class)).isEqualTo(1);assertThat(db.queryForObject("SELECT seller_name FROM vendor_invoices",String.class)).isEqualTo("Vendor A");
  }
  void enableTerminal(){supervisor("manager");update("UPDATE branches SET manual_tender_enabled=TRUE,upi_merchant_reference='vendor-upi-account',card_merchant_reference='vendor-card-account' WHERE id=1");}
@@ -1508,76 +1508,60 @@ class PosTest {
   org.springframework.security.core.context.SecurityContextHolder.setContext(context);
   try{return action.get();}finally{org.springframework.security.core.context.SecurityContextHolder.setContext(previous);}
  }
- @Test void onlineMarketplaceFollowsTheSelectedVendorWhileOtherVendorsRetainPosAccess() throws Exception {
-  customers();
-  update("UPDATE tenants SET slug='saumya-rooftops' WHERE id=1");
-  var historicalCart=asCustomer("customer",()->marketplace.put(100,new CartService.Item("vendor-2",2,1)));
-  Object target=org.springframework.test.util.AopTestUtils.getUltimateTargetObject(tenantLifecycle);
-  org.springframework.test.util.ReflectionTestUtils.setField(target,"multiVendorTestFixtures",false);
-  try {
-   mvc.perform(get("/api/v1/marketplace/directory")).andExpect(status().isOk())
-       .andExpect(jsonPath("$.totalElements").value(0));
-   update("INSERT INTO platform_configuration(config_key,category,plain_value,is_sensitive,updated_by) VALUES('MARKETPLACE.ONLINE_VENDOR','MARKETPLACE','saumya-rooftops',FALSE,'alice')");
-   mvc.perform(get("/api/v1/marketplace/directory")).andExpect(status().isOk())
-       .andExpect(jsonPath("$.totalElements").value(1)).andExpect(jsonPath("$.items[0].slug").value("saumya-rooftops"));
-   mvc.perform(get("/api/v1/marketplace/vendors")).andExpect(status().isOk())
-       .andExpect(jsonPath("$.length()").value(1));
-   mvc.perform(get("/api/v1/marketplace/vendors/saumya-rooftops/catalogue")).andExpect(status().isOk())
-       .andExpect(jsonPath("$.totalElements").value(1));
-   for(String resource:List.of("products","products/2","categories","catalogue","packages","products/2/images"))
-    mvc.perform(get("/api/v1/marketplace/vendors/vendor-2/"+resource)).andExpect(status().isNotFound());
-   mvc.perform(post("/api/v1/marketplace/vendors/vendor-2/enquiries").with(csrf()).contentType("application/json")
-       .content("""
-           {"contactName":"Buyer","contactEmail":"buyer@example.test","message":"Please send details","consent":true}
-           """)).andExpect(status().isNotFound());
-   assertThat(asCustomer("customer",()->marketplace.cart(100)).items()).isEmpty();
-   assertThatThrownBy(()->asCustomer("customer",()->marketplace.put(100,new CartService.Item("vendor-2",2,1))))
-       .hasMessageContaining("Vendor unavailable");
-   var onlineCart=asCustomer("customer",()->marketplace.put(100,new CartService.Item("saumya-rooftops",1,1)));
-   assertThat(onlineCart.vendorSlug()).isEqualTo("saumya-rooftops");
-   assertThat(asCustomer("customer",()->marketplace.history(100))).isEmpty();
-   assertThatThrownBy(()->asCustomer("customer",()->marketplace.restore(100,new CartService.Restore(historicalCart.id(),onlineCart.id()))))
-       .hasMessageContaining("Vendor unavailable");
-   asScope(b,()->service.open(b,new PosService.OpenSession(2,BigDecimal.ZERO)));
-   mvc.perform(get("/api/v1/vendor/pos/catalogue").with(user("bob").authorities(()->"POS_VIEW")))
-       .andExpect(status().isOk()).andExpect(jsonPath("$.items[0].id").value(2));
-   assertThatThrownBy(()->catalogue.onlineBranch(2)).hasMessageContaining("Vendor online stock location");
-   update("UPDATE platform_configuration SET plain_value='vendor-2' WHERE config_key='MARKETPLACE.ONLINE_VENDOR'");
-   mvc.perform(get("/api/v1/marketplace/directory")).andExpect(status().isOk())
-       .andExpect(jsonPath("$.totalElements").value(1)).andExpect(jsonPath("$.items[0].slug").value("vendor-2"));
-   mvc.perform(get("/api/v1/marketplace/vendors/saumya-rooftops/catalogue")).andExpect(status().isNotFound());
-   mvc.perform(get("/api/v1/marketplace/vendors/vendor-2/catalogue")).andExpect(status().isOk());
-   update("UPDATE tenants SET lifecycle_status='SUSPENDED' WHERE id=2");
-   mvc.perform(get("/api/v1/marketplace/directory")).andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(0));
-  } finally {
-   update("DELETE FROM platform_configuration WHERE config_key='MARKETPLACE.ONLINE_VENDOR'");
-   org.springframework.test.util.ReflectionTestUtils.setField(target,"multiVendorTestFixtures",true);
-  }
+ @Test void onlineMarketplaceExposesOnlyThePlatformSelectedSellerWhileOtherVendorsRetainPosAccess() throws Exception {
+  customers();update("UPDATE tenants SET slug='saumya-rooftops' WHERE id=1");
+  mvc.perform(get("/api/v1/marketplace/storefront")).andExpect(status().isNotFound());
+  update("INSERT INTO platform_configuration(config_key,category,plain_value,is_sensitive,updated_by) VALUES('MARKETPLACE.ONLINE_VENDOR','MARKETPLACE','saumya-rooftops',FALSE,'alice')");
+  mvc.perform(get("/api/v1/marketplace/storefront")).andExpect(status().isOk()).andExpect(jsonPath("$.slug").value("saumya-rooftops"));
+  mvc.perform(undefined).andExpect(status().isNotFound());
+  mvc.perform(undefined).andExpect(status().isNotFound());
+  mvc.perform(get("/api/v1/marketplace/vendors/saumya-rooftops/catalogue")).andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(1));
+  for(String resource:List.of("products","products/2","categories","catalogue","packages","products/2/images"))
+   mvc.perform(get("/api/v1/marketplace/vendors/vendor-2/"+resource)).andExpect(status().isNotFound());
+  mvc.perform(post("/api/v1/marketplace/vendors/vendor-2/enquiries").with(csrf()).contentType("application/json")
+      .content("{\"contactName\":\"Buyer\",\"contactEmail\":\"buyer@example.test\",\"message\":\"Please send details\",\"consent\":true}"))
+      .andExpect(status().isNotFound());
+  var cart=asCustomer("customer",()->marketplace.put(100,new CartService.Item(1,1)));
+  assertThat(cart.vendorSlug()).isEqualTo("saumya-rooftops");
+  assertThatThrownBy(()->asCustomer("customer",()->marketplace.put(100,new CartService.Item(2,1))));
+  assertThat(asCustomer("customer",()->marketplace.cart(100)).id()).isEqualTo(cart.id());
+  asScope(b,()->service.open(b,new PosService.OpenSession(2,BigDecimal.ZERO)));
+  mvc.perform(get("/api/v1/vendor/pos/catalogue").with(user("bob").authorities(()->"POS_VIEW")))
+      .andExpect(status().isOk()).andExpect(jsonPath("$.items[0].id").value(2));
+  update("UPDATE platform_configuration SET plain_value='vendor-2' WHERE config_key='MARKETPLACE.ONLINE_VENDOR'");
+  mvc.perform(get("/api/v1/marketplace/storefront")).andExpect(status().isOk()).andExpect(jsonPath("$.slug").value("vendor-2"));
+  mvc.perform(get("/api/v1/marketplace/vendors/saumya-rooftops/catalogue")).andExpect(status().isNotFound());
+  mvc.perform(get("/api/v1/marketplace/vendors/vendor-2/catalogue")).andExpect(status().isOk());
+  assertThat(asCustomer("customer",()->marketplace.cart(100)).items()).isEmpty();
+  assertThatThrownBy(()->asCustomer("customer",()->marketplace.put(100,new CartService.Item(2,1))))
+      .isInstanceOf(org.springframework.web.server.ResponseStatusException.class).hasMessageContaining("seller changed");
+  assertThat(asCustomer("customer",()->marketplace.put(100,new CartService.Item(2,1))).vendorSlug()).isEqualTo("vendor-2");
+  update("UPDATE tenants SET lifecycle_status='SUSPENDED' WHERE id=2");
+  mvc.perform(get("/api/v1/marketplace/storefront")).andExpect(status().isNotFound());
+  update("DELETE FROM platform_configuration WHERE config_key='MARKETPLACE.ONLINE_VENDOR'");
  }
 
- @Test void anonymousMarketplaceExposesOnlyActivePublishedCatalogue() throws Exception {
-  customers();update("INSERT INTO products(id,tenant_id,sku,barcode,name,price,tax_rate,published) VALUES(3,1,'SECRET',NULL,'Private draft',1,0,FALSE)");
+ @Test void anonymousMarketplaceExposesOnlySelectedActivePublishedCatalogue() throws Exception {
+  customers();update("INSERT INTO platform_configuration(config_key,category,plain_value,is_sensitive,updated_by) VALUES('MARKETPLACE.ONLINE_VENDOR','MARKETPLACE','vendor-1',FALSE,'alice')");
+  update("INSERT INTO products(id,tenant_id,sku,barcode,name,price,tax_rate,published) VALUES(3,1,'SECRET',NULL,'Private draft',1,0,FALSE)");
+  mvc.perform(get("/api/v1/marketplace/storefront")).andExpect(status().isOk()).andExpect(jsonPath("$.slug").value("vendor-1"));
   mvc.perform(get("/api/v1/marketplace/vendors/vendor-1/products")).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1)).andExpect(jsonPath("$[0].name").value("Panel"));
-  update("UPDATE tenants SET lifecycle_status='SUSPENDED' WHERE id=2");
-  mvc.perform(get("/api/v1/marketplace/vendors")).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1));
+  mvc.perform(undefined).andExpect(status().isNotFound());
   mvc.perform(get("/api/v1/marketplace/vendors/vendor-2/products")).andExpect(status().isNotFound());
  }
- @Test void singleVendorCartSwitchIsExplicitScopedAndRetainsOldItems(){
-  customers();var cart=asCustomer("customer", () -> marketplace.put(100,new CartService.Item("vendor-1",1,1)));
-  assertThatThrownBy(()->asCustomer("customer", () -> marketplace.put(100,new CartService.Item("vendor-2",2,1))));
-  assertThat(asCustomer("customer", () -> marketplace.cart(100)).vendorSlug()).isEqualTo("vendor-1");
-  assertThatThrownBy(()->asCustomer("customer", () -> marketplace.switchVendor(100,new CartService.Switch(cart.id(),"vendor-2",1,1))));
-  assertThat(asCustomer("customer", () -> marketplace.cart(100)).id()).isEqualTo(cart.id());
-  var switched=asCustomer("customer", () -> marketplace.switchVendor(100,new CartService.Switch(cart.id(),"vendor-2",2,1)));
-  assertThat(switched.vendorSlug()).isEqualTo("vendor-2");
-  assertThat(db.queryForObject("SELECT state FROM carts WHERE id=?",String.class,cart.id())).isEqualTo("ARCHIVED");
-  assertThat(db.queryForObject("SELECT COUNT(*) FROM cart_items WHERE cart_id=?",Integer.class,cart.id())).isEqualTo(1);
-  assertThatThrownBy(()->asCustomer("customer", () -> marketplace.switchVendor(100,new CartService.Switch(cart.id(),"vendor-1",1,1))));
-  assertThatThrownBy(()->asCustomer("customer", () -> marketplace.cart(101))).isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
-  assertThatThrownBy(()->asCustomer("customer", () -> marketplace.switchVendor(101,new CartService.Switch(switched.id(),"vendor-1",1,1))));
+ @Test void customerCartIsBoundToThePlatformSelectedSellerAndCannotBeSwitched() throws Exception {
+  customers();update("INSERT INTO platform_configuration(config_key,category,plain_value,is_sensitive,updated_by) VALUES('MARKETPLACE.ONLINE_VENDOR','MARKETPLACE','vendor-1',FALSE,'alice')");
+  var cart=asCustomer("customer",()->marketplace.put(100,new CartService.Item(1,1)));
+  assertThat(cart.vendorSlug()).isEqualTo("vendor-1");
+  assertThatThrownBy(()->asCustomer("customer",()->marketplace.put(100,new CartService.Item(2,1))));
+  assertThat(asCustomer("customer",()->marketplace.cart(100)).id()).isEqualTo(cart.id());
+  mvc.perform(undefined).andExpect(status().isNotFound());
+  mvc.perform(post("/api/v1/customer/cart/switch").with(csrf()).contentType("application/json")
+      .content("{\"expectedCartId\":\""+cart.id()+"\",\"vendorSlug\":\"vendor-2\",\"productId\":2,\"quantity\":1}"))
+      .andExpect(status().isNotFound());
  }
  @Test void marketplaceAndPosSharePricingAndCurrentStock(){
-  customers();var cart=asCustomer("customer", () -> marketplace.put(100,new CartService.Item("vendor-1",1,1)));
+  customers();var cart=asCustomer("customer", () -> marketplace.put(100,new CartService.Item(1,1)));
   assertThat(cart.total()).isEqualByComparingTo("110");
   assertThat(asCustomer("customer", () -> marketplace.quote(100)).checkoutAvailable()).isFalse();
   var receipt=as("alice",()->as("alice", () -> checkout.cashSale(a.cashier(),"shared-stock",sale(1,"120"))));
@@ -1595,7 +1579,7 @@ class PosTest {
   assertThatThrownBy(()->asCustomer("customer", () -> marketplace.quote(100)));
  }
  @Test void customerAuthenticationPermissionsAndCsrfProtectCart() throws Exception {
-  customers();String path="/api/v1/customer/cart/items",body="{\"vendorSlug\":\"vendor-1\",\"productId\":1,\"quantity\":1}";
+  customers();String path="/api/v1/customer/cart/items",body="{\"productId\":1,\"quantity\":1}";
   mvc.perform(get("/api/v1/customer/cart").with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.anonymous())).andExpect(status().isUnauthorized());
   mvc.perform(get("/api/v1/customer/cart").with(user("alice").authorities(()->"POS_VIEW"))).andExpect(status().isForbidden());
   mvc.perform(get("/api/v1/customer/cart").with(user("unknown").authorities(()->"CUSTOMER"))).andExpect(status().isForbidden());
@@ -1607,7 +1591,7 @@ class PosTest {
   mvc.perform(post(path).with(csrf()).with(bearer("customer","CustomerPassword")).contentType("application/json").content(body.replace("\"quantity\":1","\"quantity\":1,\"customerId\":101"))).andExpect(status().isBadRequest());
  }
  @Test void cartQuantityUpdatesAreIdempotentAndDatabaseRejectsMixedTenantItems(){
-  customers();var request=new CartService.Item("vendor-1",1,2);var cart=asCustomer("customer", () -> marketplace.put(100,request));
+  customers();var request=new CartService.Item(1,2);var cart=asCustomer("customer", () -> marketplace.put(100,request));
   asCustomer("customer", () -> marketplace.put(100,request));
   assertThat(asCustomer("customer", () -> marketplace.cart(100)).items().getFirst().quantity()).isEqualTo(2);
   assertThat(db.queryForObject("SELECT quantity FROM inventory WHERE tenant_id=1",Integer.class)).isEqualTo(1);
@@ -1615,7 +1599,7 @@ class PosTest {
   assertThatThrownBy(()->update("UPDATE cart_items SET product_id=2 WHERE tenant_id=1 AND cart_id=? AND product_id=1",cart.id()))
     .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
   assertThat(asCustomer("customer", () -> marketplace.remove(100,1)).items()).isEmpty();
-  assertThat(asCustomer("customer", () -> marketplace.put(100,new CartService.Item("vendor-2",2,1))).vendorSlug()).isEqualTo("vendor-2");
+  assertThat(asCustomer("customer", () -> marketplace.put(100,new CartService.Item(2,1))).vendorSlug()).isEqualTo("vendor-2");
  }
  @Test void concurrentDifferentVendorAddsCannotCreateMixedActiveCarts() throws Exception {
   customers();try(var pool=Executors.newFixedThreadPool(2)) {
@@ -1626,36 +1610,40 @@ class PosTest {
   assertThat(db.queryForObject("SELECT COUNT(*) FROM carts WHERE state='ACTIVE'",Integer.class)).isEqualTo(1);
   assertThat(asCustomer("customer", () -> marketplace.cart(100)).items()).hasSize(1);
  }
- boolean cartAttempt(String slug,long product){try{asCustomer("customer", () -> marketplace.put(100,new CartService.Item(slug,product,1)));return true;}catch(org.springframework.web.server.ResponseStatusException e){return false;}}
+ boolean cartAttempt(String slug,long product){try{asCustomer("customer", () -> marketplace.put(100,new CartService.Item(product,1)));return true;}catch(org.springframework.web.server.ResponseStatusException e){return false;}}
  @Test void globalIdentityCannotDuplicateEmployeeAndDisabledCustomerTokensAreRejected() throws Exception {
   customers();assertThatThrownBy(()->update("INSERT INTO users(id,username,password_hash,enabled) VALUES(102,'alice','unused',TRUE)")).isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
   mvc.perform(get("/api/v1/customer/cart").with(bearer("alice","StaffPasswordForTests"))).andExpect(status().isForbidden());
   var token=bearer("customer","CustomerPassword");update("UPDATE users SET enabled=FALSE WHERE username='customer'");mvc.perform(get("/api/v1/customer/cart").with(token).with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.anonymous())).andExpect(status().isUnauthorized());
  }
 
- @Test void archivedCartRestorePreservesBothVendorCartsAndScopesOwnership(){
-  customers();var first=asCustomer("customer", () -> marketplace.put(100,new CartService.Item("vendor-1",1,1)));
-  var second=asCustomer("customer", () -> marketplace.switchVendor(100,new CartService.Switch(first.id(),"vendor-2",2,1)));
-  assertThat(asCustomer("customer", () -> marketplace.history(100))).extracting(CartService.Cart::id).containsExactly(first.id());
-  assertThatThrownBy(()->asCustomer("customer", () -> marketplace.history(101))).isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
-  assertThatThrownBy(()->asCustomer("customer", () -> marketplace.restore(101,new CartService.Restore(first.id(),null))));
-  assertThatThrownBy(()->asCustomer("customer", () -> marketplace.restore(100,new CartService.Restore(first.id(),first.id()))));
-  var restored=asCustomer("customer", () -> marketplace.restore(100,new CartService.Restore(first.id(),second.id())));
+ @Test void archivedCartRestorePreservesSameSellerCartAndScopesOwnership(){
+  customers();update("INSERT INTO platform_configuration(config_key,category,plain_value,is_sensitive,updated_by) VALUES('MARKETPLACE.ONLINE_VENDOR','MARKETPLACE','vendor-1',FALSE,'alice')");
+  var first=asCustomer("customer",()->marketplace.put(100,new CartService.Item(1,1)));
+  asCustomer("customer",()->marketplace.archivePurchased(100,1,Map.of(1L,1)));
+  var second=asCustomer("customer",()->marketplace.put(100,new CartService.Item(1,2)));
+  assertThat(asCustomer("customer",()->marketplace.history(100))).extracting(CartService.Cart::id).containsExactly(first.id());
+  assertThatThrownBy(()->asCustomer("customer",()->marketplace.history(101))).isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
+  assertThatThrownBy(()->asCustomer("customer",()->marketplace.restore(101,new CartService.Restore(first.id(),null))));
+  assertThatThrownBy(()->asCustomer("customer",()->marketplace.restore(100,new CartService.Restore(first.id(),first.id()))));
+  var restored=asCustomer("customer",()->marketplace.restore(100,new CartService.Restore(first.id(),second.id())));
   assertThat(restored.id()).isEqualTo(first.id());assertThat(restored.items().getFirst().productId()).isEqualTo(1);
-  assertThat(asCustomer("customer", () -> marketplace.history(100))).extracting(CartService.Cart::id).containsExactly(second.id());
+  assertThat(asCustomer("customer",()->marketplace.history(100))).extracting(CartService.Cart::id).containsExactly(second.id());
   assertThat(db.queryForObject("SELECT COUNT(*) FROM cart_items",Integer.class)).isEqualTo(2);
   assertThat(db.queryForObject("SELECT version FROM carts WHERE id=?",Long.class,first.id())).isGreaterThan(0);
-  assertThatThrownBy(()->asCustomer("customer", () -> marketplace.restore(100,new CartService.Restore(first.id(),second.id()))));
+  assertThatThrownBy(()->asCustomer("customer",()->marketplace.restore(100,new CartService.Restore(first.id(),second.id()))));
  }
- @Test void invalidArchivedCartCannotReplaceActiveCart(){
-  customers();var first=asCustomer("customer", () -> marketplace.put(100,new CartService.Item("vendor-1",1,1)));
-  var second=asCustomer("customer", () -> marketplace.switchVendor(100,new CartService.Switch(first.id(),"vendor-2",2,1)));
+ @Test void invalidArchivedCartCannotReplaceCurrentSelectedSellerCart(){
+  customers();update("INSERT INTO platform_configuration(config_key,category,plain_value,is_sensitive,updated_by) VALUES('MARKETPLACE.ONLINE_VENDOR','MARKETPLACE','vendor-1',FALSE,'alice')");
+  var first=asCustomer("customer",()->marketplace.put(100,new CartService.Item(1,1)));
+  asCustomer("customer",()->marketplace.archivePurchased(100,1,Map.of(1L,1)));
+  var current=asCustomer("customer",()->marketplace.put(100,new CartService.Item(1,1)));
   update("UPDATE products SET published=FALSE WHERE id=1");
-  assertThatThrownBy(()->asCustomer("customer", () -> marketplace.restore(100,new CartService.Restore(first.id(),second.id()))));
-  assertThat(asCustomer("customer", () -> marketplace.cart(100)).id()).isEqualTo(second.id());
+  assertThatThrownBy(()->asCustomer("customer",()->marketplace.restore(100,new CartService.Restore(first.id(),current.id()))));
+  assertThat(asCustomer("customer",()->marketplace.cart(100)).id()).isEqualTo(current.id());
   update("UPDATE products SET published=TRUE WHERE id=1");update("UPDATE tenants SET lifecycle_status='SUSPENDED' WHERE id=1");
-  assertThatThrownBy(()->asCustomer("customer", () -> marketplace.restore(100,new CartService.Restore(first.id(),second.id()))));
-  assertThat(asCustomer("customer", () -> marketplace.cart(100)).id()).isEqualTo(second.id());
+  assertThatThrownBy(()->asCustomer("customer",()->marketplace.restore(100,new CartService.Restore(first.id(),current.id()))));
+  assertThat(asCustomer("customer",()->marketplace.cart(100)).items()).isEmpty();
  }
  @Test void jpaStockAndJdbcFinancialWritesShareOneRollbackBoundary(){
   assertThat(transactions).isInstanceOf(org.springframework.orm.jpa.JpaTransactionManager.class);
@@ -1669,8 +1657,10 @@ class PosTest {
   assertThat(db.queryForObject("SELECT COUNT(*) FROM pos_audit WHERE id='rollback'",Integer.class)).isZero();
  }
  @Test void archivedCartHttpPermissionsAndCsrfAreEnforced() throws Exception {
-  customers();var first=asCustomer("customer", () -> marketplace.put(100,new CartService.Item("vendor-1",1,1)));
-  var second=asCustomer("customer", () -> marketplace.switchVendor(100,new CartService.Switch(first.id(),"vendor-2",2,1)));
+  customers();update("INSERT INTO platform_configuration(config_key,category,plain_value,is_sensitive,updated_by) VALUES('MARKETPLACE.ONLINE_VENDOR','MARKETPLACE','vendor-1',FALSE,'alice')");
+  var first=asCustomer("customer",()->marketplace.put(100,new CartService.Item(1,1)));
+  asCustomer("customer",()->marketplace.archivePurchased(100,1,Map.of(1L,1)));
+  var second=asCustomer("customer",()->marketplace.put(100,new CartService.Item(1,1)));
   mvc.perform(get("/api/v1/customer/cart/history").with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.anonymous())).andExpect(status().isUnauthorized());
   mvc.perform(get("/api/v1/customer/cart/history").with(user("alice").authorities(()->"POS_VIEW"))).andExpect(status().isForbidden());
   mvc.perform(get("/api/v1/customer/cart/history").with(user("other-customer").authorities(()->"CUSTOMER"))).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
@@ -1679,9 +1669,12 @@ class PosTest {
   mvc.perform(post("/api/v1/customer/cart/restore").with(csrf()).with(user("customer").authorities(()->"CUSTOMER")).contentType("application/json").content(payload)).andExpect(status().isOk()).andExpect(jsonPath("$.id").value(first.id()));
  }
  @Test void concurrentRestoresCannotReplaceANewerActiveCart() throws Exception {
-  customers();var first=asCustomer("customer", () -> marketplace.put(100,new CartService.Item("vendor-1",1,1)));
-  var second=asCustomer("customer", () -> marketplace.switchVendor(100,new CartService.Switch(first.id(),"vendor-2",2,1)));
-  var current=asCustomer("customer", () -> marketplace.switchVendor(100,new CartService.Switch(second.id(),"vendor-1",1,1)));
+  customers();update("INSERT INTO platform_configuration(config_key,category,plain_value,is_sensitive,updated_by) VALUES('MARKETPLACE.ONLINE_VENDOR','MARKETPLACE','vendor-1',FALSE,'alice')");
+  var first=asCustomer("customer",()->marketplace.put(100,new CartService.Item(1,1)));
+  asCustomer("customer",()->marketplace.archivePurchased(100,1,Map.of(1L,1)));
+  var second=asCustomer("customer",()->marketplace.put(100,new CartService.Item(1,1)));
+  asCustomer("customer",()->marketplace.archivePurchased(100,1,Map.of(1L,1)));
+  var current=asCustomer("customer",()->marketplace.put(100,new CartService.Item(1,1)));
   try(var pool=Executors.newFixedThreadPool(2)) {
    Callable<Boolean> a=()->restoreAttempt(first.id(),current.id()),b=()->restoreAttempt(second.id(),current.id());
    int count=0;for(var result:pool.invokeAll(List.of(a,b)))if(result.get())count++;
@@ -1693,14 +1686,14 @@ class PosTest {
  boolean restoreAttempt(String archived,String current){try{asCustomer("customer",()->marketplace.restore(100,new CartService.Restore(archived,current)));return true;}catch(org.springframework.web.server.ResponseStatusException e){return false;}}
  com.saumya.pos.checkout.CheckoutService.PosDraft posDraft(){return new CheckoutService.PosDraft(session,List.of(new CheckoutService.Item(1,1)),true,null,null);}
  com.saumya.pos.checkout.CheckoutService.Draft onlineDraft(String key){
-  var cart=asCustomer("customer",()->marketplace.put(100,new CartService.Item("vendor-1",1,1)));
+  var cart=asCustomer("customer",()->marketplace.put(100,new CartService.Item(1,1)));
   return asCustomer("customer",()->checkout.online("customer",key,new com.saumya.pos.checkout.CheckoutService.OnlineDraft(cart.id())));
  }
  void configureOnline(){customers();update("UPDATE tenants SET online_branch_id=id");}
 
  @Test void onlineDeliveryAddressIsTenantScopedAndPartOfDraftIdempotency(){
   configureOnline();
-  var cart=asCustomer("customer",()->marketplace.put(100,new CartService.Item("vendor-1",1,1)));
+  var cart=asCustomer("customer",()->marketplace.put(100,new CartService.Item(1,1)));
   String address="18 Example Lane, Pune\n411001";
   var request=new CheckoutService.OnlineDraft(cart.id(),address);
   var draft=asCustomer("customer",()->checkout.online("customer","delivery-draft",request));
@@ -1776,7 +1769,7 @@ class PosTest {
   assertThat(db.queryForObject("SELECT COUNT(*) FROM stock_reservations",Integer.class)).isZero();
  }
  @Test void onlineReservationRacingWalkInSaleCannotOversell() throws Exception {
-  configureOnline();var cart=asCustomer("customer", () -> marketplace.put(100,new CartService.Item("vendor-1",1,1)));
+  configureOnline();var cart=asCustomer("customer", () -> marketplace.put(100,new CartService.Item(1,1)));
   try(var pool=Executors.newFixedThreadPool(2)){
    Callable<Boolean> online=()->{try{asCustomer("customer",()->checkout.online("customer","race-online",new com.saumya.pos.checkout.CheckoutService.OnlineDraft(cart.id())));return true;}catch(org.springframework.web.server.ResponseStatusException e){return false;}};
    Callable<Boolean> pos=()->attempt("race-pos-sale");int won=0;
@@ -1787,7 +1780,7 @@ class PosTest {
   assertThat(db.queryForObject("SELECT quantity-reserved FROM inventory WHERE tenant_id=1",Integer.class)).isZero();
  }
  @Test void draftHttpSecurityOwnershipAndContextConstraints() throws Exception {
-  configureOnline();var cart=asCustomer("customer", () -> marketplace.put(100,new CartService.Item("vendor-1",1,1)));
+  configureOnline();var cart=asCustomer("customer", () -> marketplace.put(100,new CartService.Item(1,1)));
   String payload="{\"expectedCartId\":\""+cart.id()+"\"}";
   mvc.perform(post("/api/v1/customer/checkout/drafts").with(csrf()).contentType("application/json").content(payload).header("Idempotency-Key","http-draft1").with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.anonymous())).andExpect(status().isUnauthorized());
   mvc.perform(post("/api/v1/customer/checkout/drafts").with(user("customer").authorities(()->"CUSTOMER")).contentType("application/json").content(payload).header("Idempotency-Key","http-draft1")).andExpect(status().isForbidden());
@@ -1938,7 +1931,7 @@ class PosTest {
   mvc.perform(put(path).with(csrf()).with(user("manager").authorities(()->"CATALOG_PROMOTION_MANAGE",()->"POS_DISCOUNT_APPROVE")).contentType("application/json").content(body)).andExpect(status().isOk());
   assertThat(db.queryForObject("SELECT COUNT(*) FROM catalog_promotion_audit",Integer.class)).isEqualTo(1);assertThat(db.queryForObject("SELECT actor FROM catalog_promotion_audit",String.class)).isEqualTo("manager");
   mvc.perform(get("/api/v1/marketplace/vendors/vendor-1/products/1")).andExpect(status().isOk()).andExpect(jsonPath("$.listPrice").value(100)).andExpect(jsonPath("$.unitTotal").value(99));
-  var cart=asCustomer("customer", () -> marketplace.put(100,new CartService.Item("vendor-1",1,1)));assertThat(cart.total()).isEqualByComparingTo("99");assertThat(cart.items().getFirst().discount()).isEqualByComparingTo("10");
+  var cart=asCustomer("customer", () -> marketplace.put(100,new CartService.Item(1,1)));assertThat(cart.total()).isEqualByComparingTo("99");assertThat(cart.items().getFirst().discount()).isEqualByComparingTo("10");
   var receipt=as("alice", () -> as("alice", () -> checkout.cashSale(a.cashier(),"promotion-cash",sale(1,"100"))));assertThat((BigDecimal)receipt.get("total")).isEqualByComparingTo("99");
   var item=(Map<?,?>)((List<?>)receipt.get("items")).getFirst();assertThat((BigDecimal)item.get("list_price")).isEqualByComparingTo("100");assertThat((BigDecimal)item.get("discount")).isEqualByComparingTo("10");
   as("manager", () -> promotions.approve(1,"manager",1,new com.saumya.pos.catalog.PromotionService.Change(new BigDecimal("20"),"New approved offer")));
@@ -2462,12 +2455,12 @@ class PosTest {
   assertThat(as("alice",()->stock.atBranch(1,1,1))).isEqualTo(1);assertThat(db.queryForObject("SELECT COUNT(*) FROM orders",Integer.class)).isZero();assertThat(db.queryForObject("SELECT COUNT(*) FROM carts",Integer.class)).isZero();
  }
  @Test void publicVendorDirectoryRejectsUnboundedInput() throws Exception {
-  for(String[] bad:List.of(new String[]{"q","x".repeat(121)},new String[]{"q","bad\nquery"},new String[]{"size","49"},new String[]{"page","-1"}))mvc.perform(get("/api/v1/marketplace/directory").param(bad[0],bad[1])).andExpect(status().isBadRequest());
+  for(String[] bad:List.of(new String[]{"q","x".repeat(121)},new String[]{"q","bad\nquery"},new String[]{"size","49"},new String[]{"page","-1"}))mvc.perform(undefined.param(bad[0],bad[1])).andExpect(status().isBadRequest());
  }
 
  @Test void browsingAnotherVendorDirectoryPagePreservesExistingCustomerCart() throws Exception {
-  customers();var cart=asCustomer("customer", () -> marketplace.put(100,new CartService.Item("vendor-1",1,1)));
-  mvc.perform(get("/api/v1/marketplace/directory").param("q","vendor-2")).andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(1));
+  customers();var cart=asCustomer("customer", () -> marketplace.put(100,new CartService.Item(1,1)));
+  mvc.perform(undefined.param("q","vendor-2")).andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(1));
   assertThat(asCustomer("customer", () -> marketplace.cart(100))).isEqualTo(cart);assertThat(db.queryForObject("SELECT COUNT(*) FROM carts",Integer.class)).isEqualTo(1);assertThat(db.queryForObject("SELECT COUNT(*) FROM stock_reservations",Integer.class)).isZero();assertThat(db.queryForObject("SELECT COUNT(*) FROM orders",Integer.class)).isZero();
  }
 
@@ -2632,25 +2625,36 @@ class PosTest {
   assertThat(db.queryForObject("SELECT COUNT(*) FROM tenant_customers WHERE customer_id=949001",Integer.class)).isEqualTo(3);
   assertThat(db.queryForObject("SELECT COUNT(*) FROM tenant_customers WHERE customer_id=949002",Integer.class)).isEqualTo(1);
  }
- @Test void demoGlobalCustomerPurchasesFromTwoVendorsWithoutMixingCartsOrdersOrStock() throws Exception {
+ @Test void demoCustomerCanShopOnlyThePlatformSelectedSellerAndKeepsHistoricalOrders() throws Exception {
   multiVendorDemo();String name="asha@customer.demo.test",token=demoToken(name,"AshaBuyer2026!");
-  var first=asCustomer(name,()->marketplace.put(949001,new CartService.Item("saumya-rooftops",910301,1)));
-  mvc.perform(post("/api/v1/customer/cart/items").header("Authorization","Bearer "+token).with(csrf()).contentType("application/json").content("{\"vendorSlug\":\"helio-rural\",\"productId\":920301,\"quantity\":1}")).andExpect(status().isConflict());
+  update("INSERT INTO platform_configuration(config_key,category,plain_value,is_sensitive,updated_by) VALUES('MARKETPLACE.ONLINE_VENDOR','MARKETPLACE','saumya-rooftops',FALSE,'alice')");
+  mvc.perform(get("/api/v1/marketplace/storefront")).andExpect(status().isOk()).andExpect(jsonPath("$.slug").value("saumya-rooftops"));
+  var first=asCustomer(name,()->marketplace.put(949001,new CartService.Item(910301,1)));
+  mvc.perform(post("/api/v1/customer/cart/items").header("Authorization","Bearer "+token).with(csrf()).contentType("application/json").content("{\"productId\":920301,\"quantity\":1}")).andExpect(status().isNotFound());
   assertThat(asCustomer(name,()->marketplace.cart(949001)).id()).isEqualTo(first.id());
-  var switched=asCustomer(name,()->marketplace.switchVendor(949001,new CartService.Switch(first.id(),"helio-rural",920301,1)));
-  assertThat(asCustomer(name,()->marketplace.history(949001))).extracting(CartService.Cart::id).contains(first.id());
-  asCustomer(name,()->marketplace.switchVendor(949001,new CartService.Switch(switched.id(),"saumya-rooftops",910301,1)));
-  var ids=new ArrayList<String>();
-  for(var item:List.of(new CartService.Item("saumya-rooftops",910301,1),new CartService.Item("helio-rural",920301,1))){
-   var cart=asCustomer(name,()->marketplace.put(949001,item));var draft=asCustomer(name,()->checkout.online(name,"demo-buy-"+item.vendorSlug(),new CheckoutService.OnlineDraft(cart.id())));
-   var payment=asCustomer(name,()->payments.start(name,draft.id(),"UPI"));asCustomer(name,()->payments.confirm(name,draft.id(),payment.attemptId()));ids.add(draft.id());
-   mvc.perform(get("/api/v1/customer/orders/"+draft.id()).header("Authorization","Bearer "+token)).andExpect(status().isOk());
-   mvc.perform(get("/api/v1/customer/orders/"+draft.id()).header("Authorization","Bearer "+demoToken("rahul@customer.demo.test","RahulBuyer2026!"))).andExpect(status().isNotFound());
-  }
-  assertThat(asCustomer(name,()->checkout.onlineList(name))).hasSize(2).extracting(CheckoutService.Draft::vendorName).containsExactlyInAnyOrder("Saumya Solar Rooftops","Helio Rural Energy");
+  var firstDraft=asCustomer(name,()->checkout.online(name,"demo-buy-sa",new CheckoutService.OnlineDraft(first.id())));
+  var firstPayment=asCustomer(name,()->payments.start(name,firstDraft.id(),"UPI"));
+  asCustomer(name,()->payments.confirm(name,firstDraft.id(),firstPayment.attemptId()));
+  mvc.perform(get("/api/v1/customer/orders/"+firstDraft.id()).header("Authorization","Bearer "+token)).andExpect(status().isOk());
+  mvc.perform(get("/api/v1/customer/orders/"+firstDraft.id()).header("Authorization","Bearer "+demoToken("rahul@customer.demo.test","RahulBuyer2026!"))).andExpect(status().isNotFound());
+
+  update("UPDATE platform_configuration SET plain_value='helio-rural' WHERE config_key='MARKETPLACE.ONLINE_VENDOR'");
+  mvc.perform(get("/api/v1/marketplace/storefront")).andExpect(status().isOk()).andExpect(jsonPath("$.slug").value("helio-rural"));
+  assertThat(asCustomer(name,()->marketplace.cart(949001)).items()).isEmpty();
+  assertThatThrownBy(()->asCustomer(name,()->marketplace.put(949001,new CartService.Item(920301,1))))
+      .isInstanceOf(org.springframework.web.server.ResponseStatusException.class).hasMessageContaining("seller changed");
+  var second=asCustomer(name,()->marketplace.put(949001,new CartService.Item(920301,1)));
+  var secondDraft=asCustomer(name,()->checkout.online(name,"demo-buy-hr",new CheckoutService.OnlineDraft(second.id())));
+  var secondPayment=asCustomer(name,()->payments.start(name,secondDraft.id(),"UPI"));
+  asCustomer(name,()->payments.confirm(name,secondDraft.id(),secondPayment.attemptId()));
+  mvc.perform(get("/api/v1/customer/orders/"+secondDraft.id()).header("Authorization","Bearer "+token)).andExpect(status().isOk());
+  var orders=asCustomer(name,()->checkout.onlineList(name));
+  assertThat(orders).hasSize(2).extracting(CheckoutService.Draft::vendorName).containsExactlyInAnyOrder("Saumya Solar Rooftops","Helio Rural Energy");
   assertThat(db.queryForObject("SELECT COUNT(*) FROM orders WHERE customer_id=949001 AND status='PAID'",Integer.class)).isEqualTo(2);
-  assertThat(db.queryForObject("SELECT COUNT(*) FROM order_items i JOIN products p ON p.id=i.product_id WHERE i.order_id IN (?,?) AND i.tenant_id<>p.tenant_id",Integer.class,ids.get(0),ids.get(1))).isZero();
-  assertThat(db.queryForObject("SELECT quantity-reserved FROM inventory WHERE tenant_id=? AND branch_id=? AND product_id=?",Integer.class,910001L,910001L,910301L)).isEqualTo(39);assertThat(db.queryForObject("SELECT quantity-reserved FROM inventory WHERE tenant_id=? AND branch_id=? AND product_id=?",Integer.class,920001L,920001L,920301L)).isEqualTo(11);assertThat(db.queryForObject("SELECT quantity-reserved FROM inventory WHERE tenant_id=? AND branch_id=? AND product_id=?",Integer.class,930001L,930001L,930301L)).isEqualTo(35);
+  assertThat(db.queryForObject("SELECT COUNT(*) FROM order_items i JOIN products p ON p.id=i.product_id WHERE i.order_id IN (?,?) AND i.tenant_id<>p.tenant_id",Integer.class,firstDraft.id(),secondDraft.id())).isZero();
+  assertThat(db.queryForObject("SELECT quantity-reserved FROM inventory WHERE tenant_id=? AND branch_id=? AND product_id=?",Integer.class,910001L,910001L,910301L)).isEqualTo(39);
+  assertThat(db.queryForObject("SELECT quantity-reserved FROM inventory WHERE tenant_id=? AND branch_id=? AND product_id=?",Integer.class,920001L,920001L,920301L)).isEqualTo(11);
+  assertThat(db.queryForObject("SELECT quantity-reserved FROM inventory WHERE tenant_id=? AND branch_id=? AND product_id=?",Integer.class,930001L,930001L,930301L)).isEqualTo(35);
   assertThat(db.queryForObject("SELECT SUM(reserved) FROM inventory WHERE tenant_id IN (910001,920001,930001)",Integer.class)).isZero();
  }
  @Test void demoTokensEnforcePlatformAndVendorAndCustomerBoundaries() throws Exception {
@@ -3226,7 +3230,7 @@ class PosTest {
 
  @Test void transactionFailureInjectionMatrixRollsBackOnlinePosReservationPaymentSaleReceiptLedgerAndInventory(){
   configureOnline();
-  var cart=asCustomer("customer",()->marketplace.put(100,new CartService.Item("vendor-1",1,1)));
+  var cart=asCustomer("customer",()->marketplace.put(100,new CartService.Item(1,1)));
   assertThatThrownBy(()->asCustomer("customer",()->new org.springframework.transaction.support.TransactionTemplate(transactions).execute(status->{
     checkout.online("customer","p2-matrix-online",new CheckoutService.OnlineDraft(cart.id()));
     throw new IllegalStateException("Inject failure after online order and stock reservation writes");
@@ -3784,7 +3788,7 @@ class PosTest {
 
   String customerA="asha@customer.demo.test",customerB="rahul@customer.demo.test";
   String tokenA=demoToken(customerA,"AshaBuyer2026!"),tokenB=demoToken(customerB,"RahulBuyer2026!");
-  asCustomer(customerA,()->marketplace.put(949001,new CartService.Item("saumya-rooftops",910301,1)));
+  asCustomer(customerA,()->marketplace.put(949001,new CartService.Item(910301,1)));
   String ownCart=mvc.perform(get("/api/v1/customer/cart").header("Authorization","Bearer "+tokenA))
     .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
   assertThat(ownCart).contains("910301");
@@ -4259,7 +4263,7 @@ class PosTest {
   // a made-up identifier and mistaking the resulting ownership 404 for coverage.
   String matrixCustomer="asha@customer.demo.test";
   asCustomer(matrixCustomer,()->marketplace.put(949001,
-      new CartService.Item("saumya-rooftops",910301,1)));
+      new CartService.Item(910301,1)));
   var matrixCart=asCustomer(matrixCustomer,()->marketplace.cart(949001));
   asCustomer(matrixCustomer,()->checkout.online(matrixCustomer,"p006-matrix-actor-order",
       new CheckoutService.OnlineDraft(matrixCart.id())));

@@ -101,6 +101,8 @@ export function resolveWorkspaceRoute(mode: WorkspaceMode, pathname = window.loc
   const items = navigationItems(mode);
   const path = normalizedPathname(pathname);
 
+  if (mode === 'pos' && path === '/vendor') return 'checkout';
+
   if (mode === 'online') {
     if (path === '/customer/associate') return 'customer-purchases';
     if (path === '/' || path === '/shop') return 'storefront-products';

@@ -10,11 +10,7 @@ test('Public marketplace: platform-selected store and catalogue are available wi
   expect(selectedSeller.name).toBeTruthy();
 
   await page.goto('/');
-  const selectedStoreUrl = new RegExp(`/vendors/${selectedSeller.slug}/productsimport { test, expect } from '@playwright/test';
-import AxeBuilder from '@axe-core/playwright';
-import { apiAs, demo, ensureCustomSalesRole, signIn } from './helpers';
-
-);
+  const selectedStoreUrl = new RegExp('/vendors/' + selectedSeller.slug + '/products');
   await expect(page).toHaveURL(selectedStoreUrl);
   await expect(page.getByRole('heading', { name: 'Online Store', level: 1 })).toBeVisible();
   const catalogue = page.getByRole('region', { name: 'Vendor products' });

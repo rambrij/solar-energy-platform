@@ -33,7 +33,7 @@ The following demo employee identities have no effective vendor permissions:
 
 ## Fresh local setup
 
-Follow [Clean Development Database Setup](../implementation/CLEAN_DEVELOPMENT_DATABASE.md). The procedure resets the disposable Compose MySQL volume before the clean Flyway install. With `SPRING_PROFILES_ACTIVE=local`, the demo callback runs automatically after Flyway applies V1.
+Follow [Clean Development Database Setup](../implementation/CLEAN_DEVELOPMENT_DATABASE.md). The procedure resets the disposable Compose MySQL volume before the clean Flyway install. With `SPRING_PROFILES_ACTIVE=local`, the demo callback runs automatically after Flyway applies the production migration chain V1–V29.
 
 ## Platform account
 

@@ -14,7 +14,7 @@ Run [46300249738](https://github.com/rambrij/solar-energy-platform/actions/runs/
 
 The report generator also recorded 52/52 P0-06 actor scenarios passing, 256/256 missing-permission HTTP checks passing, 142/142 persisted actor endpoint checks passing and zero protected routes without persisted actor authorization evidence.
 
-The branch head has since advanced through documentation corrections and a one-line cleanup removing an unnecessary `?? '/vendor'` fallback after `vendorWorkspacePath` was made total. The latest branch-head workflow run is [46302492360](https://github.com/rambrij/solar-energy-platform/actions/runs/46302492360); it was queued when this document was updated. Recheck that run before describing the latest head as CI-verified.
+The branch head has since advanced through documentation corrections and a one-line cleanup removing an unnecessary `?? '/vendor'` fallback after `vendorWorkspacePath` was made total. Recheck the latest GitHub Actions run for the current branch head before describing that head as CI-verified; the run recorded above is the latest completed full-pipeline result at the earlier snapshot.
 
 ---
 

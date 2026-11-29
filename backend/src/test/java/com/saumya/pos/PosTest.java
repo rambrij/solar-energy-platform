@@ -762,13 +762,12 @@ class PosTest {
   assertThat(db.queryForObject("SELECT discount_reason FROM orders",String.class)).isEqualTo("Approved sale");
   assertThat(db.queryForObject("SELECT COUNT(*) FROM inventory_ledger",Integer.class)).isZero();
  }
- @Test void mixedVendorCartReturnsStableProblem() throws Exception {
-  configureOnline();asCustomer("customer", () -> marketplace.put(100,new CartService.Item(1,1)));
+ @Test void nonSelectedSellerProductCannotBeAddedToCustomerCart() throws Exception {
+  configureOnline();asCustomer("customer",()->marketplace.put(100,new CartService.Item(1,1)));
   mvc.perform(post("/api/v1/customer/cart/items").with(csrf()).with(user("customer").authorities(()->"CUSTOMER"))
-   .contentType("application/json").content("{\"vendorSlug\":\"vendor-2\",\"productId\":2,\"quantity\":1}"))
-   .andExpect(status().isConflict()).andExpect(content().contentTypeCompatibleWith("application/problem+json"))
-   .andExpect(jsonPath("$.code").value("CART_VENDOR_MISMATCH"));
-  assertThat(asCustomer("customer", () -> marketplace.cart(100)).vendorSlug()).isEqualTo("vendor-1");
+   .contentType("application/json").content("{\"productId\":2,\"quantity\":1}"))
+   .andExpect(status().isNotFound());
+  assertThat(asCustomer("customer",()->marketplace.cart(100)).vendorSlug()).isEqualTo("vendor-1");
  }
  @Test void customerReceiptUsesSavedFactsAndCopiesDoNotCreateFinancialWrites(){
   configureOnline();update("UPDATE branches SET invoice_required=TRUE WHERE id=1");var draft=onlineDraft("receipt-online");var attempt=asCustomer("customer", () -> payments.start("customer",draft.id(),"UPI"));asCustomer("customer", () -> payments.confirm("customer",draft.id(),attempt.attemptId()));
@@ -1515,7 +1514,7 @@ class PosTest {
   update("INSERT INTO platform_configuration(config_key,category,plain_value,is_sensitive,updated_by) VALUES('MARKETPLACE.ONLINE_VENDOR','MARKETPLACE','saumya-rooftops',FALSE,'alice')");
   mvc.perform(get("/api/v1/marketplace/storefront")).andExpect(status().isOk()).andExpect(jsonPath("$.slug").value("saumya-rooftops"));
   mvc.perform(get("/api/v1/marketplace/vendors")).andExpect(status().isNotFound());
-  mvc.perform(undefined).andExpect(status().isNotFound());
+  mvc.perform(get("/api/v1/marketplace/vendors")).andExpect(status().isNotFound());
   mvc.perform(get("/api/v1/marketplace/vendors/saumya-rooftops/catalogue")).andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(1));
   for(String resource:List.of("products","products/2","categories","catalogue","packages","products/2/images"))
    mvc.perform(get("/api/v1/marketplace/vendors/vendor-2/"+resource)).andExpect(status().isNotFound());
@@ -1547,7 +1546,7 @@ class PosTest {
   update("INSERT INTO products(id,tenant_id,sku,barcode,name,price,tax_rate,published) VALUES(3,1,'SECRET',NULL,'Private draft',1,0,FALSE)");
   mvc.perform(get("/api/v1/marketplace/storefront")).andExpect(status().isOk()).andExpect(jsonPath("$.slug").value("vendor-1"));
   mvc.perform(get("/api/v1/marketplace/vendors/vendor-1/products")).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1)).andExpect(jsonPath("$[0].name").value("Panel"));
-  mvc.perform(undefined).andExpect(status().isNotFound());
+  mvc.perform(get("/api/v1/marketplace/vendors")).andExpect(status().isNotFound());
   mvc.perform(get("/api/v1/marketplace/vendors/vendor-2/products")).andExpect(status().isNotFound());
  }
  @Test void customerCartIsBoundToThePlatformSelectedSellerAndCannotBeSwitched() throws Exception {
@@ -1556,7 +1555,7 @@ class PosTest {
   assertThat(cart.vendorSlug()).isEqualTo("vendor-1");
   assertThatThrownBy(()->asCustomer("customer",()->marketplace.put(100,new CartService.Item(2,1))));
   assertThat(asCustomer("customer",()->marketplace.cart(100)).id()).isEqualTo(cart.id());
-  mvc.perform(undefined).andExpect(status().isNotFound());
+  mvc.perform(get("/api/v1/marketplace/vendors")).andExpect(status().isNotFound());
   mvc.perform(post("/api/v1/customer/cart/switch").with(csrf()).contentType("application/json")
       .content("{\"expectedCartId\":\""+cart.id()+"\",\"vendorSlug\":\"vendor-2\",\"productId\":2,\"quantity\":1}"))
       .andExpect(status().isNotFound());

@@ -1,14 +1,23 @@
 # Global identity and secure browser sessions
 
-HTTP Basic and the separate employee password store have been removed. Flyway V28 moves existing staff credentials into global `users`, retains employee tenant/branch membership, and makes permission grants tenant-owned with composite membership constraints. Duplicate staff/customer usernames stop migration for deliberate identity resolution rather than silently merging credentials.
+The application uses global user identity with separate Customer, Vendor and Platform actor contexts. A user operates in one active actor context at a time; permissions are not merged across contexts. Customer/Vendor context selection and Vendor membership scope are resolved and validated by the server. Request-supplied tenant or membership identifiers are selectors only, never authorization evidence.
 
-`POST /api/v1/auth/register`, `/login`, `/refresh`, `/logout`; `GET /csrf`, `/me`. Customer registration is global. Vendor employees require a provisioned membership and grants. Login returns a five-minute HS256 JWT and account capabilities; the refresh token is returned only as an HttpOnly SameSite=Strict cookie, Secure outside local/test. Refresh tokens are 256-bit random bearer values, stored only as SHA-256 hashes. Every rotation consumes the old token; reuse revokes the whole family and invalidates family access tokens. Logout revokes the family. Global enabled state and active vendor membership/permissions are rechecked on every JWT request.
+The authentication API is rooted at `/api/v1/auth`:
 
-The browser stores access JWTs only in memory. It restores through the refresh cookie, serializes concurrent refresh requests, and prevents an old in-flight refresh from overwriting a later sign-in/sign-out. Cookie-based auth mutations require CSRF. Bearer-only requests follow Spring Resource Server's bearer CSRF exemption; browser helpers continue sending CSRF for their mutations.
+- `GET /csrf` obtains the CSRF token used by cookie-authenticated browser mutations.
+- `POST /login`, `/register`, `/refresh`, `/context` and `/logout` manage identity and sessions.
+- `GET /me` returns the authoritative active actor context and effective permissions.
+- `POST /sessions/revoke-others` revokes other Customer refresh-token families while preserving the current family.
 
-Local/test may use an ephemeral signing key. Other environments fail startup without AUTH_JWT_SECRET containing at least 32 random bytes encoded as base64. Inject production signing material from secret management, never source control. The local Docker `.env.example` explicitly selects local; production must select an appropriate profile and configure the secret. Local seed scripts use the global user schema and must not run in production.
+Login issues a short-lived access JWT. The refresh credential is returned only in an HttpOnly, SameSite=Strict cookie scoped to `/api/v1/auth`; it is Secure outside local/test. Refresh credentials are random bearer values persisted as SHA-256 hashes. Rotation consumes the old token; detected reuse revokes the token family. Logout and context switching revoke the prior family. The backend revalidates the global account and active actor scope against persisted state during authenticated requests and refresh.
 
-The existing membership model assigns one employee identity to one vendor branch. A multi-membership selection UX is not implemented; no client-selected tenant override is accepted. Platform administration/MFA, verified email delivery and broader identity lifecycle remain separate foundation work; do not claim the whole SRS identity module is complete from this commercial-session slice.
+The browser keeps access JWTs in memory and restores sessions through the refresh cookie. Browser helpers serialize refresh requests and send CSRF tokens for cookie-authenticated mutations. Do not persist access tokens in local storage or treat frontend navigation visibility as authorization.
+
+Local/test may use an ephemeral signing key. Non-local environments must provide `AUTH_JWT_SECRET` with at least 32 random bytes encoded as base64. Supply production signing material through secret management, never source control. Local seed scripts must not run in production.
+
+The active schema is defined by the ordered SQL Flyway migrations under `backend/src/main/resources/db/migration/`. Do not attribute global identity to V28: V28 is the serial-aware warehouse-transfer migration in the current migration sequence. When schema ownership changes, update this document from the migration and entity sources rather than relying on historical migration numbers.
+
+The current employee membership model supports one Vendor membership per username. A multi-membership selection UX is not implemented; no client-selected tenant override is accepted. Platform administration/MFA, verified email delivery and broader identity lifecycle remain separate foundation work; do not claim the whole SRS identity module is complete from this commercial-session slice.
 
 ## Customer self-service session security
 

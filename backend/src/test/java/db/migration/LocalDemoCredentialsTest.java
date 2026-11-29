@@ -25,6 +25,11 @@ class LocalDemoCredentialsTest {
         new ResourceDatabasePopulator(new ByteArrayResource(identities.getBytes(StandardCharsets.UTF_8))).execute(source);
 
         assertThat(db.queryForObject(
+            "SELECT plain_value FROM platform_configuration WHERE config_key='MARKETPLACE.ONLINE_VENDOR'",
+            String.class
+        )).isEqualTo("saumya-rooftops");
+
+        assertThat(db.queryForObject(
             "SELECT COUNT(*) FROM users WHERE username LIKE '%@somya.local' AND enabled=TRUE", Integer.class
         )).isEqualTo(33);
         assertThat(db.queryForObject(
@@ -97,6 +102,8 @@ class LocalDemoCredentialsTest {
     }
 
     private void createSchema(JdbcTemplate db) {
+        db.execute("CREATE TABLE tenants(id BIGINT PRIMARY KEY,name VARCHAR(160) NOT NULL,slug VARCHAR(100) UNIQUE,online_branch_id BIGINT,lifecycle_status VARCHAR(20) NOT NULL DEFAULT 'PENDING',legal_name VARCHAR(180) NOT NULL DEFAULT '',contact_email VARCHAR(100),contact_phone VARCHAR(30),tax_identifier VARCHAR(40),address VARCHAR(500),initial_vendor_admin_username VARCHAR(100),terms_accepted_at TIMESTAMP,created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,version BIGINT NOT NULL DEFAULT 0,CHECK(lifecycle_status IN ('PENDING','UNDER_REVIEW','ACTIVE','SUSPENDED','CLOSED')))");
+        db.update("INSERT INTO tenants(id,name,lifecycle_status,legal_name,slug) VALUES (910001,'Saumya Solar Rooftops','ACTIVE','Saumya Solar Rooftops','saumya-rooftops'),(920001,'Helio Rural Energy','ACTIVE','Helio Rural Energy','helio-rural'),(930001,'Lumina Solar Lighting','ACTIVE','Lumina Solar Lighting','lumina-lighting')");
         db.execute("CREATE TABLE users(id BIGINT PRIMARY KEY,username VARCHAR(100) UNIQUE,password_hash VARCHAR(200),enabled BOOLEAN)");
         db.execute("CREATE TABLE employees(username VARCHAR(100) PRIMARY KEY,tenant_id BIGINT,branch_id BIGINT,enabled BOOLEAN,UNIQUE(tenant_id,username))");
         db.execute("CREATE TABLE employee_role_assignments(tenant_id BIGINT,branch_id BIGINT,username VARCHAR(100),role_id BIGINT,active BOOLEAN,assigned_by VARCHAR(100),revoked_by VARCHAR(100),revoked_at TIMESTAMP,PRIMARY KEY(tenant_id,username,role_id))");

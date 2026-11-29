@@ -10,7 +10,7 @@ One Spring Boot application, one MySQL 8.4 shared schema and one transaction bou
 | `returns` | `ReturnService`, `ReturnRules` and scoped HTTP adapter | JPA intake aggregate/items/events; original-sale/stock calls use public APIs |
 | `checkout` | `CheckoutService`, `OrderHistoryService` and HTTP adapters | JPA canonical draft orders/lines, lifecycle and scheduled expiry |
 | `cart` | `CartService` and its command/result records | JPA cart aggregate/items, lifecycle `@Version`, active-customer uniqueness |
-| `catalog` | `CatalogService` DTOs and locked sale-product lookup | JPA products; immutable public directory read model over tenants |
+| `catalog` | `CatalogService` DTOs and locked sale-product lookup | JPA products, categories, images, promotions and solar packages |
 | `inventory` | `InventoryService` availability and scoped issue | JPA balances and reservation ledger with pessimistic tenant/branch/product locks |
 | `identity` | `CustomerAccess` resolution/transactional customer lock | JPA customer profile repository; global user resolution projection |
 | `retail` | `PosService` and POS HTTP adapter | Existing cashier sessions, cash sale/order/receipt/invoice, shift review and audit SQL |
@@ -22,19 +22,21 @@ Entities and Spring Data repositories reside under their owner's `internal` pack
 
 Spring Data JPA is the default for the migrated catalogue/cart/customer/inventory models. Flyway alone creates/changes the schema; Hibernate uses `ddl-auto: validate`, and Open EntityManager in View is disabled. Composite database foreign keys remain authoritative for same-tenant child ownership. Customer-facing cross-vendor cart/history queries are customer-scoped; all item/product/stock lookups carry tenant scope. Cart restore validates ownership, state and publication before archiving the current cart. Customer row locks serialize cart changes; the cart row version guards lifecycle updates. The active-customer slot is flushed before restoring another cart within the same transaction.
 
-The auto-configured `JpaTransactionManager` binds JPA and JDBC work to the same datasource transaction. POS now uses catalogue and inventory services rather than accessing their repositories. Inventory issue flushes its managed balance update before legacy SQL accounting continues. A regression test confirms that both the actual JPA stock decrement and a JDBC financial/audit write roll back together; sale concurrency/idempotency suites run in H2 and MySQL CI jobs.
+The auto-configured `JpaTransactionManager` binds JPA and JDBC work to the same datasource transaction. POS now uses catalogue and inventory services rather than accessing their repositories. Inventory issue flushes its managed balance update before current retail JDBC accounting continues. A regression test confirms that both the actual JPA stock decrement and a JDBC financial/audit write roll back together; sale concurrency/idempotency suites run in H2 and MySQL CI jobs.
 
-## Explicit staged-migration exceptions
+## Current persistence and identity boundaries
 
-Legacy POS/session accounting and the technical authentication/membership bridge continue to use JDBC. The POS issue-ledger record is still written with the order accounting in the same transaction. Authentication reads legacy employee grants and global user credentials through the existing bootstrap adapter; employee/tenant membership validation is retained in retail during this migration. These are documented existing-boundary exceptions, not permission for new modules to import other repositories. They remain candidates for later module-owned JPA migration. This change does not claim a complete ORM or JWT identity migration.
+Retail retains JDBC for the POS/session ledger, cash drawer, receipt and invoice writes that must commit atomically with JPA-owned order and inventory operations. This is the current retail persistence implementation, not a legacy API or fallback. The shared `JpaTransactionManager` binds JPA and JDBC work to one datasource transaction.
 
-Online paid checkout, approved provider adapters and fulfilment remain separate release gates. Archived-cart recovery does not reserve stock or create an order/payment. API routes remain backward compatible.
+Authentication uses the current JWT actor-context model. Global user credentials are resolved through the identity module; Vendor access is scoped through persisted active membership and role grants, while Platform grants remain separate. HTTP Basic authentication and legacy employee-permission fallback are not supported. The API surface implements the current V2 contracts only; obsolete storefront aliases, public-directory endpoints and the unpaged return queue are not retained.
+
+Online paid checkout, approved provider adapters and fulfilment remain separate release gates. Archived-cart recovery does not reserve stock or create an order/payment.
 
 ## Checkout draft ownership
 
 The checkout module writes canonical orders/order_items through Spring Data JPA. The existing direct cash path remains a staged JDBC writer to those tables; new reserved checkout transitions are JPA-owned and call public retail APIs for session/receipt/audit accounting. Both use the same transaction manager. Inventory owns reserved balances and reservation rows; checkout never imports its entities or repositories.
 
-V8 is a Java Flyway migration because the legacy anonymous channel check has database-generated names. It locates and replaces that check while retaining the cash equation, makes POS-only columns nullable for ONLINE orders, preserves existing paid orders, and adds same-tenant foreign keys. Hibernate still validates the migrated schema. UTC is configured for JDBC timestamps.
+V8 is a Java Flyway migration because the existing order-channel check has database-generated names. It locates and replaces that check while retaining the cash equation, makes POS-only columns nullable for ONLINE orders, preserves existing paid orders, and adds same-tenant foreign keys. Hibernate still validates the migrated schema. UTC is configured for JDBC timestamps.
 
 Creation serializes on the customer (online) or owned open session (POS), locks catalogue products in ID order and then inventory. Cash finalization locks the outlet sequence, owned order, session, products and stock; cancellation/expiry lock the order and stock. Cleanup scans at most 100 expired drafts per pass and performs a separate transaction per persisted tenant/order, without relying on a request tenant context. Terminal state and hold release commit together. Session close refuses unresolved drafts. Database constraints enforce one active draft per actor/vendor, nonnegative free stock and channel-specific identity fields. Existing aggregate storefront availability remains informational; an online hold requires stock in the configured designated branch.
 
@@ -48,15 +50,15 @@ Pooled MySQL and H2 connections initialize their database session timezone to UT
 
 `catalog.ProductDetailService` exposes an explicit public DTO using catalogue publication/active-vendor rules and shared Pricing. It does not serialize the product entity or expose internal barcode/stock-location records. `checkout.SalesReportService` consumes two Spring Data JPA aggregate queries owned by checkout: one groups canonical orders by UTC event day/channel/status; the other aggregates saved PAID line tax/quantity. Keeping these separate prevents order amounts being multiplied by joined item rows. A read-only REPEATABLE_READ transaction provides one snapshot across both aggregates. Explicit tenant and assigned-branch predicates are present in both queries; online attribution uses stock_branch_id, not POS-only branch_id. The new report grant is checked independently at the HTTP boundary. No payment/order/inventory state is changed.
 
-The event timestamp is COALESCE(status_changed_at,created_at), so paid reserved drafts report on finalization day and legacy cash sales retain their creation day. Reported counts are based on the current canonical order state; this is not a historical as-of status ledger. Date range is capped at 366 inclusive days; response buckets include zero days. No new database schema or alternate analytics store is introduced. Load-testing and a dedicated indexed reporting timestamp/read model remain future scale work.
+The event timestamp is COALESCE(status_changed_at,created_at), so paid reserved drafts report on finalization day and IN_STORE cash sales without a status-change timestamp retain their creation day. Reported counts are based on the current canonical order state; this is not a historical as-of status ledger. Date range is capped at 366 inclusive days; response buckets include zero days. No new database schema or alternate analytics store is introduced. Load-testing and a dedicated indexed reporting timestamp/read model remain future scale work.
 
 ## Retail categories and approved promotions
 
-V10 adds same-tenant category assignments and catalogue promotions with separate immutable audit rows. Public categories include only categories with published products in the active vendor. Product DTO category metadata drives the UI; uncategorized legacy products remain available under Other. Composite foreign keys prevent cross-tenant classification or promotion ownership.
+V10 adds same-tenant category assignments and catalogue promotions with separate immutable audit rows. Public categories include only categories with published products in the active vendor. Product DTO category metadata drives the UI; products without a category remain available under Other. Composite foreign keys prevent cross-tenant classification or promotion ownership.
 
 Promotion mutation is a catalogue-owned JPA application service reached through an authenticated adapter that resolves employee/tenant scope and requires both catalogue-management and discount-approval grants plus CSRF. All changes require supervisor-level approval, using an effective zero override threshold. The service locks the same product row as checkout, then the rule, validates percentage/reason, and records old/new percent, actor, reason and UTC time. Identical percentage PUTs are no-ops. Product locks and a refreshed locked promotion lookup prevent stale first-level/session snapshots during concurrent checkout. New modules still import only public application APIs.
 
-Shared PromotionPricing rounds the discounted unit price HALF_UP to currency scale before the existing shared line-tax calculation. Catalogue/cart/preview and both POS paths consume it. Order lines persist list price, nominal percent and actual line savings; V10 backfills legacy list prices from saved price with zero savings. A database check enforces nonnegative, quantity-consistent savings. Reserved finalization rechecks effective price, list price, nominal promotion and tax before consuming stock. History, receipts and paid-only JPA reporting use saved savings, never today’s offer. No arbitrary client discount field or unaudited cashier override is introduced.
+Shared PromotionPricing rounds the discounted unit price HALF_UP to currency scale before the existing shared line-tax calculation. Catalogue/cart/preview and both POS paths consume it. Order lines persist list price, nominal percent and actual line savings; V10 backfills prior list-price values from saved price with zero savings. A database check enforces nonnegative, quantity-consistent savings. Reserved finalization rechecks effective price, list price, nominal promotion and tax before consuming stock. History, receipts and paid-only JPA reporting use saved savings, never today’s offer. No arbitrary client discount field or unaudited cashier override is introduced.
 
 ## POS stock return intake
 
@@ -74,7 +76,7 @@ The returns module owns the cash-refund report service and JPA aggregate reposit
 
 ## Public catalogue search read model
 
-Catalogue owns a Spring Data JPA native read projection joining products/offers/categories and the designated online inventory row. Tenant/publication/active-vendor and branch predicates constrain both page and count. This deliberate read-model table join avoids exposing inventory internals or materializing an unbounded list of stock product IDs. It never writes inventory; all cart/reservation/POS issue/reversal mutations retain public inventory service boundaries. Repeatable-read keeps metadata and data consistent, and explicit DTOs omit internal barcode/quantity fields. See CATALOGUE_SEARCH.md for the compatibility boundary and scale limitations.
+Catalogue owns a Spring Data JPA native read projection joining products/offers/categories and the designated online inventory row. Tenant/publication/active-vendor and branch predicates constrain both page and count. This deliberate read-model table join avoids exposing inventory internals or materializing an unbounded list of stock product IDs. It never writes inventory; all cart/reservation/POS issue/reversal mutations retain public inventory service boundaries. Repeatable-read keeps metadata and data consistent, and explicit DTOs omit internal barcode/quantity fields. See CATALOGUE_SEARCH.md for the current read-model contract and scale limitations.
 
 ## POS catalogue read boundary
 
@@ -102,15 +104,11 @@ Returns owns a paged JPQL projection joined to the canonical tenant/branch retur
 
 ## Paged return worklist
 
-Returns owns metadata-only JPQL page/count queries with identical mandatory tenant/branch, state, UTC intake-time and reference-prefix predicates. A read-only repeatable-read service resolves canonical employee scope through the public retail API. V15 indexes the stable oldest-intake-first traversal; no other module internals or command services are imported. UI summaries pass only the selected reference into existing fresh-detail recovery. The legacy queue remains compatible. See RETURN_WORKLIST.md for bounds and live-pagination semantics.
+Returns owns metadata-only JPQL page/count queries with identical mandatory tenant/branch, state, UTC intake-time and reference-prefix predicates. A read-only repeatable-read service resolves canonical employee scope through the public retail API. V15 indexes the stable oldest-intake-first traversal; no other module internals or command services are imported. UI summaries pass only the selected reference into existing fresh-detail recovery. The unpaged top-20 queue endpoint is removed; the paged worklist is the only queue read contract. See RETURN_WORKLIST.md for bounds and live-pagination semantics.
 
 ## Immutable own-shift read model
 
-Retail owns a read-only Spring Data Repository and immutable JPA mapping of existing pos_sessions snapshot columns. Explicit DTO page/count predicates require canonical tenant, branch, cashier, CLOSED state and half-open UTC close-time bounds. A repeatable-read service supplies one response snapshot; V16 adds a traversal index. Existing session commands stay on their shared-transaction JDBC path. ArchUnit now also guards retail internals. See CLOSED_SHIFT_HISTORY.md for NULL/legacy timestamps, ownership and live-pagination semantics.
-
-## Public vendor directory read model
-
-Catalogue owns an explicit JPA vendor-card projection with identical active/nonblank-slug/search predicates for page and count. A read-only repeatable-read public application service validates bounds and escapes literal SQL LIKE characters. Marketplace depends only on that service; no identity/cart/payment repository or command is used. Fixed lower-name/ID ordering and bounded pages replace the UI's unbounded vendor fetch while preserving its legacy API. See VENDOR_DIRECTORY.md for live-offset and scale limits.
+Retail owns a read-only Spring Data Repository and immutable JPA mapping of existing pos_sessions snapshot columns. Explicit DTO page/count predicates require canonical tenant, branch, cashier, CLOSED state and half-open UTC close-time bounds. A repeatable-read service supplies one response snapshot; V16 adds a traversal index. Existing session commands stay on their shared-transaction JDBC path. ArchUnit now also guards retail internals. See CLOSED_SHIFT_HISTORY.md for nullable timestamps, ownership and live-pagination semantics.
 
 ## Product promotion audit read model
 
@@ -122,7 +120,7 @@ Retail owns a read-only immutable register mapping and JPA DTO page/count query 
 
 ## Immutable receipt display identity
 
-Retail captures new receipt seller/outlet display snapshots in its existing direct-sale/document JDBC writes, sharing the JPA transaction manager with checkout/inventory. Reserved checkout flushes PAID before the same document writer; retries bypass new capture. V19 adds nullable columns and preserves unknown legacy data. Receipt reads expose original paid/created issue time and saved identity without new foreign persistence imports or current-name fallback. UI rendering/printing does not recalculate financial facts. See RECEIPT_PRESENTATION.md.
+Retail captures new receipt seller/outlet display snapshots in its existing direct-sale/document JDBC writes, sharing the JPA transaction manager with checkout/inventory. Reserved checkout flushes PAID before the same document writer; retries bypass new capture. V19 adds nullable seller/outlet display snapshots. They are populated when a receipt is issued; unpaid drafts have no receipt identity yet. Receipt reads expose original paid/created issue time and saved identity without new foreign persistence imports or current-name fallback. UI rendering/printing does not recalculate financial facts. See RECEIPT_PRESENTATION.md.
 
 ## One cash checkout application owner
 

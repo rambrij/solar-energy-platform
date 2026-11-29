@@ -51,14 +51,14 @@ it('blocks direct navigation to a POS page without its exact permission', async 
 });
 
 it('keeps the selected public storefront available without a customer login', async () => {
-  window.history.replaceState({}, '', '/vendors');
+  window.history.replaceState({}, '', '/vendors/solar-partner/products');
   mockUseSession.mockReturnValue({status:'anonymous',loading:false,refreshing:false,account:null,error:null});
   render(<Shell mode="online"><section><h2>Public storefront content</h2></section></Shell>);
   expect(await screen.findByText('Public storefront content')).toBeTruthy();
 });
 
 it('keeps public discovery breadcrumbs aligned with the route without exposing customer navigation', async () => {
-  window.history.replaceState({}, '', '/vendors/solar-partner');
+  window.history.replaceState({}, '', '/vendors/solar-partner/products');
   mockUseSession.mockReturnValue({status:'anonymous',loading:false,refreshing:false,account:null,error:null});
   render(<Shell mode="online"><section><h2>Public storefront content</h2></section></Shell>);
   expect(await screen.findByText('Public storefront content')).toBeTruthy();
@@ -85,7 +85,7 @@ it('fails closed while permissions are loading and after an unresolved permissio
 });
 
 it('keeps public marketplace discovery visible while session restoration is pending',()=>{
-  window.history.replaceState({}, '', '/vendors');
+  window.history.replaceState({}, '', '/vendors/solar-partner/products');
   mockUseSession.mockReturnValue({status:'loading',loading:true,refreshing:true,account:null,error:null});
   render(<Shell mode="online"><section><h2>Public discovery while restoring session</h2></section></Shell>);
   expect(screen.getByText('Public discovery while restoring session')).toBeTruthy();
@@ -152,9 +152,9 @@ it('keeps the parent navigation item active for nested direct routes and refresh
 });
 
 it('moves focus into the mobile drawer, traps tab navigation and restores focus on Escape', async () => {
-  window.history.replaceState({}, '', '/vendors');
+  window.history.replaceState({}, '', '/vendors/solar-partner/products');
   grantPermissions(['CUSTOMER']);
-  render(<Shell mode="online"><section><h2>Vendor directory content</h2></section></Shell>);
+  render(<Shell mode="online"><section><h2>Selected storefront content</h2></section></Shell>);
   const toggle = screen.getByRole('button', { name: 'Open workspace menu' });
   fireEvent.click(toggle);
   const close = screen.getByRole('button', { name: 'Close workspace navigation' });

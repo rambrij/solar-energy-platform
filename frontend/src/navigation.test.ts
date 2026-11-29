@@ -36,9 +36,8 @@ it('resolves direct workspace paths and legacy section fragments', () => {
 
 it('keeps navigation paths stable for the current vendor storefront', () => {
   expect(navigationPath('online', 'storefront-products', '/vendors/vendor-1/products/12')).toBe('/vendors/vendor-1/products');
-  expect(navigationPath('online', 'storefront-products', '/customer/cart')).toBe('/vendors');
-  expect(navigationPath('online', 'vendor-directory', '/customer/cart')).toBe('/vendors');
-  expect(resolveWorkspaceRoute('online', '/vendors', '')).toBe('vendor-directory');
+  expect(navigationPath('online', 'storefront-products', '/customer/cart')).toBe('/shop');
+  expect(resolveWorkspaceRoute('online', '/vendors', '')).toBe('storefront-products');
   expect(selectedNavigation(navigationItems('pos'), 'cash-refunds')?.label).toBe('Cash Refunds');
 });
 
@@ -62,10 +61,11 @@ it('normalizes trailing slashes and never selects the first menu item for unknow
 });
 
 
-it('resolves the public vendor directory without treating a vendor storefront as the directory',()=>{
- expect(resolveWorkspaceRoute('online','/','#customer-cart')).toBe('vendor-directory');
- expect(resolveWorkspaceRoute('online','/vendors','')).toBe('vendor-directory');
- expect(resolveWorkspaceRoute('online','/vendors/','')).toBe('vendor-directory');
+it('routes all public shopping entry points to the single platform-selected storefront',()=>{
+ expect(resolveWorkspaceRoute('online','/','#customer-cart')).toBe('storefront-products');
+ expect(resolveWorkspaceRoute('online','/shop','')).toBe('storefront-products');
+ expect(resolveWorkspaceRoute('online','/vendors','')).toBe('storefront-products');
+ expect(resolveWorkspaceRoute('online','/vendors/','')).toBe('storefront-products');
  expect(resolveWorkspaceRoute('online','/vendors/saumya','')).toBe('storefront-products');
  expect(resolveWorkspaceRoute('online','/vendors/saumya/products','#customer-cart')).toBe('storefront-products');
  expect(resolveWorkspaceRoute('online','/vendors/saumya/pos','')).toBe('not-found');

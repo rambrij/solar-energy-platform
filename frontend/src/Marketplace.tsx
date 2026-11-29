@@ -43,7 +43,7 @@ function MarketplaceContent({ canShop }: { canShop: boolean }) {
   const [selectedSeller,setSelectedSeller] = useState<{slug:string;name:string}>();
   const [sellerLoading,setSellerLoading] = useState(true);
   const [sellerError,setSellerError] = useState('');
-  const slug = activeRoute === 'storefront-products' ? selectedSeller?.slug ?? '' : '';
+  const slug = selectedSeller?.slug ?? '';
   useEffect(()=>{
     let active=true;
     marketplaceApi('/api/v1/marketplace/storefront').then((seller:{slug:string;name:string})=>{

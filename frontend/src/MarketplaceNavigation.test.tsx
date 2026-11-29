@@ -8,10 +8,11 @@ afterEach(() => {
   window.history.replaceState({}, '', '/');
 });
 
-it('keeps vendor selection and the quote action available on the public home page', () => {
-  render(<MarketplaceNavigation route="vendor-directory" accountItems={[]} />);
-  expect(screen.getByRole('link', { name: 'Vendors' }).getAttribute('href')).toBe('/vendors');
-  expect(screen.getByRole('link', { name: 'Find a vendor for a quote' }).getAttribute('href')).toBe('/vendors');
+it('shows a single public shop entry without vendor discovery or selection', () => {
+  render(<MarketplaceNavigation route="storefront-products" accountItems={[]} storefrontSlug="solar-selected" storefrontAvailable />);
+  expect(screen.getByRole('link', { name: 'Shop' }).getAttribute('href')).toBe('/vendors/solar-selected/products');
+  expect(screen.queryByRole('link', { name: 'Vendors' })).toBeNull();
+  expect(screen.queryByRole('link', { name: 'Find a vendor for a quote' })).toBeNull();
   expect(screen.queryByText('My Account')).toBeNull();
   expect(screen.queryByRole('link', { name: 'Cart' })).toBeNull();
 });

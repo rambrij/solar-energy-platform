@@ -62,3 +62,11 @@ it.each(['CUSTOMER', 'VENDOR', 'PLATFORM'] as const)('rechecks %s access when na
   expect(Boolean(screen.queryByText('Platform administration surface'))).toBe(actor === 'PLATFORM');
   expect(screen.queryByText('Vendor POS surface')).toBeNull();
 });
+
+it('routes the vendor workspace root to the POS workspace instead of Page not found', () => {
+  authenticate('VENDOR');
+  window.history.replaceState({}, '', '/vendor');
+  render(<AppRouter />);
+  expect(screen.getByText('Vendor POS surface')).toBeTruthy();
+  expect(screen.queryByText('Page not found')).toBeNull();
+});

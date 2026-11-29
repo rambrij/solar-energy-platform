@@ -52,7 +52,7 @@ export default function Shell({ mode, children, availableIds }: { mode: Workspac
   const breadcrumbItems = publicRoute ? allItems : items;
   const selected = routeAllowed ? selectedNavigation(breadcrumbItems, route) : undefined;
   const groups = Array.from(new Set(items.map(item => item.group)));
-  const homePath = mode === 'pos' ? '/vendor/pos' : '/vendors';
+  const homePath = mode === 'pos' ? '/vendor/pos' : '/';
 
   function closeMobileMenu(restoreToggleFocus = false) {
     setOpen(false);
@@ -130,8 +130,9 @@ export default function Shell({ mode, children, availableIds }: { mode: Workspac
           <span className="brand-copy">Saumya Solar<small>ENERGY FOR A BRIGHTER TOMORROW</small></span>
         </a>
         <nav className="primary-navigation" aria-label="Main navigation">
-          <a href="/vendors" aria-current={mode === 'online' ? 'page' : undefined}>Marketplace</a>
-          {mode === 'pos' && <a href="/vendor/pos" aria-current="page">Store POS</a>}
+          <a href="/" aria-current={mode === 'online' && window.location.pathname === '/' ? 'page' : undefined}>Marketplace</a>
+          {mode === 'online' && <a href="/vendors">Vendors</a>}
+          {mode === 'pos' && items.some(item => item.id === 'checkout') && <a href="/vendor/pos" aria-current="page">Store POS</a>}
         </nav>
         <div className="header-tools">
           <div className="quick-jump" ref={jumpRoot} onKeyDown={event => {

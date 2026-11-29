@@ -1,0 +1,27 @@
+import App from './App';
+import AuthenticationBoundary, { SessionBootstrap } from './AuthenticationBoundary';
+import CustomerAssociation from './CustomerAssociation';
+import CustomerEmailVerification from './CustomerEmailVerification';
+import Marketplace from './Marketplace';
+import PlatformBoundary from './PlatformBoundary';
+import VendorInvitationAcceptance from './VendorInvitationAcceptance';
+import WorkspaceErrorBoundary from './WorkspaceErrorBoundary';
+import { normalizedPathname } from './navigation';
+import { usePathname } from './RouteOutlet';
+
+export default function AppRouter() {
+  const path = normalizedPathname(usePathname());
+
+  // This one-shot public flow manages its own CSRF token.
+  if (path === '/verify-email') return <WorkspaceErrorBoundary><CustomerEmailVerification /></WorkspaceErrorBoundary>;
+
+  let content;
+  if (path === '/platform' || path.startsWith('/platform/')) content = <PlatformBoundary />;
+  else if (path === '/vendor/invitation') content = <VendorInvitationAcceptance />;
+  else if (path === '/vendor' || path.startsWith('/vendor/')) content = <AuthenticationBoundary mode="pos"><App /></AuthenticationBoundary>;
+  else if (path === '/customer/associate') content = <AuthenticationBoundary permission="CUSTOMER" mode="online"><CustomerAssociation /></AuthenticationBoundary>;
+  else if (path === '/' || ['/vendors', '/customer', '/marketplace'].some(prefix => path === prefix || path.startsWith(prefix + '/'))) content = <Marketplace />;
+  else content = <main><h1>Page not found</h1><a href="/">Return to the marketplace</a></main>;
+
+  return <SessionBootstrap><WorkspaceErrorBoundary>{content}</WorkspaceErrorBoundary></SessionBootstrap>;
+}

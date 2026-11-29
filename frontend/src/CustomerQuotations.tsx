@@ -88,7 +88,7 @@ export default function CustomerQuotations(){
       <button type="button" className="secondary" disabled={savingId!==null||!(reasons[quote.id]??'').trim()} onClick={()=>void decide(quote,false)}>Reject quotation</button>
      </div>
     </div>}
-    {orders[quote.id]&&<p role="status">Order reservation created: {orders[quote.id]}. This is unpaid; no payment has been taken. <a href="/marketplace/purchases">View purchases</a>.</p>}
+    {orders[quote.id]&&<p role="status">Order reservation created: {orders[quote.id]}. This is unpaid; no payment has been taken. <a href="/customer/purchases">View purchases</a>.</p>}
     {quote.convertedOrderId&&<p>
      <a href={customerReservationPath(quote.convertedOrderId)}>Open checkout to recover this reservation</a>.
      Use order reference <strong>{quote.convertedOrderId}</strong> to check its current status.

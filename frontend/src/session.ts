@@ -245,6 +245,7 @@ export async function switchActorContext(actorType:Exclude<ActorType,'PLATFORM'>
   if(current!==generation)throw Error('Context switch superseded');
   if(account.actorType!==actorType)throw new AuthError(403,'The server did not activate the requested actor context.');
   publish('authenticated',account);
+  return account;
  }catch(error){
   publishFailure(error,current);
   throw error;

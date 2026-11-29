@@ -155,6 +155,6 @@ it('links a customer-owned online draft to checkout with its reservation referen
  fireEvent.click(screen.getByText('Load order history'));
  fireEvent.click(await screen.findByRole('button',{name:'View order '+draft.id}));
  const link=await screen.findByRole('link',{name:'Recover online reservation'});
- expect(link.getAttribute('href')).toBe('/marketplace/reserved-cart?reservation='+draft.id);
+ expect(link.getAttribute('href')).toBe('/customer/reserved-cart?reservation='+draft.id);
  expect(marketplaceApi).not.toHaveBeenCalledWith('/api/v1/customer/checkout/drafts/'+draft.id);
 });

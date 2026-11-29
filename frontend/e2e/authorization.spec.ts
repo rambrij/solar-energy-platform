@@ -2,6 +2,21 @@ import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { apiAs, demo, ensureCustomSalesRole, signIn } from './helpers';
 
+test('Public marketplace: home, vendor directory and catalogue are available without login', async ({ page, request }) => {
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Find the right solar setup.' })).toBeVisible();
+  await page.getByRole('link', { name: 'Vendors', exact: true }).click();
+  await expect(page).toHaveURL(/\/vendors$/);
+  await page.getByRole('link', { name: 'Saumya Solar Rooftops', exact: true }).click();
+  await expect(page).toHaveURL(/\/vendors\/saumya-rooftops$/);
+  await page.goto('/vendors/saumya-rooftops/products');
+  await expect(page.getByRole('region', { name: 'Vendor products' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /add or update.*in cart/i })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Store POS' })).toHaveCount(0);
+  expect((await request.get('/api/v1/customer/cart')).status()).toBe(401);
+  expect((await request.get('/api/v1/vendor/pos/sessions/active')).status()).toBe(401);
+});
+
 test('Vendor Admin: route refresh, browser history, mobile navigation and cross-tenant resistance', async ({ page, browser }) => {
   const token = await signIn(page, demo.vendorAdmin.username, demo.vendorAdmin.password);
   await page.goto('/vendor/pos/products');
@@ -86,7 +101,7 @@ test('Accountant: reporting is available but inventory receipt access is denied'
 });
 
 test('Platform Super Admin: platform workspace works and vendor POS context is rejected', async ({ page, request }) => {
-  await signIn(page, demo.platformAdmin.username, demo.platformAdmin.password);
+  const token = await signIn(page, demo.platformAdmin.username, demo.platformAdmin.password);
   await page.goto('/platform');
   await expect(page.getByRole('link', { name: 'Platform overview' })).toBeVisible();
   const metrics = page.getByRole('region', { name: 'Subscriptions by status' });
@@ -127,6 +142,10 @@ test('Platform Super Admin: platform workspace works and vendor POS context is r
   await expect(page.getByRole('button', { name: /^Platform identities/ })).toBeVisible();
   await page.goto('/vendor/pos');
   await expect(page.getByRole('alert')).toContainText('Access denied');
+  expect((await apiAs(page, token, '/api/v1/vendor/pos/sessions/active')).status).toBe(403);
+  await page.goto('/customer/cart');
+  await expect(page.getByRole('alert')).toContainText('Access denied');
+  expect((await apiAs(page, token, '/api/v1/customer/cart')).status).toBe(403);
 });
 
 test('Platform subscription assignment uses the selected plan version and calendar interval', async ({ page }) => {
@@ -158,9 +177,12 @@ test('Platform subscription assignment uses the selected plan version and calend
 
 test('Customer: purchase history opens only in the customer marketplace context', async ({ page }) => {
   await signIn(page, demo.customer.username, demo.customer.password);
-  await page.goto('/marketplace/purchases');
+  await page.goto('/customer/purchases');
   await expect(page.getByRole('heading', { name: 'My orders' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Your Purchases' })).toBeVisible();
+  await page.goto('/vendors/saumya-rooftops/products');
+  await expect(page.getByLabel('Active actor context')).toContainText('Customer');
+  await expect(page.getByRole('navigation', { name: 'Workspace sections' }).getByRole('link', { name: 'Your Purchases' })).toHaveAttribute('href', '/customer/purchases');
 });
 
 test('Expired refresh session: protected POS route returns to the sign-in boundary', async ({ page }) => {
@@ -334,7 +356,7 @@ test('P3-01: marketplace customer navigation remains responsive and has no horiz
     { width: 768, height: 1024 }, { width: 1024, height: 768 }, { width: 1280, height: 900 },
   ]) {
     await page.setViewportSize(viewport);
-    await page.goto('/marketplace/purchases');
+    await page.goto('/customer/purchases');
     await expect(page.getByRole('heading', { name: 'My orders' })).toBeVisible();
     const toggle = page.getByRole('button', { name: 'Open workspace menu' });
     const navigation = page.locator('.workspace-navigation');
@@ -525,6 +547,9 @@ test('P3-02: dual Customer/Vendor browser context switching replaces the complet
   expect(customerSnapshot.tenantId).toBeNull();
   expect(customerSnapshot.membershipId).toBeNull();
   expect(customerSnapshot.permissions).toEqual(['CUSTOMER']);
+  await expect(page).toHaveURL(/\/customer\/dashboard$/);
+  await expect(page.getByRole('heading', { name: 'My Dashboard', exact: true })).toBeVisible();
+  await page.goto('/vendor/pos');
   await expect(page.getByRole('alert')).toContainText('effective permission required for this page');
   await expect(page.getByRole('heading', { name: 'Open cashier session' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Switch to Vendor workspace' })).toBeVisible();
@@ -566,7 +591,7 @@ test('Customer: signing out other devices revokes the other browser session and 
     expect(otherProfile.status).toBe(200);
     expect(otherProfile.body.id).toBe(currentProfile.body.id);
 
-    await page.goto('/marketplace/profile');
+    await page.goto('/customer/profile');
     await expect(page.getByRole('heading', { name: 'My customer profile' })).toBeVisible();
     await page.getByRole('button', { name: 'Sign out other devices' }).click();
     const confirmation = page.getByRole('dialog', { name: 'Sign out other sessions?' });

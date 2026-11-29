@@ -47,7 +47,7 @@ it('offers the existing checkout recovery route for a previously converted quota
  apiMock.mockResolvedValueOnce([{...quote,status:'CONVERTED',acceptedRevisionNumber:1,convertedOrderId:'order-12'}]);
  render(<CustomerQuotations/>);
  const checkout=await screen.findByRole('link',{name:'Open checkout to recover this reservation'});
- expect(checkout.getAttribute('href')).toBe('/marketplace/reserved-cart?reservation=order-12');
+ expect(checkout.getAttribute('href')).toBe('/customer/reserved-cart?reservation=order-12');
  expect(screen.getByText('order-12',{selector:'strong'})).toBeTruthy();
  expect(screen.queryByRole('button',{name:'Accept quotation'})).toBeNull();
 });

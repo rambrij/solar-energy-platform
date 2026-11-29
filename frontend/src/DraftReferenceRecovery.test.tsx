@@ -26,7 +26,7 @@ it('ignores late results after unmount',async()=>{
 
 
 it('prefills a linked customer reservation and looks it up only after confirmation',async()=>{
- window.history.replaceState({},'','/marketplace/reserved-cart?reservation=old-draft');
+ window.history.replaceState({},'','/customer/reserved-cart?reservation=old-draft');
  try {
   vi.mocked(marketplaceApi).mockResolvedValue(draft);
   const onRecovered=vi.fn();

@@ -16,7 +16,7 @@ export default function PlatformBoundary(){
  if(session.account.actorType!=='PLATFORM'||!session.account.permissions.some(p=>p.startsWith('PLATFORM_'))||session.account.permissions.includes('CUSTOMER')||session.account.tenantId!==null||session.account.branchId!==null){
   return <main className="platform-login"><section role="alert"><h1>Platform access denied</h1><p>This workspace is separate from vendor and customer accounts. Sign in with an authorized Platform Super Admin identity.</p></section></main>;
  }
- const isSubscriptions=window.location.pathname.startsWith('/platform/subscriptions');
+ const isSubscriptions=/^\/platform\/subscriptions(?:\/|$)/.test(window.location.pathname);
  const canViewSubscriptions=hasPlatformPagePermission('platform-subscriptions',session.account.permissions);
  const canViewDashboard=hasPlatformPagePermission('dashboard',session.account.permissions);
  if(isSubscriptions&&!canViewSubscriptions)return <main className="platform-login"><section role="alert"><h1>Platform access denied</h1><p>Your platform identity does not have permission to view tenant subscriptions.</p></section></main>;

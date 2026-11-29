@@ -47,7 +47,7 @@ it('blocks direct navigation to a POS page without its exact permission', async 
 });
 
 it('keeps public vendor discovery available without a customer login', async () => {
-  window.history.replaceState({}, '', '/marketplace/vendors');
+  window.history.replaceState({}, '', '/vendors');
   mockUseSession.mockReturnValue({status:'anonymous',loading:false,refreshing:false,account:null,error:null});
   render(<Shell mode="online"><section><h2>Public vendor directory</h2></section></Shell>);
   expect(await screen.findByText('Public vendor directory')).toBeTruthy();
@@ -60,7 +60,7 @@ it('keeps public discovery breadcrumbs aligned with the route without exposing c
   expect(await screen.findByText('Public storefront content')).toBeTruthy();
   const breadcrumbs = within(screen.getByRole('navigation', { name: 'Breadcrumb' }));
   expect(breadcrumbs.getByRole('link', { name: 'Marketplace' })).toBeTruthy();
-  expect(breadcrumbs.getByRole('link', { name: 'Shop' }).getAttribute('href')).toBe('/marketplace/vendors');
+  expect(breadcrumbs.getByRole('link', { name: 'Shop' }).getAttribute('href')).toBe('/vendors');
   expect(breadcrumbs.getByText('Vendor Catalogue')).toBeTruthy();
   expect(screen.queryByRole('link', { name: 'My Single-Vendor Cart' })).toBeNull();
   expect(screen.getByRole('heading', { name: 'Vendor Catalogue', level: 1 })).toBeTruthy();
@@ -81,7 +81,7 @@ it('fails closed while permissions are loading and after an unresolved permissio
 });
 
 it('keeps public marketplace discovery visible while session restoration is pending',()=>{
-  window.history.replaceState({}, '', '/marketplace/vendors');
+  window.history.replaceState({}, '', '/vendors');
   mockUseSession.mockReturnValue({status:'loading',loading:true,refreshing:true,account:null,error:null});
   render(<Shell mode="online"><section><h2>Public discovery while restoring session</h2></section></Shell>);
   expect(screen.getByText('Public discovery while restoring session')).toBeTruthy();
@@ -89,6 +89,7 @@ it('keeps public marketplace discovery visible while session restoration is pend
 });
 
 it('preserves mounted page state when the mobile navigation is opened and closed', () => {
+  window.history.replaceState({}, '', '/vendor/pos');
   grantPermissions(posPermissions);
   render(<Shell mode="pos"><label>Draft note<input aria-label="Draft note" defaultValue="unsaved value" /></label></Shell>);
   const field = screen.getByRole('textbox', { name: 'Draft note' });
@@ -118,7 +119,7 @@ it('updates the URL and selected workspace using sidebar navigation', async () =
   await waitFor(() => expect(screen.getByRole('link', { name: 'My Single-Vendor Cart' })).toBeTruthy());
   fireEvent.click(screen.getByRole('link', { name: 'My Single-Vendor Cart' }));
   await waitFor(() => expect(screen.getByRole('link', { name: 'My Single-Vendor Cart' }).getAttribute('aria-current')).toBe('page'));
-  expect(window.location.pathname).toBe('/marketplace/cart');
+  expect(window.location.pathname).toBe('/customer/cart');
   expect(screen.getByRole('link', { name: 'My Single-Vendor Cart' }).getAttribute('aria-current')).toBe('page');
 });
 
@@ -147,7 +148,7 @@ it('keeps the parent navigation item active for nested direct routes and refresh
 });
 
 it('moves focus into the mobile drawer, traps tab navigation and restores focus on Escape', async () => {
-  window.history.replaceState({}, '', '/marketplace/vendors');
+  window.history.replaceState({}, '', '/vendors');
   grantPermissions(['CUSTOMER']);
   render(<Shell mode="online"><section><h2>Vendor directory content</h2></section></Shell>);
   const toggle = screen.getByRole('button', { name: 'Open workspace menu' });
@@ -176,7 +177,7 @@ it('closes the mobile drawer after navigation and focuses the destination conten
   const toggle = screen.getByRole('button', { name: 'Open workspace menu' });
   fireEvent.click(toggle);
   fireEvent.click(screen.getByRole('link', { name: 'My Single-Vendor Cart' }));
-  await waitFor(() => expect(window.location.pathname).toBe('/marketplace/cart'));
+  await waitFor(() => expect(window.location.pathname).toBe('/customer/cart'));
   expect(screen.getByRole('button', { name: 'Open workspace menu' }).getAttribute('aria-expanded')).toBe('false');
   expect(document.activeElement).toBe(document.getElementById('main-content'));
   expect(screen.getByText('Marketplace content remains mounted')).toBeTruthy();

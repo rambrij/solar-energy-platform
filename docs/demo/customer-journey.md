@@ -33,7 +33,7 @@ The marketplace shell and vendor discovery are public. Cart, checkout, dashboard
 
 1. In the repository root .env, set SPRING_PROFILES_ACTIVE=local. Follow [Clean Development Database Setup](../implementation/CLEAN_DEVELOPMENT_DATABASE.md) only when the existing database volume is disposable or needs the documented reset.
 2. Start the local stack with docker compose up --build -d.
-3. Open the [Marketplace](http://localhost:8080/marketplace) or [vendor directory](http://localhost:8080/marketplace/vendors). When using Vite directly, open http://localhost:5173/marketplace/vendors.
+3. Open the [Marketplace](http://localhost:8080/) or [vendor directory](http://localhost:8080/vendors). When using Vite directly, open http://localhost:5173/vendors.
 4. Use **Sign in / Register** in the header. Create a customer account with a unique email and a password of at least 12 characters, or use one of the seeded CUSTOMER accounts in the [local demo account matrix](README.md).
 5. After signing in, confirm the header identifies the active actor as **Customer**. The customer workspace menu should show My Dashboard, Your Purchases, My Profile, cart and marketplace destinations.
 
@@ -52,7 +52,7 @@ If an identity also has a vendor employee membership, select **Customer marketpl
 
 ## 3. Discover a vendor and evaluate products
 
-1. Open **Find Energy Partners** or visit /marketplace/vendors.
+1. Open **Find Energy Partners** or visit /vendors.
 2. Search by vendor name or storefront address. Clear the search or use the directory paging controls to explore the active vendor directory.
 3. Open a vendor storefront. Its route is /vendors/{vendor-slug}; the slug selects the public storefront, but it is not authorization evidence.
 4. Search the vendor's published catalogue. Use category, sort and in-stock filters, and open **View details** for a product.
@@ -111,7 +111,7 @@ The real-provider settlement, merchant verification, webhook and reconciliation 
 
 ## 7. Review your purchases across vendors
 
-Open **Your Purchases** at /marketplace/purchases. The customer order history is global to the signed-in customer and is not limited to the currently selected vendor.
+Open **Your Purchases** at /customer/purchases. The customer order history is global to the signed-in customer and is not limited to the currently selected vendor.
 
 1. Choose **Load order history**. Orders are newest first and each row is labelled with its vendor.
 2. Filter by status, order-reference prefix or receipt number, and UTC date range. Use pagination to browse the results.
@@ -129,7 +129,7 @@ From a paid order, open its saved receipt. **Print / save receipt copy** creates
 
 Customer shipment visibility begins only after the vendor registers a shipment against a paid online order and appends tracking events.
 
-1. Open **My Dashboard** at /marketplace/dashboard. Its Shipment updates section shows the ten most recently registered shipments across your paid online orders, with vendor, order, carrier, tracking reference and recent customer-safe events.
+1. Open **My Dashboard** at /customer/dashboard. Its Shipment updates section shows the ten most recently registered shipments across your paid online orders, with vendor, order, carrier, tracking reference and recent customer-safe events.
 2. Use **Open carrier tracking** when an HTTPS carrier tracking URL was supplied.
 3. Open the matching order under **Your Purchases → View order** for that order's shipment timeline.
 4. A shipment can exist before any events have been added. In that case the customer sees the carrier/tracking reference and a message that no tracking events have been recorded yet.
@@ -155,7 +155,7 @@ For a paid, verified IN_STORE purchase linked to your account, the order detail 
 
 ## 10. Manage your profile and sessions
 
-Open **My Profile** at /marketplace/profile.
+Open **My Profile** at /customer/profile.
 
 - Update your display name and choose **Save profile**. Use **Discard changes** to revert unsaved edits.
 - The sign-in email is displayed read-only. Email changes are not supported in this profile screen.
@@ -168,15 +168,17 @@ The global customer identity is shared across vendors. Profile edits do not chan
 
 | Customer page | Route | Main current behavior |
 | --- | --- | --- |
-| Public vendor directory | /marketplace/vendors | Search and page active vendor listings |
+| Public marketplace home | / | Start browsing without an account |
+| Public vendor directory | /vendors | Search and page active vendor listings |
 | Vendor storefront | /vendors/{vendor-slug} | Browse published catalogue and open product details |
+| Published catalogue and product details | /vendors/{vendor-slug}/products and /vendors/{vendor-slug}/products/{product-id} | Browse a vendor catalogue or open a product directly |
 | Product enquiry | Product details dialog | Submit vendor-directed enquiry with explicit contact-sharing consent |
-| My Single-Vendor Cart | /marketplace/cart | Add/update/remove items, view cart, preview current prices and stock |
-| Reserve Vendor Cart | /marketplace/reserved-cart | Create/reload/cancel unpaid online drafts and check payment |
-| Saved Vendor Carts | /marketplace/saved-carts | Archive history and restore a saved cart |
-| My Dashboard | /marketplace/dashboard | Profile summary, five recent orders, active cart and shipment feed |
-| Your Purchases | /marketplace/purchases | Cross-vendor order search, details, receipt, shipment and eligible in-store return status |
-| My Profile | /marketplace/profile | Display-name edit and sign-out-other-sessions |
+| My Single-Vendor Cart | /customer/cart | Add/update/remove items, view cart, preview current prices and stock |
+| Reserve Vendor Cart | /customer/reserved-cart | Create/reload/cancel unpaid online drafts and check payment |
+| Saved Vendor Carts | /customer/saved-carts | Archive history and restore a saved cart |
+| My Dashboard | /customer/dashboard | Profile summary, five recent orders, active cart and shipment feed |
+| Your Purchases | /customer/purchases | Cross-vendor order search, details, receipt, shipment and eligible in-store return status |
+| My Profile | /customer/profile | Display-name edit and sign-out-other-sessions |
 | Link your in-store purchase | /customer/associate | Customer-owned preview and consent for one requested POS purchase |
 
 Customer APIs currently used by these screens include:

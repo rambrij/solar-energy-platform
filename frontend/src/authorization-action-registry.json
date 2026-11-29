@@ -241,52 +241,52 @@
     },
     {
       "id": "customer-cart",
-      "path": "/marketplace/cart",
+      "path": "/customer/cart",
       "group": "Cart"
     },
     {
       "id": "customer-dashboard",
-      "path": "/marketplace/dashboard",
+      "path": "/customer/dashboard",
       "group": "Account"
     },
     {
       "id": "customer-installations",
-      "path": "/marketplace/installations",
+      "path": "/customer/installations",
       "group": "Purchases"
     },
     {
       "id": "customer-profile",
-      "path": "/marketplace/profile",
+      "path": "/customer/profile",
       "group": "Account"
     },
     {
       "id": "customer-purchases",
-      "path": "/marketplace/purchases",
+      "path": "/customer/purchases",
       "group": "Purchases"
     },
     {
       "id": "customer-quotations",
-      "path": "/marketplace/quotations",
+      "path": "/customer/quotations",
       "group": "Purchases"
     },
     {
       "id": "customer-service-requests",
-      "path": "/marketplace/service-requests",
+      "path": "/customer/service-requests",
       "group": "Purchases"
     },
     {
       "id": "customer-service-visits",
-      "path": "/marketplace/service-visits",
+      "path": "/customer/service-visits",
       "group": "Purchases"
     },
     {
       "id": "customer-warranties",
-      "path": "/marketplace/warranties",
+      "path": "/customer/warranties",
       "group": "Purchases"
     },
     {
       "id": "customer-warranty-claims",
-      "path": "/marketplace/warranty-claims",
+      "path": "/customer/warranty-claims",
       "group": "Purchases"
     },
     {
@@ -301,7 +301,7 @@
     },
     {
       "id": "online-checkout",
-      "path": "/marketplace/reserved-cart",
+      "path": "/customer/reserved-cart",
       "group": "Cart"
     },
     {
@@ -356,7 +356,7 @@
     },
     {
       "id": "saved-vendor-carts",
-      "path": "/marketplace/saved-carts",
+      "path": "/customer/saved-carts",
       "group": "Cart"
     },
     {
@@ -396,7 +396,7 @@
     },
     {
       "id": "storefront-products",
-      "path": "/marketplace/catalogue",
+      "path": "/vendors/:vendorSlug/products",
       "group": "Shop"
     },
     {
@@ -411,7 +411,7 @@
     },
     {
       "id": "vendor-directory",
-      "path": "/marketplace/vendors",
+      "path": "/vendors",
       "group": "Shop"
     },
     {
@@ -466,7 +466,7 @@
     },
     {
       "id": "customer-online-returns",
-      "path": "/marketplace/returns",
+      "path": "/customer/returns",
       "group": "Purchases"
     }
   ],

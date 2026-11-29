@@ -5,18 +5,24 @@ import {useSession,signOut,switchActorContext} from './session';
 
 vi.mock('./session',()=>({useSession:vi.fn(),signOut:vi.fn(),switchActorContext:vi.fn()}));
 vi.mock('./LoginPanel',()=>({default:()=>null}));
-afterEach(()=>{cleanup();vi.resetAllMocks();});
+afterEach(()=>{cleanup();vi.resetAllMocks();window.history.replaceState({},'','/');});
 
 it('offers Customer/Vendor switching only when both contexts were server-resolved',async()=>{
+ window.history.replaceState({},'','/');
  vi.mocked(useSession).mockReturnValue({status:'authenticated',loading:false,refreshing:false,account:{
   username:'dual@example.test',tenantId:55,branchId:8,membershipId:'55:dual@example.test',permissions:['PRODUCT_VIEW'],actorType:'VENDOR',
   availableActorTypes:['CUSTOMER','VENDOR']
  },error:null});
- vi.mocked(switchActorContext).mockResolvedValue();
+ vi.mocked(switchActorContext).mockResolvedValue({
+  username:'dual@example.test',tenantId:null,branchId:null,membershipId:null,permissions:['CUSTOMER'],actorType:'CUSTOMER',
+  availableActorTypes:['CUSTOMER','VENDOR']
+ });
  render(<SessionControls/>);
  expect(screen.getByLabelText('Active actor context').textContent).toContain('Vendor');
+ expect(screen.getByRole('link',{name:'Open vendor workspace'}).getAttribute('href')).toBe('/vendor/pos/categories');
  fireEvent.click(screen.getByRole('button',{name:'Switch to Customer workspace'}));
- await waitFor(()=>expect(switchActorContext).toHaveBeenCalledWith('CUSTOMER'));
+ await waitFor(()=>expect(window.location.pathname).toBe('/customer/dashboard'));
+ expect(switchActorContext).toHaveBeenCalledWith('CUSTOMER');
 });
 
 it('does not offer a workspace switch to Platform or single-context identities',()=>{

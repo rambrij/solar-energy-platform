@@ -4,9 +4,10 @@ import {resendCustomerEmailVerification,signIn,type ActorType,type AuthError} fr
 export default function LoginPanel({onSignedIn}:{onSignedIn?:()=>void}){
  const [register,setRegister]=useState(false),[username,setUsername]=useState(''),[password,setPassword]=useState(''),[totpCode,setTotpCode]=useState('');
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[contextRequired,setContextRequired]=useState(false);
- const [actorType,setActorType]=useState<Exclude<ActorType,'PLATFORM'>>('CUSTOMER');
+ const [actorType,setActorType]=useState<Exclude<ActorType,'PLATFORM'>>();
  const [verificationPending,setVerificationPending]=useState(false),[resendPrompt,setResendPrompt]=useState(false),[resendMessage,setResendMessage]=useState('');
  async function submit(){
+  if(contextRequired&&!actorType)return;
   setBusy(true);setError('');
   try{
    if(contextRequired)await signIn(username,password,register,totpCode||undefined,actorType);
@@ -18,6 +19,7 @@ export default function LoginPanel({onSignedIn}:{onSignedIn?:()=>void}){
   }catch(e){
    const authError=e as AuthError;
    if(!register&&authError.status===409){
+    setActorType(undefined);
     setContextRequired(true);
     setError(authError.message);
    }else{
@@ -49,7 +51,7 @@ export default function LoginPanel({onSignedIn}:{onSignedIn?:()=>void}){
     <label><input type="radio" name="actor-context" value="VENDOR" checked={actorType==='VENDOR'} onChange={()=>setActorType('VENDOR')}/> Vendor employee</label>
     <small>Only the selected context's permissions are included in this session.</small>
    </fieldset>}
-   <button type="submit">{busy?'Signing in…':register?'Create account':contextRequired?'Continue in selected workspace':'Sign in securely'}</button>
+   <button type="submit" disabled={contextRequired&&!actorType}>{busy?'Signing in…':register?'Create account':contextRequired?'Continue in selected workspace':'Sign in securely'}</button>
    <button type="button" className="secondary" onClick={()=>{setRegister(value=>!value);setError('');setPassword('');setTotpCode('');setContextRequired(false);setVerificationPending(false);setResendPrompt(false);setResendMessage('');}}>{register?'Use existing account':'Create a customer account'}</button>
   </fieldset>
  </form>;

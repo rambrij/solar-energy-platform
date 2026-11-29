@@ -47,21 +47,21 @@ const pos: NavigationItem[] = [
 ];
 
 const online: NavigationItem[] = [
-  { id: 'vendor-directory', label: 'Find Energy Partners', group: 'Shop', description: 'Discover independent solar vendors and open a vendor storefront.', path: '/marketplace/vendors' },
-  { id: 'storefront-products', label: 'Vendor Catalogue', group: 'Shop', description: 'Browse products from the selected vendor and review product details.', path: '/marketplace/catalogue' },
-  { id: 'customer-cart', label: 'My Single-Vendor Cart', group: 'Cart', description: 'Review your active vendor cart, quantities and server-calculated estimate.', path: '/marketplace/cart' },
-  { id: 'online-checkout', label: 'Reserve Vendor Cart', group: 'Cart', description: 'Review existing reservation and checkout steps for your vendor cart.', path: '/marketplace/reserved-cart' },
-  { id: 'saved-vendor-carts', label: 'Saved Vendor Carts', group: 'Cart', description: 'Load and restore your archived vendor carts.', path: '/marketplace/saved-carts' },
-  { id: 'customer-dashboard', label: 'My Dashboard', group: 'Account', description: 'See a private overview of your global account, vendor orders and current cart.', path: '/marketplace/dashboard' },
-  { id: 'customer-purchases', label: 'Your Purchases', group: 'Purchases', description: 'Review your existing marketplace purchase history.', path: '/marketplace/purchases' },
-  { id: 'customer-quotations', label: 'My Quotations', group: 'Purchases', description: 'Review vendor quotations, compare revisions and accept or reject a valid offer.', path: '/marketplace/quotations' },
-  { id: 'customer-installations', label: 'My Installations', group: 'Purchases', description: 'See your solar installation schedule and vendor-shared progress history.', path: '/marketplace/installations' },
-  { id: 'customer-service-requests', label: 'Service & Support', group: 'Purchases', description: 'Request help with your paid orders and follow vendor updates.', path: '/marketplace/service-requests' },
-  { id: 'customer-online-returns', label: 'Online Returns', group: 'Purchases', description: 'Request returns for eligible delivered online orders and follow vendor decisions.', path: '/marketplace/returns' },
-  { id: 'customer-warranties', label: 'My Warranties', group: 'Purchases', description: 'Review warranty coverage registered for your paid purchases.', path: '/marketplace/warranties' },
-  { id: 'customer-warranty-claims', label: 'Warranty Claims', group: 'Purchases', description: 'Submit claims against active coverage and follow vendor decisions and resolution.', path: '/marketplace/warranty-claims' },
-  { id: 'customer-service-visits', label: 'Engineer Visits', group: 'Purchases', description: 'Follow engineer visit schedules and customer-shared reports for your cases.', path: '/marketplace/service-visits' },
-  { id: 'customer-profile', label: 'My Profile', group: 'Account', description: 'Manage your global customer display name and account details.', path: '/marketplace/profile' },
+  { id: 'vendor-directory', label: 'Find Energy Partners', group: 'Shop', description: 'Discover independent solar vendors and open a vendor storefront.', path: '/vendors' },
+  { id: 'storefront-products', label: 'Vendor Catalogue', group: 'Shop', description: 'Browse products from the selected vendor and review product details.', path: '/vendors/:vendorSlug/products' },
+  { id: 'customer-cart', label: 'My Single-Vendor Cart', group: 'Cart', description: 'Review your active vendor cart, quantities and server-calculated estimate.', path: '/customer/cart' },
+  { id: 'online-checkout', label: 'Reserve Vendor Cart', group: 'Cart', description: 'Review existing reservation and checkout steps for your vendor cart.', path: '/customer/reserved-cart' },
+  { id: 'saved-vendor-carts', label: 'Saved Vendor Carts', group: 'Cart', description: 'Load and restore your archived vendor carts.', path: '/customer/saved-carts' },
+  { id: 'customer-dashboard', label: 'My Dashboard', group: 'Account', description: 'See a private overview of your global account, vendor orders and current cart.', path: '/customer/dashboard' },
+  { id: 'customer-purchases', label: 'Your Purchases', group: 'Purchases', description: 'Review your existing marketplace purchase history.', path: '/customer/purchases' },
+  { id: 'customer-quotations', label: 'My Quotations', group: 'Purchases', description: 'Review vendor quotations, compare revisions and accept or reject a valid offer.', path: '/customer/quotations' },
+  { id: 'customer-installations', label: 'My Installations', group: 'Purchases', description: 'See your solar installation schedule and vendor-shared progress history.', path: '/customer/installations' },
+  { id: 'customer-service-requests', label: 'Service & Support', group: 'Purchases', description: 'Request help with your paid orders and follow vendor updates.', path: '/customer/service-requests' },
+  { id: 'customer-online-returns', label: 'Online Returns', group: 'Purchases', description: 'Request returns for eligible delivered online orders and follow vendor decisions.', path: '/customer/returns' },
+  { id: 'customer-warranties', label: 'My Warranties', group: 'Purchases', description: 'Review warranty coverage registered for your paid purchases.', path: '/customer/warranties' },
+  { id: 'customer-warranty-claims', label: 'Warranty Claims', group: 'Purchases', description: 'Submit claims against active coverage and follow vendor decisions and resolution.', path: '/customer/warranty-claims' },
+  { id: 'customer-service-visits', label: 'Engineer Visits', group: 'Purchases', description: 'Follow engineer visit schedules and customer-shared reports for your cases.', path: '/customer/service-visits' },
+  { id: 'customer-profile', label: 'My Profile', group: 'Account', description: 'Manage your global customer display name and account details.', path: '/customer/profile' },
 ];
 
 export const navigationItems = (mode: WorkspaceMode): NavigationItem[] => mode === 'pos' ? pos : online;
@@ -79,12 +79,13 @@ export function navigationPath(mode: WorkspaceMode, id: string, currentPath = wi
   const item = navigationItems(mode).find(candidate => candidate.id === id);
   if (!item) return mode === 'pos' ? '/vendor/pos' : '/vendors';
   if (mode === 'online' && id === 'storefront-products') {
-    return currentPath.startsWith('/vendors/') ? currentPath.split('?')[0] : '/vendors';
+    const storefront = vendorStorefrontLocation(currentPath);
+    return storefront ? `/vendors/${encodeURIComponent(storefront.slug)}/products` : '/vendors';
   }
   return item.path;
 }
 
-function normalizedPathname(pathname: string) {
+export function normalizedPathname(pathname: string) {
   const pathOnly = pathname.split(/[?#]/, 1)[0] || '/';
   if (pathOnly === '/') return '/';
   let normalized = pathOnly;
@@ -100,18 +101,20 @@ function pathMatchesRoute(pathname: string, routePath: string) {
 
 export function resolveWorkspaceRoute(mode: WorkspaceMode, pathname = window.location.pathname, hash = window.location.hash) {
   const items = navigationItems(mode);
+  let path = normalizedPathname(pathname);
   const legacyId = hash.replace(/^#/, '');
-  if (legacyId && items.some(item => item.id === legacyId)) return legacyId;
+  if (mode === 'pos' && path === '/vendor/pos' && items.some(item => item.id === legacyId)) return legacyId;
+  if (mode === 'pos' && path === '/vendor') return 'checkout';
 
-  const path = normalizedPathname(pathname);
   if (mode === 'online') {
     // The purchase-association consent flow belongs to the signed-in customer
     // purchase area; it is not public vendor discovery.
-    if (pathMatchesRoute(path, '/customer/associate')) return 'customer-purchases';
+    if (path === '/customer/associate') return 'customer-purchases';
     // Storefront slugs are public route selectors, not authorization evidence.
-    if (path === '/vendors') return 'vendor-directory';
-    if (pathMatchesRoute(path, '/vendors')) return 'storefront-products';
-    if (pathMatchesRoute(path, '/marketplace/catalogue')) return 'vendor-directory';
+    if (path === '/vendors' || path === '/marketplace/vendors' || path === '/marketplace/catalogue') return 'vendor-directory';
+    if (vendorStorefrontLocation(path)) return 'storefront-products';
+    if (path === '/customer') return 'customer-dashboard';
+    if (path.startsWith('/marketplace/')) path = '/customer/' + path.slice('/marketplace/'.length);
   }
 
   // Prefer the most specific registered route so details below a page retain
@@ -120,23 +123,36 @@ export function resolveWorkspaceRoute(mode: WorkspaceMode, pathname = window.loc
     .filter(item => {
       // The workspace root is a landing page, not a wildcard for every child URL.
       const routePath = normalizedPathname(item.path);
-      return routePath === path || (routePath !== '/vendor/pos' && pathMatchesRoute(path, routePath));
+      return routePath === path || (!['/vendor/pos', '/vendors'].includes(routePath) && pathMatchesRoute(path, routePath));
     })
     .sort((a, b) => normalizedPathname(b.path).length - normalizedPathname(a.path).length)[0];
   if (match) return match.id;
 
-  if (path === '/' || (mode === 'online' && path === '/marketplace')) {
-    return mode === 'pos' ? 'checkout' : 'vendor-directory';
-  }
+  if (mode === 'online' && (path === '/' || path === '/marketplace')) return 'vendor-directory';
   return 'not-found';
 }
 
-export function navigateWorkspace(mode: WorkspaceMode, id: string, currentPath = window.location.pathname) {
-  const destination = navigationPath(mode, id, currentPath);
-  if (window.location.pathname + window.location.search !== destination) {
-    window.history.pushState({}, '', destination);
-    window.dispatchEvent(new PopStateEvent('popstate'));
+const vendorStorefrontPath = /^\/vendors\/([^/]+)(?:\/products(?:\/([^/]+))?)?$/;
+
+export function vendorStorefrontLocation(pathname: string) {
+  const match = vendorStorefrontPath.exec(normalizedPathname(pathname));
+  if (!match) return undefined;
+  try {
+    const slug = decodeURIComponent(match[1]);
+    return slug.includes('/') ? undefined : { slug, product: match[2] };
+  } catch {
+    return undefined;
   }
+}
+
+export function navigateTo(destination: string) {
+  if (window.location.pathname + window.location.search + window.location.hash === destination) return;
+  window.history.pushState({}, '', destination);
+  window.dispatchEvent(new PopStateEvent('popstate'));
+}
+
+export function navigateWorkspace(mode: WorkspaceMode, id: string, currentPath = window.location.pathname) {
+  navigateTo(navigationPath(mode, id, currentPath));
 }
 
 export function customerReservationPath(reference: string) {

@@ -17,7 +17,9 @@ import ProductDetails from './ProductDetails';
 import VendorDirectory from './VendorDirectory';
 import CategoryNav, { type CategoryChoice } from './CategoryNav';
 import RouteOutlet, { useWorkspaceRoute } from './RouteOutlet';
-import { navigationItems, navigateWorkspace } from './navigation';
+import { navigationItems, navigateTo, navigateWorkspace, vendorStorefrontLocation } from './navigation';
+import { usePathname } from './RouteOutlet';
+import { useSession } from './session';
 
 type Product = { id: number; sku: string; name: string; price: number; taxRate: number; inStock: boolean; listPrice?: number; discountPercent?: number; categoryId?: number | null; categoryName?: string };
 type Catalogue = {items:Product[];page:number;size:number;totalElements:number;totalPages:number;catalogueTotal:number;categories:CategoryChoice[];vendorName?:string;vendorSlug?:string};
@@ -26,11 +28,17 @@ type Cart = { id: string | null; vendorSlug: string | null; vendorName: string |
 type Target = { vendorSlug: string; productId: number; quantity: number };
 const money = (amount: number | null) => amount === null ? 'Unavailable' : Number(amount).toFixed(2);
 
-function readProductId() { const value = new URLSearchParams(window.location.search).get('product'); const id = Number(value); return value && /^[1-9][0-9]*$/.test(value) && Number.isSafeInteger(id) ? id : undefined; }
+function readProductId() { const value = vendorStorefrontLocation(window.location.pathname)?.product ?? new URLSearchParams(window.location.search).get('product'); const id = Number(value); return value && /^[1-9][0-9]*$/.test(value) && Number.isSafeInteger(id) ? id : undefined; }
 
 export default function Marketplace() {
+  const { account } = useSession();
+  return <MarketplaceContent key={JSON.stringify([account?.actorType, account?.username, account?.membershipId])} canShop={account?.actorType === 'CUSTOMER' && account.permissions.includes('CUSTOMER')} />;
+}
+
+function MarketplaceContent({ canShop }: { canShop: boolean }) {
+  const storefront = vendorStorefrontLocation(usePathname());
   const activeRoute = useWorkspaceRoute('online');
-  const slug = activeRoute === 'storefront-products' && window.location.pathname.startsWith('/vendors/') ? decodeURIComponent(window.location.pathname.split('/')[2]) : '';
+  const slug = activeRoute === 'storefront-products' ? storefront?.slug ?? '' : '';
   const [products, setProducts] = useState<Product[]>([]);
   const [review, setReview] = useState<Cart>(), [reservedHeld, setReservedHeld] = useState(false), [paid, setPaid] = useState(false);
   const [cart, setCart] = useState<Cart>(), [quantities, setQuantities] = useState<Record<number, number>>({});
@@ -49,8 +57,8 @@ export default function Marketplace() {
   const visibleProducts = catalogueBusy?[]:products;
   const [detailId, setDetailId] = useState<number | undefined>(readProductId);
   useEffect(() => { const sync = () => setDetailId(readProductId()); window.addEventListener('popstate', sync); return () => window.removeEventListener('popstate', sync); }, []);
-  function openDetails(id: number) { const url = new URL(window.location.href); url.searchParams.set('product', String(id)); window.history.pushState({}, '', url); setDetailId(id); }
-  function closeDetails() { const url = new URL(window.location.href); url.searchParams.delete('product'); window.history.replaceState({}, '', url); setDetailId(undefined); }
+  function openDetails(id: number) { navigateTo(`/vendors/${encodeURIComponent(slug)}/products/${id}`); }
+  function closeDetails() { const url = new URL(window.location.href); url.searchParams.delete('product'); if (storefront?.product) url.pathname = `/vendors/${encodeURIComponent(slug)}/products`; window.history.replaceState({}, '', url); setDetailId(undefined); }
   const categories=catalogue?.categories??[];
   function categoryChanged(value:string){setSelectedCategory(value);setPage(0);}
   const confirming = !!switchTarget || !!restoreTarget;
@@ -75,6 +83,7 @@ export default function Marketplace() {
     try { setCart(await marketplaceApi('/api/v1/customer/cart'));setCartEdits({}); } catch (e) { failure(e); } finally { setBusy(false); }
   }
   async function put(product: Pick<Product, 'id'>, selectedQuantity?: number) {
+    if (!canShop) return;
     const target = { vendorSlug: slug, productId: product.id, quantity: selectedQuantity ?? quantities[product.id] ?? 1 };
     setReview(undefined); setBusy(true); setError(''); setNotice('');
     try { setCart(await marketplaceApi('/api/v1/customer/cart/items', 'POST', target)); }
@@ -134,6 +143,7 @@ export default function Marketplace() {
     <RouteOutlet id="vendor-directory" mode="online"><VendorDirectory selectedSlug={slug}/></RouteOutlet>
     <RouteOutlet id="storefront-products" mode="online"><>
       <section className="catalogue-panel" aria-label="Vendor products" aria-busy={catalogueBusy}><h2>{catalogue?.vendorSlug===slug?catalogue.vendorName:'Vendor storefront'}</h2>
+      {!canShop && <p>Sign in with a customer account to add products to your cart.</p>}
       <div className="market-search"><label>Search products <input placeholder="Search panels, inverters, batteries and more" maxLength={120} value={search} onChange={e => setSearch(e.target.value)} /></label></div>
       <div className="retail-catalogue-layout"><CategoryNav categories={categories} selected={selectedCategory} onSelect={categoryChanged} total={catalogue?.catalogueTotal??0}/><div className="catalogue-results"><div className="catalogue-toolbar"><label>Sort products<select value={sort} onChange={event=>{setSort(event.target.value);setPage(0);}}><option value="name">Name A–Z</option><option value="price-low">Price: low to high</option><option value="price-high">Price: high to low</option></select></label><label className="check-label"><input type="checkbox" checked={inStockOnly} onChange={event=>{setInStockOnly(event.target.checked);setPage(0);}}/> In stock only</label><span role="status">{catalogueBusy?'Searching catalogue...':catalogueError?'Results unavailable':`${catalogue?.totalElements??0} products found`}</span></div>
       {catalogueBusy&&<p role="status">Loading products...</p>}{!catalogueBusy&&catalogueError&&<p role="alert">{catalogueError} <button onClick={()=>setStockRevision(value=>value+1)}>Retry catalogue</button></p>}
@@ -142,12 +152,12 @@ export default function Marketplace() {
         const quantity = quantities[product.id] ?? 1;
         return <li key={product.id} className="product-card"><div className="product-art" aria-hidden="true"><span className="panel-illustration"/></div><h3>{product.name}</h3><p>{product.sku} · {Number(product.listPrice??product.price)>Number(product.price)&&<><del>{money(product.listPrice??null)}</del> </>}{money(product.price)} + {product.taxRate}% tax · {product.inStock ? 'In stock' : 'Out of stock'}</p>
           {Number(product.discountPercent??0)>0&&<span className="offer-badge">{product.discountPercent}% approved offer</span>}<button className="secondary" disabled={busy || confirming} onClick={() => openDetails(product.id)}>View details for {product.name}</button>
-          <label>Quantity for {product.name} <input type="number" min="1" max="10000" value={quantity} onChange={e => setQuantities({ ...quantities, [product.id]: Number(e.target.value) })} /></label>
-          <button disabled={busy || confirming || !product.inStock || !Number.isInteger(quantity) || quantity < 1 || quantity > 10000} onClick={() => put(product)}>Add or update {product.name} in cart</button>
+          {canShop && <><label>Quantity for {product.name} <input type="number" min="1" max="10000" value={quantity} onChange={e => setQuantities({ ...quantities, [product.id]: Number(e.target.value) })} /></label>
+          <button disabled={busy || confirming || !product.inStock || !Number.isInteger(quantity) || quantity < 1 || quantity > 10000} onClick={() => put(product)}>Add or update {product.name} in cart</button></>}
         </li>;
       })}</ul>{!catalogueBusy&&!catalogueError&&catalogue&&<nav className="catalogue-pagination" aria-label="Catalogue pages"><button className="secondary" disabled={busy||confirming||page===0} onClick={()=>setPage(value=>Math.max(0,value-1))}>Previous products</button><span>Page {page+1} of {Math.max(1,catalogue.totalPages)}</span><button disabled={busy||confirming||page>=catalogue.totalPages-1} onClick={()=>setPage(value=>value+1)}>Next products</button>{page>0&&<button className="secondary" disabled={busy||confirming} onClick={()=>setPage(0)}>First product page</button>}</nav>}</div></div>
     </section>
-      {slug && detailId !== undefined && <ProductDetails slug={slug} productId={detailId} disabled={busy || confirming} onClose={closeDetails} onAdd={(id, quantity) => { closeDetails(); setQuantities(value => ({ ...value, [id]: quantity })); void put({ id }, quantity); }}/>} 
+      {slug && detailId !== undefined && <ProductDetails slug={slug} productId={detailId} disabled={busy || confirming} onClose={closeDetails} onAdd={canShop ? (id, quantity) => { closeDetails(); setQuantities(value => ({ ...value, [id]: quantity })); void put({ id }, quantity); } : undefined}/>}
     </></RouteOutlet>
     <RouteOutlet id="customer-cart" mode="online"><>
       <CheckoutSteps cartItems={cart?.items.length??0} reviewing={!!review&&review===cart} reserved={reservedHeld} paid={paid}/>
@@ -157,7 +167,7 @@ export default function Marketplace() {
         <p>Current estimate: {money(cart.total)}. Prices and stock are rechecked on preview; cart items do not reserve stock.</p>
         <button disabled={busy || confirming || !cart.items.length} onClick={preview}>Preview checkout</button>
         {review===cart&&Object.keys(cartEdits).length===0&&<section aria-label="Checkout review" className="checkout-review"><h3>Review your solar order</h3><p>Seller: {review.vendorName} · One vendor, one order</p><ul>{review.items.map(line=><li key={line.productId}>{line.name} × {line.quantity} · {money(line.total)}{!line.available&&' · Unavailable'}</li>)}</ul><dl><dt>Items before tax</dt><dd>{money(review.items.reduce((sum,line)=>sum+Number(line.unitPrice??0)*line.quantity,0))}</dd><dt>Promotion savings included</dt><dd>{money(review.items.reduce((sum,line)=>sum+Number(line.discount??0),0))}</dd><dt>Tax</dt><dd>{money(review.items.reduce((sum,line)=>sum+Number(line.tax??0),0))}</dd><dt>Server total</dt><dd>{money(review.total)}</dd></dl><p>No payment has been taken. This quote does not reserve stock. Choose payment options after reserving. Test payments require explicit pre-production configuration; a reservation is an unpaid draft.</p></section>}
-        <a className="checkout-link" href="/marketplace/reserved-cart" onClick={event=>{event.preventDefault();navigateWorkspace('online','online-checkout');}}>Review checkout →</a><p>{cart.message}</p>
+        <a className="checkout-link" href="/customer/reserved-cart" onClick={event=>{event.preventDefault();navigateWorkspace('online','online-checkout');}}>Review checkout →</a><p>{cart.message}</p>
       </>}
     </section>
     </></RouteOutlet>

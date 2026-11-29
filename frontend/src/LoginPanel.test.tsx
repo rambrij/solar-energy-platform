@@ -15,6 +15,9 @@ it('requires a dual Customer/Vendor identity to select one actor context before 
  fireEvent.change(screen.getByLabelText('Password'),{target:{value:'dual-context-password'}});
  fireEvent.submit(screen.getByRole('form'));
  await screen.findByText('Choose one workspace context');
+ expect((screen.getByRole('button',{name:'Continue in selected workspace'}) as HTMLButtonElement).disabled).toBe(true);
+ fireEvent.submit(screen.getByRole('form'));
+ expect(signIn).toHaveBeenCalledTimes(1);
  fireEvent.click(screen.getByLabelText('Vendor employee'));
  fireEvent.submit(screen.getByRole('form'));
  await waitFor(()=>expect(completed).toHaveBeenCalledOnce());

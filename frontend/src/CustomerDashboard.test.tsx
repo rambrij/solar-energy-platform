@@ -24,7 +24,7 @@ afterEach(() => { cleanup(); vi.resetAllMocks(); });
 it('combines only the signed-in customer profile, cross-vendor orders and current cart', async () => {
   render(<CustomerDashboard/>);
   expect(await screen.findByRole('heading', { name: 'Welcome back, Asha Rao' })).toBeTruthy();
-  expect(screen.getByRole('link',{name:'View your purchases'}).getAttribute('href')).toBe('/marketplace/purchases');
+  expect(screen.getByRole('link',{name:'View your purchases'}).getAttribute('href')).toBe('/customer/purchases');
   expect(screen.getByRole('link',{name:'Explore solar vendors'}).getAttribute('href')).toBe('/vendors');
   expect(screen.getByText('Orders across vendors').parentElement?.textContent).toContain('2');
   expect(screen.getAllByText('Vendor A').length).toBeGreaterThan(0);

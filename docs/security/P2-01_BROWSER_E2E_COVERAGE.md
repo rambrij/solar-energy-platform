@@ -30,7 +30,7 @@
 | Platform-to-vendor boundary | `/vendor/pos` | Vendor actor context required | Workspace access denied | Platform boundary test |
 | Customer cross-workspace boundary | `/vendor/pos` | Vendor actor context required | Access-denied boundary | Customer direct vendor POS test |
 | Vendor cross-workspace boundary | `/platform` | Platform actor context required | Platform access denied | Vendor direct Platform URL test |
-| Customer purchase history | `/marketplace/purchases` | `CUSTOMER` actor; self-owned resources | Customer purchase page allowed | Customer test |
+| Customer purchase history | `/customer/purchases` | `CUSTOMER` actor; self-owned resources | Customer purchase page allowed | Customer test |
 
 | Cashier completed sale | `/vendor/pos` → assigned register → current bill → receipt | `POS_VIEW`, `POS_SESSION_OPEN`, `POS_SALE_CREATE`, `POS_TENDER_CASH_RECORD`, `POS_RECEIPT_VIEW`; persisted register assignment | Cash sale is finalized and original receipt is displayed | Cashier POS cash-sale test |
 | Permission revocation | Existing Sales token → `GET /api/v1/vendor/products` → reload protected product route | `PRODUCT_VIEW` removed from active persisted role assignment | Existing bearer request returns 403; refreshed session no longer renders protected page | Revoked custom Sales role test |

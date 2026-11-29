@@ -4,7 +4,7 @@ Requirements: SRS/HLD Version 2.0 §23 (Global customer portal) and §24 custome
 
 ## Scope and behavior
 
-The customer workspace now has a dedicated **My Dashboard** page at `/marketplace/dashboard`. It is available only in the authenticated `CUSTOMER` actor context. It combines three existing, independently customer-scoped read APIs:
+The customer workspace now has a dedicated **My Dashboard** page at `/customer/dashboard`. It is available only in the authenticated `CUSTOMER` actor context. It combines three existing, independently customer-scoped read APIs:
 
 - `GET /api/v1/customer/profile` for the global display name and sign-in email.
 - `GET /api/v1/customer/orders?page=0&size=5&status=ALL&reference=` for the five most recent orders and the server-reported total order count across vendors.

@@ -16,8 +16,15 @@ test('Public marketplace: platform-selected store and catalogue are available wi
   const catalogue = page.getByRole('region', { name: 'Vendor products' });
   await expect(catalogue).toBeVisible();
   await expect(catalogue.getByRole('heading', { name: selectedSeller.name, level: 2 })).toBeVisible();
-  await expect(page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Products', exact: true }))
-    .toHaveAttribute('href', `/vendors/${selectedSeller.slug}/products`);
+  const header = page.getByRole('navigation', { name: 'Main navigation' });
+  const productsLink = header.getByRole('link', { name: 'Products', exact: true });
+  await expect(productsLink).toHaveAttribute('href', `/vendors/${selectedSeller.slug}/products`);
+  await productsLink.hover();
+  await expect(header.getByRole('button', { name: 'Product categories' })).toHaveAttribute('aria-expanded', 'true');
+  await expect(header.getByRole('link', { name: 'All products' })).toBeVisible();
+  await expect(catalogue.getByRole('navigation', { name: 'Product categories' })).toBeHidden();
+  await catalogue.locator('summary').filter({ hasText: 'Shop by category' }).click();
+  await expect(catalogue.getByRole('navigation', { name: 'Product categories' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Vendors', exact: true })).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Helio Rural Energy', exact: true })).toHaveCount(0);
   await expect(catalogue.getByRole('button', { name: /add or update.*in cart/i })).toHaveCount(0);
@@ -207,6 +214,12 @@ test('Customer: purchase history opens only in the customer marketplace context'
   await page.goto('/vendors/saumya-rooftops/products');
   await expect(page.getByLabel('Active actor context')).toContainText('Customer');
   await expect(page.getByRole('navigation', { name: 'Workspace sections' }).getByRole('link', { name: 'Your Purchases' })).toHaveAttribute('href', '/customer/purchases');
+  const documentStart = await page.evaluate(() => performance.timeOrigin);
+  await page.locator('.marketplace-header-links').getByRole('link', { name: /^Cart/ }).click();
+  await expect(page.getByRole('region', { name: 'Customer cart' })).toBeVisible();
+  await page.getByRole('link', { name: 'Saumya Solar home' }).click();
+  await expect(page.getByRole('region', { name: 'Vendor products' })).toBeVisible();
+  expect(await page.evaluate(() => performance.timeOrigin)).toBe(documentStart);
 });
 
 test('Expired refresh session: protected POS route returns to the sign-in boundary', async ({ page }) => {

@@ -3,6 +3,7 @@ import MarketplaceNavigation from './MarketplaceNavigation';
 import { useEffect, useId, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import {
   availableNavigation,
+  followWorkspaceLink,
   navigationItems,
   navigateWorkspace,
   navigationPath,
@@ -20,7 +21,7 @@ export default function Shell({ mode, children, availableIds, marketplaceNavigat
   mode: WorkspaceMode;
   children: ReactNode;
   availableIds?: string[];
-  marketplaceNavigation?: Pick<React.ComponentProps<typeof MarketplaceNavigation>, 'cartCount' | 'storefrontAvailable' | 'storefrontSlug'>;
+  marketplaceNavigation?: Pick<React.ComponentProps<typeof MarketplaceNavigation>, 'cartCount' | 'storefrontSlug' | 'categories' | 'categoriesUnavailable' | 'onBrowseCategories'>;
 }) {
   const [open, setOpen] = useState(false);
   const [jumpOpen, setJumpOpen] = useState(false);
@@ -57,7 +58,8 @@ export default function Shell({ mode, children, availableIds, marketplaceNavigat
   const breadcrumbItems = publicRoute ? allItems : items;
   const selected = routeAllowed ? selectedNavigation(breadcrumbItems, route) : undefined;
   const groups = Array.from(new Set(items.map(item => item.group)));
-  const homePath = mode === 'pos' ? '/vendor/pos' : '/shop';
+  const homePath = mode === 'pos' ? '/vendor/pos' : marketplaceNavigation?.storefrontSlug
+    ? '/vendors/' + encodeURIComponent(marketplaceNavigation.storefrontSlug) + '/products' : '/shop';
 
   function closeMobileMenu(restoreToggleFocus = false) {
     setOpen(false);
@@ -130,7 +132,7 @@ export default function Shell({ mode, children, availableIds, marketplaceNavigat
     <div className={`app-shell app-shell-${mode}`}>
       <a className="skip-link" href="#main-content">Skip to content</a>
       <header className="site-header">
-        <a className="brand" href={homePath} aria-label="Saumya Solar home">
+        <a className="brand" href={homePath} onClick={mode === 'online' ? followWorkspaceLink : undefined} aria-label="Saumya Solar home">
           <span className="brand-mark"><SolarMark /></span>
           <span className="brand-copy">Saumya Solar<small>ENERGY FOR A BRIGHTER TOMORROW</small></span>
         </a>

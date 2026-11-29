@@ -29,6 +29,11 @@ type Line = { productId: number; name: string; quantity: number; unitPrice: numb
 type Cart = { id: string | null; vendorSlug: string | null; vendorName: string | null; items: Line[]; total: number; checkoutAvailable: boolean; message: string };
 const money = (amount: number | null) => amount === null ? 'Unavailable' : Number(amount).toFixed(2);
 
+function readCategory() {
+  const category = new URLSearchParams(window.location.search).get('category');
+  return category && (category === 'other' || /^[1-9][0-9]{0,18}$/.test(category)) ? category : 'all';
+}
+
 function readProductId() { const value = vendorStorefrontLocation(window.location.pathname)?.product; const id = Number(value); return value && /^[1-9][0-9]*$/.test(value) && Number.isSafeInteger(id) ? id : undefined; }
 
 export default function Marketplace() {
@@ -68,10 +73,21 @@ function MarketplaceContent({ canShop }: { canShop: boolean }) {
   const [cart, setCart] = useState<Cart>(), [quantities, setQuantities] = useState<Record<number, number>>({});
   const [search, setSearch] = useState(''), [busy, setBusy] = useState(false), [error, setError] = useState(''), [notice, setNotice] = useState('');
   const [history, setHistory] = useState<Cart[]>(), [restoreTarget, setRestoreTarget] = useState<Cart>();
-  const [selectedCategory, setSelectedCategory] = useState('all');
+  const [selectedCategory, setSelectedCategory] = useState(readCategory);
   const [cartEdits,setCartEdits]=useState<Record<number,string>>({});
   const [stockRevision,setStockRevision] = useState(0);
   const [page,setPage]=useState(0),[query,setQuery]=useState(''),[catalogue,setCatalogue]=useState<Catalogue>(),[catalogueLoading,setCatalogueLoading]=useState(true),[catalogueError,setCatalogueError]=useState(''),[loadedKey,setLoadedKey]=useState('');
+  useEffect(() => {
+    const syncCategory = () => {
+      const category = readCategory();
+      if (selectedCategory !== category) {
+        setSelectedCategory(category);
+        setPage(0);
+      }
+    };
+    window.addEventListener('popstate', syncCategory);
+    return () => window.removeEventListener('popstate', syncCategory);
+  }, [selectedCategory]);
   const searchPending=search.trim()!==query;
   useEffect(()=>{if(search.trim()===query)return;const timer=setTimeout(()=>{setQuery(search.trim());setPage(0);},250);return()=>clearTimeout(timer);},[search,query]);
   const [sort, setSort] = useState('name'), [inStockOnly, setInStockOnly] = useState(false);
@@ -89,23 +105,47 @@ function MarketplaceContent({ canShop }: { canShop: boolean }) {
     return () => { active = false; };
   }, [canShop]);
   const requestKey=JSON.stringify([slug,query,selectedCategory,brand,sort,inStockOnly,page,stockRevision]);
-  const catalogueBusy=catalogueLoading||searchPending||loadedKey!==requestKey;
+  const catalogueBusy=(catalogueLoading && Boolean(catalogueError))||searchPending||loadedKey!==requestKey;
   const visibleProducts = catalogueBusy?[]:products;
   const [detailId, setDetailId] = useState<number | undefined>(readProductId);
   useEffect(() => { const sync = () => setDetailId(readProductId()); window.addEventListener('popstate', sync); return () => window.removeEventListener('popstate', sync); }, []);
   function openDetails(id: number) { navigateTo(`/vendors/${encodeURIComponent(slug)}/products/${id}`); }
   function closeDetails() { const url = new URL(window.location.href); if (storefront?.product) url.pathname = `/vendors/${encodeURIComponent(slug)}/products`; window.history.replaceState({}, '', url); setDetailId(undefined); }
   const storefrontAvailable=Boolean(slug&&catalogue?.vendorSlug===slug&&!catalogueError);
-  const categories=storefrontAvailable?catalogue?.categories??[]:[];
-  function categoryChanged(value:string){setSelectedCategory(value);setPage(0);}
+  const categories = catalogue?.vendorSlug === slug ? catalogue.categories : undefined;
+  const [headerCategories, setHeaderCategories] = useState<{ slug: string; items?: CategoryChoice[]; failed?: boolean }>();
+  const menuCategories = headerCategories?.slug === slug ? headerCategories : undefined;
+  function loadMenuCategories() {
+    if (!slug || categories || menuCategories?.items || (menuCategories && !menuCategories.failed)) return;
+    setHeaderCategories({ slug });
+    marketplaceApi(`/api/v1/marketplace/vendors/${encodeURIComponent(slug)}/catalogue?size=1`)
+      .then((result: Catalogue) => {
+        if (result.vendorSlug !== slug || !Array.isArray(result.categories)) throw new Error('Invalid catalogue');
+        setHeaderCategories({ slug, items: result.categories });
+      }).catch(() => setHeaderCategories({ slug, failed: true }));
+  }
+  function categoryChanged(category: string) {
+    const url = new URL(window.location.href);
+    if (category === 'all') url.searchParams.delete('category');
+    else url.searchParams.set('category', category);
+    navigateTo(url.pathname + url.search + url.hash);
+  }
+  function clearFilters() {
+    categoryChanged('all');
+    setSearch('');
+    setBrand('');
+    setInStockOnly(false);
+    setSort('name');
+    setPage(0);
+  }
   const confirming = !!restoreTarget;
   useEffect(()=>{
+    if(!slug||searchPending||storefrontMismatch||activeRoute!=='storefront-products')return;
     let active=true;
-    setProducts([]);setCatalogueLoading(true);setCatalogueError('');
-    if(!slug||searchPending||storefrontMismatch||activeRoute!=='storefront-products'){setCatalogueLoading(false);return()=>{active=false;};}
+    setCatalogueLoading(true);
     const params=new URLSearchParams({q:query,category:selectedCategory,sort,inStock:String(inStockOnly),page:String(page),size:'24'});
     if (brand) params.set('brand', brand);
-    marketplaceApi(`/api/v1/marketplace/vendors/${encodeURIComponent(slug)}/catalogue?${params}`).then((value:Catalogue)=>{if(active){setCatalogue(value);setProducts(value.items);setLoadedKey(requestKey);setCatalogueLoading(false);}}).catch(error=>{if(active){setLoadedKey(requestKey);setCatalogueLoading(false);setCatalogueError(error instanceof MarketplaceError&&error.status===404?'This vendor does not have an online storefront.':'Catalogue unavailable. Check your connection and retry the catalogue.');}});
+    marketplaceApi(`/api/v1/marketplace/vendors/${encodeURIComponent(slug)}/catalogue?${params}`).then((value:Catalogue)=>{if(active){setCatalogue(value);setProducts(value.items);setLoadedKey(requestKey);setCatalogueError('');setCatalogueLoading(false);}}).catch(error=>{if(active){setProducts([]);setLoadedKey(requestKey);setCatalogueLoading(false);setCatalogueError(error instanceof MarketplaceError&&error.status===404?'This vendor does not have an online storefront.':'Catalogue unavailable. Check your connection and retry the catalogue.');}});
     return()=>{active=false;};
   },[slug,query,selectedCategory,brand,sort,inStockOnly,page,stockRevision,searchPending,requestKey,storefrontMismatch,activeRoute]);
   function failure(e: unknown) {
@@ -169,7 +209,7 @@ function MarketplaceContent({ canShop }: { canShop: boolean }) {
     } finally { setBusy(false); }
   }
   const availableIds=navigationItems('online').map(item=>item.id);
-  return <Shell mode="online" availableIds={availableIds} marketplaceNavigation={{storefrontAvailable:activeRoute==='storefront-products'?storefrontAvailable:Boolean(selectedSeller),storefrontSlug:slug,cartCount:cart?.items?.reduce((count,item)=>count+item.quantity,0)??initialCartCount}}>
+  return <Shell mode="online" availableIds={availableIds} marketplaceNavigation={{storefrontSlug:slug,categories:categories??menuCategories?.items,categoriesUnavailable:menuCategories?.failed,onBrowseCategories:loadMenuCategories,cartCount:cart?.items?.reduce((count,item)=>count+item.quantity,0)??initialCartCount}}>
     {sellerLoading&&<p role="status">Loading the platform-selected online store…</p>}
     {sellerError&&<section className="empty-state" role="alert"><h2>Online store unavailable</h2><p>{sellerError}</p></section>}
     {error && <p role="alert">{error}</p>}{notice && <p role="status">{notice}</p>}
@@ -177,7 +217,10 @@ function MarketplaceContent({ canShop }: { canShop: boolean }) {
       {slug&&<section className="catalogue-panel" aria-label="Vendor products" aria-busy={catalogueBusy}><h2>{catalogue?.vendorSlug===slug?catalogue.vendorName:selectedSeller?.name??'Online store'}</h2>
       {!canShop && <p>Sign in with a customer account to add products to your cart.</p>}
       <div className="market-search"><label>Search products <input id="marketplace-product-search" placeholder="Search panels, inverters, batteries and more" maxLength={120} value={search} onChange={e => setSearch(e.target.value)} /></label></div>
-      <div className="retail-catalogue-layout"><CategoryNav categories={categories} selected={selectedCategory} onSelect={categoryChanged} total={catalogue?.catalogueTotal??0}/><div className="catalogue-results"><div className="catalogue-toolbar"><BrandFilter brands={catalogue?.vendorSlug===slug?catalogue.brands:undefined} value={brand} onChange={value=>{setBrand(value);setPage(0);}}/><label>Sort products<select value={sort} onChange={event=>{setSort(event.target.value);setPage(0);}}><option value="name">Name A–Z</option><option value="price-low">Price: low to high</option><option value="price-high">Price: high to low</option></select></label><label className="check-label"><input type="checkbox" checked={inStockOnly} onChange={event=>{setInStockOnly(event.target.checked);setPage(0);}}/> In stock only</label><span role="status">{catalogueBusy?'Searching catalogue...':catalogueError?'Results unavailable':`${catalogue?.totalElements??0} products found`}</span></div>
+      <div className="retail-catalogue-layout"><details className="marketplace-category-filter">
+        <summary>Shop by category{selectedCategory !== 'all' && <span> · {categories?.find(category => category.id === selectedCategory)?.name ?? 'Selected category'}</span>}</summary>
+        <CategoryNav categories={categories??[]} selected={selectedCategory} onSelect={categoryChanged} total={catalogue?.catalogueTotal??0}/>
+      </details><div className="catalogue-results"><div className="catalogue-toolbar"><BrandFilter brands={catalogue?.vendorSlug===slug?catalogue.brands:undefined} value={brand} onChange={value=>{setBrand(value);setPage(0);}}/><label>Sort products<select value={sort} onChange={event=>{setSort(event.target.value);setPage(0);}}><option value="name">Name A–Z</option><option value="price-low">Price: low to high</option><option value="price-high">Price: high to low</option></select></label><label className="check-label"><input type="checkbox" checked={inStockOnly} onChange={event=>{setInStockOnly(event.target.checked);setPage(0);}}/> In stock only</label><button type="button" className="secondary marketplace-clear-filters" onClick={clearFilters} disabled={selectedCategory==='all'&&!search&&!brand&&!inStockOnly&&sort==='name'}>Clear filters</button><span role="status">{catalogueBusy?'Searching catalogue...':catalogueError?'Results unavailable':`${catalogue?.totalElements??0} products found`}</span></div>
       {catalogueBusy&&<p role="status">Loading products...</p>}{!catalogueBusy&&catalogueError&&<p role="alert">{catalogueError} <button onClick={()=>setStockRevision(value=>value+1)}>Retry catalogue</button></p>}
       {!catalogueBusy&&!catalogueError&&!visibleProducts.length && <div className="empty-state"><h3>No matching products</h3><p>Try another search or change the filters.</p></div>}
       <ul className="product-grid">{visibleProducts.map(product => {

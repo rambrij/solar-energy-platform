@@ -1,3 +1,4 @@
+import type { MouseEvent } from 'react';
 export type WorkspaceMode = 'pos' | 'online';
 export type NavigationItem = {
   id: string;
@@ -129,6 +130,14 @@ export function vendorStorefrontLocation(pathname: string) {
   } catch {
     return undefined;
   }
+}
+
+export function followWorkspaceLink(event: MouseEvent<HTMLAnchorElement>) {
+  if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return false;
+  event.preventDefault();
+  const { pathname, search, hash } = event.currentTarget;
+  navigateTo(pathname + search + hash);
+  return true;
 }
 
 export function navigateTo(destination: string) {

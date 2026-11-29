@@ -1,6 +1,6 @@
 # Marketplace navigation and sitemap
 
-The marketplace header links directly to **Products**, **Solar Packages**, and **Search products**. Choose a product category on the Products page. Solar Packages opens a separate page for the selected vendor. Customers use the left sidebar to access their account and can open **Cart** from the header.
+The marketplace header links directly to **Products**, **Solar Packages**, and **Search products**. Hover over **Products** or open its category toggle to pick a category. On the catalogue page, expand **Shop by category** to select a different category or use **Clear filters** to reset the catalogue filters. Solar Packages opens a separate page for the selected vendor. Customers use the left sidebar to access their account and can open **Cart** from the header.
 
 Only one active vendor selected by the Platform Super Admin appears in public online shopping. Select or replace the seller from **Platform → Tenants → Set as online seller** on an ACTIVE tenant. The selection is persisted in audited platform configuration. Every other vendor remains available through its authenticated POS and tenant workspace. If no seller is selected, online shopping is unavailable.
 

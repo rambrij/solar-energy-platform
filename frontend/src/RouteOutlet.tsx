@@ -10,17 +10,8 @@ export function usePathname() {
   return useSyncExternalStore(subscribeToLocation, () => window.location.pathname);
 }
 
-function subscribeToWorkspaceRoute(listener: () => void) {
-  const unsubscribe = subscribeToLocation(listener);
-  window.addEventListener('hashchange', listener);
-  return () => {
-    unsubscribe();
-    window.removeEventListener('hashchange', listener);
-  };
-}
-
 export function useWorkspaceRoute(mode: WorkspaceMode) {
-  return useSyncExternalStore(subscribeToWorkspaceRoute, () => resolveWorkspaceRoute(mode));
+  return useSyncExternalStore(subscribeToLocation, () => resolveWorkspaceRoute(mode));
 }
 
 type Props = { id: string; mode: WorkspaceMode; children: ReactNode; aliases?: string[] };

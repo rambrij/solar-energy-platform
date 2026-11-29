@@ -70,8 +70,7 @@ export function availableNavigation(mode: WorkspaceMode, ids: ReadonlySet<string
 }
 
 export function selectedNavigation(items: NavigationItem[], routeId: string): NavigationItem | undefined {
-  const id = routeId.replace(/^#/, '');
-  return items.find(item => item.id === id);
+  return items.find(item => item.id === routeId);
 }
 
 export function navigationPath(mode: WorkspaceMode, id: string, currentPath = window.location.pathname) {
@@ -98,40 +97,27 @@ function pathMatchesRoute(pathname: string, routePath: string) {
   return path === route || path.startsWith(route + '/');
 }
 
-export function resolveWorkspaceRoute(mode: WorkspaceMode, pathname = window.location.pathname, hash = window.location.hash) {
+export function resolveWorkspaceRoute(mode: WorkspaceMode, pathname = window.location.pathname) {
   const items = navigationItems(mode);
-  let path = normalizedPathname(pathname);
-  const legacyId = hash.replace(/^#/, '');
-  if (mode === 'pos' && path === '/vendor/pos' && items.some(item => item.id === legacyId)) return legacyId;
-  if (mode === 'pos' && path === '/vendor') return 'checkout';
+  const path = normalizedPathname(pathname);
 
   if (mode === 'online') {
-    // The purchase-association consent flow belongs to the signed-in customer
-    // purchase area; it is not public vendor discovery.
     if (path === '/customer/associate') return 'customer-purchases';
-    // Storefront slugs are public route selectors, not authorization evidence.
-    if (path === '/' || path === '/shop' || path === '/vendors' || path === '/marketplace' || path === '/marketplace/vendors' || path === '/marketplace/catalogue') return 'storefront-products';
+    if (path === '/' || path === '/shop') return 'storefront-products';
     if (vendorStorefrontLocation(path)) return 'storefront-products';
     if (path === '/customer') return 'customer-dashboard';
-    if (path.startsWith('/marketplace/')) path = '/customer/' + path.slice('/marketplace/'.length);
   }
 
-  // Prefer the most specific registered route so details below a page retain
-  // the same parent navigation item. Segment boundaries prevent false prefixes.
   const match = items
     .filter(item => {
-      // The workspace root is a landing page, not a wildcard for every child URL.
       const routePath = normalizedPathname(item.path);
-      return routePath === path || (!['/vendor/pos', '/vendors'].includes(routePath) && pathMatchesRoute(path, routePath));
+      return routePath === path || (routePath !== '/vendor/pos' && pathMatchesRoute(path, routePath));
     })
     .sort((a, b) => normalizedPathname(b.path).length - normalizedPathname(a.path).length)[0];
-  if (match) return match.id;
-
-  if (mode === 'online' && path === '/marketplace') return 'storefront-products';
-  return 'not-found';
+  return match?.id ?? 'not-found';
 }
 
-const vendorStorefrontPath = /^\/vendors\/([^/]+)(?:\/products(?:\/([^/]+))?)?$/;
+const vendorStorefrontPath = /^\/vendors\/([^/]+)\/products(?:\/([1-9][0-9]*))?$/;
 
 export function vendorStorefrontLocation(pathname: string) {
   const match = vendorStorefrontPath.exec(normalizedPathname(pathname));

@@ -29,61 +29,15 @@ class ReturnControllerAuthorizationTest {
     @MockBean
     private ReturnService returnService;
     
-    // ==================== LIST ENDPOINT TESTS ====================
-    
+    // The old unpaged top-20 route is intentionally not part of the current API.
     @Test
     @WithMockUser(authorities = {"POS_VIEW", "POS_RETURN_VIEW"})
-    void listReturnsSucceedsWithRequiredAuthorities() throws Exception {
-        when(returnService.list(any())).thenReturn(List.of(
-            new ReturnService.View(
-                "return-123",
-                "order-456",
-                "REQUESTED",
-                "cashier@vendor.com",
-                "Defective product",
-                "ORIGINAL_RECEIPT",
-                "Customer provided original receipt",
-                Instant.now(),
-                null,
-                null,
-                null,
-                "NOT_INITIATED",
-                List.of()
-            )
-        ));
-        
+    void unpagedQueueRouteIsNotExposed() throws Exception {
         mvc.perform(get("/api/v1/vendor/pos/returns?state=REQUESTED"))
-            .andExpect(status().isOk());
-        
-        verify(returnService).list("REQUESTED");
+            .andExpect(status().isNotFound());
+        verifyNoInteractions(returnService);
     }
-    
-    @Test
-    @WithMockUser(authorities = {"POS_VIEW"}) // Missing POS_RETURN_VIEW
-    void listReturnsReturns403WithoutReturnViewAuthority() throws Exception {
-        mvc.perform(get("/api/v1/vendor/pos/returns?state=REQUESTED"))
-            .andExpect(status().isForbidden());
-        
-        verify(returnService, never()).list(any());
-    }
-    
-    @Test
-    @WithMockUser(authorities = {"POS_RETURN_VIEW"}) // Missing POS_VIEW
-    void listReturnsReturns403WithoutPosViewAuthority() throws Exception {
-        mvc.perform(get("/api/v1/vendor/pos/returns?state=REQUESTED"))
-            .andExpect(status().isForbidden());
-        
-        verify(returnService, never()).list(any());
-    }
-    
-    @Test
-    void listReturnsReturns401WithoutAuthentication() throws Exception {
-        mvc.perform(get("/api/v1/vendor/pos/returns?state=REQUESTED"))
-            .andExpect(status().isUnauthorized());
-        
-        verify(returnService, never()).list(any());
-    }
-    
+
     // ==================== GET ENDPOINT TESTS ====================
     
     @Test
@@ -530,12 +484,6 @@ class ReturnControllerAuthorizationTest {
     @Test
     @WithMockUser(authorities = {"POS_VIEW", "POS_RETURN_VIEW", "POS_RETURN_CREATE"})
     void createAuthorityDoesNotGrantReviewAccess() throws Exception {
-        when(returnService.list(any())).thenReturn(List.of());
-        
-        // READ allowed
-        mvc.perform(get("/api/v1/vendor/pos/returns?state=REQUESTED"))
-            .andExpect(status().isOk());
-        
         // REVIEW blocked
         mvc.perform(post("/api/v1/vendor/pos/returns/return-789/review")
             .contentType(MediaType.APPLICATION_JSON)
@@ -602,10 +550,6 @@ class ReturnControllerAuthorizationTest {
     
     @Test
     void allEndpointsRequireAuthentication() throws Exception {
-        // List
-        mvc.perform(get("/api/v1/vendor/pos/returns?state=REQUESTED"))
-            .andExpect(status().isUnauthorized());
-        
         // Get
         mvc.perform(get("/api/v1/vendor/pos/returns/return-123"))
             .andExpect(status().isUnauthorized());

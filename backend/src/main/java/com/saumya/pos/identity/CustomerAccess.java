@@ -18,11 +18,6 @@ public class CustomerAccess {
         this.authorization=authorization;
     }
 
-    /** Retained only for isolated subclasses in legacy unit fixtures; Spring always injects the guarded constructor. */
-    public CustomerAccess(CustomerRepository customers){
-        this(customers,null);
-    }
-
     private AuthorizationContext.Context requireCustomer(String username){
         if(authorization==null)
             throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Authenticated customer context required");

@@ -1620,12 +1620,6 @@
       "assignment": "REGISTER_AND_SESSION_FOR_POS_MUTATION",
       "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
     },
-    "ReturnController#list": {
-      "actor": "VENDOR",
-      "scope": "TENANT_OWNED_RETURN_AND_ORDER",
-      "assignment": "REGISTER_AND_SESSION_FOR_POS_MUTATION",
-      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
-    },
     "ReturnController#review": {
       "actor": "VENDOR",
       "scope": "TENANT_OWNED_RETURN_AND_ORDER",

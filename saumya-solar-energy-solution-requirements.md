@@ -134,6 +134,8 @@ The platform offers configurable monthly, quarterly and yearly plans. A plan can
 
 Plan price/terms are versioned or snapshotted on each subscription/invoice so historical invoices do not change when a plan is edited.
 
+The Platform Super Admin manages plan names, billing intervals, prices, tax metadata, trial terms, supported feature entitlements and usage limits as versioned database records. Vendor access requires both the applicable role permission and the effective subscription entitlement. A plan cannot grant permissions, expand tenant or resource scope, or change the platform-selected online seller.
+
 ### 4.3 Subscription billing
 
 - Each tenant has a subscription record and billing history.
@@ -144,6 +146,8 @@ Plan price/terms are versioned or snapshotted on each subscription/invoice so hi
 - Successful payment can reactivate an eligible subscription.
 - Vendor lifecycle suspension by a platform administrator is independent of subscription delinquency.
 - Suspension never deletes vendor data, orders, invoices or audit history.
+
+Plan changes preserve vendor records and historical invoices. Schedule downgrades for the next renewal. Define over-limit visibility and permitted operations for each resource before enabling a downgrade that exceeds its new limit. Never delete records to enforce a plan limit.
 
 ## 5. Global customer identity and vendor-specific relationships
 

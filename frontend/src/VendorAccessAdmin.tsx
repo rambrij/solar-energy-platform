@@ -12,7 +12,7 @@ type EmployeeAccessEvent={id:number;actorUsername:string;resourceType:string;res
 
 function errorMessage(error:unknown){
  if(error instanceof ApiError){
-  if(error.status===403)return 'You do not currently have permission to perform this action.';
+  if(error.status===403)return error.code==='PLAN_LIMIT_REACHED'?error.message:'You do not currently have permission to perform this action.';
   if(error.status===404)return 'This role or employee is unavailable in the active vendor workspace.';
   if(error.status===409)return 'The role has changed since it was loaded. The latest role list was refreshed; reopen the role before retrying.';
  }

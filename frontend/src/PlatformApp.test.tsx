@@ -159,10 +159,12 @@ describe('PlatformApp',()=>{
   const trial=screen.getByRole('checkbox',{name:'Eligible for trial'}) as HTMLInputElement;
   expect(trial.checked).toBe(true);
   fireEvent.click(trial);
+  expect((screen.getByRole('checkbox',{name:'Point of sale'}) as HTMLInputElement).checked).toBe(true);
+  fireEvent.click(screen.getByRole('checkbox',{name:'Catalogue'}));
   fireEvent.change(screen.getByLabelText('Price'),{target:{value:'1099'}});
   fireEvent.click(screen.getByRole('button',{name:'Save plan version'}));
   await waitFor(()=>expect(platformApi).toHaveBeenCalledWith('/subscription-plans/1/versions','PUT',
-   expect.objectContaining({planKey:'starter',price:1099,trialEligible:false,entitlements:current.entitlements})));
+   expect.objectContaining({planKey:'starter',price:1099,trialEligible:false,entitlements:'{"features":{"POS":true,"CATALOG":true}}'})));
  });
  it('requires a reason and revokes the selected active support grant',async()=>{
   const grant={id:7,tenantId:1,actor:account.username,purpose:'Investigation',ticketReference:'T-7',

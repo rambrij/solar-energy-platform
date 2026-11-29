@@ -175,6 +175,8 @@ public class VendorRoleService {
             throw new ResponseStatusException(NOT_FOUND,"Branch unavailable");
         if(Boolean.TRUE.equals(db.queryForObject("SELECT COUNT(*)>0 FROM employees WHERE tenant_id=? AND username=?",Boolean.class,c.tenantId(),normalized)))
             throw new ResponseStatusException(CONFLICT,"Employee membership already exists");
+        com.saumya.pos.shared.SubscriptionCapacity.checkEntitlement(db,c.tenantId(),
+            com.saumya.pos.shared.SubscriptionCapacity.Resource.STAFF);
         var invitation=invitations.issueInvitation(normalized);
         db.update("INSERT INTO employees(username,tenant_id,branch_id,enabled) VALUES(?,?,?,TRUE)",normalized,c.tenantId(),branchId);
         db.update("INSERT INTO employee_role_assignments(tenant_id,branch_id,username,role_id,active,assigned_by) VALUES(?,?,?,?,TRUE,?)",
@@ -251,6 +253,7 @@ public class VendorRoleService {
         c.requirePermission("ROLE_ASSIGN");
         String why=reason(requestedReason);
         String subject=subject(c,username);
+        com.saumya.pos.shared.SubscriptionCapacity.lockTenant(db,c.tenantId());
         var rows=db.queryForList("SELECT username,branch_id,enabled FROM employees WHERE tenant_id=? AND username=? FOR UPDATE",c.tenantId(),subject);
         var emp=rows.stream().findFirst().orElseThrow(()->new ResponseStatusException(NOT_FOUND,"Employee unavailable"));
         if(Boolean.TRUE.equals(emp.get("enabled")))
@@ -268,6 +271,8 @@ public class VendorRoleService {
             requireRoleDelegable(c,id);
         }
         // Restore only explicitly selected roles. Register assignments remain revoked.
+        com.saumya.pos.shared.SubscriptionCapacity.checkEntitlement(db,c.tenantId(),
+            com.saumya.pos.shared.SubscriptionCapacity.Resource.STAFF);
         for(long id:selected){
             int restored=db.update("UPDATE employee_role_assignments SET branch_id=?,active=TRUE,assigned_by=?,assigned_at=CURRENT_TIMESTAMP,revoked_by=NULL,revoked_at=NULL WHERE tenant_id=? AND username=? AND role_id=?",
                 branch,c.username(),c.tenantId(),subject,id);

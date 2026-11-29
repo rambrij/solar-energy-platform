@@ -44,6 +44,10 @@ it('blocks direct navigation to a POS page without its exact permission', async 
   render(<Shell mode="pos"><section><h2>Protected product catalogue</h2></section></Shell>);
   await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('Access denied'));
   expect(screen.queryByText('Protected product catalogue')).toBeNull();
+  const links=within(screen.getByRole('navigation',{name:'Workspace sections'}));
+  expect(links.getByRole('link',{name:/Cashier Session/})).toBeTruthy();
+  expect(links.queryByRole('link',{name:'Manage Products'})).toBeNull();
+  expect(links.queryByRole('link',{name:'Solar Packages & Images'})).toBeNull();
 });
 
 it('keeps public vendor discovery available without a customer login', async () => {

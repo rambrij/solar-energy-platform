@@ -388,6 +388,8 @@ A vendor role cannot contain PLATFORM_* permissions. Global customer identity do
 - SUB-005: Renewal creates an invoice/obligation idempotently and initiates subscription payment using platform merchant configuration.
 - SUB-006: Subscription payment failures, retry schedule, notices, grace period and suspension are recorded.
 - SUB-007: Entitlement enforcement is server-side.
+- SUB-007A: Check plan capacity using the server-resolved vendor and an approved entitlement key after actor, membership, role permission and resource scope checks. A request that would exceed a plan limit returns HTTP 403 with the RFC 9457 problem code `PLAN_LIMIT_REACHED`. The UI displays “Upgrade to unlock” for a capacity denial. Ordinary authorization failures retain their existing response contract. Vendor pages and actions are shown only when the active role and the effective subscription both allow them.
+- SUB-007B: Plan data, prices and limits are versioned platform-owned records. A plan cannot change the selected online seller, add per-sale commission, grant featured placement or configure a custom vendor domain.
 - SUB-008: Subscription suspension is distinct from manual tenant suspension.
 - SUB-009: Reactivation after successful payment is audited.
 - SUB-010: Subscription invoices/payments never share tables or transaction IDs with customer purchase payments.
@@ -506,6 +508,7 @@ A vendor role cannot contain PLATFORM_* permissions. Global customer identity do
 - AUD-001: Record actor, tenant, action, resource, outcome, timestamp, correlation ID and reason as appropriate.
 - AUD-002: Keep platform audit and vendor audit access separate.
 - AUD-003: Financial and audit events are immutable to ordinary users; corrections use compensating records.
+- AUD-004: Record an append-only audit event for every plan, plan-price version and subscription change. Record the actor or system process, affected record, tenant where applicable, before and after values, effective timestamp, reason and correlation identifier.
 
 ### 12.15 Physical Store POS and Walk-in Sales — Commercial MVP
 
@@ -1312,6 +1315,8 @@ The future provider selection (including Stripe or Razorpay) must be validated f
 - Vendor data and financial records are preserved after cancellation/expiry.
 - Platform may manually suspend a tenant independent of subscription status.
 - Tax, refund and statutory SaaS invoice requirements require local legal/tax review before production.
+
+- Apply an upgrade after any required prorated charge is confirmed. A failed charge preserves the current plan and entitlements. Calculate proration from the stored plan-price versions and remaining billing period using approved tax and rounding rules. Apply scheduled downgrades at renewal. Preserve existing records and define their visibility when usage exceeds a new limit.
 
 ### 17.3 State transition rules
 

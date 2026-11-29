@@ -375,7 +375,6 @@
         "requireBranch",
         "requirePosLocation",
         "requireWarehouse",
-        "requireWarehouseCapacity",
         "reserveSerialAssets",
         "serialNumbersForReceipt",
         "serialNumbersForTransfer",
@@ -472,6 +471,21 @@
         "insert": [
           "tenant"
         ]
+      }
+    },
+    {
+      "source": "com.saumya.pos.shared.SubscriptionCapacity",
+      "methods": ["checkEntitlement", "lockTenant"],
+      "authority": "WarehouseInventoryService and VendorRoleService pass their authenticated tenant after checking the vendor action permission. The only selectable resources are fixed server-side staff and warehouse quota queries; no request supplies a tenant, table, or column.",
+      "evidence": [
+        "lockTenant(db, tenant)",
+        "WHERE tenant_id=?",
+        "WHERE s.tenant_id=?",
+        "Long.class, tenant"
+      ],
+      "trustedTenantParameters": {
+        "checkEntitlement": ["tenant"],
+        "lockTenant": ["tenant"]
       }
     },
     {
@@ -1155,6 +1169,48 @@
     }
   ],
   "trustedTenantParameterFlows": [
+    {
+      "callee": "com.saumya.pos.shared.SubscriptionCapacity#checkEntitlement",
+      "parameter": "tenant",
+      "callers": [
+        {
+          "caller": "com.saumya.pos.inventory.WarehouseInventoryService#createWarehouse",
+          "expression": "context.tenantId()",
+          "argumentIndex": 1,
+          "expectedCallCount": 1
+        },
+        {
+          "caller": "com.saumya.pos.membership.VendorRoleService#createEmployee",
+          "expression": "c.tenantId()",
+          "argumentIndex": 1,
+          "expectedCallCount": 1
+        },
+        {
+          "caller": "com.saumya.pos.membership.VendorRoleService#reactivateEmployee",
+          "expression": "c.tenantId()",
+          "argumentIndex": 1,
+          "expectedCallCount": 1
+        }
+      ]
+    },
+    {
+      "callee": "com.saumya.pos.shared.SubscriptionCapacity#lockTenant",
+      "parameter": "tenant",
+      "callers": [
+        {
+          "caller": "com.saumya.pos.membership.VendorRoleService#reactivateEmployee",
+          "expression": "c.tenantId()",
+          "argumentIndex": 1,
+          "expectedCallCount": 1
+        },
+        {
+          "caller": "com.saumya.pos.shared.SubscriptionCapacity#checkEntitlement",
+          "expression": "tenant",
+          "argumentIndex": 1,
+          "expectedCallCount": 1
+        }
+      ]
+    },
     {
       "callee": "com.saumya.pos.cart.CartService#requireFeature",
       "parameter": "tenant",

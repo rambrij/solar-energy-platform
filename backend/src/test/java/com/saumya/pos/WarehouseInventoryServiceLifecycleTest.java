@@ -44,6 +44,18 @@ class WarehouseInventoryServiceLifecycleTest {
     }
 
     @Test
+    void warehouseCapacityDenialUsesThePlanLimitProblemCode() {
+        jdbc.update("UPDATE subscription_plan_versions SET max_warehouses=0 WHERE plan_id=1 AND version=1");
+        assertThatThrownBy(() -> tx.execute(status -> service.createWarehouse("blocked", "Blocked", "Plan limit")))
+            .isInstanceOfSatisfying(com.saumya.pos.shared.DomainProblem.class, error -> {
+                assertThat(error.getStatusCode().value()).isEqualTo(403);
+                assertThat(error.code()).isEqualTo("PLAN_LIMIT_REACHED");
+            });
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM warehouses WHERE tenant_id=? AND code=?",Integer.class,1L,"blocked"))
+            .isZero();
+    }
+
+    @Test
     void createsApprovesDispatchesAndPartiallyThenFullyReceivesWithoutDuplicatingAReceipt() {
         var warehouse = tx.execute(status ->
             service.createWarehouse("main", "Main Warehouse", "Approved storage location"));

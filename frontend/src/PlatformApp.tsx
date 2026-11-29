@@ -17,12 +17,22 @@ const emptyConfigForm={key:'',category:'INTEGRATION',value:'',sensitive:false,se
 const emailTemplatePrefix='EMAIL_TEMPLATE.';
 const subscriptionCredentialKey='PAYMENT_PROVIDER.SUBSCRIPTION.CREDENTIAL_REFERENCE';
 const onlineVendorSettingKey='MARKETPLACE.ONLINE_VENDOR';
+const planFeatures=[
+ ['POS','Point of sale'],['CATALOG','Catalogue'],['INVENTORY','Inventory'],
+ ['ADMINISTRATION','Staff and roles'],['CRM','Customer relationships'],['LEADS','Leads'],
+ ['QUOTATIONS','Quotations'],['ORDERS','Orders'],['RETURNS','Returns'],['FINANCE','Finance'],
+ ['SHIPMENTS','Shipments'],['SERVICE','Installation and service'],['REPORTING','Reporting']
+] as const;
 const mailAdapters=[
  {key:'INTEGRATION.PLATFORM_MFA_MAIL.ADAPTER',label:'MFA mail adapter'},
  {key:'INTEGRATION.MOCK_SUBSCRIPTION_MAIL.ADAPTER',label:'Mock subscription reminder adapter'},
 ];
 type SupportGrant={id:number;tenantId:number;actor:string;purpose:string;ticketReference:string;grantedAt:string;expiresAt:string;active:boolean;revokedAt:string|null;revokedBy:string|null};
 const emptyPlanForm={planKey:'',displayName:'',price:'',currency:'INR',billingInterval:'MONTHLY',maxUsers:'5',maxStorageMb:'1024',maxBranches:'1',maxWarehouses:'0',entitlements:'{"features":{}}',trialEligible:false,graceDays:'7',taxMetadata:'{}',invoiceDescription:'SaaS subscription'};
+
+function readPlanEntitlements(value:string):{features?:Record<string,boolean>} {
+ try{return JSON.parse(value)??{};}catch{return {};}
+}
 
 const pages:{id:Page;label:string;description:string}[]=[
  {id:'dashboard',label:'Overview',description:'Platform-level tenant and operating context'},
@@ -63,6 +73,7 @@ export default function PlatformApp(){
  const [tenantForm,setTenantForm]=useState(emptyTenantForm);
  const [editingTenant,setEditingTenant]=useState<Tenant|null>(null);
  const [planForm,setPlanForm]=useState(emptyPlanForm);
+ const planEntitlements=readPlanEntitlements(planForm.entitlements);
  const [editingPlan,setEditingPlan]=useState<number|null>(null);
  const [revokingGrant,setRevokingGrant]=useState<SupportGrant|null>(null);
  const [revokeReason,setRevokeReason]=useState('');
@@ -314,7 +325,13 @@ export default function PlatformApp(){
        <label>Warehouses<input type="number" min="0" value={planForm.maxWarehouses} onChange={e=>setPlanForm({...planForm,maxWarehouses:e.target.value})}/></label>
        <label><input type="checkbox" checked={planForm.trialEligible} onChange={e=>setPlanForm({...planForm,trialEligible:e.target.checked})}/> Eligible for trial</label>
        <label>Grace days<input type="number" min="0" max="90" value={planForm.graceDays} onChange={e=>setPlanForm({...planForm,graceDays:e.target.value})}/></label>
-       <label className="platform-wide">Entitlements JSON<textarea required value={planForm.entitlements} onChange={e=>setPlanForm({...planForm,entitlements:e.target.value})}/><small>Use a features object with boolean flags such as POS, CATALOG, INVENTORY, ADMINISTRATION, CRM, ORDERS, FINANCE, RETURNS and REPORTING. Omitted or false features are denied.</small></label>
+       <fieldset className="platform-wide"><legend>Included features</legend>
+        {planFeatures.map(([key,label])=><label className="platform-check" key={key}>
+          <input type="checkbox" checked={planEntitlements.features?.[key]===true} onChange={event=>setPlanForm({
+           ...planForm,entitlements:JSON.stringify({...planEntitlements,features:{...planEntitlements.features,[key]:event.target.checked}})
+          })}/>{label}
+         </label>)}
+       </fieldset>
        <label className="platform-wide">Tax metadata JSON<textarea required value={planForm.taxMetadata} onChange={e=>setPlanForm({...planForm,taxMetadata:e.target.value})}/></label>
        <label className="platform-wide">Invoice description<input required value={planForm.invoiceDescription} onChange={e=>setPlanForm({...planForm,invoiceDescription:e.target.value})}/></label>
        <div className="platform-form-actions"><button disabled={busy}>Save plan version</button>{editingPlan!==null&&<button type="button" className="secondary" onClick={cancelPlanEdit}>Cancel revision</button>}</div>

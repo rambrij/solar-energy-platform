@@ -56,10 +56,20 @@ class VendorRoleServiceProvisioningTest {
             .thenReturn(true);
         when(db.queryForObject(startsWith("SELECT COUNT(*)>0 FROM employees"),eq(Boolean.class),eq(7L),eq("cashier@vendor.test")))
             .thenReturn(false);
+        when(db.query(contains("SELECT v.max_users"),
+            org.mockito.ArgumentMatchers.<org.springframework.jdbc.core.RowMapper<Long>>any(),eq(7L))).thenReturn(List.of(2L));
+        when(db.queryForList(startsWith("SELECT username FROM employees"),eq(String.class),eq(7L),eq(1L)))
+            .thenReturn(List.of("existing@vendor.test"),List.of());
         when(invitations.issueInvitation("cashier@vendor.test"))
             .thenReturn(new IdentityInvitationPort.Invitation("cashier@vendor.test","opaque-token",Instant.parse("2026-11-19T00:00:00Z"),false));
         var service=new VendorRoleService(db,auth,invitations,mock(MembershipService.class));
 
+        assertThatThrownBy(()->service.createEmployee("Cashier@Vendor.Test",12L,41L,"approved by vendor admin"))
+            .isInstanceOfSatisfying(com.saumya.pos.shared.DomainProblem.class,error->{
+                assertThat(error.getStatusCode().value()).isEqualTo(403);
+                assertThat(error.code()).isEqualTo("PLAN_LIMIT_REACHED");
+            });
+        verifyNoInteractions(invitations);
         var result=service.createEmployee("Cashier@Vendor.Test",12L,41L,"approved by vendor admin");
 
         assertThat(result.username()).isEqualTo("cashier@vendor.test");

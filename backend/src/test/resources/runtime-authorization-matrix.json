@@ -2355,7 +2355,8 @@
     "MarketplaceController#storefront": {
       "actor": "PUBLIC",
       "scope": "platform-selected-active-vendor",
-      "assignment": "Seller is resolved exclusively from audited Platform Super Admin marketplace configuration; request paths and customer input cannot select another tenant."
+      "assignment": "Seller is resolved exclusively from audited Platform Super Admin marketplace configuration; request paths and customer input cannot select another tenant.",
+      "runtimeTest": "TenantServiceDirectoryValidationTest#onlyThePlatformSelectedActiveTenantIsAvailableToPublicShopping"
     }
   },
   "operationPolicyKey": "ControllerSimpleName#JavaMethodName"

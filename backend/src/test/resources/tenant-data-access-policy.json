@@ -1124,6 +1124,17 @@
         "context.requireVendorMembership()",
         "tenants.findById(context.tenantId())"
       ]
+    },
+    {
+      "source": "com/saumya/pos/platform/PlatformMarketplaceSelection.java",
+      "repository": "PlatformConfigurationRepository#findById",
+      "scope": "PLATFORM_GLOBAL_MARKETPLACE_SELECTION_CONFIGURATION_KEY",
+      "authority": "The platform adapter reads only the fixed public marketplace selection key from global platform configuration. It ignores sensitive entries and accepts no caller-supplied key or tenant scope.",
+      "evidence": [
+        "configuration.findById(KEY)",
+        "!entry.sensitive()",
+        "CATEGORY.equals(entry.category())"
+      ]
     }
   ],
   "scopedBulkMethods": [

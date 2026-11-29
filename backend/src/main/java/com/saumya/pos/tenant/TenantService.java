@@ -15,7 +15,7 @@ import static org.springframework.http.HttpStatus.*;
 public class TenantService implements TenantLifecycleService {
     private static final Pattern SLUG=Pattern.compile("[a-z0-9]+(?:-[a-z0-9]+)*");
     @org.springframework.beans.factory.annotation.Autowired
-    private com.saumya.pos.platform.MarketplaceSelection marketplaceSelection;
+    private com.saumya.pos.shared.MarketplaceSelection marketplaceSelection;
     private boolean multiVendorTestFixtures;
     @org.springframework.beans.factory.annotation.Autowired
     void configureOnlinePolicy(org.springframework.core.env.Environment environment){

@@ -62,10 +62,7 @@ public class CartService {
         customers.lock(customer);var vendor=catalogue.selectedOnlineVendor();
         requireFeature(vendor.id(),"CATALOG",false);requireFeature(vendor.id(),"ORDERS",true);catalogue.published(vendor.id(),request.productId());
         var current=active(customer);
-        if(current!=null&&!eligible(current)){
-            current.archive();carts.flush();
-            throw new ResponseStatusException(CONFLICT,"The public shopping seller changed. Reload the selected seller and try again.");
-        }
+        if(current!=null&&!eligible(current)){current.archive();carts.flush();current=null;}
         if(current!=null&&current.tenantId()!=vendor.id())throw new com.saumya.pos.shared.DomainProblem("CART_SELLER_CHANGED", "The public shopping seller changed. Reload the selected seller and try again.");
         if(current==null)current=carts.saveAndFlush(new ShoppingCart(UUID.randomUUID().toString(),vendor.id(),customer));
         var key=new CartItem.Key(vendor.id(),current.id(),request.productId());

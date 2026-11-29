@@ -152,8 +152,8 @@
     },
     {
       "operation": "TenantRepository#findByLifecycleStatusAndSlugIsNotNullOrderByNameAscIdAsc",
-      "scope": "PLATFORM_TENANT_DIRECTORY",
-      "trustedSource": "Platform tenant directory listing; platform-only operation."
+      "scope": "TRUSTED_TENANT_SLA_WORKER_AND_PLATFORM_DIRECTORY",
+      "trustedSource": "Platform tenant directory operations are platform-authorized; the same bounded active-tenant enumeration is used only by the trusted scheduled ServiceSlaEscalationWorker to fan out tenant-scoped work. It is not a public vendor directory."
     },
     {
       "operation": "TenantRepository#findBySlug",
@@ -162,8 +162,8 @@
     },
     {
       "operation": "TenantRepository#findBySlugAndLifecycleStatus",
-      "scope": "PLATFORM_TENANT_DIRECTORY",
-      "trustedSource": "Platform tenant directory lookup."
+      "scope": "SELECTED_PUBLIC_VENDOR_AND_PLATFORM_TENANT",
+      "trustedSource": "Public storefront lookup is only for the slug read from audited Platform Super Admin marketplace configuration and must resolve ACTIVE; platform directory operations are separately platform-authorized."
     },
     {
       "operation": "TenantRepository#lockById",
@@ -174,11 +174,6 @@
       "operation": "TenantRepository#search",
       "scope": "PLATFORM_TENANT_DIRECTORY",
       "trustedSource": "Platform tenant directory search; no vendor-private records are returned."
-    },
-    {
-      "operation": "TenantRepository#searchActiveVendors",
-      "scope": "PUBLISHED_VENDOR_DIRECTORY",
-      "trustedSource": "Published vendor directory; public discovery fields only."
     },
     {
       "operation": "TenantSequenceRepository#locked",
@@ -475,7 +470,10 @@
     },
     {
       "source": "com.saumya.pos.shared.SubscriptionCapacity",
-      "methods": ["checkEntitlement", "lockTenant"],
+      "methods": [
+        "checkEntitlement",
+        "lockTenant"
+      ],
       "authority": "WarehouseInventoryService and VendorRoleService pass their authenticated tenant after checking the vendor action permission. The only selectable resources are fixed server-side staff and warehouse quota queries; no request supplies a tenant, table, or column.",
       "evidence": [
         "lockTenant(db, tenant)",
@@ -484,8 +482,12 @@
         "Long.class, tenant"
       ],
       "trustedTenantParameters": {
-        "checkEntitlement": ["tenant"],
-        "lockTenant": ["tenant"]
+        "checkEntitlement": [
+          "tenant"
+        ],
+        "lockTenant": [
+          "tenant"
+        ]
       }
     },
     {
@@ -1208,48 +1210,6 @@
           "expression": "tenant",
           "argumentIndex": 1,
           "expectedCallCount": 1
-        }
-      ]
-    },
-    {
-      "callee": "com.saumya.pos.cart.CartService#requireFeature",
-      "parameter": "tenant",
-      "callers": [
-        {
-          "caller": "com.saumya.pos.cart.CartService#view",
-          "expression": "cart.tenantId()",
-          "argumentIndex": 0,
-          "expectedCallCount": 1
-        },
-        {
-          "caller": "com.saumya.pos.cart.CartService#put",
-          "expression": "vendor.id()",
-          "argumentIndex": 0,
-          "expectedCallCount": 2
-        },
-        {
-          "caller": "com.saumya.pos.cart.CartService#remove",
-          "expression": "current.tenantId()",
-          "argumentIndex": 0,
-          "expectedCallCount": 1
-        },
-        {
-          "caller": "com.saumya.pos.cart.CartService#switchVendor",
-          "expression": "current.tenantId()",
-          "argumentIndex": 0,
-          "expectedCallCount": 1
-        },
-        {
-          "caller": "com.saumya.pos.cart.CartService#quote",
-          "expression": "current.tenantId()",
-          "argumentIndex": 0,
-          "expectedCallCount": 1
-        },
-        {
-          "caller": "com.saumya.pos.cart.CartService#restore",
-          "expression": "archived.tenantId()",
-          "argumentIndex": 0,
-          "expectedCallCount": 2
         }
       ]
     },

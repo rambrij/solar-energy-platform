@@ -427,7 +427,7 @@ A vendor role cannot contain PLATFORM_* permissions. Global customer identity do
 - MKT-001: A cart has one customer_id and exactly one tenant_id.
 - MKT-002: First valid cart item fixes cart tenant.
 - MKT-003: Every cart item product must match cart tenant; enforce in service and composite database FK.
-- MKT-004: Cart insertion for any tenant other than the platform-selected active online seller is rejected with HTTP 404/409 and a stable RFC 9457 problem type; a client-supplied slug cannot override platform configuration.
+- MKT-004: Cart insertion for a product not owned by the platform-selected active online seller is rejected with HTTP 404; the cart API does not accept a vendor slug and the server derives seller identity from platform configuration.
 - MKT-005: Customers have no vendor-switch operation. When platform selection changes, old seller carts are preserved as ineligible historical records and cannot be restored or checked out.
 - MKT-006: Checkout revalidates vendor active status, subscription/marketplace eligibility as policy requires, product publication, price, tax, stock, shipping and vendor merchant-account readiness.
 - MKT-007: Checkout creates exactly one order for exactly one tenant.

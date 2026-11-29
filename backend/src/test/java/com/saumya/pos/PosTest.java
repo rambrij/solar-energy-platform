@@ -1515,7 +1515,7 @@ class PosTest {
   update("INSERT INTO platform_configuration(config_key,category,plain_value,is_sensitive,updated_by) VALUES('MARKETPLACE.ONLINE_VENDOR','MARKETPLACE','saumya-rooftops',FALSE,'alice')");
   mvc.perform(get("/api/v1/marketplace/storefront")).andExpect(status().isOk()).andExpect(jsonPath("$.slug").value("saumya-rooftops"));
   mvc.perform(get("/api/v1/marketplace/vendors")).andExpect(status().isNotFound());
-  mvc.perform(get("/api/v1/marketplace/vendors")).andExpect(status().isNotFound());
+  mvc.perform(get("/api/v1/marketplace/directory")).andExpect(status().isNotFound());
   mvc.perform(get("/api/v1/marketplace/vendors/saumya-rooftops/catalogue")).andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(1));
   for(String resource:List.of("products","products/2","categories","catalogue","packages","products/2/images"))
    mvc.perform(get("/api/v1/marketplace/vendors/vendor-2/"+resource)).andExpect(status().isNotFound());
@@ -1534,8 +1534,6 @@ class PosTest {
   mvc.perform(get("/api/v1/marketplace/vendors/saumya-rooftops/catalogue")).andExpect(status().isNotFound());
   mvc.perform(get("/api/v1/marketplace/vendors/vendor-2/catalogue")).andExpect(status().isOk());
   assertThat(asCustomer("customer",()->marketplace.cart(100)).items()).isEmpty();
-  assertThatThrownBy(()->asCustomer("customer",()->marketplace.put(100,new CartService.Item(2,1))))
-      .isInstanceOf(org.springframework.web.server.ResponseStatusException.class).hasMessageContaining("seller changed");
   assertThat(asCustomer("customer",()->marketplace.put(100,new CartService.Item(2,1))).vendorSlug()).isEqualTo("vendor-2");
   update("UPDATE tenants SET lifecycle_status='SUSPENDED' WHERE id=2");
   mvc.perform(get("/api/v1/marketplace/storefront")).andExpect(status().isNotFound());
@@ -2602,7 +2600,7 @@ class PosTest {
   }
  }
  String demoToken(String username,String password){return authentication.login(username,password).accessToken();}
- @Test void demoSeedHasRealCredentialsLeastPrivilegeAndVendorOwnedCatalogues() throws Exception {
+ @Test void demoSeedHasRealCredentialsLeastPrivilegeAndPlatformSelectedPublicCatalogue() throws Exception {
   multiVendorDemo();
   var fixtures=new com.fasterxml.jackson.databind.ObjectMapper().readTree(getClass().getResourceAsStream("/multi-vendor-demo-credentials.json"));
   for(var account:fixtures){
@@ -2611,8 +2609,7 @@ class PosTest {
    assertThat(hash).startsWith("$2a$10$");assertThat(encoder.matches(password,hash)).as(username).isTrue();
    var session=authentication.login(username,password);var granted=authentication.authenticate(jwt.decoder().decode(session.accessToken())).getAuthorities().stream().map(org.springframework.security.core.GrantedAuthority::getAuthority).toList();
    assertThat(granted.stream().filter(permission->!permission.startsWith("ACTOR_CONTEXT_")).toList()).containsExactlyInAnyOrderElementsOf(session.account().permissions());
-    assertThat(granted.stream().filter(permission->permission.startsWith("ACTOR_CONTEXT_")).toList()).containsExactly(
-      switch(session.account().actorType()){case PLATFORM->com.saumya.pos.security.AuthorizationContext.ACTOR_CONTEXT_PLATFORM;case VENDOR->com.saumya.pos.security.AuthorizationContext.ACTOR_CONTEXT_VENDOR;case CUSTOMER->com.saumya.pos.security.AuthorizationContext.ACTOR_CONTEXT_CUSTOMER;});
+   assertThat(granted.stream().filter(permission->permission.startsWith("ACTOR_CONTEXT_")).toList()).containsExactly(switch(session.account().actorType()){case PLATFORM->com.saumya.pos.security.AuthorizationContext.ACTOR_CONTEXT_PLATFORM;case VENDOR->com.saumya.pos.security.AuthorizationContext.ACTOR_CONTEXT_VENDOR;case CUSTOMER->com.saumya.pos.security.AuthorizationContext.ACTOR_CONTEXT_CUSTOMER;});
    if(role.equals("PLATFORM_SUPER_ADMIN")){assertThat(session.account().tenantId()).isNull();assertThat(granted.stream().filter(permission->!permission.startsWith("ACTOR_CONTEXT_")).toList()).containsExactlyInAnyOrderElementsOf(com.saumya.pos.platform.PlatformPermissionRegistry.all()).allMatch(g->g.startsWith("PLATFORM_"));}
    else if(role.equals("CUSTOMER")){assertThat(session.account().tenantId()).isNull();assertThat(granted.stream().filter(permission->!permission.startsWith("ACTOR_CONTEXT_")).toList()).containsExactly("CUSTOMER");}
    else{assertThat(session.account().tenantId()).isEqualTo(account.get("tenant").asLong());assertThat(granted).noneMatch(g->g.startsWith("PLATFORM_")||g.equals("CUSTOMER"));
@@ -2622,10 +2619,15 @@ class PosTest {
     if(role.equals("ACCOUNTANT"))assertThat(granted).contains("POS_REFUND_VIEW").doesNotContain("POS_TENDER_MANUAL_VERIFY","POS_SALE_CREATE","POS_SETTINGS_MANAGE");
    }
   }
-  String[] slugs={"saumya-rooftops","helio-rural","lumina-lighting"};String[] brands={"SunArc","AgriRay","NightSun"};
-  for(int i=0;i<3;i++){long tenant=910001L+i*10000;assertThat(catalogue.products(slugs[i])).hasSize(5);assertThat(catalogue.categories(slugs[i])).hasSize(3);assertThat(catalogue.products(slugs[i]).getFirst().brand()).isEqualTo(brands[i]);assertThat(catalogue.onlineBranch(tenant)).isEqualTo(tenant);
-   mvc.perform(get("/api/v1/marketplace/vendors/"+slugs[i]+"/products/"+(tenant+300))).andExpect(status().isOk()).andExpect(jsonPath("$.brand").value(brands[i]));
-   mvc.perform(get("/api/v1/marketplace/vendors/"+slugs[i]+"/products/"+(tenant+305))).andExpect(status().isNotFound());
+  assertThat(db.queryForObject("SELECT plain_value FROM platform_configuration WHERE config_key='MARKETPLACE.ONLINE_VENDOR'",String.class)).isEqualTo("saumya-rooftops");
+  assertThat(catalogue.products("saumya-rooftops")).hasSize(5);assertThat(catalogue.categories("saumya-rooftops")).hasSize(3);
+  assertThat(catalogue.products("saumya-rooftops").getFirst().brand()).isEqualTo("SunArc");
+  assertThat(catalogue.onlineBranch(910001L)).isEqualTo(910001L);
+  mvc.perform(get("/api/v1/marketplace/vendors/saumya-rooftops/products/910301")).andExpect(status().isOk()).andExpect(jsonPath("$.brand").value("SunArc"));
+  for(String slug:List.of("helio-rural","lumina-lighting")){
+   assertThatThrownBy(()->catalogue.products(slug)).isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
+   assertThatThrownBy(()->catalogue.categories(slug)).isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
+   mvc.perform(get("/api/v1/marketplace/vendors/"+slug+"/products/920301")).andExpect(status().isNotFound());
   }
   mvc.perform(get("/api/v1/marketplace/vendors/saumya-rooftops/products/920301")).andExpect(status().isNotFound());
   assertThat(db.queryForObject("SELECT COUNT(*) FROM tenant_customers WHERE customer_id=949001",Integer.class)).isEqualTo(3);
@@ -2633,7 +2635,7 @@ class PosTest {
  }
  @Test void demoCustomerCanShopOnlyThePlatformSelectedSellerAndKeepsHistoricalOrders() throws Exception {
   multiVendorDemo();String name="asha@customer.demo.test",token=demoToken(name,"AshaBuyer2026!");
-  update("INSERT INTO platform_configuration(config_key,category,plain_value,is_sensitive,updated_by) VALUES('MARKETPLACE.ONLINE_VENDOR','MARKETPLACE','saumya-rooftops',FALSE,'alice')");
+  update("UPDATE platform_configuration SET plain_value='saumya-rooftops',updated_by='superadmin@platform.demo.test' WHERE config_key='MARKETPLACE.ONLINE_VENDOR'");
   mvc.perform(get("/api/v1/marketplace/storefront")).andExpect(status().isOk()).andExpect(jsonPath("$.slug").value("saumya-rooftops"));
   var first=asCustomer(name,()->marketplace.put(949001,new CartService.Item(910301,1)));
   mvc.perform(post("/api/v1/customer/cart/items").header("Authorization","Bearer "+token).with(csrf()).contentType("application/json").content("{\"productId\":920301,\"quantity\":1}")).andExpect(status().isNotFound());
@@ -2644,11 +2646,9 @@ class PosTest {
   mvc.perform(get("/api/v1/customer/orders/"+firstDraft.id()).header("Authorization","Bearer "+token)).andExpect(status().isOk());
   mvc.perform(get("/api/v1/customer/orders/"+firstDraft.id()).header("Authorization","Bearer "+demoToken("rahul@customer.demo.test","RahulBuyer2026!"))).andExpect(status().isNotFound());
 
-  update("UPDATE platform_configuration SET plain_value='helio-rural' WHERE config_key='MARKETPLACE.ONLINE_VENDOR'");
+  update("UPDATE platform_configuration SET plain_value='helio-rural',updated_by='superadmin@platform.demo.test' WHERE config_key='MARKETPLACE.ONLINE_VENDOR'");
   mvc.perform(get("/api/v1/marketplace/storefront")).andExpect(status().isOk()).andExpect(jsonPath("$.slug").value("helio-rural"));
   assertThat(asCustomer(name,()->marketplace.cart(949001)).items()).isEmpty();
-  assertThatThrownBy(()->asCustomer(name,()->marketplace.put(949001,new CartService.Item(920301,1))))
-      .isInstanceOf(org.springframework.web.server.ResponseStatusException.class).hasMessageContaining("seller changed");
   var second=asCustomer(name,()->marketplace.put(949001,new CartService.Item(920301,1)));
   var secondDraft=asCustomer(name,()->checkout.online(name,"demo-buy-hr",new CheckoutService.OnlineDraft(second.id())));
   var secondPayment=asCustomer(name,()->payments.start(name,secondDraft.id(),"UPI"));

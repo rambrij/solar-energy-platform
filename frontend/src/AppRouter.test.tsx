@@ -38,7 +38,7 @@ it('opens the platform-selected public storefront and product URLs without grant
   });
   render(<AppRouter />);
   expect(await screen.findByRole('heading', { name: 'Solar Vendor' })).toBeTruthy();
-  act(() => navigateTo('/vendors'));
+  act(() => navigateTo('/shop'));
   await waitFor(()=>expect(window.location.pathname).toBe('/vendors/solar/products'));
   expect(screen.getByRole('heading', { name: 'Solar Vendor' })).toBeTruthy();
   act(() => navigateTo('/vendors/solar/products/12'));

@@ -1,8 +1,8 @@
 # P0-07 — Explicit actor-context separation
 
 **Product decision:** RC-01, approved 2026-11-21  
-**Working branch:** `feature/develop-authorization-gap-analysis`  
-**Status:** Implementation increment committed; the new regression tests still require H2/MySQL CI verification. This is not a P0-07 release-acceptance claim.
+**Working branch:** `refactor/development-baseline-cleanup`  
+**Status:** Actor-context implementation and regression coverage are present. The current CI workflow runs the full backend suite against H2 and MySQL 8.4, frontend checks and Playwright browser E2E. See the latest branch Actions run before making a release-acceptance claim.
 
 ## 1. Binding actor model
 
@@ -122,13 +122,13 @@ P0-07 regression coverage is split across two existing test classes:
   - `p007PlatformIdentityCannotSwitchIntoCommercialContext`: Platform-to-Customer and Platform-to-Vendor denial, and continued denial of commercial APIs.
 - `backend/src/test/java/com/saumya/pos/security/AuthorizationContextTest.java` verifies single actor markers, strict Customer/Platform permission separation, tenant/branch scope checks and revoked membership denial.
 
-The `POS tests` workflow selects `AuthenticationActorContextTest`, `AuthorizationContextTest`, `AuthenticationServiceTest`, `IdentityProvisioningServiceTest` and the three persisted P0-07 HTTP scenarios in focused H2 and MySQL 8.4 steps, followed by the complete backend suite. The obsolete Customer-identity rejection test was corrected to RC-01, and the focused selectors now reference existing test classes. Execution remains pending.
+The `.github/workflows/pos-tests.yml` workflow executes the backend test suite against H2 and MySQL 8.4, then runs frontend checks and Playwright browser E2E. P0-07 coverage is included in the backend regression suite; this workflow does not currently advertise a separate P0-07-only focused job. Keep this document aligned with the workflow actually present in the branch.
 
 ## 7. Verified acceptance status
 
-GitHub Actions run [44891619695](https://github.com/rambrij/solar-energy-platform/actions/runs/44891619695) completed successfully. All three workflow jobs passed: frontend, backend H2 and backend MySQL 8.4.
+GitHub Actions run [46300249738](https://github.com/rambrij/solar-energy-platform/actions/runs/46300249738) completed successfully on this branch. The four jobs passed: backend H2, backend MySQL 8.4, frontend and Browser E2E. This is the latest completed full-pipeline verification before the subsequent Vendor workspace navigation commits; those commits have their own CI runs in progress.
 
-Both backend full-suite runs report 630 tests, zero failures, zero errors and zero skipped. The generated runtime authorization summary in each backend job reports:
+The detailed test counts and authorization summary below describe the earlier run [44891619695](https://github.com/rambrij/solar-energy-platform/actions/runs/44891619695), not run 46300249738. Do not treat those historical counts as the current branch's exact test totals. The generated runtime authorization summary in that earlier backend run reported:
 - P0-07 actor-context acceptance: 18 declared, 18 passed, 0 failed, 0 not executed.
 - P0-06 actor scenarios: 41 passed, 0 failed, 0 not executed.
 - VIEW-only mutation checks: 66 passed, 0 failed, 0 not executed; one route explicitly delegated to P0-07 and backed by the dedicated acceptance tests.
@@ -139,4 +139,4 @@ Both backend full-suite runs report 630 tests, zero failures, zero errors and ze
 
 The 18 P0-07 scenarios are resolved against the full-suite Surefire XML. A scenario is counted as passed only when its referenced test method exists and has no failure/error. The report generator retains hard failures for failed or unexecuted P0-07 scenarios.
 
-**Automated P0-07 acceptance: PASS on run 44891619695.** This validates the documented automated acceptance criteria. It does not claim unperformed manual browser/device, external identity-provider, production deployment or penetration testing.
+**Historical automated P0-07 acceptance: PASS on run 44891619695.** The later full-pipeline branch run 46300249738 also passed. Re-run and inspect the current branch's complete CI evidence before using this as a release gate. It does not claim unperformed manual browser/device, external identity-provider, production deployment or penetration testing.

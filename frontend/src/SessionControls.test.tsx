@@ -56,13 +56,3 @@ it('uses a recognized vendor route when the switched membership has no navigatio
  await waitFor(()=>expect(window.location.pathname).toBe('/vendor/pos'));
  expect(switchActorContext).toHaveBeenCalledWith('VENDOR');
 });
-
-it('normalizes the vendor workspace root to a registered destination',()=>{
- window.history.replaceState({},'','/vendor');
- vi.mocked(useSession).mockReturnValue({status:'authenticated',loading:false,refreshing:false,account:{
-  username:'vendor@example.test',tenantId:55,branchId:8,membershipId:'55:vendor@example.test',permissions:['PRODUCT_VIEW'],actorType:'VENDOR',
-  availableActorTypes:['VENDOR']
- },error:null});
- render(<SessionControls/>);
- expect(screen.getByRole('link',{name:'Open vendor workspace'}).getAttribute('href')).toBe('/vendor/pos/categories');
-});

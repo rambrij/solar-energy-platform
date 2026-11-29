@@ -25,7 +25,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@SpringBootTest(properties={"spring.datasource.url=${TEST_DB_URL:jdbc:h2:mem:pos;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1}","spring.datasource.username=${TEST_DB_USER:sa}","spring.datasource.password=${TEST_DB_PASSWORD:}","checkout.cleanup-enabled=false"})
+@SpringBootTest(properties={"spring.datasource.url=${TEST_DB_URL:jdbc:h2:mem:pos;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1}","spring.datasource.username=${TEST_DB_USER:sa}","spring.datasource.password=${TEST_DB_PASSWORD:}","checkout.cleanup-enabled=false","marketplace.multi-vendor-test-fixtures=true"})
 @AutoConfigureMockMvc
 @org.springframework.test.context.ActiveProfiles("test")
 @org.springframework.test.context.TestPropertySource(properties={"payments.mock-enabled=true","management.health.mail.enabled=false"})
@@ -1508,6 +1508,42 @@ class PosTest {
   org.springframework.security.core.context.SecurityContextHolder.setContext(context);
   try{return action.get();}finally{org.springframework.security.core.context.SecurityContextHolder.setContext(previous);}
  }
+ @Test void onlineMarketplaceUsesOnlySaumyaWhileOtherVendorsRetainPosAccess() throws Exception {
+  customers();
+  update("UPDATE tenants SET slug='saumya-rooftops' WHERE id=1");
+  var historicalCart=asCustomer("customer",()->marketplace.put(100,new CartService.Item("vendor-2",2,1)));
+  Object target=org.springframework.test.util.AopTestUtils.getUltimateTargetObject(tenantLifecycle);
+  org.springframework.test.util.ReflectionTestUtils.setField(target,"multiVendorTestFixtures",false);
+  try {
+   mvc.perform(get("/api/v1/marketplace/directory")).andExpect(status().isOk())
+       .andExpect(jsonPath("$.totalElements").value(1)).andExpect(jsonPath("$.items[0].slug").value("saumya-rooftops"));
+   mvc.perform(get("/api/v1/marketplace/vendors")).andExpect(status().isOk())
+       .andExpect(jsonPath("$.length()").value(1));
+   mvc.perform(get("/api/v1/marketplace/vendors/saumya-rooftops/catalogue")).andExpect(status().isOk())
+       .andExpect(jsonPath("$.totalElements").value(1));
+   for(String resource:List.of("products","products/2","categories","catalogue","packages","products/2/images"))
+    mvc.perform(get("/api/v1/marketplace/vendors/vendor-2/"+resource)).andExpect(status().isNotFound());
+   mvc.perform(post("/api/v1/marketplace/vendors/vendor-2/enquiries").with(csrf()).contentType("application/json")
+       .content("""
+           {"contactName":"Buyer","contactEmail":"buyer@example.test","message":"Please send details","consent":true}
+           """)).andExpect(status().isNotFound());
+   assertThat(asCustomer("customer",()->marketplace.cart(100)).items()).isEmpty();
+   assertThatThrownBy(()->asCustomer("customer",()->marketplace.put(100,new CartService.Item("vendor-2",2,1))))
+       .hasMessageContaining("Vendor unavailable");
+   var onlineCart=asCustomer("customer",()->marketplace.put(100,new CartService.Item("saumya-rooftops",1,1)));
+   assertThat(onlineCart.vendorSlug()).isEqualTo("saumya-rooftops");
+   assertThat(asCustomer("customer",()->marketplace.history(100))).isEmpty();
+   assertThatThrownBy(()->asCustomer("customer",()->marketplace.restore(100,new CartService.Restore(historicalCart.id(),onlineCart.id()))))
+       .hasMessageContaining("Vendor unavailable");
+   asScope(b,()->service.open(b,new PosService.OpenSession(2,BigDecimal.ZERO)));
+   mvc.perform(get("/api/v1/vendor/pos/catalogue").with(user("bob").authorities(()->"POS_VIEW")))
+       .andExpect(status().isOk()).andExpect(jsonPath("$.items[0].id").value(2));
+   assertThatThrownBy(()->catalogue.onlineBranch(2)).hasMessageContaining("Vendor online stock location");
+  } finally {
+   org.springframework.test.util.ReflectionTestUtils.setField(target,"multiVendorTestFixtures",true);
+  }
+ }
+
  @Test void anonymousMarketplaceExposesOnlyActivePublishedCatalogue() throws Exception {
   customers();update("INSERT INTO products(id,tenant_id,sku,barcode,name,price,tax_rate,published) VALUES(3,1,'SECRET',NULL,'Private draft',1,0,FALSE)");
   mvc.perform(get("/api/v1/marketplace/vendors/vendor-1/products")).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1)).andExpect(jsonPath("$[0].name").value("Panel"));

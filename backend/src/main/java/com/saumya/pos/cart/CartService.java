@@ -42,8 +42,9 @@ public class CartService {
     private static final String PAYMENT_GATE="Preview does not reserve stock or collect payment. Reserve at checkout and check the selected vendor's payment options.";
     private ShoppingCart active(long customer){return carts.findByCustomerIdAndState(customer,"ACTIVE").orElse(null);}
     public Cart cart(long customer){requireCustomer(customer);customers.lock(customer);return view(active(customer));}
+    private boolean eligible(ShoppingCart cart){return catalogue.allowsOnline(catalogue.vendor(cart.tenantId()).slug());}
     private Cart view(ShoppingCart cart){
-        if(cart==null)return new Cart(null,null,null,List.of(),BigDecimal.ZERO,false,PAYMENT_GATE);
+        if(cart==null||!eligible(cart))return new Cart(null,null,null,List.of(),BigDecimal.ZERO,false,PAYMENT_GATE);
         // Revalidate ownership at the helper boundary before using the persisted cart tenant.
         requireCustomer(cart.customerId());
         requireFeature(cart.tenantId(),"CATALOG",false);
@@ -62,6 +63,7 @@ public class CartService {
         customers.lock(customer);var vendor=catalogue.activeVendor(request.vendorSlug());
         requireFeature(vendor.id(),"CATALOG",false);requireFeature(vendor.id(),"ORDERS",true);catalogue.published(vendor.id(),request.productId());
         var current=active(customer);
+        if(current!=null&&!eligible(current)){current.archive();carts.flush();current=null;}
         if(current!=null&&current.tenantId()!=vendor.id())throw new com.saumya.pos.shared.DomainProblem("CART_VENDOR_MISMATCH", "Confirm a vendor cart switch");
         if(current==null)current=carts.saveAndFlush(new ShoppingCart(UUID.randomUUID().toString(),vendor.id(),customer));
         var key=new CartItem.Key(vendor.id(),current.id(),request.productId());
@@ -83,7 +85,7 @@ public class CartService {
         current.archive();carts.flush();return put(customer,new Item(vendor.slug(),request.productId(),request.quantity()));
     }
     public Cart quote(long customer){requireCustomer(customer);
-        customers.lock(customer);var current=active(customer);if(current!=null)requireFeature(current.tenantId(),"ORDERS",false);
+        customers.lock(customer);var current=active(customer);if(current!=null&&eligible(current))requireFeature(current.tenantId(),"ORDERS",false);
         Cart cart=view(current);
         if(cart.items().isEmpty()||cart.items().stream().anyMatch(item->!item.available()))throw new ResponseStatusException(CONFLICT,"Cart is empty or unavailable");
         return cart;
@@ -95,15 +97,16 @@ public class CartService {
         if(current.equals(purchased)){cart.archive();carts.flush();}
     }
     public List<Cart> history(long customer){requireCustomer(customer);
-        customers.lock(customer);return carts.findTop20ByCustomerIdAndStateOrderByIdAsc(customer,"ARCHIVED").stream().map(this::view).toList();
+        customers.lock(customer);return carts.findTop20ByCustomerIdAndStateOrderByIdAsc(customer,"ARCHIVED").stream().filter(this::eligible).map(this::view).toList();
     }
     public Cart restore(long customer,Restore request){requireCustomer(customer);
         customers.lock(customer);var current=active(customer);
+        if(current!=null&&!eligible(current)){current.archive();carts.flush();current=null;}
         if(!Objects.equals(current==null?null:current.id(),request.expectedCartId()))throw new ResponseStatusException(CONFLICT,"Active cart changed; reload before restoring");
         var archived=carts.findByIdAndCustomerIdAndState(request.archivedCartId(),customer,"ARCHIVED")
             .orElseThrow(()->new ResponseStatusException(NOT_FOUND,"Archived cart unavailable"));
         requireFeature(archived.tenantId(),"CATALOG",false);requireFeature(archived.tenantId(),"ORDERS",true);
-        var vendor=catalogue.vendor(archived.tenantId());if(!vendor.active())throw new ResponseStatusException(CONFLICT,"Vendor unavailable");
+        var vendor=catalogue.vendor(archived.tenantId());if(!vendor.active()||!catalogue.allowsOnline(vendor.slug()))throw new ResponseStatusException(CONFLICT,"Vendor unavailable");
         var stored=items.items(archived.tenantId(),archived.id());
         if(stored.isEmpty())throw new ResponseStatusException(CONFLICT,"Archived cart is empty");
         for(var item:stored)catalogue.published(archived.tenantId(),item.productId());

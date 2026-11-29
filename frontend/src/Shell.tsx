@@ -20,7 +20,7 @@ export default function Shell({ mode, children, availableIds, marketplaceNavigat
   mode: WorkspaceMode;
   children: ReactNode;
   availableIds?: string[];
-  marketplaceNavigation?: Pick<React.ComponentProps<typeof MarketplaceNavigation>, 'categories' | 'onCategory' | 'cartCount'>;
+  marketplaceNavigation?: Pick<React.ComponentProps<typeof MarketplaceNavigation>, 'categories' | 'onCategory' | 'cartCount' | 'storefrontAvailable'>;
 }) {
   const [open, setOpen] = useState(false);
   const [jumpOpen, setJumpOpen] = useState(false);

@@ -75,7 +75,8 @@ function MarketplaceContent({ canShop }: { canShop: boolean }) {
   useEffect(() => { const sync = () => setDetailId(readProductId()); window.addEventListener('popstate', sync); return () => window.removeEventListener('popstate', sync); }, []);
   function openDetails(id: number) { navigateTo(`/vendors/${encodeURIComponent(slug)}/products/${id}`); }
   function closeDetails() { const url = new URL(window.location.href); url.searchParams.delete('product'); if (storefront?.product) url.pathname = `/vendors/${encodeURIComponent(slug)}/products`; window.history.replaceState({}, '', url); setDetailId(undefined); }
-  const categories=catalogue?.categories??[];
+  const storefrontAvailable=Boolean(slug&&catalogue?.vendorSlug===slug&&!catalogueError);
+  const categories=storefrontAvailable?catalogue?.categories??[]:[];
   function categoryChanged(value:string){setSelectedCategory(value);setPage(0);}
   const confirming = !!switchTarget || !!restoreTarget;
   useEffect(()=>{
@@ -84,7 +85,7 @@ function MarketplaceContent({ canShop }: { canShop: boolean }) {
     if(!slug||searchPending)return()=>{active=false;};
     const params=new URLSearchParams({q:query,category:selectedCategory,sort,inStock:String(inStockOnly),page:String(page),size:'24'});
     if (brand) params.set('brand', brand);
-    marketplaceApi(`/api/v1/marketplace/vendors/${encodeURIComponent(slug)}/catalogue?${params}`).then((value:Catalogue)=>{if(active){setCatalogue(value);setProducts(value.items);setLoadedKey(requestKey);setCatalogueLoading(false);}}).catch(()=>{if(active){setLoadedKey(requestKey);setCatalogueLoading(false);setCatalogueError('Catalogue unavailable. Check your connection and retry the catalogue.');}});
+    marketplaceApi(`/api/v1/marketplace/vendors/${encodeURIComponent(slug)}/catalogue?${params}`).then((value:Catalogue)=>{if(active){setCatalogue(value);setProducts(value.items);setLoadedKey(requestKey);setCatalogueLoading(false);}}).catch(error=>{if(active){setLoadedKey(requestKey);setCatalogueLoading(false);setCatalogueError(error instanceof MarketplaceError&&error.status===404?'This vendor does not have an online storefront.':'Catalogue unavailable. Check your connection and retry the catalogue.');}});
     return()=>{active=false;};
   },[slug,query,selectedCategory,brand,sort,inStockOnly,page,stockRevision,searchPending,requestKey]);
   function failure(e: unknown) {
@@ -155,7 +156,7 @@ function MarketplaceContent({ canShop }: { canShop: boolean }) {
     } finally { setBusy(false); }
   }
   const availableIds=navigationItems('online').filter(item=>item.id!=='storefront-products'||!!slug).map(item=>item.id);
-  return <Shell mode="online" availableIds={availableIds} marketplaceNavigation={{categories:catalogue?.vendorSlug===slug?categories:[],onCategory:categoryChanged,cartCount:cart?.items?.reduce((count,item)=>count+item.quantity,0)??initialCartCount}}>
+  return <Shell mode="online" availableIds={availableIds} marketplaceNavigation={{categories,storefrontAvailable,onCategory:categoryChanged,cartCount:cart?.items?.reduce((count,item)=>count+item.quantity,0)??initialCartCount}}>
     {error && <p role="alert">{error}</p>}{notice && <p role="status">{notice}</p>}
     <RouteOutlet id="vendor-directory" mode="online"><VendorDirectory selectedSlug={slug}/></RouteOutlet>
     <RouteOutlet id="storefront-products" mode="online"><>
@@ -174,8 +175,8 @@ function MarketplaceContent({ canShop }: { canShop: boolean }) {
         </li>;
       })}</ul>{!catalogueBusy&&!catalogueError&&catalogue&&<nav className="catalogue-pagination" aria-label="Catalogue pages"><button className="secondary" disabled={busy||confirming||page===0} onClick={()=>setPage(value=>Math.max(0,value-1))}>Previous products</button><span>Page {page+1} of {Math.max(1,catalogue.totalPages)}</span><button disabled={busy||confirming||page>=catalogue.totalPages-1} onClick={()=>setPage(value=>value+1)}>Next products</button>{page>0&&<button className="secondary" disabled={busy||confirming} onClick={()=>setPage(0)}>First product page</button>}</nav>}</div></div>
     </section>
-      {slug && <MarketplaceVendorActions key={slug} slug={slug}/>}
-      {slug && detailId !== undefined && <ProductDetails slug={slug} productId={detailId} disabled={busy || confirming} onClose={closeDetails} onAdd={canShop ? (id, quantity) => { closeDetails(); setQuantities(value => ({ ...value, [id]: quantity })); void put({ id }, quantity); } : undefined}/>}
+      {storefrontAvailable && <MarketplaceVendorActions key={slug} slug={slug}/>}
+      {storefrontAvailable && detailId !== undefined && <ProductDetails slug={slug} productId={detailId} disabled={busy || confirming} onClose={closeDetails} onAdd={canShop ? (id, quantity) => { closeDetails(); setQuantities(value => ({ ...value, [id]: quantity })); void put({ id }, quantity); } : undefined}/>}
     </></RouteOutlet>
     <RouteOutlet id="customer-cart" mode="online"><>
       <CheckoutSteps cartItems={cart?.items.length??0} reviewing={!!review&&review===cart} reserved={reservedHeld} paid={paid}/>

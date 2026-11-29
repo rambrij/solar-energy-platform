@@ -15,6 +15,14 @@
 | Architecture | Modular monolith |
 | Marketplace domain | One common platform domain; vendor path routing |
 
+## Approved sales-channel policy — Saumya Solar Rooftops online
+
+The marketplace publishes one online seller, the ordinary vendor tenant with slug `saumya-rooftops`, while that tenant is active. Every other vendor is POS-only. This policy takes precedence over examples and requirements in this document that describe multiple storefronts, online cart switching between vendors, or online purchases from multiple vendors.
+
+- Public discovery, storefronts, product/category/image/package reads, enquiries, and new online carts, checkout and online quotation conversion are available only for the eligible online vendor. The server enforces eligibility before returning catalogue data or accepting an online sale. A public vendor slug grants no access to vendor operations.
+- The platform remains the operator. Product ownership, merchant settlement and commercial records remain tenant-owned.
+- All eligible vendor employees retain authenticated, tenant- and branch-scoped in-store POS access. Existing orders and customer-authorized transaction documents remain accessible according to their original ownership. Historical carts from POS-only vendors cannot be restored or checked out.
+
 ## 1. Product vision and mandatory decisions
 
 The product is one SaaS-operated marketplace that enables independent solar vendors to manage their own storefronts and business operations. Customers use one global account to discover vendors and transact with each vendor separately.

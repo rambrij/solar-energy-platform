@@ -14,6 +14,13 @@ import static org.springframework.http.HttpStatus.*;
 @Service @Transactional
 public class TenantService implements TenantLifecycleService {
     private static final Pattern SLUG=Pattern.compile("[a-z0-9]+(?:-[a-z0-9]+)*");
+    private static final String ONLINE_VENDOR_SLUG="saumya-rooftops";
+    private boolean multiVendorTestFixtures;
+    @org.springframework.beans.factory.annotation.Autowired
+    void configureOnlinePolicy(org.springframework.core.env.Environment environment){
+        multiVendorTestFixtures=environment.matchesProfiles("test & !prod & !production")
+            &&environment.getProperty("marketplace.multi-vendor-test-fixtures",Boolean.class,false);
+    }
     private final TenantRepository tenants;private final TenantSequenceRepository sequences;private final Clock clock;
     public TenantService(TenantRepository tenants,TenantSequenceRepository sequences,Clock clock){this.tenants=tenants;this.sequences=sequences;this.clock=clock;}
     private void requirePlatform(String permission){PlatformAuthorization.require(permission,null);}
@@ -23,14 +30,15 @@ public class TenantService implements TenantLifecycleService {
     @Override public TenantSummary assignOnlineBranch(long id,long branch){requirePlatform("PLATFORM_TENANT_UPDATE");var t=requiredTenant(id);t.assignOnlineBranch(branch,clock.instant());return view(t);}
     @Override @Transactional(readOnly=true) public TenantSummary get(long id){return view(requiredTenant(id));}
     @Override @Transactional(readOnly=true) public Optional<TenantSummary> findBySlug(String s){return tenants.findBySlug(slug(s)).map(TenantService::view);}
-    @Override @Transactional(readOnly=true) public TenantSummary activeVendor(String s){return view(tenants.findBySlugAndLifecycleStatus(slug(s),TenantStatus.ACTIVE).orElseThrow(()->new ResponseStatusException(NOT_FOUND,"Vendor unavailable")));}
+    @Override @Transactional(readOnly=true) public TenantSummary activeVendor(String s){String requested=slug(s);if(!allowsOnline(requested))throw new ResponseStatusException(NOT_FOUND,"Vendor unavailable");return view(tenants.findBySlugAndLifecycleStatus(requested,TenantStatus.ACTIVE).orElseThrow(()->new ResponseStatusException(NOT_FOUND,"Vendor unavailable")));}
     @Override @Transactional(readOnly=true) public List<TenantSummary> activeVendors(){return tenants.findByLifecycleStatusAndSlugIsNotNullOrderByNameAscIdAsc(TenantStatus.ACTIVE).stream().filter(t->!t.slug().isBlank()).map(TenantService::view).toList();}
     @Override @Transactional(readOnly=true) public boolean isActive(long id){return tenants.findById(id).map(Tenant::active).orElse(false);}
     @Override @Transactional public boolean lockActive(long id){return tenants.lockById(id).map(Tenant::active).orElse(false);}
-    @Override @Transactional(readOnly=true) public long onlineBranch(long id){var t=requiredTenant(id);if(!t.active()||t.onlineBranchId()==null)throw new ResponseStatusException(CONFLICT,"Vendor online stock location is not configured");return t.onlineBranchId();}
+    @Override @Transactional(readOnly=true) public long onlineBranch(long id){var t=requiredTenant(id);if(!t.active()||!allowsOnline(t.slug())||t.onlineBranchId()==null)throw new ResponseStatusException(CONFLICT,"Vendor online stock location is not configured");return t.onlineBranchId();}
     @Override @Transactional(readOnly=true) public List<StatusCount> statusCounts(){PlatformAuthorization.require("PLATFORM_ANALYTICS_VIEW",null);return Arrays.stream(TenantStatus.values()).map(s->new StatusCount(s.name(),tenants.countByLifecycleStatus(s))).toList();}
     @Override @Transactional(readOnly=true) public DirectoryPage search(String q,TenantStatus status,int page,int size){PlatformAuthorization.require("PLATFORM_TENANT_VIEW",null);checkPage(page,size,100);String term=safeQuery(q);var p=tenants.search(term,status,PageRequest.of(page,size));return new DirectoryPage(q==null?"":q.strip(),page,size,p.getTotalElements(),p.getTotalPages(),p.getContent().stream().map(TenantService::view).toList());}
-    @Override @Transactional(readOnly=true) public VendorDirectoryPage searchActiveVendors(String q,int page,int size){checkPage(page,size,48);String term=safeQuery(q);var p=tenants.searchActiveVendors(term,TenantStatus.ACTIVE,PageRequest.of(page,size));return new VendorDirectoryPage(q==null?"":q.strip(),page,size,p.getTotalElements(),p.getTotalPages(),p.getContent().stream().map(t->new VendorCard(t.id(),t.slug(),t.name())).toList());}
+    @Override @Transactional(readOnly=true) public VendorDirectoryPage searchActiveVendors(String q,int page,int size){checkPage(page,size,48);String term=safeQuery(q);var p=tenants.searchActiveVendors(term,TenantStatus.ACTIVE,multiVendorTestFixtures?"":ONLINE_VENDOR_SLUG,PageRequest.of(page,size));return new VendorDirectoryPage(q==null?"":q.strip(),page,size,p.getTotalElements(),p.getTotalPages(),p.getContent().stream().map(t->new VendorCard(t.id(),t.slug(),t.name())).toList());}
+    @Override public boolean allowsOnline(String slug){return multiVendorTestFixtures||ONLINE_VENDOR_SLUG.equals(slug);}
     private Tenant requiredTenant(long id){return tenants.findById(id).orElseThrow(()->new ResponseStatusException(NOT_FOUND,"Tenant unavailable"));}
     private static TenantSummary view(Tenant t){return new TenantSummary(t.id(),t.slug(),t.name(),t.legalName(),t.contactEmail(),t.contactPhone(),t.taxIdentifier(),t.address(),t.lifecycleStatus().name(),t.onlineBranchId(),t.initialVendorAdminUsername(),t.createdAt(),t.updatedAt(),t.version(),t.termsAcceptedAt());}
     private static String slug(String v){String s=v==null?"":v.strip().toLowerCase(Locale.ROOT);if(s.length()<2||s.length()>100||!SLUG.matcher(s).matches())throw new ResponseStatusException(BAD_REQUEST,"Store slug must use lowercase letters, numbers and single hyphens");return s;}

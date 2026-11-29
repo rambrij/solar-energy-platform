@@ -20,7 +20,7 @@ The customer identity is not a vendor employee membership. A customer can see th
 | Evaluate | Open one vendor storefront and browse published products | Product details show the vendor, availability and displayed price/tax |
 | Ask | Submit a product enquiry with explicit consent | The selected vendor receives the enquiry; account linking is optional |
 | Select | Add products from one vendor to the cart | The cart is bound to that vendor |
-| Switch | Choose another vendor while a different vendor cart exists | The app asks for confirmation and retains the previous cart as an archived cart |
+| Online seller | Open the public vendor directory | Only Saumya Solar Rooftops is listed when active |
 | Review | Preview the cart, then reserve it | Current prices and stock are rechecked; a time-limited unpaid draft and stock reservation are created |
 | Pay | Check payment status and complete the available payment flow | In local demo mode, the mock provider can mark the order paid without collecting money |
 | Keep records | Open My Orders, receipt and any issued invoice | The customer sees only their own order and saved transaction documents, labelled by vendor |
@@ -73,7 +73,7 @@ A signed-in CUSTOMER can separately choose **Link this enquiry to my customer ac
 3. Change quantities, update a line, or remove a product. Use **Preview checkout** to recheck the current server-calculated amounts.
 4. Remember that preview is not a stock reservation. Adding a product or viewing the cart does not place an order or take payment.
 
-The first valid item binds the cart to one vendor. The backend rejects a mixed-vendor cart; the frontend does not silently replace the current cart. If you add from another vendor, review the confirmation dialog. Confirming the switch archives the old cart and starts a cart for the selected vendor. The old cart is retained; it is not silently discarded.
+Only Saumya Solar Rooftops accepts new online carts. Historical carts for POS-only vendors are retained in storage and cannot be restored or checked out.
 
 Use **Saved Vendor Carts** to load archived carts and restore one. A restored cart uses current prices and availability. Restoring it does not reserve stock or create an order.
 
@@ -240,7 +240,7 @@ These pages require the `CUSTOMER` actor and show records tied to the signed-in 
 - **Customer pages show Access denied** — Check the active actor in the header. Sign in or explicitly select Customer marketplace; a Vendor or Platform actor is not a Customer session.
 - **Vendor directory is empty** — Confirm the local data is seeded and the vendors are active. Inactive tenants are not public marketplace listings.
 - **Product is unavailable** — Confirm the product is published and in stock at the vendor's designated online stock location. Checkout rechecks price, tax and stock.
-- **The cart reports a vendor mismatch** — Keep or archive the current vendor cart, then explicitly confirm the switch. A mixed-vendor cart is not supported.
+- **A vendor storefront is unavailable** — Return to the vendor directory. Only Saumya Solar Rooftops accepts online enquiries and orders.
 - **The draft is expired or unavailable for payment** — Reload the draft status and cart. Do not retry by creating a second draft until the prior outcome is known.
 - **Payment options are not configured** — Use the documented local mock flag only in a disposable local/test environment. A missing provider is not a successful payment.
 - **Shipment updates are empty** — The vendor may not yet have registered a shipment, or no tracking events have been added. Ask the vendor to check **Fulfilment → Shipments**.

@@ -31,10 +31,11 @@ public interface TenantRepository extends JpaRepository<Tenant,Long> {
     @Query("""
         select t from Tenant t
         where t.lifecycleStatus = :status and t.slug is not null and trim(t.slug) <> ''
+          and (:onlineSlug = '' or t.slug = :onlineSlug)
           and (:term = '' or lower(t.name) like lower(concat('%', :term, '%')) escape '!'
                or lower(t.slug) like lower(concat('%', :term, '%')) escape '!'
                or lower(t.legalName) like lower(concat('%', :term, '%')) escape '!')
         order by lower(t.name),t.id
         """)
-    Page<Tenant> searchActiveVendors(@Param("term") String term,@Param("status") TenantStatus status,Pageable pageable);
+    Page<Tenant> searchActiveVendors(@Param("term") String term,@Param("status") TenantStatus status,@Param("onlineSlug") String onlineSlug,Pageable pageable);
 }

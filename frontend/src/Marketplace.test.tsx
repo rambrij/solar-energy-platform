@@ -41,6 +41,17 @@ it('combines the vendor brand and category filters in the public catalogue reque
   await waitFor(() => expect(marketplaceApi).toHaveBeenLastCalledWith('/api/v1/marketplace/vendors/vendor-1/catalogue?q=&category=1&sort=name&inStock=false&page=0&size=24&brand=Solar+Works'));
 });
 
+it('withholds catalogue and enquiry actions for a POS-only vendor URL', async () => {
+  sessionContext.customer = false;
+  window.history.replaceState({}, '', '/vendors/pos-only/products/99#vendor-enquiry');
+  vi.mocked(marketplaceApi).mockRejectedValue(new MarketplaceError(404));
+  render(<Marketplace />);
+  expect(await screen.findByText('This vendor does not have an online storefront.')).toBeTruthy();
+  expect(screen.queryByRole('link', { name: 'Request a quote or survey' })).toBeNull();
+  expect(screen.queryByLabelText('What do you need?')).toBeNull();
+  expect(marketplaceApi).not.toHaveBeenCalledWith('/api/v1/marketplace/vendors/pos-only/products/99');
+});
+
 it('opens vendor packages and opens the vendor enquiry with prefilled customer details', async () => {
   vi.mocked(marketplaceApi).mockImplementation(async path => {
     if (path.endsWith('/packages')) return [{ id: 1, name: 'Home bundle', systemCapacityKw: 3, packagePrice: 125000 }];
@@ -50,7 +61,7 @@ it('opens vendor packages and opens the vendor enquiry with prefilled customer d
   });
   render(<Marketplace />);
   expect(await screen.findByRole('link', { name: /^Cart\s*1$/ })).toBeTruthy();
-  expect(screen.getByRole('link', { name: 'Request a quote or survey' }).getAttribute('href')).toBe('#vendor-enquiry');
+  expect((await screen.findByRole('link', { name: 'Request a quote or survey' })).getAttribute('href')).toBe('#vendor-enquiry');
   visitMarketplace('/vendors/vendor-1#solar-packages');
   await screen.findByRole('heading', { name: 'Home bundle' });
   expect(screen.getByText('Package price: ₹1,25,000.00')).toBeTruthy();

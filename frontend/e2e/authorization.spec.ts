@@ -7,6 +7,7 @@ test('Public marketplace: home, vendor directory and catalogue are available wit
   await expect(page.getByRole('heading', { name: 'Find the right solar setup.' })).toBeVisible();
   await page.getByRole('link', { name: 'Vendors', exact: true }).click();
   await expect(page).toHaveURL(/\/vendors$/);
+  await expect(page.getByRole('link', { name: 'Helio Rural Energy', exact: true })).toHaveCount(0);
   await page.getByRole('link', { name: 'Saumya Solar Rooftops', exact: true }).click();
   await expect(page).toHaveURL(/\/vendors\/saumya-rooftops$/);
   await page.goto('/vendors/saumya-rooftops/products');
@@ -15,6 +16,8 @@ test('Public marketplace: home, vendor directory and catalogue are available wit
   await expect(page.getByRole('link', { name: 'Store POS' })).toHaveCount(0);
   expect((await request.get('/api/v1/customer/cart')).status()).toBe(401);
   expect((await request.get('/api/v1/vendor/pos/sessions/active')).status()).toBe(401);
+  expect((await request.get('/api/v1/marketplace/vendors/helio-rural/catalogue')).status()).toBe(404);
+  expect((await request.get('/api/v1/marketplace/vendors/helio-rural/packages')).status()).toBe(404);
 });
 
 test('Vendor Admin: route refresh, browser history, mobile navigation and cross-tenant resistance', async ({ page, browser }) => {

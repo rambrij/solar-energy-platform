@@ -9,11 +9,12 @@ type Props = {
   categories?: CategoryChoice[];
   onCategory?: (id: string) => void;
   cartCount?: number;
+  storefrontAvailable?: boolean;
 };
 
-export default function MarketplaceNavigation({ accountItems, route, categories, onCategory, cartCount }: Props) {
+export default function MarketplaceNavigation({ accountItems, route, categories, onCategory, cartCount, storefrontAvailable = true }: Props) {
   const path = usePathname();
-  const storefront = vendorStorefrontLocation(path);
+  const storefront = storefrontAvailable ? vendorStorefrontLocation(path) : undefined;
   const catalogue = storefront ? '/vendors/' + encodeURIComponent(storefront.slug) + '/products' : '/vendors';
   const menu = useRef<HTMLDetailsElement>(null);
   useEffect(() => {

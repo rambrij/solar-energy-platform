@@ -58,6 +58,46 @@ The platform subscription API returns `allowedAdministrativeTransitions` and `ve
 
 For plan assignment, `POST /api/v1/platform/tenants/{tenantId}/subscription` accepts `periodStart` and either `usePlanInterval: true` with no `periodEnd`, or an explicit `periodEnd`. The console sends `expectedPlanVersion`. If that plan changed, the API returns HTTP 409 and leaves the subscription uncreated.
 
+### Subscription billing and feature matrix
+
+Each saved plan version has one billing interval, one price, and its own entitlements and limits. To offer the same package at three billing intervals, create separate plan keys for the three offers. Set the price for the full billing period on each offer. Select the same features on all three versions if the offers should differ only in billing frequency.
+
+| Plan or offer | Monthly (1 month) | Quarterly (3 months) | Yearly (12 months) |
+| --- | --- | --- | --- |
+| Trial | Free, 14 days proposed | — | — |
+| Basic | ₹999 | ₹2,847 | ₹10,190 |
+| Premium | ₹2,999 | ₹8,367 | ₹28,790 |
+| Enterprise | From ₹9,999 | From ₹26,997 | From ₹89,991 |
+
+These INR prices are planning examples before tax. Check the saved plan version for the actual charge and tax metadata. **Eligible for trial** records eligibility. A 14-day trial still requires an approved activation and expiry policy.
+
+| Included feature | Entitlement key | Monthly | Quarterly | Yearly | What it covers |
+| --- | --- | --- | --- | --- | --- |
+| Point of sale | `POS` | Selectable | Selectable | Selectable | In-store sales, cashier sessions, tenders, and receipts within POS permissions |
+| Catalogue | `CATALOG` | Selectable | Selectable | Selectable | Products, categories, prices, images, and solar packages |
+| Inventory | `INVENTORY` | Selectable | Selectable | Selectable | Stock receiving, warehouse operations, and transfers |
+| Staff and roles | `ADMINISTRATION` | Selectable | Selectable | Selectable | Staff, roles, and vendor profile administration within the applicable role |
+| Customer relationships | `CRM` | Selectable | Selectable | Selectable | Vendor-scoped customer relationships and private CRM notes |
+| Leads | `LEADS` | Selectable | Selectable | Selectable | Lead and enquiry workflows |
+| Quotations | `QUOTATIONS` | Selectable | Selectable | Selectable | Quotation workflows within granted permissions |
+| Orders | `ORDERS` | Selectable | Selectable | Selectable | Vendor order workflows |
+| Returns | `RETURNS` | Selectable | Selectable | Selectable | Eligible return workflows |
+| Finance | `FINANCE` | Selectable | Selectable | Selectable | Vendor invoices and sale payments |
+| Shipments | `SHIPMENTS` | Selectable | Selectable | Selectable | Shipping and tracking workflow |
+| Installation and service | `SERVICE` | Selectable | Selectable | Selectable | Installation and service workflows within granted permissions |
+| Reporting | `REPORTING` | Selectable | Selectable | Selectable | Vendor reports, exports, and audit views within granted permissions |
+
+**Selectable** means a Platform Super Admin can include the feature for that interval. The assigned plan version and the user's role must both permit a vendor action. A plan does not change which vendor the platform selects for online shopping.
+
+| Versioned limit | Monthly | Quarterly | Yearly | How to configure it |
+| --- | --- | --- | --- | --- |
+| Included users | Configurable | Configurable | Configurable | Set the tenant-wide active staff limit, including the Vendor Admin |
+| Storage (MB) | Configurable | Configurable | Configurable | Record the storage allowance in megabytes |
+| Branches | Configurable | Configurable | Configurable | Record the branch allowance |
+| Warehouses | Configurable | Configurable | Configurable | Set the warehouse allocation limit. A value of zero blocks new warehouse creation |
+
+Staff and warehouse allocations at capacity return `403 PLAN_LIMIT_REACHED`. The vendor sees **Upgrade to unlock**. The matrix does not assign fixed feature bundles to Basic, Premium, or Enterprise. To see what a tenant actually has, open **Tenant subscriptions → Billing and events → Saved subscription terms**.
+
 **Overview** shows platform health, tenant lifecycle totals, and subscription counts by status. The top navigation refreshes health every 30 seconds after each check completes and shows when the last check succeeded. Use **Platform audit** for administrative events, newest first. Enter a tenant ID and choose **Filter audit events** to narrow the results. Use **Previous page** and **Next page** to browse history, and use the correlation ID to match an event to the associated request. **Clear filter** returns to all platform audit events. The dashboard counts do not include tenant-private transaction details.
 
 ## Global configuration and supported adapters

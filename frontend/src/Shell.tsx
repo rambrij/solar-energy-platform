@@ -1,4 +1,5 @@
 import SessionControls from './SessionControls';
+import MarketplaceNavigation from './MarketplaceNavigation';
 import { useEffect, useId, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import {
   availableNavigation,
@@ -15,7 +16,12 @@ export function SolarMark() {
   return <svg viewBox="0 0 48 48" aria-hidden="true" focusable="false"><circle cx="31" cy="15" r="7" fill="currentColor" /><path d="M31 3v3m0 18v3M19 15h-3m30 0h-3M22 6l2 2m14 14 2 2M40 6l-2 2" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /><path d="M8 23h23l6 17H2z" fill="#173c64" stroke="#fff" strokeWidth="1.5" /><path d="M12 23 9 40m14-17 4 17M5 32h29" stroke="#91b5cf" strokeWidth="1.5" /><path d="M15 40v5m-5 0h15" stroke="#173c64" strokeWidth="2" /></svg>;
 }
 
-export default function Shell({ mode, children, availableIds }: { mode: WorkspaceMode; children: ReactNode; availableIds?: string[] }) {
+export default function Shell({ mode, children, availableIds, marketplaceNavigation }: {
+  mode: WorkspaceMode;
+  children: ReactNode;
+  availableIds?: string[];
+  marketplaceNavigation?: Pick<React.ComponentProps<typeof MarketplaceNavigation>, 'categories' | 'onCategory' | 'cartCount'>;
+}) {
   const [open, setOpen] = useState(false);
   const [jumpOpen, setJumpOpen] = useState(false);
   const route = useWorkspaceRoute(mode);
@@ -129,11 +135,10 @@ export default function Shell({ mode, children, availableIds }: { mode: Workspac
           <span className="brand-mark"><SolarMark /></span>
           <span className="brand-copy">Saumya Solar<small>ENERGY FOR A BRIGHTER TOMORROW</small></span>
         </a>
-        <nav className="primary-navigation" aria-label="Main navigation">
-          <a href="/" aria-current={mode === 'online' && window.location.pathname === '/' ? 'page' : undefined}>Marketplace</a>
-          {mode === 'online' && <a href="/vendors">Vendors</a>}
+        {mode === 'online' ? <MarketplaceNavigation route={route} accountItems={items.filter(item => item.path.startsWith('/customer/'))} {...marketplaceNavigation} /> : <nav className="primary-navigation" aria-label="Main navigation">
+          <a href="/">Marketplace</a>
           {mode === 'pos' && items.some(item => item.id === 'checkout') && <a href="/vendor/pos" aria-current="page">Store POS</a>}
-        </nav>
+        </nav>}
         <div className="header-tools">
           <div className="quick-jump" ref={jumpRoot} onKeyDown={event => {
             if (event.key === 'Escape' && jumpOpen) { setJumpOpen(false); jumpToggle.current?.focus(); }
@@ -150,7 +155,7 @@ export default function Shell({ mode, children, availableIds }: { mode: Workspac
               </div>)}
             </div>}
           </div>
-          <SessionControls />
+          <SessionControls greetCustomer={mode === 'online'} />
         </div>
       </header>
 

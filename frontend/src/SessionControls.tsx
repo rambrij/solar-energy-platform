@@ -9,7 +9,7 @@ function vendorWorkspacePath(permissions: string[]) {
  return navigationItems('pos').find(item => hasNavigationPermission(item.id, permissions))?.path;
 }
 
-export default function SessionControls(){
+export default function SessionControls({ greetCustomer = false }: { greetCustomer?: boolean }){
  const {account}=useSession();
  const path=usePathname();
  const [open,setOpen]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState('');
@@ -20,7 +20,7 @@ export default function SessionControls(){
  const vendorPath=account?.actorType==='VENDOR'&&path!=='/vendor'&&!path.startsWith('/vendor/')?vendorWorkspacePath(account.permissions):undefined;
  return <div className="session-controls">
   {account?<>
-   <span aria-label="Active actor context">{account.username} · {account.actorType==='CUSTOMER'?'Customer':account.actorType==='VENDOR'?'Vendor':'Platform'}</span>
+   <span aria-label="Active actor context">{greetCustomer&&account.actorType==='CUSTOMER'?'Hi, ':''}{account.username} · {account.actorType==='CUSTOMER'?'Customer':account.actorType==='VENDOR'?'Vendor':'Platform'}</span>
    {vendorPath&&<a href={vendorPath}>Open vendor workspace</a>}
    {nextActor&&<button disabled={busy} onClick={async()=>{
     setBusy(true);setError('');

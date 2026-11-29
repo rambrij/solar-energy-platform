@@ -51,6 +51,7 @@ it('opens public home, directory and product URLs without granting commercial wo
 
 it.each(['CUSTOMER', 'VENDOR', 'PLATFORM'] as const)('rechecks %s access when navigating across workspace URLs', actor => {
   authenticate(actor);
+  vi.mocked(marketplaceApi).mockResolvedValue({ items: [] });
   window.history.replaceState({}, '', '/customer/cart');
   render(<AppRouter />);
   expect(Boolean(screen.queryByRole('heading', { name: 'My single-vendor cart', level: 2 }))).toBe(actor === 'CUSTOMER');

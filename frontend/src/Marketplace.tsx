@@ -1,3 +1,4 @@
+import { marketplaceMoney } from './marketplaceMoney';
 import { useEffect, useState } from 'react';
 import { marketplaceApi, MarketplaceError } from './marketplaceApi';
 import ReservedDrafts from './ReservedDrafts';
@@ -21,6 +22,7 @@ import { navigationItems, navigateTo, navigateWorkspace, vendorStorefrontLocatio
 import { usePathname } from './RouteOutlet';
 import { useSession } from './session';
 import BrandFilter from './BrandFilter';
+import MarketplaceVendorActions from './MarketplaceVendorActions';
 
 type Product = { id: number; sku: string; name: string; price: number; taxRate: number; inStock: boolean; listPrice?: number; discountPercent?: number; categoryId?: number | null; categoryName?: string };
 type Catalogue = {items:Product[];page:number;size:number;totalElements:number;totalPages:number;catalogueTotal:number;categories:CategoryChoice[];brands?:string[];vendorName?:string;vendorSlug?:string};
@@ -55,6 +57,17 @@ function MarketplaceContent({ canShop }: { canShop: boolean }) {
   const [sort, setSort] = useState('name'), [inStockOnly, setInStockOnly] = useState(false);
   const [brand, setBrand] = useState('');
   useEffect(() => { setBrand(''); }, [slug]);
+  const [initialCartCount, setInitialCartCount] = useState<number>();
+  useEffect(() => {
+    if (!canShop) return;
+    let active = true;
+    marketplaceApi('/api/v1/customer/cart').then((current: Cart) => {
+      if (active && Array.isArray(current?.items)) {
+        setInitialCartCount(current.items.reduce((count, item) => count + item.quantity, 0));
+      }
+    }).catch(() => { /* The cart page retains its existing retry flow. */ });
+    return () => { active = false; };
+  }, [canShop]);
   const requestKey=JSON.stringify([slug,query,selectedCategory,brand,sort,inStockOnly,page,stockRevision]);
   const catalogueBusy=catalogueLoading||searchPending||loadedKey!==requestKey;
   const visibleProducts = catalogueBusy?[]:products;
@@ -142,25 +155,26 @@ function MarketplaceContent({ canShop }: { canShop: boolean }) {
     } finally { setBusy(false); }
   }
   const availableIds=navigationItems('online').filter(item=>item.id!=='storefront-products'||!!slug).map(item=>item.id);
-  return <Shell mode="online" availableIds={availableIds}>
+  return <Shell mode="online" availableIds={availableIds} marketplaceNavigation={{categories:catalogue?.vendorSlug===slug?categories:[],onCategory:categoryChanged,cartCount:cart?.items?.reduce((count,item)=>count+item.quantity,0)??initialCartCount}}>
     {error && <p role="alert">{error}</p>}{notice && <p role="status">{notice}</p>}
     <RouteOutlet id="vendor-directory" mode="online"><VendorDirectory selectedSlug={slug}/></RouteOutlet>
     <RouteOutlet id="storefront-products" mode="online"><>
       <section className="catalogue-panel" aria-label="Vendor products" aria-busy={catalogueBusy}><h2>{catalogue?.vendorSlug===slug?catalogue.vendorName:'Vendor storefront'}</h2>
       {!canShop && <p>Sign in with a customer account to add products to your cart.</p>}
-      <div className="market-search"><label>Search products <input placeholder="Search panels, inverters, batteries and more" maxLength={120} value={search} onChange={e => setSearch(e.target.value)} /></label></div>
+      <div className="market-search"><label>Search products <input id="marketplace-product-search" placeholder="Search panels, inverters, batteries and more" maxLength={120} value={search} onChange={e => setSearch(e.target.value)} /></label></div>
       <div className="retail-catalogue-layout"><CategoryNav categories={categories} selected={selectedCategory} onSelect={categoryChanged} total={catalogue?.catalogueTotal??0}/><div className="catalogue-results"><div className="catalogue-toolbar"><BrandFilter brands={catalogue?.vendorSlug===slug?catalogue.brands:undefined} value={brand} onChange={value=>{setBrand(value);setPage(0);}}/><label>Sort products<select value={sort} onChange={event=>{setSort(event.target.value);setPage(0);}}><option value="name">Name A–Z</option><option value="price-low">Price: low to high</option><option value="price-high">Price: high to low</option></select></label><label className="check-label"><input type="checkbox" checked={inStockOnly} onChange={event=>{setInStockOnly(event.target.checked);setPage(0);}}/> In stock only</label><span role="status">{catalogueBusy?'Searching catalogue...':catalogueError?'Results unavailable':`${catalogue?.totalElements??0} products found`}</span></div>
       {catalogueBusy&&<p role="status">Loading products...</p>}{!catalogueBusy&&catalogueError&&<p role="alert">{catalogueError} <button onClick={()=>setStockRevision(value=>value+1)}>Retry catalogue</button></p>}
       {!catalogueBusy&&!catalogueError&&!visibleProducts.length && <div className="empty-state"><h3>No matching products</h3><p>Try another search or change the filters.</p></div>}
       <ul className="product-grid">{visibleProducts.map(product => {
         const quantity = quantities[product.id] ?? 1;
-        return <li key={product.id} className="product-card"><div className="product-art" aria-hidden="true"><span className="panel-illustration"/></div><h3>{product.name}</h3><p>{product.sku} · {Number(product.listPrice??product.price)>Number(product.price)&&<><del>{money(product.listPrice??null)}</del> </>}{money(product.price)} + {product.taxRate}% tax · {product.inStock ? 'In stock' : 'Out of stock'}</p>
+        return <li key={product.id} className="product-card"><div className="product-art" aria-hidden="true"><span className="panel-illustration"/></div><h3>{product.name}</h3><p>{product.sku} · {Number(product.listPrice??product.price)>Number(product.price)&&<><del>{marketplaceMoney(product.listPrice??product.price)}</del> </>}{marketplaceMoney(product.price)} + {product.taxRate}% tax · {product.inStock ? 'In stock' : 'Out of stock'}</p>
           {Number(product.discountPercent??0)>0&&<span className="offer-badge">{product.discountPercent}% approved offer</span>}<button className="secondary" disabled={busy || confirming} onClick={() => openDetails(product.id)}>View details for {product.name}</button>
           {canShop && <><label>Quantity for {product.name} <input type="number" min="1" max="10000" value={quantity} onChange={e => setQuantities({ ...quantities, [product.id]: Number(e.target.value) })} /></label>
           <button disabled={busy || confirming || !product.inStock || !Number.isInteger(quantity) || quantity < 1 || quantity > 10000} onClick={() => put(product)}>Add or update {product.name} in cart</button></>}
         </li>;
       })}</ul>{!catalogueBusy&&!catalogueError&&catalogue&&<nav className="catalogue-pagination" aria-label="Catalogue pages"><button className="secondary" disabled={busy||confirming||page===0} onClick={()=>setPage(value=>Math.max(0,value-1))}>Previous products</button><span>Page {page+1} of {Math.max(1,catalogue.totalPages)}</span><button disabled={busy||confirming||page>=catalogue.totalPages-1} onClick={()=>setPage(value=>value+1)}>Next products</button>{page>0&&<button className="secondary" disabled={busy||confirming} onClick={()=>setPage(0)}>First product page</button>}</nav>}</div></div>
     </section>
+      {slug && <MarketplaceVendorActions key={slug} slug={slug}/>}
       {slug && detailId !== undefined && <ProductDetails slug={slug} productId={detailId} disabled={busy || confirming} onClose={closeDetails} onAdd={canShop ? (id, quantity) => { closeDetails(); setQuantities(value => ({ ...value, [id]: quantity })); void put({ id }, quantity); } : undefined}/>}
     </></RouteOutlet>
     <RouteOutlet id="customer-cart" mode="online"><>

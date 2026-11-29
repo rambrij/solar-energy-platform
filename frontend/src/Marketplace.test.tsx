@@ -3,12 +3,13 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import Marketplace from './Marketplace';
 import { marketplaceApi, MarketplaceError } from './marketplaceApi';
 vi.mock('./marketplaceApi', async original => ({ ...await original<typeof import('./marketplaceApi')>(), marketplaceApi: vi.fn() }));
-vi.mock('./session',()=>({useSession:()=>({status:'authenticated',loading:false,refreshing:false,account:{username:'customer@test.local',tenantId:null,branchId:null,membershipId:null,permissions:['CUSTOMER'],actorType:'CUSTOMER',availableActorTypes:['CUSTOMER']},error:null}),signOut:vi.fn(),switchActorContext:vi.fn()}));
+const { sessionContext } = vi.hoisted(() => ({ sessionContext: { customer: true } }));
+vi.mock('./session',()=>({useSession:()=>({status:'authenticated',loading:false,refreshing:false,account:sessionContext.customer?{username:'customer@test.local',tenantId:null,branchId:null,membershipId:null,permissions:['CUSTOMER'],actorType:'CUSTOMER',availableActorTypes:['CUSTOMER']}:null,error:null}),signOut:vi.fn(),switchActorContext:vi.fn()}));
 const vendors = [{ id: 1, slug: 'vendor-1', name: 'Vendor A' }, { id: 2, slug: 'vendor-2', name: 'Vendor B' }];
 const products = [{ id: 1, sku: 'P1', name: 'Solar Panel', price: 100, taxRate: 10, inStock: true }];
 const gate = 'Online payment is not configured. No paid order was created.';
 const cart = { id: 'cart-a', vendorSlug: 'vendor-1', vendorName: 'Vendor A', items: [{ productId: 1, name: 'Solar Panel', quantity: 1, unitPrice: 100, tax: 10, total: 110, available: true }], total: 110, checkoutAvailable: false, message: gate };
-beforeEach(() => { window.history.replaceState({}, '', '/vendors/vendor-1'); });
+beforeEach(() => { sessionContext.customer = true; window.history.replaceState({}, '', '/vendors/vendor-1'); });
 function visitMarketplace(path:string){window.history.pushState({},'',path);fireEvent(window,new PopStateEvent('popstate'));}
 afterEach(() => { cleanup(); vi.resetAllMocks(); window.history.replaceState({}, '', '/vendors/vendor-1'); });
 function publicResult(path:string,source=products){
@@ -22,6 +23,7 @@ function publicResult(path:string,source=products){
  return {items:items.slice(page*size,(page+1)*size),page,size,totalElements:items.length,totalPages:Math.ceil(items.length/size),catalogueTotal:source.length,categories,vendorSlug:'vendor-1',vendorName:'Vendor A storefront'};
 }
 it('browses publicly without requesting a customer account or cart', async () => {
+  sessionContext.customer = false;
   vi.mocked(marketplaceApi).mockImplementation(async path => publicResult(path));
   render(<Marketplace />); await screen.findByText('Solar Panel');
   expect(vi.mocked(marketplaceApi).mock.calls.every(call => call[0].startsWith('/api/v1/marketplace/'))).toBe(true);
@@ -34,9 +36,34 @@ it('combines the vendor brand and category filters in the public catalogue reque
   vi.mocked(marketplaceApi).mockImplementation(async path => ({ ...publicResult(path, catalogue), brands: ['Solar Works'] }));
   render(<Marketplace />);
   await screen.findByRole('option', { name: 'Solar Works' });
-  fireEvent.click(screen.getByRole('button', { name: /Panels/ }));
+  fireEvent.click(within(screen.getByRole('navigation', { name: 'Product categories' })).getByRole('button', { name: /Panels/ }));
   fireEvent.change(screen.getByLabelText('Filter by brand'), { target: { value: 'Solar Works' } });
   await waitFor(() => expect(marketplaceApi).toHaveBeenLastCalledWith('/api/v1/marketplace/vendors/vendor-1/catalogue?q=&category=1&sort=name&inStock=false&page=0&size=24&brand=Solar+Works'));
+});
+
+it('opens vendor packages and opens the vendor enquiry with prefilled customer details', async () => {
+  vi.mocked(marketplaceApi).mockImplementation(async path => {
+    if (path.endsWith('/packages')) return [{ id: 1, name: 'Home bundle', systemCapacityKw: 3, packagePrice: 125000 }];
+    if (path.endsWith('/profile')) return { displayName: 'Asha' };
+    if (path === '/api/v1/customer/cart') return cart;
+    return publicResult(path);
+  });
+  render(<Marketplace />);
+  expect(await screen.findByRole('link', { name: /^Cart\s*1$/ })).toBeTruthy();
+  expect(screen.getByRole('link', { name: 'Request a quote or survey' }).getAttribute('href')).toBe('#vendor-enquiry');
+  visitMarketplace('/vendors/vendor-1#solar-packages');
+  await screen.findByRole('heading', { name: 'Home bundle' });
+  expect(screen.getByText('Package price: ₹1,25,000.00')).toBeTruthy();
+  expect(marketplaceApi).toHaveBeenCalledWith('/api/v1/marketplace/vendors/vendor-1/packages');
+  visitMarketplace('/vendors/vendor-1#vendor-enquiry');
+  await waitFor(() => expect((screen.getByLabelText('Your name') as HTMLInputElement).value).toBe('Asha'));
+  expect((screen.getByLabelText('Email address') as HTMLInputElement).value).toBe('customer@test.local');
+  fireEvent.change(screen.getByLabelText('What do you need?'), { target: { value: 'Request a Site Survey' } });
+  fireEvent.change(screen.getByLabelText('Your question'), { target: { value: 'Please call tomorrow.' } });
+  fireEvent.click(screen.getByLabelText(/I agree to share/));
+  fireEvent.click(screen.getByRole('button', { name: 'Send enquiry' }));
+  await waitFor(() => expect(marketplaceApi).toHaveBeenCalledWith('/api/v1/marketplace/vendors/vendor-1/enquiries', 'POST',
+    expect.objectContaining({ message: 'Request a Site Survey\n\nPlease call tomorrow.', consent: true, linkToAccount: false })));
 });
 
 it('uses server cart totals and blocks payment completion at the provider gate', async () => {
@@ -113,14 +140,14 @@ it('sorts products by price, filters stock and explains empty searches', async (
   await waitFor(()=>expect(within(region.getByRole('list')).getAllByRole('heading', { level: 3 }).map(h => h.textContent)).toEqual(['Solar Inverter', 'Solar Panel', 'Battery']));
   fireEvent.click(screen.getByLabelText('In stock only')); expect(region.queryByText('Battery')).toBeNull();
   fireEvent.change(screen.getByLabelText('Search products'), { target: { value: 'not found' } }); await screen.findByText('No matching products');
-  expect(vi.mocked(marketplaceApi).mock.calls.every(call => call[0].startsWith('/api/v1/marketplace/'))).toBe(true);
+  expect(vi.mocked(marketplaceApi).mock.calls.every(call => call[0].startsWith('/api/v1/marketplace/') || (call[0] === '/api/v1/customer/cart' && call[1] === undefined))).toBe(true);
 });
 
 it('supports public product deep links and adds the selected detail quantity through the existing cart flow', async () => {
   window.history.replaceState({}, '', '/vendors/vendor-1?product=1');
   vi.mocked(marketplaceApi).mockImplementation(async path => path.endsWith('/products/1') ? { id: 1, vendorSlug: 'vendor-1', vendorName: 'Vendor A', name: 'Solar Panel', sku: 'P1', unitPrice: 100, taxRate: 10, unitTax: 10, unitTotal: 110, inStock: true } : path === '/api/v1/customer/cart/items' ? cart : publicResult(path));
   render(<Marketplace/>); const dialog = await screen.findByRole('dialog'); await within(dialog).findByText('Solar Panel');
-  expect(vi.mocked(marketplaceApi).mock.calls.every(call => call[0].startsWith('/api/v1/marketplace/'))).toBe(true);
+  expect(vi.mocked(marketplaceApi).mock.calls.every(call => call[0].startsWith('/api/v1/marketplace/') || (call[0] === '/api/v1/customer/cart' && call[1] === undefined))).toBe(true);
   fireEvent.change(within(dialog).getByLabelText('Product detail quantity'), { target: { value: '2' } }); fireEvent.click(within(dialog).getByText('Add or update this product in cart'));
   await waitFor(() => expect(marketplaceApi).toHaveBeenCalledWith('/api/v1/customer/cart/items', 'POST', { vendorSlug: 'vendor-1', productId: 1, quantity: 2 }));
   expect(screen.queryByRole('dialog')).toBeNull(); expect(window.location.search).toBe('');
@@ -133,7 +160,7 @@ it('navigates tenant catalogue categories and shows approved offers without modi
  expect(screen.getByText('10% approved offer')).toBeTruthy(); fireEvent.click(navigation.getByRole('button', { name: /Inverters/ }));
  expect(screen.queryByText('Solar Panel')).toBeNull(); expect(await screen.findByText('Inverter')).toBeTruthy();
  fireEvent.click(navigation.getByRole('button', { name: /All products/ })); await screen.findByText('Solar Panel');
- expect(vi.mocked(marketplaceApi).mock.calls.every(call => call[0].startsWith('/api/v1/marketplace/'))).toBe(true);
+ expect(vi.mocked(marketplaceApi).mock.calls.every(call => call[0].startsWith('/api/v1/marketplace/') || (call[0] === '/api/v1/customer/cart' && call[1] === undefined))).toBe(true);
 });
 
 it('edits a cart using its owning vendor rather than the currently browsed storefront',async()=>{
@@ -167,6 +194,7 @@ it('preserves cart contents when catalogue refresh fails and allows a read-only 
 });
 
 it('keeps the open storefront identity when directory search returns no vendors',async()=>{
+ sessionContext.customer = false;
  vi.mocked(marketplaceApi).mockImplementation(async path=>path.startsWith('/api/v1/marketplace/directory?')&&path.includes('q=missing')?{items:[],query:'missing',page:0,size:12,totalElements:0,totalPages:0}:publicResult(path));render(<Marketplace/>);await screen.findByRole('heading',{name:'Vendor A storefront'});expect(screen.queryByRole('link',{name:'Vendor B'})).toBeNull();visitMarketplace('/vendors');await screen.findByRole('link',{name:'Vendor B'});expect(screen.queryByRole('heading',{name:'Vendor A storefront'})).toBeNull();fireEvent.change(screen.getByLabelText('Search solar vendors'),{target:{value:'missing'}});fireEvent.click(screen.getByText('Search vendors'));await screen.findByText('No vendors found');expect(screen.queryByRole('heading',{name:'Vendor A storefront'})).toBeNull();expect(screen.queryByText('Add or update Solar Panel in cart')).toBeNull();expect(vi.mocked(marketplaceApi).mock.calls.every(call=>call[0].startsWith('/api/v1/marketplace/'))).toBe(true);
 });
 

@@ -31,6 +31,72 @@
 
 .solar-directory #vendor-directory { scroll-margin-top: 5rem; }
 
+.app-shell-online .site-header { position: sticky; top: 0; }
+.marketplace-header-links { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .8rem; }
+.marketplace-menu { position: relative; }
+.marketplace-menu summary { cursor: pointer; padding: .45rem .25rem; font-weight: 700; }
+.marketplace-menu summary:focus-visible { outline: 2px solid var(--solar-leaf); outline-offset: 3px; }
+.site-header .marketplace-menu nav,
+.marketplace-submenu[open] {
+  display: grid;
+  gap: .25rem;
+}
+.site-header .marketplace-menu nav {
+  position: absolute;
+  z-index: 12;
+  inset-inline-start: 0;
+  min-width: 13rem;
+  max-height: 65dvh;
+  overflow: auto;
+  padding: .6rem;
+  border: 1px solid var(--solar-border);
+  background: white;
+  box-shadow: 0 8px 28px #133f3722;
+}
+.marketplace-header-links a { color: var(--solar-ink); font-weight: 700; }
+.marketplace-header-links a[aria-current="page"] { text-decoration-thickness: 3px; }
+.marketplace-header-links .marketplace-enquiry-link {
+  background: #136550;
+  color: white;
+  padding: .45rem .65rem;
+  border-radius: .45rem;
+  text-decoration: none;
+}
+.marketplace-submenu button { text-align: left; }
+.marketplace-workspace :is(#solar-packages, #vendor-enquiry, #marketplace-product-search, #marketplace-vendor-search) { scroll-margin-top: 11rem; }
+.marketplace-workspace :is(#solar-packages, #vendor-enquiry) > section {
+  margin-block: 1rem;
+  padding: 1rem;
+  border: 1px solid var(--solar-border);
+  border-radius: .65rem;
+  background: white;
+}
+#vendor-enquiry form { display: grid; gap: .8rem; max-width: 35rem; }
+#vendor-enquiry label { display: grid; gap: .3rem; }
+#vendor-enquiry label:has(input[type="checkbox"]) { display: flex; gap: .5rem; }
+
+@media (min-width: 1050px) {
+  .marketplace-menu > summary { display: none; }
+  .site-header .marketplace-menu nav {
+    position: static;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    min-width: 0;
+    max-height: none;
+    overflow: visible;
+    padding: 0;
+    border: 0;
+    box-shadow: none;
+  }
+  .marketplace-submenu { position: relative; }
+  .marketplace-submenu[open] {
+    max-height: 42dvh;
+    overflow-y: auto;
+  }
+  .marketplace-submenu[open] > :not(summary) { display: block; margin-block: .25rem; }
+}
+
 .solar-directory {
   display: grid;
   gap: clamp(18px, 3vw, 32px);

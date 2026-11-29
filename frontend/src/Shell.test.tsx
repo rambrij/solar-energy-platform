@@ -116,11 +116,11 @@ it('removes vendor navigation immediately when the active actor changes to CUSTO
 it('updates the URL and selected workspace using sidebar navigation', async () => {
   grantPermissions(['CUSTOMER']);
   render(<Shell mode="online"><section><h2>Marketplace page</h2></section></Shell>);
-  await waitFor(() => expect(screen.getByRole('link', { name: 'My Single-Vendor Cart' })).toBeTruthy());
-  fireEvent.click(screen.getByRole('link', { name: 'My Single-Vendor Cart' }));
-  await waitFor(() => expect(screen.getByRole('link', { name: 'My Single-Vendor Cart' }).getAttribute('aria-current')).toBe('page'));
+  await waitFor(() => expect(within(screen.getByRole('navigation', { name: 'Workspace sections' })).getByRole('link', { name: 'My Single-Vendor Cart' })).toBeTruthy());
+  fireEvent.click(within(screen.getByRole('navigation', { name: 'Workspace sections' })).getByRole('link', { name: 'My Single-Vendor Cart' }));
+  await waitFor(() => expect(within(screen.getByRole('navigation', { name: 'Workspace sections' })).getByRole('link', { name: 'My Single-Vendor Cart' }).getAttribute('aria-current')).toBe('page'));
   expect(window.location.pathname).toBe('/customer/cart');
-  expect(screen.getByRole('link', { name: 'My Single-Vendor Cart' }).getAttribute('aria-current')).toBe('page');
+  expect(within(screen.getByRole('navigation', { name: 'Workspace sections' })).getByRole('link', { name: 'My Single-Vendor Cart' }).getAttribute('aria-current')).toBe('page');
 });
 
 
@@ -176,7 +176,7 @@ it('closes the mobile drawer after navigation and focuses the destination conten
   render(<Shell mode="online"><section><h2>Marketplace content remains mounted</h2></section></Shell>);
   const toggle = screen.getByRole('button', { name: 'Open workspace menu' });
   fireEvent.click(toggle);
-  fireEvent.click(screen.getByRole('link', { name: 'My Single-Vendor Cart' }));
+  fireEvent.click(within(screen.getByRole('navigation', { name: 'Workspace sections' })).getByRole('link', { name: 'My Single-Vendor Cart' }));
   await waitFor(() => expect(window.location.pathname).toBe('/customer/cart'));
   expect(screen.getByRole('button', { name: 'Open workspace menu' }).getAttribute('aria-expanded')).toBe('false');
   expect(document.activeElement).toBe(document.getElementById('main-content'));

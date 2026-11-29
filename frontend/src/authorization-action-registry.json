@@ -1282,6 +1282,26 @@
       "backendOperation": "GET /api/v1/customer/warranties"
     },
     {
+      "id": "marketplace-enquiry-profile-prefill",
+      "component": "MarketplaceEnquiryForm.tsx",
+      "trigger": "load",
+      "method": "GET",
+      "endpoint": "/api/v1/customer/profile",
+      "permissions": ["CUSTOMER"],
+      "actor": "CUSTOMER",
+      "backendOperation": "GET /api/v1/customer/profile"
+    },
+    {
+      "id": "marketplace-vendor-package-list",
+      "component": "MarketplaceVendorActions.tsx",
+      "trigger": "load",
+      "method": "GET",
+      "endpoint": "/api/v1/marketplace/vendors/{slug}/packages",
+      "permissions": [],
+      "actor": "PUBLIC",
+      "backendOperation": "GET /api/v1/marketplace/vendors/{slug}/packages"
+    },
+    {
       "id": "marketplace-enquiry-submit",
       "component": "MarketplaceEnquiryForm.tsx",
       "trigger": "submit",

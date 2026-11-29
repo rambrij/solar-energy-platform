@@ -99,7 +99,7 @@ All customers and vendors use one common platform domain, for example:
 - Public shop: https://marketplace.example.com/shop
 - Selected vendor storefront: https://marketplace.example.com/vendors/{selectedVendorSlug}/products
 
-The platform-selected slug is a canonical route only. Legacy or manually edited vendor slugs must resolve to the selected seller or return not found; they must never expose an unselected tenant.
+Only the selected seller's canonical `/vendors/{selectedVendorSlug}/products` route is valid. Bare `/vendors/{slug}` paths, unselected slugs and obsolete route aliases return not found; they are not redirected or treated as discovery aliases.
 
 Do not create per-vendor subdomains or custom vendor domains for the Commercial MVP.
 

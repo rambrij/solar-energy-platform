@@ -1,12 +1,12 @@
 # Paged public marketplace catalogue
 
-This increment implements the SRS server-side pagination/sorting/filtering requirement and the requirements document's published-vendor search boundary. It replaces full-catalogue downloads in the marketplace screen while retaining legacy product-list routes for compatibility.
+This increment implements SRS server-side pagination/sorting/filtering for the one Platform Super Admin-selected active online seller. Public catalogue requests always validate the requested slug against the selected seller before returning data; no vendor directory or customer seller selection is supported.
 
 ## API
 
 `GET /api/v1/marketplace/vendors/{slug}/catalogue?q=panel&category=all&sort=price-low&inStock=true&page=0&size=24`
 
-This route is public. It first resolves an active public vendor and never accepts a tenant ID override.
+This route is public. It first resolves the Platform Super Admin-selected active seller and requires the path slug to match that selection. A slug never selects a seller or overrides platform configuration.
 
 | Parameter | Default | Validation / meaning |
 |---|---|---|
@@ -33,6 +33,6 @@ The storefront requests 24 products at a time. Search debounces for 250 ms; cate
 
 ## Verification and open questions
 
-Service unit tests cover canonical vendor scope, defaults, literal escaping, bounded paging, other/category interpretation, facets, invalid filters and inactive vendors. Database/HTTP tests cover counts/pages, effective promotional prices, penny rounding, equal-price ID ordering, literal wildcard search, SKU matching, categories, unpublished/foreign data, reserved stock, other-branch-only stock, missing configuration and invalid inputs. Frontend tests cover server sort/filter integration, next-page/reset, stale response suppression, catalogue failure/retry and preserved cart behavior. Existing POS, refund, reservation and marketplace tests remain required.
+Service unit tests cover platform-selected vendor scope, defaults, literal escaping, bounded paging, other/category interpretation, facets, invalid filters, inactive and non-selected vendors. Database/HTTP tests cover counts/pages, effective promotional prices, penny rounding, equal-price ID ordering, literal wildcard search, SKU matching, categories, unpublished/foreign data, reserved stock, other-branch-only stock, missing configuration and invalid inputs. Frontend tests cover server sort/filter integration, next-page/reset, stale response suppression, catalogue failure/retry and preserved cart behavior. Existing POS, refund, reservation and marketplace tests remain required.
 
 Confirm production page-size/search policy and expected catalogue scale. Approve search-language/collation expectations for multilingual names and full-text/ranking needs. Browser/device visual QA and browser E2E remain outstanding. Paid online checkout and external tenders still require the approved vendor-direct payment adapter; this search increment does not activate them.

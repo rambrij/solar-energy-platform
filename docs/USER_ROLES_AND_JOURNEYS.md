@@ -19,7 +19,7 @@ The product has three distinct user areas:
 
 1. **Platform administration** operates the SaaS service: vendor onboarding, plans, subscriptions, platform configuration, platform health and platform audit.
 2. **Vendor workspace** is the commercial business area owned by one vendor tenant. It contains that vendor's catalogue, customers/CRM, sales, stock, POS, orders, finance, service and employees.
-3. **Customer experience** is one global customer account. It can show that customer's transactions with multiple vendors, clearly labelled by vendor.
+3. **Customer experience** is one global customer account. Shopping is limited to the single seller selected by the Platform Super Admin; the account may retain the customer's historical transactions from vendors selected previously.
 
 ### Non-negotiable ownership rules
 
@@ -264,13 +264,13 @@ Cannot create platform-wide commercial content or edit another vendor's storefro
 
 ### Before login
 A visitor can:
-- Browse active vendors and public storefronts.
+- Browse the one public storefront currently selected by the Platform Super Admin. Customers cannot search for, choose or switch vendors.
 - View published vendor products, prices, policies and public information.
 - Start an enquiry where the flow permits.
 
 ### Online shopping journey
-1. Choose one vendor storefront.
-2. Browse that vendor's published products/packages.
+1. Open the platform-selected vendor storefront.
+2. Browse that seller's published products/packages.
 3. Sign in or register with the single global customer identity.
 4. Add products from that one vendor to the cart.
 5. Review quantities, price, tax, discounts, fulfilment and final amount.
@@ -279,11 +279,11 @@ A visitor can:
 8. View the vendor-labelled order, payment status, receipt/invoice and fulfilment updates.
 9. Start eligible return/refund/service/warranty journeys for their own transaction.
 
-A cart cannot combine two vendors. To change vendor, the customer explicitly confirms a cart switch; the system must not silently discard the previous cart.
+A customer cannot switch online sellers. The Platform Super Admin alone changes the selected public seller. Previous-seller carts remain preserved but are ineligible for restore or checkout; historical orders remain available to their owners.
 
 ### Customer portal
 A customer can:
-- View their own orders across multiple vendors in one account.
+- View their own historical orders across vendors in one account, including vendors that are no longer selected for public shopping.
 - See each vendor label and each order's status.
 - View/download documents belonging to their own orders.
 - Track shipment, installation, warranty, returns, refunds and service.

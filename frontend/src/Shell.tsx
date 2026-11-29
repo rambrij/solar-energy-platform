@@ -20,7 +20,7 @@ export default function Shell({ mode, children, availableIds, marketplaceNavigat
   mode: WorkspaceMode;
   children: ReactNode;
   availableIds?: string[];
-  marketplaceNavigation?: Pick<React.ComponentProps<typeof MarketplaceNavigation>, 'categories' | 'onCategory' | 'cartCount' | 'storefrontAvailable'>;
+  marketplaceNavigation?: Pick<React.ComponentProps<typeof MarketplaceNavigation>, 'categories' | 'onCategory' | 'cartCount' | 'storefrontAvailable' | 'storefrontSlug'>;
 }) {
   const [open, setOpen] = useState(false);
   const [jumpOpen, setJumpOpen] = useState(false);
@@ -49,16 +49,15 @@ export default function Shell({ mode, children, availableIds, marketplaceNavigat
         hasNavigationPermission(item.id, permissions?.permissions ?? [])
       );
 
-  // Vendor directory and storefront discovery remain public. Customer cart and
-  // purchase navigation, and every POS entry, require their matching actor.
-  const publicRoute = mode === 'online' && ['vendor-directory', 'storefront-products'].includes(route);
+  // The platform-selected storefront remains public. Customer account routes and
+  // every POS entry require their matching actor.
+  const publicRoute = mode === 'online' && route === 'storefront-products';
   const routeAllowed = publicRoute || (!loading && actorMatchesWorkspace && items.some(item => item.id === route));
-  // Public discovery routes still have a meaningful location hierarchy even
-  // when no customer actor is signed in. Keep their entries out of the menu.
+  // Public storefront routes remain meaningful without a signed-in customer.
   const breadcrumbItems = publicRoute ? allItems : items;
   const selected = routeAllowed ? selectedNavigation(breadcrumbItems, route) : undefined;
   const groups = Array.from(new Set(items.map(item => item.group)));
-  const homePath = mode === 'pos' ? '/vendor/pos' : '/';
+  const homePath = mode === 'pos' ? '/vendor/pos' : '/shop';
 
   function closeMobileMenu(restoreToggleFocus = false) {
     setOpen(false);
@@ -161,7 +160,7 @@ export default function Shell({ mode, children, availableIds, marketplaceNavigat
 
       <div className="workspace-bar">
         <span className="workspace-label"><span className="status-dot" />{mode === 'pos' ? 'Retail workspace' : 'Solar marketplace'}</span>
-        <span className="workspace-context">{mode === 'pos' ? 'Store operations' : 'Discover independent solar vendors'}</span>
+        <span className="workspace-context">{mode === 'pos' ? 'Store operations' : 'Shop the platform-selected solar vendor'}</span>
         <span className="workspace-bar-note">Saumya Solar Energy</span>
       </div>
 

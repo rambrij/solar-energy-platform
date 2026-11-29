@@ -15,7 +15,6 @@ import CustomerWarrantyClaims from './CustomerWarrantyClaims';
 import CustomerServiceVisits from './CustomerServiceVisits';
 import CustomerOnlineReturns from './CustomerOnlineReturns';
 import ProductDetails from './ProductDetails';
-import VendorDirectory from './VendorDirectory';
 import CategoryNav, { type CategoryChoice } from './CategoryNav';
 import RouteOutlet, { useWorkspaceRoute } from './RouteOutlet';
 import { navigationItems, navigateTo, navigateWorkspace, vendorStorefrontLocation } from './navigation';
@@ -28,7 +27,6 @@ type Product = { id: number; sku: string; name: string; price: number; taxRate: 
 type Catalogue = {items:Product[];page:number;size:number;totalElements:number;totalPages:number;catalogueTotal:number;categories:CategoryChoice[];brands?:string[];vendorName?:string;vendorSlug?:string};
 type Line = { productId: number; name: string; quantity: number; unitPrice: number | null; tax: number | null; total: number | null; available: boolean; listPrice?: number | null; discount?: number | null };
 type Cart = { id: string | null; vendorSlug: string | null; vendorName: string | null; items: Line[]; total: number; checkoutAvailable: boolean; message: string };
-type Target = { vendorSlug: string; productId: number; quantity: number };
 const money = (amount: number | null) => amount === null ? 'Unavailable' : Number(amount).toFixed(2);
 
 function readProductId() { const value = vendorStorefrontLocation(window.location.pathname)?.product ?? new URLSearchParams(window.location.search).get('product'); const id = Number(value); return value && /^[1-9][0-9]*$/.test(value) && Number.isSafeInteger(id) ? id : undefined; }
@@ -39,14 +37,31 @@ export default function Marketplace() {
 }
 
 function MarketplaceContent({ canShop }: { canShop: boolean }) {
-  const storefront = vendorStorefrontLocation(usePathname());
+  const path = usePathname();
   const activeRoute = useWorkspaceRoute('online');
-  const slug = activeRoute === 'storefront-products' ? storefront?.slug ?? '' : '';
+  const storefront = vendorStorefrontLocation(path);
+  const [selectedSeller,setSelectedSeller] = useState<{slug:string;name:string}>();
+  const [sellerLoading,setSellerLoading] = useState(true);
+  const [sellerError,setSellerError] = useState('');
+  const slug = activeRoute === 'storefront-products' ? selectedSeller?.slug ?? '' : '';
+  useEffect(()=>{
+    let active=true;
+    marketplaceApi('/api/v1/marketplace/storefront').then((seller:{slug:string;name:string})=>{
+      if(!seller||typeof seller.slug!=='string'||!seller.slug)throw new Error('Public seller is not configured');
+      if(active){setSelectedSeller({slug:seller.slug,name:seller.name});setSellerError('');}
+    }).catch(()=>{if(active)setSellerError('Online shopping is currently unavailable. The Platform Super Admin must select an active online seller.');})
+      .finally(()=>{if(active)setSellerLoading(false);});
+    return()=>{active=false;};
+  },[]);
+  useEffect(()=>{
+    if(sellerLoading||!selectedSeller)return;
+    const canonical=`/vendors/${encodeURIComponent(selectedSeller.slug)}/products`;
+    if(storefront?.slug!==selectedSeller.slug||(!storefront?.product&&path!==canonical))navigateTo(canonical);
+  },[sellerLoading,selectedSeller,path,storefront]);
   const [products, setProducts] = useState<Product[]>([]);
   const [review, setReview] = useState<Cart>(), [reservedHeld, setReservedHeld] = useState(false), [paid, setPaid] = useState(false);
   const [cart, setCart] = useState<Cart>(), [quantities, setQuantities] = useState<Record<number, number>>({});
   const [search, setSearch] = useState(''), [busy, setBusy] = useState(false), [error, setError] = useState(''), [notice, setNotice] = useState('');
-  const [switchTarget, setSwitchTarget] = useState<Target>();
   const [history, setHistory] = useState<Cart[]>(), [restoreTarget, setRestoreTarget] = useState<Cart>();
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [cartEdits,setCartEdits]=useState<Record<number,string>>({});
@@ -78,7 +93,7 @@ function MarketplaceContent({ canShop }: { canShop: boolean }) {
   const storefrontAvailable=Boolean(slug&&catalogue?.vendorSlug===slug&&!catalogueError);
   const categories=storefrontAvailable?catalogue?.categories??[]:[];
   function categoryChanged(value:string){setSelectedCategory(value);setPage(0);}
-  const confirming = !!switchTarget || !!restoreTarget;
+  const confirming = !!restoreTarget;
   useEffect(()=>{
     let active=true;
     setProducts([]);setCatalogueLoading(true);setCatalogueError('');
@@ -107,9 +122,9 @@ function MarketplaceContent({ canShop }: { canShop: boolean }) {
     try { setCart(await marketplaceApi('/api/v1/customer/cart/items', 'POST', target)); }
     catch (e) {
       if (e instanceof MarketplaceError && e.status === 409) {
-        try { const current: Cart = await marketplaceApi('/api/v1/customer/cart'); setCart(current);
-          if (current.id && current.vendorSlug !== slug) setSwitchTarget(target); else setError('Cart changed. Review its current contents and try again.');
-        } catch (loadError) { failure(loadError); }
+        try { setCart(await marketplaceApi('/api/v1/customer/cart')); }
+        catch (loadError) { failure(loadError); }
+        setError('The selected online seller or cart changed. Reload the cart and try again.');
       } else failure(e);
     } finally { setBusy(false); }
   }
@@ -119,12 +134,6 @@ function MarketplaceContent({ canShop }: { canShop: boolean }) {
     setReview(undefined); setBusy(true);setError('');setNotice('');
     try{setCart(await marketplaceApi('/api/v1/customer/cart/items','POST',{vendorSlug,productId,quantity}));setCartEdits(value=>{const next={...value};delete next[productId];return next;});}
     catch(e){failure(e);}finally{setBusy(false);}
-  }
-  async function confirmSwitch() {
-    if (!cart?.id || !switchTarget) return;
-    setReview(undefined); setBusy(true); setError('');
-    try { setCart(await marketplaceApi('/api/v1/customer/cart/switch', 'POST', { expectedCartId: cart.id, ...switchTarget })); setSwitchTarget(undefined); }
-    catch (e) { setSwitchTarget(undefined); failure(e); } finally { setBusy(false); }
   }
   async function remove(id: number) {
     setReview(undefined); setBusy(true); setError(''); setNotice('');
@@ -155,12 +164,13 @@ function MarketplaceContent({ canShop }: { canShop: boolean }) {
       else failure(e);
     } finally { setBusy(false); }
   }
-  const availableIds=navigationItems('online').filter(item=>item.id!=='storefront-products'||!!slug).map(item=>item.id);
-  return <Shell mode="online" availableIds={availableIds} marketplaceNavigation={{categories,storefrontAvailable,onCategory:categoryChanged,cartCount:cart?.items?.reduce((count,item)=>count+item.quantity,0)??initialCartCount}}>
+  const availableIds=navigationItems('online').map(item=>item.id);
+  return <Shell mode="online" availableIds={availableIds} marketplaceNavigation={{categories,storefrontAvailable,storefrontSlug:slug,onCategory:categoryChanged,cartCount:cart?.items?.reduce((count,item)=>count+item.quantity,0)??initialCartCount}}>
+    {sellerLoading&&<p role="status">Loading the platform-selected online store…</p>}
+    {sellerError&&<section className="empty-state" role="alert"><h2>Online store unavailable</h2><p>{sellerError}</p></section>}
     {error && <p role="alert">{error}</p>}{notice && <p role="status">{notice}</p>}
-    <RouteOutlet id="vendor-directory" mode="online"><VendorDirectory selectedSlug={slug}/></RouteOutlet>
     <RouteOutlet id="storefront-products" mode="online"><>
-      <section className="catalogue-panel" aria-label="Vendor products" aria-busy={catalogueBusy}><h2>{catalogue?.vendorSlug===slug?catalogue.vendorName:'Vendor storefront'}</h2>
+      {slug&&<section className="catalogue-panel" aria-label="Vendor products" aria-busy={catalogueBusy}><h2>{catalogue?.vendorSlug===slug?catalogue.vendorName:selectedSeller?.name??'Online store'}</h2>
       {!canShop && <p>Sign in with a customer account to add products to your cart.</p>}
       <div className="market-search"><label>Search products <input id="marketplace-product-search" placeholder="Search panels, inverters, batteries and more" maxLength={120} value={search} onChange={e => setSearch(e.target.value)} /></label></div>
       <div className="retail-catalogue-layout"><CategoryNav categories={categories} selected={selectedCategory} onSelect={categoryChanged} total={catalogue?.catalogueTotal??0}/><div className="catalogue-results"><div className="catalogue-toolbar"><BrandFilter brands={catalogue?.vendorSlug===slug?catalogue.brands:undefined} value={brand} onChange={value=>{setBrand(value);setPage(0);}}/><label>Sort products<select value={sort} onChange={event=>{setSort(event.target.value);setPage(0);}}><option value="name">Name A–Z</option><option value="price-low">Price: low to high</option><option value="price-high">Price: high to low</option></select></label><label className="check-label"><input type="checkbox" checked={inStockOnly} onChange={event=>{setInStockOnly(event.target.checked);setPage(0);}}/> In stock only</label><span role="status">{catalogueBusy?'Searching catalogue...':catalogueError?'Results unavailable':`${catalogue?.totalElements??0} products found`}</span></div>
@@ -174,7 +184,7 @@ function MarketplaceContent({ canShop }: { canShop: boolean }) {
           <button disabled={busy || confirming || !product.inStock || !Number.isInteger(quantity) || quantity < 1 || quantity > 10000} onClick={() => put(product)}>Add or update {product.name} in cart</button></>}
         </li>;
       })}</ul>{!catalogueBusy&&!catalogueError&&catalogue&&<nav className="catalogue-pagination" aria-label="Catalogue pages"><button className="secondary" disabled={busy||confirming||page===0} onClick={()=>setPage(value=>Math.max(0,value-1))}>Previous products</button><span>Page {page+1} of {Math.max(1,catalogue.totalPages)}</span><button disabled={busy||confirming||page>=catalogue.totalPages-1} onClick={()=>setPage(value=>value+1)}>Next products</button>{page>0&&<button className="secondary" disabled={busy||confirming} onClick={()=>setPage(0)}>First product page</button>}</nav>}</div></div>
-    </section>
+    </section>}
       {storefrontAvailable && <MarketplaceVendorActions key={slug} slug={slug}/>}
       {storefrontAvailable && detailId !== undefined && <ProductDetails slug={slug} productId={detailId} disabled={busy || confirming} onClose={closeDetails} onAdd={canShop ? (id, quantity) => { closeDetails(); setQuantities(value => ({ ...value, [id]: quantity })); void put({ id }, quantity); } : undefined}/>}
     </></RouteOutlet>
@@ -214,10 +224,6 @@ function MarketplaceContent({ canShop }: { canShop: boolean }) {
     {restoreTarget && <RouteOutlet id="saved-vendor-carts" mode="online"><section role="dialog" aria-modal="true" aria-labelledby="restore-title"><h2 id="restore-title">Restore archived vendor cart?</h2>
       <p>Restore your saved {restoreTarget.vendorName} cart using current prices. Your active cart will be archived with its items retained. This does not reserve stock or place an order.</p>
       <button disabled={busy} onClick={() => setRestoreTarget(undefined)}>Keep active cart</button><button disabled={busy} onClick={restore}>Confirm cart restore</button>
-    </section></RouteOutlet>}
-    {switchTarget && <RouteOutlet id="storefront-products" mode="online"><section role="dialog" aria-modal="true" aria-labelledby="switch-title"><h2 id="switch-title">Switch vendor cart?</h2>
-      <p>Your current cart belongs to {cart?.vendorName}. Confirming archives that cart and starts a new cart for this vendor. Existing cart items are retained as archived data.</p>
-      <button disabled={busy} onClick={() => setSwitchTarget(undefined)}>Keep current cart</button><button disabled={busy} onClick={confirmSwitch}>Confirm vendor switch</button>
     </section></RouteOutlet>}
   </Shell>;
 }

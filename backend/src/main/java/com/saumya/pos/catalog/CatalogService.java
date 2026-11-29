@@ -34,7 +34,10 @@ public class CatalogService {
     public List<CategoryInfo> categories(String slug){return publishedCategories(activeVendor(slug).id());}
     public List<CategoryInfo> publishedCategories(long tenant){return categories.published(tenant).stream().map(c->new CategoryInfo(c.id(),c.name(),c.slug(),c.products())).toList();}
     private ResponseStatusException missing(){return new ResponseStatusException(HttpStatus.NOT_FOUND,"Catalogue resource unavailable");}
-    public List<VendorInfo> vendors(){return tenants.searchActiveVendors("",0,48).items().stream().map(v->new VendorInfo(v.id(),v.slug(),v.name(),true)).toList();}
+    public VendorInfo selectedOnlineVendor(){
+        return tenants.selectedOnlineVendor().map(this::info)
+            .orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND,"Public shopping seller unavailable"));
+    }
     public VendorInfo activeVendor(String slug){return info(tenants.activeVendor(slug));}
     public VendorInfo vendor(long tenant){return info(tenants.get(tenant));}
     public boolean allowsOnline(String slug){return tenants.allowsOnline(slug);}

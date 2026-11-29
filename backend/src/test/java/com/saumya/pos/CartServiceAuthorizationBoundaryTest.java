@@ -35,13 +35,12 @@ class CartServiceAuthorizationBoundaryTest {
         denied(()->service.cart(101L));
         denied(()->service.put(101L,new CartService.Item("vendor-seven",11L,1)));
         denied(()->service.remove(101L,11L));
-        denied(()->service.switchVendor(101L,new CartService.Switch("cart-1","vendor-eight",21L,1)));
         denied(()->service.quote(101L));
         denied(()->service.archivePurchased(101L,7L,Map.of(11L,1)));
         denied(()->service.history(101L));
         denied(()->service.restore(101L,new CartService.Restore("archived-cart",null)));
 
-        verify(authorization,times(8)).current();
+        verify(authorization,times(7)).current();
         verifyNoInteractions(carts,items,customers,catalogue,stock,pricing);
     }
 

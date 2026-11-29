@@ -1,7 +1,6 @@
 import { useEffect, useRef } from 'react';
 import type { CategoryChoice } from './CategoryNav';
-import { navigationPath, vendorStorefrontLocation, type NavigationItem } from './navigation';
-import { usePathname } from './RouteOutlet';
+import { navigationPath, type NavigationItem } from './navigation';
 
 type Props = {
   accountItems: NavigationItem[];
@@ -10,12 +9,11 @@ type Props = {
   onCategory?: (id: string) => void;
   cartCount?: number;
   storefrontAvailable?: boolean;
+  storefrontSlug?: string;
 };
 
-export default function MarketplaceNavigation({ accountItems, route, categories, onCategory, cartCount, storefrontAvailable = true }: Props) {
-  const path = usePathname();
-  const storefront = storefrontAvailable ? vendorStorefrontLocation(path) : undefined;
-  const catalogue = storefront ? '/vendors/' + encodeURIComponent(storefront.slug) + '/products' : '/vendors';
+export default function MarketplaceNavigation({ accountItems, route, categories, onCategory, cartCount, storefrontAvailable = false, storefrontSlug }: Props) {
+  const catalogue = storefrontAvailable && storefrontSlug ? '/vendors/' + encodeURIComponent(storefrontSlug) + '/products' : '/shop';
   const menu = useRef<HTMLDetailsElement>(null);
   useEffect(() => {
     const desktop = window.matchMedia?.('(min-width: 1050px)');
@@ -39,26 +37,25 @@ export default function MarketplaceNavigation({ accountItems, route, categories,
     }}>
       <summary>☰ Menu</summary>
       <nav aria-label="Main navigation">
-        <a href="/" aria-current={path === '/' ? 'page' : undefined} onClick={closeMenu}>Home</a>
+        <a href={catalogue} onClick={closeMenu}>Shop</a>
         <details className="marketplace-submenu">
           <summary>Products</summary>
-          <a href={catalogue} aria-current={path === catalogue && storefront ? 'page' : undefined} onClick={closeMenu}>{storefront ? 'Browse this vendor’s products' : 'Select a vendor to browse products'}</a>
+          <a href={catalogue} onClick={closeMenu}>Browse products</a>
           {categories?.map(category => <button key={category.id} type="button" onClick={() => {
             onCategory?.(category.id);
             closeMenu();
             document.getElementById('marketplace-product-search')?.focus();
           }}>{category.name}</button>)}
         </details>
-        <a href={storefront ? '#solar-packages' : '/vendors'} onClick={closeMenu}>Solar Packages</a>
-        <a href={storefront ? '#marketplace-product-search' : '/vendors#marketplace-vendor-search'} onClick={closeMenu}>Search</a>
+        <a href={catalogue + '#solar-packages'} onClick={closeMenu}>Solar Packages</a>
+        <a href={catalogue + '#marketplace-product-search'} onClick={closeMenu}>Search products</a>
         {accountItems.length > 0 && <details className="marketplace-submenu">
           <summary>My Account</summary>
           {accountItems.map(item => <a key={item.id} href={navigationPath('online', item.id)} aria-current={item.id === route ? 'page' : undefined} onClick={closeMenu}>{item.label}</a>)}
         </details>}
       </nav>
     </details>
-    <a href="/vendors" aria-current={path === '/vendors' ? 'page' : undefined}>Vendors</a>
     {accountItems.some(item => item.id === 'customer-cart') && <a href={navigationPath('online', 'customer-cart')}>Cart{cartCount !== undefined && <span className="badge"> {cartCount}</span>}</a>}
-    <a className="marketplace-enquiry-link" href={storefront ? '#vendor-enquiry' : '/vendors'}>{storefront ? 'Request a quote or survey' : 'Find a vendor for a quote'}</a>
+    {storefrontAvailable && <a className="marketplace-enquiry-link" href={catalogue + '#vendor-enquiry'}>Request a quote or survey</a>}
   </div>;
 }

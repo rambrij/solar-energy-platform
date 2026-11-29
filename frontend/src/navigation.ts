@@ -47,8 +47,7 @@ const pos: NavigationItem[] = [
 ];
 
 const online: NavigationItem[] = [
-  { id: 'vendor-directory', label: 'Find Energy Partners', group: 'Shop', description: 'Discover independent solar vendors and open a vendor storefront.', path: '/vendors' },
-  { id: 'storefront-products', label: 'Vendor Catalogue', group: 'Shop', description: 'Browse products from the selected vendor and review product details.', path: '/vendors/:vendorSlug/products' },
+  { id: 'storefront-products', label: 'Online Store', group: 'Shop', description: 'Browse products from the single vendor selected by the Platform Super Admin.', path: '/shop' },
   { id: 'customer-cart', label: 'My Single-Vendor Cart', group: 'Cart', description: 'Review your active vendor cart, quantities and server-calculated estimate.', path: '/customer/cart' },
   { id: 'online-checkout', label: 'Reserve Vendor Cart', group: 'Cart', description: 'Review existing reservation and checkout steps for your vendor cart.', path: '/customer/reserved-cart' },
   { id: 'saved-vendor-carts', label: 'Saved Vendor Carts', group: 'Cart', description: 'Load and restore your archived vendor carts.', path: '/customer/saved-carts' },
@@ -77,10 +76,10 @@ export function selectedNavigation(items: NavigationItem[], routeId: string): Na
 
 export function navigationPath(mode: WorkspaceMode, id: string, currentPath = window.location.pathname) {
   const item = navigationItems(mode).find(candidate => candidate.id === id);
-  if (!item) return mode === 'pos' ? '/vendor/pos' : '/vendors';
+  if (!item) return mode === 'pos' ? '/vendor/pos' : '/shop';
   if (mode === 'online' && id === 'storefront-products') {
     const storefront = vendorStorefrontLocation(currentPath);
-    return storefront ? `/vendors/${encodeURIComponent(storefront.slug)}/products` : '/vendors';
+    return storefront ? `/vendors/${encodeURIComponent(storefront.slug)}/products` : '/shop';
   }
   return item.path;
 }
@@ -111,7 +110,7 @@ export function resolveWorkspaceRoute(mode: WorkspaceMode, pathname = window.loc
     // purchase area; it is not public vendor discovery.
     if (path === '/customer/associate') return 'customer-purchases';
     // Storefront slugs are public route selectors, not authorization evidence.
-    if (path === '/vendors' || path === '/marketplace/vendors' || path === '/marketplace/catalogue') return 'vendor-directory';
+    if (path === '/' || path === '/shop' || path === '/vendors' || path === '/marketplace' || path === '/marketplace/vendors' || path === '/marketplace/catalogue') return 'storefront-products';
     if (vendorStorefrontLocation(path)) return 'storefront-products';
     if (path === '/customer') return 'customer-dashboard';
     if (path.startsWith('/marketplace/')) path = '/customer/' + path.slice('/marketplace/'.length);
@@ -128,7 +127,7 @@ export function resolveWorkspaceRoute(mode: WorkspaceMode, pathname = window.loc
     .sort((a, b) => normalizedPathname(b.path).length - normalizedPathname(a.path).length)[0];
   if (match) return match.id;
 
-  if (mode === 'online' && (path === '/' || path === '/marketplace')) return 'vendor-directory';
+  if (mode === 'online' && path === '/marketplace') return 'storefront-products';
   return 'not-found';
 }
 

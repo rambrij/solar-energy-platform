@@ -25,7 +25,7 @@ The Platform Super Admin selects one active vendor tenant as the online seller i
 
 ## 1. Product vision and mandatory decisions
 
-The product is one SaaS-operated marketplace that enables independent solar vendors to manage their own storefronts and business operations. Customers use one global account to discover vendors and transact with each vendor separately.
+The product is one SaaS-operated marketplace that enables independent solar vendors to manage their own business operations. At any moment, customers shop through one public storefront selected by the Platform Super Admin. Vendors not selected for online sales remain fully operational through their own authenticated POS and vendor workspaces.
 
 The following decisions are mandatory and supersede conflicting wording in earlier document versions:
 
@@ -78,8 +78,8 @@ Vendor Admin can invite employees and assign permission-limited roles, such as S
 
 A customer registers once and uses the same global identity across all vendors. The customer can:
 
-- Browse the marketplace and vendor storefronts.
-- Select a vendor and view that vendor's published catalogue and prices.
+- Browse the single public storefront selected by the Platform Super Admin and view that vendor's published catalogue and prices.
+- Do not choose or switch the online seller; seller selection is a platform administration function.
 - Maintain a single account and common authentication credentials.
 - Add products from one vendor to a cart and complete that vendor's checkout.
 - View their own orders across vendors, clearly grouped and labelled by vendor.
@@ -95,11 +95,11 @@ A customer's global account does not make any vendor's private CRM data globally
 
 All customers and vendors use one common platform domain, for example:
 
-- Marketplace: https://marketplace.example.com/
-- Vendor directory: https://marketplace.example.com/vendors
-- Vendor A storefront: https://marketplace.example.com/vendors/vendor-a
-- Vendor A products: https://marketplace.example.com/vendors/vendor-a/products
-- Vendor B storefront: https://marketplace.example.com/vendors/vendor-b
+- Marketplace: https://marketplace.example.com/ (redirects to the platform-selected storefront)
+- Public shop: https://marketplace.example.com/shop
+- Selected vendor storefront: https://marketplace.example.com/vendors/{selectedVendorSlug}/products
+
+The platform-selected slug is a canonical route only. Legacy or manually edited vendor slugs must resolve to the selected seller or return not found; they must never expose an unselected tenant.
 
 Do not create per-vendor subdomains or custom vendor domains for the Commercial MVP.
 
@@ -107,11 +107,12 @@ For public requests, the server resolves the vendor slug from the route to an ac
 
 ### 3.2 Marketplace browsing
 
-- The marketplace lists only active vendors and their published products/packages.
-- Vendor identity, display name, policies, fulfilment information and published contact details are visible on each vendor storefront.
+- The public marketplace exposes only the single active vendor selected by the Platform Super Admin and that tenant's published products/packages.
+- The public site has no vendor directory, vendor search, seller picker or customer-side vendor switching.
+- Vendor identity, display name, policies, fulfilment information and published contact details are visible on the selected vendor storefront.
 - Catalogue search and filters must not leak unpublished or private vendor data.
-- Product detail and price are owned by the vendor tenant.
-- Vendor selection is explicit before adding an item to a cart.
+- Product detail and price remain owned by the selected vendor tenant.
+- Customers add products directly to the selected storefront; the backend rejects every other tenant slug.
 
 ## 4. Platform administration and SaaS subscriptions
 
@@ -164,8 +165,8 @@ The customer portal uses the global customer identity to list only that customer
 - A cart belongs to one global customer and exactly one tenant.
 - The first valid product added to an empty cart establishes cart.tenant_id.
 - Every cart item must reference an active, published product owned by that same tenant.
-- Adding a product from another vendor is rejected by the backend. The UI explains that the cart belongs to the current vendor and offers a deliberate clear-and-switch action.
-- A cart switch must not silently discard the original cart. The UI must confirm the action; the original cart may be retained as an inactive/draft cart or explicitly cleared.
+- Every new online cart is bound to the currently platform-selected online seller. A customer cannot choose another tenant or switch sellers.
+- The backend rejects cart writes for any non-selected tenant. When the Platform Super Admin changes the online seller, carts belonging to the previous seller become ineligible for further online checkout and remain preserved as historical records; they are never silently reassigned.
 - Checkout revalidates tenant ownership, price snapshot, tax, discount, inventory, shipping/fulfilment eligibility and vendor payment-account readiness.
 - One successful checkout produces exactly one order and one vendor tenant_id.
 - Order items, invoice, payment, shipment, return and refund must carry the same tenant ownership as the order.
@@ -192,7 +193,7 @@ The platform's subscription billing uses a separate platform-owned merchant acco
 
 The Commercial MVP supports two sales channels that converge on the same vendor-owned order and inventory domain:
 
-- Online: Marketplace vendor selection → Global customer login → Single-vendor cart → Checkout → Direct payment to vendor merchant account → Order → Inventory reservation → Shipment/Delivery or Installation → Invoice/Receipt → Warranty/Service → Return/Refund where eligible.
+- Online: Platform-selected marketplace storefront → Global customer login → Single-seller cart → Checkout → Direct payment to vendor merchant account → Order → Inventory reservation → Shipment/Delivery or Installation → Invoice/Receipt → Warranty/Service → Return/Refund where eligible.
 - In-store: Physical vendor outlet → Authenticated cashier → Product scan/search → Idempotent POS draft order and time-limited stock reservation → Cash tender or verified vendor-direct UPI/card tender → Atomic sale finalization → Vendor-owned order and receipt/tax invoice where required → Inventory issue → POS-originated return/refund where eligible. A tender timeout remains pending reconciliation; the POS must not create an untracked external charge.
 
 Enquiry → Lead → Site Survey → Quotation → Customer Acceptance → Order remains the supported assisted-sales workflow.
@@ -205,7 +206,7 @@ Each workflow step is tenant-owned, permission-controlled, validated, auditable 
 - Vendor onboarding and tenant lifecycle.
 - Global authentication and customer identity.
 - Tenant membership, RBAC and custom vendor roles.
-- Vendor storefront and marketplace directory on the shared domain.
+- One platform-selected vendor storefront on the shared domain; other vendors are POS-only.
 - Vendor-owned categories, products, solar packages and pricing.
 - Customer/vendor relationship and CRM.
 - Enquiries, leads, site surveys and quotations.

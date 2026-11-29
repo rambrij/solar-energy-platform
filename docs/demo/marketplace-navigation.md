@@ -1,16 +1,16 @@
 # Marketplace navigation and sitemap
 
-The marketplace header keeps vendor discovery, product search, solar packages, and the enquiry action available without sign-in. On narrow screens, open **Menu** to reach the expandable groups. **Vendors** and the enquiry action stay visible. Customer sessions also show **My Account**, **Cart**, and **Sign out**.
+The marketplace header exposes product search, solar packages, and the selected vendor's enquiry action without sign-in. There is no public vendor directory or seller picker. Customer sessions also show **My Account**, **Cart**, and **Sign out**.
 
-Only the active vendor selected for online sales appears in the online marketplace. The local demo starts with Saumya Solar Rooftops. A Platform Super Admin can change the selection from **Platform → Tenants → Set as online seller** on an active tenant. The previous seller continues through its authenticated POS workspace.
+Only one active vendor selected by the Platform Super Admin appears in public online shopping. Select or replace the seller from **Platform → Tenants → Set as online seller** on an ACTIVE tenant. The selection is persisted in audited platform configuration. Every other vendor remains available through its authenticated POS and tenant workspace. If no seller is selected, online shopping is unavailable.
 
 The portal uses English. Public catalogue, product detail, and package prices are displayed in Indian rupees (INR).
 
 | Destination | URL | Access |
 | --- | --- | --- |
 | Home | `/` | Public |
-| Vendor directory and vendor search | `/vendors#vendor-directory` | Public |
-| Vendor storefront | `/vendors/{vendorSlug}` | Public, active vendor |
+| Marketplace entry / selected storefront | `/` or `/shop` | Redirects to the selected active seller |
+| Selected vendor storefront and catalogue | `/vendors/{selectedVendorSlug}/products` | Public, selected active vendor only |
 | Catalogue and product search | `/vendors/{vendorSlug}/products` | Public, published products |
 | Product detail | `/vendors/{vendorSlug}/products/{productId}` | Public, published product from the selected vendor |
 | Solar packages | `/vendors/{vendorSlug}#solar-packages` | Public, published packages from the selected vendor |
@@ -25,7 +25,7 @@ The portal uses English. Public catalogue, product detail, and package prices ar
 | Online returns and support | `/customer/returns`, `/customer/service-requests` | Customer |
 | Profile settings | `/customer/profile` | Customer |
 
-1. Open the directory and select an active vendor.
-2. Use **Products** to open the catalogue or select one of the vendor's published categories. **Solar Packages** loads that vendor's published bundles.
+1. Open the marketplace; it redirects to the seller selected by the Platform Super Admin.
+2. Use **Products** to browse the selected seller's catalogue or choose a published category. **Solar Packages** loads that seller's published bundles.
 3. Choose **Request a quote or survey** and select a request type. Signed-in customers can review their prefilled contact details. Give consent before submitting the enquiry.
 4. The selected vendor receives the enquiry in its existing lead inbox and can arrange the survey or prepare a quotation. A site-survey enquiry is a request for follow-up.

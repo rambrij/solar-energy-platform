@@ -35,7 +35,6 @@ public class CartService {
         this.carts=carts;this.items=items;this.customers=customers;this.catalogue=catalogue;this.stock=stock;this.pricing=pricing;
     }
     public record Item(@NotBlank @Size(max=100) String vendorSlug,@Positive long productId,@Min(1) @Max(10000) int quantity) {}
-    public record Switch(@NotBlank String expectedCartId,@NotBlank @Size(max=100) String vendorSlug,@Positive long productId,@Min(1) @Max(10000) int quantity) {}
     public record Restore(@NotBlank @Size(max=36) String archivedCartId,@Size(max=36) String expectedCartId) {}
     public record CartLine(long productId,String name,int quantity,BigDecimal unitPrice,BigDecimal taxRate,BigDecimal tax,BigDecimal total,boolean available,BigDecimal listPrice,BigDecimal discount) {}
     public record Cart(String id,String vendorSlug,String vendorName,List<CartLine> items,BigDecimal total,boolean checkoutAvailable,String message) {}
@@ -64,7 +63,7 @@ public class CartService {
         requireFeature(vendor.id(),"CATALOG",false);requireFeature(vendor.id(),"ORDERS",true);catalogue.published(vendor.id(),request.productId());
         var current=active(customer);
         if(current!=null&&!eligible(current)){current.archive();carts.flush();current=null;}
-        if(current!=null&&current.tenantId()!=vendor.id())throw new com.saumya.pos.shared.DomainProblem("CART_VENDOR_MISMATCH", "Confirm a vendor cart switch");
+        if(current!=null&&current.tenantId()!=vendor.id())throw new com.saumya.pos.shared.DomainProblem("CART_SELLER_CHANGED", "The public shopping seller changed. Reload the selected seller and try again.");
         if(current==null)current=carts.saveAndFlush(new ShoppingCart(UUID.randomUUID().toString(),vendor.id(),customer));
         var key=new CartItem.Key(vendor.id(),current.id(),request.productId());
         var item=items.findById(key).orElseGet(()->new CartItem(key,request.quantity()));item.quantity(request.quantity());items.saveAndFlush(item);
@@ -76,13 +75,6 @@ public class CartService {
         if(current!=null){items.item(current.tenantId(),current.id(),product).ifPresent(items::delete);items.flush();
             if(items.items(current.tenantId(),current.id()).isEmpty()){current.archive();carts.flush();return view(null);}}
         return view(current);
-    }
-    public Cart switchVendor(long customer,Switch request){requireCustomer(customer);
-        customers.lock(customer);var current=active(customer);
-        if(current!=null)requireFeature(current.tenantId(),"ORDERS",true);
-        if(current==null||!request.expectedCartId().equals(current.id()))throw new ResponseStatusException(CONFLICT,"Cart changed; reload before switching");
-        var vendor=catalogue.activeVendor(request.vendorSlug());catalogue.published(vendor.id(),request.productId());
-        current.archive();carts.flush();return put(customer,new Item(vendor.slug(),request.productId(),request.quantity()));
     }
     public Cart quote(long customer){requireCustomer(customer);
         customers.lock(customer);var current=active(customer);if(current!=null&&eligible(current))requireFeature(current.tenantId(),"ORDERS",false);

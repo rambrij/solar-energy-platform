@@ -26,7 +26,7 @@ The Platform Super Admin selects one active vendor tenant as the online seller i
 
 ## 1. Purpose and authority
 
-This document defines the functional architecture, non-functional requirements, data ownership, security model, APIs, workflows, integrations, acceptance criteria and technology decisions for a multi-vendor solar marketplace SaaS.
+This document defines the functional architecture, non-functional requirements, data ownership, security model, APIs, workflows, integrations, acceptance criteria and technology decisions for a multi-tenant solar vendor SaaS with one Platform Super Admin-selected public online seller at a time. Other active vendors operate through POS and their authenticated tenant workspaces.
 
 This Version 2.0 supersedes conflicting statements in Version 1.0. The companion file saumya-solar-energy-solution-requirements.md is the business requirements document. The Product Requirements document is the business authority for actors, business rules and MVP scope; this SRS/HLD is the technical authority for data constraints, API contracts, security controls and system workflows. These two documents must be changed together if a foundational product decision changes.
 
@@ -58,7 +58,7 @@ Binding decisions:
 
 - Platform and vendor identity, vendor lifecycle and tenant membership.
 - Global customer identity and global customer portal.
-- Vendor directory and storefronts on one common domain.
+- One Platform Super Admin-selected public storefront on the common domain; no public vendor directory.
 - Vendor catalogue, product, solar-package and pricing management.
 - CRM, enquiry, leads, customer relationships, private notes and quotations.
 - Single-vendor online cart, checkout and order management.
@@ -99,7 +99,7 @@ The MVP includes one basic POS-enabled outlet/branch and one designated stock lo
 | Platform Support | Platform, restricted | Time-limited support access with purpose and audit |
 | Vendor Admin | One authorized tenant | Vendor operations, employees, roles, catalogue, CRM and finance |
 | Vendor Employee | One authorized tenant | Permission- and assignment-scoped work |
-| Global Customer | Own identity | Marketplace browsing and own cross-vendor transactions |
+| Global Customer | Own identity | Shopping from the single platform-selected seller; access to own historical transactions across vendors |
 | POS Cashier | Assigned tenant/branch/session | Authenticated in-store sales, tender capture, receipt and own shift actions within permissions |
 | Payment provider | Vendor merchant context or platform subscription context | External payment execution and verified status events |
 | Messaging provider | Tenant/template context | Delivery of approved messages |
@@ -203,10 +203,9 @@ Each module owns its persistence and application-service boundary. Cross-module 
 
 Example route design:
 
-- / — marketplace landing page
-- /vendors — vendor directory
-- /vendors/{vendorSlug} — storefront
-- /vendors/{vendorSlug}/products — public vendor catalogue
+- / and /shop — marketplace entry points redirected to the selected seller
+- /vendors/{selectedVendorSlug}/products — canonical public storefront and catalogue
+- Legacy /vendors/{slug} routes are accepted only when slug equals the current selected seller; all other slugs return not found or redirect to the canonical selected seller.
 - /vendors/{vendorSlug}/products/{productSlug} — product detail
 - /customer/* — global customer portal
 - /vendor/* — authenticated vendor workspace
@@ -228,7 +227,7 @@ No vendor subdomains or custom vendor domains are supported in this MVP.
 
 If an employee belongs to more than one tenant, the server may issue a tenant-scoped access context only after validating a membership selection against persisted memberships. Customers do not select an active vendor tenant for their global portal; customer access is scoped by customer identity plus each order's tenant-owned resource policy.
 
-For public storefront reads, resolve vendorSlug to an ACTIVE tenant. This resolution allows only published public data; it does not grant vendor administration or access to private records.
+For public storefront reads, first resolve the single seller slug from audited Platform Super Admin configuration, then verify that tenant is ACTIVE. A request path slug must match that selected slug exactly. Return only that tenant's published public data; a public slug never grants vendor administration or access to private records. If no seller is configured or the selected tenant is inactive, the public shopping experience and public catalogue reads are unavailable.
 
 ### 7.3 Tenant lifecycle gate
 
@@ -398,7 +397,7 @@ A vendor role cannot contain PLATFORM_* permissions. Global customer identity do
 ### 12.4 Global customer and vendor CRM
 
 - CUS-001: Customer identity and authentication are global and unique.
-- CUS-002: A global customer can transact with multiple vendors using one account.
+- CUS-002: A global customer can transact only with the currently platform-selected online vendor. The customer may still view their own historical orders from previous online sellers in the customer portal; historical access does not enable shopping from those tenants.
 - CUS-003: Create tenant_customers relationship when a customer submits an enquiry or starts a vendor relationship, as appropriate.
 - CUS-004: Vendor CRM notes, lead score, sales assignment, pricing discussion and contact history are tenant-private.
 - CUS-005: Vendor APIs cannot search or count customers outside their active tenant relationship.
@@ -428,8 +427,8 @@ A vendor role cannot contain PLATFORM_* permissions. Global customer identity do
 - MKT-001: A cart has one customer_id and exactly one tenant_id.
 - MKT-002: First valid cart item fixes cart tenant.
 - MKT-003: Every cart item product must match cart tenant; enforce in service and composite database FK.
-- MKT-004: Cross-vendor item insertion returns HTTP 409 with stable RFC 9457 problem type CART_VENDOR_MISMATCH.
-- MKT-005: Cart switch requires explicit customer confirmation; no silent replacement or data loss.
+- MKT-004: Cart insertion for any tenant other than the platform-selected active online seller is rejected with HTTP 404/409 and a stable RFC 9457 problem type; a client-supplied slug cannot override platform configuration.
+- MKT-005: Customers have no vendor-switch operation. When platform selection changes, old seller carts are preserved as ineligible historical records and cannot be restored or checked out.
 - MKT-006: Checkout revalidates vendor active status, subscription/marketplace eligibility as policy requires, product publication, price, tax, stock, shipping and vendor merchant-account readiness.
 - MKT-007: Checkout creates exactly one order for exactly one tenant.
 - MKT-008: All order items reference same-tenant products; order records price/tax/product snapshots.
@@ -580,7 +579,7 @@ POS is a first-class Commercial MVP channel alongside online marketplace checkou
 
 ~~~mermaid
 flowchart TD
-  A[Customer selects vendor on marketplace] --> B[Vendor storefront and published catalogue]
+  A[Platform Super Admin selects online seller] --> B[Customer opens the single public storefront and published catalogue]
   B --> C[Enquiry / lead under selected tenant]
   C --> D[Vendor quotation]
   D --> E[Customer accepts quotation]
@@ -608,7 +607,8 @@ sequenceDiagram
   participant Pay as Vendor Payment Adapter
   participant Gateway as Vendor Merchant Gateway
   participant Vendor as Vendor Merchant Account
-  Customer->>Web: Select Vendor A and add product
+  Platform->>Web: Select one active online seller in Platform Administration
+  Customer->>Web: Browse the selected seller and add product
   Web->>API: Add item (product reference)
   API->>Cart: Resolve customer and vendor from trusted route/product
   Cart->>DB: Validate cart tenant and product tenant
@@ -1200,7 +1200,7 @@ This illustrates the same-tenant parent/child relationship. Production migration
 | Family | Example endpoints | Scope |
 |---|---|---|
 | Authentication | POST /auth/register, /auth/login, /auth/refresh, /auth/logout | Global identity |
-| Marketplace | GET /marketplace/vendors, /vendors/{slug}, /vendors/{slug}/products | Public published data |
+| Marketplace | GET /marketplace/storefront; GET /marketplace/vendors/{selectedSlug}/products, /catalogue, /packages, product detail and images | Public data for the single selected active seller only |
 | Customer | GET /customer/me, /customer/orders, /customer/orders/{id} | Own global identity |
 | Platform tenants | POST/GET/PATCH /platform/tenants | Platform permission |
 | Platform plans | CRUD /platform/subscription-plans | Platform permission |
@@ -1484,7 +1484,7 @@ Adapters:
 ## 23. Screen catalogue
 
 ### Public marketplace
-- Landing page, vendor directory, vendor profile/storefront, vendor product/package search/detail, enquiry/quotation request, login/register and legal pages.
+- Landing page redirected to the single platform-selected vendor storefront; selected vendor product/package search/detail, enquiry/quotation request, login/register and legal pages. No public vendor directory or seller selector.
 
 ### Global customer portal
 - Global dashboard, profile, order history across vendors, vendor-labelled order details, cart, cart-switch confirmation, checkout, invoices/receipts, payment status, shipments, returns/refunds, installation, warranty, service and notifications.
@@ -1800,7 +1800,7 @@ Backend:
 
 Frontend:
 - Vitest for unit/component tests.
-- Playwright for marketplace browsing, global customer flows, vendor workspace, cart vendor-switch, checkout and cross-tenant browser scenarios.
+- Playwright for selected-storefront marketplace browsing, global customer flows, vendor workspace, non-selected vendor URL/API denial, seller-change cart invalidation, checkout and cross-tenant browser scenarios.
 
 Mandatory test suites:
 1. Role × endpoint authorization matrix.
@@ -1839,7 +1839,7 @@ A release is blocked if a critical tenant-isolation test fails, a mock adapter i
 ### Release B — Vendor marketplace and customer identity
 - Tenant onboarding and initial Vendor Admin.
 - Global customer account.
-- Vendor directory/storefront/catalogue.
+- Single Platform Super Admin-selected storefront and catalogue; all other vendors remain POS-only.
 - Vendor-specific customer relationships and private CRM.
 - Vendor dashboards and platform administration.
 

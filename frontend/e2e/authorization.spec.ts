@@ -668,15 +668,6 @@ test('Vendor Admin and Accountant: invoice register is tenant-scoped and loads t
   const accountantResponse = await apiAs(page, accountantToken, endpoint);
   expect(accountantResponse.status).toBe(200);
 });
-));
-  await expect(page.getByRole('heading', { name: 'Storefront not found', level: 2 })).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Vendor products' })).toHaveCount(0);
-
-  expect((await request.get('/api/v1/customer/cart')).status()).toBe(401);
-  expect((await request.get('/api/v1/vendor/pos/sessions/active')).status()).toBe(401);
-  expect((await request.get('/api/v1/marketplace/vendors/helio-rural/catalogue')).status()).toBe(404);
-  expect((await request.get('/api/v1/marketplace/vendors/helio-rural/packages')).status()).toBe(404);
-});
 
 test('Vendor Admin: route refresh, browser history, mobile navigation and cross-tenant resistance', async ({ page, browser }) => {
   const token = await signIn(page, demo.vendorAdmin.username, demo.vendorAdmin.password);

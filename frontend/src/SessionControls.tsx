@@ -6,7 +6,10 @@ import { usePathname } from './RouteOutlet';
 import { hasNavigationPermission } from './usePermissions';
 
 function vendorWorkspacePath(permissions: string[]) {
- return navigationItems('pos').find(item => hasNavigationPermission(item.id, permissions))?.path;
+ // Always return a route handled by AppRouter, even when the active vendor
+ // membership has no workspace navigation grants. Shell will show its
+ // permission boundary instead of sending the user to an unknown /vendor URL.
+ return navigationItems('pos').find(item => hasNavigationPermission(item.id, permissions))?.path ?? '/vendor/pos';
 }
 
 export default function SessionControls({ greetCustomer = false }: { greetCustomer?: boolean }){

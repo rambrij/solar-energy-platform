@@ -1062,18 +1062,6 @@
       "assignment": "CUSTOMER_ID_FROM_AUTHENTICATED_IDENTITY",
       "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
     },
-    "MarketplaceController#switchVendor": {
-      "actor": "CUSTOMER",
-      "scope": "CUSTOMER_OWNED_SINGLE_VENDOR_CART",
-      "assignment": "CUSTOMER_ID_FROM_AUTHENTICATED_IDENTITY",
-      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
-    },
-    "MarketplaceController#vendors": {
-      "actor": "PUBLIC",
-      "scope": "PUBLISHED_VENDOR_CATALOGUE",
-      "assignment": "VENDOR_SLUG_IS_DISCOVERY_ONLY",
-      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
-    },
     "MarketplaceEnquiryController#csrf": {
       "actor": "PUBLIC",
       "scope": "PUBLIC_MARKETPLACE_CSRF_BOOTSTRAP",
@@ -2363,6 +2351,11 @@
       "scope": "AUTHENTICATED_VENDOR_TENANT_ASSIGNED_INSTALLATION",
       "assignment": "INSTALLATION_UPDATE; tenant-qualified installation and checklist item locks; assigned engineer or INSTALLATION_ASSIGN actor only; optimistic version; immutable checklist history and transactional outbox; commissioning separately requires INSTALLATION_COMMISSION after required items are complete",
       "runtimeTest": "InstallationControllerAuthorizationTest#assignedEngineerCanCompleteInstallationChecklistItems"
+    },
+    "MarketplaceController#storefront": {
+      "actor": "PUBLIC",
+      "scope": "platform-selected-active-vendor",
+      "assignment": "Seller is resolved exclusively from audited Platform Super Admin marketplace configuration; request paths and customer input cannot select another tenant."
     }
   },
   "operationPolicyKey": "ControllerSimpleName#JavaMethodName"

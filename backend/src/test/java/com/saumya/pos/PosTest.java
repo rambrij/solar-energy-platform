@@ -2599,7 +2599,7 @@ class PosTest {
     catch(Exception e){connection.rollback();throw e;}
    }
   }
-  update("INSERT INTO platform_configuration(config_key,category,plain_value,is_sensitive,updated_by) VALUES('MARKETPLACE.ONLINE_VENDOR','MARKETPLACE','saumya-rooftops',FALSE,'superadmin@platform.demo.test')");
+  update("UPDATE platform_configuration SET plain_value='saumya-rooftops',updated_by='superadmin@platform.demo.test' WHERE config_key='MARKETPLACE.ONLINE_VENDOR'");
  }
  String demoToken(String username,String password){return authentication.login(username,password).accessToken();}
  @Test void demoSeedHasRealCredentialsLeastPrivilegeAndPlatformSelectedPublicCatalogue() throws Exception {

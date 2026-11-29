@@ -62,7 +62,7 @@ it('opens vendor packages and opens the vendor enquiry with prefilled customer d
   });
   render(<Marketplace />);
   expect(await screen.findByRole('link', { name: /^Cart\s*1$/ })).toBeTruthy();
-  expect((await screen.findByRole('link', { name: 'Request a quote or survey' })).getAttribute('href')).toBe('#vendor-enquiry');
+  expect((await screen.findByRole('link', { name: 'Request a quote or survey' })).getAttribute('href')).toBe('/vendors/vendor-1/products#vendor-enquiry');
   visitMarketplace('/vendors/vendor-1#solar-packages');
   await screen.findByRole('heading', { name: 'Home bundle' });
   expect(screen.getByText('Package price: ₹1,25,000.00')).toBeTruthy();

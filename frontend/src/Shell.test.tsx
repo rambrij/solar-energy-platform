@@ -67,7 +67,7 @@ it('keeps public discovery breadcrumbs aligned with the route without exposing c
   expect(breadcrumbs.getByRole('link', { name: 'Shop' }).getAttribute('href')).toBe('/vendors/solar-partner/products');
   expect(breadcrumbs.getByText('Online Store')).toBeTruthy();
   expect(screen.queryByRole('link', { name: 'My Single-Vendor Cart' })).toBeNull();
-  expect(screen.getByRole('heading', { name: 'Vendor Catalogue', level: 1 })).toBeTruthy();
+  expect(screen.getByRole('heading', { name: 'Online Store', level: 1 })).toBeTruthy();
 });
 
 it('fails closed while permissions are loading and after an unresolved permission error', async () => {

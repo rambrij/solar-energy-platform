@@ -120,7 +120,7 @@ function MarketplaceContent({ canShop }: { canShop: boolean }) {
   }
   async function put(product: Pick<Product, 'id'>, selectedQuantity?: number) {
     if (!canShop) return;
-    const target = { vendorSlug: slug, productId: product.id, quantity: selectedQuantity ?? quantities[product.id] ?? 1 };
+    const target = { productId: product.id, quantity: selectedQuantity ?? quantities[product.id] ?? 1 };
     setReview(undefined); setBusy(true); setError(''); setNotice('');
     try { setCart(await marketplaceApi('/api/v1/customer/cart/items', 'POST', target)); }
     catch (e) {

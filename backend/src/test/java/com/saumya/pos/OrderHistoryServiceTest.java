@@ -39,7 +39,7 @@ class OrderHistoryServiceTest {
             if (method.getName().equals("findByTenantAndOrder")) return Optional.empty();
             throw new AssertionError("Unexpected payment repository call: " + method.getName());
         });
-        var customers = new CustomerAccess(null) {
+        var customers = new CustomerAccess(null, null) {
             @Override
             public long resolve(String username) {
                 resolved = username;

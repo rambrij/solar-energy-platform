@@ -20,7 +20,7 @@ export default function SessionControls({ greetCustomer = false }: { greetCustom
  const hasDualContext=availableActors.includes('CUSTOMER')&&availableActors.includes('VENDOR');
  const nextActor:Exclude<ActorType,'PLATFORM'>|null=hasDualContext?(account?.actorType==='CUSTOMER'?'VENDOR':account?.actorType==='VENDOR'?'CUSTOMER':null):null;
  const nextLabel=nextActor==='CUSTOMER'?'Customer workspace':'Vendor workspace';
- const vendorPath=account?.actorType==='VENDOR'&&path!=='/vendor'&&!path.startsWith('/vendor/')?vendorWorkspacePath(account.permissions):undefined;
+ const vendorPath=account?.actorType==='VENDOR'&&path!=='/vendor/pos'&&!path.startsWith('/vendor/')?vendorWorkspacePath(account.permissions):undefined;
  return <div className="session-controls">
   {account?<>
    <span aria-label="Active actor context">{greetCustomer&&account.actorType==='CUSTOMER'?'Hi, ':''}{account.username} · {account.actorType==='CUSTOMER'?'Customer':account.actorType==='VENDOR'?'Vendor':'Platform'}</span>
@@ -29,7 +29,7 @@ export default function SessionControls({ greetCustomer = false }: { greetCustom
     setBusy(true);setError('');
     try{
      const active=await switchActorContext(nextActor);
-     navigateTo(active.actorType==='CUSTOMER'?'/customer/dashboard':vendorWorkspacePath(active.permissions)??'/vendor');
+     navigateTo(active.actorType==='CUSTOMER'?'/customer/dashboard':vendorWorkspacePath(active.permissions));
     }catch(e){setError((e as Error).message||'Context switch was not completed.');}
     finally{setBusy(false);}
    }}>{busy?'Switching…':`Switch to ${nextLabel}`}</button>}

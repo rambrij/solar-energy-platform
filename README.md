@@ -8,7 +8,7 @@ A modular-monolith application for the solar marketplace, tenant-owned catalogue
 - **Technology:** Java 21, Spring Boot 3.5, Maven, React 19, TypeScript, Vite, Node.js 22, MySQL 8.4, JPA/JDBC, and Flyway.
 - **Authorization:** backend-enforced, actor-separated authorization. Frontend permissions are an additional navigation/usability boundary only.
 - **Development data:** the local Spring profile applies local-only demo seed migrations. Never enable this profile in production.
-- **Database baseline:** Flyway installs the schema and canonical authorization catalogues through `V1__base_schema.sql`. The local profile adds demo data after the migration.
+- **Database baseline:** Flyway installs the current schema through the ordered production migrations `V1__base_schema.sql`–`V29__installation_commissioning_checklist.sql`. The local profile adds demo data after production migrations.
 
 P0-02 service-boundary completeness and P2-02 exhaustive schema/UTC/optimistic-lock/branch-protection work remain separately tracked as open. A green regression workflow does not close those independent acceptance items.
 

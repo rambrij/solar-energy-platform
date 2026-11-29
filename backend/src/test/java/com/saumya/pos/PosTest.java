@@ -1498,6 +1498,7 @@ class PosTest {
 
  void customers(){
   update("UPDATE tenants SET slug=CONCAT('vendor-',id),online_branch_id=id");
+  update("INSERT INTO platform_configuration(config_key,category,plain_value,is_sensitive,updated_by) VALUES('MARKETPLACE.ONLINE_VENDOR','MARKETPLACE','vendor-1',FALSE,'test-fixture')");
   update("INSERT INTO users(id,username,password_hash,enabled) VALUES(100,'customer',?,TRUE),(101,'other-customer',?,TRUE)",encoder.encode("CustomerPassword"),encoder.encode("OtherPassword"));
   update("INSERT INTO customer_profiles(id,user_id) VALUES(100,100),(101,101)");
  }
@@ -1509,11 +1510,11 @@ class PosTest {
   try{return action.get();}finally{org.springframework.security.core.context.SecurityContextHolder.setContext(previous);}
  }
  @Test void onlineMarketplaceExposesOnlyThePlatformSelectedSellerWhileOtherVendorsRetainPosAccess() throws Exception {
-  customers();update("UPDATE tenants SET slug='saumya-rooftops' WHERE id=1");
+  customers();update("DELETE FROM platform_configuration WHERE config_key='MARKETPLACE.ONLINE_VENDOR'");update("UPDATE tenants SET slug='saumya-rooftops' WHERE id=1");
   mvc.perform(get("/api/v1/marketplace/storefront")).andExpect(status().isNotFound());
   update("INSERT INTO platform_configuration(config_key,category,plain_value,is_sensitive,updated_by) VALUES('MARKETPLACE.ONLINE_VENDOR','MARKETPLACE','saumya-rooftops',FALSE,'alice')");
   mvc.perform(get("/api/v1/marketplace/storefront")).andExpect(status().isOk()).andExpect(jsonPath("$.slug").value("saumya-rooftops"));
-  mvc.perform(undefined).andExpect(status().isNotFound());
+  mvc.perform(get("/api/v1/marketplace/vendors")).andExpect(status().isNotFound());
   mvc.perform(undefined).andExpect(status().isNotFound());
   mvc.perform(get("/api/v1/marketplace/vendors/saumya-rooftops/catalogue")).andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(1));
   for(String resource:List.of("products","products/2","categories","catalogue","packages","products/2/images"))
@@ -1542,7 +1543,7 @@ class PosTest {
  }
 
  @Test void anonymousMarketplaceExposesOnlySelectedActivePublishedCatalogue() throws Exception {
-  customers();update("INSERT INTO platform_configuration(config_key,category,plain_value,is_sensitive,updated_by) VALUES('MARKETPLACE.ONLINE_VENDOR','MARKETPLACE','vendor-1',FALSE,'alice')");
+  customers();update("UPDATE platform_configuration SET plain_value='vendor-1' WHERE config_key='MARKETPLACE.ONLINE_VENDOR'");
   update("INSERT INTO products(id,tenant_id,sku,barcode,name,price,tax_rate,published) VALUES(3,1,'SECRET',NULL,'Private draft',1,0,FALSE)");
   mvc.perform(get("/api/v1/marketplace/storefront")).andExpect(status().isOk()).andExpect(jsonPath("$.slug").value("vendor-1"));
   mvc.perform(get("/api/v1/marketplace/vendors/vendor-1/products")).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1)).andExpect(jsonPath("$[0].name").value("Panel"));
@@ -1550,7 +1551,7 @@ class PosTest {
   mvc.perform(get("/api/v1/marketplace/vendors/vendor-2/products")).andExpect(status().isNotFound());
  }
  @Test void customerCartIsBoundToThePlatformSelectedSellerAndCannotBeSwitched() throws Exception {
-  customers();update("INSERT INTO platform_configuration(config_key,category,plain_value,is_sensitive,updated_by) VALUES('MARKETPLACE.ONLINE_VENDOR','MARKETPLACE','vendor-1',FALSE,'alice')");
+  customers();update("UPDATE platform_configuration SET plain_value='vendor-1' WHERE config_key='MARKETPLACE.ONLINE_VENDOR'");
   var cart=asCustomer("customer",()->marketplace.put(100,new CartService.Item(1,1)));
   assertThat(cart.vendorSlug()).isEqualTo("vendor-1");
   assertThatThrownBy(()->asCustomer("customer",()->marketplace.put(100,new CartService.Item(2,1))));
@@ -1599,7 +1600,7 @@ class PosTest {
   assertThatThrownBy(()->update("UPDATE cart_items SET product_id=2 WHERE tenant_id=1 AND cart_id=? AND product_id=1",cart.id()))
     .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
   assertThat(asCustomer("customer", () -> marketplace.remove(100,1)).items()).isEmpty();
-  assertThat(asCustomer("customer", () -> marketplace.put(100,new CartService.Item(2,1))).vendorSlug()).isEqualTo("vendor-2");
+  assertThatThrownBy(()->asCustomer("customer",()->marketplace.put(100,new CartService.Item(2,1))));
  }
  @Test void concurrentDifferentVendorAddsCannotCreateMixedActiveCarts() throws Exception {
   customers();try(var pool=Executors.newFixedThreadPool(2)) {
@@ -1618,7 +1619,7 @@ class PosTest {
  }
 
  @Test void archivedCartRestorePreservesSameSellerCartAndScopesOwnership(){
-  customers();update("INSERT INTO platform_configuration(config_key,category,plain_value,is_sensitive,updated_by) VALUES('MARKETPLACE.ONLINE_VENDOR','MARKETPLACE','vendor-1',FALSE,'alice')");
+  customers();update("UPDATE platform_configuration SET plain_value='vendor-1' WHERE config_key='MARKETPLACE.ONLINE_VENDOR'");
   var first=asCustomer("customer",()->marketplace.put(100,new CartService.Item(1,1)));
   asCustomer("customer",()->marketplace.archivePurchased(100,1,Map.of(1L,1)));
   var second=asCustomer("customer",()->marketplace.put(100,new CartService.Item(1,2)));
@@ -1634,7 +1635,7 @@ class PosTest {
   assertThatThrownBy(()->asCustomer("customer",()->marketplace.restore(100,new CartService.Restore(first.id(),second.id()))));
  }
  @Test void invalidArchivedCartCannotReplaceCurrentSelectedSellerCart(){
-  customers();update("INSERT INTO platform_configuration(config_key,category,plain_value,is_sensitive,updated_by) VALUES('MARKETPLACE.ONLINE_VENDOR','MARKETPLACE','vendor-1',FALSE,'alice')");
+  customers();update("UPDATE platform_configuration SET plain_value='vendor-1' WHERE config_key='MARKETPLACE.ONLINE_VENDOR'");
   var first=asCustomer("customer",()->marketplace.put(100,new CartService.Item(1,1)));
   asCustomer("customer",()->marketplace.archivePurchased(100,1,Map.of(1L,1)));
   var current=asCustomer("customer",()->marketplace.put(100,new CartService.Item(1,1)));
@@ -1657,7 +1658,7 @@ class PosTest {
   assertThat(db.queryForObject("SELECT COUNT(*) FROM pos_audit WHERE id='rollback'",Integer.class)).isZero();
  }
  @Test void archivedCartHttpPermissionsAndCsrfAreEnforced() throws Exception {
-  customers();update("INSERT INTO platform_configuration(config_key,category,plain_value,is_sensitive,updated_by) VALUES('MARKETPLACE.ONLINE_VENDOR','MARKETPLACE','vendor-1',FALSE,'alice')");
+  customers();update("UPDATE platform_configuration SET plain_value='vendor-1' WHERE config_key='MARKETPLACE.ONLINE_VENDOR'");
   var first=asCustomer("customer",()->marketplace.put(100,new CartService.Item(1,1)));
   asCustomer("customer",()->marketplace.archivePurchased(100,1,Map.of(1L,1)));
   var second=asCustomer("customer",()->marketplace.put(100,new CartService.Item(1,1)));
@@ -1669,7 +1670,7 @@ class PosTest {
   mvc.perform(post("/api/v1/customer/cart/restore").with(csrf()).with(user("customer").authorities(()->"CUSTOMER")).contentType("application/json").content(payload)).andExpect(status().isOk()).andExpect(jsonPath("$.id").value(first.id()));
  }
  @Test void concurrentRestoresCannotReplaceANewerActiveCart() throws Exception {
-  customers();update("INSERT INTO platform_configuration(config_key,category,plain_value,is_sensitive,updated_by) VALUES('MARKETPLACE.ONLINE_VENDOR','MARKETPLACE','vendor-1',FALSE,'alice')");
+  customers();update("UPDATE platform_configuration SET plain_value='vendor-1' WHERE config_key='MARKETPLACE.ONLINE_VENDOR'");
   var first=asCustomer("customer",()->marketplace.put(100,new CartService.Item(1,1)));
   asCustomer("customer",()->marketplace.archivePurchased(100,1,Map.of(1L,1)));
   var second=asCustomer("customer",()->marketplace.put(100,new CartService.Item(1,1)));
@@ -2441,27 +2442,32 @@ class PosTest {
   assertThat(db.queryForObject("SELECT state FROM pos_sessions WHERE id=?",String.class,session)).isEqualTo("CLOSED");assertThat(db.queryForObject("SELECT COUNT(*) FROM pos_shift_reviews",Integer.class)).isEqualTo(1);
  }
 
- @Test void publicVendorDirectoryIsPagedSearchableAndContainsOnlyActivePublicCards() throws Exception {
-  update("UPDATE tenants SET slug=CONCAT('vendor-',id),online_branch_id=id");
-  for(int i=3;i<=27;i++)update("INSERT INTO tenants(id,name,legal_name,lifecycle_status,slug) VALUES(?,?,'Solar Partner','ACTIVE',?)",i,"Solar Partner", "solar-"+i);
-  update("INSERT INTO tenants(id,name,legal_name,lifecycle_status,slug) VALUES(28,'Hidden inactive','Hidden inactive','SUSPENDED','hidden-inactive'),(29,'Hidden null','Hidden null','ACTIVE',NULL),(30,'Hidden blank','Hidden blank','ACTIVE','')");
-  String path="/api/v1/marketplace/directory";
-  for(int page=0;page<3;page++)mvc.perform(get(path).param("q","sOlAr").param("size","12").param("page",Integer.toString(page))).andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(25)).andExpect(jsonPath("$.totalPages").value(3)).andExpect(jsonPath("$.items[0].id").value(3+page*12)).andExpect(jsonPath("$.items[0].active").doesNotExist()).andExpect(jsonPath("$.items[0].onlineBranchId").doesNotExist());
-  mvc.perform(get(path).param("q","solar-27")).andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(1)).andExpect(jsonPath("$.items[0].slug").value("solar-27"));
-  mvc.perform(get(path).param("q","hidden")).andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(0));
-  update("UPDATE tenants SET name='100%_! Solar' WHERE id=27");mvc.perform(get(path).param("q","%_!")).andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(1)).andExpect(jsonPath("$.items[0].id").value(27));
-  mvc.perform(get(path).param("page","9999")).andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(0));
-  update("UPDATE tenants SET lifecycle_status='SUSPENDED' WHERE id=27");mvc.perform(get(path).param("q","solar-27")).andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(0));
-  assertThat(as("alice",()->stock.atBranch(1,1,1))).isEqualTo(1);assertThat(db.queryForObject("SELECT COUNT(*) FROM orders",Integer.class)).isZero();assertThat(db.queryForObject("SELECT COUNT(*) FROM carts",Integer.class)).isZero();
+ @Test void publicStorefrontHasNoVendorDirectoryAndRequiresPlatformSelection() throws Exception {
+  customers();
+  mvc.perform(get("/api/v1/marketplace/storefront")).andExpect(status().isOk()).andExpect(jsonPath("$.slug").value("vendor-1"));
+  mvc.perform(get("/api/v1/marketplace/vendors")).andExpect(status().isNotFound());
+  mvc.perform(get("/api/v1/marketplace/vendors/vendor-1/catalogue")).andExpect(status().isOk());
+  mvc.perform(get("/api/v1/marketplace/vendors/vendor-2/catalogue")).andExpect(status().isNotFound());
+  update("UPDATE platform_configuration SET plain_value='vendor-2' WHERE config_key='MARKETPLACE.ONLINE_VENDOR'");
+  mvc.perform(get("/api/v1/marketplace/storefront")).andExpect(status().isOk()).andExpect(jsonPath("$.slug").value("vendor-2"));
+  mvc.perform(get("/api/v1/marketplace/vendors/vendor-1/catalogue")).andExpect(status().isNotFound());
+  mvc.perform(get("/api/v1/marketplace/vendors/vendor-2/catalogue")).andExpect(status().isOk());
  }
- @Test void publicVendorDirectoryRejectsUnboundedInput() throws Exception {
-  for(String[] bad:List.of(new String[]{"q","x".repeat(121)},new String[]{"q","bad\nquery"},new String[]{"size","49"},new String[]{"page","-1"}))mvc.perform(undefined.param(bad[0],bad[1])).andExpect(status().isBadRequest());
+ @Test void publicStorefrontCannotBeOverriddenByClientSuppliedVendorOrTenant() throws Exception {
+  customers();
+  mvc.perform(get("/api/v1/marketplace/storefront").param("slug","vendor-2").param("tenantId","2"))
+      .andExpect(status().isOk()).andExpect(jsonPath("$.slug").value("vendor-1"));
+  mvc.perform(get("/api/v1/marketplace/vendors/vendor-2/products")).andExpect(status().isNotFound());
  }
 
- @Test void browsingAnotherVendorDirectoryPagePreservesExistingCustomerCart() throws Exception {
-  customers();var cart=asCustomer("customer", () -> marketplace.put(100,new CartService.Item(1,1)));
-  mvc.perform(undefined.param("q","vendor-2")).andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(1));
-  assertThat(asCustomer("customer", () -> marketplace.cart(100))).isEqualTo(cart);assertThat(db.queryForObject("SELECT COUNT(*) FROM carts",Integer.class)).isEqualTo(1);assertThat(db.queryForObject("SELECT COUNT(*) FROM stock_reservations",Integer.class)).isZero();assertThat(db.queryForObject("SELECT COUNT(*) FROM orders",Integer.class)).isZero();
+ @Test void browsingCannotExposeAnotherVendorOrChangeExistingCustomerCart() throws Exception {
+  customers();var cart=asCustomer("customer",()->marketplace.put(100,new CartService.Item(1,1)));
+  mvc.perform(get("/api/v1/marketplace/vendors")).andExpect(status().isNotFound());
+  mvc.perform(get("/api/v1/marketplace/vendors/vendor-2/products")).andExpect(status().isNotFound());
+  assertThat(asCustomer("customer",()->marketplace.cart(100))).isEqualTo(cart);
+  assertThat(db.queryForObject("SELECT COUNT(*) FROM carts",Integer.class)).isEqualTo(1);
+  assertThat(db.queryForObject("SELECT COUNT(*) FROM stock_reservations",Integer.class)).isZero();
+  assertThat(db.queryForObject("SELECT COUNT(*) FROM orders",Integer.class)).isZero();
  }
 
  @Test void promotionAuditHistoryIsTenantScopedPagedAndReadOnlyForWithdrawnProducts() throws Exception {

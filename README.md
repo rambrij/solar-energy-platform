@@ -72,7 +72,7 @@ The checked-in Compose stack contains three services:
 
 The backend health endpoint is /actuator/health on the backend service. Compose does not publish a separate host port for the backend actuator. The browser-facing authentication/CSRF endpoint is available through the frontend proxy at http://localhost:8080/api/v1/auth/csrf.
 
-Mailpit captures local Platform MFA notifications at http://localhost:8025. The backend uses SMTP port 1025. Compose publishes both Mailpit ports only on localhost. Redis, MinIO/S3, a message broker and an asynchronous worker are not part of this stack.
+Mailpit captures local Platform MFA and initial Vendor Admin invitation emails at http://localhost:8025. The backend uses SMTP port 1025. Vendor onboarding emails are sent to Contact email when supplied, otherwise Initial Vendor Admin email; see [Vendor Admin onboarding invitation email](docs/implementation/VENDOR_ADMIN_ONBOARDING_INVITATION_EMAIL.md). Compose publishes both Mailpit ports only on localhost. Redis, MinIO/S3, a message broker and an asynchronous worker are not part of this stack.
 
 ### Open Platform Overview
 

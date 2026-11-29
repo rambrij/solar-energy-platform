@@ -59,7 +59,7 @@ export default function PlatformApp(){
  const [support,setSupport]=useState<SupportGrant[]>([]);
  const [settings,setSettings]=useState<PlatformSetting[]>([]);
  const onlineVendorSlug=settings.find(setting=>setting.key===onlineVendorSettingKey)?.value;
- const [reason,setReason]=useState(''),[invite,setInvite]=useState('');
+ const [reason,setReason]=useState(''),[invite,setInvite]=useState(''),[inviteRecipient,setInviteRecipient]=useState('');
  const [tenantForm,setTenantForm]=useState(emptyTenantForm);
  const [editingTenant,setEditingTenant]=useState<Tenant|null>(null);
  const [planForm,setPlanForm]=useState(emptyPlanForm);
@@ -123,6 +123,7 @@ export default function PlatformApp(){
  function editTenant(tenant:Tenant){
   setEditingTenant(tenant);
   setInvite('');
+  setInviteRecipient('');
   setTenantForm({
    slug:tenant.slug,name:tenant.name,legalName:tenant.legalName,contactEmail:tenant.contactEmail??'',
    contactPhone:tenant.contactPhone??'',taxIdentifier:tenant.taxIdentifier??'',address:tenant.address??'',
@@ -156,8 +157,13 @@ export default function PlatformApp(){
   if(!can('PLATFORM_TENANT_CREATE'))return;
   await run(async()=>{
    const result=await platformApi('/tenants','POST',tenantForm);
-   if(result?.invitationToken)setInvite(result.invitationToken);
-   else setInvite('The nominated identity already has an active account; no new invitation was issued.');
+   if(result?.invitationToken){
+    setInvite(result.invitationToken);
+    setInviteRecipient(result.invitationEmailRecipient??'');
+   }else{
+    setInvite('The nominated identity already has an active account; no new invitation was issued.');
+    setInviteRecipient('');
+   }
    setTenantForm(emptyTenantForm);
   },'Tenant created with an initial branch and Vendor Admin membership.');
  }
@@ -269,7 +275,7 @@ export default function PlatformApp(){
      <div className="platform-boundary-grid"><article><h3>Commercial catalogue</h3><strong>Vendor-owned only</strong><p>There is no platform seller or platform catalogue.</p></article><article><h3>Customer purchase funds</h3><strong>Direct to vendor</strong><p>Customer order payments must use the vendor merchant context.</p></article><article><h3>SaaS subscriptions</h3><strong>Platform merchant</strong><p>Subscription billing uses independent records and credentials.</p></article><article><h3>Support access</h3><strong>Purpose-bound and time-limited</strong><p>A grant alone does not provide unrestricted tenant access.</p></article></div>
     </section>}
     {page==='tenants'&&<>
-     {(editingTenant?can('PLATFORM_TENANT_UPDATE'):can('PLATFORM_TENANT_CREATE'))&&<section className="platform-panel"><h2>{editingTenant?'Edit vendor profile':'Onboard a vendor tenant'}</h2>{!editingTenant&&<p>Create the tenant, initial branch and initial Vendor Admin membership. The invitation token is displayed once after creation.</p>}
+     {(editingTenant?can('PLATFORM_TENANT_UPDATE'):can('PLATFORM_TENANT_CREATE'))&&<section className="platform-panel"><h2>{editingTenant?'Edit vendor profile':'Onboard a vendor tenant'}</h2>{!editingTenant&&<p>Create the tenant, initial branch and initial Vendor Admin membership. On the local profile, a one-time activation email is sent to Contact email when supplied, otherwise to Initial Vendor Admin email, and captured by Mailpit.</p>}
       <form className="platform-form-grid" onSubmit={saveTenant}>
        <label>Store slug<input required readOnly={!!editingTenant} pattern="[a-z0-9]+(-[a-z0-9]+)*" value={tenantForm.slug} onChange={e=>setTenantForm({...tenantForm,slug:e.target.value})}/></label>
        <label>Display name<input required value={tenantForm.name} onChange={e=>setTenantForm({...tenantForm,name:e.target.value})}/></label>
@@ -282,7 +288,11 @@ export default function PlatformApp(){
        {!editingTenant?.termsAcceptedAt&&<label className="platform-wide"><input type="checkbox" checked={tenantForm.termsAccepted} onChange={e=>setTenantForm({...tenantForm,termsAccepted:e.target.checked})}/> Record confirmed vendor terms acceptance</label>}
        <div className="platform-form-actions"><button disabled={busy}>{editingTenant?'Save vendor profile':'Create vendor tenant'}</button>{editingTenant&&<button type="button" className="secondary" onClick={cancelTenantEdit}>Cancel profile edit</button>}</div>
       </form>
-      {invite&&<div className="platform-invitation"><strong>Vendor Admin invitation token</strong><code>{invite}</code><p>Share securely with the nominated Vendor Admin. The token is not stored in the platform audit record.</p></div>}
+      {invite&&<div className="platform-invitation">
+       {inviteRecipient&&<p>Invitation email destination: <strong>{inviteRecipient}</strong></p>}
+       <strong>Vendor Admin invitation token (manual fallback)</strong><code>{invite}</code>
+       <p>The one-time token is also included in the invitation email and is not stored in the platform audit record. Open Mailpit at <a href="http://localhost:8025" target="_blank" rel="noreferrer">http://localhost:8025</a> to inspect local email.</p>
+      </div>}
      </section>}
      {can('PLATFORM_TENANT_VIEW')&&<section className="platform-panel"><div className="platform-panel-heading"><h2>Tenant directory</h2><button className="secondary" onClick={()=>void load('tenants')}>Refresh</button></div>
       <div className="platform-toolbar"><input aria-label="Search tenants" placeholder="Search name, legal name or slug" value={tenantSearch} onChange={e=>setTenantSearch(e.target.value)}/><select aria-label="Filter lifecycle status" value={tenantStatus} onChange={e=>setTenantStatus(e.target.value)}><option value="">All statuses</option>{['PENDING','UNDER_REVIEW','ACTIVE','SUSPENDED','CLOSED'].map(s=><option key={s}>{s}</option>)}</select><button className="secondary" onClick={()=>void load('tenants')}>Search</button></div>

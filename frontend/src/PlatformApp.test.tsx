@@ -94,7 +94,7 @@ describe('PlatformApp',()=>{
  it('shows tenant onboarding and submits the initial Vendor Admin details',async()=>{
   vi.mocked(platformApi).mockImplementation(async(path)=>{
    if(path.startsWith('/tenants?'))return {items:[],totalElements:0,totalPages:0,page:0};
-   return {tenant:{id:11,slug:'demo-vendor',name:'Demo Vendor',legalName:'Demo Vendor Ltd',lifecycleStatus:'PENDING'},invitationToken:'one-time-invitation-token'};
+   return {tenant:{id:11,slug:'demo-vendor',name:'Demo Vendor',legalName:'Demo Vendor Ltd',lifecycleStatus:'PENDING'},invitationToken:'one-time-invitation-token',invitationEmailRecipient:'contact@demo.test'};
   });
   render(<PlatformApp/>);
   fireEvent.click(screen.getAllByRole('button',{name:/tenants/i})[0]);
@@ -102,10 +102,13 @@ describe('PlatformApp',()=>{
   fireEvent.change(screen.getByLabelText('Display name'),{target:{value:'Demo Vendor'}});
   fireEvent.change(screen.getByLabelText('Legal name'),{target:{value:'Demo Vendor Ltd'}});
   fireEvent.change(screen.getByLabelText('Initial Vendor Admin email'),{target:{value:'admin@demo.test'}});
+  fireEvent.change(screen.getByLabelText('Contact email'),{target:{value:'contact@demo.test'}});
   fireEvent.click(screen.getByLabelText('Record confirmed vendor terms acceptance'));
   fireEvent.click(screen.getByRole('button',{name:'Create vendor tenant'}));
   await waitFor(()=>expect(platformApi).toHaveBeenCalledWith('/tenants','POST',expect.objectContaining({slug:'demo-vendor',initialVendorAdminUsername:'admin@demo.test',termsAccepted:true})));
   expect(await screen.findByText('one-time-invitation-token')).toBeTruthy();
+  expect(screen.getByText('contact@demo.test')).toBeTruthy();
+  expect(screen.getByRole('link',{name:'http://localhost:8025'})).toBeTruthy();
  });
  it('opens an existing vendor profile and records terms via the authorized update endpoint',async()=>{
   vi.mocked(platformApi).mockImplementation(async(path)=>path.startsWith('/tenants?')?

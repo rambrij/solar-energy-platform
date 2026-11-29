@@ -1,6 +1,8 @@
 package com.saumya.pos.platform;
 
 import com.saumya.pos.identity.IdentityProvisioningService;
+import com.saumya.pos.identity.VendorAdminInvitationNotifications;
+import org.springframework.beans.factory.annotation.Autowired;
 import com.saumya.pos.membership.MembershipService;
 import com.saumya.pos.retail.BranchProvisioningService;
 import com.saumya.pos.subscription.TenantSubscriptionService;
@@ -18,15 +20,23 @@ public class PlatformAdminService {
     private final TenantLifecycleService tenants;private final BranchProvisioningService branches;
     private final MembershipService memberships;private final IdentityProvisioningService identities;
     private final PlatformAuditService audit;private final HealthEndpoint health;private final java.time.Clock clock;
-    private final TenantSubscriptionService subscriptions;
+    private final TenantSubscriptionService subscriptions;private final VendorAdminInvitationNotifications invitationNotifications;
     public PlatformAdminService(TenantLifecycleService tenants,BranchProvisioningService branches,MembershipService memberships,
         IdentityProvisioningService identities,PlatformAuditService audit,HealthEndpoint health,java.time.Clock clock,
         TenantSubscriptionService subscriptions){
+        this(tenants,branches,memberships,identities,audit,health,clock,subscriptions,
+            (recipient,vendorName,adminUsername,token,expiresAt)->{});
+    }
+    @Autowired
+    public PlatformAdminService(TenantLifecycleService tenants,BranchProvisioningService branches,MembershipService memberships,
+        IdentityProvisioningService identities,PlatformAuditService audit,HealthEndpoint health,java.time.Clock clock,
+        TenantSubscriptionService subscriptions,VendorAdminInvitationNotifications invitationNotifications){
         this.tenants=tenants;this.branches=branches;this.memberships=memberships;this.identities=identities;this.audit=audit;this.health=health;this.clock=clock;
-        this.subscriptions=subscriptions;
+        this.subscriptions=subscriptions;this.invitationNotifications=invitationNotifications;
     }
     public record OnboardingResult(TenantLifecycleService.TenantSummary tenant,long initialBranchId,String vendorAdminUsername,
-                                   String invitationToken,Instant invitationExpiresAt,boolean accountAlreadyActive){}
+                                   String invitationToken,Instant invitationExpiresAt,boolean accountAlreadyActive,
+                                   String invitationEmailRecipient){}
     public record Dashboard(List<TenantLifecycleService.StatusCount> tenantStatuses,
                             List<TenantSubscriptionService.StatusCount> subscriptionStatuses,String healthStatus,Instant checkedAt,
                             String platformRole,String catalogOwnership,String customerPaymentOwnership,
@@ -39,8 +49,15 @@ public class PlatformAdminService {
         long branch=branches.createInitialBranch(tenant.id(),"Main Branch");tenants.assignOnlineBranch(tenant.id(),branch);
         var invitation=identities.issueInvitation(tenant.initialVendorAdminUsername());
         var provisioned=memberships.provisionInitialVendorAdmin(tenant.id(),branch,tenant.initialVendorAdminUsername());
+        String invitationRecipient = invitation.token()==null ? null
+            : request.contactEmail()!=null && !request.contactEmail().isBlank()
+                ? request.contactEmail().strip() : provisioned.username();
+        if (invitationRecipient != null) {
+            invitationNotifications.afterCommit(invitationRecipient,tenant.name(),provisioned.username(),
+                invitation.token(),invitation.expiresAt());
+        }
         audit.record(actor,"TENANT_CREATED","TENANT",Long.toString(tenant.id()),tenant.id(),request.termsAccepted()?"Tenant onboarding created; Vendor Admin membership provisioned; terms acceptance recorded":"Tenant onboarding created; Vendor Admin membership provisioned",correlation);
-        return new OnboardingResult(tenants.get(tenant.id()),branch,provisioned.username(),invitation.token(),invitation.expiresAt(),invitation.accountAlreadyActive());
+        return new OnboardingResult(tenants.get(tenant.id()),branch,provisioned.username(),invitation.token(),invitation.expiresAt(),invitation.accountAlreadyActive(),invitationRecipient);
     }
     public TenantLifecycleService.TenantSummary update(long id,TenantLifecycleService.ProfileUpdate update,String actor,String correlation){
         require(actor,"PLATFORM_TENANT_UPDATE");

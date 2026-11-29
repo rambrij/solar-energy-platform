@@ -34,7 +34,7 @@ class ReturnControllerAuthorizationTest {
     @WithMockUser(authorities = {"POS_VIEW", "POS_RETURN_VIEW"})
     void unpagedQueueRouteIsNotExposed() throws Exception {
         mvc.perform(get("/api/v1/vendor/pos/returns?state=REQUESTED"))
-            .andExpect(status().isNotFound());
+            .andExpect(status().isMethodNotAllowed());
         verifyNoInteractions(returnService);
     }
 

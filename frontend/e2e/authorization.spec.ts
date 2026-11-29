@@ -2,18 +2,38 @@ import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { apiAs, demo, ensureCustomSalesRole, signIn } from './helpers';
 
-test('Public marketplace: home, vendor directory and catalogue are available without login', async ({ page, request }) => {
+test('Public marketplace: platform-selected store and catalogue are available without login', async ({ page, request }) => {
+  const storefrontResponse = await request.get('/api/v1/marketplace/storefront');
+  expect(storefrontResponse.status()).toBe(200);
+  const selectedSeller = await storefrontResponse.json() as { slug: string; name: string };
+  expect(selectedSeller.slug).toBeTruthy();
+  expect(selectedSeller.name).toBeTruthy();
+
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Find the right solar setup.' })).toBeVisible();
-  await page.getByRole('link', { name: 'Vendors', exact: true }).click();
-  await expect(page).toHaveURL(/\/vendors$/);
+  const selectedStoreUrl = new RegExp(`/vendors/${selectedSeller.slug}/productsimport { test, expect } from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
+import { apiAs, demo, ensureCustomSalesRole, signIn } from './helpers';
+
+);
+  await expect(page).toHaveURL(selectedStoreUrl);
+  await expect(page.getByRole('heading', { name: 'Online Store', level: 1 })).toBeVisible();
+  const catalogue = page.getByRole('region', { name: 'Vendor products' });
+  await expect(catalogue).toBeVisible();
+  await expect(catalogue.getByRole('heading', { name: selectedSeller.name, level: 2 })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Shop', exact: true }))
+    .toHaveAttribute('href', `/vendors/${selectedSeller.slug}/products`);
+  await expect(page.getByRole('link', { name: 'Vendors', exact: true })).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Helio Rural Energy', exact: true })).toHaveCount(0);
-  await page.getByRole('link', { name: 'Saumya Solar Rooftops', exact: true }).click();
-  await expect(page).toHaveURL(/\/vendors\/saumya-rooftops$/);
-  await page.goto('/vendors/saumya-rooftops/products');
-  await expect(page.getByRole('region', { name: 'Vendor products' })).toBeVisible();
-  await expect(page.getByRole('button', { name: /add or update.*in cart/i })).toHaveCount(0);
+  await expect(catalogue.getByRole('button', { name: /add or update.*in cart/i })).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Store POS' })).toHaveCount(0);
+
+  // A public slug is not permission to select another seller. Unknown or
+  // unselected storefront paths resolve back to the Platform-selected seller.
+  await page.goto('/vendors/helio-rural/products');
+  await expect(page).toHaveURL(selectedStoreUrl);
+  await expect(page.getByRole('region', { name: 'Vendor products' })
+    .getByRole('heading', { name: selectedSeller.name, level: 2 })).toBeVisible();
+
   expect((await request.get('/api/v1/customer/cart')).status()).toBe(401);
   expect((await request.get('/api/v1/vendor/pos/sessions/active')).status()).toBe(401);
   expect((await request.get('/api/v1/marketplace/vendors/helio-rural/catalogue')).status()).toBe(404);

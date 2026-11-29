@@ -53,16 +53,16 @@ class PlatformConfigurationServiceTest {
             Instant.EPOCH,Instant.EPOCH,0L,null);
         when(tenants.findBySlug("new-vendor")).thenReturn(java.util.Optional.of(candidate));
         when(tenants.lockActive(72L)).thenReturn(false,true);
-        var request=new PlatformConfigurationService.Update(MarketplaceSelection.KEY,MarketplaceSelection.CATEGORY,"new-vendor",false,null);
+        var request=new PlatformConfigurationService.Update(PlatformMarketplaceSelection.KEY,PlatformMarketplaceSelection.CATEGORY,"new-vendor",false,null);
         assertThatThrownBy(()->service.put(request,"admin",null))
             .isInstanceOf(ResponseStatusException.class).hasMessageContaining("Only an active vendor");
         verifyNoInteractions(repository,audit);
-        var current=new PlatformConfigurationEntry(MarketplaceSelection.KEY,MarketplaceSelection.CATEGORY,
+        var current=new PlatformConfigurationEntry(PlatformMarketplaceSelection.KEY,PlatformMarketplaceSelection.CATEGORY,
             "old-vendor",null,false,"admin",Instant.EPOCH);
-        when(repository.findById(MarketplaceSelection.KEY)).thenReturn(java.util.Optional.of(current));
+        when(repository.findById(PlatformMarketplaceSelection.KEY)).thenReturn(java.util.Optional.of(current));
         assertThat(service.put(request,"admin","change").value()).isEqualTo("new-vendor");
         verify(audit).record("admin","PLATFORM_CONFIGURATION_UPDATED","CONFIGURATION",
-            MarketplaceSelection.KEY,null,"Online seller selected: new-vendor","change");
+            PlatformMarketplaceSelection.KEY,null,"Online seller selected: new-vendor","change");
     }
     @Test void validatesAndAuditsEmailTemplatesWithoutExposingTheirContentsInAudit(){
         var service=service();

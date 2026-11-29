@@ -33,7 +33,7 @@ class CartServiceAuthorizationBoundaryTest {
         ReflectionTestUtils.setField(service,"authorization",authorization);
 
         denied(()->service.cart(101L));
-        denied(()->service.put(101L,new CartService.Item("vendor-seven",11L,1)));
+        denied(()->service.put(101L,new CartService.Item(11L,1)));
         denied(()->service.remove(101L,11L));
         denied(()->service.quote(101L));
         denied(()->service.archivePurchased(101L,7L,Map.of(11L,1)));

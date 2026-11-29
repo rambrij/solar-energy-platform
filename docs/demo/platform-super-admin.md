@@ -31,8 +31,8 @@ Open **Tenants → Onboard a vendor tenant**. Enter a unique storefront slug, di
 2. Create or choose a subscription plan and assign it using the steps below. Complete the local payment simulation if your tenant needs an active subscription to exercise the intended features.
 3. In **Tenant directory**, enter an audit reason for each lifecycle change and select the available action.
 4. In the same directory, use **Set as online seller** on one ACTIVE tenant to control the single public storefront. Only Platform Super Admin users with configuration permission can change this selection; every other tenant remains POS-only.
-4. The initial Vendor Admin opens **Vendor Invitation** at `/vendor/invitation`, pastes the token and chooses their initial password. The onboarding flow assigns `VENDOR_ADMIN`. A previously activated identity signs in with its existing password. The Platform workspace does not reset an active Vendor Admin password.
-5. In a separate browser session, sign in as the invited admin, select the Vendor actor if prompted and open **Administration / Vendor Profile**. Verify that the slug and tenant name match the new tenant. Use the Vendor Admin walkthrough to test catalogue access.
+5. The initial Vendor Admin opens **Vendor Invitation** at `/vendor/invitation`, pastes the token and chooses their initial password. The onboarding flow assigns `VENDOR_ADMIN`. A previously activated identity signs in with its existing password. The Platform workspace does not reset an active Vendor Admin password.
+6. In a separate browser session, sign in as the invited admin, select the Vendor actor if prompted and open **Administration / Vendor Profile**. Verify that the slug and tenant name match the new tenant. Use the Vendor Admin walkthrough to test catalogue access.
 
 
 | Current state | Available transitions |

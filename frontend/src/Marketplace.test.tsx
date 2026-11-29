@@ -5,7 +5,6 @@ import { marketplaceApi, MarketplaceError } from './marketplaceApi';
 vi.mock('./marketplaceApi', async original => ({ ...await original<typeof import('./marketplaceApi')>(), marketplaceApi: vi.fn() }));
 const { sessionContext } = vi.hoisted(() => ({ sessionContext: { customer: true } }));
 vi.mock('./session',()=>({useSession:()=>({status:'authenticated',loading:false,refreshing:false,account:sessionContext.customer?{username:'customer@test.local',tenantId:null,branchId:null,membershipId:null,permissions:['CUSTOMER'],actorType:'CUSTOMER',availableActorTypes:['CUSTOMER']}:null,error:null}),signOut:vi.fn(),switchActorContext:vi.fn()}));
-const vendors = [{ id: 1, slug: 'vendor-1', name: 'Vendor A' }, { id: 2, slug: 'vendor-2', name: 'Vendor B' }];
 const products = [{ id: 1, sku: 'P1', name: 'Solar Panel', price: 100, taxRate: 10, inStock: true }];
 const gate = 'Online payment is not configured. No paid order was created.';
 const cart = { id: 'cart-a', vendorSlug: 'vendor-1', vendorName: 'Vendor A', items: [{ productId: 1, name: 'Solar Panel', quantity: 1, unitPrice: 100, tax: 10, total: 110, available: true }], total: 110, checkoutAvailable: false, message: gate };
@@ -159,7 +158,7 @@ it('supports public product deep links and adds the selected detail quantity thr
   render(<Marketplace/>); const dialog = await screen.findByRole('dialog'); await within(dialog).findByText('Solar Panel');
   expect(vi.mocked(marketplaceApi).mock.calls.every(call => call[0].startsWith('/api/v1/marketplace/') || (call[0] === '/api/v1/customer/cart' && call[1] === undefined))).toBe(true);
   fireEvent.change(within(dialog).getByLabelText('Product detail quantity'), { target: { value: '2' } }); fireEvent.click(within(dialog).getByText('Add or update this product in cart'));
-  await waitFor(() => expect(marketplaceApi).toHaveBeenCalledWith('/api/v1/customer/cart/items', 'POST', { vendorSlug: 'vendor-1', productId: 1, quantity: 2 }));
+  await waitFor(() => expect(marketplaceApi).toHaveBeenCalledWith('/api/v1/customer/cart/items', 'POST', { productId: 1, quantity: 2 }));
   expect(screen.queryByRole('dialog')).toBeNull(); expect(window.location.search).toBe('');
 });
 

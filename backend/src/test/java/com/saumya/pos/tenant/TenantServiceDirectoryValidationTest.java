@@ -84,6 +84,9 @@ class TenantServiceDirectoryValidationTest {
 
     private static Tenant tenant(long id,String slug){
         Instant now=Instant.parse("2026-11-29T00:00:00Z");
-        return new Tenant(id,slug,slug,"Vendor Ltd",null,null,null,null,"admin@"+slug+".test",now,now);
+        Tenant tenant=new Tenant(id,slug,slug,"Vendor Ltd",null,null,null,null,"admin@"+slug+".test",now,now);
+        tenant.transitionTo(TenantStatus.UNDER_REVIEW,now.plusSeconds(1));
+        tenant.transitionTo(TenantStatus.ACTIVE,now.plusSeconds(2));
+        return tenant;
     }
 }

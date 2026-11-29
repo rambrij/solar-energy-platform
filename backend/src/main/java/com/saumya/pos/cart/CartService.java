@@ -34,7 +34,7 @@ public class CartService {
     public CartService(CartRepository carts,CartItemRepository items,CustomerAccess customers,CatalogService catalogue,InventoryService stock,Pricing pricing){
         this.carts=carts;this.items=items;this.customers=customers;this.catalogue=catalogue;this.stock=stock;this.pricing=pricing;
     }
-    public record Item(@NotBlank @Size(max=100) String vendorSlug,@Positive long productId,@Min(1) @Max(10000) int quantity) {}
+    public record Item(@Positive long productId,@Min(1) @Max(10000) int quantity) {}
     public record Restore(@NotBlank @Size(max=36) String archivedCartId,@Size(max=36) String expectedCartId) {}
     public record CartLine(long productId,String name,int quantity,BigDecimal unitPrice,BigDecimal taxRate,BigDecimal tax,BigDecimal total,boolean available,BigDecimal listPrice,BigDecimal discount) {}
     public record Cart(String id,String vendorSlug,String vendorName,List<CartLine> items,BigDecimal total,boolean checkoutAvailable,String message) {}
@@ -59,10 +59,13 @@ public class CartService {
         return new Cart(cart.id(),vendor.slug(),vendor.active()?vendor.name():"Vendor unavailable",lines,total,false,PAYMENT_GATE);
     }
     public Cart put(long customer,Item request){requireCustomer(customer);
-        customers.lock(customer);var vendor=catalogue.activeVendor(request.vendorSlug());
+        customers.lock(customer);var vendor=catalogue.selectedOnlineVendor();
         requireFeature(vendor.id(),"CATALOG",false);requireFeature(vendor.id(),"ORDERS",true);catalogue.published(vendor.id(),request.productId());
         var current=active(customer);
-        if(current!=null&&!eligible(current)){current.archive();carts.flush();current=null;}
+        if(current!=null&&!eligible(current)){
+            current.archive();carts.flush();
+            throw new ResponseStatusException(CONFLICT,"The public shopping seller changed. Reload the selected seller and try again.");
+        }
         if(current!=null&&current.tenantId()!=vendor.id())throw new com.saumya.pos.shared.DomainProblem("CART_SELLER_CHANGED", "The public shopping seller changed. Reload the selected seller and try again.");
         if(current==null)current=carts.saveAndFlush(new ShoppingCart(UUID.randomUUID().toString(),vendor.id(),customer));
         var key=new CartItem.Key(vendor.id(),current.id(),request.productId());

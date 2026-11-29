@@ -16,7 +16,7 @@ import CustomerServiceVisits from './CustomerServiceVisits';
 import CustomerOnlineReturns from './CustomerOnlineReturns';
 import ProductDetails from './ProductDetails';
 import CategoryNav, { type CategoryChoice } from './CategoryNav';
-import RouteOutlet, { useWorkspaceRoute } from './RouteOutlet';
+import RouteOutlet from './RouteOutlet';
 import { navigationItems, navigateTo, navigateWorkspace, vendorStorefrontLocation } from './navigation';
 import { usePathname } from './RouteOutlet';
 import { useSession } from './session';
@@ -38,7 +38,6 @@ export default function Marketplace() {
 
 function MarketplaceContent({ canShop }: { canShop: boolean }) {
   const path = usePathname();
-  const activeRoute = useWorkspaceRoute('online');
   const storefront = vendorStorefrontLocation(path);
   const [selectedSeller,setSelectedSeller] = useState<{slug:string;name:string}>();
   const [sellerLoading,setSellerLoading] = useState(true);
@@ -130,9 +129,8 @@ function MarketplaceContent({ canShop }: { canShop: boolean }) {
   }
   async function updateCartQuantity(productId:number,quantity:number) {
     if(!cart?.vendorSlug||!Number.isInteger(quantity)||quantity<1||quantity>10000)return;
-    const vendorSlug=cart.vendorSlug;
     setReview(undefined); setBusy(true);setError('');setNotice('');
-    try{setCart(await marketplaceApi('/api/v1/customer/cart/items','POST',{vendorSlug,productId,quantity}));setCartEdits(value=>{const next={...value};delete next[productId];return next;});}
+    try{setCart(await marketplaceApi('/api/v1/customer/cart/items','POST',{productId,quantity}));setCartEdits(value=>{const next={...value};delete next[productId];return next;});}
     catch(e){failure(e);}finally{setBusy(false);}
   }
   async function remove(id: number) {

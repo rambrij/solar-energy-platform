@@ -120,15 +120,15 @@ The previous root README linked to local SQL files absent from the current tree 
 |---|---|---|
 | Root README.md | REFACTOR | Rewritten to describe current architecture, actual migration state, clean start, tests, demo actor matrix and security caveats; stale absent demo-script links removed. |
 | .github/workflows/pos-tests.yml | REFACTOR | Removes only duplicate test selections already run by earlier/later mandatory gates in the same H2/MySQL job. |
-| Main Flyway migration chain | REQUIRES_DECISION | Replace with one V1 only after Java migration semantics, FK/check/index coverage, canonical permission inserts, local seeds, audit triggers and MySQL behavior are fully translated/tested. |
+| Main Flyway migration chain | KEEP / VERIFY | Preserve the current clean-install migration set and its V2 domain migrations; do not reintroduce retired schema paths or reset working databases outside disposable test environments. |
 | Three local Flyway demo seeds | KEEP / REQUIRES_DECISION | Required to provision local tenants, accounts, role assignments and entitlements; eventual form/location in a one-V1 design needs an explicit local-only strategy. |
-| Backend Java modules | KEEP | No proven dead controller/service/repository/entity/adapter was identified by the tree census alone. |
+| Backend Java modules | REFACTOR | Remove code-level proven obsolete routes, services and constructors; keep modules and data boundaries required by the V2 product. |
 | Backend test suite | KEEP | 122 Java test files; no file deleted or skipped. Duplicate workflow selections only are consolidated. |
 | Frontend UI and tests | KEEP | Current React workspaces and 62 Vitest files protect approved journeys. |
 | Playwright suite and CI browser setup | KEEP | Separate real-browser authorization/critical-journey gate. |
 | CI/report and frontend authorization scripts | KEEP | Both are directly referenced by workflow/npm scripts. |
 | Docker/Compose configuration | KEEP | All four files are used in local startup or CI browser E2E. |
-| Old/legacy Markdown docs | REQUIRES_DECISION | Map incoming Markdown/source/CI references before deletion; historical decisions remain audit evidence. |
+| Obsolete/conflicting Markdown docs | REFACTOR | Remove documents that describe deleted endpoints or superseded behavior after checking incoming references; retain only clearly labelled historical decisions. |
 | RC-06 tender-permission semantic conflict | REQUIRES_DECISION | Do not activate or invent a conflicting external-tender-confirmation permission. |
 | P0-02 INV-SVC-008 | REQUIRES_DECISION | Remaining public service methods require direct-denial/no-side-effect evidence or documented trusted-caller classification; keep status open. |
 | P2-02 exhaustive schema contracts | REQUIRES_DECISION | Complete tenant table/key inventory, behavior tests for applicable constraints/generated columns, UTC/optimistic-lock tests and branch-protection evidence. |
@@ -141,6 +141,6 @@ The previous root README linked to local SQL files absent from the current tree 
 | docs/REPOSITORY_CLEANUP_INVENTORY.md | ADDED | This inventory, dispositions and migration/workflow decisions. |
 | .github/workflows/pos-tests.yml | REFACTORED | Removes only verified duplicate test selections; no tests deleted. |
 
-**Deleted files:** none.  
+**Deleted files:** `docs/implementation/VENDOR_DIRECTORY.md` (described a public vendor-directory API that is not part of V2).  
 **Renamed files:** none.  
-**Unresolved references:** legacy links to absent demo SQL files were removed from the root README. No other documentation file was deleted or renamed in this pass.
+**Unresolved references:** legacy links to absent demo SQL files were removed from the root README; no remaining reference to the deleted vendor-directory guide is retained.

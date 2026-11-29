@@ -93,7 +93,6 @@ export const NAVIGATION_PERMISSIONS:Record<string,PermissionRequirement>={
  'vendor-warranty-claims':{allOf:['SERVICE_VIEW']},
  'vendor-service-visits':{allOf:['SERVICE_VIEW']},
  'vendor-online-returns':{allOf:['RETURN_VIEW']},
- 'vendor-directory':{anyOf:['CUSTOMER']},
  'storefront-products':{anyOf:['CUSTOMER']},
  'customer-cart':{anyOf:['CUSTOMER']},
  'online-checkout':{anyOf:['CUSTOMER']},

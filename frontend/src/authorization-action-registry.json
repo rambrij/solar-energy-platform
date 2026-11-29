@@ -49,7 +49,6 @@
       "label": "Customer Marketplace",
       "actor": "CUSTOMER",
       "items": [
-        "vendor-directory",
         "storefront-products",
         "customer-cart",
         "online-checkout",
@@ -149,7 +148,6 @@
       "id": "shop",
       "label": "Shop",
       "items": [
-        "vendor-directory",
         "storefront-products"
       ]
     },
@@ -396,7 +394,7 @@
     },
     {
       "id": "storefront-products",
-      "path": "/vendors/:vendorSlug/products",
+      "path": "/shop",
       "group": "Shop"
     },
     {
@@ -408,11 +406,6 @@
       "id": "vendor-customer-crm",
       "path": "/vendor/customers",
       "group": "Customer Management"
-    },
-    {
-      "id": "vendor-directory",
-      "path": "/vendors",
-      "group": "Shop"
     },
     {
       "id": "vendor-invoices",
@@ -688,18 +681,6 @@
       "backendOperation": "POST /api/v1/customer/cart/restore"
     },
     {
-      "id": "customer-cart-switch",
-      "component": "Marketplace.tsx",
-      "trigger": "button",
-      "method": "POST",
-      "endpoint": "/api/v1/customer/cart/switch",
-      "permissions": [
-        "CUSTOMER"
-      ],
-      "actor": "CUSTOMER",
-      "backendOperation": "POST /api/v1/customer/cart/switch"
-    },
-    {
       "id": "customer-claim-detail",
       "component": "CustomerWarrantyClaims.tsx",
       "trigger": "detail",
@@ -807,16 +788,6 @@
       ],
       "actor": "CUSTOMER",
       "backendOperation": "GET /api/v1/customer/profile"
-    },
-    {
-      "id": "customer-directory",
-      "component": "VendorDirectory.tsx",
-      "trigger": "load",
-      "method": "GET",
-      "endpoint": "/api/v1/marketplace/directory",
-      "permissions": [],
-      "actor": "PUBLIC",
-      "backendOperation": "GET /api/v1/marketplace/directory"
     },
     {
       "id": "customer-draft-cancel",
@@ -1260,16 +1231,6 @@
       "backendOperation": "GET /api/v1/marketplace/vendors/{slug}/catalogue"
     },
     {
-      "id": "customer-vendors",
-      "component": "Marketplace.tsx",
-      "trigger": "load",
-      "method": "GET",
-      "endpoint": "/api/v1/marketplace/vendors",
-      "permissions": [],
-      "actor": "PUBLIC",
-      "backendOperation": "GET /api/v1/marketplace/vendors"
-    },
-    {
       "id": "customer-warranty-list",
       "component": "CustomerWarranties.tsx",
       "trigger": "load",
@@ -1287,7 +1248,9 @@
       "trigger": "load",
       "method": "GET",
       "endpoint": "/api/v1/customer/profile",
-      "permissions": ["CUSTOMER"],
+      "permissions": [
+        "CUSTOMER"
+      ],
       "actor": "CUSTOMER",
       "backendOperation": "GET /api/v1/customer/profile"
     },
@@ -4032,12 +3995,6 @@
       "component": "Marketplace.tsx",
       "trigger": "button",
       "backendOperation": "POST /api/v1/customer/cart/restore"
-    },
-    {
-      "id": "customer-cart-switch",
-      "component": "Marketplace.tsx",
-      "trigger": "button",
-      "backendOperation": "POST /api/v1/customer/cart/switch"
     },
     {
       "id": "customer-claim-evidence",

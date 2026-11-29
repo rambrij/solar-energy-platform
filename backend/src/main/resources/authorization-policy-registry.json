@@ -312,11 +312,6 @@
         "LEAD_VIEW"
       ]
     },
-    "vendor-directory": {
-      "anyOf": [
-        "CUSTOMER"
-      ]
-    },
     "vendor-invoices": {
       "allOf": [
         "INVOICE_VIEW"
@@ -428,7 +423,6 @@
     "SolarPackageController": "VENDOR_TENANT_SOLAR_PACKAGE_PERMISSION_AND_PUBLISHED_PUBLIC_CATALOGUE",
     "StockReceivingController": "VENDOR_INVENTORY_PERMISSION",
     "VendorCustomerCrmController": "VENDOR_PRIVATE_CUSTOMER_CRM_SCOPE",
-    "VendorDirectoryController": "PUBLIC_ACTIVE_VENDOR_DIRECTORY",
     "VendorInvoiceController": "VENDOR_TENANT_INVOICE_REGISTER",
     "VendorLeadController": "VENDOR_TENANT_LEAD_VIEW_UPDATE_AND_ASSIGNMENT_SCOPE_WITH_AUDIT",
     "VendorPaymentAccountController": "VENDOR_TENANT_PAYMENT_ACCOUNT_READ_AND_SUBMIT; PROVIDER_VERIFICATION_ONLY_FOR_STATUS_TRANSITIONS",

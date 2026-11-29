@@ -166,7 +166,7 @@ for(const menu of actionRegistry.menus){
  for(const id of menu.items){
   const route=actionRegistry.routes.find(item=>item.id===id);
   const tab=actionRegistry.tabs.find(item=>item.id===id);
-  const actor=tab?'PLATFORM':(route?.path.startsWith('/customer/')||route?.path==='/vendors'||route?.path.startsWith('/vendors/'))?'CUSTOMER':route?.path.startsWith('/vendor/')?'VENDOR':null;
+  const actor=tab?'PLATFORM':(route?.path.startsWith('/customer/')||route?.path==='/vendors'||route?.path.startsWith('/vendors/')||route?.path==='/shop')?'CUSTOMER':route?.path.startsWith('/vendor/')?'VENDOR':null;
   if(!actor||menu.actor!==actor)throw new Error('Menu actor does not match route/tab actor: '+menu.id+' -> '+id);
  }
 }

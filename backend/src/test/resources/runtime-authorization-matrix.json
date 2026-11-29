@@ -128,7 +128,7 @@
       "permission": "CUSTOMER",
       "scope": "GLOBAL_CUSTOMER_OWNERSHIP",
       "expected": 404,
-      "test": "PosTest#demoGlobalCustomerPurchasesFromTwoVendorsWithoutMixingCartsOrdersOrStock"
+      "test": "PosTest#demoCustomerCanShopOnlyThePlatformSelectedSellerAndKeepsHistoricalOrders"
     },
     {
       "id": "P006-CASHIER-WRONG-REGISTER",
@@ -289,7 +289,7 @@
       "permission": "CUSTOMER",
       "scope": "SINGLE_VENDOR_PER_CART",
       "expected": 409,
-      "test": "PosTest#demoGlobalCustomerPurchasesFromTwoVendorsWithoutMixingCartsOrdersOrStock"
+      "test": "PosTest#demoCustomerCanShopOnlyThePlatformSelectedSellerAndKeepsHistoricalOrders"
     },
     {
       "id": "P006-POS-FOREIGN-PRODUCT-404",

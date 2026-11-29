@@ -20,7 +20,7 @@ export default function AppRouter() {
   else if (path === '/vendor/invitation') content = <VendorInvitationAcceptance />;
   else if (path.startsWith('/vendor/')) content = <AuthenticationBoundary mode="pos"><App /></AuthenticationBoundary>;
   else if (path === '/customer/associate') content = <AuthenticationBoundary permission="CUSTOMER" mode="online"><CustomerAssociation /></AuthenticationBoundary>;
-  else if (path === '/' || path === '/shop' || path.startsWith('/vendors/') || path === '/customer' || path.startsWith('/customer/')) content = <Marketplace />;
+  else if (path === '/' || path === '/shop' || path === '/shop/solar-packages' || path.startsWith('/vendors/') || path === '/customer' || path.startsWith('/customer/')) content = <Marketplace />;
   else content = <main><h1>Page not found</h1><a href="/">Return to the marketplace</a></main>;
 
   return <SessionBootstrap><WorkspaceErrorBoundary>{content}</WorkspaceErrorBoundary></SessionBootstrap>;

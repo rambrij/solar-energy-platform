@@ -56,6 +56,7 @@ function MarketplaceContent({ canShop }: { canShop: boolean }) {
   },[]);
   useEffect(()=>{
     if(sellerLoading||!selectedSeller||activeRoute!=='storefront-products'||storefrontMismatch)return;
+    if (window.location.hash==='#solar-packages') { navigateTo('/shop/solar-packages'); return; }
     const canonical=`/vendors/${encodeURIComponent(selectedSeller.slug)}/products`;
     const productSuffix=storefront?.product?`/${storefront.product}`:'';
     const destination=canonical+productSuffix+window.location.search+window.location.hash;
@@ -101,12 +102,12 @@ function MarketplaceContent({ canShop }: { canShop: boolean }) {
   useEffect(()=>{
     let active=true;
     setProducts([]);setCatalogueLoading(true);setCatalogueError('');
-    if(!slug||searchPending||storefrontMismatch){setCatalogueLoading(false);return()=>{active=false;};}
+    if(!slug||searchPending||storefrontMismatch||activeRoute!=='storefront-products'){setCatalogueLoading(false);return()=>{active=false;};}
     const params=new URLSearchParams({q:query,category:selectedCategory,sort,inStock:String(inStockOnly),page:String(page),size:'24'});
     if (brand) params.set('brand', brand);
     marketplaceApi(`/api/v1/marketplace/vendors/${encodeURIComponent(slug)}/catalogue?${params}`).then((value:Catalogue)=>{if(active){setCatalogue(value);setProducts(value.items);setLoadedKey(requestKey);setCatalogueLoading(false);}}).catch(error=>{if(active){setLoadedKey(requestKey);setCatalogueLoading(false);setCatalogueError(error instanceof MarketplaceError&&error.status===404?'This vendor does not have an online storefront.':'Catalogue unavailable. Check your connection and retry the catalogue.');}});
     return()=>{active=false;};
-  },[slug,query,selectedCategory,brand,sort,inStockOnly,page,stockRevision,searchPending,requestKey,storefrontMismatch]);
+  },[slug,query,selectedCategory,brand,sort,inStockOnly,page,stockRevision,searchPending,requestKey,storefrontMismatch,activeRoute]);
   function failure(e: unknown) {
     setError(e instanceof MarketplaceError && [401,403].includes(e.status)
       ? 'Sign in with your global customer account to manage your cart. Staff credentials are separate.'
@@ -168,7 +169,7 @@ function MarketplaceContent({ canShop }: { canShop: boolean }) {
     } finally { setBusy(false); }
   }
   const availableIds=navigationItems('online').map(item=>item.id);
-  return <Shell mode="online" availableIds={availableIds} marketplaceNavigation={{categories,storefrontAvailable,storefrontSlug:slug,onCategory:categoryChanged,cartCount:cart?.items?.reduce((count,item)=>count+item.quantity,0)??initialCartCount}}>
+  return <Shell mode="online" availableIds={availableIds} marketplaceNavigation={{storefrontAvailable:activeRoute==='storefront-products'?storefrontAvailable:Boolean(selectedSeller),storefrontSlug:slug,cartCount:cart?.items?.reduce((count,item)=>count+item.quantity,0)??initialCartCount}}>
     {sellerLoading&&<p role="status">Loading the platform-selected online store…</p>}
     {sellerError&&<section className="empty-state" role="alert"><h2>Online store unavailable</h2><p>{sellerError}</p></section>}
     {error && <p role="alert">{error}</p>}{notice && <p role="status">{notice}</p>}
@@ -191,6 +192,9 @@ function MarketplaceContent({ canShop }: { canShop: boolean }) {
       {storefrontAvailable && <MarketplaceVendorActions key={slug} slug={slug}/>}
       {storefrontAvailable && detailId !== undefined && <ProductDetails slug={slug} productId={detailId} disabled={busy || confirming} onClose={closeDetails} onAdd={canShop ? (id, quantity) => { closeDetails(); setQuantities(value => ({ ...value, [id]: quantity })); void put({ id }, quantity); } : undefined}/>}
     </></RouteOutlet>}
+    <RouteOutlet id="storefront-packages" mode="online">
+      {selectedSeller && <MarketplaceVendorActions key={slug} slug={slug} showPackages/>}
+    </RouteOutlet>
     <RouteOutlet id="customer-cart" mode="online"><>
       <CheckoutSteps cartItems={cart?.items.length??0} reviewing={!!review&&review===cart} reserved={reservedHeld} paid={paid}/>
       <section className="customer-cart" aria-label="Customer cart"><h2>My single-vendor cart</h2>

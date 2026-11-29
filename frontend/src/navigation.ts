@@ -103,6 +103,7 @@ export function resolveWorkspaceRoute(mode: WorkspaceMode, pathname = window.loc
 
   if (mode === 'online') {
     if (path === '/customer/associate') return 'customer-purchases';
+    if (path === '/shop/solar-packages') return 'storefront-packages';
     if (path === '/' || path === '/shop') return 'storefront-products';
     if (vendorStorefrontLocation(path)) return 'storefront-products';
     if (path === '/customer') return 'customer-dashboard';

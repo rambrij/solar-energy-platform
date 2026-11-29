@@ -1,6 +1,6 @@
 # Marketplace navigation and sitemap
 
-The marketplace header exposes product search, solar packages, and the selected vendor's enquiry action without sign-in. There is no public vendor directory or seller picker. Customer sessions also show **My Account**, **Cart**, and **Sign out**.
+The marketplace header links directly to **Products**, **Solar Packages**, and **Search products**. Choose a product category on the Products page. Solar Packages opens a separate page for the selected vendor. Customers use the left sidebar to access their account and can open **Cart** from the header.
 
 Only one active vendor selected by the Platform Super Admin appears in public online shopping. Select or replace the seller from **Platform → Tenants → Set as online seller** on an ACTIVE tenant. The selection is persisted in audited platform configuration. Every other vendor remains available through its authenticated POS and tenant workspace. If no seller is selected, online shopping is unavailable.
 
@@ -13,7 +13,7 @@ The portal uses English. Public catalogue, product detail, and package prices ar
 | Selected vendor storefront and catalogue | `/vendors/{selectedVendorSlug}/products` | Public, selected active vendor only |
 | Catalogue and product search | `/vendors/{vendorSlug}/products` | Public, published products |
 | Product detail | `/vendors/{vendorSlug}/products/{productId}` | Public, published product from the selected vendor |
-| Solar packages | `/vendors/{selectedVendorSlug}/products#solar-packages` | Public, published packages from the selected vendor |
+| Solar packages | `/shop/solar-packages` | Public, published packages from the selected vendor |
 | Quotation, site survey request, and general enquiry | `/vendors/{selectedVendorSlug}/products#vendor-enquiry` | Public, explicit consent |
 | Dashboard | `/customer/dashboard` | Customer |
 | Cart and checkout | `/customer/cart`, `/customer/reserved-cart` | Customer |

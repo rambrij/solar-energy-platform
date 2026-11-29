@@ -52,6 +52,18 @@ it('rejects a POS-only vendor storefront path without requesting its catalogue',
   expect(vi.mocked(marketplaceApi).mock.calls.some(([path])=>path.includes('/catalogue'))).toBe(false);
 });
 
+it('loads the dedicated solar packages URL for a guest without requesting the product catalogue', async () => {
+  sessionContext.customer = false;
+  window.history.replaceState({}, '', '/shop/solar-packages');
+  vi.mocked(marketplaceApi).mockImplementation(async path => path.endsWith('/packages') ? [] : publicResult(path));
+  render(<Marketplace />);
+  expect(await screen.findByText('This vendor has no published solar packages.')).toBeTruthy();
+  expect(screen.getByRole('heading', { name: 'Solar packages', level: 1 })).toBeTruthy();
+  expect(screen.queryByRole('region', { name: 'Vendor products' })).toBeNull();
+  expect(marketplaceApi).toHaveBeenCalledWith('/api/v1/marketplace/vendors/vendor-1/packages');
+  expect(vi.mocked(marketplaceApi).mock.calls.some(([path]) => path.includes('/catalogue') || path.startsWith('/api/v1/customer/'))).toBe(false);
+});
+
 it('opens vendor packages and opens the vendor enquiry with prefilled customer details', async () => {
   vi.mocked(marketplaceApi).mockImplementation(async path => {
     if (path.endsWith('/packages')) return [{ id: 1, name: 'Home bundle', systemCapacityKw: 3, packagePrice: 125000 }];
@@ -62,8 +74,10 @@ it('opens vendor packages and opens the vendor enquiry with prefilled customer d
   render(<Marketplace />);
   expect(await screen.findByRole('link', { name: /^Cart\s*1$/ })).toBeTruthy();
   expect((await screen.findByRole('link', { name: 'Request a quote or survey' })).getAttribute('href')).toBe('/vendors/vendor-1/products#vendor-enquiry');
-  visitMarketplace('/vendors/vendor-1/products#solar-packages');
+  fireEvent.click(screen.getByRole('link', { name: 'Solar Packages' }));
   await screen.findByRole('heading', { name: 'Home bundle' });
+  expect(window.location.pathname).toBe('/shop/solar-packages');
+  expect(screen.queryByText('Solar Panel')).toBeNull();
   expect(screen.getByText('Package price: ₹1,25,000.00')).toBeTruthy();
   expect(marketplaceApi).toHaveBeenCalledWith('/api/v1/marketplace/vendors/vendor-1/packages');
   visitMarketplace('/vendors/vendor-1/products#vendor-enquiry');

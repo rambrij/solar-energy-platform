@@ -20,7 +20,7 @@ export default function Shell({ mode, children, availableIds, marketplaceNavigat
   mode: WorkspaceMode;
   children: ReactNode;
   availableIds?: string[];
-  marketplaceNavigation?: Pick<React.ComponentProps<typeof MarketplaceNavigation>, 'categories' | 'onCategory' | 'cartCount' | 'storefrontAvailable' | 'storefrontSlug'>;
+  marketplaceNavigation?: Pick<React.ComponentProps<typeof MarketplaceNavigation>, 'cartCount' | 'storefrontAvailable' | 'storefrontSlug'>;
 }) {
   const [open, setOpen] = useState(false);
   const [jumpOpen, setJumpOpen] = useState(false);
@@ -51,7 +51,7 @@ export default function Shell({ mode, children, availableIds, marketplaceNavigat
 
   // The platform-selected storefront remains public. Customer account routes and
   // every POS entry require their matching actor.
-  const publicRoute = mode === 'online' && route === 'storefront-products';
+  const publicRoute = mode === 'online' && ['storefront-products','storefront-packages'].includes(route);
   const routeAllowed = publicRoute || (!loading && actorMatchesWorkspace && items.some(item => item.id === route));
   // Public storefront routes remain meaningful without a signed-in customer.
   const breadcrumbItems = publicRoute ? allItems : items;
@@ -134,7 +134,7 @@ export default function Shell({ mode, children, availableIds, marketplaceNavigat
           <span className="brand-mark"><SolarMark /></span>
           <span className="brand-copy">Saumya Solar<small>ENERGY FOR A BRIGHTER TOMORROW</small></span>
         </a>
-        {mode === 'online' ? <MarketplaceNavigation route={route} accountItems={items.filter(item => item.path.startsWith('/customer/'))} {...marketplaceNavigation} /> : <nav className="primary-navigation" aria-label="Main navigation">
+        {mode === 'online' ? <MarketplaceNavigation route={route} canViewCart={items.some(item => item.id === 'customer-cart')} {...marketplaceNavigation} /> : <nav className="primary-navigation" aria-label="Main navigation">
           <a href="/">Marketplace</a>
           {mode === 'pos' && items.some(item => item.id === 'checkout') && <a href="/vendor/pos" aria-current="page">Store POS</a>}
         </nav>}

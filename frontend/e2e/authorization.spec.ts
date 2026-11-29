@@ -16,12 +16,17 @@ test('Public marketplace: platform-selected store and catalogue are available wi
   const catalogue = page.getByRole('region', { name: 'Vendor products' });
   await expect(catalogue).toBeVisible();
   await expect(catalogue.getByRole('heading', { name: selectedSeller.name, level: 2 })).toBeVisible();
-  await expect(page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Shop', exact: true }))
+  await expect(page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Products', exact: true }))
     .toHaveAttribute('href', `/vendors/${selectedSeller.slug}/products`);
   await expect(page.getByRole('link', { name: 'Vendors', exact: true })).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Helio Rural Energy', exact: true })).toHaveCount(0);
   await expect(catalogue.getByRole('button', { name: /add or update.*in cart/i })).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Store POS' })).toHaveCount(0);
+
+  await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Solar Packages' }).click();
+  await expect(page).toHaveURL(/\/shop\/solar-packages$/);
+  await expect(page.getByRole('heading', { name: 'Solar packages', level: 1 })).toBeVisible();
+  await expect(catalogue).toHaveCount(0);
 
   // A public slug is not permission to select an unselected tenant. The
   // canonical application route must not redirect or expose another seller.

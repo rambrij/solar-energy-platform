@@ -51,3 +51,7 @@ it('keeps navigation on the canonical selected storefront', () => {
   expect(navigationPath('online', 'storefront-products', '/customer/cart')).toBe('/shop');
   expect(selectedNavigation(navigationItems('pos'), 'cash-refunds')?.label).toBe('Cash Refunds');
 });
+
+it('resolves the vendor workspace root to the POS landing section', () => {
+  expect(resolveWorkspaceRoute('pos', '/vendor')).toBe('checkout');
+});

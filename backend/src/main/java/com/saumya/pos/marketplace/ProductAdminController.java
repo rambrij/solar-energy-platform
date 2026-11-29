@@ -26,12 +26,13 @@ public class ProductAdminController {
         @RequestParam(defaultValue = "20") int size,
         @RequestParam(name = "q", required = false) String query,
         @RequestParam(required = false) Boolean published,
-        @RequestParam(required = false) Long categoryId
+        @RequestParam(required = false) Long categoryId,
+        @RequestParam(required = false) String brand
     ) {
         var ctx = authContext.current();
         ctx.requireVendorMembership();
-        return categoryId == null && published == null && (query == null || query.isBlank()) ? products.list(ctx.tenantId(), page, size)
-            : products.search(ctx.tenantId(), page, size, query, published, categoryId);
+        return (brand == null || brand.isBlank()) && categoryId == null && published == null && (query == null || query.isBlank()) ? products.list(ctx.tenantId(), page, size)
+            : products.search(ctx.tenantId(), page, size, query, published, categoryId, brand);
     }
     
     @PostMapping

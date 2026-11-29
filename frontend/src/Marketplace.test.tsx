@@ -29,6 +29,16 @@ it('browses publicly without requesting a customer account or cart', async () =>
   visitMarketplace('/vendors');await screen.findByRole('link',{name:'Vendor B'});
   expect(screen.queryByRole('heading',{name:'Vendor A storefront'})).toBeNull();
 });
+it('combines the vendor brand and category filters in the public catalogue request', async () => {
+  const catalogue = [{ ...products[0], categoryId: 1, categoryName: 'Panels' }];
+  vi.mocked(marketplaceApi).mockImplementation(async path => ({ ...publicResult(path, catalogue), brands: ['Solar Works'] }));
+  render(<Marketplace />);
+  await screen.findByRole('option', { name: 'Solar Works' });
+  fireEvent.click(screen.getByRole('button', { name: /Panels/ }));
+  fireEvent.change(screen.getByLabelText('Filter by brand'), { target: { value: 'Solar Works' } });
+  await waitFor(() => expect(marketplaceApi).toHaveBeenLastCalledWith('/api/v1/marketplace/vendors/vendor-1/catalogue?q=&category=1&sort=name&inStock=false&page=0&size=24&brand=Solar+Works'));
+});
+
 it('uses server cart totals and blocks payment completion at the provider gate', async () => {
   vi.mocked(marketplaceApi).mockImplementation(async path => path.startsWith('/api/v1/customer/') ? cart : publicResult(path));
   render(<Marketplace />); fireEvent.click(await screen.findByText('Add or update Solar Panel in cart'));

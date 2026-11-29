@@ -13,7 +13,7 @@ it('keeps the loaded version and entered data when an edit outcome is uncertain'
 it('keeps the submitted catalogue filters while paging',async()=>{
  vi.mocked(vendorApi).mockImplementation(async(path)=>path.startsWith('/categories')?
   {items:[{id:4,name:'Panels',active:true}],page:0,totalPages:1,totalElements:1}:
-  {items:[],page:path.includes('page=1')?1:0,totalPages:2,totalElements:2});
+  {items:[],page:path.includes('page=1')?1:0,totalPages:2,totalElements:2,brands:['Solar Works']});
  render(<ProductManager/>);
  const search=screen.getByLabelText('Search product name, SKU, or barcode');
  fireEvent.change(search,{target:{value:'Panel & cable'}});
@@ -21,10 +21,11 @@ it('keeps the submitted catalogue filters while paging',async()=>{
  fireEvent.click(screen.getByText('Load vendor products'));
  await screen.findByText('Unpublished products only.');
  fireEvent.change(screen.getByLabelText('Filter by category'),{target:{value:'4'}});
+ fireEvent.change(screen.getByLabelText('Filter by brand'),{target:{value:'Solar Works'}});
  fireEvent.click(screen.getByText('Load vendor products'));
  await screen.findByText('Category filter: Panels.');
- expect(vendorApi).toHaveBeenCalledWith('/products?page=0&size=20&q=Panel%20%26%20cable&published=false&categoryId=4');
+ expect(vendorApi).toHaveBeenCalledWith('/products?page=0&size=20&q=Panel%20%26%20cable&published=false&categoryId=4&brand=Solar%20Works');
  fireEvent.change(search,{target:{value:'new draft query'}});
  fireEvent.click(screen.getByText('Next products'));
- await waitFor(()=>expect(vendorApi).toHaveBeenCalledWith('/products?page=1&size=20&q=Panel%20%26%20cable&published=false&categoryId=4'));
+ await waitFor(()=>expect(vendorApi).toHaveBeenCalledWith('/products?page=1&size=20&q=Panel%20%26%20cable&published=false&categoryId=4&brand=Solar%20Works'));
 });

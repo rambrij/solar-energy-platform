@@ -24,7 +24,7 @@ public class ProductAdminService {
  public ProductAdminService(ProductRepository products,CategoryRepository categories,ProductCategoryRepository assignments,CatalogSequenceRepository sequences,CatalogChangeEventRepository events,Clock clock){this.products=products;this.categories=categories;this.assignments=assignments;this.sequences=sequences;this.events=events;this.clock=clock;}
  public record Input(@NotBlank @Size(max=80) String sku,@Size(max=80) String barcode,@NotBlank @Size(max=160) String name,@DecimalMin("0.00") @Digits(integer=12,fraction=2) BigDecimal price,@DecimalMin("0.00") @DecimalMax("100.00") @Digits(integer=3,fraction=2) BigDecimal taxRate,boolean published,@Positive Long categoryId,Boolean serialTrackingRequired,@Min(0) long expectedVersion,@NotBlank @Size(max=250) String reason){ public Input(String sku,String barcode,String name,BigDecimal price,BigDecimal taxRate,boolean published,Long categoryId,long expectedVersion,String reason){this(sku,barcode,name,price,taxRate,published,categoryId,null,expectedVersion,reason);} }
  public record View(long id,String sku,String barcode,String name,BigDecimal price,BigDecimal taxRate,boolean published,Long categoryId,boolean serialTrackingRequired,long version){ public View(long id,String sku,String barcode,String name,BigDecimal price,BigDecimal taxRate,boolean published,Long categoryId,long version){this(id,sku,barcode,name,price,taxRate,published,categoryId,false,version);} }
- public record Page(List<View> items,int page,int size,long totalElements,int totalPages){}
+ public record Page(List<View> items,int page,int size,long totalElements,int totalPages,List<String> brands){}
  private void validate(Input q,boolean requirePrice){if(q==null||q.sku()==null||q.sku().isBlank()||q.sku().length()>80||q.barcode()!=null&&q.barcode().length()>80||q.name()==null||q.name().isBlank()||q.name().length()>160||requirePrice&&(q.price()==null||q.taxRate()==null)||q.price()!=null&&(q.price().signum()<0||q.price().scale()>2||q.price().precision()-q.price().scale()>12)||q.taxRate()!=null&&(q.taxRate().signum()<0||q.taxRate().compareTo(new BigDecimal("100"))>0||q.taxRate().scale()>2)||q.expectedVersion()<0||q.categoryId()!=null&&q.categoryId()<1||q.reason()==null||q.reason().isBlank()||q.reason().length()>250)throw new ResponseStatusException(BAD_REQUEST,"Valid product identifiers, price, tax, version and reason required");}
  private boolean hasAuthority(String permission){var auth=org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();return auth!=null&&auth.getAuthorities().stream().anyMatch(grant->permission.equals(grant.getAuthority()));}
  private String barcode(Input q){return q.barcode()==null||q.barcode().isBlank()?null:q.barcode().strip();}
@@ -37,16 +37,16 @@ public class ProductAdminService {
  public Page list(long tenant,int page,int size){
   authorize(tenant,null,"PRODUCT_VIEW");
   var rows=products.findByTenantIdOrderByNameAscIdAsc(tenant,pageRequest(page,size));
-  return new Page(rows.map(p->view(tenant,p)).getContent(),page,size,rows.getTotalElements(),rows.getTotalPages());
+  return new Page(rows.map(p->view(tenant,p)).getContent(),page,size,rows.getTotalElements(),rows.getTotalPages(),products.brands(tenant,false));
  }
  @Transactional(readOnly=true) @PreAuthorize("hasAuthority('PRODUCT_VIEW')")
- public Page search(long tenant,int page,int size,String query,Boolean published,Long categoryId){
+ public Page search(long tenant,int page,int size,String query,Boolean published,Long categoryId,String brand){
   authorize(tenant,null,"PRODUCT_VIEW");
   if(query!=null&&query.length()>160)throw new ResponseStatusException(BAD_REQUEST,"Search is limited to 160 characters");
   if(categoryId!=null&&categoryId<1)throw new ResponseStatusException(BAD_REQUEST,"Category ID must be positive");
   String term=query==null||query.isBlank()?null:query.strip().toLowerCase(java.util.Locale.ROOT);
-  var rows=products.search(tenant,term,published,categoryId,pageRequest(page,size));
-  return new Page(rows.map(p->view(tenant,p)).getContent(),page,size,rows.getTotalElements(),rows.getTotalPages());
+  var rows=products.search(tenant,term,published,categoryId,CatalogSearchService.normalizeBrand(brand),pageRequest(page,size));
+  return new Page(rows.map(p->view(tenant,p)).getContent(),page,size,rows.getTotalElements(),rows.getTotalPages(),products.brands(tenant,false));
  }
  private org.springframework.data.domain.PageRequest pageRequest(int page,int size){
   if(page<0||page>10000||size<1||size>100)throw new ResponseStatusException(BAD_REQUEST,"Bounded product pagination required");

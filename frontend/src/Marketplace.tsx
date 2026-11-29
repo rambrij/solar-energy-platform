@@ -20,9 +20,10 @@ import RouteOutlet, { useWorkspaceRoute } from './RouteOutlet';
 import { navigationItems, navigateTo, navigateWorkspace, vendorStorefrontLocation } from './navigation';
 import { usePathname } from './RouteOutlet';
 import { useSession } from './session';
+import BrandFilter from './BrandFilter';
 
 type Product = { id: number; sku: string; name: string; price: number; taxRate: number; inStock: boolean; listPrice?: number; discountPercent?: number; categoryId?: number | null; categoryName?: string };
-type Catalogue = {items:Product[];page:number;size:number;totalElements:number;totalPages:number;catalogueTotal:number;categories:CategoryChoice[];vendorName?:string;vendorSlug?:string};
+type Catalogue = {items:Product[];page:number;size:number;totalElements:number;totalPages:number;catalogueTotal:number;categories:CategoryChoice[];brands?:string[];vendorName?:string;vendorSlug?:string};
 type Line = { productId: number; name: string; quantity: number; unitPrice: number | null; tax: number | null; total: number | null; available: boolean; listPrice?: number | null; discount?: number | null };
 type Cart = { id: string | null; vendorSlug: string | null; vendorName: string | null; items: Line[]; total: number; checkoutAvailable: boolean; message: string };
 type Target = { vendorSlug: string; productId: number; quantity: number };
@@ -52,7 +53,9 @@ function MarketplaceContent({ canShop }: { canShop: boolean }) {
   const searchPending=search.trim()!==query;
   useEffect(()=>{if(search.trim()===query)return;const timer=setTimeout(()=>{setQuery(search.trim());setPage(0);},250);return()=>clearTimeout(timer);},[search,query]);
   const [sort, setSort] = useState('name'), [inStockOnly, setInStockOnly] = useState(false);
-  const requestKey=JSON.stringify([slug,query,selectedCategory,sort,inStockOnly,page,stockRevision]);
+  const [brand, setBrand] = useState('');
+  useEffect(() => { setBrand(''); }, [slug]);
+  const requestKey=JSON.stringify([slug,query,selectedCategory,brand,sort,inStockOnly,page,stockRevision]);
   const catalogueBusy=catalogueLoading||searchPending||loadedKey!==requestKey;
   const visibleProducts = catalogueBusy?[]:products;
   const [detailId, setDetailId] = useState<number | undefined>(readProductId);
@@ -67,9 +70,10 @@ function MarketplaceContent({ canShop }: { canShop: boolean }) {
     setProducts([]);setCatalogueLoading(true);setCatalogueError('');
     if(!slug||searchPending)return()=>{active=false;};
     const params=new URLSearchParams({q:query,category:selectedCategory,sort,inStock:String(inStockOnly),page:String(page),size:'24'});
+    if (brand) params.set('brand', brand);
     marketplaceApi(`/api/v1/marketplace/vendors/${encodeURIComponent(slug)}/catalogue?${params}`).then((value:Catalogue)=>{if(active){setCatalogue(value);setProducts(value.items);setLoadedKey(requestKey);setCatalogueLoading(false);}}).catch(()=>{if(active){setLoadedKey(requestKey);setCatalogueLoading(false);setCatalogueError('Catalogue unavailable. Check your connection and retry the catalogue.');}});
     return()=>{active=false;};
-  },[slug,query,selectedCategory,sort,inStockOnly,page,stockRevision,searchPending,requestKey]);
+  },[slug,query,selectedCategory,brand,sort,inStockOnly,page,stockRevision,searchPending,requestKey]);
   function failure(e: unknown) {
     setError(e instanceof MarketplaceError && [401,403].includes(e.status)
       ? 'Sign in with your global customer account to manage your cart. Staff credentials are separate.'
@@ -145,9 +149,9 @@ function MarketplaceContent({ canShop }: { canShop: boolean }) {
       <section className="catalogue-panel" aria-label="Vendor products" aria-busy={catalogueBusy}><h2>{catalogue?.vendorSlug===slug?catalogue.vendorName:'Vendor storefront'}</h2>
       {!canShop && <p>Sign in with a customer account to add products to your cart.</p>}
       <div className="market-search"><label>Search products <input placeholder="Search panels, inverters, batteries and more" maxLength={120} value={search} onChange={e => setSearch(e.target.value)} /></label></div>
-      <div className="retail-catalogue-layout"><CategoryNav categories={categories} selected={selectedCategory} onSelect={categoryChanged} total={catalogue?.catalogueTotal??0}/><div className="catalogue-results"><div className="catalogue-toolbar"><label>Sort products<select value={sort} onChange={event=>{setSort(event.target.value);setPage(0);}}><option value="name">Name A–Z</option><option value="price-low">Price: low to high</option><option value="price-high">Price: high to low</option></select></label><label className="check-label"><input type="checkbox" checked={inStockOnly} onChange={event=>{setInStockOnly(event.target.checked);setPage(0);}}/> In stock only</label><span role="status">{catalogueBusy?'Searching catalogue...':catalogueError?'Results unavailable':`${catalogue?.totalElements??0} products found`}</span></div>
+      <div className="retail-catalogue-layout"><CategoryNav categories={categories} selected={selectedCategory} onSelect={categoryChanged} total={catalogue?.catalogueTotal??0}/><div className="catalogue-results"><div className="catalogue-toolbar"><BrandFilter brands={catalogue?.vendorSlug===slug?catalogue.brands:undefined} value={brand} onChange={value=>{setBrand(value);setPage(0);}}/><label>Sort products<select value={sort} onChange={event=>{setSort(event.target.value);setPage(0);}}><option value="name">Name A–Z</option><option value="price-low">Price: low to high</option><option value="price-high">Price: high to low</option></select></label><label className="check-label"><input type="checkbox" checked={inStockOnly} onChange={event=>{setInStockOnly(event.target.checked);setPage(0);}}/> In stock only</label><span role="status">{catalogueBusy?'Searching catalogue...':catalogueError?'Results unavailable':`${catalogue?.totalElements??0} products found`}</span></div>
       {catalogueBusy&&<p role="status">Loading products...</p>}{!catalogueBusy&&catalogueError&&<p role="alert">{catalogueError} <button onClick={()=>setStockRevision(value=>value+1)}>Retry catalogue</button></p>}
-      {!catalogueBusy&&!catalogueError&&!visibleProducts.length && <div className="empty-state"><h3>No matching products</h3><p>Try another search or turn off the stock filter.</p></div>}
+      {!catalogueBusy&&!catalogueError&&!visibleProducts.length && <div className="empty-state"><h3>No matching products</h3><p>Try another search or change the filters.</p></div>}
       <ul className="product-grid">{visibleProducts.map(product => {
         const quantity = quantities[product.id] ?? 1;
         return <li key={product.id} className="product-card"><div className="product-art" aria-hidden="true"><span className="panel-illustration"/></div><h3>{product.name}</h3><p>{product.sku} · {Number(product.listPrice??product.price)>Number(product.price)&&<><del>{money(product.listPrice??null)}</del> </>}{money(product.price)} + {product.taxRate}% tax · {product.inStock ? 'In stock' : 'Out of stock'}</p>

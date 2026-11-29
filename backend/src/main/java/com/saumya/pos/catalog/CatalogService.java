@@ -23,6 +23,7 @@ public class CatalogService {
     }
     public CatalogService(TenantLifecycleService tenants,ProductRepository products,InventoryService stock){this(tenants,products,stock,null,null);}
     public record VendorInfo(long id,String slug,String name,boolean active){}
+    List<String> publishedBrands(long tenant){return products.brands(tenant,true);}
     public record CategoryInfo(long id,String name,String slug,long products){}
     public record ProductInfo(long id,String sku,String barcode,String name,BigDecimal price,BigDecimal taxRate,boolean published,boolean inStock,BigDecimal listPrice,BigDecimal discountPercent,Long categoryId,String categoryName,String brand){
         public ProductInfo(long id,String sku,String barcode,String name,BigDecimal price,BigDecimal taxRate,boolean published,boolean inStock){this(id,sku,barcode,name,price,taxRate,published,inStock,price,BigDecimal.ZERO,null,"Other",null);}

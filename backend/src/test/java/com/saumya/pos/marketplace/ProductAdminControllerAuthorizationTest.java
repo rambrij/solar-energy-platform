@@ -45,7 +45,7 @@ class ProductAdminControllerAuthorizationTest {
 
                 when(authContext.current()).thenReturn(mockContext);
 // Given: ProductAdminService returns empty list
-        var emptyPage = new ProductAdminService.Page(List.of(), 0, 20, 0, 0);
+        var emptyPage = new ProductAdminService.Page(List.of(), 0, 20, 0, 0, List.of());
         when(productAdminService.list(eq(1L), eq(0), eq(20))).thenReturn(emptyPage);
         
         // When: GET /api/v1/vendor/products
@@ -228,7 +228,7 @@ class ProductAdminControllerAuthorizationTest {
         var mockContext = new AuthorizationContext.Context("admin@vendor.com", 1L, 10L, String.valueOf(1L) + ":" + ("admin@vendor.com"), Set.of("PRODUCT_VIEW", "PRODUCT_CREATE", "PRODUCT_UPDATE", "PRODUCT_ARCHIVE", "PRICE_UPDATE"), false, false, true);
 
                 when(authContext.current()).thenReturn(mockContext);
-var emptyPage = new ProductAdminService.Page(List.of(), 0, 20, 0, 0);
+var emptyPage = new ProductAdminService.Page(List.of(), 0, 20, 0, 0, List.of());
         when(productAdminService.list(eq(1L), eq(0), eq(20))).thenReturn(emptyPage);
         
         // READ allowed
@@ -344,7 +344,7 @@ var createdProduct = new ProductAdminService.View(
 
                 when(authContext.current()).thenReturn(mockContext);
 // Given: Service returns data for tenant 1 only
-        var page = new ProductAdminService.Page(List.of(), 0, 20, 0, 0);
+        var page = new ProductAdminService.Page(List.of(), 0, 20, 0, 0, List.of());
         when(productAdminService.list(eq(1L), anyInt(), anyInt())).thenReturn(page);
         
         // When: User from tenant 1 lists products

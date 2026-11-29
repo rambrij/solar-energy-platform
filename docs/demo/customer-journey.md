@@ -55,7 +55,7 @@ If an identity also has a vendor employee membership, select **Customer marketpl
 1. Open **Find Energy Partners** or visit /vendors.
 2. Search by vendor name or storefront address. Clear the search or use the directory paging controls to explore the active vendor directory.
 3. Open a vendor storefront. Its route is /vendors/{vendor-slug}; the slug selects the public storefront, but it is not authorization evidence.
-4. Search the vendor's published catalogue. Use category, sort and in-stock filters, and open **View details** for a product.
+4. Search the vendor's published catalogue. Select a category and a brand, switch on **In stock only** if needed, and sort the matching products. Select **All brands** to clear the brand filter. Open **View details** for a product.
 5. Review the vendor name, SKU, availability, unit price before tax, displayed tax and unit total. Availability is for the vendor's designated online stock location. Checkout rechecks availability, price and tax later.
 
 Only active vendors and published catalogue records are listed publicly. A vendor's unpublished products, internal pricing discussion and private CRM data are not exposed through the storefront.

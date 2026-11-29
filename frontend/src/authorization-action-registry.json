@@ -4850,7 +4850,7 @@
         "customer-payment-confirm"
       ]
     },
-    "ProductManager.tsx:17": {
+    "ProductManager.tsx:18": {
       "fn": "vendorApi",
       "argument": "selected?`/products/${selected.id}`:'/products'",
       "methodArgument": "selected?'PUT':'POST'",

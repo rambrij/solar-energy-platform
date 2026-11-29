@@ -10,6 +10,16 @@ afterEach(()=>{cleanup();vi.resetAllMocks();props.onAdd.mockReturnValue(true);})
 it('loads bounded branch products and forwards only an explicitly selected product',async()=>{
  vi.mocked(api).mockResolvedValue(page);render(<PosCatalogue {...props}/>);fireEvent.click(await screen.findByText('Add Panel'));expect(api).toHaveBeenCalledWith('/catalogue?q=&category=all&sort=name&inStock=false&page=0&size=24');expect(props.onAdd).toHaveBeenCalledWith(product);expect(props.onProducts).toHaveBeenCalledWith([product]);expect(vi.mocked(api).mock.calls.some(([path])=>path==='/products')).toBe(false);
 });
+it('filters the branch catalogue by brand from the first page without changing the bill',async()=>{
+ vi.mocked(api).mockResolvedValue({...page,brands:['Solar Works']});
+ render(<PosCatalogue {...props} quantities={{1:1}}/>);
+ await screen.findByRole('option',{name:'Solar Works'});
+ fireEvent.click(screen.getByText('Next POS products'));
+ await screen.findByText('Add Panel');
+ fireEvent.change(screen.getByLabelText('Filter by brand'),{target:{value:'Solar Works'}});
+ await waitFor(()=>expect(api).toHaveBeenLastCalledWith('/catalogue?q=&category=all&sort=name&inStock=false&page=0&size=24&brand=Solar+Works'));
+ expect(props.onAdd).not.toHaveBeenCalled();
+});
 it('scans a product absent from the current page and restores scanner focus',async()=>{
  const remote={...product,id:99,name:'Battery',sku:'BAT',barcode:'999'};
  vi.mocked(api).mockImplementation(async path=>path.startsWith('/catalogue/scan?')?remote:page);render(<PosCatalogue {...props}/>);const input=screen.getByLabelText('Search name, SKU or scan barcode');fireEvent.change(input,{target:{value:'999'}});fireEvent.submit(input.closest('form')!);await screen.findByText('Added Battery');expect(props.onAdd).toHaveBeenCalledWith(remote);expect(api).toHaveBeenCalledWith('/catalogue/scan?code=999');await waitFor(()=>expect(document.activeElement).toBe(input));expect((input as HTMLInputElement).value).toBe('');expect(props.onBusyChange).toHaveBeenLastCalledWith(false);

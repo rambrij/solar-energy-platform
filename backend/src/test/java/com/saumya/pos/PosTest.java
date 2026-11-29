@@ -2177,6 +2177,25 @@ class PosTest {
   mvc.perform(get(path).param("page","20")).andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(0)).andExpect(jsonPath("$.totalElements").value(4));
   update("UPDATE tenants SET online_branch_id=NULL WHERE id=1");mvc.perform(get(path).param("inStock","true")).andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(0));
  }
+ @Test void brandFiltersApplyBeforePagingAndRespectCatalogueVisibility() throws Exception {
+  searchableCatalogue();
+  update("UPDATE products SET brand=CASE id WHEN 2 THEN 'Foreign' WHEN 5 THEN 'Private' WHEN 6 THEN 'Other Brand' ELSE 'Solar Works' END");
+  String publicPath="/api/v1/marketplace/vendors/vendor-1/catalogue";
+  mvc.perform(get(publicPath).param("brand"," solar works ").param("size","1")).andExpect(status().isOk())
+      .andExpect(jsonPath("$.totalElements").value(3)).andExpect(jsonPath("$.items.length()").value(1))
+      .andExpect(jsonPath("$.brands.length()").value(2));
+  mvc.perform(get(publicPath).param("brand","Solar Works").param("category","101"))
+      .andExpect(status().isOk()).andExpect(jsonPath("$.items[0].id").value(1));
+  mvc.perform(get(publicPath).param("brand","Private")).andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(0));
+  mvc.perform(get(publicPath).param("brand","x".repeat(121))).andExpect(status().isBadRequest());
+  mvc.perform(get("/api/v1/vendor/pos/catalogue").param("brand","Foreign").param("tenantId","2")
+      .with(user("alice").authorities(()->"POS_VIEW"))).andExpect(status().isOk())
+      .andExpect(jsonPath("$.totalElements").value(0)).andExpect(jsonPath("$.brands.length()").value(2));
+  mvc.perform(get("/api/v1/vendor/products").param("brand","Private").param("published","false")
+      .with(user("alice").authorities(()->"PRODUCT_VIEW"))).andExpect(status().isOk())
+      .andExpect(jsonPath("$.items[0].id").value(5)).andExpect(jsonPath("$.brands.length()").value(3));
+ }
+
  @Test void catalogueRejectsInvalidFiltersAndInactiveVendors() throws Exception {
   String path="/api/v1/marketplace/vendors/vendor-1/catalogue";
   for(String[] bad:List.of(new String[]{"page","-1"},new String[]{"size","49"},new String[]{"sort","price;DROP"},new String[]{"category","-1"},new String[]{"category","9999999999999999999"},new String[]{"q","x".repeat(121)}))mvc.perform(get(path).param(bad[0],bad[1])).andExpect(status().isBadRequest());
@@ -3303,7 +3322,7 @@ class PosTest {
     .isInstanceOf(RuntimeException.class);
   assertThatThrownBy(()->as("alice",()->draftRecovery.pos("alice","nonexistent-order")))
     .isInstanceOf(RuntimeException.class);
-  assertThatThrownBy(()->as("alice",()->posCatalog.search(1,1,"","all","name",false,0,10)))
+  assertThatThrownBy(()->as("alice",()->posCatalog.search(1,1,"","all","","name",false,0,10)))
     .isInstanceOf(RuntimeException.class);
   assertThat(db.queryForObject("SELECT COUNT(*) FROM orders",Integer.class)).isZero();
  }

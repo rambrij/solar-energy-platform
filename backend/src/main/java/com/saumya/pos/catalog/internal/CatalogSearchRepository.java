@@ -15,6 +15,7 @@ public interface CatalogSearchRepository extends Repository<Product,Long> {
  where p.tenant_id=:tenant and p.published=TRUE
  and (lower(p.name) like :pattern escape '!' or lower(p.sku) like :pattern escape '!')
  and (:categoryId=0 or pc.category_id=:categoryId) and (:other=FALSE or pc.category_id is null)
+ and (:brand='' or lower(trim(p.brand))=:brand)
  and (:stockOnly=FALSE or coalesce(stock.available,0)>0)
  order by
  case when :ordering='price-low' then round(p.price*(100-coalesce(offer.percent,0))/100,2) end asc,
@@ -30,8 +31,9 @@ public interface CatalogSearchRepository extends Repository<Product,Long> {
  where p.tenant_id=:tenant and p.published=TRUE
  and (lower(p.name) like :pattern escape '!' or lower(p.sku) like :pattern escape '!')
  and (:categoryId=0 or pc.category_id=:categoryId) and (:other=FALSE or pc.category_id is null)
+ and (:brand='' or lower(trim(p.brand))=:brand)
  and (:stockOnly=FALSE or coalesce(stock.available,0)>0)
  """,nativeQuery=true)
- Page<CatalogSearchRow> search(long tenant,String pattern,long categoryId,boolean other,boolean stockOnly,String ordering,Pageable pageable);
+ Page<CatalogSearchRow> search(long tenant,String pattern,long categoryId,boolean other,String brand,boolean stockOnly,String ordering,Pageable pageable);
  long countByTenantIdAndPublishedTrue(long tenant);
 }

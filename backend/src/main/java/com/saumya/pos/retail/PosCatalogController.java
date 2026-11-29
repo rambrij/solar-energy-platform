@@ -20,13 +20,14 @@ public class PosCatalogController {
             Principal p,
             @RequestParam(defaultValue = "") String q,
             @RequestParam(defaultValue = "all") String category,
+        @RequestParam(defaultValue = "") String brand,
             @RequestParam(defaultValue = "name") String sort,
             @RequestParam(defaultValue = "false") boolean inStock,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "24") int size
     ) {
         var scope = retail.scope();
-        return catalogue.search(scope.tenant(), scope.branch(), q, category, sort, inStock, page, size);
+        return catalogue.search(scope.tenant(), scope.branch(), q, category, brand, sort, inStock, page, size);
     }
     
     @GetMapping("/scan")

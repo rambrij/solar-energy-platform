@@ -1,8 +1,9 @@
 import {useEffect,useRef,useState} from 'react';
 import {vendorApi} from './api';
 import {useSession} from './session';
+import BrandFilter from './BrandFilter';
 type Product={id:number;sku:string;barcode:string|null;name:string;price:number|null;taxRate:number|null;published:boolean;categoryId:number|null;serialTrackingRequired?:boolean;version:number};
-type Page<T>={items:T[];page:number;totalPages:number;totalElements:number};
+type Page<T>={items:T[];page:number;totalPages:number;totalElements:number;brands?:string[]};
 type Category={id:number;name:string;active:boolean};
 const blank={sku:'',barcode:'',name:'',price:'0.00',taxRate:'0.00',published:false,categoryId:'',serialTrackingRequired:false,reason:''};
 export default function ProductManager({onChanged}:{onChanged?:()=>void}){
@@ -10,7 +11,7 @@ export default function ProductManager({onChanged}:{onChanged?:()=>void}){
  const alive=useRef(true);useEffect(()=>{alive.current=true;return()=>{alive.current=false;};},[]);
  const permitted=(grant:string)=>!!account?.permissions.includes(grant),canView=permitted('PRODUCT_VIEW'),canViewPrice=permitted('PRICE_VIEW'),canUpdatePrice=permitted('PRICE_UPDATE'),canEdit=permitted(selected?'PRODUCT_UPDATE':'PRODUCT_CREATE');
  const canSave=canEdit&&(!selected?.published||form.published||permitted('PRODUCT_ARCHIVE'));
- async function load(index=0,query=appliedQuery,published=appliedPublication,category=appliedCategory){if(!canView){setError('PRODUCT_VIEW permission is required to browse existing products.');return;}setBusy(true);setError('');try{const [products,groups]=await Promise.all([vendorApi(`/products?page=${index}&size=20${query?`&q=${encodeURIComponent(query)}`:''}${published?`&published=${published}`:''}${category?`&categoryId=${encodeURIComponent(category)}`:''}`),categories??vendorApi('/categories?page=0&size=100')]);if(alive.current){setPage(products);setCategories(groups);setAppliedQuery(query);setAppliedPublication(published);setAppliedCategory(category);}}catch{if(alive.current)setError('Product list unavailable. Check catalogue permissions and retry.');}finally{if(alive.current)setBusy(false);}}
+ async function load(index=0,query=appliedQuery,published=appliedPublication,category=appliedCategory,brand=appliedBrand){if(!canView){setError('PRODUCT_VIEW permission is required to browse existing products.');return;}setBusy(true);setError('');try{const [products,groups]=await Promise.all([vendorApi(`/products?page=${index}&size=20${query?`&q=${encodeURIComponent(query)}`:''}${published?`&published=${published}`:''}${category?`&categoryId=${encodeURIComponent(category)}`:''}${brand?`&brand=${encodeURIComponent(brand)}`:''}`),categories??vendorApi('/categories?page=0&size=100')]);if(alive.current){setPage(products);setCategories(groups);setAppliedQuery(query);setAppliedPublication(published);setAppliedCategory(category);setAppliedBrand(brand);}}catch{if(alive.current)setError('Product list unavailable. Check catalogue permissions and retry.');}finally{if(alive.current)setBusy(false);}}
  async function loadCategories(index:number){if(!canView){setError('PRODUCT_VIEW permission is required to browse category choices.');return;}setBusy(true);setError('');try{const value=await vendorApi(`/categories?page=${index}&size=100`);if(alive.current)setCategories(value);}catch{if(alive.current)setError('Categories unavailable. Retry before changing the assignment.');}finally{if(alive.current)setBusy(false);}}
  function choose(product?:Product){setSelected(product);setForm(product?{sku:product.sku,barcode:product.barcode??'',name:product.name,price:product.price==null?'':String(product.price),taxRate:product.taxRate==null?'':String(product.taxRate),published:product.published,categoryId:product.categoryId==null?'':String(product.categoryId),serialTrackingRequired:!!product.serialTrackingRequired,reason:''}:blank);setNotice('');setError('');}
  function change<K extends keyof typeof blank>(key:K,value:(typeof blank)[K]){setForm(previous=>({...previous,[key]:value}));}
@@ -18,15 +19,17 @@ export default function ProductManager({onChanged}:{onChanged?:()=>void}){
  const [searchQuery,setSearchQuery]=useState(''),[appliedQuery,setAppliedQuery]=useState('');
  const [publication,setPublication]=useState(''),[appliedPublication,setAppliedPublication]=useState('');
  const [categoryFilter,setCategoryFilter]=useState(''),[appliedCategory,setAppliedCategory]=useState('');
+ const [brandFilter,setBrandFilter]=useState(''),[appliedBrand,setAppliedBrand]=useState('');
  const categoryName=(id:string)=>categories?.items.find(category=>String(category.id)===id)?.name??`Category #${id}`;
  const selectedCategoryMissing=!!form.categoryId&&!categories?.items.some(c=>String(c.id)===form.categoryId);
  return <section id="product-management" aria-label="Vendor product management" aria-busy={busy}><h2>Manage products</h2><p>Maintain the catalogue shared by the marketplace and store checkout. New products start with no stock.</p>
- {error&&<p role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}{canView&&<form onSubmit={event=>{event.preventDefault();void load(0,searchQuery.trim(),publication,categoryFilter);}}>
+ {error&&<p role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}{canView&&<form onSubmit={event=>{event.preventDefault();void load(0,searchQuery.trim(),publication,categoryFilter,brandFilter);}}>
   <label>Search product name, SKU, or barcode<input type="search" maxLength={160} value={searchQuery}
    onChange={event=>setSearchQuery(event.target.value)}/></label>
   <label>Product publication status<select value={publication} onChange={event=>setPublication(event.target.value)}>
    <option value="">All products</option><option value="true">Published</option><option value="false">Unpublished</option>
   </select></label>
+  <BrandFilter brands={page?.brands} value={brandFilter} onChange={setBrandFilter}/>
   <label>Filter by category<select value={categoryFilter} onChange={event=>setCategoryFilter(event.target.value)}>
    <option value="">All categories</option>
    {categoryFilter&&!categories?.items.some(category=>String(category.id)===categoryFilter)&&

@@ -39,6 +39,11 @@ public class TenantService implements TenantLifecycleService {
         return selectedOnlineVendor().filter(selected->selected.slug().equals(normalized))
             .orElseThrow(()->new ResponseStatusException(NOT_FOUND,"Vendor unavailable"));
     }
+    /** Internal operational enumeration for tenant-scoped background workers; never exposed as public discovery. */
+    @Override @Transactional(readOnly=true) public List<TenantSummary> activeVendors(){
+        return tenants.findByLifecycleStatusAndSlugIsNotNullOrderByNameAscIdAsc(TenantStatus.ACTIVE).stream()
+            .filter(tenant->!tenant.slug().isBlank()).map(TenantService::view).toList();
+    }
     @Override @Transactional(readOnly=true) public boolean isActive(long id){return tenants.findById(id).map(Tenant::active).orElse(false);}
     @Override @Transactional public boolean lockActive(long id){return tenants.lockById(id).map(Tenant::active).orElse(false);}
     @Override @Transactional(readOnly=true) public long onlineBranch(long id){var t=requiredTenant(id);if(!t.active()||!allowsOnline(t.slug())||t.onlineBranchId()==null)throw new ResponseStatusException(CONFLICT,"Vendor online stock location is not configured");return t.onlineBranchId();}

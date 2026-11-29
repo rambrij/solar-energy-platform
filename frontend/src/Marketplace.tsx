@@ -16,7 +16,7 @@ import CustomerServiceVisits from './CustomerServiceVisits';
 import CustomerOnlineReturns from './CustomerOnlineReturns';
 import ProductDetails from './ProductDetails';
 import CategoryNav, { type CategoryChoice } from './CategoryNav';
-import RouteOutlet from './RouteOutlet';
+import RouteOutlet, { useWorkspaceRoute } from './RouteOutlet';
 import { navigationItems, navigateTo, navigateWorkspace, vendorStorefrontLocation } from './navigation';
 import { usePathname } from './RouteOutlet';
 import { useSession } from './session';
@@ -38,6 +38,7 @@ export default function Marketplace() {
 
 function MarketplaceContent({ canShop }: { canShop: boolean }) {
   const path = usePathname();
+  const activeRoute = useWorkspaceRoute('online');
   const storefront = vendorStorefrontLocation(path);
   const [selectedSeller,setSelectedSeller] = useState<{slug:string;name:string}>();
   const [sellerLoading,setSellerLoading] = useState(true);
@@ -53,10 +54,13 @@ function MarketplaceContent({ canShop }: { canShop: boolean }) {
     return()=>{active=false;};
   },[]);
   useEffect(()=>{
-    if(sellerLoading||!selectedSeller)return;
+    if(sellerLoading||!selectedSeller||activeRoute!=='storefront-products')return;
     const canonical=`/vendors/${encodeURIComponent(selectedSeller.slug)}/products`;
-    if(storefront?.slug!==selectedSeller.slug||(!storefront?.product&&path!==canonical))navigateTo(canonical);
-  },[sellerLoading,selectedSeller,path,storefront]);
+    const sameSeller=storefront?.slug===selectedSeller.slug;
+    const productSuffix=sameSeller&&storefront?.product?`/${storefront.product}`:'';
+    const destination=canonical+productSuffix+(sameSeller?window.location.search:'')+window.location.hash;
+    if(path!==canonical+productSuffix||!sameSeller)navigateTo(destination);
+  },[sellerLoading,selectedSeller,path,storefront,activeRoute]);
   const [products, setProducts] = useState<Product[]>([]);
   const [review, setReview] = useState<Cart>(), [reservedHeld, setReservedHeld] = useState(false), [paid, setPaid] = useState(false);
   const [cart, setCart] = useState<Cart>(), [quantities, setQuantities] = useState<Record<number, number>>({});

@@ -42,15 +42,15 @@ it('combines the vendor brand and category filters in the public catalogue reque
   await waitFor(() => expect(marketplaceApi).toHaveBeenLastCalledWith('/api/v1/marketplace/vendors/vendor-1/catalogue?q=&category=1&sort=name&inStock=false&page=0&size=24&brand=Solar+Works'));
 });
 
-it('withholds catalogue and enquiry actions for a POS-only vendor URL', async () => {
+it('redirects a POS-only vendor URL to the platform-selected public seller', async () => {
   sessionContext.customer = false;
   window.history.replaceState({}, '', '/vendors/pos-only/products/99#vendor-enquiry');
-  vi.mocked(marketplaceApi).mockRejectedValue(new MarketplaceError(404));
+  vi.mocked(marketplaceApi).mockImplementation(async path=>publicResult(path));
   render(<Marketplace />);
-  expect(await screen.findByText('This vendor does not have an online storefront.')).toBeTruthy();
-  expect(screen.queryByRole('link', { name: 'Request a quote or survey' })).toBeNull();
-  expect(screen.queryByLabelText('What do you need?')).toBeNull();
+  await waitFor(()=>expect(window.location.pathname).toBe('/vendors/vendor-1/products'));
+  expect(await screen.findByText('Solar Panel')).toBeTruthy();
   expect(marketplaceApi).not.toHaveBeenCalledWith('/api/v1/marketplace/vendors/pos-only/products/99');
+  expect(screen.getByRole('link', { name: 'Request a quote or survey' })).toBeTruthy();
 });
 
 it('opens vendor packages and opens the vendor enquiry with prefilled customer details', async () => {
@@ -173,13 +173,13 @@ it('navigates tenant catalogue categories and shows approved offers without modi
 });
 
 it('edits a cart using its owning vendor rather than the currently browsed storefront',async()=>{
- window.history.replaceState({},'','/customer/cart');vi.mocked(marketplaceApi).mockImplementation(async(path,_method,body)=>path==='/api/v1/customer/cart'?cart:path==='/api/v1/customer/cart/items'?{...cart,items:[{...cart.items[0],quantity:(body as {quantity:number}).quantity}],total:220}:publicResult(path));render(<Marketplace/>);fireEvent.click(await screen.findByText('Sign in / reload my cart'));fireEvent.click(await screen.findByLabelText('Increase cart Solar Panel'));await waitFor(()=>expect(marketplaceApi).toHaveBeenCalledWith('/api/v1/customer/cart/items','POST',{vendorSlug:'vendor-1',productId:1,quantity:2}));expect(screen.queryByRole('dialog')).toBeNull();
+ window.history.replaceState({},'','/customer/cart');vi.mocked(marketplaceApi).mockImplementation(async(path,_method,body)=>path==='/api/v1/customer/cart'?cart:path==='/api/v1/customer/cart/items'?{...cart,items:[{...cart.items[0],quantity:(body as {quantity:number}).quantity}],total:220}:publicResult(path));render(<Marketplace/>);fireEvent.click(await screen.findByText('Sign in / reload my cart'));fireEvent.click(await screen.findByLabelText('Increase cart Solar Panel'));await waitFor(()=>expect(marketplaceApi).toHaveBeenCalledWith('/api/v1/customer/cart/items','POST',{productId:1,quantity:2}));expect(screen.queryByRole('dialog')).toBeNull();
 });
 it('retries an unknown cart increment as the same absolute quantity',async()=>{
  let attempts=0;vi.mocked(marketplaceApi).mockImplementation(async path=>{if(path==='/api/v1/customer/cart')return cart;if(path==='/api/v1/customer/cart/items'){if(++attempts===1)throw new Error('Lost response');return {...cart,items:[{...cart.items[0],quantity:2}],total:220};}return publicResult(path);});window.history.replaceState({},'','/customer/cart');render(<Marketplace/>);fireEvent.click(await screen.findByText('Sign in / reload my cart'));fireEvent.click(await screen.findByLabelText('Increase cart Solar Panel'));await screen.findByRole('alert');fireEvent.click(screen.getByLabelText('Increase cart Solar Panel'));await waitFor(()=>expect(attempts).toBe(2));const commands=vi.mocked(marketplaceApi).mock.calls.filter(call=>call[0]==='/api/v1/customer/cart/items');expect(commands[0][2]).toEqual(commands[1][2]);
 });
 it('allows reducing an unavailable stock quantity and validates direct quantity edits',async()=>{
- const unavailable={...cart,items:[{...cart.items[0],quantity:3,available:false}]};vi.mocked(marketplaceApi).mockImplementation(async path=>path==='/api/v1/customer/cart'?unavailable:path==='/api/v1/customer/cart/items'?cart:publicResult(path));window.history.replaceState({},'','/customer/cart');render(<Marketplace/>);fireEvent.click(await screen.findByText('Sign in / reload my cart'));fireEvent.click(await screen.findByLabelText('Decrease cart Solar Panel'));await waitFor(()=>expect(marketplaceApi).toHaveBeenCalledWith('/api/v1/customer/cart/items','POST',{vendorSlug:'vendor-1',productId:1,quantity:2}));fireEvent.change(screen.getByLabelText('Cart quantity for Solar Panel'),{target:{value:'0'}});expect((screen.getByText('Update cart Solar Panel') as HTMLButtonElement).disabled).toBe(true);fireEvent.change(screen.getByLabelText('Cart quantity for Solar Panel'),{target:{value:'5'}});fireEvent.click(screen.getByLabelText('Increase cart Solar Panel'));await waitFor(()=>expect(marketplaceApi).toHaveBeenCalledWith('/api/v1/customer/cart/items','POST',{vendorSlug:'vendor-1',productId:1,quantity:6}));
+ const unavailable={...cart,items:[{...cart.items[0],quantity:3,available:false}]};vi.mocked(marketplaceApi).mockImplementation(async path=>path==='/api/v1/customer/cart'?unavailable:path==='/api/v1/customer/cart/items'?cart:publicResult(path));window.history.replaceState({},'','/customer/cart');render(<Marketplace/>);fireEvent.click(await screen.findByText('Sign in / reload my cart'));fireEvent.click(await screen.findByLabelText('Decrease cart Solar Panel'));await waitFor(()=>expect(marketplaceApi).toHaveBeenCalledWith('/api/v1/customer/cart/items','POST',{productId:1,quantity:2}));fireEvent.change(screen.getByLabelText('Cart quantity for Solar Panel'),{target:{value:'0'}});expect((screen.getByText('Update cart Solar Panel') as HTMLButtonElement).disabled).toBe(true);fireEvent.change(screen.getByLabelText('Cart quantity for Solar Panel'),{target:{value:'5'}});fireEvent.click(screen.getByLabelText('Increase cart Solar Panel'));await waitFor(()=>expect(marketplaceApi).toHaveBeenCalledWith('/api/v1/customer/cart/items','POST',{productId:1,quantity:6}));
 });
 
 it('shows server checkout review and invalidates it when quantities are edited',async()=>{

@@ -22,7 +22,7 @@ The Platform Super Admin selects one active vendor tenant as the online seller i
 
 - Public discovery, storefronts, product/category/image/package reads, enquiries, and new online carts, checkout and online quotation conversion are available only for the eligible online vendor. The server enforces eligibility before returning catalogue data or accepting an online sale. A public vendor slug grants no access to vendor operations.
 - The platform remains the operator. Product ownership, merchant settlement and commercial records remain tenant-owned.
-- All eligible vendor employees retain authenticated, tenant- and branch-scoped in-store POS access. Existing orders and customer-authorized transaction documents remain accessible according to their original ownership. Historical carts from POS-only vendors cannot be restored or checked out. The local demo seeds Saumya Solar Rooftops as its initial selection. Other environments require a platform administrator to select the seller.
+- All eligible vendor employees retain authenticated, tenant- and branch-scoped in-store POS access. Existing orders and customer-authorized transaction documents remain accessible according to their original ownership. Historical carts from POS-only vendors cannot be restored or checked out. No environment implicitly chooses a seller. A Platform Super Admin must explicitly select an ACTIVE tenant in Platform Administration before public shopping is enabled.
 
 ## 1. Purpose and authority
 

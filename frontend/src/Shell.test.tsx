@@ -50,11 +50,11 @@ it('blocks direct navigation to a POS page without its exact permission', async 
   expect(links.queryByRole('link',{name:'Solar Packages & Images'})).toBeNull();
 });
 
-it('keeps public vendor discovery available without a customer login', async () => {
+it('keeps the selected public storefront available without a customer login', async () => {
   window.history.replaceState({}, '', '/vendors');
   mockUseSession.mockReturnValue({status:'anonymous',loading:false,refreshing:false,account:null,error:null});
-  render(<Shell mode="online"><section><h2>Public vendor directory</h2></section></Shell>);
-  expect(await screen.findByText('Public vendor directory')).toBeTruthy();
+  render(<Shell mode="online"><section><h2>Public storefront content</h2></section></Shell>);
+  expect(await screen.findByText('Public storefront content')).toBeTruthy();
 });
 
 it('keeps public discovery breadcrumbs aligned with the route without exposing customer navigation', async () => {
@@ -64,8 +64,8 @@ it('keeps public discovery breadcrumbs aligned with the route without exposing c
   expect(await screen.findByText('Public storefront content')).toBeTruthy();
   const breadcrumbs = within(screen.getByRole('navigation', { name: 'Breadcrumb' }));
   expect(breadcrumbs.getByRole('link', { name: 'Marketplace' })).toBeTruthy();
-  expect(breadcrumbs.getByRole('link', { name: 'Shop' }).getAttribute('href')).toBe('/vendors');
-  expect(breadcrumbs.getByText('Vendor Catalogue')).toBeTruthy();
+  expect(breadcrumbs.getByRole('link', { name: 'Shop' }).getAttribute('href')).toBe('/vendors/solar-partner/products');
+  expect(breadcrumbs.getByText('Online Store')).toBeTruthy();
   expect(screen.queryByRole('link', { name: 'My Single-Vendor Cart' })).toBeNull();
   expect(screen.getByRole('heading', { name: 'Vendor Catalogue', level: 1 })).toBeTruthy();
 });

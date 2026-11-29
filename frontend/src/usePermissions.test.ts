@@ -139,7 +139,6 @@ describe('hasNavigationPermission',()=>{
   expect(hasNavigationPermission('terminal-tender-review',['POS_TENDER_MANUAL_VERIFY'])).toBe(true);
  });
  it('grants marketplace items to a CUSTOMER context',()=>{
-  expect(hasNavigationPermission('vendor-directory',['CUSTOMER'])).toBe(true);
   expect(hasNavigationPermission('storefront-products',['CUSTOMER'])).toBe(true);
   expect(hasNavigationPermission('customer-cart',['CUSTOMER'])).toBe(true);
   expect(hasNavigationPermission('customer-purchases',['CUSTOMER'])).toBe(true);
@@ -149,6 +148,7 @@ describe('hasNavigationPermission',()=>{
   expect(hasNavigationPermission('unknown-item',['ADMIN'])).toBe(false);
   expect(hasNavigationPermission('checkout',[])).toBe(false);
   expect(hasNavigationPermission('cash-refunds',[])).toBe(false);
+  expect(hasNavigationPermission('vendor-directory',['CUSTOMER'])).toBe(false);
   expect(hasNavigationPermission('vendor-directory',[])).toBe(false);
  });
 });

@@ -40,3 +40,19 @@ it('does not offer a workspace switch to Platform or single-context identities',
  view.rerender(<SessionControls/>);
  expect(screen.queryByRole('button',{name:/Switch to/})).toBeNull();
 });
+
+it('uses a recognized vendor route when the switched membership has no navigation grants',async()=>{
+ window.history.replaceState({},'','/');
+ vi.mocked(useSession).mockReturnValue({status:'authenticated',loading:false,refreshing:false,account:{
+  username:'dual@example.test',tenantId:null,branchId:null,membershipId:null,permissions:['CUSTOMER'],actorType:'CUSTOMER',
+  availableActorTypes:['CUSTOMER','VENDOR']
+ },error:null});
+ vi.mocked(switchActorContext).mockResolvedValue({
+  username:'dual@example.test',tenantId:55,branchId:null,membershipId:'55:dual@example.test',permissions:[],actorType:'VENDOR',
+  availableActorTypes:['CUSTOMER','VENDOR']
+ });
+ render(<SessionControls/>);
+ fireEvent.click(screen.getByRole('button',{name:'Switch to Vendor workspace'}));
+ await waitFor(()=>expect(window.location.pathname).toBe('/vendor/pos'));
+ expect(switchActorContext).toHaveBeenCalledWith('VENDOR');
+});

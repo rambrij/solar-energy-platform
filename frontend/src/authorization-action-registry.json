@@ -1125,6 +1125,16 @@
       "backendOperation": "POST /api/v1/auth/sessions/revoke-others"
     },
     {
+      "id": "customer-selected-storefront",
+      "component": "Marketplace.tsx",
+      "trigger": "load",
+      "method": "GET",
+      "endpoint": "/api/v1/marketplace/storefront",
+      "permissions": [],
+      "actor": "PUBLIC",
+      "backendOperation": "GET /api/v1/marketplace/storefront"
+    },
+    {
       "id": "customer-service-request-create",
       "component": "CustomerServiceRequests.tsx",
       "trigger": "submit",
@@ -1255,16 +1265,6 @@
       "backendOperation": "GET /api/v1/customer/profile"
     },
     {
-      "id": "marketplace-vendor-package-list",
-      "component": "MarketplaceVendorActions.tsx",
-      "trigger": "load",
-      "method": "GET",
-      "endpoint": "/api/v1/marketplace/vendors/{slug}/packages",
-      "permissions": [],
-      "actor": "PUBLIC",
-      "backendOperation": "GET /api/v1/marketplace/vendors/{slug}/packages"
-    },
-    {
       "id": "marketplace-enquiry-submit",
       "component": "MarketplaceEnquiryForm.tsx",
       "trigger": "submit",
@@ -1273,6 +1273,16 @@
       "permissions": [],
       "actor": "PUBLIC",
       "backendOperation": "POST /api/v1/marketplace/vendors/{slug}/enquiries"
+    },
+    {
+      "id": "marketplace-vendor-package-list",
+      "component": "MarketplaceVendorActions.tsx",
+      "trigger": "load",
+      "method": "GET",
+      "endpoint": "/api/v1/marketplace/vendors/{slug}/packages",
+      "permissions": [],
+      "actor": "PUBLIC",
+      "backendOperation": "GET /api/v1/marketplace/vendors/{slug}/packages"
     },
     {
       "id": "platform-audit-list",

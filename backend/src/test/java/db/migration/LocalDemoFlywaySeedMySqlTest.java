@@ -33,6 +33,8 @@ class LocalDemoFlywaySeedMySqlTest {
    seedScript.execute(dataSource);
    seedScript.execute(dataSource); // A second application start must not duplicate stock or rows.
    JdbcTemplate db=new JdbcTemplate(dataSource);
+   assertThat(db.queryForObject("SELECT plain_value FROM platform_configuration WHERE config_key='MARKETPLACE.ONLINE_VENDOR'",String.class))
+       .isEqualTo("saumya-rooftops");
    assertThat(count(db,"SELECT COUNT(*) FROM products WHERE tenant_id IN (910001,920001,930001)")).isEqualTo(36);
    assertThat(count(db,"SELECT COUNT(*) FROM catalog_categories WHERE tenant_id IN (910001,920001,930001)")).isEqualTo(21);
    assertThat(count(db,"SELECT COUNT(*) FROM products WHERE tenant_id IN (910001,920001,930001) AND published=TRUE")).isEqualTo(36);

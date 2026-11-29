@@ -16,6 +16,32 @@ beforeEach(()=>{
 afterEach(()=>{cleanup();vi.restoreAllMocks();window.history.replaceState({},'','/platform');});
 
 describe('PlatformApp',()=>{
+ it('lets the platform configuration administrator replace the active online seller',async()=>{
+  window.history.replaceState({},'','/platform#tenants');
+  let selected='first-vendor';
+  vi.mocked(platformApi).mockImplementation(async(path,method,body)=>{
+   if(path==='/configuration'){
+    if(method==='PUT')selected=(body as {value:string}).value;
+    return [{key:'MARKETPLACE.ONLINE_VENDOR',value:selected}];
+   }
+   return {items:[
+    {id:1,slug:'first-vendor',name:'First Vendor',legalName:'First',lifecycleStatus:'ACTIVE'},
+    {id:2,slug:'new-vendor',name:'New Vendor',legalName:'New',lifecycleStatus:'ACTIVE'},
+    {id:3,slug:'suspended-vendor',name:'Suspended Vendor',legalName:'Suspended',lifecycleStatus:'SUSPENDED'}
+   ],page:0,totalElements:3,totalPages:1};
+  });
+  render(<PlatformApp/>);
+  const first=within(await screen.findByRole('row',{name:/First Vendor/}));
+  await first.findByText('Online seller');
+  expect(within(screen.getByRole('row',{name:/Suspended Vendor/})).queryByRole('button',{name:'Set as online seller'})).toBeNull();
+  const replacement=within(screen.getByRole('row',{name:/New Vendor/}));
+  fireEvent.click(replacement.getByRole('button',{name:'Set as online seller'}));
+  await replacement.findByText('Online seller');
+  expect(first.getByRole('button',{name:'Set as online seller'})).toBeTruthy();
+  expect(platformApi).toHaveBeenCalledWith('/configuration','PUT',{
+   key:'MARKETPLACE.ONLINE_VENDOR',category:'MARKETPLACE',value:'new-vendor',sensitive:false
+  });
+ });
  it('renders a platform-only control plane',async()=>{
   render(<PlatformApp/>);
   expect(screen.getByText('Platform Super Admin')).toBeTruthy();

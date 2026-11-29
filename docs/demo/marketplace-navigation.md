@@ -2,7 +2,7 @@
 
 The marketplace header keeps vendor discovery, product search, solar packages, and the enquiry action available without sign-in. On narrow screens, open **Menu** to reach the expandable groups. **Vendors** and the enquiry action stay visible. Customer sessions also show **My Account**, **Cart**, and **Sign out**.
 
-Only the active Saumya Solar Rooftops tenant (`saumya-rooftops`) appears in the online marketplace. Other vendors continue selling through their authenticated POS workspaces.
+Only the active vendor selected for online sales appears in the online marketplace. The local demo starts with Saumya Solar Rooftops. A Platform Super Admin can change the selection from **Platform → Tenants → Set as online seller** on an active tenant. The previous seller continues through its authenticated POS workspace.
 
 The portal uses English. Public catalogue, product detail, and package prices are displayed in Indian rupees (INR).
 

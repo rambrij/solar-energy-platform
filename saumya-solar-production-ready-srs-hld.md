@@ -16,13 +16,13 @@
 | API | REST, OpenAPI 3, RFC 9457 Problem Details |
 | Local deployment | Docker Compose |
 
-## Approved sales-channel policy — Saumya Solar Rooftops online
+## Approved sales-channel policy — platform-selected online vendor
 
-The marketplace publishes one online seller, the ordinary vendor tenant with slug `saumya-rooftops`, while that tenant is active. Every other vendor is POS-only. This policy takes precedence over examples and requirements in this document that describe multiple storefronts, online cart switching between vendors, or online purchases from multiple vendors.
+The Platform Super Admin selects one active vendor tenant as the online seller in Platform Administration. The server persists the selection in audited platform configuration and replaces the previous selection when another active vendor is chosen. The marketplace is unavailable for online shopping while no seller is configured or the selected vendor is inactive. All unselected vendors are POS-only. This policy takes precedence over examples and requirements in this document that describe multiple storefronts, online cart switching between vendors, or online purchases from multiple vendors.
 
 - Public discovery, storefronts, product/category/image/package reads, enquiries, and new online carts, checkout and online quotation conversion are available only for the eligible online vendor. The server enforces eligibility before returning catalogue data or accepting an online sale. A public vendor slug grants no access to vendor operations.
 - The platform remains the operator. Product ownership, merchant settlement and commercial records remain tenant-owned.
-- All eligible vendor employees retain authenticated, tenant- and branch-scoped in-store POS access. Existing orders and customer-authorized transaction documents remain accessible according to their original ownership. Historical carts from POS-only vendors cannot be restored or checked out.
+- All eligible vendor employees retain authenticated, tenant- and branch-scoped in-store POS access. Existing orders and customer-authorized transaction documents remain accessible according to their original ownership. Historical carts from POS-only vendors cannot be restored or checked out. The local demo seeds Saumya Solar Rooftops as its initial selection. Other environments require a platform administrator to select the seller.
 
 ## 1. Purpose and authority
 

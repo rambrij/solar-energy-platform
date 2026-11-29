@@ -22,6 +22,8 @@ public class PlatformConfigurationServiceImpl implements PlatformConfigurationSe
     private static final Pattern PROVIDER_NAME=Pattern.compile("[A-Za-z0-9][A-Za-z0-9 ._-]{0,79}");
     private final ObjectMapper json;
     private final PlatformConfigurationRepository repository;private final PlatformAuditService audit;private final Clock clock;
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.saumya.pos.tenant.TenantLifecycleService tenants;
     public PlatformConfigurationServiceImpl(PlatformConfigurationRepository repository,PlatformAuditService audit,Clock clock,ObjectMapper json){
         this.repository=repository;this.audit=audit;this.clock=clock;
         this.json=json;
@@ -47,13 +49,23 @@ public class PlatformConfigurationServiceImpl implements PlatformConfigurationSe
         if(key.startsWith("PAYMENT_PROVIDER.")||category.equalsIgnoreCase("PAYMENT_PROVIDER")){
             validatePaymentProvider(key,category,value,update.sensitive());
         }
+        if (MarketplaceSelection.KEY.equals(key) || MarketplaceSelection.CATEGORY.equalsIgnoreCase(category)) {
+            if (!MarketplaceSelection.KEY.equals(key) || !MarketplaceSelection.CATEGORY.equals(category) || update.sensitive())
+                throw new ResponseStatusException(BAD_REQUEST,"Choose an active vendor for the marketplace");
+            var vendor = tenants.findBySlug(required(value,100,"Vendor slug"))
+                .orElseThrow(() -> new ResponseStatusException(BAD_REQUEST,"Choose an active vendor for the marketplace"));
+            if (!tenants.lockActive(vendor.id()))
+                throw new ResponseStatusException(CONFLICT,"Only an active vendor can sell online");
+            value = vendor.slug();
+        }
         if((key.equals(LocalPlatformMfaMail.ADAPTER_KEY)||key.equals(PlatformGraceReminderTemplate.ADAPTER_KEY))
             &&(!category.equals("INTEGRATION")||update.sensitive()||!("SMTP".equals(value)||"DISABLED".equals(value))))
             throw new ResponseStatusException(BAD_REQUEST,"Local platform mail adapter must be SMTP or DISABLED");
         var entry=repository.findById(key).orElse(null);
         if(entry==null)entry=repository.saveAndFlush(new PlatformConfigurationEntry(key,category,value,ref,update.sensitive(),actor,clock.instant()));
         else entry.update(category,value,ref,update.sensitive(),actor,clock.instant());
-        audit.record(actor,"PLATFORM_CONFIGURATION_UPDATED","CONFIGURATION",key,null,"Configuration updated",correlation);return view(entry);
+        String reason=MarketplaceSelection.KEY.equals(key)?"Online seller selected: "+value:"Configuration updated";
+        audit.record(actor,"PLATFORM_CONFIGURATION_UPDATED","CONFIGURATION",key,null,reason,correlation);return view(entry);
     }
     private void validateEmailTemplate(String key,String category,String value,boolean sensitive){
         if(!TEMPLATE_KEY.matcher(key).matches()||!category.equals("EMAIL_TEMPLATE")||sensitive)

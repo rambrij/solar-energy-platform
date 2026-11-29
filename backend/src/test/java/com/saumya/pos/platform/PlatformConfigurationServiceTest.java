@@ -44,6 +44,26 @@ class PlatformConfigurationServiceTest {
         assertThatThrownBy(service::list).isInstanceOf(ResponseStatusException.class);
         verifyNoInteractions(repository);
     }
+    @Test void onlineVendorSelectionRequiresAnActiveTenantAndAuditsTheReplacement(){
+        var service=service();
+        var tenants=mock(com.saumya.pos.tenant.TenantLifecycleService.class);
+        org.springframework.test.util.ReflectionTestUtils.setField(service,"tenants",tenants);
+        var candidate=new com.saumya.pos.tenant.TenantLifecycleService.TenantSummary(
+            72L,"new-vendor","New Vendor","New Vendor",null,null,null,null,"ACTIVE",null,null,
+            Instant.EPOCH,Instant.EPOCH,0L,null);
+        when(tenants.findBySlug("new-vendor")).thenReturn(java.util.Optional.of(candidate));
+        when(tenants.lockActive(72L)).thenReturn(false,true);
+        var request=new PlatformConfigurationService.Update(MarketplaceSelection.KEY,MarketplaceSelection.CATEGORY,"new-vendor",false,null);
+        assertThatThrownBy(()->service.put(request,"admin",null))
+            .isInstanceOf(ResponseStatusException.class).hasMessageContaining("Only an active vendor");
+        verifyNoInteractions(repository,audit);
+        var current=new PlatformConfigurationEntry(MarketplaceSelection.KEY,MarketplaceSelection.CATEGORY,
+            "old-vendor",null,false,"admin",Instant.EPOCH);
+        when(repository.findById(MarketplaceSelection.KEY)).thenReturn(java.util.Optional.of(current));
+        assertThat(service.put(request,"admin","change").value()).isEqualTo("new-vendor");
+        verify(audit).record("admin","PLATFORM_CONFIGURATION_UPDATED","CONFIGURATION",
+            MarketplaceSelection.KEY,null,"Online seller selected: new-vendor","change");
+    }
     @Test void validatesAndAuditsEmailTemplatesWithoutExposingTheirContentsInAudit(){
         var service=service();
         String key="EMAIL_TEMPLATE.RESET_PASSWORD";

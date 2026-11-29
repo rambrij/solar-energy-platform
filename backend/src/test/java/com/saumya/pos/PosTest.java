@@ -1508,13 +1508,16 @@ class PosTest {
   org.springframework.security.core.context.SecurityContextHolder.setContext(context);
   try{return action.get();}finally{org.springframework.security.core.context.SecurityContextHolder.setContext(previous);}
  }
- @Test void onlineMarketplaceUsesOnlySaumyaWhileOtherVendorsRetainPosAccess() throws Exception {
+ @Test void onlineMarketplaceFollowsTheSelectedVendorWhileOtherVendorsRetainPosAccess() throws Exception {
   customers();
   update("UPDATE tenants SET slug='saumya-rooftops' WHERE id=1");
   var historicalCart=asCustomer("customer",()->marketplace.put(100,new CartService.Item("vendor-2",2,1)));
   Object target=org.springframework.test.util.AopTestUtils.getUltimateTargetObject(tenantLifecycle);
   org.springframework.test.util.ReflectionTestUtils.setField(target,"multiVendorTestFixtures",false);
   try {
+   mvc.perform(get("/api/v1/marketplace/directory")).andExpect(status().isOk())
+       .andExpect(jsonPath("$.totalElements").value(0));
+   update("INSERT INTO platform_configuration(config_key,category,plain_value,is_sensitive,updated_by) VALUES('MARKETPLACE.ONLINE_VENDOR','MARKETPLACE','saumya-rooftops',FALSE,'alice')");
    mvc.perform(get("/api/v1/marketplace/directory")).andExpect(status().isOk())
        .andExpect(jsonPath("$.totalElements").value(1)).andExpect(jsonPath("$.items[0].slug").value("saumya-rooftops"));
    mvc.perform(get("/api/v1/marketplace/vendors")).andExpect(status().isOk())
@@ -1539,7 +1542,15 @@ class PosTest {
    mvc.perform(get("/api/v1/vendor/pos/catalogue").with(user("bob").authorities(()->"POS_VIEW")))
        .andExpect(status().isOk()).andExpect(jsonPath("$.items[0].id").value(2));
    assertThatThrownBy(()->catalogue.onlineBranch(2)).hasMessageContaining("Vendor online stock location");
+   update("UPDATE platform_configuration SET plain_value='vendor-2' WHERE config_key='MARKETPLACE.ONLINE_VENDOR'");
+   mvc.perform(get("/api/v1/marketplace/directory")).andExpect(status().isOk())
+       .andExpect(jsonPath("$.totalElements").value(1)).andExpect(jsonPath("$.items[0].slug").value("vendor-2"));
+   mvc.perform(get("/api/v1/marketplace/vendors/saumya-rooftops/catalogue")).andExpect(status().isNotFound());
+   mvc.perform(get("/api/v1/marketplace/vendors/vendor-2/catalogue")).andExpect(status().isOk());
+   update("UPDATE tenants SET lifecycle_status='SUSPENDED' WHERE id=2");
+   mvc.perform(get("/api/v1/marketplace/directory")).andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(0));
   } finally {
+   update("DELETE FROM platform_configuration WHERE config_key='MARKETPLACE.ONLINE_VENDOR'");
    org.springframework.test.util.ReflectionTestUtils.setField(target,"multiVendorTestFixtures",true);
   }
  }

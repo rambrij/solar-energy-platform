@@ -16,6 +16,7 @@ type PlatformSetting={key:string;category:string;value:string|null;sensitive:boo
 const emptyConfigForm={key:'',category:'INTEGRATION',value:'',sensitive:false,secretReference:''};
 const emailTemplatePrefix='EMAIL_TEMPLATE.';
 const subscriptionCredentialKey='PAYMENT_PROVIDER.SUBSCRIPTION.CREDENTIAL_REFERENCE';
+const onlineVendorSettingKey='MARKETPLACE.ONLINE_VENDOR';
 const mailAdapters=[
  {key:'INTEGRATION.PLATFORM_MFA_MAIL.ADAPTER',label:'MFA mail adapter'},
  {key:'INTEGRATION.MOCK_SUBSCRIPTION_MAIL.ADAPTER',label:'Mock subscription reminder adapter'},
@@ -57,6 +58,7 @@ export default function PlatformApp(){
  const [plans,setPlans]=useState<Plan[]>([]);
  const [support,setSupport]=useState<SupportGrant[]>([]);
  const [settings,setSettings]=useState<PlatformSetting[]>([]);
+ const onlineVendorSlug=settings.find(setting=>setting.key===onlineVendorSettingKey)?.value;
  const [reason,setReason]=useState(''),[invite,setInvite]=useState('');
  const [tenantForm,setTenantForm]=useState(emptyTenantForm);
  const [editingTenant,setEditingTenant]=useState<Tenant|null>(null);
@@ -74,7 +76,13 @@ export default function PlatformApp(){
   if(!canPage(target))return;
   try{
    if(target==='dashboard'&&can('PLATFORM_ANALYTICS_VIEW'))setDashboard(await platformApi('/dashboard'));
-   if(target==='tenants'&&can('PLATFORM_TENANT_VIEW'))setTenantPage(await platformApi(`/tenants?page=0&size=50${tenantStatus?'&status='+tenantStatus:''}${tenantSearch?'&q='+encodeURIComponent(tenantSearch):''}`));
+   if(target==='tenants'&&can('PLATFORM_TENANT_VIEW')){
+    setTenantPage(await platformApi(`/tenants?page=0&size=50${tenantStatus?'&status='+tenantStatus:''}${tenantSearch?'&q='+encodeURIComponent(tenantSearch):''}`));
+    if(can('PLATFORM_CONFIG_MANAGE')){
+     const configuration=await platformApi('/configuration');
+     if(Array.isArray(configuration))setSettings(configuration);
+    }
+   }
    if(target==='plans'&&(can('PLATFORM_PLAN_MANAGE')||can('PLATFORM_SUBSCRIPTION_VIEW')))setPlans(await platformApi('/subscription-plans'));
    if(target==='support'&&can('PLATFORM_SUPPORT_ACCESS'))setSupport(await platformApi('/support-access'));
    if(target==='configuration'&&can('PLATFORM_CONFIG_MANAGE'))setSettings(await platformApi('/configuration'));
@@ -120,6 +128,14 @@ export default function PlatformApp(){
    contactPhone:tenant.contactPhone??'',taxIdentifier:tenant.taxIdentifier??'',address:tenant.address??'',
    initialVendorAdminUsername:tenant.initialVendorAdminUsername??'',termsAccepted:false,
   });
+ }
+ async function selectOnlineVendor(tenant:Tenant){
+  if(!can('PLATFORM_CONFIG_MANAGE')||tenant.lifecycleStatus!=='ACTIVE')return;
+  await run(async()=>{
+   await platformApi('/configuration','PUT',{
+    key:onlineVendorSettingKey,category:'MARKETPLACE',value:tenant.slug,sensitive:false
+   });
+  },`${tenant.name} is now the online seller.`);
  }
  function cancelTenantEdit(){
   setEditingTenant(null);
@@ -271,7 +287,7 @@ export default function PlatformApp(){
      {can('PLATFORM_TENANT_VIEW')&&<section className="platform-panel"><div className="platform-panel-heading"><h2>Tenant directory</h2><button className="secondary" onClick={()=>void load('tenants')}>Refresh</button></div>
       <div className="platform-toolbar"><input aria-label="Search tenants" placeholder="Search name, legal name or slug" value={tenantSearch} onChange={e=>setTenantSearch(e.target.value)}/><select aria-label="Filter lifecycle status" value={tenantStatus} onChange={e=>setTenantStatus(e.target.value)}><option value="">All statuses</option>{['PENDING','UNDER_REVIEW','ACTIVE','SUSPENDED','CLOSED'].map(s=><option key={s}>{s}</option>)}</select><button className="secondary" onClick={()=>void load('tenants')}>Search</button></div>
       {(can('PLATFORM_TENANT_UPDATE')||can('PLATFORM_TENANT_SUSPEND')||can('PLATFORM_TENANT_CLOSE')||can('PLATFORM_TENANT_REACTIVATE'))&&<label>Lifecycle reason for the next action<input value={reason} onChange={e=>setReason(e.target.value)} placeholder="Required for every lifecycle change"/></label>}
-      <div className="platform-table-wrap"><table><thead><tr><th>Vendor tenant</th><th>Status</th><th>Initial Vendor Admin</th><th>Storefront</th><th>Terms acceptance</th><th>Actions</th></tr></thead><tbody>{tenantPage.items.map(t=><tr key={t.id}><td><strong>{t.name}</strong><small>{t.legalName} · #{t.id}</small></td><td><span className="platform-status">{t.lifecycleStatus}</span></td><td>{t.initialVendorAdminUsername??'—'}</td><td>{t.slug}</td><td>{t.termsAcceptedAt?new Date(t.termsAcceptedAt).toLocaleString():'Unrecorded'}</td><td><div className="platform-row-actions">{can('PLATFORM_TENANT_UPDATE')&&t.lifecycleStatus!=='CLOSED'&&<button type="button" className="secondary" disabled={busy} onClick={()=>editTenant(t)}>Edit profile</button>}{lifecycleActions(t).map(action=><button key={action} className="secondary" disabled={busy} onClick={()=>void changeLifecycle(t,action)}>{action.replaceAll('_',' ')}</button>)}</div></td></tr>)}</tbody></table></div>
+      <div className="platform-table-wrap"><table><thead><tr><th>Vendor tenant</th><th>Status</th><th>Initial Vendor Admin</th><th>Storefront</th><th>Terms acceptance</th><th>Actions</th></tr></thead><tbody>{tenantPage.items.map(t=><tr key={t.id}><td><strong>{t.name}</strong><small>{t.legalName} · #{t.id}</small></td><td><span className="platform-status">{t.lifecycleStatus}</span></td><td>{t.initialVendorAdminUsername??'—'}</td><td>{t.slug}</td><td>{t.termsAcceptedAt?new Date(t.termsAcceptedAt).toLocaleString():'Unrecorded'}</td><td><div className="platform-row-actions">{can('PLATFORM_TENANT_UPDATE')&&t.lifecycleStatus!=='CLOSED'&&<button type="button" className="secondary" disabled={busy} onClick={()=>editTenant(t)}>Edit profile</button>}{can('PLATFORM_CONFIG_MANAGE')&&(t.slug===onlineVendorSlug?<span>{t.lifecycleStatus==='ACTIVE'?'Online seller':'Selected for online sales · inactive'}</span>:t.lifecycleStatus==='ACTIVE'&&<button type="button" className="secondary" disabled={busy} onClick={()=>void selectOnlineVendor(t)}>Set as online seller</button>)}{lifecycleActions(t).map(action=><button key={action} className="secondary" disabled={busy} onClick={()=>void changeLifecycle(t,action)}>{action.replaceAll('_',' ')}</button>)}</div></td></tr>)}</tbody></table></div>
       <p>{tenantPage.totalElements} tenants · page {tenantPage.page+1} of {tenantPage.totalPages}</p>
      </section>}
      {!can('PLATFORM_TENANT_VIEW')&&!can('PLATFORM_TENANT_CREATE')&&<p role="status">No tenant-management permissions are available.</p>}

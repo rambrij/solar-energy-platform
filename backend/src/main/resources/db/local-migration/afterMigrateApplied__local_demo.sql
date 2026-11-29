@@ -154,6 +154,11 @@ INSERT INTO demo_local_accounts VALUES
 
 INSERT INTO users(id,username,password_hash,enabled)
 SELECT id,username,password_hash,TRUE FROM demo_local_accounts;
+INSERT INTO platform_configuration(config_key,category,plain_value,is_sensitive,updated_by)
+SELECT 'MARKETPLACE.ONLINE_VENDOR','MARKETPLACE',t.slug,FALSE,'platform.superadmin@somya.local'
+FROM tenants t WHERE t.slug='saumya-rooftops'
+AND NOT EXISTS (SELECT 1 FROM platform_configuration c WHERE c.config_key='MARKETPLACE.ONLINE_VENDOR');
+
 INSERT INTO employees(username,tenant_id,branch_id,enabled)
 SELECT username,tenant_id,branch_id,TRUE FROM demo_local_accounts WHERE tenant_id IS NOT NULL;
 INSERT INTO customer_profiles(id,user_id)

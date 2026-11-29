@@ -172,7 +172,7 @@ it('moves focus into the mobile drawer, traps tab navigation and restores focus 
   fireEvent.keyDown(document, { key: 'Escape' });
   expect(toggle.getAttribute('aria-expanded')).toBe('false');
   expect(document.activeElement).toBe(toggle);
-  expect(screen.getByText('Vendor directory content')).toBeTruthy();
+  expect(screen.getByText('Selected storefront content')).toBeTruthy();
 });
 
 it('closes the mobile drawer after navigation and focuses the destination content', async () => {

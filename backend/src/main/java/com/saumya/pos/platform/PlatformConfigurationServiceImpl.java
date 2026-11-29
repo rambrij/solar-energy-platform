@@ -49,8 +49,8 @@ public class PlatformConfigurationServiceImpl implements PlatformConfigurationSe
         if(key.startsWith("PAYMENT_PROVIDER.")||category.equalsIgnoreCase("PAYMENT_PROVIDER")){
             validatePaymentProvider(key,category,value,update.sensitive());
         }
-        if (MarketplaceSelection.KEY.equals(key) || MarketplaceSelection.CATEGORY.equalsIgnoreCase(category)) {
-            if (!MarketplaceSelection.KEY.equals(key) || !MarketplaceSelection.CATEGORY.equals(category) || update.sensitive())
+        if (PlatformMarketplaceSelection.KEY.equals(key) || PlatformMarketplaceSelection.CATEGORY.equalsIgnoreCase(category)) {
+            if (!PlatformMarketplaceSelection.KEY.equals(key) || !PlatformMarketplaceSelection.CATEGORY.equals(category) || update.sensitive())
                 throw new ResponseStatusException(BAD_REQUEST,"Choose an active vendor for the marketplace");
             var vendor = tenants.findBySlug(required(value,100,"Vendor slug"))
                 .orElseThrow(() -> new ResponseStatusException(BAD_REQUEST,"Choose an active vendor for the marketplace"));
@@ -64,7 +64,7 @@ public class PlatformConfigurationServiceImpl implements PlatformConfigurationSe
         var entry=repository.findById(key).orElse(null);
         if(entry==null)entry=repository.saveAndFlush(new PlatformConfigurationEntry(key,category,value,ref,update.sensitive(),actor,clock.instant()));
         else entry.update(category,value,ref,update.sensitive(),actor,clock.instant());
-        String reason=MarketplaceSelection.KEY.equals(key)?"Online seller selected: "+value:"Configuration updated";
+        String reason=PlatformMarketplaceSelection.KEY.equals(key)?"Online seller selected: "+value:"Configuration updated";
         audit.record(actor,"PLATFORM_CONFIGURATION_UPDATED","CONFIGURATION",key,null,reason,correlation);return view(entry);
     }
     private void validateEmailTemplate(String key,String category,String value,boolean sensitive){

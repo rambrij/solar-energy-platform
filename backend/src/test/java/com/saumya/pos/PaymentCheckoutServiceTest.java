@@ -55,7 +55,7 @@ class PaymentCheckoutServiceTest {
         assertThatThrownBy(() -> service.tender("alice", "sale", "tender-test", new PaymentCheckoutService.TenderRequest("UPI", BigDecimal.TEN, null))).isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
     }
  @Test void retryReturnsExistingAttemptAndCannotChangeMethod(){
-  var customer=new CustomerAccess(null){public long resolve(String name){return 7;}public void lock(long id){}};
+  var customer=new CustomerAccess(null, null){public long resolve(String name){return 7;}public void lock(long id){}};
   var order=new DraftOrder("sale",1,7L,null,null,null,"ONLINE","key","hash",BigDecimal.TEN,1,"owner",Instant.now().plusSeconds(600),false);
   var attempt=new PaymentAttempt(1,"sale","UPI",BigDecimal.TEN,Instant.now());
      var attempts = (PaymentAttemptRepository) Proxy.newProxyInstance(

@@ -76,7 +76,10 @@ class ReturnsExportsAuthorizationBoundaryTest {
         denied(()->service.review("return-1",review));
         denied(()->service.inspect("return-1",inspect));
         denied(()->service.get("return-1"));
-        denied(()->service.list("REQUESTED"));
+        var queueRepository=mock(ReturnRepository.class);
+        var queue=new com.saumya.pos.returns.ReturnQueueService(queueRepository,deniedRetail(),Clock.systemUTC());
+        denied(()->queue.queue("REQUESTED",null,null,"",0,12));
+        verifyNoInteractions(queueRepository);
 
         verifyNoInteractions(cases,items,events,sales,stock,rules);
     }

@@ -271,7 +271,7 @@ The source inventory contains **65 service-type Java source files** (57 concrete
 | ReturnAuditService | history | POS_RETURN_AUDIT_VIEW and tenant/branch scope |
 | ReturnQueueService | queue | POS_RETURN_VIEW and tenant/branch scope |
 | ReturnSaleAccess | cashSale, read, lock | Internal data-plane service called by ReturnService and CashRefundService; independently validates authenticated vendor membership, exact tenant/branch and operation-specific POS_RETURN/POS_REFUND permissions before order, line or branch-policy access |
-| ReturnService | eligibility, create, review, inspect, get, list | Order ownership and POS_RETURN_* permissions; inspect invokes guarded InventoryService.inspectReturn |
+| ReturnService | eligibility, create, review, inspect, get | Order ownership and POS_RETURN_* permissions; inspect invokes guarded InventoryService.inspectReturn |
 | SubscriptionPlanServiceImpl | create, revise, setActive, list | Platform subscription-plan permissions |
 | TenantSubscriptionServiceImpl | create, transition, forTenant, all, statusCounts, events, billingHistory, mockInvoice | Platform subscription permissions and tenant/actor audit. Status counts require PLATFORM_ANALYTICS_VIEW and contain no tenant identifiers. |
 | VendorTenantProfileService | read, update | Both operations derive tenant scope only from `AuthorizationContext.current()` after `requireVendorMembership()` and require TENANT_PROFILE_VIEW or TENANT_PROFILE_UPDATE before repository access; update locks the membership tenant, checks the expected @Version value, excludes slug/lifecycle fields, and writes a transactional append-only audit containing changed field names only. |

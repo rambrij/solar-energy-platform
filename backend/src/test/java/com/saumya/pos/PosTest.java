@@ -1620,7 +1620,7 @@ class PosTest {
  @Test void archivedCartRestorePreservesSameSellerCartAndScopesOwnership(){
   customers();update("UPDATE platform_configuration SET plain_value='vendor-1' WHERE config_key='MARKETPLACE.ONLINE_VENDOR'");
   var first=asCustomer("customer",()->marketplace.put(100,new CartService.Item(1,1)));
-  asCustomer("customer",()->marketplace.archivePurchased(100,1,Map.of(1L,1)));
+  asCustomer("customer",()->{marketplace.archivePurchased(100,1,Map.of(1L,1));return null;});
   var second=asCustomer("customer",()->marketplace.put(100,new CartService.Item(1,2)));
   assertThat(asCustomer("customer",()->marketplace.history(100))).extracting(CartService.Cart::id).containsExactly(first.id());
   assertThatThrownBy(()->asCustomer("customer",()->marketplace.history(101))).isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
@@ -1636,7 +1636,7 @@ class PosTest {
  @Test void invalidArchivedCartCannotReplaceCurrentSelectedSellerCart(){
   customers();update("UPDATE platform_configuration SET plain_value='vendor-1' WHERE config_key='MARKETPLACE.ONLINE_VENDOR'");
   var first=asCustomer("customer",()->marketplace.put(100,new CartService.Item(1,1)));
-  asCustomer("customer",()->marketplace.archivePurchased(100,1,Map.of(1L,1)));
+  asCustomer("customer",()->{marketplace.archivePurchased(100,1,Map.of(1L,1));return null;});
   var current=asCustomer("customer",()->marketplace.put(100,new CartService.Item(1,1)));
   update("UPDATE products SET published=FALSE WHERE id=1");
   assertThatThrownBy(()->asCustomer("customer",()->marketplace.restore(100,new CartService.Restore(first.id(),current.id()))));
@@ -1659,7 +1659,7 @@ class PosTest {
  @Test void archivedCartHttpPermissionsAndCsrfAreEnforced() throws Exception {
   customers();update("UPDATE platform_configuration SET plain_value='vendor-1' WHERE config_key='MARKETPLACE.ONLINE_VENDOR'");
   var first=asCustomer("customer",()->marketplace.put(100,new CartService.Item(1,1)));
-  asCustomer("customer",()->marketplace.archivePurchased(100,1,Map.of(1L,1)));
+  asCustomer("customer",()->{marketplace.archivePurchased(100,1,Map.of(1L,1));return null;});
   var second=asCustomer("customer",()->marketplace.put(100,new CartService.Item(1,1)));
   mvc.perform(get("/api/v1/customer/cart/history").with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.anonymous())).andExpect(status().isUnauthorized());
   mvc.perform(get("/api/v1/customer/cart/history").with(user("alice").authorities(()->"POS_VIEW"))).andExpect(status().isForbidden());
@@ -1671,9 +1671,9 @@ class PosTest {
  @Test void concurrentRestoresCannotReplaceANewerActiveCart() throws Exception {
   customers();update("UPDATE platform_configuration SET plain_value='vendor-1' WHERE config_key='MARKETPLACE.ONLINE_VENDOR'");
   var first=asCustomer("customer",()->marketplace.put(100,new CartService.Item(1,1)));
-  asCustomer("customer",()->marketplace.archivePurchased(100,1,Map.of(1L,1)));
+  asCustomer("customer",()->{marketplace.archivePurchased(100,1,Map.of(1L,1));return null;});
   var second=asCustomer("customer",()->marketplace.put(100,new CartService.Item(1,1)));
-  asCustomer("customer",()->marketplace.archivePurchased(100,1,Map.of(1L,1)));
+  asCustomer("customer",()->{marketplace.archivePurchased(100,1,Map.of(1L,1));return null;});
   var current=asCustomer("customer",()->marketplace.put(100,new CartService.Item(1,1)));
   try(var pool=Executors.newFixedThreadPool(2)) {
    Callable<Boolean> a=()->restoreAttempt(first.id(),current.id()),b=()->restoreAttempt(second.id(),current.id());

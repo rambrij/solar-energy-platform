@@ -1860,12 +1860,6 @@
       "assignment": "Active Vendor actor; CRM_NOTE_UPDATE; tenant/customer/note scoped lookup; expected version; required reason",
       "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest; VendorCustomerCrmServiceAuthorizationBoundaryTest"
     },
-    "VendorDirectoryController#search": {
-      "actor": "PUBLIC",
-      "scope": "ACTIVE_VENDOR_DIRECTORY",
-      "assignment": "NONE",
-      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
-    },
     "VendorInvoiceController#list": {
       "actor": "VENDOR",
       "scope": "TENANT",

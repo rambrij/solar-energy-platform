@@ -1,6 +1,25 @@
-# Current implementation validation
+# Implementation validation history
 
-This document retains the previously measured marketplace/POS baseline and records the additional P0-07 actor-context increment. It does not claim the entire SRS or P0-07 release acceptance is complete.
+## Latest completed full-pipeline validation — 2026-11-29
+
+Run [46300249738](https://github.com/rambrij/solar-energy-platform/actions/runs/46300249738) completed successfully on commit `d852831afee1070fa5d2d8a99224ac769f9f2572`.
+
+| Job | Result |
+|---|---|
+| Backend H2 | **PASS** — 984 tests, 0 failures, 0 errors, 0 skipped |
+| Backend MySQL 8.4 | **PASS** — 984 tests, 0 failures, 0 errors, 12 skipped |
+| Frontend | **PASS** — 90 test files, 460 tests; production build succeeded |
+| Browser E2E | **PASS** — 21 Playwright tests |
+| P0-07 runtime acceptance | **PASS** — 18/18 scenarios in each backend lane |
+
+The report generator also recorded 52/52 P0-06 actor scenarios passing, 256/256 missing-permission HTTP checks passing, 142/142 persisted actor endpoint checks passing and zero protected routes without persisted actor authorization evidence.
+
+The branch head has since advanced through documentation corrections and a one-line cleanup removing an unnecessary `?? '/vendor'` fallback after `vendorWorkspacePath` was made total. The latest branch-head workflow run is [46302492360](https://github.com/rambrij/solar-energy-platform/actions/runs/46302492360); it was queued when this document was updated. Recheck that run before describing the latest head as CI-verified.
+
+---
+
+
+This document is a validation history, not a live status dashboard. The early 297-backend / 266-frontend counts below are historical baseline measurements and are not current suite totals. The latest completed full-pipeline run recorded here is run [46300249738](https://github.com/rambrij/solar-energy-platform/actions/runs/46300249738) on snapshot commit `d852831afee1070fa5d2d8a99224ac769f9f2572`. The subsequent branch-head documentation and redundant-fallback cleanup commits are still awaiting their own CI run; do not treat this older run as a pass for the current branch head.
 
 | Command executed from repository root | Actual result |
 | --- | --- |
@@ -57,7 +76,7 @@ The earlier command results in the table above are a historical baseline and do 
 | Git diff / whitespace check | Not run in this connector session |
 | P0-07 runtime acceptance | **PASS** — 18/18 scenarios, 0 failed, 0 not executed |
 
-The P0-07 focused workflow selectors now invoke the checked-in `AuthenticationActorContextTest`, `AuthorizationContextTest`, `AuthenticationServiceTest`, `IdentityProvisioningServiceTest` and three persisted P0-07 `PosTest` HTTP scenarios in both H2 and MySQL 8.4 jobs, followed by the complete backend suite. The contradictory legacy Customer-reuse denial assertion was updated to RC-01. The latest commits still have no retrievable CI status checks or associated PR workflow runs, and no local Maven run was available through the repository integration. This is not evidence of a pass. Do not use the historical 297 backend / 266 frontend counts as sign-off for P0-07. Record actual H2 and MySQL 8.4 results before marking this increment accepted.
+The current `.github/workflows/pos-tests.yml` does not define a separate P0-07-only selector step. It runs the Platform Support acceptance step, the complete backend suite on H2 and MySQL 8.4, the frontend test/build job and a separate Playwright browser E2E job. P0-07 runtime scenarios are resolved against the full-suite Surefire reports by the existing authorization evidence generator. The 2026-11-29 completed run above reports 18/18 P0-07 runtime acceptance scenarios passing in both backend lanes. The older pending statements in this document describe the state before run 44891619695 and are retained only as historical investigation notes.
 
 
 ### Follow-up gate corrections — 2026-11-21
@@ -84,4 +103,4 @@ The P0-07 focused workflow selectors now invoke the checked-in `AuthenticationAc
 
 ### P0-07 verified acceptance result — 2026-11-21
 
-The P0-07 focused workflow selectors invoke `AuthenticationActorContextTest`, `AuthorizationContextTest`, `AuthenticationServiceTest`, `IdentityProvisioningServiceTest` and the three persisted P0-07 `PosTest` HTTP scenarios in both H2 and MySQL 8.4 jobs, followed by the complete backend suite. The contradictory legacy Customer-reuse denial assertion was updated to RC-01. Successful GitHub Actions run [44891619695](https://github.com/rambrij/solar-energy-platform/actions/runs/44891619695) verifies 630/630 tests passing in each backend database job and all 18/18 declared P0-07 runtime acceptance scenarios passing.
+The current workflow runs the full backend suite on H2 and MySQL 8.4 rather than a separate P0-07-only selector job. The historical run [44891619695](https://github.com/rambrij/solar-energy-platform/actions/runs/44891619695) recorded 630/630 tests passing in each backend database job and all 18/18 declared P0-07 runtime acceptance scenarios passing. The later completed full-pipeline run [46300249738](https://github.com/rambrij/solar-energy-platform/actions/runs/46300249738) also reported 18/18 P0-07 runtime acceptance scenarios passing in both backend lanes.

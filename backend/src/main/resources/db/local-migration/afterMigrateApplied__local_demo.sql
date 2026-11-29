@@ -1,4 +1,4 @@
--- Local development only. Seed a database immediately after V1 is applied.
+-- Local development only. Seed a database after the production Flyway migration chain has been applied.
 START TRANSACTION;
 
 DROP TEMPORARY TABLE IF EXISTS demo_check;

@@ -2,9 +2,9 @@
 
 ## Purpose
 
-This repository is still in development. Authorization migrations and local seed scripts are maintained as a clean-install baseline; backward compatibility with earlier development databases is intentionally not supported.
+This repository is still in development. Backward compatibility with earlier development databases is intentionally not supported. A clean local install applies the current ordered production Flyway SQL migrations, then runs the local-only seed callback when the `local` Spring profile is active.
 
-Use this procedure when switching to the current RBAC implementation or when an earlier Flyway run left a failed/inconsistent schema. It deletes the local Compose database volume and rebuilds the schema from the single Flyway V1 baseline.
+Use this procedure only for a disposable local Compose database, including when an earlier Flyway run left that local schema inconsistent. It deletes the local Compose database volume and rebuilds the schema from the checked-in migration chain `V1` through `V29`.
 
 > **Destructive operation:** the reset permanently deletes every database, tenant, employee, role, permission, product, inventory row, order, payment, audit record and other data stored in this Compose MySQL volume. Confirm that the selected Compose project is only your disposable local development environment. Do not use this procedure against production, staging or any database containing data you need.
 
@@ -26,19 +26,19 @@ git status --short --branch
 
 ## 2. Check local configuration
 
-Keep your existing ignored .env file, or create it from the tracked template:
+Keep your existing ignored `.env` file, or create it from the tracked template:
 
 ```powershell
 Copy-Item .env.example .env
 ```
 
-Set DB_PASSWORD and MYSQL_ROOT_PASSWORD to local-only secrets. The local profile must be active:
+Set `DB_PASSWORD` and `MYSQL_ROOT_PASSWORD` to local-only secrets. The local profile must be active:
 
 ```dotenv
 SPRING_PROFILES_ACTIVE=local
 ```
 
-Do not commit .env or use demo credentials outside local development.
+Do not commit `.env` or use demo credentials outside local development.
 
 ## 3. Stop containers and delete the disposable database volume
 
@@ -48,7 +48,7 @@ Run:
 docker compose down -v
 ```
 
-This removes the Compose MySQL named volume (mysql-data), not merely the MySQL container. Verify that no container from this Compose project is still running:
+This removes the Compose MySQL named volume (`mysql-data`), not merely the MySQL container. Verify that no container from this Compose project is still running:
 
 ```powershell
 docker compose ps -a
@@ -66,19 +66,19 @@ docker compose logs --tail 200 mysql
 docker compose logs -f backend
 ```
 
-The Compose MySQL command includes log-bin-trust-function-creators=ON for the append-only platform audit triggers when binary logging is enabled. A newly created container receives this setting. Flyway then creates the schema from the repository's V1 migration. Wait for the backend's successful Spring Boot startup before opening the application at http://localhost:8080.
+The Compose MySQL command includes `log-bin-trust-function-creators=ON` for append-only platform audit triggers when binary logging is enabled. A newly created container receives this setting. Flyway applies the ordered production migrations `V1` through `V29`; the local profile then runs the local-only `afterMigrateApplied` seed callback. Wait for successful Spring Boot startup before opening the application at http://localhost:8080.
 
-If startup fails, stop and inspect the first Flyway or Spring exception. Do not run flyway repair, manually delete flyway_schema_history rows, or manually edit checksums as a workaround for this clean-install workflow.
+If startup fails, inspect the first Flyway or Spring exception. Do not run `flyway repair`, manually delete `flyway_schema_history` rows, or edit checksums as a workaround for this clean-install workflow.
 
 ## 5. Expected authorization and local seed sequence
 
-V1 creates the schema, the tenant-owned role and assignment tables, both permission catalogues, and append-only platform audit triggers. The local callback seeds the demo tenants, branch stock locations, catalogue, inventory, identities, role assignments, and subscription entitlements. Supported role snapshots carry their template origin when inserted. Deferred demo roles remain unassigned.
+The production migration chain creates the application schema, domain tables, constraints, indexes and audit structures. The local callback seeds the demo tenants, branches, registers, catalogue, inventory, global identities, role templates, role assignments and subscription entitlements. The callback runs after the versioned migration chain; it is not a replacement for the production migrations.
 
-Platform authority remains separate from vendor RBAC. No vendor role may contain PLATFORM_* permissions. Vendor effective permissions are resolved from active persisted tenant role assignments and role permission rows, filtered by the tenant entitlement policy and then constrained by authenticated tenant, branch, register and session assignments.
+Platform authority remains separate from vendor RBAC. No vendor role may contain `PLATFORM_*` permissions. Vendor effective permissions are resolved from active persisted tenant role assignments and role permission rows, filtered by tenant entitlement policy and constrained by authenticated tenant, branch, register and session assignments.
 
 ## 6. Verify database state
 
-Connect to the solar schema and run:
+Connect to the `solar` schema and run:
 
 ```sql
 SELECT installed_rank, version, description, success
@@ -110,15 +110,16 @@ WHERE (template_key IS NULL) <> (template_version IS NULL)
 
 Expected results:
 
-- Flyway history contains exactly one successful versioned migration, V1.
-- Supported standard role rows have template_key populated and template_version=1.
-- Only VENDOR_ADMIN, POS_CASHIER, SALES_MANAGER, INVENTORY_MANAGER and ACCOUNTANT receive demo role assignments.
-- Deferred demo employee identities have no active employee_role_assignments.
-- employee_permissions_table is 0.
-- vendor_platform_permissions is 0.
-- roles_with_invalid_template_origin is 0.
+- Flyway history contains the 29 successful versioned production migrations `V1` through `V29`.
+- The local-only seed callback runs after those migrations when `SPRING_PROFILES_ACTIVE=local`.
+- Supported standard role rows have `template_key` populated and `template_version=1`.
+- Local demo assignments cover `VENDOR_ADMIN`, `POS_CASHIER`, `SALES_MANAGER`, `SALES_EXECUTIVE`, `INVENTORY_MANAGER`, `ACCOUNTANT`, `OPERATIONS_MANAGER`, `SERVICE_MANAGER` and `SERVICE_ENGINEER`.
+- `CONTENT_MANAGER` remains a deferred demo identity without an active role assignment.
+- `employee_permissions_table` is 0.
+- `vendor_platform_permissions` is 0.
+- `roles_with_invalid_template_origin` is 0.
 
-See [Local demo accounts, tenant roles and permissions](../demo/README.md) for fixture credentials and exact supported permission snapshots.
+See [Local demo accounts, tenant roles and permissions](../demo/README.md) for local-only fixture credentials and supported permission snapshots.
 
 ## 7. Rebuild after code changes
 
@@ -129,4 +130,4 @@ docker compose up --build -d
 docker compose logs -f backend
 ```
 
-Do not reset the database for every code change. Reset is required when intentionally changing the disposable development migration baseline or when moving from the old development authorization schema to this clean RBAC baseline.
+Do not reset the database for every code change. Reset only when intentionally rebuilding the disposable local database from the current migration chain or recovering from an inconsistent local development database.

@@ -11,7 +11,7 @@ For employee-specific steps, supported role permissions, and current restriction
 
 ## Provisioning model
 
-The local Spring profile runs a Flyway callback after V1 is applied. The callback creates the three tenant fixtures and current demo identities, materializes the supported standard roles per tenant, and explicitly assigns employees to their persisted roles.
+The local Spring profile runs a Flyway callback after the production migration chain V1–V29 has been applied. The callback creates the three tenant fixtures and current demo identities, materializes the supported standard roles per tenant, and explicitly assigns employees to their persisted roles.
 
 Authorization resolves active employee_role_assignments joined to active tenant-owned vendor_roles and vendor_role_permissions, then applies tenant entitlements and branch/register/session restrictions. Platform permissions remain in the separate global platform-authority store and are never inserted into vendor roles.
 
@@ -43,7 +43,7 @@ Follow [Clean Development Database Setup](../implementation/CLEAN_DEVELOPMENT_DA
 
 The platform identity receives platform permissions only through platform_user_permissions. It has no vendor employee membership, vendor role, commercial catalogue, POS, inventory or customer-order access. No permanent Platform Support login is seeded.
 
-On a fresh local V1 install, this login can open the tenant directory and lifecycle controls, subscription plans and tenant subscriptions, platform health and audit, support access, global configuration, and platform identities. The configuration screen stores non-sensitive values and external secret references. Provider execution and email delivery depend on the integrations implemented and configured for the deployment.
+On a fresh local install using migrations V1–V29, this login can open the tenant directory and lifecycle controls, subscription plans and tenant subscriptions, platform health and audit, support access, global configuration, and platform identities. The configuration screen stores non-sensitive values and external secret references. Provider execution and email delivery depend on the integrations implemented and configured for the deployment.
 
 In **Subscription plans**, select **Revise plan** to start from the current version and save new terms. Prior versions remain visible in the plan catalogue. In **Support access**, select **Revoke** on an active grant and enter the reason to record the revocation in the platform audit.
 
@@ -51,7 +51,7 @@ In **Subscription plans**, select **Revise plan** to start from the current vers
 
 In **Configuration**, use **Email templates** to save a plain-text subject and body, or choose **Edit template** beside a saved template. Template editing does not send email. Use **Payment providers** to record vendor and subscription provider names separately and to store a reference for the platform subscription credential. The API redacts the credential reference on reads. These settings do not enable a gateway or change the checkout adapter. The vendor mock adapter is controlled by the existing local/test deployment flag.
 
-If a disposable local database was seeded before the tenant-view, configuration, and identity grants were added, use the clean database reset above. The seed callback applies when Flyway installs V1 and does not rewrite permissions at every restart.
+If a disposable local database was seeded before the tenant-view, configuration, and identity grants were added, use the clean database reset above. The seed callback runs after the production migration chain and does not rewrite permissions at every restart.
 
 ## Vendor employee credentials
 

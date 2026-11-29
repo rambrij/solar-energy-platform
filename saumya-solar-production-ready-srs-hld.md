@@ -205,7 +205,7 @@ Example route design:
 
 - / and /shop — marketplace entry points redirected to the selected seller
 - /vendors/{selectedVendorSlug}/products — canonical public storefront and catalogue
-- Legacy /vendors/{slug} routes are accepted only when slug equals the current selected seller; all other slugs return not found or redirect to the canonical selected seller.
+- Only `/vendors/{selectedVendorSlug}/products` and its numeric product-detail child route are valid. Bare `/vendors/{slug}` and unselected vendor slugs return not found; no legacy storefront aliases or redirects are supported.
 - /vendors/{vendorSlug}/products/{productSlug} — product detail
 - /customer/* — global customer portal
 - /vendor/* — authenticated vendor workspace
@@ -1458,7 +1458,7 @@ A provider payment may move through CREATED, REQUIRES_CUSTOMER_ACTION, AUTHORIZE
 
 ### 21.4 Quality and accessibility
 
-- OpenAPI contract tests and API compatibility checks.
+- OpenAPI contract tests and current V2 API contract-conformance checks.
 - Unit, integration, browser and security tests are required.
 - Core transactional screens target WCAG 2.2 AA.
 - Responsive desktop/tablet/mobile web behavior.

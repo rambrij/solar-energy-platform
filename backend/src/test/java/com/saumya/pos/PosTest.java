@@ -80,6 +80,7 @@ class PosTest {
   update("INSERT INTO tenants(id,name,slug,legal_name,lifecycle_status) VALUES(1,'Vendor A','vendor-1','Vendor A','ACTIVE'),(2,'Vendor B','vendor-2','Vendor B','ACTIVE')");
   update("INSERT INTO branches(id,tenant_id,name) VALUES(1,1,'A'),(2,2,'B')");
   employee("alice",1,1);employee("bob",2,2);
+  update("INSERT INTO platform_configuration(config_key,category,plain_value,is_sensitive,updated_by) VALUES('MARKETPLACE.ONLINE_VENDOR','MARKETPLACE','vendor-1',FALSE,'alice')");
   var entitlementFixture=new com.saumya.pos.isolation.TenantIsolationFixture(db,encoder);
   entitlementFixture.seedEntitlements(1,"alice");
   entitlementFixture.seedEntitlements(2,"bob");
@@ -1498,7 +1499,7 @@ class PosTest {
 
  void customers(){
   update("UPDATE tenants SET slug=CONCAT('vendor-',id),online_branch_id=id");
-  update("INSERT INTO platform_configuration(config_key,category,plain_value,is_sensitive,updated_by) VALUES('MARKETPLACE.ONLINE_VENDOR','MARKETPLACE','vendor-1',FALSE,'alice')");
+  update("UPDATE platform_configuration SET plain_value='vendor-1' WHERE config_key='MARKETPLACE.ONLINE_VENDOR'");
   update("INSERT INTO users(id,username,password_hash,enabled) VALUES(100,'customer',?,TRUE),(101,'other-customer',?,TRUE)",encoder.encode("CustomerPassword"),encoder.encode("OtherPassword"));
   update("INSERT INTO customer_profiles(id,user_id) VALUES(100,100),(101,101)");
  }
@@ -2598,6 +2599,7 @@ class PosTest {
     catch(Exception e){connection.rollback();throw e;}
    }
   }
+  update("INSERT INTO platform_configuration(config_key,category,plain_value,is_sensitive,updated_by) VALUES('MARKETPLACE.ONLINE_VENDOR','MARKETPLACE','saumya-rooftops',FALSE,'superadmin@platform.demo.test')");
  }
  String demoToken(String username,String password){return authentication.login(username,password).accessToken();}
  @Test void demoSeedHasRealCredentialsLeastPrivilegeAndPlatformSelectedPublicCatalogue() throws Exception {

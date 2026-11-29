@@ -2166,6 +2166,42 @@
           "expectedCallCount": 1
         }
       ]
+    },
+    {
+      "callee": "com.saumya.pos.cart.CartService#requireFeature",
+      "parameter": "tenant",
+      "callers": [
+        {
+          "caller": "com.saumya.pos.cart.CartService#view",
+          "expression": "cart.tenantId()",
+          "argumentIndex": 0,
+          "expectedCallCount": 1
+        },
+        {
+          "caller": "com.saumya.pos.cart.CartService#put",
+          "expression": "vendor.id()",
+          "argumentIndex": 0,
+          "expectedCallCount": 2
+        },
+        {
+          "caller": "com.saumya.pos.cart.CartService#remove",
+          "expression": "current.tenantId()",
+          "argumentIndex": 0,
+          "expectedCallCount": 1
+        },
+        {
+          "caller": "com.saumya.pos.cart.CartService#quote",
+          "expression": "current.tenantId()",
+          "argumentIndex": 0,
+          "expectedCallCount": 1
+        },
+        {
+          "caller": "com.saumya.pos.cart.CartService#restore",
+          "expression": "archived.tenantId()",
+          "argumentIndex": 0,
+          "expectedCallCount": 2
+        }
+      ]
     }
   ],
   "trustedServiceTenantParameters": {

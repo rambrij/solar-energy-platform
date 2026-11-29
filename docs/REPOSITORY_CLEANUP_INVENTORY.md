@@ -69,7 +69,7 @@ The authorization inventory was reported as 443 controls in the P2-04 record and
 
 ## 4. Database and Flyway inventory
 
-Production Flyway now discovers only `V1__base_schema.sql`. The local profile adds an `afterMigrateApplied` seed callback. V1 includes the final table definitions, constraints, generated columns, MySQL platform audit triggers, identity and business ID sequences, and the authorization catalogues. Reset disposable databases that used the prior migration history. The governing documents retain dated evidence from earlier implementation increments.
+Production Flyway currently applies the ordered `V1__base_schema.sql` through `V29__installation_commissioning_checklist.sql` migrations. These migrations collectively define the current schema, constraints, generated columns, MySQL platform audit triggers, identity/business sequences, authorization catalogues and later domain tables. They are the active clean-install schema history, not a compatibility layer. The local profile adds an `afterMigrateApplied` seed callback. Do not delete or collapse migrations until a generated final-schema baseline and clean-install H2/MySQL validation are available.
 
 
 ## 5. Local development, Docker and CI

@@ -49,8 +49,8 @@ Tenant activation and subscription activation are separate. The Platform actor h
 
 ## Subscription plans and tenant subscriptions
 
-1. In **Subscription plans**, enter the price, currency, billing period, and limits. Use **Included features** to choose what the plan permits. The vendor workspace displays only the options allowed by both the assigned plan version and the user's effective role. Set **Eligible for trial** to record trial eligibility and save the first version. Trial activation and duration require an approved policy before they can change subscription access.
-2. Use **Revise plan** to edit the current terms and save a new version. Older terms remain in the catalogue and existing subscription records keep their version. Expand a saved version under **Plan catalogue** to review its limits, grace period, trial eligibility, invoice description, author, feature entitlements, and tax metadata. Use **Enable plan** or **Disable plan** to manage availability for new subscriptions.
+1. In **Subscription plans → Plan catalogue**, click **Add default plans** to create any missing Trial, Basic, Premium, and Enterprise offers. Trial has one offer, and each paid tier has monthly, quarterly, and yearly offers. The action preserves existing keys, including plans previously removed from new subscriptions. To create a different offer manually, enter its terms under **Create subscription plan** and choose **Add plan**.
+2. Use **Revise plan** and **Save plan version** to edit an offer. Under **Plan catalogue**, expand the version summary to view its terms and entitlements. Older versions remain available and existing subscriptions keep their assigned version. To remove an offer from new subscriptions, choose **Delete plan → Confirm delete**. This retires the offer and preserves its versions, subscriptions, and invoices. Use **Restore plan** to make the same offer available again.
 3. Use the top **Tenant subscriptions** link. Choose a tenant, plan, start date, and reason. **Use plan interval** calculates the end from the selected monthly, quarterly, or yearly plan version. Dates that do not exist in the target month use that month's last day. Choose **Enter end date** for an explicit period. Open **Billing and events** for history and permitted transitions. Expand **Saved subscription terms** to see the snapshot captured at assignment, including the price, limits, trial eligibility, and grace period when recorded. Local demo subscriptions can have a limited snapshot. The local subscription mock can activate or reactivate eligible subscriptions. The vendor checkout mock is separate.
 4. A subscription in **Grace period** shows its deadline. Once that deadline passes, vendor writes lose their grace entitlement and the background worker records **Suspended** in billing events. The worker leaves the vendor's tenant lifecycle and existing records intact.
 5. In **Billing and events**, choose one of the transitions available for the current status and enter a reason. The page refreshes the status and history after saving. If the subscription changed after you opened it, refresh before trying again.
@@ -70,7 +70,16 @@ Each saved plan version has one billing interval, one price, and its own entitle
 | Premium | ₹2,999 | ₹8,367 | ₹28,790 |
 | Enterprise | From ₹9,999 | From ₹26,997 | From ₹89,991 |
 
-These INR prices are planning examples before tax. Check the saved plan version for the actual charge and tax metadata. **Eligible for trial** records eligibility. A 14-day trial still requires an approved activation and expiry policy.
+**Add default plans** uses the INR amounts above before tax and leaves tax metadata empty for review. Enterprise starts at the listed minimums. Review and revise the saved prices and taxes before assigning plans. The Trial preset is ₹0 with a monthly billing interval and the **Eligible for trial** flag. Adding it does not start a 14-day trial or assign it to a tenant.
+
+| Default preset | Included users | Storage (MB) | Branches | Warehouses | Included features | Grace days |
+| --- | --- | --- | --- | --- | --- | --- |
+| Trial | 1 | 512 | 1 | 0 | Point of sale and Catalogue | 0 |
+| Basic | 2 | 1,024 | 1 | 0 | Trial features plus Inventory, Staff and roles, Leads, Quotations, Orders, and Reporting | 7 |
+| Premium | 6 | 10,240 | 3 | 2 | All supported features in the matrix below | 7 |
+| Enterprise | 50 | 51,200 | 10 | 10 | All supported features in the matrix below | 7 |
+
+The included user count includes the Vendor Admin. These starter limits apply to each interval within a tier. Review them before assignment and adjust them through a new version.
 
 | Included feature | Entitlement key | Monthly | Quarterly | Yearly | What it covers |
 | --- | --- | --- | --- | --- | --- |

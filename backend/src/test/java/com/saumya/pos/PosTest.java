@@ -2994,9 +2994,9 @@ class PosTest {
     VALUES(1,?,'P2-CROSS-INVOICE-B','Vendor A','A',100)
     """,orderB)).isInstanceOf(org.springframework.dao.DataAccessException.class);
   assertThatThrownBy(()->db.update("""
-    INSERT INTO vendor_payment_attempts(id,tenant_id,order_id,method,merchant_account,state,amount,created_at,idempotency_key,request_hash)
-    VALUES('p2-cross-payment-bad',1,?,'UPI','merchant-a','PENDING',100,CURRENT_TIMESTAMP,'p2-cross-payment-key-bad',REPEAT('b',64))
-    """,orderB)).isInstanceOf(org.springframework.dao.DataAccessException.class);
+    INSERT INTO vendor_payment_attempts(id,tenant_id,order_id,method,merchant_account,state,amount,order_total,provider_key,created_at,idempotency_key,request_hash)
+    VALUES('p2-cross-payment-bad',1,?,'UPI','merchant-a','PENDING',?,?,'MOCK',CURRENT_TIMESTAMP,'p2-cross-payment-key-bad',REPEAT('b',64))
+    """,orderB,totalB,totalB)).isInstanceOf(org.springframework.dao.DataAccessException.class);
   assertThatThrownBy(()->db.update("""
     INSERT INTO receipt_document_audit(id,tenant_id,branch_id,order_id,actor,reason,content_sha256,content_length,created_at)
     VALUES('p2-cross-receipt-bad',1,1,?,'alice','Cross tenant copy',REPEAT('b',64),128,CURRENT_TIMESTAMP)
@@ -3069,9 +3069,9 @@ class PosTest {
 
   assertThatThrownBy(()->db.update("INSERT INTO vendor_invoices(tenant_id,order_id,invoice_number,seller_name,outlet_name,total) VALUES(2,?,'P2-CROSS-INVOICE-REVERSE','Vendor B','B',100)",orderA)).isInstanceOf(org.springframework.dao.DataAccessException.class);
   assertThatThrownBy(()->db.update("""
-    INSERT INTO vendor_payment_attempts(id,tenant_id,order_id,method,merchant_account,state,amount,created_at,idempotency_key,request_hash)
-    VALUES('p2-cross-payment-reverse',2,?,'UPI','merchant-b','PENDING',100,CURRENT_TIMESTAMP,'p2-cross-payment-key-reverse',REPEAT('b',64))
-    """,orderA)).isInstanceOf(org.springframework.dao.DataAccessException.class);
+    INSERT INTO vendor_payment_attempts(id,tenant_id,order_id,method,merchant_account,state,amount,order_total,provider_key,created_at,idempotency_key,request_hash)
+    VALUES('p2-cross-payment-reverse',2,?,'UPI','merchant-b','PENDING',?,?,'MOCK',CURRENT_TIMESTAMP,'p2-cross-payment-key-reverse',REPEAT('b',64))
+    """,orderA,totalA,totalA)).isInstanceOf(org.springframework.dao.DataAccessException.class);
   assertThatThrownBy(()->db.update("""
     INSERT INTO receipt_document_audit(id,tenant_id,branch_id,order_id,actor,reason,content_sha256,content_length,created_at)
     VALUES('p2-cross-receipt-reverse',2,2,?,'bob','Cross tenant copy',REPEAT('b',64),128,CURRENT_TIMESTAMP)

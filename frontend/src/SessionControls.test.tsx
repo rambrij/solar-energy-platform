@@ -59,14 +59,14 @@ it('uses a recognized vendor route when the switched membership has no navigatio
  expect(switchActorContext).toHaveBeenCalledWith('VENDOR');
 });
 
-it.each([{ displayName: ' Asha Rao ', greeting: 'Asha Rao' }, { displayName: ' ', greeting: 'buyer@example.test' }])(
- 'uses the customer profile name or falls back to email', async ({displayName,greeting})=>{
+it.each([{ displayName: ' Asha Rao ', greeting: 'Hi, Asha Rao · Customer' }, { displayName: ' ', greeting: 'Hi, Customer' }])(
+ 'uses the customer profile name or uses a generic greeting', async ({displayName,greeting})=>{
   vi.mocked(useSession).mockReturnValue({status:'authenticated',loading:false,refreshing:false,account:{
    username:'buyer@example.test',tenantId:null,branchId:null,membershipId:null,permissions:['CUSTOMER'],actorType:'CUSTOMER',
    availableActorTypes:['CUSTOMER']
   },error:null});
   vi.mocked(marketplaceApi).mockResolvedValue({displayName});
   render(<SessionControls greetCustomer/>);
-  await waitFor(()=>expect(screen.getByLabelText('Active actor context').textContent).toBe(`Hi, ${greeting} · Customer`));
+  await waitFor(()=>expect(screen.getByLabelText('Active actor context').textContent).toBe(greeting));
   expect(marketplaceApi).toHaveBeenCalledWith('/api/v1/customer/profile');
  });

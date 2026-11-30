@@ -126,9 +126,9 @@
   border-radius: .65rem;
   background: white;
 }
-#vendor-enquiry form { display: grid; gap: .8rem; max-width: 35rem; }
-#vendor-enquiry label { display: grid; gap: .3rem; }
-#vendor-enquiry label:has(input[type="checkbox"]) { display: flex; gap: .5rem; }
+:is(#vendor-enquiry, .marketplace-contact) form { display: grid; gap: .8rem; max-width: 35rem; }
+:is(#vendor-enquiry, .marketplace-contact) label { display: grid; gap: .3rem; }
+:is(#vendor-enquiry, .marketplace-contact) label:has(input[type="checkbox"]) { display: flex; gap: .5rem; }
 
 @media (min-width: 1050px) {
   .marketplace-menu > summary { display: none; }

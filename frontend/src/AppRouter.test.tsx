@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import AppRouter from './AppRouter';
 import { marketplaceApi } from './marketplaceApi';
@@ -83,4 +83,25 @@ it.each([
   expect(await screen.findByRole('heading', { level: 1, name: relatedTitle })).toBeTruthy();
   expect(window.location.pathname).toBe(relatedPath);
   expect(vi.mocked(marketplaceApi).mock.calls.every(([endpoint]) => endpoint === '/api/v1/marketplace/storefront')).toBe(true);
+});
+
+it('opens About and Contact Us publicly and sends enquiries to the selected seller', async () => {
+  authenticate();
+  vi.mocked(marketplaceApi).mockImplementation(async path =>
+    path === '/api/v1/marketplace/storefront' ? { slug: 'solar', name: 'Solar Vendor' } : {});
+  window.history.replaceState({}, '', '/about');
+  render(<AppRouter />);
+  expect(await screen.findByRole('heading', { level: 1, name: 'About' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('main').querySelector('a[href="/contact"]')!);
+  expect(await screen.findByRole('heading', { level: 1, name: 'Contact Us' })).toBeTruthy();
+  expect(await screen.findByRole('heading', { name: 'Send a message to Solar Vendor' })).toBeTruthy();
+  expect((screen.getByLabelText('What do you need?') as HTMLSelectElement).value).toBe('General Enquiry');
+  fireEvent.change(screen.getByLabelText('Your name'), { target: { value: 'Asha' } });
+  fireEvent.change(screen.getByLabelText('Email address'), { target: { value: 'asha@example.test' } });
+  fireEvent.change(screen.getByLabelText('Your question'), { target: { value: 'Can you help me choose a panel?' } });
+  fireEvent.click(screen.getByLabelText(/I agree to share/));
+  fireEvent.click(screen.getByRole('button', { name: 'Send enquiry' }));
+  await screen.findByText('Your enquiry has been sent to this vendor.');
+  expect(marketplaceApi).toHaveBeenCalledWith('/api/v1/marketplace/vendors/solar/enquiries', 'POST',
+    expect.objectContaining({ message: 'General Enquiry\n\nCan you help me choose a panel?', consent: true }));
 });

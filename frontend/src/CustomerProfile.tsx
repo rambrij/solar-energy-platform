@@ -2,7 +2,7 @@ import {useEffect,useState} from 'react';
 import {marketplaceApi} from './marketplaceApi';
 
 type Profile={id:number;displayName:string|null;email:string};
-export default function CustomerProfile(){
+export default function CustomerProfile({onDisplayNameSaved}: {onDisplayNameSaved?: (name: string | null) => void}){
  const [profile,setProfile]=useState<Profile>(),[name,setName]=useState(''),[busy,setBusy]=useState(true),[saving,setSaving]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
  async function load(){
   setBusy(true);setError('');
@@ -13,7 +13,7 @@ export default function CustomerProfile(){
  useEffect(()=>{void load();},[]);
  async function save(event:React.FormEvent){
   event.preventDefault();setSaving(true);setError('');setNotice('');
-  try{const value:Profile=await marketplaceApi('/api/v1/customer/profile','PUT',{displayName:name.trim()||null});setProfile(value);setName(value.displayName??'');setNotice('Profile updated.');}
+  try{const value:Profile=await marketplaceApi('/api/v1/customer/profile','PUT',{displayName:name.trim()||null});setProfile(value);setName(value.displayName??'');setNotice('Profile updated.');onDisplayNameSaved?.(value.displayName);}
   catch{setError('Profile update was not confirmed. Your previous profile values remain saved.');}
   finally{setSaving(false);}
  }

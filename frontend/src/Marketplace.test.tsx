@@ -262,3 +262,20 @@ it('opens the catalogue from packages and keeps search available on the page', a
   expect(await screen.findByRole('textbox', { name: 'Search products' })).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Go to' })).toBeNull();
 });
+
+it('updates the header immediately when the customer saves a display name', async () => {
+  window.history.replaceState({}, '', '/customer/profile');
+  vi.mocked(marketplaceApi).mockImplementation(async (path, method) => {
+    if (path === '/api/v1/customer/profile') {
+      return { id: 1, displayName: method === 'PUT' ? 'Asha Rao' : null, email: 'customer@test.local' };
+    }
+    return publicResult(path);
+  });
+  render(<Marketplace />);
+  const name = await screen.findByRole('textbox', { name: 'Display name' });
+  const header = screen.getByLabelText('Active actor context');
+  expect(header.textContent).toBe('Hi, Customer');
+  fireEvent.change(name, { target: { value: 'Asha Rao' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save profile' }));
+  await waitFor(() => expect(header.textContent).toBe('Hi, Asha Rao · Customer'));
+});

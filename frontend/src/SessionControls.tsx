@@ -13,7 +13,7 @@ function vendorWorkspacePath(permissions: string[]) {
  return navigationItems('pos').find(item => hasNavigationPermission(item.id, permissions))?.path ?? '/vendor/pos';
 }
 
-export default function SessionControls({ greetCustomer = false }: { greetCustomer?: boolean }){
+export default function SessionControls({ greetCustomer = false, customerDisplayName }: { greetCustomer?: boolean; customerDisplayName?: string | null }){
  const {account}=useSession();
  const path=usePathname();
  const [open,setOpen]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState('');
@@ -32,9 +32,17 @@ export default function SessionControls({ greetCustomer = false }: { greetCustom
  const nextActor:Exclude<ActorType,'PLATFORM'>|null=hasDualContext?(account?.actorType==='CUSTOMER'?'VENDOR':account?.actorType==='VENDOR'?'CUSTOMER':null):null;
  const nextLabel=nextActor==='CUSTOMER'?'Customer workspace':'Vendor workspace';
  const vendorPath=account?.actorType==='VENDOR'&&path!=='/vendor'&&!path.startsWith('/vendor/')?vendorWorkspacePath(account.permissions):undefined;
+ const showCustomerGreeting=greetCustomer&&account?.actorType==='CUSTOMER';
+ const savedName=customerDisplayName===undefined
+  ? customerName?.username===customerUsername ? customerName?.name : undefined
+  : customerDisplayName?.trim();
+ const actorLabel=account?.actorType==='CUSTOMER'?'Customer':account?.actorType==='VENDOR'?'Vendor':'Platform';
+ const identityLabel=showCustomerGreeting
+  ? savedName ? `Hi, ${savedName} · Customer` : 'Hi, Customer'
+  : `${account?.username} · ${actorLabel}`;
  return <div className="session-controls">
   {account?<>
-   <span aria-label="Active actor context">{greetCustomer&&account.actorType==='CUSTOMER'?'Hi, ':''}{customerUsername&&customerName?.username===customerUsername&&customerName.name?customerName.name:account.username} · {account.actorType==='CUSTOMER'?'Customer':account.actorType==='VENDOR'?'Vendor':'Platform'}</span>
+   <span aria-label="Active actor context">{identityLabel}</span>
    {vendorPath&&<a href={vendorPath}>Open vendor workspace</a>}
    {nextActor&&<button disabled={busy} onClick={async()=>{
     setBusy(true);setError('');

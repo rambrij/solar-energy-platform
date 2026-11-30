@@ -4,6 +4,12 @@ export const marketplaceGuides = [
   { route: 'mounting-structures', path: '/mounting-structures', label: 'Mounting Guide' },
 ] as const;
 
+export const marketplaceInfoPages = [
+  { route: 'about', path: '/about', label: 'About' },
+  { route: 'contact', path: '/contact', label: 'Contact Us' },
+] as const;
+export const marketplacePublicPages = [...marketplaceGuides, ...marketplaceInfoPages];
+
 export type WorkspaceMode = 'pos' | 'online';
 export type NavigationItem = {
   id: string;
@@ -108,7 +114,7 @@ export function resolveWorkspaceRoute(mode: WorkspaceMode, pathname = window.loc
   const path = normalizedPathname(pathname);
 
   if (mode === 'online') {
-    const guide = marketplaceGuides.find(item => item.path === path);
+    const guide = marketplacePublicPages.find(item => item.path === path);
     if (guide) return guide.route;
     if (path === '/customer/associate') return 'customer-purchases';
     if (path === '/shop/solar-packages') return 'storefront-packages';

@@ -1,6 +1,6 @@
 # Marketplace navigation and sitemap
 
-The marketplace header links directly to **Products**, **Solar Packages**, **Solar Technology**, and **Mounting Guide**. Hover over **Products** or open its category toggle to pick a category. Use **Search products** on the catalogue page. Expand **Shop by category** to select a different category or use **Clear filters** to reset the catalogue filters. Solar Packages opens a separate page for the selected vendor. Customers use the left sidebar to access their account and open **My Single-Vendor Cart**.
+The marketplace header links directly to **Products**, **Solar Packages**, **Solar Technology**, and **Mounting Guide**. Hover over **Products** or open its category toggle to pick a category. Use **Search products** on the catalogue page. Expand **Shop by category** to select a different category or use **Clear filters** to reset the catalogue filters. Solar Packages opens a separate page for the selected vendor. Customers use the left sidebar to access their account and open **My Single-Vendor Cart**. Set your greeting in **Account → My Profile → Display name**. A blank name shows **Hi, Customer**.
 
 Only one active vendor selected by the Platform Super Admin appears in public online shopping. Select or replace the seller from **Platform → Tenants → Set as online seller** on an ACTIVE tenant. The selection is persisted in audited platform configuration. Every other vendor remains available through its authenticated POS and tenant workspace. If no seller is selected, online shopping is unavailable.
 
@@ -15,6 +15,8 @@ The portal uses English. Public catalogue, product detail, and package prices ar
 | Product detail | `/vendors/{vendorSlug}/products/{productId}` | Public, published product from the selected vendor |
 | Solar Technology | `/solar-technology` | Public guide to panel types and quote comparisons |
 | Mounting Guide | `/mounting-structures` | Public guide to rooftop and ground mounting |
+| About | `/about` | Public introduction to the marketplace |
+| Contact Us | `/contact` | Public enquiry form for the selected seller |
 | Solar packages | `/shop/solar-packages` | Public, published packages from the selected vendor |
 | Quotation, site survey request, and general enquiry | `/vendors/{selectedVendorSlug}/products#vendor-enquiry` | Public, explicit consent |
 | Dashboard | `/customer/dashboard` | Customer |

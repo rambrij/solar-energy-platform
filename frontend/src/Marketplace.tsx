@@ -17,10 +17,11 @@ import CustomerOnlineReturns from './CustomerOnlineReturns';
 import ProductDetails from './ProductDetails';
 import CategoryNav, { type CategoryChoice } from './CategoryNav';
 import RouteOutlet, { useWorkspaceRoute } from './RouteOutlet';
-import { marketplaceGuides, navigationItems, navigateTo, navigateWorkspace, vendorStorefrontLocation } from './navigation';
+import { marketplaceGuides, marketplaceInfoPages, navigationItems, navigateTo, navigateWorkspace, vendorStorefrontLocation } from './navigation';
 import { usePathname } from './RouteOutlet';
 import { useSession } from './session';
 import BrandFilter from './BrandFilter';
+import MarketplaceInfoPage from './MarketplaceInfoPage';
 import SolarGuide from './SolarGuide';
 import MarketplaceVendorActions from './MarketplaceVendorActions';
 
@@ -204,10 +205,12 @@ function MarketplaceContent({ canShop }: { canShop: boolean }) {
   }
   const availableIds=navigationItems('online').map(item=>item.id);
   const guide = marketplaceGuides.find(item => item.route === activeRoute);
+  const infoPage = marketplaceInfoPages.find(item => item.route === activeRoute);
+  const [customerDisplayName, setCustomerDisplayName] = useState<string | null>();
   const cataloguePath = slug ? '/vendors/' + encodeURIComponent(slug) + '/products' : '/shop';
-  return <Shell mode="online" availableIds={availableIds} marketplaceNavigation={{storefrontSlug:slug,categories:categories??menuCategories?.items,categoriesUnavailable:menuCategories?.failed,onBrowseCategories:loadMenuCategories}}>
-    {!guide&&sellerLoading&&<p role="status">Loading the platform-selected online store…</p>}
-    {!guide&&sellerError&&<section className="empty-state" role="alert"><h2>Online store unavailable</h2><p>{sellerError}</p></section>}
+  return <Shell mode="online" availableIds={availableIds} customerDisplayName={customerDisplayName} marketplaceNavigation={{storefrontSlug:slug,categories:categories??menuCategories?.items,categoriesUnavailable:menuCategories?.failed,onBrowseCategories:loadMenuCategories}}>
+    {!guide&&!infoPage&&sellerLoading&&<p role="status">Loading the platform-selected online store…</p>}
+    {!guide&&!infoPage&&sellerError&&<section className="empty-state" role="alert"><h2>Online store unavailable</h2><p>{sellerError}</p></section>}
     {error && <p role="alert">{error}</p>}{notice && <p role="status">{notice}</p>}
     {storefrontMismatch || (path.startsWith('/vendors/') && activeRoute==='not-found') ? <section className="empty-state" role="alert"><h2>Storefront not found</h2><p>This storefront is not available.</p></section> : <RouteOutlet id="storefront-products" mode="online"><>
       {slug&&<section className="catalogue-panel" aria-label="Vendor products" aria-busy={catalogueBusy}><h2>{catalogue?.vendorSlug===slug?catalogue.vendorName:selectedSeller?.name??'Online store'}</h2>
@@ -231,6 +234,7 @@ function MarketplaceContent({ canShop }: { canShop: boolean }) {
       {storefrontAvailable && <MarketplaceVendorActions key={slug} slug={slug}/>}
       {storefrontAvailable && detailId !== undefined && <ProductDetails slug={slug} productId={detailId} disabled={busy || confirming} onClose={closeDetails} onAdd={canShop ? (id, quantity) => { closeDetails(); setQuantities(value => ({ ...value, [id]: quantity })); void put({ id }, quantity); } : undefined}/>}
     </></RouteOutlet>}
+    {infoPage && <MarketplaceInfoPage page={infoPage} seller={selectedSeller} sellerLoading={sellerLoading}/>}
     {guide && <SolarGuide key={guide.route} guide={guide} catalogue={cataloguePath} enquiry={slug ? cataloguePath + '#vendor-enquiry' : undefined}/>}
     <RouteOutlet id="storefront-packages" mode="online">
       {selectedSeller && <MarketplaceVendorActions key={slug} slug={slug} showPackages/>}
@@ -267,7 +271,7 @@ function MarketplaceContent({ canShop }: { canShop: boolean }) {
     <RouteOutlet id="customer-service-visits" mode="online"><CustomerServiceVisits/></RouteOutlet>
     <RouteOutlet id="customer-online-returns" mode="online"><CustomerOnlineReturns/></RouteOutlet>
     <RouteOutlet id="customer-purchases" mode="online"><OrderHistory mode="online"/></RouteOutlet>
-    <RouteOutlet id="customer-profile" mode="online"><CustomerProfile/></RouteOutlet>
+    <RouteOutlet id="customer-profile" mode="online"><CustomerProfile onDisplayNameSaved={setCustomerDisplayName}/></RouteOutlet>
     {restoreTarget && <RouteOutlet id="saved-vendor-carts" mode="online"><section role="dialog" aria-modal="true" aria-labelledby="restore-title"><h2 id="restore-title">Restore archived vendor cart?</h2>
       <p>Restore your saved {restoreTarget.vendorName} cart using current prices. Your active cart will be archived with its items retained. This does not reserve stock or place an order.</p>
       <button disabled={busy} onClick={() => setRestoreTarget(undefined)}>Keep active cart</button><button disabled={busy} onClick={restore}>Confirm cart restore</button>

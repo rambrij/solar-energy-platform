@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState, type MouseEvent as ReactMouseEvent,
 import {
   availableNavigation,
   followWorkspaceLink,
-  marketplaceGuides,
+  marketplacePublicPages,
   navigationItems,
   navigateWorkspace,
   navigationPath,
@@ -18,10 +18,11 @@ export function SolarMark() {
   return <svg viewBox="0 0 48 48" aria-hidden="true" focusable="false"><circle cx="31" cy="15" r="7" fill="currentColor" /><path d="M31 3v3m0 18v3M19 15h-3m30 0h-3M22 6l2 2m14 14 2 2M40 6l-2 2" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /><path d="M8 23h23l6 17H2z" fill="#173c64" stroke="#fff" strokeWidth="1.5" /><path d="M12 23 9 40m14-17 4 17M5 32h29" stroke="#91b5cf" strokeWidth="1.5" /><path d="M15 40v5m-5 0h15" stroke="#173c64" strokeWidth="2" /></svg>;
 }
 
-export default function Shell({ mode, children, availableIds, marketplaceNavigation }: {
+export default function Shell({ mode, children, availableIds, marketplaceNavigation, customerDisplayName }: {
   mode: WorkspaceMode;
   children: ReactNode;
   availableIds?: string[];
+  customerDisplayName?: string | null;
   marketplaceNavigation?: Pick<React.ComponentProps<typeof MarketplaceNavigation>, 'storefrontSlug' | 'categories' | 'categoriesUnavailable' | 'onBrowseCategories'>;
 }) {
   const [open, setOpen] = useState(false);
@@ -50,7 +51,7 @@ export default function Shell({ mode, children, availableIds, marketplaceNavigat
 
   // The platform-selected storefront remains public. Customer account routes and
   // every POS entry require their matching actor.
-  const publicRoute = mode === 'online' && (['storefront-products', 'storefront-packages'].includes(route) || marketplaceGuides.some(guide => guide.route === route));
+  const publicRoute = mode === 'online' && (['storefront-products', 'storefront-packages'].includes(route) || marketplacePublicPages.some(guide => guide.route === route));
   const routeAllowed = publicRoute || (!loading && actorMatchesWorkspace && items.some(item => item.id === route));
   // Public storefront routes remain meaningful without a signed-in customer.
   const breadcrumbItems = publicRoute ? allItems : items;
@@ -128,7 +129,7 @@ export default function Shell({ mode, children, availableIds, marketplaceNavigat
           {mode === 'pos' && items.some(item => item.id === 'checkout') && <a href="/vendor/pos" aria-current="page">Store POS</a>}
         </nav>}
         <div className="header-tools">
-          <SessionControls greetCustomer={mode === 'online'} />
+          <SessionControls greetCustomer={mode === 'online'} customerDisplayName={customerDisplayName} />
         </div>
       </header>
 

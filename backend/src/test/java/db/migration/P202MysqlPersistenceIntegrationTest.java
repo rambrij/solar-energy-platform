@@ -31,7 +31,7 @@ class P202MysqlPersistenceIntegrationTest {
             flyway.validate();
 
             var applied = Arrays.stream(flyway.info().applied()).toList();
-            assertThat(applied).hasSize(32);
+            assertThat(applied).hasSize(33);
             assertThat(applied.get(0).getScript()).isEqualTo("V1__base_schema.sql");
             assertThat(applied.get(0).getVersion().getVersion()).isEqualTo("1");
             assertThat(applied.get(1).getScript()).isEqualTo("V2__vendor_private_crm_notes.sql");
@@ -96,6 +96,8 @@ class P202MysqlPersistenceIntegrationTest {
             assertThat(applied.get(30).getVersion().getVersion()).isEqualTo("31");
             assertThat(applied.get(31).getScript()).isEqualTo("V32__solar_package_system_type_and_component_roles.sql");
             assertThat(applied.get(31).getVersion().getVersion()).isEqualTo("32");
+            assertThat(applied.get(32).getScript()).isEqualTo("V33__solar_package_component_electrical_snapshots.sql");
+            assertThat(applied.get(32).getVersion().getVersion()).isEqualTo("33");
 
             // A second application startup must be a no-op and validation must
             // still pass with the exact same applied migration set.
@@ -103,7 +105,7 @@ class P202MysqlPersistenceIntegrationTest {
             flyway.validate();
             assertThat(Arrays.stream(flyway.info().applied())
                     .map(migration -> migration.getVersion().getVersion()).toList())
-                    .containsExactly("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "30", "31", "32");
+                    .containsExactly("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "30", "31", "32", "33");
         });
     }
 

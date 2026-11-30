@@ -644,6 +644,14 @@ class RuntimeAuthorizationPersistedRoleTest {
                         }
                     }
 
+                    // Bean Validation runs before method security. Keep this probe valid
+                    // so a malformed datasheet URL cannot mask the expected authorization denial.
+                    if (controllerType.getSimpleName().equals("SolarPackageController")
+                        && (handler.getMethod().getName().equals("create")
+                            || handler.getMethod().getName().equals("update"))) {
+                        request.contentType(APPLICATION_JSON).content("{\"sku\":\"SOL-WAAREE-3KW-ON\",\"name\":\"Waaree 3 kW On-Grid\",\"brand\":\"Waaree\",\"systemType\":\"ON_GRID\",\"batteryIncluded\":false,\"warrantySummary\":\"Model-specific warranty cards apply.\",\"technicalSpecifications\":\"6 x 560Wp panels and a 3kW grid inverter.\",\"description\":\"Runtime authorization probe package.\",\"systemCapacityKw\":3.000,\"packagePrice\":189500.00,\"taxRate\":5.00,\"published\":true,\"expectedVersion\":0,\"reason\":\"Runtime authorization probe\",\"items\":[{\"productId\":951003,\"quantity\":6,\"componentRole\":\"PANEL\",\"ratedPowerWatts\":560,\"datasheetUrl\":\"https://shop.waaree.com/waaree-550wp-144cells-44-volts-framed-dual-glass-mono-perc-bifacial-solar-module/\"}]}");
+                    }
+
                     int expected = authenticatedIdentityOnly ? 200 : 403;
                     int actual = mvc.perform(request).andReturn().getResponse().getStatus();
                     assertThat(actual).as("persisted no-effective-permission actor %s on %s %s (%s)",

@@ -85,17 +85,20 @@ it.each([
   expect(vi.mocked(marketplaceApi).mock.calls.every(([endpoint]) => endpoint === '/api/v1/marketplace/storefront')).toBe(true);
 });
 
-it('opens About and Contact Us publicly and sends enquiries to the selected seller', async () => {
+it('opens About and the dedicated quote and survey page publicly and sends enquiries to the selected seller', async () => {
   authenticate();
   vi.mocked(marketplaceApi).mockImplementation(async path =>
     path === '/api/v1/marketplace/storefront' ? { slug: 'solar', name: 'Solar Vendor' } : {});
   window.history.replaceState({}, '', '/about');
   render(<AppRouter />);
   expect(await screen.findByRole('heading', { level: 1, name: 'About' })).toBeTruthy();
-  fireEvent.click(screen.getByRole('main').querySelector('a[href="/contact"]')!);
-  expect(await screen.findByRole('heading', { level: 1, name: 'Contact Us' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('main').querySelector('a[href="/request-quote"]')!);
+  expect(await screen.findByRole('heading', { level: 1, name: 'Request a quote or survey' })).toBeTruthy();
   expect(await screen.findByRole('heading', { name: 'Send a message to Solar Vendor' })).toBeTruthy();
-  expect((screen.getByLabelText('What do you need?') as HTMLSelectElement).value).toBe('General Enquiry');
+  expect((screen.getByLabelText('What do you need?') as HTMLSelectElement).value).toBe('Get a Quotation');
+  expect(screen.queryByRole('link', { name: 'Contact Us' })).toBeNull();
+  expect(screen.queryByRole('region', { name: 'Vendor products' })).toBeNull();
+  fireEvent.change(screen.getByLabelText('What do you need?'), { target: { value: 'General Enquiry' } });
   fireEvent.change(screen.getByLabelText('Your name'), { target: { value: 'Asha' } });
   fireEvent.change(screen.getByLabelText('Email address'), { target: { value: 'asha@example.test' } });
   fireEvent.change(screen.getByLabelText('Your question'), { target: { value: 'Can you help me choose a panel?' } });

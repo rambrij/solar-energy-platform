@@ -2,12 +2,12 @@ import {useEffect,useState,type FormEvent} from 'react';
 import {marketplaceApi} from './marketplaceApi';
 import {useSession} from './session';
 
-export default function MarketplaceEnquiryForm({slug,productId,productName,initialSubject='Get a Quotation'}:{slug:string;productId?:number;productName?:string;initialSubject?:'Get a Quotation'|'General Enquiry'}){
+export default function MarketplaceEnquiryForm({slug,productId,productName}:{slug:string;productId?:number;productName?:string}){
  const {account}=useSession();
  const customer=account?.actorType==='CUSTOMER';
  const general=productId===undefined;
  const [open,setOpen]=useState(general),[name,setName]=useState(''),[email,setEmail]=useState(general&&customer&&account.username.includes('@')?account.username:'');
- const [phone,setPhone]=useState(''),[message,setMessage]=useState(''),[subject,setSubject]=useState<string>(initialSubject);
+ const [phone,setPhone]=useState(''),[message,setMessage]=useState(''),[subject,setSubject]=useState('Get a Quotation');
  const [consent,setConsent]=useState(false),[link,setLink]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
  useEffect(()=>{
   if(!general||!customer||!open)return;

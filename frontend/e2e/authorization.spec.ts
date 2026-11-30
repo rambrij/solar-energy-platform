@@ -708,16 +708,19 @@ test('Public solar guides support direct entry and navigation at mobile and desk
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(1280);
 });
 
-test('About and Contact Us are public and available from the mobile marketplace menu', async ({ page }) => {
+test('About stays in the mobile menu and the quote button opens its own public page', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/about');
   await expect(page.getByRole('heading', { level: 1, name: 'About' })).toBeVisible();
   await page.getByText('☰ Menu', { exact: true }).click();
   const navigation = page.getByRole('navigation', { name: 'Main navigation' });
   await expect(navigation.getByRole('link', { name: 'About' })).toHaveAttribute('aria-current', 'page');
-  await navigation.getByRole('link', { name: 'Contact Us' }).click();
-  await expect(page).toHaveURL(/\/contact$/);
-  await expect(page.getByRole('heading', { level: 1, name: 'Contact Us' })).toBeVisible();
-  await expect(page.getByLabel('What do you need?')).toHaveValue('General Enquiry');
+  await expect(navigation.getByRole('link', { name: 'Contact Us' })).toHaveCount(0);
+  await page.getByText('☰ Menu', { exact: true }).click();
+  await page.getByRole('banner').getByRole('link', { name: 'Request a quote or survey' }).click();
+  await expect(page).toHaveURL(/\/request-quote$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Request a quote or survey' })).toBeVisible();
+  await expect(page.getByLabel('What do you need?')).toHaveValue('Get a Quotation');
+  await expect(page.getByRole('region', { name: 'Vendor products' })).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });

@@ -4,9 +4,10 @@ export const marketplaceGuides = [
   { route: 'mounting-structures', path: '/mounting-structures', label: 'Mounting Guide' },
 ] as const;
 
+export const marketplaceQuotePage = { route: 'request-quote', path: '/request-quote', label: 'Request a quote or survey' } as const;
 export const marketplaceInfoPages = [
   { route: 'about', path: '/about', label: 'About' },
-  { route: 'contact', path: '/contact', label: 'Contact Us' },
+  marketplaceQuotePage,
 ] as const;
 export const marketplacePublicPages = [...marketplaceGuides, ...marketplaceInfoPages];
 
@@ -153,9 +154,10 @@ export function followWorkspaceLink(event: MouseEvent<HTMLAnchorElement>) {
   return true;
 }
 
-export function navigateTo(destination: string) {
+export function navigateTo(destination: string, historyMode: 'push' | 'replace' = 'push') {
   if (window.location.pathname + window.location.search + window.location.hash === destination) return;
-  window.history.pushState({}, '', destination);
+  if (historyMode === 'replace') window.history.replaceState({}, '', destination);
+  else window.history.pushState({}, '', destination);
   window.dispatchEvent(new PopStateEvent('popstate'));
 }
 

@@ -79,7 +79,7 @@ export default function SolarGuide({ guide, catalogue, enquiry }: {
     </section>
     <div className="solar-guide-actions">
       <a href={catalogue} onClick={followWorkspaceLink}>Browse products</a>
-      {enquiry && <a href={enquiry}>Request a quote or survey</a>}
+      {enquiry && <a href={enquiry} onClick={followWorkspaceLink}>Request a quote or survey</a>}
       {related && <a href={related.path} onClick={followWorkspaceLink}>{related.label}</a>}
     </div>
     <footer className="solar-guide-sources">

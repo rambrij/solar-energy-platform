@@ -17,7 +17,7 @@ import CustomerOnlineReturns from './CustomerOnlineReturns';
 import ProductDetails from './ProductDetails';
 import CategoryNav, { type CategoryChoice } from './CategoryNav';
 import RouteOutlet, { useWorkspaceRoute } from './RouteOutlet';
-import { marketplaceGuides, marketplaceInfoPages, navigationItems, navigateTo, navigateWorkspace, vendorStorefrontLocation } from './navigation';
+import { marketplaceGuides, marketplaceInfoPages, marketplaceQuotePage, navigationItems, navigateTo, navigateWorkspace, vendorStorefrontLocation } from './navigation';
 import { usePathname } from './RouteOutlet';
 import { useSession } from './session';
 import BrandFilter from './BrandFilter';
@@ -62,7 +62,12 @@ function MarketplaceContent({ canShop }: { canShop: boolean }) {
     return()=>{active=false;};
   },[]);
   useEffect(()=>{
-    if(sellerLoading||!selectedSeller||activeRoute!=='storefront-products'||storefrontMismatch)return;
+    if (sellerLoading || !selectedSeller || storefrontMismatch) return;
+    if ((activeRoute === 'storefront-products' || activeRoute === 'storefront-packages') && window.location.hash === '#vendor-enquiry') {
+      navigateTo(marketplaceQuotePage.path, 'replace');
+      return;
+    }
+    if (activeRoute !== 'storefront-products') return;
     if (window.location.hash==='#solar-packages') { navigateTo('/shop/solar-packages'); return; }
     const canonical=`/vendors/${encodeURIComponent(selectedSeller.slug)}/products`;
     const productSuffix=storefront?.product?`/${storefront.product}`:'';
@@ -231,13 +236,12 @@ function MarketplaceContent({ canShop }: { canShop: boolean }) {
         </li>;
       })}</ul>{!catalogueBusy&&!catalogueError&&catalogue&&<nav className="catalogue-pagination" aria-label="Catalogue pages"><button className="secondary" disabled={busy||confirming||page===0} onClick={()=>setPage(value=>Math.max(0,value-1))}>Previous products</button><span>Page {page+1} of {Math.max(1,catalogue.totalPages)}</span><button disabled={busy||confirming||page>=catalogue.totalPages-1} onClick={()=>setPage(value=>value+1)}>Next products</button>{page>0&&<button className="secondary" disabled={busy||confirming} onClick={()=>setPage(0)}>First product page</button>}</nav>}</div></div>
     </section>}
-      {storefrontAvailable && <MarketplaceVendorActions key={slug} slug={slug}/>}
       {storefrontAvailable && detailId !== undefined && <ProductDetails slug={slug} productId={detailId} disabled={busy || confirming} onClose={closeDetails} onAdd={canShop ? (id, quantity) => { closeDetails(); setQuantities(value => ({ ...value, [id]: quantity })); void put({ id }, quantity); } : undefined}/>}
     </></RouteOutlet>}
     {infoPage && <MarketplaceInfoPage page={infoPage} seller={selectedSeller} sellerLoading={sellerLoading}/>}
-    {guide && <SolarGuide key={guide.route} guide={guide} catalogue={cataloguePath} enquiry={slug ? cataloguePath + '#vendor-enquiry' : undefined}/>}
+    {guide && <SolarGuide key={guide.route} guide={guide} catalogue={cataloguePath} enquiry={slug ? marketplaceQuotePage.path : undefined}/>}
     <RouteOutlet id="storefront-packages" mode="online">
-      {selectedSeller && <MarketplaceVendorActions key={slug} slug={slug} showPackages/>}
+      {selectedSeller && <MarketplaceVendorActions key={slug} slug={slug}/>}
     </RouteOutlet>
     <RouteOutlet id="customer-cart" mode="online"><>
       <CheckoutSteps cartItems={cart?.items.length??0} reviewing={!!review&&review===cart} reserved={reservedHeld} paid={paid}/>

@@ -118,17 +118,17 @@
 .marketplace-category-filter .category-navigation h3 { display: none; }
 .marketplace-category-filter .category-navigation .category-choice { width: auto; max-width: 100%; margin: 0; }
 .marketplace-clear-filters { align-self: end; }
-.marketplace-workspace :is(#solar-packages, #vendor-enquiry, #marketplace-product-search, #marketplace-vendor-search) { scroll-margin-top: 11rem; }
-.marketplace-workspace :is(#solar-packages, #vendor-enquiry) > section {
+.marketplace-workspace :is(#solar-packages, #marketplace-product-search, #marketplace-vendor-search) { scroll-margin-top: 11rem; }
+.marketplace-workspace #solar-packages > section {
   margin-block: 1rem;
   padding: 1rem;
   border: 1px solid var(--solar-border);
   border-radius: .65rem;
   background: white;
 }
-:is(#vendor-enquiry, .marketplace-contact) form { display: grid; gap: .8rem; max-width: 35rem; }
-:is(#vendor-enquiry, .marketplace-contact) label { display: grid; gap: .3rem; }
-:is(#vendor-enquiry, .marketplace-contact) label:has(input[type="checkbox"]) { display: flex; gap: .5rem; }
+.marketplace-enquiry form { display: grid; gap: .8rem; max-width: 35rem; }
+.marketplace-enquiry label { display: grid; gap: .3rem; }
+.marketplace-enquiry label:has(input[type="checkbox"]) { display: flex; gap: .5rem; }
 
 @media (min-width: 1050px) {
   .marketplace-menu > summary { display: none; }

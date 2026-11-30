@@ -16,9 +16,8 @@ The portal uses English. Public catalogue, product detail, and package prices ar
 | Solar Technology | `/solar-technology` | Public guide to panel types and quote comparisons |
 | Mounting Guide | `/mounting-structures` | Public guide to rooftop and ground mounting |
 | About | `/about` | Public introduction to the marketplace |
-| Contact Us | `/contact` | Public enquiry form for the selected seller |
 | Solar packages | `/shop/solar-packages` | Public, published packages from the selected vendor |
-| Quotation, site survey request, and general enquiry | `/vendors/{selectedVendorSlug}/products#vendor-enquiry` | Public, explicit consent |
+| Quotation, site survey request, and general enquiry | `/request-quote` | Public, explicit consent |
 | Dashboard | `/customer/dashboard` | Customer |
 | Cart and checkout | `/customer/cart`, `/customer/reserved-cart` | Customer |
 | Saved vendor carts | `/customer/saved-carts` | Customer |
@@ -31,5 +30,5 @@ The portal uses English. Public catalogue, product detail, and package prices ar
 
 1. Open the marketplace; it redirects to the seller selected by the Platform Super Admin.
 2. Use **Products** to browse the selected seller's catalogue or choose a published category. **Solar Packages** loads that seller's published bundles.
-3. Choose **Request a quote or survey** and select a request type. Signed-in customers can review their prefilled contact details. Give consent before submitting the enquiry.
+3. Choose **Request a quote or survey** to open the dedicated enquiry page, then select a request type. Signed-in customers can review their prefilled contact details. Give consent before submitting the enquiry.
 4. The selected vendor receives the enquiry in its existing lead inbox and can arrange the survey or prepare a quotation. A site-survey enquiry is a request for follow-up.

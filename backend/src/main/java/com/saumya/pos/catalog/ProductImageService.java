@@ -149,7 +149,7 @@ public class ProductImageService {
 
     @Transactional(readOnly=true)
     public ImageContent publicImage(String slug,long productId,String imageId) {
-        var vendor=catalog.activeVendor(slug);catalog.published(vendor.id(),productId);
+        var vendor=catalog.requireSelectedOnlineVendor(slug);catalog.published(vendor.id(),productId);
         var image=images.findByTenantIdAndProductIdAndIdAndDeletedAtIsNull(vendor.id(),productId,imageId)
             .orElseThrow(()->new ResponseStatusException(NOT_FOUND,"Product image unavailable"));
         return new ImageContent(image.contentType(),storage.get(image.objectKey()));

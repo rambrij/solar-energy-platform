@@ -38,7 +38,7 @@ class LocalDemoFlywaySeedMySqlTest {
    var flyway = Flyway.configure().dataSource(targetUrl,user,password)
        .locations("classpath:db/migration","classpath:db/local-migration")
        .schemas(schema).defaultSchema(schema).createSchemas(false).load();
-   assertThat(flyway.migrate().migrationsExecuted).isEqualTo(29);
+   assertThat(flyway.migrate().migrationsExecuted).isEqualTo(30);
    assertThat(flyway.migrate().migrationsExecuted).isZero();
    var dataSource=new org.springframework.jdbc.datasource.DriverManagerDataSource(targetUrl,user,password);
    JdbcTemplate db=new JdbcTemplate(dataSource);

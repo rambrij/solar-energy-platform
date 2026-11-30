@@ -77,14 +77,15 @@ public class LocalDemoSolarCatalogSeed implements ApplicationRunner {
     }
 
     private void seedPhoto(Photo photo) throws IOException {
-        var product = products.findByTenantIdAndId(SAUMYA_TENANT, photo.productId()).orElseThrow();
+        long tenantId = SAUMYA_TENANT;
+        var product = products.findByTenantIdAndId(tenantId, photo.productId()).orElseThrow();
         if (!photo.sku().equals(product.sku())) {
             throw new IllegalStateException("Demo image SKU does not match product " + photo.productId());
         }
         var id = UUID.nameUUIDFromBytes((ACTOR + ":" + SAUMYA_TENANT + ":" + photo.sku())
             .getBytes(StandardCharsets.UTF_8)).toString();
         String key = "tenants/" + SAUMYA_TENANT + "/products/" + photo.productId() + "/images/" + id;
-        var existing = images.findById(id);
+        var existing = images.findByTenantIdAndProductIdAndId(tenantId, photo.productId(), id);
         if (existing.isPresent() && existing.get().deletedAt() != null) return;
 
         byte[] bytes;
@@ -99,7 +100,7 @@ public class LocalDemoSolarCatalogSeed implements ApplicationRunner {
         // A stable object key also restores the preview if the local object volume was recreated.
         storage.put(key, bytes, contentType);
         if (existing.isEmpty()) {
-            images.saveAndFlush(new ProductImage(id, SAUMYA_TENANT, photo.productId(), key, contentType,
+            images.saveAndFlush(new ProductImage(id, tenantId, photo.productId(), key, contentType,
                 bytes.length, digest, photo.altText(), ACTOR, clock.instant()));
         }
     }

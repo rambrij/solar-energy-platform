@@ -2236,6 +2236,13 @@
   },
   "trustedTenantLocalVariables": [
     {
+      "class": "com.saumya.pos.catalog.LocalDemoSolarCatalogSeed",
+      "method": "seedPhoto",
+      "variable": "tenantId",
+      "initializer": "SAUMYA_TENANT",
+      "authority": "The local-profile startup seed uses the fixed Saumya demo tenant and bundled product IDs, with no request input. The image lookup includes the same tenant and product as the SKU-checked catalogue record."
+    },
+    {
       "class": "com.saumya.pos.fulfillment.ShipmentService",
       "method": "customerShipments",
       "variable": "tenant",
@@ -2395,6 +2402,23 @@
         },
         {
           "call": "events.saveAndFlush",
+          "expectedCallCount": 1
+        }
+      ]
+    },
+    {
+      "source": "com/saumya/pos/catalog/LocalDemoSolarCatalogSeed.java",
+      "scope": "LOCAL_DEMO_PRODUCT_IMAGE",
+      "trustedSource": "The local-profile startup seed verifies the bundled photo SKU against a product loaded from the hard-coded Saumya demo tenant. The scoped image lookup and metadata write use the same fixed tenant, product and deterministic image ID.",
+      "evidence": [
+        "@Profile(\"local\")",
+        "long tenantId = SAUMYA_TENANT",
+        "products.findByTenantIdAndId(tenantId, photo.productId())",
+        "new ProductImage(id, tenantId, photo.productId()"
+      ],
+      "calls": [
+        {
+          "call": "images.saveAndFlush",
           "expectedCallCount": 1
         }
       ]

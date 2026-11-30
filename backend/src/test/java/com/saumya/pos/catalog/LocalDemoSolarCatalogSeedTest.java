@@ -37,7 +37,7 @@ class LocalDemoSolarCatalogSeedTest {
             product.edit(skus.get(id), "000", "Demo", BigDecimal.ONE, BigDecimal.ZERO, true);
             return Optional.of(product);
         });
-        when(images.findById(anyString())).thenAnswer(call -> Optional.ofNullable(records.get(call.getArgument(0))));
+        when(images.findByTenantIdAndProductIdAndId(eq(910001L), anyLong(), anyString())).thenAnswer(call -> Optional.ofNullable(records.get(call.getArgument(2))));
         when(images.saveAndFlush(any(ProductImage.class))).thenAnswer(call -> {
             ProductImage row = call.getArgument(0);
             records.put(row.id(), row);

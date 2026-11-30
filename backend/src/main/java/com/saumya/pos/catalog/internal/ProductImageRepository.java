@@ -22,6 +22,8 @@ public interface ProductImageRepository extends JpaRepository<ProductImage,Strin
         """)
     List<ProductImage> covers(long tenant, Collection<Long> products);
 
+    Optional<ProductImage> findByTenantIdAndProductIdAndId(long tenantId,long productId,String id);
+
     Optional<ProductImage> findByTenantIdAndProductIdAndIdAndDeletedAtIsNull(
         long tenantId,long productId,String id);
     @Lock(LockModeType.PESSIMISTIC_WRITE)

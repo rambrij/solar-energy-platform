@@ -225,6 +225,16 @@ class ModuleTableOwnershipTest {
     }
 
     @Test
+    void jpqlEntityNamesAreNotTreatedAsPhysicalTables() {
+        assertThat(referencedTables(
+            "select t from Tenant t where exists (select i.id from SubscriptionInvoiceRecord i where i.tenantId=t.id)"))
+            .isEmpty();
+        assertThat(referencedTables(
+            "SELECT * FROM tenants t JOIN tenant_subscriptions s ON s.tenant_id=t.id"))
+            .containsExactly("tenant_subscriptions", "tenants");
+    }
+
+    @Test
     void tenantScopedSqlStillFailsWhenItReadsAnotherModulesTable() throws IOException {
         Map<String, String> owners = discoverTableOwners(productionSourceRoot());
         String tenantScopedSql = "SELECT id FROM warranty_claims WHERE tenant_id=? AND id=?";
@@ -394,7 +404,11 @@ class ModuleTableOwnershipTest {
         Matcher matcher = TABLE_REFERENCE.matcher(sql);
         Set<String> tables = new TreeSet<>();
         while (matcher.find()) {
-            String table = matcher.group(1).toLowerCase(java.util.Locale.ROOT);
+            String identifier = matcher.group(1);
+            // JPQL refers to entity class names (for example, Tenant), not physical
+            // table names. Physical schema identifiers in this codebase are lowercase.
+            if (!Character.isLowerCase(identifier.charAt(0))) continue;
+            String table = identifier.toLowerCase(java.util.Locale.ROOT);
             if (SQL_KEYWORDS.contains(table)) continue;
 
             // MySQL's INSERT ... ON DUPLICATE KEY UPDATE clause is an assignment

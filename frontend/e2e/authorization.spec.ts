@@ -752,3 +752,84 @@ test('Saumya Rooftops demo products show their matching stored photos', async ({
   const photo = page.getByRole('dialog').getByRole('img', { name: 'Framed monocrystalline solar panel' });
   await expect.poll(async () => photo.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
 });
+
+test('Selected storefront exposes all seeded solar packages with compatible parts and live images', async ({ page, request }) => {
+  const packageResponse = await request.get('/api/v1/marketplace/vendors/saumya-rooftops/packages');
+  expect(packageResponse.status()).toBe(200);
+  const packages = await packageResponse.json() as Array<{
+    id:number; sku:string; name:string; brand:string; systemType:'ON_GRID'|'OFF_GRID'|'HYBRID';
+    batteryIncluded:boolean; systemCapacityKw:number; packagePrice:number; taxRate:number;
+    inStock:boolean; image:{url:string;altText:string}|null;
+    items:Array<{productId:number;name:string;quantity:number;componentRole:string}>;
+  }>;
+  expect(packages).toHaveLength(30);
+
+  const brands = ['Tata Power Solar','Adani Solar','Waaree','Livguard Solar','Microtek Solar'];
+  for (const brand of brands) expect(packages.filter(item => item.brand === brand)).toHaveLength(6);
+
+  const commonRoles = ['PANEL','ACDB','DCDB','DC_CABLE','AC_CABLE','MC4_CONNECTOR',
+    'EARTHING_KIT','LIGHTNING_ARRESTER','MOUNTING_STRUCTURE','INSTALLATION_ACCESSORY'];
+  const imageUrls = new Set<string>();
+  for (const item of packages) {
+    expect(item.packagePrice).toBeGreaterThan(0);
+    expect(item.taxRate).toBeGreaterThanOrEqual(0);
+    expect(item.inStock).toBe(true);
+    expect(item.image?.url).toBeTruthy();
+    expect(item.image?.altText).toMatch(/solar|module|panel/i);
+
+    const roles = new Set(item.items.map(component => component.componentRole));
+    for (const role of commonRoles) expect(roles.has(role), item.sku + ' missing ' + role).toBe(true);
+    const panel = item.items.find(component => component.componentRole === 'PANEL');
+    expect(panel).toBeTruthy();
+    const panelWatts = Number(panel!.name.match(/(\\d{3,4})Wp/i)?.[1]);
+    expect(Number.isFinite(panelWatts), item.sku + ' panel wattage is stated').toBe(true);
+    const arrayWatts = panelWatts * panel!.quantity;
+    expect(arrayWatts).toBeGreaterThanOrEqual(item.systemCapacityKw * 900);
+    expect(arrayWatts).toBeLessThanOrEqual(item.systemCapacityKw * 1150);
+
+    const inverterRole = item.systemType === 'ON_GRID' ? 'ON_GRID_INVERTER'
+      : item.systemType === 'OFF_GRID' ? 'OFF_GRID_PCU' : 'HYBRID_INVERTER';
+    const inverter = item.items.find(component => component.componentRole === inverterRole);
+    expect(inverter, item.sku + ' must use its matching inverter type').toBeTruthy();
+    const inverterKw = Number(inverter!.name.match(/(\\d+(?:\\.\\d+)?)k(?:W|VA)/i)?.[1]);
+    expect(Number.isFinite(inverterKw), item.sku + ' inverter rating is stated').toBe(true);
+    expect(inverterKw).toBeGreaterThanOrEqual(item.systemCapacityKw * 0.9);
+    expect(inverterKw).toBeLessThanOrEqual(item.systemCapacityKw * 1.2);
+
+    const battery = item.items.find(component => component.componentRole === 'BATTERY');
+    if (item.systemType === 'ON_GRID') {
+      expect(item.batteryIncluded).toBe(false);
+      expect(battery).toBeUndefined();
+    } else {
+      expect(item.batteryIncluded).toBe(true);
+      expect(battery).toBeTruthy();
+      expect(battery!.name).toMatch(/12\\.8V\\s*300Ah/i);
+      const expectedModules = item.systemCapacityKw <= 3.5 ? 2 : 4;
+      const expectedBusVoltage = item.systemCapacityKw <= 3.5 ? 24 : 48;
+      expect(battery!.quantity).toBe(expectedModules);
+      expect(inverter!.name).toMatch(new RegExp('\\\\b' + expectedBusVoltage + 'V\\\\b','i'));
+    }
+
+    const url = item.image!.url;
+    if (!imageUrls.has(url)) {
+      imageUrls.add(url);
+      const imageResponse = await request.get(url);
+      expect(imageResponse.status(), item.sku + ' image should be served').toBe(200);
+      expect(imageResponse.headers()['content-type']).toContain('image/jpeg');
+      expect((await imageResponse.body()).subarray(0,3)).toEqual(Buffer.from([0xff,0xd8,0xff]));
+    }
+  }
+  expect(imageUrls.size).toBe(5);
+
+  await page.goto('/shop/solar-packages');
+  await expect(page.getByRole('heading', {name:'Solar packages',level:1})).toBeVisible();
+  const cards = page.locator('li.solar-package-card');
+  await expect(cards).toHaveCount(30);
+  const waareePackage = cards.filter({hasText:'Waaree 3 kW ON-GRID Solar Package'});
+  await expect(waareePackage).toHaveCount(1);
+  await waareePackage.locator('summary').click();
+  await expect(waareePackage.locator('.solar-package-specs')).toContainText('PV array');
+  await expect(waareePackage.getByRole('img')).toBeVisible();
+  await expect(waareePackage.getByRole('link', {name:/Ask this vendor about/})).toBeVisible();
+});
+

@@ -1258,7 +1258,9 @@
       "trigger": "load",
       "method": "GET",
       "endpoint": "/api/v1/customer/profile",
-      "permissions": ["CUSTOMER"],
+      "permissions": [
+        "CUSTOMER"
+      ],
       "actor": "CUSTOMER",
       "backendOperation": "GET /api/v1/customer/profile"
     },
@@ -4843,15 +4845,6 @@
         "pos-product-create"
       ]
     },
-    "SolarPackageManager.tsx:74": {
-      "fn": "vendorApi",
-      "argument": "selected?'/packages/'+selected.id:'/packages'",
-      "methodArgument": "selected?'PUT':'POST'",
-      "actions": [
-        "solar-package-update",
-        "solar-package-create"
-      ]
-    },
     "TerminalTenderReview.tsx:11": {
       "fn": "api",
       "argument": "id?`/payments/review/${encodeURIComponent(id)}`:'/payments/awaiting-review'",
@@ -4983,6 +4976,15 @@
       "argument": "'/installations/'+id",
       "actions": [
         "vendor-installation-detail"
+      ]
+    },
+    "SolarPackageManager.tsx:81": {
+      "fn": "vendorApi",
+      "argument": "selected?'/packages/'+selected.id:'/packages'",
+      "methodArgument": "selected?'PUT':'POST'",
+      "actions": [
+        "solar-package-update",
+        "solar-package-create"
       ]
     }
   },

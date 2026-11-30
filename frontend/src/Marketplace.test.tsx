@@ -309,6 +309,6 @@ it('renders package brand, topology, component details, warranty and the reposit
   expect(await screen.findByText(/PV array 6 x 550Wp = 3.3kWp/)).toBeTruthy();
   expect(screen.getByText(pkg.warrantySummary)).toBeTruthy();
   expect(screen.getByText(/Panel: Tata Power Solar 550Wp/)).toBeTruthy();
-  expect(screen.getByRole('link', { name: /Request a site survey and quotation/ }).getAttribute('href'))
+  expect(screen.getByRole('link', { name: /Ask this vendor about/ }).getAttribute('href'))
     .toContain('packageSku=SOL-TATA-3KW-ON');
 });

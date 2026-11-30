@@ -3,52 +3,45 @@ package com.saumya.pos.checkout;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
-/**
- * Local/test-only adapter. It never contacts a bank, merchant account or payment
- * network. Its state is persisted as payment_mode=MOCK before confirmation.
- */
+/** Local/test-only simulator. It never contacts a payment network or represents real funds. */
 @Component
-@ConditionalOnProperty(prefix = "payments", name = "mock-payment-enabled", havingValue = "true")
+@ConditionalOnProperty(prefix="payments",name="mock-payment-enabled",havingValue="true")
 public class MockVendorPaymentAdapter implements VendorPaymentAdapter {
     private final PaymentPolicy policy;
+    public MockVendorPaymentAdapter(PaymentPolicy policy){this.policy=policy;}
 
-    public MockVendorPaymentAdapter(PaymentPolicy policy) {
-        this.policy = policy;
-    }
+    @Override public String paymentMode(){return "MOCK";}
+    @Override public String providerKey(){return "MOCK";}
+    @Override public boolean available(){return policy.enabled();}
+    @Override public boolean allowsCheckoutUrl(String checkoutUrl){return false;}
 
-    @Override
-    public String paymentMode() {
-        return "MOCK";
-    }
-
-    @Override
-    public boolean available() {
-        return policy.enabled();
-    }
-
-    @Override
-    public Result initiate(Request request) {
+    @Override public Result initiate(Request request){
         policy.requireMockEnabled();
-        validateMockRequest(request);
-        return new Result(Outcome.PENDING, request.merchantAccount(), request.attemptId(),
-            request.amount(), "MOCK-" + request.attemptId(), null);
+        validate(request);
+        return result(request,Outcome.PENDING,"MOCK-INIT-"+request.attemptId());
     }
 
-    @Override
-    public Result resolve(Request request) {
+    @Override public Result resolve(Request request){
         policy.requireMockEnabled();
-        validateMockRequest(request);
-        Outcome outcome = policy.mockOutcome();
-        return new Result(outcome, request.merchantAccount(), request.attemptId(),
-            request.amount(), "MOCK-" + outcome.name() + "-" + request.attemptId(), null);
+        validate(request);
+        Outcome outcome=policy.mockOutcome();
+        return result(request,outcome,"MOCK-"+outcome.name()+"-"+request.attemptId());
     }
 
-    private void validateMockRequest(Request request) {
-        if (request == null || request.attemptId() == null
-                || request.amount() == null || request.amount().signum() < 0
-                || !"MOCK".equals(request.providerKey())
-                || request.merchantAccount() == null
-                || !request.merchantAccount().matches("mock-vendor-[0-9]+")) {
+    private Result result(Request request,Outcome outcome,String reference){
+        return new Result(outcome,providerKey(),request.orderId(),request.merchantAccount(),
+            request.attemptId(),request.amount(),request.currency(),reference,null);
+    }
+
+    private void validate(Request request){
+        if(request==null||request.orderId()==null||request.orderId().isBlank()
+                ||request.attemptId()==null||request.attemptId().isBlank()
+                ||request.method()==null||!java.util.Set.of("UPI","CARD").contains(request.method())
+                ||request.amount()==null||request.amount().signum()<0
+                ||!"INR".equals(request.currency())
+                ||!providerKey().equals(request.providerKey())
+                ||request.merchantAccount()==null
+                ||!request.merchantAccount().matches("mock-vendor-[0-9]+")){
             throw new IllegalArgumentException("Mock payment context is invalid");
         }
     }

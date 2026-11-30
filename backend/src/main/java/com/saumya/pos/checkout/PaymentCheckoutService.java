@@ -24,6 +24,7 @@ public class PaymentCheckoutService {
  @org.springframework.beans.factory.annotation.Autowired private BuyerDetailsService buyers;
  @org.springframework.beans.factory.annotation.Autowired private org.springframework.context.ApplicationEventPublisher events;
  @org.springframework.beans.factory.annotation.Autowired private VendorPaymentAdapter adapter;
+ @org.springframework.beans.factory.annotation.Autowired private VendorPaymentAccountRepository vendorPaymentAccounts;
  @org.springframework.beans.factory.annotation.Autowired private BranchPolicyService terminalPolicies;
  @org.springframework.beans.factory.annotation.Autowired private TerminalTenderRules terminalRules;
  @org.springframework.beans.factory.annotation.Autowired private com.saumya.pos.cart.CartService carts;
@@ -35,9 +36,9 @@ public class PaymentCheckoutService {
  public record TenderSummary(String orderId,String orderStatus,BigDecimal total,BigDecimal confirmed,BigDecimal remaining,boolean splitEnabled,List<View> tenders){}
  private List<PaymentAttempt> tenders(DraftOrder order){return attempts.findAllByTenantAndOrderOrderByCreatedAscIdAsc(order.tenant(),order.id());}
  private BigDecimal collected(DraftOrder order){return tenders(order).stream().filter(a->"CONFIRMED".equals(a.state())).map(PaymentAttempt::amount).reduce(BigDecimal.ZERO,BigDecimal::add);}
- private View tenderView(DraftOrder order,PaymentAttempt a){return new View(order.id(),a.id(),a.method(),a.state(),a.amount(),a.merchant(),false,"Only confirmed applied amounts count toward the bill.",terminalPolicy(order).enabled(),order.status(),order.cashier(),a.reference(),a.reviewer(),a.reviewedAt(),a.evidence(),a.paymentMode(),a.collectedBy(),a.collectedAt());}
+ private View tenderView(DraftOrder order,PaymentAttempt a){return new View(order.id(),a.id(),a.method(),a.state(),a.amount(),a.merchant(),false,"Only confirmed applied amounts count toward the bill.",terminalPolicy(order).enabled(),order.status(),order.cashier(),a.reference(),a.reviewer(),a.reviewedAt(),a.evidence(),a.paymentMode(),a.collectedBy(),a.collectedAt(),a.orderTotal(),a.checkoutUrl(),false);}
  private TenderSummary summary(DraftOrder order){var confirmed=collected(order);return new TenderSummary(order.id(),order.status(),order.total(),confirmed,order.total().subtract(confirmed),terminalPolicy(order).split(),tenders(order).stream().map(a->tenderView(order,a)).toList());}
- public record ReceiptTender(String method,BigDecimal appliedAmount,BigDecimal cashReceived,BigDecimal changeGiven,String reference,String paymentMode,String collectedBy,Instant collectedAt){public ReceiptTender(String method,BigDecimal appliedAmount,BigDecimal cashReceived,BigDecimal changeGiven,String reference){this(method,appliedAmount,cashReceived,changeGiven,reference,null,null,null);}}
+ public record ReceiptTender(String method,BigDecimal appliedAmount,BigDecimal orderTotal,BigDecimal cashReceived,BigDecimal changeGiven,String reference,String paymentMode,String collectedBy,Instant collectedAt){public ReceiptTender(String method,BigDecimal appliedAmount,BigDecimal cashReceived,BigDecimal changeGiven,String reference){this(method,appliedAmount,appliedAmount,cashReceived,changeGiven,reference,null,null,null);}}
  public TenderSummary tenderStatus(String username,String id){return summary(owned(username,id,false));}
  public TenderSummary tender(String username,String id,String key,TenderRequest request){
   if(key==null||!key.matches("[A-Za-z0-9_-]{8,80}")||request==null||request.method()==null||!Set.of("CASH","UPI","CARD").contains(request.method())||request.appliedAmount()==null||request.appliedAmount().signum()<0||request.appliedAmount().scale()>2||request.appliedAmount().precision()-request.appliedAmount().scale()>12)throw new ResponseStatusException(BAD_REQUEST,"Valid tender method, amount and idempotency key required");
@@ -52,18 +53,18 @@ public class PaymentCheckoutService {
   PaymentAttempt attempt;
   if("CASH".equals(request.method())){
    var received=request.cashReceived();if(received==null||received.scale()>2||received.precision()-received.scale()>12||received.compareTo(request.appliedAmount())<0)throw new ResponseStatusException(BAD_REQUEST,"Cash received must cover the applied cash amount");
-   attempt=PaymentAttempt.cash(order.tenant(),id,request.appliedAmount(),received,key,hash,username,clock.instant());
+   attempt=PaymentAttempt.cash(order.tenant(),id,order.total(),request.appliedAmount(),received,key,hash,username,clock.instant());
   }else{
    if(request.cashReceived()!=null)throw new ResponseStatusException(BAD_REQUEST,"External tender cannot contain cash received");
    if(!configured.enabled())conflict("Manual terminal verification is disabled");
-   attempt=PaymentAttempt.terminal(order.tenant(),id,request.method(),terminalRules.token(configured.merchant(request.method()),80),request.appliedAmount(),clock.instant());attempt.command(key,hash);
+   attempt=PaymentAttempt.terminal(order.tenant(),id,request.method(),terminalRules.token(configured.merchant(request.method()),80),request.appliedAmount(),order.total(),clock.instant());attempt.command(key,hash);
   }
   attempts.saveAndFlush(attempt);if("CASH".equals(attempt.method()))events.publishEvent(new com.saumya.pos.shared.CashTenderRecorded(attempt.id(),order.tenant(),order.branch(),order.session(),id,attempt.cash(),attempt.change()));retail.draftAudit(new PosService.Scope(order.tenant(),order.branch(),username),"TENDER_RECORD",id);
   if("CASH".equals(request.method())&&collected(order).compareTo(order.total())==0)complete(order,attempt,false);
   return summary(order);
  }
  public TenderSummary finalizeTenders(String username,String id){var order=owned(username,id,false);retail.authorize(new PosService.Scope(order.tenant(),order.branch(),username),username,"POS_SALE_CREATE");if(!"PAID".equals(order.status())){payable(order,true);var rows=tenders(order);if(rows.isEmpty()||collected(order).compareTo(order.total())!=0||rows.stream().anyMatch(PaymentAttempt::unresolved))throw new com.saumya.pos.shared.DomainProblem("PAYMENT_TOTAL_MISMATCH","Confirmed tenders must equal the bill total");complete(order,rows.getFirst(),false);}return summary(order);}
- public record View(String orderId,String attemptId,String method,String state,BigDecimal amount,String merchantAccount,boolean mockEnabled,String message,boolean terminalEnabled,String orderStatus,String cashier,String reference,String reviewedBy,Instant reviewedAt,String evidenceReference,String paymentMode,String collectedBy,Instant collectedAt){public View(String orderId,String attemptId,String method,String state,BigDecimal amount,String merchantAccount,boolean mockEnabled,String message,boolean terminalEnabled,String orderStatus,String cashier,String reference,String reviewedBy,Instant reviewedAt,String evidenceReference){this(orderId,attemptId,method,state,amount,merchantAccount,mockEnabled,message,terminalEnabled,orderStatus,cashier,reference,reviewedBy,reviewedAt,evidenceReference,null,null,null);}}
+ public record View(String orderId,String attemptId,String method,String state,BigDecimal amount,String merchantAccount,boolean mockEnabled,String message,boolean terminalEnabled,String orderStatus,String cashier,String reference,String reviewedBy,Instant reviewedAt,String evidenceReference,String paymentMode,String collectedBy,Instant collectedAt,BigDecimal orderTotal,String checkoutUrl,boolean paymentAvailable){public View(String orderId,String attemptId,String method,String state,BigDecimal amount,String merchantAccount,boolean mockEnabled,String message,boolean terminalEnabled,String orderStatus,String cashier,String reference,String reviewedBy,Instant reviewedAt,String evidenceReference,String paymentMode,String collectedBy,Instant collectedAt){this(orderId,attemptId,method,state,amount,merchantAccount,mockEnabled,message,terminalEnabled,orderStatus,cashier,reference,reviewedBy,reviewedAt,evidenceReference,paymentMode,collectedBy,collectedAt,amount,null,false);}public View(String orderId,String attemptId,String method,String state,BigDecimal amount,String merchantAccount,boolean mockEnabled,String message,boolean terminalEnabled,String orderStatus,String cashier,String reference,String reviewedBy,Instant reviewedAt,String evidenceReference){this(orderId,attemptId,method,state,amount,merchantAccount,mockEnabled,message,terminalEnabled,orderStatus,cashier,reference,reviewedBy,reviewedAt,evidenceReference,null,null,null,amount,null,false);}}
  private void conflict(String reason){throw new ResponseStatusException(CONFLICT,reason);}
  private ResponseStatusException missing(){return new ResponseStatusException(NOT_FOUND,"Payment unavailable");}
     
@@ -88,19 +89,46 @@ public class PaymentCheckoutService {
   entitlements.requireFeature(order.tenant(),"CATALOG",false);
  }
  private BranchPolicyService.Policy terminalPolicy(DraftOrder order){return terminalPolicies.find(order.tenant(),order.branch()).orElseThrow(this::missing);}
+ private VendorPaymentAccount verifiedMerchantAccount(DraftOrder order,String providerKey){
+  if(vendorPaymentAccounts==null||providerKey==null||providerKey.isBlank())return null;
+  return vendorPaymentAccounts.findByTenantIdAndProviderKey(order.tenant(),providerKey)
+      .filter(account->"VERIFIED".equals(account.status())&&account.merchantAccountReference()!=null&&account.merchantAccountReference().length()<=80).orElse(null);
+ }
+ private boolean onlinePaymentAvailable(DraftOrder order){
+  if(adapter==null||!adapter.available())return false;
+  if("MOCK".equals(adapter.paymentMode()))return policy.enabled()&&"MOCK".equals(adapter.providerKey());
+  return "LIVE".equals(adapter.paymentMode())&&verifiedMerchantAccount(order,adapter.providerKey())!=null;
+ }
+ private String merchantAccount(DraftOrder order,String mode,String providerKey){
+  if("MOCK".equals(mode)){
+   policy.requireMockEnabled();
+   if(!"MOCK".equals(providerKey))throw new ResponseStatusException(SERVICE_UNAVAILABLE,"Mock provider identity is invalid");
+   return "mock-vendor-"+order.tenant();
+  }
+  if(!"LIVE".equals(mode))throw new ResponseStatusException(SERVICE_UNAVAILABLE,"Unsupported payment adapter mode");
+  VendorPaymentAccount account=verifiedMerchantAccount(order,providerKey);
+  if(account==null)throw new ResponseStatusException(SERVICE_UNAVAILABLE,
+      "This vendor has no verified merchant account for the configured live provider");
+  return account.merchantAccountReference();
+ }
  private View view(DraftOrder order){
   boolean online="ONLINE".equals(order.channel()),enabled=!online&&terminalPolicy(order).enabled();
   var attempt=attempts.findByTenantAndOrder(order.tenant(),order.id());
   String mode=online?(adapter==null?(policy.enabled()?"MOCK":"LIVE"):adapter.paymentMode()):"TERMINAL";
-  boolean liveAvailable=adapter!=null&&adapter.available();
-  String message=online?("MOCK".equals(mode)?"Local test payment only. No real funds are collected.":liveAvailable?"Live vendor payment provider is selected.":"No live payment-provider connector is configured.")
+  boolean available=online&&onlinePaymentAvailable(order);
+  String message=online
+      ?("MOCK".equals(mode)?"Local/test simulation. No real funds are collected."
+        :adapter==null||!adapter.available()?"No matching live payment-provider connector is configured."
+        :!available?"The vendor's merchant account is not verified for the selected provider."
+        :"A verified live payment-provider account is ready.")
       :"Prepare before collecting payment on the vendor's separate terminal. Only a different authorized supervisor can confirm external evidence. Unknown outcomes must be reconciled; do not charge again.";
   return attempt.map(a->new View(order.id(),a.id(),a.method(),a.state(),a.amount(),a.merchant(),
       online&&"MOCK".equals(a.paymentMode())&&policy.enabled(),message,enabled,order.status(),order.cashier(),
-      a.reference(),a.reviewer(),a.reviewedAt(),a.evidence(),a.paymentMode(),a.collectedBy(),a.collectedAt()))
+      a.reference(),a.reviewer(),a.reviewedAt(),a.evidence(),a.paymentMode(),a.collectedBy(),a.collectedAt(),
+      a.orderTotal(),a.checkoutUrl(),available))
       .orElseGet(()->new View(order.id(),null,null,"NOT_STARTED",order.total(),null,
           online&&"MOCK".equals(mode)&&policy.enabled(),message,enabled,order.status(),order.cashier(),
-          null,null,null,null,online?mode:"TERMINAL",null,null));
+          null,null,null,null,online?mode:"TERMINAL",null,null,order.total(),null,available));
  }
  public View status(String username,String id){var order=owned(username,id,true);if("ONLINE".equals(order.channel()))requireOnlineEntitlement(order,false);return view(order);}
  private void payable(DraftOrder order){payable(order,false);}
@@ -129,17 +157,17 @@ public class PaymentCheckoutService {
   if(!"ONLINE".equals(order.channel()))throw missing();
   requireOnlineEntitlement(order,true);
   var prior=attempts.findByTenantAndOrder(order.tenant(),id);
-  if(prior.isPresent()){
+  if(prior.isPresent()&&!"FAILED".equals(prior.get().state())){
    if(!prior.get().method().equals(method))conflict("Recover the existing payment; payment method is frozen");
    return view(order);
   }
-  if(adapter==null||!adapter.available())throw new ResponseStatusException(SERVICE_UNAVAILABLE,
-      "Selected payment adapter is unavailable; no payment was initiated");
+  if(!onlinePaymentAvailable(order))throw new ResponseStatusException(SERVICE_UNAVAILABLE,
+      "The selected payment adapter or verified vendor merchant account is unavailable");
   requireShipping(order);payable(order);
-  String mode=adapter.paymentMode();
-  String merchant=("MOCK".equals(mode)?"mock-vendor-":"live-vendor-")+order.tenant();
-  PaymentAttempt attempt=new PaymentAttempt(order.tenant(),id,method,order.total(),clock.instant());
-  attempt.useAdapter(mode,merchant);
+  String mode=adapter.paymentMode(),providerKey=adapter.providerKey();
+  String merchant=merchantAccount(order,mode,providerKey);
+  PaymentAttempt attempt=PaymentAttempt.online(order.tenant(),id,method,order.total(),order.total(),
+      mode,providerKey,merchant,clock.instant());
   attempts.saveAndFlush(attempt);
   applyProviderResult(order,attempt,adapter.initiate(paymentRequest(order,attempt)));
   if("CONFIRMED".equals(attempt.state()))complete(order,attempt,true);
@@ -153,22 +181,33 @@ public class PaymentCheckoutService {
   if(!attempt.id().equals(attemptId))throw missing();
   if("CONFIRMED".equals(attempt.state())||"FAILED".equals(attempt.state()))return view(order);
   requireShipping(order);payable(order);
-  if(!Objects.equals(attempt.merchant(),("MOCK".equals(attempt.paymentMode())?"mock-vendor-":"live-vendor-")+order.tenant())
-      ||attempt.amount().compareTo(order.total())!=0)conflict("Vendor payment context mismatch");
-  if(adapter==null||!adapter.available())throw new ResponseStatusException(SERVICE_UNAVAILABLE,"Selected payment adapter is unavailable");
+  if(attempt.amount().compareTo(order.total())!=0||attempt.orderTotal().compareTo(order.total())!=0
+      ||adapter==null||!adapter.available()||!Objects.equals(adapter.paymentMode(),attempt.paymentMode())
+      ||!Objects.equals(adapter.providerKey(),attempt.providerKey())
+      ||!Objects.equals(merchantAccount(order,attempt.paymentMode(),attempt.providerKey()),attempt.merchant()))
+    conflict("Payment adapter or verified merchant account changed; reconcile this attempt before retrying");
   applyProviderResult(order,attempt,adapter.resolve(paymentRequest(order,attempt)));
   if("CONFIRMED".equals(attempt.state()))complete(order,attempt,true);
   attempts.flush();return view(order);
  }
  private VendorPaymentAdapter.Request paymentRequest(DraftOrder order,PaymentAttempt attempt){
   return new VendorPaymentAdapter.Request(order.id(),attempt.id(),attempt.method(),
-      attempt.amount(),"INR",attempt.paymentMode(),attempt.merchant());
+      attempt.amount(),"INR",attempt.providerKey(),attempt.merchant());
  }
  private void applyProviderResult(DraftOrder order,PaymentAttempt attempt,VendorPaymentAdapter.Result result){
-  if(result==null||result.outcome()==null||result.amount()==null||!attempt.id().equals(result.attemptId())
-      ||!attempt.merchant().equals(result.merchantAccount())||attempt.amount().compareTo(result.amount())!=0
-      ||result.reference()==null||result.reference().isBlank()||result.reference().length()>80)
-    conflict("Payment provider result does not match the original tenant, attempt and amount");
+  if(result==null||result.outcome()==null||result.amount()==null
+      ||!Objects.equals(result.providerKey(),attempt.providerKey())
+      ||!Objects.equals(result.orderId(),order.id())
+      ||!attempt.id().equals(result.attemptId())
+      ||!attempt.merchant().equals(result.merchantAccount())
+      ||attempt.amount().compareTo(result.amount())!=0||!"INR".equals(result.currency())
+      ||result.reference()==null||result.reference().isBlank()||result.reference().length()>80
+      ||(result.checkoutUrl()!=null&&result.checkoutUrl().length()>2048))
+    conflict("Payment provider result does not match the original provider, order, merchant, attempt and amount");
+  if(result.checkoutUrl()!=null&&(!"PENDING".equals(result.outcome())||!"LIVE".equals(attempt.paymentMode())||adapter==null
+      ||!adapter.allowsCheckoutUrl(result.checkoutUrl())))
+    conflict("Payment provider returned an unapproved checkout URL");
+  attempt.checkoutUrl(result.checkoutUrl());
   switch(result.outcome()){
    case SUCCESS -> attempt.confirm(clock.instant(),result.reference());
    case FAILURE -> attempt.fail(clock.instant(),result.reference());

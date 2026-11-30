@@ -31,6 +31,8 @@ public class CheckoutService {
  @org.springframework.beans.factory.annotation.Autowired private org.springframework.context.ApplicationEventPublisher events;
     @org.springframework.beans.factory.annotation.Autowired private PaymentAttemptRepository paymentAttempts;
     @org.springframework.beans.factory.annotation.Autowired private PaymentPolicy paymentPolicy;
+    @org.springframework.beans.factory.annotation.Autowired private VendorPaymentAdapter onlinePaymentAdapter;
+    @org.springframework.beans.factory.annotation.Autowired private VendorPaymentAccountRepository vendorPaymentAccounts;
     @org.springframework.beans.factory.annotation.Autowired private BranchPolicyService terminalPolicies;
     @org.springframework.beans.factory.annotation.Autowired private SaleDiscountService discounts;
  @org.springframework.beans.factory.annotation.Autowired private TenantEntitlementPolicy entitlements;
@@ -58,7 +60,24 @@ public class CheckoutService {
     private String sha(String value){try{return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8)));}catch(java.security.NoSuchAlgorithmException e){throw new IllegalStateException(e);}}
     private String key(String actor,String key){if(key==null||!key.matches("[A-Za-z0-9_-]{8,80}"))throw new ResponseStatusException(BAD_REQUEST,"Valid Idempotency-Key required");return "draft-"+sha(actor+"|"+key);}
     private List<DraftLine> stored(DraftOrder order){return lines.lines(order.tenant(),order.id());}
-    private Draft view(DraftOrder order){boolean expired=recoveryPolicy.expired(order.status(),order.expires(),clock.instant());return new Draft(order.id(),catalogue.vendor(order.tenant()).name(),order.channel(),order.status(),order.expires(),order.total(),stored(order).stream().map(l->new Line(l.product(),l.name(),l.quantity(),l.price(),l.rate(),l.tax(),l.total(),l.listPrice(),l.discount())).toList(),("ONLINE".equals(order.channel())?paymentPolicy.enabled():terminalPolicies.find(order.tenant(),order.branch()).map(BranchPolicyService.Policy::enabled).orElse(false))&&!expired&&"DRAFT".equals(order.status()),recoveryPolicy.message(order.status(),expired),order.session(),expired);}
+    private boolean onlinePaymentAvailable(DraftOrder order){
+        if(onlinePaymentAdapter==null||!onlinePaymentAdapter.available())return false;
+        if("MOCK".equals(onlinePaymentAdapter.paymentMode()))return paymentPolicy!=null&&paymentPolicy.enabled();
+        if(!"LIVE".equals(onlinePaymentAdapter.paymentMode())||vendorPaymentAccounts==null
+                ||onlinePaymentAdapter.providerKey()==null||onlinePaymentAdapter.providerKey().isBlank())return false;
+        return vendorPaymentAccounts.findByTenantIdAndProviderKey(order.tenant(),onlinePaymentAdapter.providerKey())
+            .filter(account->"VERIFIED".equals(account.status())&&account.merchantAccountReference()!=null&&account.merchantAccountReference().length()<=80).isPresent();
+    }
+    private Draft view(DraftOrder order){
+        boolean expired=recoveryPolicy.expired(order.status(),order.expires(),clock.instant());
+        boolean paymentAvailable=("ONLINE".equals(order.channel())?onlinePaymentAvailable(order)
+            :terminalPolicies.find(order.tenant(),order.branch()).map(BranchPolicyService.Policy::enabled).orElse(false))
+            &&!expired&&"DRAFT".equals(order.status());
+        return new Draft(order.id(),catalogue.vendor(order.tenant()).name(),order.channel(),order.status(),
+            order.expires(),order.total(),stored(order).stream().map(l->new Line(l.product(),l.name(),l.quantity(),
+            l.price(),l.rate(),l.tax(),l.total(),l.listPrice(),l.discount())).toList(),paymentAvailable,
+            recoveryPolicy.message(order.status(),expired),order.session(),expired);
+    }
     private Draft replay(DraftOrder order,String hash){if(!hash.equals(order.hash()))conflict("Idempotency key already used for a different draft request");return view(order);}
     public Draft online(String username,String clientKey,OnlineDraft request){
         retail.authorizeCustomer(username);
@@ -262,7 +281,7 @@ public class CheckoutService {
         var expected=new LinkedHashMap<Long,Integer>();for(var line:stored)expected.put(line.product(),line.quantity());
         if(consumed.isEmpty()||!consumed.equals(expected))throw new IllegalStateException("Reservation does not match draft snapshots");
         var receipt=retail.allocateReceipt(s);boolean invoice=receipt.invoiceRequired()||order.invoiceRequested();
-        var tender=paymentAttempts.saveAndFlush(PaymentAttempt.cash(order.tenant(),id,order.total(),cash,"cash-finalize",sha(cash.setScale(2).toPlainString()),s.cashier(),clock.instant()));
+        var tender=paymentAttempts.saveAndFlush(PaymentAttempt.cash(order.tenant(),id,order.total(),order.total(),cash,"cash-finalize",sha(cash.setScale(2).toPlainString()),s.cashier(),clock.instant()));
         events.publishEvent(new com.saumya.pos.shared.CashTenderRecorded(tender.id(),order.tenant(),order.branch(),order.session(),id,tender.cash(),tender.change()));
         order.pay(cash,receipt.number(),invoice,clock.instant());documents.issue(s,order,receipt,invoice,false);orders.flush();posState(order);
         return receipts.receipt(s,id);

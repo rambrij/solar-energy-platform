@@ -1122,12 +1122,6 @@
       "assignment": "CUSTOMER_ID_FROM_AUTHENTICATED_IDENTITY",
       "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
     },
-    "PaymentCheckoutController#legacyMockConfirm": {
-      "actor": "CUSTOMER",
-      "scope": "CUSTOMER_OWNED_CHECKOUT_DRAFT_AND_PAYMENT",
-      "assignment": "CUSTOMER_ID_FROM_AUTHENTICATED_IDENTITY",
-      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
-    },
     "PaymentCheckoutController#customerStart": {
       "actor": "CUSTOMER",
       "scope": "CUSTOMER_OWNED_CHECKOUT_DRAFT_AND_PAYMENT",

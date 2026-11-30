@@ -11,3 +11,13 @@ it('uses immutable invoice identity for a legacy receipt and preserves the copy 
 it('marks missing legacy identity, issue time and discounts rather than substituting current data',()=>{render(<SaleReceipt receipt={{...receipt,receipt_seller_name:undefined,receipt_outlet_name:undefined,issued_at:null,items:[{...receipt.items[0],discount:undefined}]}}/>);expect(screen.getByText('Seller name not recorded')).toBeTruthy();expect(screen.getByText('Outlet name not recorded')).toBeTruthy();expect(screen.getByText('Issue time not recorded')).toBeTruthy();expect(screen.getByText('Not recorded')).toBeTruthy();});
 it('retains parent-owned audited print actions and displays errors separately from saved facts',()=>{const click=vi.fn();render(<SaleReceipt receipt={receipt} error="Copy denied"><button onClick={click}>Print audited copy</button></SaleReceipt>);fireEvent.click(screen.getByText('Print audited copy'));expect(click).toHaveBeenCalledOnce();expect(screen.getByRole('alert').textContent).toBe('Copy denied');expect(receipt.copy).toBeUndefined();expect(screen.getByText('Saved seller')).toBeTruthy();});
 it('rejects an invalid issue timestamp without changing receipt facts',()=>{render(<SaleReceipt receipt={{...receipt,issued_at:'invalid'}}/>);expect(screen.getByText('Issue time not recorded')).toBeTruthy();expect(screen.getByRole('row',{name:/Solar panel/})).toBeTruthy();});
+
+it('shows per-tender order total, amount applied, cash change and collection attribution',()=>{
+ render(<SaleReceipt receipt={{...receipt,cash_received:150,change_given:25,tenders:[{
+  method:'CASH',appliedAmount:125,orderTotal:500,cashReceived:150,changeGiven:25,
+  paymentMode:'CASH',collectedBy:'cashier.one',collectedAt:'2026-11-30T10:00:00Z'
+ }]}}/>);
+ expect(screen.getByText(/Applied 125.00 of order total 500.00/)).toBeTruthy();
+ expect(screen.getByText(/Cash received 150.00 · Change 25.00/)).toBeTruthy();
+ expect(screen.getByText(/Collected by cashier.one/)).toBeTruthy();
+});

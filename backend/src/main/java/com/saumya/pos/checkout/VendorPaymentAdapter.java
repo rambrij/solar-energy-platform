@@ -2,42 +2,28 @@ package com.saumya.pos.checkout;
 
 import java.math.BigDecimal;
 
-/**
- * Provider-neutral online payment boundary. Marketplace business logic depends on
- * this contract, never on a mock or provider SDK. Provider connectors must return
- * the original merchant, attempt and amount so the service can verify the result.
- */
+/** Provider-neutral payment boundary shared by local simulation and live PSP connectors. */
 public interface VendorPaymentAdapter {
     enum Outcome { SUCCESS, FAILURE, PENDING }
 
-    record Request(
-        String orderId,
-        String attemptId,
-        String method,
-        BigDecimal amount,
-        String currency,
-        String providerKey,
-        String merchantAccount
-    ) {}
+    record Request(String orderId, String attemptId, String method, BigDecimal amount,
+            String currency, String providerKey, String merchantAccount) {}
 
-    record Result(
-        Outcome outcome,
-        String merchantAccount,
-        String attemptId,
-        BigDecimal amount,
-        String reference,
-        String checkoutUrl
-    ) {}
+    record Result(Outcome outcome, String providerKey, String orderId, String merchantAccount,
+            String attemptId, BigDecimal amount, String currency, String reference, String checkoutUrl) {}
 
-    /** MOCK or LIVE. Persisted with every payment attempt. */
+    /** MOCK or LIVE. */
     String paymentMode();
 
-    /** True only when this adapter can currently initiate and query payments. */
+    /** Stable provider identifier, e.g. MOCK or a configured PSP key. */
+    String providerKey();
+
+    /** True only when the selected adapter can initiate and resolve payments. */
     boolean available();
 
-    /** Creates an idempotent provider-side payment intent for this persisted attempt. */
-    Result initiate(Request request);
+    /** Whether this adapter's provider-specific host allowlist accepts the redirect URL. */
+    boolean allowsCheckoutUrl(String checkoutUrl);
 
-    /** Resolves the current state of the same provider-side attempt. */
+    Result initiate(Request request);
     Result resolve(Request request);
 }

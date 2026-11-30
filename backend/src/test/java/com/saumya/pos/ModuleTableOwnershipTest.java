@@ -63,7 +63,8 @@ class ModuleTableOwnershipTest {
         Map.entry("inventory_receipt_serial_assets", "inventory"),
         Map.entry("inventory_serial_asset_positions", "inventory"),
         Map.entry("inventory_transfer_serial_assets", "inventory"),
-        Map.entry("inventory_serial_asset_movements", "inventory")
+        Map.entry("inventory_serial_asset_movements", "inventory"),
+        Map.entry("installation_jobs", "installation")
     );
 
     private static final Set<String> SQL_KEYWORDS = Set.of(

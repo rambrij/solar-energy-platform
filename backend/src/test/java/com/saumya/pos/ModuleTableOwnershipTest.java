@@ -107,7 +107,6 @@ class ModuleTableOwnershipTest {
         "installation.InstallationService|employee_role_assignments",
         "installation.InstallationService|vendor_roles",
         "installation.InstallationService|vendor_role_permissions",
-        "installation.InstallationService|vendor_role_permissions",
         "installation.InstallationService|orders",
         "installation.InstallationService|products",
         "installation.InstallationService|shipment_serial_assets",

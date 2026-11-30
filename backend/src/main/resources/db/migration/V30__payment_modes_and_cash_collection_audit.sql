@@ -16,9 +16,9 @@ SET payment_mode = CASE
 END;
 
 UPDATE orders SET payment_mode='MOCK'
-WHERE payment_method LIKE 'MOCK\_%' ESCAPE '\\';
+WHERE LEFT(payment_method,5)='MOCK_';
 UPDATE orders SET payment_method=SUBSTRING(payment_method,6)
-WHERE payment_method LIKE 'MOCK\_%' ESCAPE '\\';
+WHERE LEFT(payment_method,5)='MOCK_';
 UPDATE orders SET payment_mode='TERMINAL'
 WHERE sales_channel='IN_STORE' AND payment_method IN ('UPI','CARD');
 UPDATE orders SET payment_mode='MIXED'

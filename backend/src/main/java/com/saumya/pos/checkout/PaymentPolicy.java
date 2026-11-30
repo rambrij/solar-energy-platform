@@ -12,7 +12,7 @@ import static org.springframework.http.HttpStatus.CONFLICT;
 public class PaymentPolicy {
  private static final Set<String> ALLOWED_PROFILES=Set.of("local","test");
  private final boolean enabled; private final VendorPaymentAdapter.Outcome mockOutcome;
- @Autowired public PaymentPolicy(@Value("${payments.mock-payment-enabled:false}") boolean enabled,@Value("${payments.mock-outcome:SUCCESS}") String outcome,Environment environment){this(enabled,outcome,environment);}
+ @Autowired public PaymentPolicy(@Value("${payments.mock-payment-enabled:false}") boolean enabled,Environment environment,@Value("${payments.mock-outcome:SUCCESS}") String outcome){this(enabled,outcome,environment);}
  public PaymentPolicy(boolean enabled,Environment environment){this(enabled,"SUCCESS",environment);}
  public PaymentPolicy(boolean enabled,String outcome,Environment environment){
   Set<String> profiles=Set.of(environment.getActiveProfiles());

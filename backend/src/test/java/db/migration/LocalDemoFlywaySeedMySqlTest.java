@@ -68,6 +68,43 @@ class LocalDemoFlywaySeedMySqlTest {
    assertThat(count(db,"SELECT COUNT(*) FROM solar_package_items i JOIN solar_packages p ON p.tenant_id=i.tenant_id AND p.id=i.package_id WHERE p.tenant_id=910001 AND p.system_type='ON_GRID' AND i.component_role='BATTERY'")).isZero();
    assertThat(count(db,"SELECT COUNT(*) FROM solar_package_items WHERE tenant_id=910001 AND component_role='BATTERY'")).isEqualTo(20);
    assertThat(db.queryForObject("SELECT SUM(quantity) FROM solar_package_items WHERE tenant_id=910001 AND component_role='BATTERY'",Long.class)).isEqualTo(60L);
+   assertThat(count(db,"""
+       SELECT COUNT(*) FROM solar_package_items battery
+       JOIN solar_packages package_row ON package_row.tenant_id=battery.tenant_id AND package_row.id=battery.package_id
+       JOIN solar_package_items inverter ON inverter.tenant_id=battery.tenant_id
+         AND inverter.package_id=battery.package_id
+         AND inverter.component_role=CASE package_row.system_type
+           WHEN 'OFF_GRID' THEN 'OFF_GRID_PCU' ELSE 'HYBRID_INVERTER' END
+       WHERE package_row.tenant_id=910001 AND battery.component_role='BATTERY'
+         AND ((package_row.system_capacity_kw<=3.5
+               AND (inverter.product_name_snapshot NOT LIKE '%24V%' OR battery.quantity<>2))
+           OR (package_row.system_capacity_kw>3.5
+               AND (inverter.product_name_snapshot NOT LIKE '%48V%' OR battery.quantity<>4)))
+       """)).isZero();
+   assertThat(count(db,"""
+       SELECT COUNT(*) FROM solar_packages p
+       JOIN solar_package_items panel ON panel.tenant_id=p.tenant_id
+         AND panel.package_id=p.id AND panel.component_role='PANEL'
+       WHERE p.tenant_id=910001
+         AND (CAST(REGEXP_SUBSTR(panel.product_name_snapshot,'[0-9]{3,4}') AS UNSIGNED)*panel.quantity
+              < p.system_capacity_kw*900
+           OR CAST(REGEXP_SUBSTR(panel.product_name_snapshot,'[0-9]{3,4}') AS UNSIGNED)*panel.quantity
+              > p.system_capacity_kw*1150)
+       """)).isZero();
+   assertThat(count(db,"""
+       SELECT COUNT(*) FROM solar_packages p
+       JOIN solar_package_items inverter ON inverter.tenant_id=p.tenant_id
+         AND inverter.package_id=p.id
+         AND inverter.component_role=CASE p.system_type
+           WHEN 'ON_GRID' THEN 'ON_GRID_INVERTER'
+           WHEN 'OFF_GRID' THEN 'OFF_GRID_PCU'
+           ELSE 'HYBRID_INVERTER' END
+       WHERE p.tenant_id=910001
+         AND (CAST(REGEXP_SUBSTR(inverter.product_name_snapshot,'[0-9]+(\\.[0-9]+)?') AS DECIMAL(8,2))
+              < p.system_capacity_kw*0.90
+           OR CAST(REGEXP_SUBSTR(inverter.product_name_snapshot,'[0-9]+(\\.[0-9]+)?') AS DECIMAL(8,2))
+              > p.system_capacity_kw*1.20)
+       """)).isZero();
    assertThat(count(db,"SELECT COUNT(*) FROM product_image_metadata WHERE tenant_id=910001 AND product_id BETWEEN 951001 AND 951005")).isEqualTo(5);
    assertThat(count(db,"SELECT COUNT(*) FROM (SELECT tenant_id,sku FROM solar_packages WHERE tenant_id=910001 GROUP BY tenant_id,sku HAVING COUNT(*)>1) duplicate_package_skus")).isZero();
    assertThat(count(db,"SELECT COUNT(*) FROM inventory_receipts WHERE tenant_id IN (910001,920001,930001) AND command_key LIKE 'local-demo-catalog-v2-%'")).isEqualTo(42);

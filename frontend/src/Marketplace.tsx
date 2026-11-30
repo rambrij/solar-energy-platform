@@ -1,5 +1,5 @@
 import { marketplaceMoney } from './marketplaceMoney';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { marketplaceApi, MarketplaceError } from './marketplaceApi';
 import ReservedDrafts from './ReservedDrafts';
 import CheckoutSteps from './CheckoutSteps';
@@ -83,6 +83,9 @@ function MarketplaceContent({ canShop }: { canShop: boolean }) {
   const [products, setProducts] = useState<Product[]>([]);
   const [review, setReview] = useState<Cart>(), [reservedHeld, setReservedHeld] = useState(false), [paid, setPaid] = useState(false);
   const [cart, setCart] = useState<Cart>(), [quantities, setQuantities] = useState<Record<number, number>>({});
+  const [pendingProductIds, setPendingProductIds] = useState<Set<number>>(() => new Set());
+  const pendingProductIdsRef = useRef<Set<number>>(new Set());
+  const cartWriteQueue = useRef<Promise<void>>(Promise.resolve());
   const [search, setSearch] = useState(''), [busy, setBusy] = useState(false), [error, setError] = useState(''), [notice, setNotice] = useState('');
   const [history, setHistory] = useState<Cart[]>(), [restoreTarget, setRestoreTarget] = useState<Cart>();
   const [selectedCategory, setSelectedCategory] = useState(readCategory);
@@ -150,9 +153,19 @@ function MarketplaceContent({ canShop }: { canShop: boolean }) {
     return()=>{active=false;};
   },[slug,query,selectedCategory,brand,sort,inStockOnly,page,stockRevision,searchPending,requestKey,storefrontMismatch,activeRoute]);
   function failure(e: unknown) {
+    if (e instanceof MarketplaceError && e.status === 403 && /Tenant subscription does not entitle write access to ORDERS/i.test(e.message)) {
+      setError('The selected seller is not currently accepting online cart updates. Please request a quote or contact the seller.');
+      return;
+    }
     setError(e instanceof MarketplaceError && [401,403].includes(e.status)
       ? 'Sign in with your global customer account to manage your cart. Staff credentials are separate.'
       : 'Request was not confirmed. Reload your cart before retrying. No payment has been taken.');
+  }
+  function markProductPending(productId: number, pending: boolean) {
+    const next = new Set(pendingProductIdsRef.current);
+    if (pending) next.add(productId); else next.delete(productId);
+    pendingProductIdsRef.current = next;
+    setPendingProductIds(next);
   }
   useEffect(()=>{setCartEdits({});},[cart?.id]);
   const cartQuantity=(line:Line)=>Number(cartEdits[line.productId]??line.quantity);
@@ -161,18 +174,32 @@ function MarketplaceContent({ canShop }: { canShop: boolean }) {
     setReview(undefined); setBusy(true); setError(''); setNotice('');
     try { setCart(await marketplaceApi('/api/v1/customer/cart'));setCartEdits({}); } catch (e) { failure(e); } finally { setBusy(false); }
   }
-  async function put(product: Pick<Product, 'id'>, selectedQuantity?: number) {
-    if (!canShop) return;
+  async function put(product: Pick<Product, 'id' | 'name'>, selectedQuantity?: number) {
+    if (!canShop || pendingProductIdsRef.current.has(product.id)) return;
     const target = { productId: product.id, quantity: selectedQuantity ?? quantities[product.id] ?? 1 };
-    setReview(undefined); setBusy(true); setError(''); setNotice('');
-    try { setCart(await marketplaceApi('/api/v1/customer/cart/items', 'POST', target)); }
-    catch (e) {
-      if (e instanceof MarketplaceError && e.status === 409) {
-        try { setCart(await marketplaceApi('/api/v1/customer/cart')); }
-        catch (loadError) { failure(loadError); }
-        setError('The selected online seller or cart changed. Reload the cart and try again.');
-      } else failure(e);
-    } finally { setBusy(false); }
+    markProductPending(product.id, true);
+    setReview(undefined); setError(''); setNotice('');
+
+    // Keep customer cart writes in order so a slower response cannot replace a newer cart snapshot.
+    const previousWrite = cartWriteQueue.current;
+    let releaseWrite!: () => void;
+    cartWriteQueue.current = new Promise<void>(resolve => { releaseWrite = resolve; });
+    await previousWrite.catch(() => undefined);
+    try {
+      try {
+        setCart(await marketplaceApi('/api/v1/customer/cart/items', 'POST', target));
+        setNotice(`Cart updated: ${target.quantity} × ${product.name}.`);
+      } catch (e) {
+        if (e instanceof MarketplaceError && e.status === 409) {
+          try { setCart(await marketplaceApi('/api/v1/customer/cart')); }
+          catch (loadError) { failure(loadError); }
+          setError('The selected online seller or cart changed. Reload the cart and try again.');
+        } else failure(e);
+      }
+    } finally {
+      releaseWrite();
+      markProductPending(product.id, false);
+    }
   }
   async function updateCartQuantity(productId:number,quantity:number) {
     if(!cart?.vendorSlug||!Number.isInteger(quantity)||quantity<1||quantity>10000)return;
@@ -233,11 +260,11 @@ function MarketplaceContent({ canShop }: { canShop: boolean }) {
         return <li key={product.id} className="product-card"><ProductArtwork className="product-art" image={product.image} lazy/><h3>{product.name}</h3><p>{product.sku} · {Number(product.listPrice??product.price)>Number(product.price)&&<><del>{marketplaceMoney(product.listPrice??product.price)}</del> </>}{marketplaceMoney(product.price)} + {product.taxRate}% tax · {product.inStock ? 'In stock' : 'Out of stock'}</p>
           {Number(product.discountPercent??0)>0&&<span className="offer-badge">{product.discountPercent}% approved offer</span>}<button className="secondary" disabled={busy || confirming} onClick={() => openDetails(product.id)}>View details for {product.name}</button>
           {canShop && <><label>Quantity for {product.name} <input type="number" min="1" max="10000" value={quantity} onChange={e => setQuantities({ ...quantities, [product.id]: Number(e.target.value) })} /></label>
-          <button disabled={busy || confirming || !product.inStock || !Number.isInteger(quantity) || quantity < 1 || quantity > 10000} onClick={() => put(product)}>Add or update {product.name} in cart</button></>}
+          <button type="button" aria-busy={pendingProductIds.has(product.id)} disabled={confirming || pendingProductIds.has(product.id) || !product.inStock || !Number.isInteger(quantity) || quantity < 1 || quantity > 10000} onClick={() => void put(product)}>{pendingProductIds.has(product.id) ? 'Adding to cart…' : `Add or update ${product.name} in cart`}</button></>}
         </li>;
       })}</ul>{!catalogueBusy&&!catalogueError&&catalogue&&<nav className="catalogue-pagination" aria-label="Catalogue pages"><button className="secondary" disabled={busy||confirming||page===0} onClick={()=>setPage(value=>Math.max(0,value-1))}>Previous products</button><span>Page {page+1} of {Math.max(1,catalogue.totalPages)}</span><button disabled={busy||confirming||page>=catalogue.totalPages-1} onClick={()=>setPage(value=>value+1)}>Next products</button>{page>0&&<button className="secondary" disabled={busy||confirming} onClick={()=>setPage(0)}>First product page</button>}</nav>}</div></div>
     </section>}
-      {storefrontAvailable && detailId !== undefined && <ProductDetails slug={slug} productId={detailId} disabled={busy || confirming} onClose={closeDetails} onAdd={canShop ? (id, quantity) => { closeDetails(); setQuantities(value => ({ ...value, [id]: quantity })); void put({ id }, quantity); } : undefined}/>}
+      {storefrontAvailable && detailId !== undefined && <ProductDetails slug={slug} productId={detailId} disabled={busy || confirming} onClose={closeDetails} onAdd={canShop ? (id, quantity) => { const product = products.find(item => item.id === id); closeDetails(); setQuantities(value => ({ ...value, [id]: quantity })); void put({ id, name: product?.name ?? 'Product' }, quantity); } : undefined}/>}
     </></RouteOutlet>}
     {infoPage && <MarketplaceInfoPage page={infoPage} seller={selectedSeller} sellerLoading={sellerLoading}/>}
     {guide && <SolarGuide key={guide.route} guide={guide} catalogue={cataloguePath} enquiry={slug ? marketplaceQuotePage.path : undefined}/>}

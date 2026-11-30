@@ -223,6 +223,61 @@ test('Customer: purchase history opens only in the customer marketplace context'
   expect(await page.evaluate(() => performance.timeOrigin)).toBe(documentStart);
 });
 
+test('Customer: adds a catalogue product to the server cart without disabling other products', async ({ page }) => {
+  const token = await signIn(page, demo.customer.username, demo.customer.password);
+  const existingCart = await apiAs(page, token, '/api/v1/customer/cart');
+  expect(existingCart.status).toBe(200);
+  for (const line of existingCart.body.items ?? []) {
+    const removed = await apiAs(page, token, `/api/v1/customer/cart/items/${line.productId}`, 'DELETE');
+    expect(removed.status).toBe(200);
+  }
+
+  await page.goto('/vendors/saumya-rooftops/products');
+  const catalogue = page.getByRole('region', { name: 'Vendor products' });
+  await expect(catalogue).toBeVisible();
+  const cards = catalogue.getByRole('listitem');
+  let targetIndex = -1;
+  let otherIndex = -1;
+  for (let index = 0; index < await cards.count(); index += 1) {
+    const button = cards.nth(index).getByRole('button', { name: /^Add or update .* in cart$/i });
+    if (await button.count() && await button.isEnabled()) {
+      if (targetIndex < 0) targetIndex = index;
+      else { otherIndex = index; break; }
+    }
+  }
+  expect(targetIndex, 'the selected seller should expose an in-stock product').toBeGreaterThanOrEqual(0);
+  expect(otherIndex, 'at least two in-stock products should be available for the interaction check').toBeGreaterThanOrEqual(0);
+
+  const targetCard = cards.nth(targetIndex);
+  const otherCard = cards.nth(otherIndex);
+  const productName = (await targetCard.getByRole('heading', { level: 3 }).textContent())?.trim() ?? '';
+  const addButton = targetCard.getByRole('button', { name: /^Add or update .* in cart$/i });
+  const otherAddButton = otherCard.getByRole('button', { name: /^Add or update .* in cart$/i });
+
+  await page.route('**/api/v1/customer/cart/items', async route => {
+    await new Promise(resolve => setTimeout(resolve, 400));
+    await route.continue();
+  });
+  const writeResponse = page.waitForResponse(response =>
+    response.url().endsWith('/api/v1/customer/cart/items') && response.request().method() === 'POST');
+  await addButton.click();
+  await expect(targetCard.getByRole('button', { name: 'Adding to cart…' })).toBeDisabled();
+  await expect(otherAddButton).toBeEnabled();
+
+  const response = await writeResponse;
+  expect(response.status(), 'customer cart write must be accepted by the backend').toBe(200);
+  const requestBody = response.request().postDataJSON() as { productId: number; quantity: number };
+  const savedCart = await response.json() as { items: Array<{ productId: number; name: string; quantity: number }> };
+  expect(requestBody.quantity).toBe(1);
+  expect(savedCart.items.some(line => line.productId === requestBody.productId && line.quantity === 1)).toBe(true);
+  await expect(page.getByRole('status').filter({ hasText: 'Cart updated:' })).toContainText(productName);
+
+  // Reload from the customer workspace to prove the item was persisted, not just rendered optimistically.
+  await page.goto('/customer/cart');
+  await page.getByRole('button', { name: 'Sign in / reload my cart' }).click();
+  await expect(page.getByRole('region', { name: 'Customer cart' }).getByText(`${productName} × 1`, { exact: false })).toBeVisible();
+});
+
 test('Expired refresh session: protected POS route returns to the sign-in boundary', async ({ page }) => {
   await signIn(page, demo.vendorAdmin.username, demo.vendorAdmin.password);
   await page.goto('/vendor/pos/products');

@@ -38,6 +38,7 @@ public class PaymentAttempt {
   if(!"MOCK".equals(mode)&&!"LIVE".equals(mode))throw new IllegalArgumentException("Online mode must be MOCK or LIVE");
   return new PaymentAttempt(tenant,order,method,amount,mode,merchant,now);
  }
+ public static PaymentAttempt cash(long tenant,String order,BigDecimal applied,BigDecimal received,String key,String hash,Instant now){return cash(tenant,order,applied,received,key,hash,"unknown",now);}
  public static PaymentAttempt cash(long tenant,String order,BigDecimal applied,BigDecimal received,String key,String hash,String collector,Instant now){
   if(applied==null||received==null||received.compareTo(applied)<0||collector==null||collector.isBlank())throw new IllegalArgumentException("Cash received must cover the bill and have a collector");
   var a=new PaymentAttempt(tenant,order,"CASH",applied,"CASH","vendor-cash-"+tenant,now);

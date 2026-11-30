@@ -237,9 +237,9 @@ test('Customer: adds a catalogue product to the server cart without disabling ot
   await expect(catalogue).toBeVisible();
   // The region is rendered before the catalogue request completes. Wait for the real
   // server result and product controls before searching for an in-stock product.
-  await expect(catalogue.getByRole('status')).toContainText(/products found/);
-  await expect.poll(async () => catalogue.getByRole('listitem').count()).toBeGreaterThanOrEqual(2);
-  const cards = catalogue.getByRole('listitem');
+  await expect(catalogue.getByText(/^\\d+ products found$/)).toBeVisible();
+  const cards = catalogue.locator('ul.product-grid > li.product-card');
+  await expect.poll(async () => cards.count()).toBeGreaterThanOrEqual(2);
   let targetIndex = -1;
   let otherIndex = -1;
   for (let index = 0; index < await cards.count(); index += 1) {

@@ -43,3 +43,16 @@ it('displays the vendor-owned brand returned by the API', async () => {
   render(<ProductDetails slug="solar" productId={1} disabled={false} onClose={vi.fn()} onAdd={vi.fn()}/>);
   expect(await screen.findByText('Brand: SunArc')).toBeTruthy();
 });
+
+it('shows the matching product photo and falls back if the image cannot load', async () => {
+  const imageUrl = '/api/v1/marketplace/vendors/solar/products/1/images/photo-id';
+  vi.mocked(marketplaceApi).mockResolvedValue({
+    ...product, image: { url: imageUrl, altText: 'Framed rooftop solar panel' },
+  });
+  render(<ProductDetails slug="solar" productId={1} disabled={false} onClose={vi.fn()}/>);
+  const image = await screen.findByRole('img', { name: 'Framed rooftop solar panel' });
+  expect(image.getAttribute('src')).toBe(imageUrl);
+  fireEvent.error(image);
+  expect(screen.queryByRole('img')).toBeNull();
+  expect(screen.getByRole('heading', { name: '540W Panel' })).toBeTruthy();
+});

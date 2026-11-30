@@ -32,3 +32,19 @@ The portal uses English. Public catalogue, product detail, and package prices ar
 2. Use **Products** to browse the selected seller's catalogue or choose a published category. **Solar Packages** loads that seller's published bundles.
 3. Choose **Request a quote or survey** to open the dedicated enquiry page, then select a request type. Signed-in customers can review their prefilled contact details. Give consent before submitting the enquiry.
 4. The selected vendor receives the enquiry in its existing lead inbox and can arrange the survey or prepare a quotation. A site-survey enquiry is a request for follow-up.
+
+## Local demo product photos
+
+With the local profile and the standard Docker Compose object storage, Saumya Solar Rooftops (tenant `910001`) starts with the following photo-backed products. Open **Products**, search by SKU, and choose **View details** to see the matching photo. The catalogue shows the same cover image.
+
+| SKU | Demo product |
+| --- | --- |
+| `SS-PANEL-580-TOPCON` | 580 W N-type TOPCon solar panel |
+| `SS-GROWATT-INV-5K` | Growatt 5 kW grid-tied inverter |
+| `SS-CABLE-4SQMM-100M` | 4 mm² solar DC cable, 100 m roll |
+| `SS-DCDB-ACDB-BOARD` | Solar AC/DC distribution board |
+| `SS-MC4-PAIR` | MC4-compatible connector pair |
+| `SS-ROOF-MOUNTING-STRUCTURE` | Fixed-tilt rooftop mounting structure |
+| `SS-SOLAR-COMBINER-BOX` | PV DC string combiner box |
+
+Each product starts with 100 available units at the designated stock location on a clean local database. The opening receipts are applied once, so restarting preserves later sales and stock movements. Prices and tax rates are illustrative demo values. When running the backend outside Compose, configure its existing object-storage endpoint and credentials to import the photos. If storage was temporarily unavailable, restore it and restart the backend.

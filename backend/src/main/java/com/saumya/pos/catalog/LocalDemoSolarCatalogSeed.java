@@ -1,34 +1,106 @@
 package com.saumya.pos.catalog;
 
+import com.saumya.pos.catalog.internal.ProductImage;
+import com.saumya.pos.catalog.internal.ProductImageRepository;
+import com.saumya.pos.catalog.internal.ProductRepository;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.time.Clock;
+import java.util.List;
+import java.util.UUID;
 import javax.sql.DataSource;
-
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.context.annotation.Profile;
 import org.springframework.core.io.ClassPathResource;
+import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
 import org.springframework.stereotype.Component;
+import org.springframework.web.server.ResponseStatusException;
 
-/**
- * Applies tenant-owned solar demo catalogue data after Flyway on every local startup.
- * The SQL resource is idempotent and is never loaded in non-local profiles.
- */
+/** Applies local demo catalogue data after Flyway. The seed never runs in other profiles. */
 @Component
 @Profile("local")
 public class LocalDemoSolarCatalogSeed implements ApplicationRunner {
+    private static final org.slf4j.Logger LOG = LoggerFactory.getLogger(LocalDemoSolarCatalogSeed.class);
     private static final String SEED_SCRIPT = "db/local-seed/local_demo_solar_catalog.sql";
+    private static final long SAUMYA_TENANT = 910001;
+    private static final String ACTOR = "local-demo-seed";
+    private static final List<Photo> PHOTOS = List.of(
+        new Photo(910310, "SS-MC4-PAIR", "A pair of mating solar DC connectors"),
+        new Photo(910313, "SS-CABLE-4SQMM-100M", "Red and black solar DC cable coils"),
+        new Photo(910314, "SS-DCDB-ACDB-BOARD", "Solar distribution board with breakers and transparent cover"),
+        new Photo(910315, "SS-GROWATT-INV-5K", "Growatt grid-tied solar inverter"),
+        new Photo(910316, "SS-PANEL-580-TOPCON", "Framed monocrystalline solar panel"),
+        new Photo(910317, "SS-ROOF-MOUNTING-STRUCTURE", "Fixed-tilt rooftop frame shown supporting solar panels"),
+        new Photo(910318, "SS-SOLAR-COMBINER-BOX", "Enclosed solar PV DC combiner box")
+    );
+
+    private record Photo(long productId, String sku, String altText) {}
 
     private final DataSource dataSource;
+    private final ProductRepository products;
+    private final ProductImageRepository images;
+    private final ObjectStoragePort storage;
+    private final Clock clock;
+    private final String storageEndpoint;
 
-    public LocalDemoSolarCatalogSeed(DataSource dataSource) {
+    public LocalDemoSolarCatalogSeed(DataSource dataSource, ProductRepository products,
+            ProductImageRepository images, ObjectStoragePort storage, Clock clock,
+            @Value("${app.object-storage.endpoint:}") String storageEndpoint) {
         this.dataSource = dataSource;
+        this.products = products;
+        this.images = images;
+        this.storage = storage;
+        this.clock = clock;
+        this.storageEndpoint = storageEndpoint;
     }
 
     @Override
-    public void run(ApplicationArguments args) {
-        ResourceDatabasePopulator seed = new ResourceDatabasePopulator(
-                new ClassPathResource(SEED_SCRIPT));
-        seed.setContinueOnError(false);
-        seed.execute(dataSource);
+    public void run(ApplicationArguments args) throws IOException {
+        new ResourceDatabasePopulator(new ClassPathResource(SEED_SCRIPT)).execute(dataSource);
+        seedPhotos();
+    }
+
+    void seedPhotos() throws IOException {
+        if (storageEndpoint.isBlank()) return;
+
+        try {
+            for (Photo photo : PHOTOS) seedPhoto(photo);
+        } catch (ResponseStatusException unavailable) {
+            if (!unavailable.getStatusCode().equals(HttpStatus.SERVICE_UNAVAILABLE)) throw unavailable;
+            LOG.warn(
+                "Local demo product photos were not fully imported. Check object storage and restart the backend.");
+        }
+    }
+
+    private void seedPhoto(Photo photo) throws IOException {
+        var product = products.findByTenantIdAndId(SAUMYA_TENANT, photo.productId()).orElseThrow();
+        if (!photo.sku().equals(product.sku())) {
+            throw new IllegalStateException("Demo image SKU does not match product " + photo.productId());
+        }
+        var id = UUID.nameUUIDFromBytes((ACTOR + ":" + SAUMYA_TENANT + ":" + photo.sku())
+            .getBytes(StandardCharsets.UTF_8)).toString();
+        String key = "tenants/" + SAUMYA_TENANT + "/products/" + photo.productId() + "/images/" + id;
+        var existing = images.findById(id);
+        if (existing.isPresent() && existing.get().deletedAt() != null) return;
+
+        byte[] bytes;
+        try (var input = new ClassPathResource("images/" + photo.sku() + ".jpg").getInputStream()) {
+            bytes = input.readAllBytes();
+        }
+        String contentType = ProductImageService.detectedType(bytes);
+        String digest = ProductImageService.hash(bytes);
+        if (existing.isPresent() && (!key.equals(existing.get().objectKey()) || !digest.equals(existing.get().sha256()))) {
+            throw new IllegalStateException("Existing demo image does not match the bundled asset for " + photo.sku());
+        }
+        // A stable object key also restores the preview if the local object volume was recreated.
+        storage.put(key, bytes, contentType);
+        if (existing.isEmpty()) {
+            images.saveAndFlush(new ProductImage(id, SAUMYA_TENANT, photo.productId(), key, contentType,
+                bytes.length, digest, photo.altText(), ACTOR, clock.instant()));
+        }
     }
 }

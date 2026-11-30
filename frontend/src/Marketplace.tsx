@@ -15,6 +15,7 @@ import CustomerWarrantyClaims from './CustomerWarrantyClaims';
 import CustomerServiceVisits from './CustomerServiceVisits';
 import CustomerOnlineReturns from './CustomerOnlineReturns';
 import ProductDetails from './ProductDetails';
+import ProductArtwork, { type ProductImagePreview } from './ProductArtwork';
 import CategoryNav, { type CategoryChoice } from './CategoryNav';
 import RouteOutlet, { useWorkspaceRoute } from './RouteOutlet';
 import { marketplaceGuides, marketplaceInfoPages, marketplaceQuotePage, navigationItems, navigateTo, navigateWorkspace, vendorStorefrontLocation } from './navigation';
@@ -25,7 +26,7 @@ import MarketplaceInfoPage from './MarketplaceInfoPage';
 import SolarGuide from './SolarGuide';
 import MarketplaceVendorActions from './MarketplaceVendorActions';
 
-type Product = { id: number; sku: string; name: string; price: number; taxRate: number; inStock: boolean; listPrice?: number; discountPercent?: number; categoryId?: number | null; categoryName?: string };
+type Product = { id: number; sku: string; name: string; price: number; taxRate: number; inStock: boolean; listPrice?: number; discountPercent?: number; categoryId?: number | null; categoryName?: string; image?: ProductImagePreview | null };
 type Catalogue = {items:Product[];page:number;size:number;totalElements:number;totalPages:number;catalogueTotal:number;categories:CategoryChoice[];brands?:string[];vendorName?:string;vendorSlug?:string};
 type Line = { productId: number; name: string; quantity: number; unitPrice: number | null; tax: number | null; total: number | null; available: boolean; listPrice?: number | null; discount?: number | null };
 type Cart = { id: string | null; vendorSlug: string | null; vendorName: string | null; items: Line[]; total: number; checkoutAvailable: boolean; message: string };
@@ -229,7 +230,7 @@ function MarketplaceContent({ canShop }: { canShop: boolean }) {
       {!catalogueBusy&&!catalogueError&&!visibleProducts.length && <div className="empty-state"><h3>No matching products</h3><p>Try another search or change the filters.</p></div>}
       <ul className="product-grid">{visibleProducts.map(product => {
         const quantity = quantities[product.id] ?? 1;
-        return <li key={product.id} className="product-card"><div className="product-art" aria-hidden="true"><span className="panel-illustration"/></div><h3>{product.name}</h3><p>{product.sku} · {Number(product.listPrice??product.price)>Number(product.price)&&<><del>{marketplaceMoney(product.listPrice??product.price)}</del> </>}{marketplaceMoney(product.price)} + {product.taxRate}% tax · {product.inStock ? 'In stock' : 'Out of stock'}</p>
+        return <li key={product.id} className="product-card"><ProductArtwork className="product-art" image={product.image} lazy/><h3>{product.name}</h3><p>{product.sku} · {Number(product.listPrice??product.price)>Number(product.price)&&<><del>{marketplaceMoney(product.listPrice??product.price)}</del> </>}{marketplaceMoney(product.price)} + {product.taxRate}% tax · {product.inStock ? 'In stock' : 'Out of stock'}</p>
           {Number(product.discountPercent??0)>0&&<span className="offer-badge">{product.discountPercent}% approved offer</span>}<button className="secondary" disabled={busy || confirming} onClick={() => openDetails(product.id)}>View details for {product.name}</button>
           {canShop && <><label>Quantity for {product.name} <input type="number" min="1" max="10000" value={quantity} onChange={e => setQuantities({ ...quantities, [product.id]: Number(e.target.value) })} /></label>
           <button disabled={busy || confirming || !product.inStock || !Number.isInteger(quantity) || quantity < 1 || quantity > 10000} onClick={() => put(product)}>Add or update {product.name} in cart</button></>}

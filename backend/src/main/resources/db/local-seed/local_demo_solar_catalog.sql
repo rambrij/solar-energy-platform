@@ -69,6 +69,12 @@ INSERT INTO demo_catalog_products VALUES
  (910310,910001,'SS-MC4-PAIR','9100010009','SunLink MC4-compatible Connector Pair','SunLink',180.00,18.00,TRUE,910206),
  (910311,910001,'SS-EARTH-KIT','9100010010','SafeEarth Solar Earthing & Surge Protection Kit','SafeEarth',3950.00,18.00,TRUE,910206),
  (910312,910001,'SS-ROOF-5KW','9100010011','SunArc 5kW Grid-connected Rooftop Solar Kit','SunArc',285000.00,5.00,TRUE,910207),
+ (910313,910001,'SS-CABLE-4SQMM-100M','9100010012','4 mm² Solar DC Cable, 100 m Roll','Generic',5250.00,18.00,TRUE,910205),
+ (910314,910001,'SS-DCDB-ACDB-BOARD','9100010013','Solar AC/DC Distribution Board with Breakers','Generic',6850.00,18.00,TRUE,910204),
+ (910315,910001,'SS-GROWATT-INV-5K','9100010014','Growatt 5 kW Single-Phase Grid-Tied Solar Inverter','Growatt',46500.00,18.00,TRUE,910202),
+ (910316,910001,'SS-PANEL-580-TOPCON','9100010015','580 W N-Type TOPCon Monocrystalline Solar Panel','Generic',11490.00,5.00,TRUE,910201),
+ (910317,910001,'SS-ROOF-MOUNTING-STRUCTURE','9100010016','Fixed-Tilt Rooftop Solar Mounting Structure','Generic',9850.00,18.00,TRUE,910203),
+ (910318,910001,'SS-SOLAR-COMBINER-BOX','9100010017','Solar PV DC String Combiner Box','Generic',6350.00,18.00,TRUE,910204),
 
  -- Helio Rural Energy: irrigation pumps, off-grid power, batteries and rural kits.
  (920301,920001,'HR-PUMP-3','9200010000','AgriRay 3HP Solar Submersible Pump','AgriRay',69500.00,5.00,TRUE,920201),

@@ -724,3 +724,31 @@ test('About stays in the mobile menu and the quote button opens its own public p
   await expect(page.getByRole('region', { name: 'Vendor products' })).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
+
+test('Saumya Rooftops demo products show their matching stored photos', async ({ page, request }) => {
+  const storefront = '/api/v1/marketplace/vendors/saumya-rooftops';
+  const products = [
+    [910310, 'SS-MC4-PAIR'], [910313, 'SS-CABLE-4SQMM-100M'], [910314, 'SS-DCDB-ACDB-BOARD'],
+    [910315, 'SS-GROWATT-INV-5K'], [910316, 'SS-PANEL-580-TOPCON'], [910317, 'SS-ROOF-MOUNTING-STRUCTURE'],
+    [910318, 'SS-SOLAR-COMBINER-BOX'],
+  ] as const;
+  for (const [id, sku] of products) {
+    const response = await request.get(storefront + '/products/' + id);
+    expect(response.ok()).toBe(true);
+    const detail = await response.json();
+    expect(detail).toMatchObject({ id, sku, inStock: true, image: { altText: expect.any(String) } });
+    expect(detail.image.url).toMatch(new RegExp(storefront + '/products/' + id + '/images/'));
+    const photo = await request.get(detail.image.url);
+    expect(photo.ok()).toBe(true);
+    expect(photo.headers()['content-type']).toContain('image/jpeg');
+    expect((await photo.body()).subarray(0, 3)).toEqual(Buffer.from([0xff, 0xd8, 0xff]));
+  }
+
+  await page.goto('/vendors/saumya-rooftops/products');
+  await page.getByRole('textbox', { name: 'Search products' }).fill('SS-PANEL-580-TOPCON');
+  const card = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: '580 W N-Type TOPCon Monocrystalline Solar Panel' }) });
+  await expect(card.getByRole('img', { name: 'Framed monocrystalline solar panel' })).toBeVisible();
+  await card.getByRole('button', { name: /View details/ }).click();
+  const photo = page.getByRole('dialog').getByRole('img', { name: 'Framed monocrystalline solar panel' });
+  await expect.poll(async () => photo.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+});

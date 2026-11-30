@@ -35,10 +35,18 @@ class LocalDemoFlywaySeedMySqlTest {
    JdbcTemplate db=new JdbcTemplate(dataSource);
    assertThat(db.queryForObject("SELECT plain_value FROM platform_configuration WHERE config_key='MARKETPLACE.ONLINE_VENDOR'",String.class))
        .isEqualTo("saumya-rooftops");
-   assertThat(count(db,"SELECT COUNT(*) FROM products WHERE tenant_id IN (910001,920001,930001)")).isEqualTo(36);
+   assertThat(count(db,"SELECT COUNT(*) FROM products WHERE tenant_id IN (910001,920001,930001)")).isEqualTo(42);
    assertThat(count(db,"SELECT COUNT(*) FROM catalog_categories WHERE tenant_id IN (910001,920001,930001)")).isEqualTo(21);
-   assertThat(count(db,"SELECT COUNT(*) FROM products WHERE tenant_id IN (910001,920001,930001) AND published=TRUE")).isEqualTo(36);
-   assertThat(count(db,"SELECT COUNT(*) FROM inventory_receipts WHERE tenant_id IN (910001,920001,930001) AND command_key LIKE 'local-demo-catalog-v2-%'")).isEqualTo(36);
+   assertThat(count(db,"SELECT COUNT(*) FROM products WHERE tenant_id IN (910001,920001,930001) AND published=TRUE")).isEqualTo(42);
+   assertThat(count(db,"SELECT COUNT(*) FROM inventory_receipts WHERE tenant_id IN (910001,920001,930001) AND command_key LIKE 'local-demo-catalog-v2-%'")).isEqualTo(42);
+   assertThat(count(db,"""
+       SELECT COUNT(*) FROM products p
+       JOIN inventory i ON i.tenant_id=p.tenant_id AND i.product_id=p.id
+       JOIN catalog_stock s ON s.tenant_id=i.tenant_id AND s.branch_id=i.branch_id AND s.product_id=i.product_id
+       WHERE p.tenant_id=910001 AND i.branch_id=910001 AND p.published=TRUE AND i.quantity-i.reserved=100
+         AND s.available=100 AND p.sku IN ('SS-MC4-PAIR','SS-CABLE-4SQMM-100M','SS-DCDB-ACDB-BOARD',
+           'SS-GROWATT-INV-5K','SS-PANEL-580-TOPCON','SS-ROOF-MOUNTING-STRUCTURE','SS-SOLAR-COMBINER-BOX')
+       """)).isEqualTo(7);
    assertThat(count(db,"SELECT COUNT(*) FROM inventory i JOIN products p ON p.tenant_id=i.tenant_id AND p.id=i.product_id WHERE i.tenant_id IN (910001,920001,930001) AND i.quantity-i.reserved<>100")).isZero();
    assertThat(count(db,"SELECT COUNT(*) FROM products p LEFT JOIN product_categories pc ON pc.tenant_id=p.tenant_id AND pc.product_id=p.id LEFT JOIN catalog_categories c ON c.tenant_id=pc.tenant_id AND c.id=pc.category_id WHERE p.tenant_id IN (910001,920001,930001) AND (pc.product_id IS NULL OR c.id IS NULL)")).isZero();
    assertThat(count(db,"SELECT COUNT(*) FROM (SELECT tenant_id,sku FROM products WHERE tenant_id IN (910001,920001,930001) GROUP BY tenant_id,sku HAVING COUNT(*)>1) duplicate_skus")).isZero();

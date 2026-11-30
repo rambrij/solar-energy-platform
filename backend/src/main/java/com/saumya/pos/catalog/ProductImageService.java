@@ -5,8 +5,11 @@ import com.saumya.pos.security.AuthorizationContext;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Clock;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -42,7 +45,7 @@ public class ProductImageService {
         return products.findByTenantIdAndId(tenant,productId).orElseThrow(
             ()->new ResponseStatusException(NOT_FOUND,"Product unavailable"));
     }
-    private static String detectedType(byte[] b) {
+    static String detectedType(byte[] b) {
         if(b.length>=8&&(b[0]&255)==0x89&&b[1]==0x50&&b[2]==0x4e&&b[3]==0x47&&
             b[4]==0x0d&&b[5]==0x0a&&b[6]==0x1a&&b[7]==0x0a)return "image/png";
         if(b.length>=3&&(b[0]&255)==0xff&&(b[1]&255)==0xd8&&(b[2]&255)==0xff)return "image/jpeg";
@@ -50,7 +53,7 @@ public class ProductImageService {
             b[8]=='W'&&b[9]=='E'&&b[10]=='B'&&b[11]=='P')return "image/webp";
         throw new ResponseStatusException(BAD_REQUEST,"Only valid PNG, JPEG and WebP images are accepted");
     }
-    private static String hash(byte[] content) {
+    static String hash(byte[] content) {
         try{return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(content));}
         catch(java.security.NoSuchAlgorithmException ex){throw new IllegalStateException(ex);}
     }
@@ -65,8 +68,20 @@ public class ProductImageService {
     private String vendorUrl(long productId,String imageId) {
         return "/api/v1/vendor/products/"+productId+"/images/"+imageId;
     }
-    private String publicUrl(String slug,long productId,String imageId) {
+    private static String publicUrl(String slug,long productId,String imageId) {
         return "/api/v1/marketplace/vendors/"+slug+"/products/"+productId+"/images/"+imageId;
+    }
+
+    public record ImagePreview(String url,String altText) {}
+
+    // Callers supply product IDs already resolved from the published tenant catalogue.
+    @Transactional(readOnly=true)
+    Map<Long,ImagePreview> publishedCovers(long tenant,String slug,Collection<Long> productIds) {
+        if(productIds.isEmpty())return Map.of();
+        Map<Long,ImagePreview> previews=new HashMap<>();
+        for(var image:images.covers(tenant,productIds))
+            previews.put(image.productId(),new ImagePreview(publicUrl(slug,image.productId(),image.id()),image.altText()));
+        return previews;
     }
 
     @Transactional(readOnly=true)

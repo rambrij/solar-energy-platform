@@ -51,7 +51,13 @@ class ModuleTableOwnershipTest {
         Map.entry("service_sla_escalation_policies", "service"),
         Map.entry("service_sla_escalation_policy_audit", "service"),
         Map.entry("service_sla_escalations", "service"),
-        Map.entry("service_sla_escalation_events", "service")
+        Map.entry("service_sla_escalation_events", "service"),
+        Map.entry("pos_returns", "returns")
+    );
+
+    /** Exact foreign-module entity projection allowed to read a table owned elsewhere. */
+    private static final Map<String, String> READ_ONLY_ENTITY_PROJECTIONS = Map.of(
+        "pos_returns", "inventory.InventoryApprovedReturn"
     );
 
     /**
@@ -143,6 +149,8 @@ class ModuleTableOwnershipTest {
                 + "known baseline crossings remain explicitly enumerated for incremental removal")
             .isEmpty();
 
+        assertPosReturnsProjectionIsReadOnly(sourceRoot);
+
         for (String reviewed : REVIEWED_CROSS_MODULE_ACCESS) {
             String[] parts = reviewed.split("\\|", 2);
             String caller = parts[0];
@@ -199,7 +207,7 @@ class ModuleTableOwnershipTest {
     }
 
     private static Map<String, String> discoverTableOwners(Path sourceRoot) throws IOException {
-        Map<String, String> owners = new LinkedHashMap<>();
+        Map<String, Set<String>> entityOwners = new LinkedHashMap<>();
         try (Stream<Path> files = Files.walk(sourceRoot)) {
             for (Path file : files.filter(Files::isRegularFile)
                     .filter(path -> path.toString().endsWith(".java")).toList()) {
@@ -209,12 +217,36 @@ class ModuleTableOwnershipTest {
                 String module = packageMatcher.group(1);
                 Matcher tableMatcher = TABLE_ANNOTATION.matcher(source);
                 while (tableMatcher.find()) {
-                    registerOwner(owners, tableMatcher.group(1), module, file.toString());
+                    entityOwners.computeIfAbsent(tableMatcher.group(1), ignored -> new TreeSet<>())
+                        .add(module + "." + file.getFileName().toString().replaceFirst("\\\\.java$", ""));
                 }
             }
         }
-        EXPLICIT_TABLE_OWNERS.forEach((table, owner) ->
-            registerOwner(owners, table, owner, "explicit module table-owner inventory"));
+
+        Map<String, String> owners = new LinkedHashMap<>(EXPLICIT_TABLE_OWNERS);
+        entityOwners.forEach((table, entities) -> {
+            String explicitOwner = owners.get(table);
+            if (explicitOwner == null) {
+                Set<String> entityModules = entities.stream()
+                    .map(name -> name.substring(0, name.indexOf('.')))
+                    .collect(java.util.stream.Collectors.toCollection(TreeSet::new));
+                if (entityModules.size() != 1) {
+                    throw new AssertionError("Table " + table + " is mapped by entities in modules "
+                        + entityModules + " but has no explicit owner");
+                }
+                owners.put(table, entityModules.iterator().next());
+                return;
+            }
+
+            for (String entity : entities) {
+                String entityModule = entity.substring(0, entity.indexOf('.'));
+                if (entityModule.equals(explicitOwner)) continue;
+                String approvedProjection = READ_ONLY_ENTITY_PROJECTIONS.get(table);
+                if (entity.equals(approvedProjection)) continue;
+                throw new AssertionError("Table " + table + " is owned by " + explicitOwner
+                    + " but is also mapped by unapproved entity " + entity);
+            }
+        });
 
         // A SQL-only table with exactly one production-module consumer is owned by
         // that module. If multiple modules consume it, it must be declared explicitly;
@@ -224,6 +256,20 @@ class ModuleTableOwnershipTest {
             if (!owners.containsKey(table)) resolveUnmappedOwner(table, modules, owners);
         });
         return Map.copyOf(owners);
+    }
+
+    private static void assertPosReturnsProjectionIsReadOnly(Path sourceRoot) throws IOException {
+        String entity = Files.readString(sourceRoot.resolve("inventory/internal/InventoryApprovedReturn.java"));
+        String repository = Files.readString(
+            sourceRoot.resolve("inventory/internal/InventoryApprovedReturnRepository.java"));
+        assertThat(entity)
+            .as("the inventory-side pos_returns mapping is a read-only projection")
+            .contains("@Table(name = \\"pos_returns\\")", "Read-only projection")
+            .doesNotContain("public void set", "public void save", "public void update");
+        assertThat(repository)
+            .as("the inventory-side repository must remain query-only")
+            .contains("extends Repository<InventoryApprovedReturn, String>", "existsByTenantIdAndBranchIdAndIdAndState")
+            .doesNotContain("JpaRepository", "CrudRepository", "save(", "delete(", "@Modifying", "INSERT ", "UPDATE ", "DELETE ");
     }
 
     private static Map<String, Set<String>> discoverSqlTableConsumers(Path sourceRoot) throws IOException {

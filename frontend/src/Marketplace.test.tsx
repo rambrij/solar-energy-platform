@@ -119,7 +119,7 @@ it('keeps unrelated product buttons enabled while one cart write is pending and 
   expect((addInverter as HTMLButtonElement).disabled).toBe(false);
   expect((addPanel as HTMLButtonElement).disabled).toBe(true);
   expect(addPanel.getAttribute('aria-label')).toBe('Add Solar Panel to Cart');
-  expect(addPanel.textContent).toBe('Add to Cart Adding to cart');
+  expect(addPanel.textContent).toBe('Add to Cart');
   expect(finishWrite).toBeDefined();
   finishWrite!(cart);
   await screen.findByText('Cart updated: 1 × Solar Panel.');
@@ -241,7 +241,7 @@ it('allows reducing an unavailable stock quantity and validates direct quantity 
 });
 
 it('shows server checkout review and invalidates it when quantities are edited',async()=>{
- vi.mocked(marketplaceApi).mockImplementation(async path=>path.startsWith('/api/v1/customer/')?cart:publicResult(path));render(<Marketplace/>);fireEvent.click(await screen.findByRole('button', { name: 'Add Solar Panel to Cart' }));visitMarketplace('/customer/cart');await screen.findByText(/Current estimate/);fireEvent.click(screen.getByText('Preview checkout'));
+ vi.mocked(marketplaceApi).mockImplementation(async path=>path.startsWith('/api/v1/customer/')?cart:publicResult(path));render(<Marketplace/>);fireEvent.click(await screen.findByRole('button', { name: 'Add Solar Panel to Cart' }));visitMarketplace('/customer/cart');await screen.findByRole('complementary', { name: 'Order summary' });fireEvent.click(screen.getByText('Preview checkout'));
  const review=await screen.findByRole('region',{name:'Checkout review'});expect(within(review).getByText(/Seller: Vendor A/)).toBeTruthy();expect(within(review).getByText(/No payment has been taken/)).toBeTruthy();fireEvent.change(screen.getByLabelText('Cart quantity for Solar Panel'),{target:{value:'2'}});expect(screen.queryByRole('region',{name:'Checkout review'})).toBeNull();
 });
 

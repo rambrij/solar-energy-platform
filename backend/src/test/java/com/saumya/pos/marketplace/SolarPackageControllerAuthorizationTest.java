@@ -29,12 +29,12 @@ class SolarPackageControllerAuthorizationTest {
 
     private static SolarPackageService.View sample() {
         var component=new SolarPackageService.ItemView(951003L,"SOL-WAAREE-PANEL-560",
-            "Waaree 560Wp N-Type TOPCon Solar Module",6,"PANEL",
+            "Waaree 550Wp N-Type TOPCon Solar Module",6,"PANEL",
             new BigDecimal("8900.00"),new BigDecimal("5.00"));
         return new SolarPackageService.View(961013L,"SOL-WAAREE-3KW-ON",
             "Waaree 3 kW ON_GRID Solar Package","Waaree","ON_GRID",false,
             "Panel and inverter warranties are model-specific.",
-            "PV array: 6 x 560Wp = 3.36kWp; 3kW single-phase grid inverter.",
+            "PV array: 6 x 550Wp = 3.36kWp; 3kW single-phase grid inverter.",
             "Indicative demo package.",new BigDecimal("3.000"),new BigDecimal("189500.00"),
             new BigDecimal("5.00"),true,true,1L,
             new ProductImageService.ImagePreview(
@@ -65,10 +65,10 @@ class SolarPackageControllerAuthorizationTest {
                     {"sku":"SOL-WAAREE-3KW-ON","name":"Waaree 3 kW On-Grid",
                      "brand":"Waaree","systemType":"ON_GRID","batteryIncluded":false,
                      "warrantySummary":"Model-specific warranty cards apply.",
-                     "technicalSpecifications":"6 x 560Wp panels and a 3kW grid inverter.",
+                     "technicalSpecifications":"6 x 550Wp panels and a 3kW grid inverter.",
                      "systemCapacityKw":3.000,"packagePrice":189500.00,"taxRate":5.00,
                      "published":true,"expectedVersion":0,"reason":"Create test package",
-                     "items":[{"productId":951003,"quantity":6,"componentRole":"PANEL","ratedPowerWatts":560,"datasheetUrl":"https://shop.waaree.com/waaree-550wp-144cells-44-volts-framed-dual-glass-mono-perc-bifacial-solar-module/"}]}
+                     "items":[{"productId":951003,"quantity":6,"componentRole":"PANEL","ratedPowerWatts":550,"datasheetUrl":"https://shop.waaree.com/waaree-550wp-144cells-44-volts-framed-dual-glass-mono-perc-bifacial-solar-module/"}]}
                     """))
             .andExpect(status().isForbidden());
         verify(service,never()).create(any());
@@ -84,11 +84,11 @@ class SolarPackageControllerAuthorizationTest {
                     {"sku":"SOL-WAAREE-3KW-ON","name":"Waaree 3 kW On-Grid",
                      "brand":"Waaree","systemType":"ON_GRID","batteryIncluded":false,
                      "warrantySummary":"Model-specific warranty cards apply.",
-                     "technicalSpecifications":"6 x 560Wp panels and a 3kW grid inverter.",
+                     "technicalSpecifications":"6 x 550Wp panels and a 3kW grid inverter.",
                      "systemCapacityKw":3.000,"packagePrice":189500.00,"taxRate":5.00,
                      "published":true,"expectedVersion":0,"reason":"Create test package",
                      "items":[{"productId":951003,"quantity":6,"componentRole":"PANEL",
-                               "ratedPowerWatts":560,"datasheetUrl":"https://shop.waaree.com/waaree-550wp-144cells-44-volts-framed-dual-glass-mono-perc-bifacial-solar-module/"}]}
+                               "ratedPowerWatts":550,"datasheetUrl":"https://shop.waaree.com/waaree-550wp-144cells-44-volts-framed-dual-glass-mono-perc-bifacial-solar-module/"}]}
                     """))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.brand").value("Waaree"))
@@ -97,7 +97,7 @@ class SolarPackageControllerAuthorizationTest {
         verify(service).create(captured.capture());
         org.assertj.core.api.Assertions.assertThat(captured.getValue().systemType()).isEqualTo("ON_GRID");
         org.assertj.core.api.Assertions.assertThat(captured.getValue().items().getFirst().componentRole()).isEqualTo("PANEL");
-        org.assertj.core.api.Assertions.assertThat(captured.getValue().items().getFirst().ratedPowerWatts()).isEqualByComparingTo("560");
+        org.assertj.core.api.Assertions.assertThat(captured.getValue().items().getFirst().ratedPowerWatts()).isEqualByComparingTo("550");
         org.assertj.core.api.Assertions.assertThat(captured.getValue().items().getFirst().datasheetUrl()).startsWith("https://");
     }
 

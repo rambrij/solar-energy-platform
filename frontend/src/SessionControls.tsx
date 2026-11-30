@@ -1,5 +1,6 @@
-import {useState} from 'react';
+import {useEffect,useState} from 'react';
 import {useSession,signOut,switchActorContext,type ActorType} from './session';
+import { marketplaceApi } from './marketplaceApi';
 import LoginPanel from './LoginPanel';
 import { navigationItems, navigateTo } from './navigation';
 import { usePathname } from './RouteOutlet';
@@ -16,6 +17,16 @@ export default function SessionControls({ greetCustomer = false }: { greetCustom
  const {account}=useSession();
  const path=usePathname();
  const [open,setOpen]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState('');
+ const customerUsername=greetCustomer&&account?.actorType==='CUSTOMER'&&account.permissions.includes('CUSTOMER')?account.username:undefined;
+ const [customerName,setCustomerName]=useState<{username:string; name:string}>();
+ useEffect(()=>{
+  if (!customerUsername) {setCustomerName(undefined);return;}
+  let active=true;
+  marketplaceApi('/api/v1/customer/profile').then((profile:{displayName?:string|null})=>{
+   if (active) setCustomerName({username:customerUsername,name:profile?.displayName?.trim()??''});
+  }).catch(()=>{if (active) setCustomerName(undefined);});
+  return ()=>{active=false;};
+ },[customerUsername]);
  const availableActors=account?.availableActorTypes??[];
  const hasDualContext=availableActors.includes('CUSTOMER')&&availableActors.includes('VENDOR');
  const nextActor:Exclude<ActorType,'PLATFORM'>|null=hasDualContext?(account?.actorType==='CUSTOMER'?'VENDOR':account?.actorType==='VENDOR'?'CUSTOMER':null):null;
@@ -23,7 +34,7 @@ export default function SessionControls({ greetCustomer = false }: { greetCustom
  const vendorPath=account?.actorType==='VENDOR'&&path!=='/vendor'&&!path.startsWith('/vendor/')?vendorWorkspacePath(account.permissions):undefined;
  return <div className="session-controls">
   {account?<>
-   <span aria-label="Active actor context">{greetCustomer&&account.actorType==='CUSTOMER'?'Hi, ':''}{account.username} · {account.actorType==='CUSTOMER'?'Customer':account.actorType==='VENDOR'?'Vendor':'Platform'}</span>
+   <span aria-label="Active actor context">{greetCustomer&&account.actorType==='CUSTOMER'?'Hi, ':''}{customerUsername&&customerName?.username===customerUsername&&customerName.name?customerName.name:account.username} · {account.actorType==='CUSTOMER'?'Customer':account.actorType==='VENDOR'?'Vendor':'Platform'}</span>
    {vendorPath&&<a href={vendorPath}>Open vendor workspace</a>}
    {nextActor&&<button disabled={busy} onClick={async()=>{
     setBusy(true);setError('');

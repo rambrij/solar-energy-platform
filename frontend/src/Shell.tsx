@@ -24,10 +24,7 @@ export default function Shell({ mode, children, availableIds, marketplaceNavigat
   marketplaceNavigation?: Pick<React.ComponentProps<typeof MarketplaceNavigation>, 'cartCount' | 'storefrontSlug' | 'categories' | 'categoriesUnavailable' | 'onBrowseCategories'>;
 }) {
   const [open, setOpen] = useState(false);
-  const [jumpOpen, setJumpOpen] = useState(false);
   const route = useWorkspaceRoute(mode);
-  const jumpToggle = useRef<HTMLButtonElement>(null);
-  const jumpRoot = useRef<HTMLDivElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
   const navigationRef = useRef<HTMLElement>(null);
   const mainContentRef = useRef<HTMLElement>(null);
@@ -69,7 +66,6 @@ export default function Shell({ mode, children, availableIds, marketplaceNavigat
   useEffect(() => {
     if (previousRoute.current !== route) {
       closeMobileMenu();
-      setJumpOpen(false);
       mainContentRef.current?.focus();
       previousRoute.current = route;
     }
@@ -110,21 +106,11 @@ export default function Shell({ mode, children, availableIds, marketplaceNavigat
     return () => document.removeEventListener('keydown', onDocumentKeyDown);
   }, [open]);
 
-  useEffect(() => {
-    if (!jumpOpen) return;
-    function outside(event: globalThis.MouseEvent) {
-      if (jumpRoot.current && !jumpRoot.current.contains(event.target as Node)) setJumpOpen(false);
-    }
-    document.addEventListener('mousedown', outside);
-    return () => document.removeEventListener('mousedown', outside);
-  }, [jumpOpen]);
-
   function navigate(event: ReactMouseEvent<HTMLAnchorElement>, id: string) {
     if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
     navigateWorkspace(mode, id);
     closeMobileMenu();
-    setJumpOpen(false);
     mainContentRef.current?.focus();
   }
 
@@ -141,21 +127,6 @@ export default function Shell({ mode, children, availableIds, marketplaceNavigat
           {mode === 'pos' && items.some(item => item.id === 'checkout') && <a href="/vendor/pos" aria-current="page">Store POS</a>}
         </nav>}
         <div className="header-tools">
-          <div className="quick-jump" ref={jumpRoot} onKeyDown={event => {
-            if (event.key === 'Escape' && jumpOpen) { setJumpOpen(false); jumpToggle.current?.focus(); }
-          }}>
-            <button type="button" ref={jumpToggle} className="quick-jump-toggle" aria-haspopup="menu" aria-expanded={jumpOpen} aria-controls="quick-jump-menu" onClick={() => setJumpOpen(value => !value)}>
-              Go to <span aria-hidden="true">⌄</span>
-            </button>
-            {jumpOpen && <div id="quick-jump-menu" role="menu" aria-label="Go to page">
-              {groups.map(group => <div role="group" aria-label={group} key={group}>
-                <span className="quick-jump-group" aria-hidden="true">{group}</span>
-                {items.filter(item => item.group === group).map(item => (
-                  <button type="button" role="menuitem" key={item.id} aria-current={selected?.id === item.id ? 'page' : undefined} onClick={() => { navigateWorkspace(mode, item.id); setJumpOpen(false); mainContentRef.current?.focus(); }}>{item.label}</button>
-                ))}
-              </div>)}
-            </div>}
-          </div>
           <SessionControls greetCustomer={mode === 'online'} />
         </div>
       </header>

@@ -163,14 +163,14 @@ it('sorts products by price, filters stock and explains empty searches', async (
   await waitFor(()=>expect(within(region.getByRole('list')).getAllByRole('heading', { level: 3 }).map(h => h.textContent)).toEqual(['Solar Inverter', 'Solar Panel', 'Battery']));
   fireEvent.click(screen.getByLabelText('In stock only')); expect(region.queryByText('Battery')).toBeNull();
   fireEvent.change(screen.getByLabelText('Search products'), { target: { value: 'not found' } }); await screen.findByText('No matching products');
-  expect(vi.mocked(marketplaceApi).mock.calls.every(call => call[0].startsWith('/api/v1/marketplace/') || (call[0] === '/api/v1/customer/cart' && call[1] === undefined))).toBe(true);
+  expect(vi.mocked(marketplaceApi).mock.calls.every(call => call[0].startsWith('/api/v1/marketplace/') || (['/api/v1/customer/cart', '/api/v1/customer/profile'].includes(call[0]) && call[1] === undefined))).toBe(true);
 });
 
 it('supports public product deep links and adds the selected detail quantity through the existing cart flow', async () => {
   window.history.replaceState({}, '', '/vendors/vendor-1/products/1');
   vi.mocked(marketplaceApi).mockImplementation(async path => path.endsWith('/products/1') ? { id: 1, vendorSlug: 'vendor-1', vendorName: 'Vendor A', name: 'Solar Panel', sku: 'P1', unitPrice: 100, taxRate: 10, unitTax: 10, unitTotal: 110, inStock: true } : path === '/api/v1/customer/cart/items' ? cart : publicResult(path));
   render(<Marketplace/>); const dialog = await screen.findByRole('dialog'); await within(dialog).findByText('Solar Panel');
-  expect(vi.mocked(marketplaceApi).mock.calls.every(call => call[0].startsWith('/api/v1/marketplace/') || (call[0] === '/api/v1/customer/cart' && call[1] === undefined))).toBe(true);
+  expect(vi.mocked(marketplaceApi).mock.calls.every(call => call[0].startsWith('/api/v1/marketplace/') || (['/api/v1/customer/cart', '/api/v1/customer/profile'].includes(call[0]) && call[1] === undefined))).toBe(true);
   fireEvent.change(within(dialog).getByLabelText('Product detail quantity'), { target: { value: '2' } }); fireEvent.click(within(dialog).getByText('Add or update this product in cart'));
   await waitFor(() => expect(marketplaceApi).toHaveBeenCalledWith('/api/v1/customer/cart/items', 'POST', { productId: 1, quantity: 2 }));
   expect(screen.queryByRole('dialog')).toBeNull(); expect(window.location.search).toBe('');
@@ -183,7 +183,7 @@ it('navigates tenant catalogue categories and shows approved offers without modi
  expect(screen.getByText('10% approved offer')).toBeTruthy(); fireEvent.click(navigation.getByRole('button', { name: /Inverters/ }));
  expect(screen.queryByText('Solar Panel')).toBeNull(); expect(await screen.findByText('Inverter')).toBeTruthy();
  fireEvent.click(screen.getByRole('button', { name: 'Clear filters' })); await screen.findByText('Solar Panel');
- expect(vi.mocked(marketplaceApi).mock.calls.every(call => call[0].startsWith('/api/v1/marketplace/') || (call[0] === '/api/v1/customer/cart' && call[1] === undefined))).toBe(true);
+ expect(vi.mocked(marketplaceApi).mock.calls.every(call => call[0].startsWith('/api/v1/marketplace/') || (['/api/v1/customer/cart', '/api/v1/customer/profile'].includes(call[0]) && call[1] === undefined))).toBe(true);
 });
 
 it('edits a cart using its owning vendor rather than the currently browsed storefront',async()=>{
@@ -244,4 +244,17 @@ it('navigates between the header cart and logo without remounting the storefront
   expect(fireEvent.click(screen.getByRole('link', { name: 'Saumya Solar home' }))).toBe(false);
   expect(await screen.findByText('Solar Panel')).toBeTruthy();
   expect(vi.mocked(marketplaceApi).mock.calls.filter(([path]) => path === '/api/v1/marketplace/storefront')).toHaveLength(1);
+});
+
+it('opens product search from packages without reloading the document and focuses the search field', async () => {
+  sessionContext.customer = false;
+  window.history.replaceState({}, '', '/shop/solar-packages');
+  vi.mocked(marketplaceApi).mockImplementation(async path => path.endsWith('/packages') ? [] : publicResult(path));
+  render(<Marketplace />);
+  await screen.findByRole('heading', { name: 'Solar packages' });
+  screen.getByText('☰ Menu').closest('details')!.open = true;
+  expect(fireEvent.click(screen.getByRole('link', { name: 'Search products' }))).toBe(false);
+  const search = await screen.findByRole('textbox', { name: 'Search products' });
+  await waitFor(() => expect(document.activeElement).toBe(search));
+  expect(screen.queryByRole('button', { name: 'Go to' })).toBeNull();
 });

@@ -1,9 +1,11 @@
 import {cleanup,fireEvent,render,screen,waitFor} from '@testing-library/react';
 import {afterEach,expect,it,vi} from 'vitest';
+import { marketplaceApi } from './marketplaceApi';
 import SessionControls from './SessionControls';
 import {useSession,signOut,switchActorContext} from './session';
 
 vi.mock('./session',()=>({useSession:vi.fn(),signOut:vi.fn(),switchActorContext:vi.fn()}));
+vi.mock('./marketplaceApi',()=>({marketplaceApi:vi.fn()}));
 vi.mock('./LoginPanel',()=>({default:()=>null}));
 afterEach(()=>{cleanup();vi.resetAllMocks();window.history.replaceState({},'','/');});
 
@@ -56,3 +58,15 @@ it('uses a recognized vendor route when the switched membership has no navigatio
  await waitFor(()=>expect(window.location.pathname).toBe('/vendor/pos'));
  expect(switchActorContext).toHaveBeenCalledWith('VENDOR');
 });
+
+it.each([{ displayName: ' Asha Rao ', greeting: 'Asha Rao' }, { displayName: ' ', greeting: 'buyer@example.test' }])(
+ 'uses the customer profile name or falls back to email', async ({displayName,greeting})=>{
+  vi.mocked(useSession).mockReturnValue({status:'authenticated',loading:false,refreshing:false,account:{
+   username:'buyer@example.test',tenantId:null,branchId:null,membershipId:null,permissions:['CUSTOMER'],actorType:'CUSTOMER',
+   availableActorTypes:['CUSTOMER']
+  },error:null});
+  vi.mocked(marketplaceApi).mockResolvedValue({displayName});
+  render(<SessionControls greetCustomer/>);
+  await waitFor(()=>expect(screen.getByLabelText('Active actor context').textContent).toBe(`Hi, ${greeting} · Customer`));
+  expect(marketplaceApi).toHaveBeenCalledWith('/api/v1/customer/profile');
+ });

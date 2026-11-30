@@ -1253,6 +1253,16 @@
       "backendOperation": "GET /api/v1/customer/warranties"
     },
     {
+      "id": "marketplace-header-customer-name",
+      "component": "SessionControls.tsx",
+      "trigger": "load",
+      "method": "GET",
+      "endpoint": "/api/v1/customer/profile",
+      "permissions": ["CUSTOMER"],
+      "actor": "CUSTOMER",
+      "backendOperation": "GET /api/v1/customer/profile"
+    },
+    {
       "id": "marketplace-enquiry-profile-prefill",
       "component": "MarketplaceEnquiryForm.tsx",
       "trigger": "load",

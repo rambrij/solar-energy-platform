@@ -68,6 +68,10 @@ function MarketplaceContent({ canShop }: { canShop: boolean }) {
     if(storefront&&path!==canonical+productSuffix)navigateTo(destination);
     else if(!storefront&&(path==='/'||path==='/shop'))navigateTo(canonical+window.location.search+window.location.hash);
   },[sellerLoading,selectedSeller,path,storefront,activeRoute,storefrontMismatch]);
+  useEffect(() => {
+    if (!slug || activeRoute !== 'storefront-products' || window.location.hash !== '#marketplace-product-search') return;
+    document.getElementById('marketplace-product-search')?.focus();
+  }, [slug, path, activeRoute]);
   const [products, setProducts] = useState<Product[]>([]);
   const [review, setReview] = useState<Cart>(), [reservedHeld, setReservedHeld] = useState(false), [paid, setPaid] = useState(false);
   const [cart, setCart] = useState<Cart>(), [quantities, setQuantities] = useState<Record<number, number>>({});

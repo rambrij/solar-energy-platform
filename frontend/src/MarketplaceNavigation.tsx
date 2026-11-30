@@ -44,6 +44,12 @@ export default function MarketplaceNavigation({
     if (menu.current && !window.matchMedia?.('(min-width: 1050px)').matches) menu.current.open = false;
   }
 
+  function openSearch(event: MouseEvent<HTMLAnchorElement>) {
+    if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    openPage(event);
+    requestAnimationFrame(() => document.getElementById('marketplace-product-search')?.focus());
+  }
+
   return <div className="marketplace-header-links">
     <details ref={menu} className="marketplace-menu" onKeyDown={event => {
       if (event.key !== 'Escape' || !menu.current?.open) return;
@@ -84,7 +90,7 @@ export default function MarketplaceNavigation({
           </div>
         </div>
         <a href="/shop/solar-packages" aria-current={route === 'storefront-packages' ? 'page' : undefined} onClick={openPage}>Solar Packages</a>
-        <a href={catalogue + '#marketplace-product-search'}>Search products</a>
+        <a href={catalogue + '#marketplace-product-search'} onClick={openSearch}>Search products</a>
       </nav>
     </details>
     {canViewCart && <a href={navigationPath('online', 'customer-cart')} onClick={openPage}>Cart{cartCount !== undefined && <span className="badge"> {cartCount}</span>}</a>}

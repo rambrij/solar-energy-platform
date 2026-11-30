@@ -15,9 +15,9 @@ public class SolarPackageController {
 
     public record ItemRequest(@Positive long productId,@Min(1) @Max(10000) int quantity,String componentRole){}
     public record PackageRequest(@NotBlank @Size(max=80) String sku,@NotBlank @Size(max=160) String name,
-        @NotBlank @Size(max=120) String brand,@NotBlank @Pattern(regexp="ON_GRID|OFF_GRID|HYBRID") String systemType,
-        boolean batteryIncluded,@NotBlank @Size(max=1000) String warrantySummary,
-        @NotBlank @Size(max=4000) String technicalSpecifications,@Size(max=2000) String description,
+        @Size(max=120) String brand,@Pattern(regexp="ON_GRID|OFF_GRID|HYBRID") String systemType,
+        boolean batteryIncluded,@Size(max=1000) String warrantySummary,
+        @Size(max=4000) String technicalSpecifications,@Size(max=2000) String description,
         @NotNull @DecimalMin("0.001") @Digits(integer=5,fraction=3) BigDecimal systemCapacityKw,
         @NotNull @DecimalMin("0.00") @Digits(integer=17,fraction=2) BigDecimal packagePrice,
         @NotNull @DecimalMin("0.00") @DecimalMax("100.00") @Digits(integer=3,fraction=2) BigDecimal taxRate,
@@ -25,12 +25,20 @@ public class SolarPackageController {
         @NotEmpty @Size(max=40) List<@Valid ItemRequest> items){}
 
     private static SolarPackageService.Input input(PackageRequest request){
-        return new SolarPackageService.Input(request.sku(),request.name(),request.brand(),request.systemType(),
-            request.batteryIncluded(),request.warrantySummary(),request.technicalSpecifications(),request.description(),
+        boolean legacy=request.brand()==null&&request.systemType()==null&&request.warrantySummary()==null
+            &&request.technicalSpecifications()==null&&request.items().stream().allMatch(item->item.componentRole()==null);
+        String systemType=request.systemType()==null?(request.batteryIncluded()?"OFF_GRID":"ON_GRID"):request.systemType();
+        String brand=request.brand()==null||request.brand().isBlank()?"Unspecified":request.brand();
+        String warranty=request.warrantySummary()==null||request.warrantySummary().isBlank()
+            ?"Warranty terms are model-specific; check the supplied manufacturer certificates.":request.warrantySummary();
+        String specifications=request.technicalSpecifications()==null||request.technicalSpecifications().isBlank()
+            ?"Legacy vendor package. Confirm the exact panel, inverter, battery and site-specific design before supply.":request.technicalSpecifications();
+        return new SolarPackageService.Input(request.sku(),request.name(),brand,systemType,
+            request.batteryIncluded(),warranty,specifications,request.description(),
             request.systemCapacityKw(),request.packagePrice(),request.taxRate(),request.published(),
             request.expectedVersion(),request.reason(),request.items().stream().map(item->
                 new SolarPackageService.ItemInput(item.productId(),item.quantity(),
-                    item.componentRole()==null?"ACCESSORY":item.componentRole())).toList());
+                    item.componentRole()==null?"ACCESSORY":item.componentRole())).toList(),legacy);
     }
     @GetMapping("/api/v1/vendor/packages")
     @PreAuthorize("hasAuthority('PRODUCT_VIEW')")

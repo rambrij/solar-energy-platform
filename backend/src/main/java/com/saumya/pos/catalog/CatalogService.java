@@ -40,7 +40,7 @@ public class CatalogService {
     }
     public VendorInfo activeVendor(String slug){return info(tenants.activeVendor(slug));}
     /** Public catalogue reads are restricted to the one active seller selected by the Platform Super Admin. */
-    public VendorInfo requireSelectedOnlineVendor(String slug){
+    protected VendorInfo requireSelectedOnlineVendor(String slug){
         var selected=selectedOnlineVendor();
         var requested=info(tenants.activeVendor(slug));
         if(requested.id()!=selected.id()||!requested.slug().equals(selected.slug())||!allowsOnline(slug))
@@ -52,7 +52,12 @@ public class CatalogService {
     public long onlineBranch(long tenant){return tenants.onlineBranch(tenant);}
     public boolean onlineAvailableAtLeast(long tenant,long product,int quantity){var vendor=tenants.get(tenant);if(!"ACTIVE".equals(vendor.lifecycleStatus())||!allowsOnline(vendor.slug())||vendor.onlineBranchId()==null)return false;return stock.publicAvailableAtLeast(tenant,vendor.onlineBranchId(),product,quantity);}
     public boolean onlineInStock(long tenant,long product){return onlineAvailableAtLeast(tenant,product,1);}
-    public List<ProductInfo> products(String slug){long tenant=requireSelectedOnlineVendor(slug).id();return products.findByTenantIdAndPublishedTrueOrderById(tenant).stream().map(p->info(tenant,p)).toList();}
+    public List<ProductInfo> products(String slug){
+        var vendor=selectedOnlineVendor();
+        if(!vendor.slug().equals(slug)||!allowsOnline(slug))throw missing();
+        long tenant=vendor.id();
+        return products.findByTenantIdAndPublishedTrueOrderById(tenant).stream().map(p->info(tenant,p)).toList();
+    }
     public ProductInfo product(long tenant,long id){return info(tenant,products.findByTenantIdAndId(tenant,id).orElseThrow(this::missing));}
     public ProductInfo published(long tenant,long id){var p=product(tenant,id);if(!p.published())throw missing();return p;}
     /** A vendor salesperson may snapshot an active tenant product into a quotation without requiring POS sale permission. */

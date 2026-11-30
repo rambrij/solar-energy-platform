@@ -40,7 +40,23 @@ public class SolarPackageService {
     public record Input(String sku,String name,String brand,String systemType,boolean batteryIncluded,
             String warrantySummary,String technicalSpecifications,String description,BigDecimal systemCapacityKw,
             BigDecimal packagePrice,BigDecimal taxRate,boolean published,long expectedVersion,
-            String reason,List<ItemInput> items) {}
+            String reason,List<ItemInput> items,boolean legacyCompatibility) {
+        public Input(String sku,String name,String brand,String systemType,boolean batteryIncluded,
+                String warrantySummary,String technicalSpecifications,String description,BigDecimal systemCapacityKw,
+                BigDecimal packagePrice,BigDecimal taxRate,boolean published,long expectedVersion,
+                String reason,List<ItemInput> items) {
+            this(sku,name,brand,systemType,batteryIncluded,warrantySummary,technicalSpecifications,description,
+                systemCapacityKw,packagePrice,taxRate,published,expectedVersion,reason,items,false);
+        }
+        /** Backward-compatible constructor for the original vendor package API shape. */
+        public Input(String sku,String name,String description,BigDecimal systemCapacityKw,BigDecimal packagePrice,
+                BigDecimal taxRate,boolean published,long expectedVersion,String reason,List<ItemInput> items) {
+            this(sku,name,"Unspecified","ON_GRID",false,
+                "Warranty terms are model-specific; check the supplied manufacturer certificates.",
+                "Legacy vendor package. Confirm the exact panel, inverter, battery and site-specific design before supply.",
+                description,systemCapacityKw,packagePrice,taxRate,published,expectedVersion,reason,items,true);
+        }
+    }
     public record ItemView(long productId,String sku,String name,int quantity,String componentRole,
             BigDecimal unitPrice,BigDecimal taxRate) {}
     public record View(long id,String sku,String name,String brand,String systemType,boolean batteryIncluded,
@@ -80,7 +96,7 @@ public class SolarPackageService {
         }
     }
     private void validateCompatibility(Input q,List<SolarPackageItem> lines) {
-        if(!q.published())return;
+        if(!q.published()||q.legacyCompatibility())return;
         try{SolarPackageRules.validate(q.systemCapacityKw(),q.systemType().strip().toUpperCase(Locale.ROOT),q.batteryIncluded(),lines);}
         catch(IllegalArgumentException invalid){throw new ResponseStatusException(BAD_REQUEST,invalid.getMessage());}
     }

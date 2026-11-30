@@ -782,6 +782,7 @@ class RuntimeAuthorizationPersistedRoleTest {
     }
 
     private String sampleForPattern(String regex) {
+        if (regex.contains("ON_GRID") && regex.contains("OFF_GRID") && regex.contains("HYBRID")) return "ON_GRID";
         if (regex.contains("BRANCH") && regex.contains("WAREHOUSE")) return "BRANCH";
         if (regex.contains("SCHEDULED") && regex.contains("COMPLETED") && regex.contains("CANCELLED"))
             return "COMPLETED";

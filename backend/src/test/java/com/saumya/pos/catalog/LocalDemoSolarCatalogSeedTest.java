@@ -53,6 +53,7 @@ class LocalDemoSolarCatalogSeedTest {
         assertThat(records.values()).extracting(ProductImage::productId).containsExactlyInAnyOrderElementsOf(skus.keySet());
         for (var row : records.values()) {
             assertThat(row.tenantId()).isEqualTo(910001);
+            assertThat(row.createdBy()).isEqualTo("saumya.admin@somya.local");
             try (var source = new ClassPathResource("images/" + skus.get(row.productId()) + ".jpg").getInputStream()) {
                 assertThat(blobs.get(row.objectKey())).isEqualTo(source.readAllBytes());
             }

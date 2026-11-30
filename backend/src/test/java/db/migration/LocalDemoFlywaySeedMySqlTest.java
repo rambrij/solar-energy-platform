@@ -1,6 +1,16 @@
 package db.migration;
 
+import com.saumya.pos.catalog.LocalDemoSolarCatalogSeed;
+import com.saumya.pos.catalog.ObjectStoragePort;
+import com.saumya.pos.catalog.internal.Product;
+import com.saumya.pos.catalog.internal.ProductImage;
+import com.saumya.pos.catalog.internal.ProductImageRepository;
+import com.saumya.pos.catalog.internal.ProductRepository;
+import java.math.BigDecimal;
 import java.sql.DriverManager;
+import java.time.Clock;
+import java.util.HashMap;
+import java.util.Optional;
 import java.sql.Statement;
 import java.util.UUID;
 import org.flywaydb.core.Flyway;
@@ -8,6 +18,9 @@ import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 class LocalDemoFlywaySeedMySqlTest {
  @Test void cleanMySqlInstallSeedsTenantOwnedStandardRolesAndNoLegacyGrantStore() throws Exception {
@@ -28,11 +41,13 @@ class LocalDemoFlywaySeedMySqlTest {
    assertThat(flyway.migrate().migrationsExecuted).isEqualTo(29);
    assertThat(flyway.migrate().migrationsExecuted).isZero();
    var dataSource=new org.springframework.jdbc.datasource.DriverManagerDataSource(targetUrl,user,password);
-   var seedScript=new org.springframework.jdbc.datasource.init.ResourceDatabasePopulator(
-       new org.springframework.core.io.ClassPathResource("db/local-seed/local_demo_solar_catalog.sql"));
-   seedScript.execute(dataSource);
-   seedScript.execute(dataSource); // A second application start must not duplicate stock or rows.
    JdbcTemplate db=new JdbcTemplate(dataSource);
+   runLocalSeedWithImageForeignKeys(dataSource,db);
+   assertThat(count(db,"""
+       SELECT COUNT(*) FROM product_image_metadata m
+       JOIN employees e ON e.tenant_id=m.tenant_id AND e.username=m.created_by
+       WHERE m.tenant_id=910001 AND m.created_by='saumya.admin@somya.local'
+       """)).isEqualTo(7);
    assertThat(db.queryForObject("SELECT plain_value FROM platform_configuration WHERE config_key='MARKETPLACE.ONLINE_VENDOR'",String.class))
        .isEqualTo("saumya-rooftops");
    assertThat(count(db,"SELECT COUNT(*) FROM products WHERE tenant_id IN (910001,920001,930001)")).isEqualTo(42);
@@ -70,6 +85,34 @@ class LocalDemoFlywaySeedMySqlTest {
     statement.execute("DROP DATABASE IF EXISTS "+schema);
    }
   }
+ }
+ private static void runLocalSeedWithImageForeignKeys(javax.sql.DataSource dataSource,JdbcTemplate db) throws Exception {
+  var products=mock(ProductRepository.class);
+  when(products.findByTenantIdAndId(anyLong(),anyLong())).thenAnswer(call->{
+   long tenant=call.getArgument(0),id=call.getArgument(1);
+   String sku=db.queryForObject("SELECT sku FROM products WHERE tenant_id=? AND id=?",String.class,tenant,id);
+   var product=new Product(id,tenant);
+   product.edit(sku,null,sku,BigDecimal.ZERO,BigDecimal.ZERO,true);
+   return Optional.of(product);
+  });
+  var metadata=mock(ProductImageRepository.class);
+  var saved=new HashMap<String,ProductImage>();
+  when(metadata.findByTenantIdAndProductIdAndId(anyLong(),anyLong(),anyString()))
+      .thenAnswer(call->Optional.ofNullable(saved.get(call.getArgument(2))));
+  when(metadata.saveAndFlush(any(ProductImage.class))).thenAnswer(call->{
+   ProductImage image=call.getArgument(0);
+   db.update("""
+       INSERT INTO product_image_metadata
+         (id,tenant_id,product_id,object_key,content_type,byte_size,sha256,alt_text,created_by,created_at)
+       VALUES (?,?,?,?,?,?,?,?,?,?)
+       """,image.id(),image.tenantId(),image.productId(),image.objectKey(),image.contentType(),image.byteSize(),
+       image.sha256(),image.altText(),image.createdBy(),java.sql.Timestamp.from(image.createdAt()));
+   saved.put(image.id(),image);
+   return image;
+  });
+  var seed=new LocalDemoSolarCatalogSeed(dataSource,products,metadata,mock(ObjectStoragePort.class),Clock.systemUTC(),"test");
+  seed.run(null);
+  seed.run(null);
  }
  private static int count(JdbcTemplate db,String sql){return db.queryForObject(sql,Integer.class);}
 }

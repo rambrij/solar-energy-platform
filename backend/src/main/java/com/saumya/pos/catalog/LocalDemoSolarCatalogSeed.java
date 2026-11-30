@@ -27,7 +27,8 @@ public class LocalDemoSolarCatalogSeed implements ApplicationRunner {
     private static final org.slf4j.Logger LOG = LoggerFactory.getLogger(LocalDemoSolarCatalogSeed.class);
     private static final String SEED_SCRIPT = "db/local-seed/local_demo_solar_catalog.sql";
     private static final long SAUMYA_TENANT = 910001;
-    private static final String ACTOR = "local-demo-seed";
+    private static final String IMAGE_NAMESPACE = "local-demo-seed";
+    private static final String IMAGE_CREATOR = "saumya.admin@somya.local";
     private static final List<Photo> PHOTOS = List.of(
         new Photo(910310, "SS-MC4-PAIR", "A pair of mating solar DC connectors"),
         new Photo(910313, "SS-CABLE-4SQMM-100M", "Red and black solar DC cable coils"),
@@ -82,7 +83,7 @@ public class LocalDemoSolarCatalogSeed implements ApplicationRunner {
         if (!photo.sku().equals(product.sku())) {
             throw new IllegalStateException("Demo image SKU does not match product " + photo.productId());
         }
-        var id = UUID.nameUUIDFromBytes((ACTOR + ":" + SAUMYA_TENANT + ":" + photo.sku())
+        var id = UUID.nameUUIDFromBytes((IMAGE_NAMESPACE + ":" + SAUMYA_TENANT + ":" + photo.sku())
             .getBytes(StandardCharsets.UTF_8)).toString();
         String key = "tenants/" + SAUMYA_TENANT + "/products/" + photo.productId() + "/images/" + id;
         var existing = images.findByTenantIdAndProductIdAndId(tenantId, photo.productId(), id);
@@ -101,7 +102,7 @@ public class LocalDemoSolarCatalogSeed implements ApplicationRunner {
         storage.put(key, bytes, contentType);
         if (existing.isEmpty()) {
             images.saveAndFlush(new ProductImage(id, tenantId, photo.productId(), key, contentType,
-                bytes.length, digest, photo.altText(), ACTOR, clock.instant()));
+                bytes.length, digest, photo.altText(), IMAGE_CREATOR, clock.instant()));
         }
     }
 }

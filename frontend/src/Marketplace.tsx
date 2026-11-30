@@ -17,10 +17,11 @@ import CustomerOnlineReturns from './CustomerOnlineReturns';
 import ProductDetails from './ProductDetails';
 import CategoryNav, { type CategoryChoice } from './CategoryNav';
 import RouteOutlet, { useWorkspaceRoute } from './RouteOutlet';
-import { navigationItems, navigateTo, navigateWorkspace, vendorStorefrontLocation } from './navigation';
+import { marketplaceGuides, navigationItems, navigateTo, navigateWorkspace, vendorStorefrontLocation } from './navigation';
 import { usePathname } from './RouteOutlet';
 import { useSession } from './session';
 import BrandFilter from './BrandFilter';
+import SolarGuide from './SolarGuide';
 import MarketplaceVendorActions from './MarketplaceVendorActions';
 
 type Product = { id: number; sku: string; name: string; price: number; taxRate: number; inStock: boolean; listPrice?: number; discountPercent?: number; categoryId?: number | null; categoryName?: string };
@@ -213,9 +214,11 @@ function MarketplaceContent({ canShop }: { canShop: boolean }) {
     } finally { setBusy(false); }
   }
   const availableIds=navigationItems('online').map(item=>item.id);
+  const guide = marketplaceGuides.find(item => item.route === activeRoute);
+  const cataloguePath = slug ? '/vendors/' + encodeURIComponent(slug) + '/products' : '/shop';
   return <Shell mode="online" availableIds={availableIds} marketplaceNavigation={{storefrontSlug:slug,categories:categories??menuCategories?.items,categoriesUnavailable:menuCategories?.failed,onBrowseCategories:loadMenuCategories,cartCount:cart?.items?.reduce((count,item)=>count+item.quantity,0)??initialCartCount}}>
-    {sellerLoading&&<p role="status">Loading the platform-selected online store…</p>}
-    {sellerError&&<section className="empty-state" role="alert"><h2>Online store unavailable</h2><p>{sellerError}</p></section>}
+    {!guide&&sellerLoading&&<p role="status">Loading the platform-selected online store…</p>}
+    {!guide&&sellerError&&<section className="empty-state" role="alert"><h2>Online store unavailable</h2><p>{sellerError}</p></section>}
     {error && <p role="alert">{error}</p>}{notice && <p role="status">{notice}</p>}
     {storefrontMismatch || (path.startsWith('/vendors/') && activeRoute==='not-found') ? <section className="empty-state" role="alert"><h2>Storefront not found</h2><p>This storefront is not available.</p></section> : <RouteOutlet id="storefront-products" mode="online"><>
       {slug&&<section className="catalogue-panel" aria-label="Vendor products" aria-busy={catalogueBusy}><h2>{catalogue?.vendorSlug===slug?catalogue.vendorName:selectedSeller?.name??'Online store'}</h2>
@@ -239,6 +242,7 @@ function MarketplaceContent({ canShop }: { canShop: boolean }) {
       {storefrontAvailable && <MarketplaceVendorActions key={slug} slug={slug}/>}
       {storefrontAvailable && detailId !== undefined && <ProductDetails slug={slug} productId={detailId} disabled={busy || confirming} onClose={closeDetails} onAdd={canShop ? (id, quantity) => { closeDetails(); setQuantities(value => ({ ...value, [id]: quantity })); void put({ id }, quantity); } : undefined}/>}
     </></RouteOutlet>}
+    {guide && <SolarGuide key={guide.route} guide={guide} catalogue={cataloguePath} enquiry={slug ? cataloguePath + '#vendor-enquiry' : undefined}/>}
     <RouteOutlet id="storefront-packages" mode="online">
       {selectedSeller && <MarketplaceVendorActions key={slug} slug={slug} showPackages/>}
     </RouteOutlet>

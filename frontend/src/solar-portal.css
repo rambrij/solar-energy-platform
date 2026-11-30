@@ -321,3 +321,33 @@
 .marketplace-workspace .product-card h3 {
   color: var(--solar-ink);
 }
+
+.solar-guide { display: grid; gap: clamp(1.25rem, 4vw, 2.5rem); }
+.solar-guide-hero {
+  padding: clamp(1.5rem, 5vw, 4rem);
+  border-radius: 1rem;
+  color: white;
+  background: linear-gradient(90deg, #133f37, #133f37eb 60%, #133f378c), url('/solar-rooftop.jpg') center 60% / cover;
+}
+.solar-guide-hero h1 { color: inherit; margin: 0 0 .65rem; font-size: clamp(2rem, 5vw, 3.5rem); line-height: 1.05; }
+.solar-guide-hero p { max-width: 43ch; margin: 0; color: inherit; }
+.solar-guide h2 { margin: 0 0 .75rem; color: var(--solar-ink); }
+.solar-guide-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: .85rem;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.solar-guide-options li, .solar-guide-checklist {
+  padding: clamp(1rem, 2vw, 1.5rem);
+  background: white;
+  border: 1px solid var(--solar-border);
+  border-radius: .75rem;
+}
+.solar-guide-options h3 { margin: 0 0 .4rem; color: var(--solar-ink); }
+.solar-guide-options p, .solar-guide-checklist ul, .solar-guide-sources ul { margin: 0; }
+.solar-guide-checklist li + li { margin-top: .5rem; }
+.solar-guide-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1.25rem; }
+.solar-guide-actions a:first-child { padding: .55rem .85rem; border-radius: .5rem; background: var(--solar-leaf); color: white; font-weight: 700; }

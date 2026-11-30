@@ -13,6 +13,8 @@ The portal uses English. Public catalogue, product detail, and package prices ar
 | Selected vendor storefront and catalogue | `/vendors/{selectedVendorSlug}/products` | Public, selected active vendor only |
 | Catalogue and product search | `/vendors/{vendorSlug}/products` | Public, published products |
 | Product detail | `/vendors/{vendorSlug}/products/{productId}` | Public, published product from the selected vendor |
+| Solar Technology | `/solar-technology` | Public guide to panel types and quote comparisons |
+| Mounting Guide | `/mounting-structures` | Public guide to rooftop and ground mounting |
 | Solar packages | `/shop/solar-packages` | Public, published packages from the selected vendor |
 | Quotation, site survey request, and general enquiry | `/vendors/{selectedVendorSlug}/products#vendor-enquiry` | Public, explicit consent |
 | Dashboard | `/customer/dashboard` | Customer |

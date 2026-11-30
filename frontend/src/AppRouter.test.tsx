@@ -62,3 +62,25 @@ it.each(['CUSTOMER', 'VENDOR', 'PLATFORM'] as const)('rechecks %s access when na
   expect(Boolean(screen.queryByText('Platform administration surface'))).toBe(actor === 'PLATFORM');
   expect(screen.queryByText('Vendor POS surface')).toBeNull();
 });
+
+it.each([
+  ['/solar-technology', 'Solar Technology', 'Compare panel technologies', '/mounting-structures', 'Mounting Guide'],
+  ['/mounting-structures', 'Mounting Guide', 'Compare mounting options', '/solar-technology', 'Solar Technology'],
+])('opens the public guide at %s and links to the related guide without a selected seller', async (path, title, section, relatedPath, relatedTitle) => {
+  authenticate();
+  vi.mocked(marketplaceApi).mockRejectedValue(new Error('No online seller'));
+  window.history.replaceState({}, '', path);
+  render(<AppRouter />);
+
+  expect(await screen.findByRole('heading', { level: 1, name: title })).toBeTruthy();
+  expect(screen.getByRole('heading', { name: section })).toBeTruthy();
+  expect(document.title).toBe(title + ' | Saumya Solar');
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(screen.queryByRole('link', { name: 'Request a quote or survey' })).toBeNull();
+  const related = screen.getByRole('main').querySelector<HTMLAnchorElement>('a[href="' + relatedPath + '"]');
+  expect(related?.textContent).toBe(relatedTitle);
+  act(() => related?.click());
+  expect(await screen.findByRole('heading', { level: 1, name: relatedTitle })).toBeTruthy();
+  expect(window.location.pathname).toBe(relatedPath);
+  expect(vi.mocked(marketplaceApi).mock.calls.every(([endpoint]) => endpoint === '/api/v1/marketplace/storefront')).toBe(true);
+});

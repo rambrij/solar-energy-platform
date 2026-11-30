@@ -1,4 +1,9 @@
 import type { MouseEvent } from 'react';
+export const marketplaceGuides = [
+  { route: 'solar-technology', path: '/solar-technology', label: 'Solar Technology' },
+  { route: 'mounting-structures', path: '/mounting-structures', label: 'Mounting Guide' },
+] as const;
+
 export type WorkspaceMode = 'pos' | 'online';
 export type NavigationItem = {
   id: string;
@@ -103,6 +108,8 @@ export function resolveWorkspaceRoute(mode: WorkspaceMode, pathname = window.loc
   const path = normalizedPathname(pathname);
 
   if (mode === 'online') {
+    const guide = marketplaceGuides.find(item => item.path === path);
+    if (guide) return guide.route;
     if (path === '/customer/associate') return 'customer-purchases';
     if (path === '/shop/solar-packages') return 'storefront-packages';
     if (path === '/' || path === '/shop') return 'storefront-products';

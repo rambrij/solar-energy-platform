@@ -686,3 +686,23 @@ test('Vendor Admin and Accountant: invoice register is tenant-scoped and loads t
   const accountantResponse = await apiAs(page, accountantToken, endpoint);
   expect(accountantResponse.status).toBe(200);
 });
+
+test('Public solar guides support direct entry and navigation at mobile and desktop widths', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/solar-technology');
+  await expect(page.getByRole('heading', { level: 1, name: 'Solar Technology' })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+
+  await page.getByText('☰ Menu', { exact: true }).click();
+  await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Mounting Guide' }).click();
+  await expect(page).toHaveURL(/\/mounting-structures$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Mounting Guide' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Ground-mounted arrays' })).toBeVisible();
+
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const nav = page.getByRole('navigation', { name: 'Main navigation' });
+  await expect(nav.getByRole('link', { name: 'Mounting Guide' })).toHaveAttribute('aria-current', 'page');
+  await nav.getByRole('link', { name: 'Solar Technology' }).click();
+  await expect(page).toHaveTitle('Solar Technology | Saumya Solar');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(1280);
+});

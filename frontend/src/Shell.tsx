@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState, type MouseEvent as ReactMouseEvent,
 import {
   availableNavigation,
   followWorkspaceLink,
+  marketplaceGuides,
   navigationItems,
   navigateWorkspace,
   navigationPath,
@@ -49,7 +50,7 @@ export default function Shell({ mode, children, availableIds, marketplaceNavigat
 
   // The platform-selected storefront remains public. Customer account routes and
   // every POS entry require their matching actor.
-  const publicRoute = mode === 'online' && ['storefront-products','storefront-packages'].includes(route);
+  const publicRoute = mode === 'online' && (['storefront-products', 'storefront-packages'].includes(route) || marketplaceGuides.some(guide => guide.route === route));
   const routeAllowed = publicRoute || (!loading && actorMatchesWorkspace && items.some(item => item.id === route));
   // Public storefront routes remain meaningful without a signed-in customer.
   const breadcrumbItems = publicRoute ? allItems : items;

@@ -56,6 +56,13 @@ class ModuleTableOwnershipTest {
         Map.entry("orders", "checkout")
     );
 
+    private static final Set<String> SQL_KEYWORDS = Set.of(
+        "and", "or", "not", "null", "true", "false", "case", "when", "then", "else",
+        "end", "as", "on", "where", "set", "values", "select", "distinct", "exists",
+        "in", "is", "like", "by", "group", "order", "limit", "offset", "for", "union",
+        "all", "having", "asc", "desc", "key", "duplicate"
+    );
+
     /** Exact foreign-module entity projections allowed to read tables owned elsewhere. */
     private static final Map<String, String> READ_ONLY_ENTITY_PROJECTIONS = Map.of(
         "pos_returns", "inventory.InventoryApprovedReturn",
@@ -176,6 +183,14 @@ class ModuleTableOwnershipTest {
             .hasMessageContaining("explicit owner");
         resolveUnmappedOwner("catalog_private_table", Set.of("catalog"), owners);
         assertThat(owners).containsEntry("catalog_private_table", "catalog");
+    }
+
+    @Test
+    void reservedSqlKeywordsAreNotTreatedAsTableNames() {
+        assertThat(referencedTables("INSERT INTO orders (id, tenant_id) VALUES (?, ?) ON DUPLICATE KEY UPDATE status = status AND tenant_id = ?"))
+            .containsExactly("orders");
+        assertThat(referencedTables("UPDATE orders SET status = ? WHERE tenant_id = ? AND id = ?"))
+            .containsExactly("orders");
     }
 
     @Test
@@ -347,7 +362,10 @@ class ModuleTableOwnershipTest {
     private static Set<String> referencedTables(String sql) {
         Matcher matcher = TABLE_REFERENCE.matcher(sql);
         Set<String> tables = new TreeSet<>();
-        while (matcher.find()) tables.add(matcher.group(1).toLowerCase(java.util.Locale.ROOT));
+        while (matcher.find()) {
+            String table = matcher.group(1).toLowerCase(java.util.Locale.ROOT);
+            if (!SQL_KEYWORDS.contains(table)) tables.add(table);
+        }
         return tables;
     }
 

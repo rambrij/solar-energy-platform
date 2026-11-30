@@ -4978,7 +4978,7 @@
         "vendor-installation-detail"
       ]
     },
-    "SolarPackageManager.tsx:81": {
+    "SolarPackageManager.tsx:97": {
       "fn": "vendorApi",
       "argument": "selected?'/packages/'+selected.id:'/packages'",
       "methodArgument": "selected?'PUT':'POST'",

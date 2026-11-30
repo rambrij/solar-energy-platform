@@ -2923,6 +2923,7 @@ class PosTest {
   db.update("INSERT INTO pos_return_events(id,tenant_id,return_id,actor,action,note,created_at) VALUES('p2-cross-event-b',2,?,'bob','REQUESTED','B event',CURRENT_TIMESTAMP)",returnB);
 
   BigDecimal totalA=db.queryForObject("SELECT total FROM orders WHERE tenant_id=1 AND id=?",BigDecimal.class,orderA);
+  BigDecimal totalB=db.queryForObject("SELECT total FROM orders WHERE tenant_id=2 AND id=?",BigDecimal.class,orderB);
   BigDecimal netA=db.queryForObject("SELECT price*quantity FROM order_items WHERE tenant_id=1 AND order_id=? AND product_id=1",BigDecimal.class,orderA);
   BigDecimal taxA=db.queryForObject("SELECT tax FROM order_items WHERE tenant_id=1 AND order_id=? AND product_id=1",BigDecimal.class,orderA);
   Long receiptA=db.queryForObject("SELECT receipt_number FROM orders WHERE tenant_id=1 AND id=?",Long.class,orderA);

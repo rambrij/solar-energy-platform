@@ -44,10 +44,11 @@ public class MockVendorPaymentAdapter implements VendorPaymentAdapter {
     }
 
     private void validateMockRequest(Request request) {
-        if (request == null || request.tenantId() <= 0 || request.attemptId() == null
+        if (request == null || request.attemptId() == null
                 || request.amount() == null || request.amount().signum() < 0
                 || !"MOCK".equals(request.providerKey())
-                || !("mock-vendor-" + request.tenantId()).equals(request.merchantAccount())) {
+                || request.merchantAccount() == null
+                || !request.merchantAccount().matches("mock-vendor-[0-9]+")) {
             throw new IllegalArgumentException("Mock payment context is invalid");
         }
     }

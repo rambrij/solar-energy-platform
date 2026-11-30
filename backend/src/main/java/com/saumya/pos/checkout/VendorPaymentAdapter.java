@@ -11,7 +11,6 @@ public interface VendorPaymentAdapter {
     enum Outcome { SUCCESS, FAILURE, PENDING }
 
     record Request(
-        long tenantId,
         String orderId,
         String attemptId,
         String method,

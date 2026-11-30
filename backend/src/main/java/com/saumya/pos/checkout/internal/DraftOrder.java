@@ -52,7 +52,7 @@ public class DraftOrder {
     public String paymentReference(){return paymentReference;}
     public String receiptSeller(){return receiptSeller;}
     public String receiptOutlet(){return receiptOutlet;}
-    public void payOnline(String method,String mode,boolean invoice,Instant now){if(!"ONLINE".equals(channel)||!("MOCK".equals(mode)||"LIVE".equals(mode)))throw new IllegalStateException("Online payment mode or channel is invalid");paymentMethod=method;paymentMode=mode;taxInvoice=invoice;finish("PAID",now);}
+    public void payOnline(String method,String mode,boolean invoice,Instant now){if(!"ONLINE".equals(channel)||!("MOCK".equals(mode)||"LIVE".equals(mode)))throw new IllegalStateException("Online payment mode or channel is invalid");paymentMethod="MOCK".equals(mode)?"MOCK_"+method:method;paymentMode=mode;taxInvoice=invoice;finish("PAID",now);}
     /** Compatibility for existing unit fixtures; production checkout uses the selected adapter mode. */
     public void payOnlineMock(String method,boolean invoice,Instant now){payOnline(method,"MOCK",invoice,now);}
     public void payTerminal(String method,String reference,long receipt,boolean invoice,Instant now){paymentMethod=method;paymentMode="TERMINAL";paymentReference=reference;receiptNumber=receipt;taxInvoice=invoice;cashReceived=BigDecimal.ZERO;changeGiven=BigDecimal.ZERO;finish("PAID",now);}

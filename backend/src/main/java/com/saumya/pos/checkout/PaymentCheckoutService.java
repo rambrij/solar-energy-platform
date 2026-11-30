@@ -138,7 +138,8 @@ public class PaymentCheckoutService {
   requireShipping(order);payable(order);
   String mode=adapter.paymentMode();
   String merchant=("MOCK".equals(mode)?"mock-vendor-":"live-vendor-")+order.tenant();
-  PaymentAttempt attempt=PaymentAttempt.online(order.tenant(),id,method,order.total(),mode,merchant,clock.instant());
+  PaymentAttempt attempt=new PaymentAttempt(order.tenant(),id,method,order.total(),clock.instant());
+  attempt.useAdapter(mode,merchant);
   attempts.saveAndFlush(attempt);
   applyProviderResult(order,attempt,adapter.initiate(paymentRequest(order,attempt)));
   if("CONFIRMED".equals(attempt.state()))complete(order,attempt,true);
@@ -160,7 +161,7 @@ public class PaymentCheckoutService {
   attempts.flush();return view(order);
  }
  private VendorPaymentAdapter.Request paymentRequest(DraftOrder order,PaymentAttempt attempt){
-  return new VendorPaymentAdapter.Request(order.tenant(),order.id(),attempt.id(),attempt.method(),
+  return new VendorPaymentAdapter.Request(order.id(),attempt.id(),attempt.method(),
       attempt.amount(),"INR",attempt.paymentMode(),attempt.merchant());
  }
  private void applyProviderResult(DraftOrder order,PaymentAttempt attempt,VendorPaymentAdapter.Result result){

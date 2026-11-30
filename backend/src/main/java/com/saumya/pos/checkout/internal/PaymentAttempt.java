@@ -54,6 +54,7 @@ public class PaymentAttempt {
  public String id(){return id;} public String order(){return order;} public String method(){return method;}
  public String merchant(){return merchant;} public String state(){return state;} public BigDecimal amount(){return amount;}
  public String paymentMode(){return paymentMode;} public String collectedBy(){return collectedBy;} public Instant collectedAt(){return collectedAt;}
+ public void useAdapter(String mode,String merchant){if(!"PENDING".equals(state)||(!"MOCK".equals(mode)&&!"LIVE".equals(mode))||merchant==null||merchant.isBlank())throw new IllegalStateException("Payment adapter selection is invalid");paymentMode=mode;this.merchant=merchant;}
  public String origin(){return origin;}
  public void confirm(Instant now,String reference){state="CONFIRMED";confirmed=now;this.reference=reference;}
  public void fail(Instant now,String reference){state="FAILED";confirmed=null;this.reference=reference;}

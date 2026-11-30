@@ -28,7 +28,8 @@ it('offers a retry after a confirmed failure rather than leaving the order stuck
  const complete=vi.fn();let starts=0;
  vi.mocked(marketplaceApi).mockImplementation(async(_path,method,body)=>{
   if(method==='GET')return payment;
-  if(method==='POST'&&body&&'method'in body){starts++;return {...payment,state:starts===1?'FAILED':'PENDING',attemptId:'attempt-'+starts,method:body.method};}
+  const payload=body as {method?:string}|undefined;
+  if(method==='POST'&&payload?.method){starts++;return {...payment,state:starts===1?'FAILED':'PENDING',attemptId:'attempt-'+starts,method:payload.method};}
   return {...payment,state:'CONFIRMED',attemptId:'attempt-2',method:'CARD'};
  });
  render(<PaymentCheckout orderId="order-1" onComplete={complete} onBusyChange={vi.fn()}/>);

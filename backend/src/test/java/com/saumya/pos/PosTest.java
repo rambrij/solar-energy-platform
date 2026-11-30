@@ -2923,7 +2923,7 @@ class PosTest {
   db.update("INSERT INTO pos_return_events(id,tenant_id,return_id,actor,action,note,created_at) VALUES('p2-cross-event-b',2,?,'bob','REQUESTED','B event',CURRENT_TIMESTAMP)",returnB);
 
   BigDecimal totalA=db.queryForObject("SELECT total FROM orders WHERE tenant_id=1 AND id=?",BigDecimal.class,orderA);
-  BigDecimal totalB=db.queryForObject("SELECT total FROM orders WHERE tenant_id=2 AND id=?",BigDecimal.class,orderB);
+  BigDecimal paymentOrderTotalB=db.queryForObject("SELECT total FROM orders WHERE tenant_id=2 AND id=?",BigDecimal.class,orderB);
   BigDecimal netA=db.queryForObject("SELECT price*quantity FROM order_items WHERE tenant_id=1 AND order_id=? AND product_id=1",BigDecimal.class,orderA);
   BigDecimal taxA=db.queryForObject("SELECT tax FROM order_items WHERE tenant_id=1 AND order_id=? AND product_id=1",BigDecimal.class,orderA);
   Long receiptA=db.queryForObject("SELECT receipt_number FROM orders WHERE tenant_id=1 AND id=?",Long.class,orderA);
@@ -2997,7 +2997,7 @@ class PosTest {
   assertThatThrownBy(()->db.update("""
     INSERT INTO vendor_payment_attempts(id,tenant_id,order_id,method,merchant_account,state,amount,order_total,provider_key,created_at,idempotency_key,request_hash)
     VALUES('p2-cross-payment-bad',1,?,'UPI','merchant-a','PENDING',?,?,'MOCK',CURRENT_TIMESTAMP,'p2-cross-payment-key-bad',REPEAT('b',64))
-    """,orderB,totalB,totalB)).isInstanceOf(org.springframework.dao.DataAccessException.class);
+    """,orderB,paymentOrderTotalB,paymentOrderTotalB)).isInstanceOf(org.springframework.dao.DataAccessException.class);
   assertThatThrownBy(()->db.update("""
     INSERT INTO receipt_document_audit(id,tenant_id,branch_id,order_id,actor,reason,content_sha256,content_length,created_at)
     VALUES('p2-cross-receipt-bad',1,1,?,'alice','Cross tenant copy',REPEAT('b',64),128,CURRENT_TIMESTAMP)

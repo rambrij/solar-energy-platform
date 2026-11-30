@@ -216,7 +216,7 @@ test('Customer: purchase history opens only in the customer marketplace context'
   await expect(page.getByRole('navigation', { name: 'Workspace sections' }).getByRole('link', { name: 'Your Purchases' })).toHaveAttribute('href', '/customer/purchases');
   const documentStart = await page.evaluate(() => performance.timeOrigin);
   await expect(page.locator('.marketplace-header-links').getByRole('link', { name: /^Cart/ })).toHaveCount(0);
-  await page.getByRole('navigation', { name: 'Workspace sections' }).getByRole('link', { name: 'My Single-Vendor Cart' }).click();
+  await page.getByRole('navigation', { name: 'Workspace sections' }).getByRole('link', { name: 'Cart' }).click();
   await expect(page.getByRole('region', { name: 'Customer cart' })).toBeVisible();
   await page.getByRole('link', { name: 'Saumya Solar home' }).click();
   await expect(page.getByRole('region', { name: 'Vendor products' })).toBeVisible();
@@ -243,7 +243,7 @@ test('Customer: adds a catalogue product to the server cart without disabling ot
   let targetIndex = -1;
   let otherIndex = -1;
   for (let index = 0; index < await cards.count(); index += 1) {
-    const button = cards.nth(index).getByRole('button', { name: /^Add or update .* in cart$/i });
+    const button = cards.nth(index).getByRole('button', { name: /^Add .* to Cart$/i });
     if (await button.count() && await button.isEnabled()) {
       if (targetIndex < 0) targetIndex = index;
       else { otherIndex = index; break; }
@@ -255,8 +255,8 @@ test('Customer: adds a catalogue product to the server cart without disabling ot
   const targetCard = cards.nth(targetIndex);
   const otherCard = cards.nth(otherIndex);
   const productName = (await targetCard.getByRole('heading', { level: 3 }).textContent())?.trim() ?? '';
-  const addButton = targetCard.getByRole('button', { name: /^Add or update .* in cart$/i });
-  const otherAddButton = otherCard.getByRole('button', { name: /^Add or update .* in cart$/i });
+  const addButton = targetCard.getByRole('button', { name: /^Add .* to Cart$/i });
+  const otherAddButton = otherCard.getByRole('button', { name: /^Add .* to Cart$/i });
 
   await page.route('**/api/v1/customer/cart/items', async route => {
     await new Promise(resolve => setTimeout(resolve, 400));
@@ -265,7 +265,8 @@ test('Customer: adds a catalogue product to the server cart without disabling ot
   const writeResponse = page.waitForResponse(response =>
     response.url().endsWith('/api/v1/customer/cart/items') && response.request().method() === 'POST');
   await addButton.click();
-  await expect(targetCard.getByRole('button', { name: 'Adding to cart…' })).toBeDisabled();
+  await expect(addButton).toHaveAttribute('aria-busy', 'true');
+  await expect(addButton).toBeDisabled();
   await expect(otherAddButton).toBeEnabled();
 
   const response = await writeResponse;
@@ -279,20 +280,21 @@ test('Customer: adds a catalogue product to the server cart without disabling ot
   // Reload from the customer workspace to prove the item was persisted, not just rendered optimistically.
   await page.goto('/customer/cart');
   const cartRegion = page.getByRole('region', { name: 'Customer cart' });
-  await page.getByRole('button', { name: 'Sign in / reload my cart' }).click();
-  await expect(cartRegion.getByText(`${productName} × 1`, { exact: false })).toBeVisible();
+  await expect(cartRegion.getByRole('heading', { name: productName })).toBeVisible();
+  await expect(cartRegion.getByRole('spinbutton', { name: `Cart quantity for ${productName}` })).toHaveValue('1');
 
   const updateResponsePromise = page.waitForResponse(response =>
     response.url().endsWith('/api/v1/customer/cart/items') && response.request().method() === 'POST');
-  await cartRegion.getByRole('button', { name: `Increase cart ${productName}` }).click();
+  await cartRegion.getByRole('button', { name: `Increase quantity for ${productName}` }).click();
   const updateResponse = await updateResponsePromise;
   expect(updateResponse.status(), 'customer cart quantity update must be accepted by the backend').toBe(200);
   const updatedCart = await updateResponse.json() as { items: Array<{ productId: number; quantity: number }> };
   expect(updatedCart.items.some(line => line.productId === requestBody.productId && line.quantity === 2)).toBe(true);
 
   await page.goto('/customer/cart');
-  await page.getByRole('button', { name: 'Sign in / reload my cart' }).click();
-  await expect(page.getByRole('region', { name: 'Customer cart' }).getByText(`${productName} × 2`, { exact: false })).toBeVisible();
+  const reloadedCart = page.getByRole('region', { name: 'Customer cart' });
+  await expect(reloadedCart.getByRole('heading', { name: productName })).toBeVisible();
+  await expect(reloadedCart.getByRole('spinbutton', { name: `Cart quantity for ${productName}` })).toHaveValue('2');
 });
 
 test('Expired refresh session: protected POS route returns to the sign-in boundary', async ({ page }) => {

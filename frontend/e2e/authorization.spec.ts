@@ -274,8 +274,21 @@ test('Customer: adds a catalogue product to the server cart without disabling ot
 
   // Reload from the customer workspace to prove the item was persisted, not just rendered optimistically.
   await page.goto('/customer/cart');
+  const cartRegion = page.getByRole('region', { name: 'Customer cart' });
   await page.getByRole('button', { name: 'Sign in / reload my cart' }).click();
-  await expect(page.getByRole('region', { name: 'Customer cart' }).getByText(`${productName} × 1`, { exact: false })).toBeVisible();
+  await expect(cartRegion.getByText(`${productName} × 1`, { exact: false })).toBeVisible();
+
+  const updateResponsePromise = page.waitForResponse(response =>
+    response.url().endsWith('/api/v1/customer/cart/items') && response.request().method() === 'POST');
+  await cartRegion.getByRole('button', { name: `Increase cart ${productName}` }).click();
+  const updateResponse = await updateResponsePromise;
+  expect(updateResponse.status(), 'customer cart quantity update must be accepted by the backend').toBe(200);
+  const updatedCart = await updateResponse.json() as { items: Array<{ productId: number; quantity: number }> };
+  expect(updatedCart.items.some(line => line.productId === requestBody.productId && line.quantity === 2)).toBe(true);
+
+  await page.goto('/customer/cart');
+  await page.getByRole('button', { name: 'Sign in / reload my cart' }).click();
+  await expect(page.getByRole('region', { name: 'Customer cart' }).getByText(`${productName} × 2`, { exact: false })).toBeVisible();
 });
 
 test('Expired refresh session: protected POS route returns to the sign-in boundary', async ({ page }) => {

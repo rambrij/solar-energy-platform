@@ -950,12 +950,12 @@
       "component": "PaymentCheckout.tsx",
       "trigger": "button",
       "method": "POST",
-      "endpoint": "/api/v1/customer/checkout/drafts/{id}/payment/mock-confirm",
+      "endpoint": "/api/v1/customer/checkout/drafts/{id}/payment/confirm",
       "permissions": [
         "CUSTOMER"
       ],
       "actor": "CUSTOMER",
-      "backendOperation": "POST /api/v1/customer/checkout/drafts/{id}/payment/mock-confirm"
+      "backendOperation": "POST /api/v1/customer/checkout/drafts/{id}/payment/confirm"
     },
     {
       "id": "customer-payment-create",
@@ -4055,7 +4055,7 @@
       "id": "customer-payment-confirm",
       "component": "PaymentCheckout.tsx",
       "trigger": "button",
-      "backendOperation": "POST /api/v1/customer/checkout/drafts/{id}/payment/mock-confirm"
+      "backendOperation": "POST /api/v1/customer/checkout/drafts/{id}/payment/confirm"
     },
     {
       "id": "customer-payment-create",

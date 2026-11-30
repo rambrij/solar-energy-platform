@@ -52,12 +52,14 @@ class ModuleTableOwnershipTest {
         Map.entry("service_sla_escalation_policy_audit", "service"),
         Map.entry("service_sla_escalations", "service"),
         Map.entry("service_sla_escalation_events", "service"),
-        Map.entry("pos_returns", "returns")
+        Map.entry("pos_returns", "returns"),
+        Map.entry("orders", "checkout")
     );
 
-    /** Exact foreign-module entity projection allowed to read a table owned elsewhere. */
+    /** Exact foreign-module entity projections allowed to read tables owned elsewhere. */
     private static final Map<String, String> READ_ONLY_ENTITY_PROJECTIONS = Map.of(
-        "pos_returns", "inventory.InventoryApprovedReturn"
+        "pos_returns", "inventory.InventoryApprovedReturn",
+        "orders", "inventory.InventoryOrder"
     );
 
     /**
@@ -150,7 +152,7 @@ class ModuleTableOwnershipTest {
                 + "known baseline crossings remain explicitly enumerated for incremental removal")
             .isEmpty();
 
-        assertPosReturnsProjectionIsReadOnly(sourceRoot);
+        assertForeignEntityProjectionsAreReadOnly(sourceRoot);
 
         for (String reviewed : REVIEWED_CROSS_MODULE_ACCESS) {
             String[] parts = reviewed.split("\\|", 2);
@@ -259,17 +261,30 @@ class ModuleTableOwnershipTest {
         return Map.copyOf(owners);
     }
 
-    private static void assertPosReturnsProjectionIsReadOnly(Path sourceRoot) throws IOException {
-        String entity = Files.readString(sourceRoot.resolve("inventory/internal/InventoryApprovedReturn.java"));
-        String repository = Files.readString(
+    private static void assertForeignEntityProjectionsAreReadOnly(Path sourceRoot) throws IOException {
+        String returnsEntity = Files.readString(
+            sourceRoot.resolve("inventory/internal/InventoryApprovedReturn.java"));
+        String returnsRepository = Files.readString(
             sourceRoot.resolve("inventory/internal/InventoryApprovedReturnRepository.java"));
-        assertThat(entity)
+        assertThat(returnsEntity)
             .as("the inventory-side pos_returns mapping is a read-only projection")
             .contains("@Table(name = \"pos_returns\")", "Read-only projection")
             .doesNotContain("public void set", "public void save", "public void update");
-        assertThat(repository)
-            .as("the inventory-side repository must remain query-only")
+        assertThat(returnsRepository)
+            .as("the inventory-side pos_returns repository must remain query-only")
             .contains("extends Repository<InventoryApprovedReturn, String>", "existsByTenantIdAndBranchIdAndIdAndState")
+            .doesNotContain("JpaRepository", "CrudRepository", "save(", "delete(", "@Modifying", "INSERT ", "UPDATE ", "DELETE ");
+
+        String orderEntity = Files.readString(sourceRoot.resolve("inventory/internal/InventoryOrder.java"));
+        String orderRepository = Files.readString(
+            sourceRoot.resolve("inventory/internal/InventoryOrderRepository.java"));
+        assertThat(orderEntity)
+            .as("the inventory-side orders mapping is a read-only projection")
+            .contains("@Table(name = \"orders\")", "Read-only inventory projection")
+            .doesNotContain("public void set", "public void save", "public void update");
+        assertThat(orderRepository)
+            .as("the inventory-side orders repository must remain query-only")
+            .contains("extends Repository<InventoryOrder, String>", "findByTenantIdAndId")
             .doesNotContain("JpaRepository", "CrudRepository", "save(", "delete(", "@Modifying", "INSERT ", "UPDATE ", "DELETE ");
     }
 

@@ -102,6 +102,7 @@ class ModuleTableOwnershipTest {
         "marketplace.MarketplaceEnquiryService|employee_role_assignments",
         "marketplace.MarketplaceEnquiryService|vendor_roles",
         "inventory.WarehouseInventoryService|tenants",
+        "inventory.InventoryApprovedReturnRepository|pos_returns",
         "returns.OnlineOrderService|order_items",
         "returns.OnlineOrderService|tenants"
     );

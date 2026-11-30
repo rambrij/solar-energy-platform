@@ -73,7 +73,6 @@ it('opens vendor packages and opens the vendor enquiry with prefilled customer d
     return publicResult(path);
   });
   render(<Marketplace />);
-  expect(await screen.findByRole('link', { name: /^Cart\s*1$/ })).toBeTruthy();
   expect((await screen.findByRole('link', { name: 'Request a quote or survey' })).getAttribute('href')).toBe('/vendors/vendor-1/products#vendor-enquiry');
   fireEvent.click(screen.getByRole('link', { name: 'Solar Packages' }));
   await screen.findByRole('heading', { name: 'Home bundle' });
@@ -235,26 +234,31 @@ it('tracks checkout progress from the cart through to review', async () => {
   await waitFor(() => expect(current()).toContain('Review one vendor cart'));
 });
 
-it('navigates between the header cart and logo without remounting the storefront session', async () => {
+it('navigates from the sidebar cart and back via the logo without remounting the storefront session', async () => {
   vi.mocked(marketplaceApi).mockImplementation(async path => path === '/api/v1/customer/cart' ? cart : publicResult(path));
   render(<Marketplace />);
   await screen.findByText('Solar Panel');
-  expect(fireEvent.click(await screen.findByRole('link', { name: /^Cart\s*1$/ }))).toBe(false);
+  const header = within(screen.getByRole('banner'));
+  expect(header.queryByRole('link', { name: /^Cart/ })).toBeNull();
+  expect(marketplaceApi).not.toHaveBeenCalledWith('/api/v1/customer/cart');
+  const sidebar = within(screen.getByRole('navigation', { name: 'Workspace sections' }));
+  expect(fireEvent.click(sidebar.getByRole('link', { name: 'My Single-Vendor Cart' }))).toBe(false);
   expect(await screen.findByRole('region', { name: 'Customer cart' })).toBeTruthy();
   expect(fireEvent.click(screen.getByRole('link', { name: 'Saumya Solar home' }))).toBe(false);
   expect(await screen.findByText('Solar Panel')).toBeTruthy();
   expect(vi.mocked(marketplaceApi).mock.calls.filter(([path]) => path === '/api/v1/marketplace/storefront')).toHaveLength(1);
 });
 
-it('opens product search from packages without reloading the document and focuses the search field', async () => {
+it('opens the catalogue from packages and keeps search available on the page', async () => {
   sessionContext.customer = false;
   window.history.replaceState({}, '', '/shop/solar-packages');
   vi.mocked(marketplaceApi).mockImplementation(async path => path.endsWith('/packages') ? [] : publicResult(path));
   render(<Marketplace />);
   await screen.findByRole('heading', { name: 'Solar packages' });
   screen.getByText('☰ Menu').closest('details')!.open = true;
-  expect(fireEvent.click(screen.getByRole('link', { name: 'Search products' }))).toBe(false);
-  const search = await screen.findByRole('textbox', { name: 'Search products' });
-  await waitFor(() => expect(document.activeElement).toBe(search));
+  const menu = within(screen.getByRole('navigation', { name: 'Main navigation' }));
+  expect(menu.queryByRole('link', { name: 'Search products' })).toBeNull();
+  expect(fireEvent.click(menu.getByRole('link', { name: 'Products' }))).toBe(false);
+  expect(await screen.findByRole('textbox', { name: 'Search products' })).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Go to' })).toBeNull();
 });

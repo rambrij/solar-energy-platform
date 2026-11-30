@@ -98,17 +98,6 @@ function MarketplaceContent({ canShop }: { canShop: boolean }) {
   const [sort, setSort] = useState('name'), [inStockOnly, setInStockOnly] = useState(false);
   const [brand, setBrand] = useState('');
   useEffect(() => { setBrand(''); }, [slug]);
-  const [initialCartCount, setInitialCartCount] = useState<number>();
-  useEffect(() => {
-    if (!canShop) return;
-    let active = true;
-    marketplaceApi('/api/v1/customer/cart').then((current: Cart) => {
-      if (active && Array.isArray(current?.items)) {
-        setInitialCartCount(current.items.reduce((count, item) => count + item.quantity, 0));
-      }
-    }).catch(() => { /* The cart page retains its existing retry flow. */ });
-    return () => { active = false; };
-  }, [canShop]);
   const requestKey=JSON.stringify([slug,query,selectedCategory,brand,sort,inStockOnly,page,stockRevision]);
   const catalogueBusy=(catalogueLoading && Boolean(catalogueError))||searchPending||loadedKey!==requestKey;
   const visibleProducts = catalogueBusy?[]:products;
@@ -216,7 +205,7 @@ function MarketplaceContent({ canShop }: { canShop: boolean }) {
   const availableIds=navigationItems('online').map(item=>item.id);
   const guide = marketplaceGuides.find(item => item.route === activeRoute);
   const cataloguePath = slug ? '/vendors/' + encodeURIComponent(slug) + '/products' : '/shop';
-  return <Shell mode="online" availableIds={availableIds} marketplaceNavigation={{storefrontSlug:slug,categories:categories??menuCategories?.items,categoriesUnavailable:menuCategories?.failed,onBrowseCategories:loadMenuCategories,cartCount:cart?.items?.reduce((count,item)=>count+item.quantity,0)??initialCartCount}}>
+  return <Shell mode="online" availableIds={availableIds} marketplaceNavigation={{storefrontSlug:slug,categories:categories??menuCategories?.items,categoriesUnavailable:menuCategories?.failed,onBrowseCategories:loadMenuCategories}}>
     {!guide&&sellerLoading&&<p role="status">Loading the platform-selected online store…</p>}
     {!guide&&sellerError&&<section className="empty-state" role="alert"><h2>Online store unavailable</h2><p>{sellerError}</p></section>}
     {error && <p role="alert">{error}</p>}{notice && <p role="status">{notice}</p>}

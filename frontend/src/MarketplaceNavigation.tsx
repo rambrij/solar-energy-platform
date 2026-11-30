@@ -1,11 +1,9 @@
 import { useEffect, useId, useRef, useState, type MouseEvent } from 'react';
 import type { CategoryChoice } from './CategoryNav';
-import { followWorkspaceLink, marketplaceGuides, navigationPath } from './navigation';
+import { followWorkspaceLink, marketplaceGuides } from './navigation';
 
 type Props = {
-  canViewCart: boolean;
   route: string;
-  cartCount?: number;
   storefrontSlug?: string;
   categories?: CategoryChoice[];
   categoriesUnavailable?: boolean;
@@ -13,7 +11,7 @@ type Props = {
 };
 
 export default function MarketplaceNavigation({
-  canViewCart, route, cartCount, storefrontSlug, categories, categoriesUnavailable, onBrowseCategories,
+  route, storefrontSlug, categories, categoriesUnavailable, onBrowseCategories,
 }: Props) {
   const catalogue = storefrontSlug ? '/vendors/' + encodeURIComponent(storefrontSlug) + '/products' : '/shop';
   const menu = useRef<HTMLDetailsElement>(null);
@@ -42,12 +40,6 @@ export default function MarketplaceNavigation({
     if (!followWorkspaceLink(event)) return;
     setProductsOpen(false);
     if (menu.current && !window.matchMedia?.('(min-width: 1050px)').matches) menu.current.open = false;
-  }
-
-  function openSearch(event: MouseEvent<HTMLAnchorElement>) {
-    if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-    openPage(event);
-    requestAnimationFrame(() => document.getElementById('marketplace-product-search')?.focus());
   }
 
   return <div className="marketplace-header-links">
@@ -92,10 +84,8 @@ export default function MarketplaceNavigation({
         <a href="/shop/solar-packages" aria-current={route === 'storefront-packages' ? 'page' : undefined} onClick={openPage}>Solar Packages</a>
         {marketplaceGuides.map(guide => <a key={guide.route} href={guide.path}
           aria-current={route === guide.route ? 'page' : undefined} onClick={openPage}>{guide.label}</a>)}
-        <a href={catalogue + '#marketplace-product-search'} onClick={openSearch}>Search products</a>
       </nav>
     </details>
-    {canViewCart && <a href={navigationPath('online', 'customer-cart')} onClick={openPage}>Cart{cartCount !== undefined && <span className="badge"> {cartCount}</span>}</a>}
     {storefrontSlug && <a className="marketplace-enquiry-link" href={catalogue + '#vendor-enquiry'}>Request a quote or survey</a>}
   </div>;
 }

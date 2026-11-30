@@ -5,7 +5,7 @@ import MarketplaceNavigation from './MarketplaceNavigation';
 afterEach(() => { cleanup(); window.history.replaceState({}, '', '/'); });
 
 it('links straight to the catalogue and the separate public packages page', () => {
-  render(<MarketplaceNavigation route="storefront-products" canViewCart={false} storefrontSlug="solar-selected" />);
+  render(<MarketplaceNavigation route="storefront-products" storefrontSlug="solar-selected" />);
   screen.getByText('☰ Menu').closest('details')!.open = true;
   const navigation = within(screen.getByRole('navigation', { name: 'Main navigation' }));
   const products = navigation.getByRole('link', { name: 'Products' });
@@ -14,11 +14,11 @@ it('links straight to the catalogue and the separate public packages page', () =
   expect(navigation.getByRole('link', { name: 'Solar Packages' }).getAttribute('href')).toBe('/shop/solar-packages');
   expect(navigation.getByRole('button', { name: 'Product categories' }).getAttribute('aria-expanded')).toBe('false');
   expect(screen.queryByRole('link', { name: 'Cart' })).toBeNull();
+  expect(navigation.queryByRole('link', { name: 'Search products' })).toBeNull();
 });
 
-it('keeps customer cart access in the header and restores mobile menu focus on Escape', () => {
-  render(<MarketplaceNavigation route="storefront-packages" canViewCart cartCount={3} />);
-  expect(screen.getByRole('link', { name: /^Cart/ }).textContent).toMatch(/3/);
+it('restores mobile menu focus on Escape', () => {
+  render(<MarketplaceNavigation route="storefront-packages" />);
   expect(screen.queryByText('My Account')).toBeNull();
   const menu = screen.getByText('☰ Menu');
   menu.closest('details')!.open = true;
@@ -30,7 +30,7 @@ it('keeps customer cart access in the header and restores mobile menu focus on E
 
 it('opens the category panel from its disclosure and follows a category link without a document reload', () => {
   const onBrowseCategories = vi.fn();
-  render(<MarketplaceNavigation route="storefront-packages" canViewCart={false} storefrontSlug="solar-selected"
+  render(<MarketplaceNavigation route="storefront-packages" storefrontSlug="solar-selected"
     categories={[{ id: '7', name: 'Solar panels', count: 4 }]} onBrowseCategories={onBrowseCategories} />);
   screen.getByText('☰ Menu').closest('details')!.open = true;
   const toggle = screen.getByRole('button', { name: 'Product categories' });

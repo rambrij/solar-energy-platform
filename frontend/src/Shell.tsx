@@ -22,7 +22,7 @@ export default function Shell({ mode, children, availableIds, marketplaceNavigat
   mode: WorkspaceMode;
   children: ReactNode;
   availableIds?: string[];
-  marketplaceNavigation?: Pick<React.ComponentProps<typeof MarketplaceNavigation>, 'cartCount' | 'storefrontSlug' | 'categories' | 'categoriesUnavailable' | 'onBrowseCategories'>;
+  marketplaceNavigation?: Pick<React.ComponentProps<typeof MarketplaceNavigation>, 'storefrontSlug' | 'categories' | 'categoriesUnavailable' | 'onBrowseCategories'>;
 }) {
   const [open, setOpen] = useState(false);
   const route = useWorkspaceRoute(mode);
@@ -123,7 +123,7 @@ export default function Shell({ mode, children, availableIds, marketplaceNavigat
           <span className="brand-mark"><SolarMark /></span>
           <span className="brand-copy">Saumya Solar<small>ENERGY FOR A BRIGHTER TOMORROW</small></span>
         </a>
-        {mode === 'online' ? <MarketplaceNavigation route={route} canViewCart={items.some(item => item.id === 'customer-cart')} {...marketplaceNavigation} /> : <nav className="primary-navigation" aria-label="Main navigation">
+        {mode === 'online' ? <MarketplaceNavigation route={route} {...marketplaceNavigation} /> : <nav className="primary-navigation" aria-label="Main navigation">
           <a href="/">Marketplace</a>
           {mode === 'pos' && items.some(item => item.id === 'checkout') && <a href="/vendor/pos" aria-current="page">Store POS</a>}
         </nav>}

@@ -21,7 +21,7 @@ class LocalDemoSolarCatalogSeedTest {
             Map.entry(910314L,"SS-DCDB-ACDB-BOARD"),Map.entry(910315L,"SS-GROWATT-INV-5K"),
             Map.entry(910316L,"SS-PANEL-580-TOPCON"),Map.entry(910317L,"SS-ROOF-MOUNTING-STRUCTURE"),
             Map.entry(910318L,"SS-SOLAR-COMBINER-BOX"),Map.entry(951001L,"SOL-TATA-PANEL-550"),
-            Map.entry(951002L,"SOL-ADANI-PANEL-620"),Map.entry(951003L,"SOL-WAAREE-PANEL-560"),
+            Map.entry(951002L,"SOL-ADANI-PANEL-620"),Map.entry(951003L,"SOL-WAAREE-PANEL-550"),
             Map.entry(951004L,"SOL-LIVGUARD-PANEL-550"),Map.entry(951005L,"SOL-MICROTEK-PANEL-550"));
         var assets=new HashMap<Long,String>();
         skus.keySet().forEach(id->assets.put(id,id>=951001L?"SS-PANEL-580-TOPCON":skus.get(id)));

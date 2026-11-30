@@ -18,7 +18,7 @@ public class SolarPackageController {
         @DecimalMin("0.01") @Digits(integer=8,fraction=2) BigDecimal maxPvArrayWatts,
         @Min(1) @Max(1000) Integer batteryBusVoltageV,
         @DecimalMin("0.01") @Digits(integer=10,fraction=2) BigDecimal nominalCapacityWh,
-        @Pattern(regexp="https://[^\\s]+") @Size(max=512) String datasheetUrl){}
+        @Pattern(regexp="https://[^ ]+") @Size(max=512) String datasheetUrl){}
     public record PackageRequest(@NotBlank @Size(max=80) String sku,@NotBlank @Size(max=160) String name,
         @Size(max=120) String brand,@Pattern(regexp="ON_GRID|OFF_GRID|HYBRID") String systemType,
         boolean batteryIncluded,@Size(max=1000) String warrantySummary,

@@ -1,0 +1,248 @@
+package com.saumya.pos;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
+
+import org.junit.jupiter.api.Test;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+/**
+ * Guards the modular-monolith persistence boundary.
+ *
+ * A tenant predicate protects row scope; it does not transfer ownership of a table
+ * to the querying module. Known pre-existing module/table crossings are listed as
+ * migration debt. Any new crossing fails this test, even when tenant-scoped.
+ */
+class ModuleTableOwnershipTest {
+    private static final Pattern PACKAGE = Pattern.compile(
+        "(?m)^package\\s+com\\.saumya\\.pos(?:\\.([a-z][a-z0-9_]*))?\\s*;");
+    private static final Pattern TABLE_ANNOTATION = Pattern.compile(
+        "@Table\\s*\\(\\s*name\\s*=\\s*\"([a-z][a-z0-9_]*)\"");
+    private static final Pattern SQL_LITERAL = Pattern.compile(
+        "(?s)\\\"\\\"\\\"(.*?)\\\"\\\"\\\"|\\\"((?:\\\\\\\\.|[^\\\"\\\\\\\\])*)\\\"");
+    private static final Pattern TABLE_REFERENCE = Pattern.compile(
+        "(?i)\\b(?:FROM|JOIN|UPDATE|INTO)\\s+(?:[a-z][a-z0-9_]*\\.)?([a-z][a-z0-9_]*)");
+
+    /** Tables not represented by a JPA entity with an explicit @Table declaration. */
+    private static final Map<String, String> EXPLICIT_TABLE_OWNERS = Map.ofEntries(
+        Map.entry("employee_role_assignments", "membership"),
+        Map.entry("vendor_roles", "membership"),
+        Map.entry("warehouses", "inventory"),
+        Map.entry("warranty_claims", "warranty"),
+        Map.entry("warranty_records", "warranty"),
+        Map.entry("order_items", "checkout"),
+        Map.entry("service_sla_policies", "service"),
+        Map.entry("service_sla_policy_audit", "service"),
+        Map.entry("service_requests", "service"),
+        Map.entry("service_case_sla", "service"),
+        Map.entry("service_sla_events", "service"),
+        Map.entry("service_sla_escalation_policies", "service"),
+        Map.entry("service_sla_escalation_policy_audit", "service"),
+        Map.entry("service_sla_escalations", "service"),
+        Map.entry("service_sla_escalation_events", "service")
+    );
+
+    /**
+     * Transitional class/table pairs observed at the baseline. These are not
+     * architecture endorsements; they are explicit debt that can be removed
+     * incrementally. The key includes the caller class, not just its module.
+     */
+    private static final Set<String> REVIEWED_CROSS_MODULE_ACCESS = Set.of(
+        "membership.TenantEntitlementPolicy|tenant_subscriptions",
+        "membership.TenantEntitlementPolicy|subscription_plan_versions",
+        "shared.SubscriptionCapacity|tenant_subscriptions",
+        "shared.SubscriptionCapacity|subscription_plan_versions",
+        "shared.SubscriptionCapacity|employees",
+        "shared.SubscriptionCapacity|warehouses",
+        "shared.SubscriptionCapacity|tenants",
+        "membership.StandardRoleTemplates|tenants",
+        "fulfillment.ShipmentService|order_items",
+        "installation.InstallationService|employees",
+        "installation.InstallationService|employee_role_assignments",
+        "installation.InstallationService|vendor_roles",
+        "service.ServiceRequestService|employees",
+        "service.ServiceRequestService|employee_role_assignments",
+        "service.ServiceRequestService|vendor_roles",
+        "service.ServiceVisitService|employees",
+        "service.ServiceVisitService|employee_role_assignments",
+        "service.ServiceVisitService|vendor_roles",
+        "service.ServiceVisitService|warranty_claims",
+        "service.ServiceVisitService|warranty_records",
+        "service.ServiceSlaService|warranty_claims",
+        "service.ServiceSlaService|warranty_records",
+        "service.ServiceSlaEscalationService|employees",
+        "service.ServiceSlaEscalationService|users",
+        "service.ServiceSlaEscalationService|employee_role_assignments",
+        "service.ServiceSlaEscalationService|vendor_roles",
+        "service.ServiceSlaEscalationService|tenants",
+        "warranty.WarrantyService|order_items",
+        "warranty.WarrantyClaimService|order_items",
+        "warranty.WarrantyClaimService|employees",
+        "warranty.WarrantyClaimService|employee_role_assignments",
+        "warranty.WarrantyClaimService|vendor_roles",
+        "marketplace.MarketplaceEnquiryService|employees",
+        "marketplace.MarketplaceEnquiryService|employee_role_assignments",
+        "marketplace.MarketplaceEnquiryService|vendor_roles",
+        "inventory.WarehouseInventoryService|tenants",
+        "returns.OnlineOrderService|order_items",
+        "returns.OnlineOrderService|tenants"
+    );
+
+    @Test
+    void productionSqlCannotIntroduceNewCrossModuleTableAccess() throws IOException {
+        Path sourceRoot = productionSourceRoot();
+        Map<String, String> owners = discoverTableOwners(sourceRoot);
+        assertThat(owners).containsEntry("tenant_subscriptions", "subscription")
+            .containsEntry("subscription_plan_versions", "subscription")
+            .containsEntry("employees", "membership")
+            .containsEntry("users", "identity")
+            .containsEntry("tenants", "tenant");
+
+        List<String> unreviewed = new ArrayList<>();
+        try (Stream<Path> files = Files.walk(sourceRoot)) {
+            for (Path file : files.filter(Files::isRegularFile)
+                    .filter(path -> path.toString().endsWith(".java"))
+                    .sorted().toList()) {
+                String source = Files.readString(file);
+                String module = moduleOf(sourceRoot.relativize(file), source);
+                String simpleClass = file.getFileName().toString().replaceFirst("\\.java$", "");
+                String caller = module + "." + simpleClass;
+
+                for (String sql : extractSqlStatements(source)) {
+                    for (String table : referencedTables(sql)) {
+                        String owner = owners.get(table);
+                        if (owner == null || owner.equals(module) || owner.equals("shared")) continue;
+                        String key = caller + "|" + table;
+                        if (!REVIEWED_CROSS_MODULE_ACCESS.contains(key)) {
+                            unreviewed.add(caller + " references " + table
+                                + " owned by module " + owner + " (tenant predicates do not change table ownership)");
+                        }
+                    }
+                }
+            }
+        }
+
+        assertThat(unreviewed)
+            .as("new cross-module SQL must use the owning module's public service or a domain event; "
+                + "known baseline crossings remain explicitly enumerated for incremental removal")
+            .isEmpty();
+
+        for (String reviewed : REVIEWED_CROSS_MODULE_ACCESS) {
+            String[] parts = reviewed.split("\\|", 2);
+            String caller = parts[0];
+            String table = parts[1];
+            String owner = owners.get(table);
+            assertThat(owner)
+                .as("reviewed table must have a declared owner: %s", reviewed)
+                .isNotNull()
+                .isNotEqualTo(caller.substring(0, caller.indexOf('.')));
+        }
+    }
+
+    @Test
+    void tenantScopedSqlStillFailsWhenItReadsAnotherModulesTable() throws IOException {
+        Map<String, String> owners = discoverTableOwners(productionSourceRoot());
+        String tenantScopedSql = "SELECT id FROM warranty_claims WHERE tenant_id=? AND id=?";
+        Set<String> referenced = referencedTables(tenantScopedSql);
+
+        assertThat(referenced).contains("warranty_claims");
+        assertThatThrownBy(() -> assertCallerOwnsEveryTable("catalog", referenced, owners))
+            .isInstanceOf(AssertionError.class)
+            .hasMessageContaining("warranty_claims")
+            .hasMessageContaining("warranty");
+        assertThatThrownBy(() -> assertCallerOwnsEveryTable("marketplace",
+            Set.of("tenant_subscriptions"), owners))
+            .isInstanceOf(AssertionError.class)
+            .hasMessageContaining("subscription");
+    }
+
+    private static void assertCallerOwnsEveryTable(
+            String callerModule, Set<String> tables, Map<String, String> owners) {
+        for (String table : tables) {
+            String owner = owners.get(table);
+            if (owner == null) {
+                throw new AssertionError("Table has no declared module owner: " + table);
+            }
+            if (!owner.equals(callerModule) && !owner.equals("shared")) {
+                throw new AssertionError("Module " + callerModule + " cannot query table "
+                    + table + " owned by module " + owner);
+            }
+        }
+    }
+
+    private static Map<String, String> discoverTableOwners(Path sourceRoot) throws IOException {
+        Map<String, String> owners = new LinkedHashMap<>();
+        try (Stream<Path> files = Files.walk(sourceRoot)) {
+            for (Path file : files.filter(Files::isRegularFile)
+                    .filter(path -> path.toString().endsWith(".java")).toList()) {
+                String source = Files.readString(file);
+                Matcher packageMatcher = PACKAGE.matcher(source);
+                if (!packageMatcher.find() || packageMatcher.group(1) == null) continue;
+                String module = packageMatcher.group(1);
+                Matcher tableMatcher = TABLE_ANNOTATION.matcher(source);
+                while (tableMatcher.find()) {
+                    registerOwner(owners, tableMatcher.group(1), module, file.toString());
+                }
+            }
+        }
+        EXPLICIT_TABLE_OWNERS.forEach((table, owner) ->
+            registerOwner(owners, table, owner, "explicit module table-owner inventory"));
+        return Map.copyOf(owners);
+    }
+
+    private static void registerOwner(
+            Map<String, String> owners, String table, String owner, String source) {
+        String existing = owners.putIfAbsent(table, owner);
+        if (existing != null && !existing.equals(owner)) {
+            throw new AssertionError("Table " + table + " has conflicting owners "
+                + existing + " and " + owner + " (" + source + ")");
+        }
+    }
+
+    private static String moduleOf(Path relativeFile, String source) {
+        Matcher matcher = PACKAGE.matcher(source);
+        if (matcher.find() && matcher.group(1) != null) return matcher.group(1);
+        return relativeFile.getNameCount() > 1 ? relativeFile.getName(0).toString() : "root";
+    }
+
+    private static List<String> extractSqlStatements(String source) {
+        Matcher matcher = SQL_LITERAL.matcher(source);
+        List<String> statements = new ArrayList<>();
+        while (matcher.find()) {
+            String candidate = matcher.group(1) != null ? matcher.group(1) : matcher.group(2);
+            if (candidate == null) continue;
+            String sql = candidate.strip();
+            if (sql.matches("(?is)^(SELECT|INSERT|UPDATE|DELETE)\\b[\\s\\S]*")) {
+                statements.add(sql);
+            }
+        }
+        return statements;
+    }
+
+    private static Set<String> referencedTables(String sql) {
+        Matcher matcher = TABLE_REFERENCE.matcher(sql);
+        Set<String> tables = new TreeSet<>();
+        while (matcher.find()) tables.add(matcher.group(1).toLowerCase(java.util.Locale.ROOT));
+        return tables;
+    }
+
+    private static Path productionSourceRoot() {
+        Path repositoryRoot = Path.of("backend/src/main/java/com/saumya/pos");
+        if (Files.isDirectory(repositoryRoot)) return repositoryRoot;
+        Path backendRoot = Path.of("src/main/java/com/saumya/pos");
+        if (Files.isDirectory(backendRoot)) return backendRoot;
+        throw new AssertionError("Cannot resolve backend production source root");
+    }
+}

@@ -144,7 +144,38 @@ class ModuleTableOwnershipTest {
         "returns.OnlineOrderService|order_items",
         "returns.OnlineOrderService|shipment_events",
         "returns.OnlineOrderService|shipments",
-        "returns.OnlineOrderService|tenants"
+        "returns.OnlineOrderService|tenants",
+
+        // Baseline dependencies found by scanning every production Java source file.
+        // Keep these exact class/table pairs explicit until each caller is moved to
+        // the owning module's public service or integration event.
+        "catalog.CatalogSearchRepository|tenants",
+        "catalog.PosCatalogRepository|tenants",
+        "checkout.PaymentAttemptRepository|employee_register_assignments",
+        "checkout.PaymentAttemptRepository|pos_sessions",
+        "checkout.PaymentAttemptRepository|pos_stock_locations",
+        "checkout.PaymentAttemptRepository|registers",
+        "fulfillment.ShipmentService|vendor_access_audit_events",
+        "inventory.InventoryRepository|employee_register_assignments",
+        "inventory.InventoryRepository|pos_sessions",
+        "inventory.InventoryRepository|pos_stock_locations",
+        "inventory.InventoryRepository|registers",
+        "inventory.WarehouseInventoryService|branches",
+        "inventory.WarehouseInventoryService|products",
+        "membership.MembershipService|vendor_access_audit_events",
+        "membership.StandardRoleTemplates|vendor_access_audit_events",
+        "membership.VendorRoleService|branches",
+        "membership.VendorRoleService|employee_register_assignments",
+        "membership.VendorRoleService|registers",
+        "membership.VendorRoleService|vendor_access_audit_events",
+        "retail.PosService|orders",
+        "retail.PosService|pos_cash_refunds",
+        "retail.PosService|vendor_access_audit_events",
+        "returns.OnlineOrderService|orders",
+        "service.ServiceRequestService|installation_jobs",
+        "service.ServiceRequestService|orders",
+        "warranty.WarrantyService|installation_jobs",
+        "warranty.WarrantyService|orders"
     );
 
     @Test
@@ -155,9 +186,16 @@ class ModuleTableOwnershipTest {
             .containsEntry("subscription_plan_versions", "subscription")
             .containsEntry("employees", "membership")
             .containsEntry("users", "identity")
-            .containsEntry("tenants", "tenant");
+            .containsEntry("tenants", "tenant")
+            .containsEntry("vendor_access_audit_events", "customer")
+            .containsEntry("employee_register_assignments", "retail")
+            .containsEntry("pos_sessions", "retail")
+            .containsEntry("registers", "retail")
+            .containsEntry("branches", "retail")
+            .containsEntry("products", "catalog")
+            .containsEntry("pos_cash_refunds", "returns");
 
-        List<String> unreviewed = new ArrayList<>();
+        Set<String> unreviewed = new TreeSet<>();
         try (Stream<Path> files = Files.walk(sourceRoot)) {
             for (Path file : files.filter(Files::isRegularFile)
                     .filter(path -> path.toString().endsWith(".java"))
@@ -231,6 +269,9 @@ class ModuleTableOwnershipTest {
             .isEmpty();
         assertThat(referencedTables(
             "SELECT * FROM tenants t JOIN tenant_subscriptions s ON s.tenant_id=t.id"))
+            .containsExactly("tenant_subscriptions", "tenants");
+        assertThat(referencedTables(
+            "SELECT * FROM TENANTS t JOIN TENANT_SUBSCRIPTIONS s ON s.tenant_id=t.id"))
             .containsExactly("tenant_subscriptions", "tenants");
     }
 
@@ -405,9 +446,14 @@ class ModuleTableOwnershipTest {
         Set<String> tables = new TreeSet<>();
         while (matcher.find()) {
             String identifier = matcher.group(1);
-            // JPQL refers to entity class names (for example, Tenant), not physical
-            // table names. Physical schema identifiers in this codebase are lowercase.
-            if (!Character.isLowerCase(identifier.charAt(0))) continue;
+            // Physical table names follow snake_case. JPQL entity names are
+            // UpperCamelCase (for example, Tenant or SubscriptionInvoiceRecord).
+            // Skip only those entity identifiers; uppercase snake-case SQL remains
+            // detectable and is normalized to the schema's lowercase owner key.
+            boolean jpqlEntityName = Character.isUpperCase(identifier.charAt(0))
+                && identifier.indexOf('_') < 0
+                && identifier.chars().skip(1).anyMatch(Character::isLowerCase);
+            if (jpqlEntityName) continue;
             String table = identifier.toLowerCase(java.util.Locale.ROOT);
             if (SQL_KEYWORDS.contains(table)) continue;
 

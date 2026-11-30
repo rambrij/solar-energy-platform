@@ -2,8 +2,10 @@ ALTER TABLE orders
   ADD COLUMN payment_mode varchar(12) NOT NULL DEFAULT 'CASH';
 
 ALTER TABLE vendor_payment_attempts
-  ADD COLUMN payment_mode varchar(12) NOT NULL DEFAULT 'MOCK',
-  ADD COLUMN collected_by varchar(100) NULL,
+  ADD COLUMN payment_mode varchar(12) NOT NULL DEFAULT 'MOCK';
+ALTER TABLE vendor_payment_attempts
+  ADD COLUMN collected_by varchar(100) NULL;
+ALTER TABLE vendor_payment_attempts
   ADD COLUMN collected_at timestamp(6) NULL;
 
 UPDATE vendor_payment_attempts

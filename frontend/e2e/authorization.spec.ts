@@ -235,6 +235,10 @@ test('Customer: adds a catalogue product to the server cart without disabling ot
   await page.goto('/vendors/saumya-rooftops/products');
   const catalogue = page.getByRole('region', { name: 'Vendor products' });
   await expect(catalogue).toBeVisible();
+  // The region is rendered before the catalogue request completes. Wait for the real
+  // server result and product controls before searching for an in-stock product.
+  await expect(catalogue.getByRole('status')).toContainText(/products found/);
+  await expect.poll(async () => catalogue.getByRole('listitem').count()).toBeGreaterThanOrEqual(2);
   const cards = catalogue.getByRole('listitem');
   let targetIndex = -1;
   let otherIndex = -1;

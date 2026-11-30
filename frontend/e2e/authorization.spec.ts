@@ -781,7 +781,7 @@ test('Selected storefront exposes all seeded solar packages with compatible part
     for (const role of commonRoles) expect(roles.has(role), item.sku + ' missing ' + role).toBe(true);
     const panel = item.items.find(component => component.componentRole === 'PANEL');
     expect(panel).toBeTruthy();
-    const panelWatts = Number(panel!.name.match(/(\\d{3,4})Wp/i)?.[1]);
+    const panelWatts = Number(panel!.name.match(/(\\d{3,4})\\s*W(?:p)?/i)?.[1]);
     expect(Number.isFinite(panelWatts), item.sku + ' panel wattage is stated').toBe(true);
     const arrayWatts = panelWatts * panel!.quantity;
     expect(arrayWatts).toBeGreaterThanOrEqual(item.systemCapacityKw * 900);

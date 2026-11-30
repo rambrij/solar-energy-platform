@@ -56,7 +56,7 @@ Copy .env.example to .env in the repository root. Keep .env local and never comm
 | MYSQL_ROOT_PASSWORD | Disposable local MySQL root password | Required by Docker Compose. |
 | SPRING_PROFILES_ACTIVE | Spring profile | Set to local to enable local demo seeds. |
 | AUTH_JWT_SECRET | Base64 HMAC key, minimum 256 bits | May be blank only in local/test; the app generates an in-memory random key. Tokens will not survive a backend restart when this key is generated. Supply a private stable secret for persistent local sessions. A secret is mandatory outside local/test. |
-| PAYMENTS_MOCK_ENABLED | Enables the mock payment adapter | Defaults to false. Enable only for isolated local/test demonstrations; never use a mock provider for real transactions or production. |
+| MOCK_PAYMENT_ENABLED | Enables the mock payment adapter | Defaults to true in the local Spring profile and false in the base/staging/production profiles. Mock mode is rejected at startup outside local/test. Configure MOCK_PAYMENT_OUTCOME as SUCCESS, FAILURE or PENDING. |
 
 The Compose application uses the internal MySQL service address mysql:3306. The Compose override publishes MySQL to the host at 127.0.0.1:3307. Spring Boot does not automatically load the repository .env file when running directly from a shell; export the variables in that shell.
 

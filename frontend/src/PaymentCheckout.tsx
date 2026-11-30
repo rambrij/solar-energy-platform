@@ -1,6 +1,6 @@
 import {useEffect,useRef,useState} from 'react';
 import {marketplaceApi} from './marketplaceApi';
-type Payment={orderId:string;attemptId:string|null;method:string|null;state:string;amount:number;merchantAccount:string|null;mockEnabled:boolean;message:string;terminalEnabled?:boolean;orderStatus?:string;cashier?:string;reference?:string};
+type Payment={orderId:string;attemptId:string|null;method:string|null;state:string;amount:number;merchantAccount:string|null;mockEnabled:boolean;message:string;terminalEnabled?:boolean;orderStatus?:string;cashier?:string;reference?:string;paymentMode?:string};
 type Props={orderId:string;disabled?:boolean;onComplete:()=>void;onBusyChange:(busy:boolean)=>void};
 export default function PaymentCheckout({orderId,disabled=false,onComplete,onBusyChange}:Props){
  const [payment,setPayment]=useState<Payment>(),[busy,setBusy]=useState(false),[error,setError]=useState(''),[uncertain,setUncertain]=useState(false);
@@ -10,7 +10,7 @@ export default function PaymentCheckout({orderId,disabled=false,onComplete,onBus
  async function request(action:'status'|'UPI'|'CARD'|'confirm'){
   setBusy(true);onBusyChange(true);setError('');
   try{
-   const suffix=action==='confirm'?'/mock-confirm':'';
+   const suffix=action==='confirm'?'/confirm':'';
    const body=action==='status'?undefined:action==='confirm'?{attemptId:payment?.attemptId}:{method:action};
    const value:Payment=await marketplaceApi('/api/v1/customer/checkout'+base+suffix,body===undefined?'GET':'POST',body);
    if(!alive.current)return;
@@ -25,11 +25,12 @@ export default function PaymentCheckout({orderId,disabled=false,onComplete,onBus
   {error&&<p role="alert">{error}</p>}
   <button className="secondary" disabled={busy} onClick={()=>void request('status')}>Check payment options / status</button>
   {payment&&<><p role="status">{payment.state} · {Number(payment.amount).toFixed(2)}</p><p>{payment.message}</p>
-   {payment.mockEnabled&&<p className="simulation-notice"><strong>TEST PAYMENT — no real money moves.</strong> These controls simulate an online vendor-direct provider in pre-production.</p>}
+   {payment.paymentMode==='MOCK'&&<p className="simulation-notice"><strong>MOCK PAYMENT — no real money moves.</strong> This is a local/test simulation only.</p>}
    {payment.merchantAccount&&<p>Vendor account: {payment.merchantAccount} · Payment reference: {payment.attemptId}</p>}
-   {payment.mockEnabled&&payment.state==='NOT_STARTED'&&!uncertain&&<div className="payment-actions"><button disabled={busy||disabled} onClick={()=>void request('UPI')}>Start test UPI payment</button><button disabled={busy||disabled} onClick={()=>void request('CARD')}>Start test card payment</button></div>}
-   {payment.mockEnabled&&payment.state==='PENDING'&&!uncertain&&<button disabled={busy||disabled} onClick={()=>void request('confirm')}>Simulate successful {payment.method} payment</button>}
-   {payment.state==='CONFIRMED'&&<p>Test order completed. No funds were collected. View the saved order or receipt.</p>}
+   {payment.state==='NOT_STARTED'&&!uncertain&&<div className="payment-actions"><button disabled={busy||disabled||!payment.mockEnabled&&!payment.message.includes('Live vendor payment provider is selected')} onClick={()=>void request('UPI')}>Start {payment.mockEnabled?'test ':''}UPI payment</button><button disabled={busy||disabled||!payment.mockEnabled&&!payment.message.includes('Live vendor payment provider is selected')} onClick={()=>void request('CARD')}>Start {payment.mockEnabled?'test ':''}card payment</button></div>}
+   {payment.state==='PENDING'&&!uncertain&&<button disabled={busy||disabled} onClick={()=>void request('confirm')}>{payment.mockEnabled?'Resolve mock payment outcome':'Check payment outcome'}</button>}
+   {payment.state==='FAILED'&&<p role="status">Payment was declined. The order remains unpaid; no receipt was issued.</p>}
+   {payment.state==='CONFIRMED'&&<p>{payment.mockEnabled?'Mock order completed. No funds were collected.':'Payment confirmed by the live provider.'} View the saved order or receipt.</p>}
   </>}
  </section>;
 }

@@ -15,7 +15,7 @@ public class PaymentCheckoutController {
  Object customerStatus(Principal p,@PathVariable String id){return payments.status(p.getName(),id);}
  @PostMapping("/api/v1/customer/checkout/drafts/{id}/payment") @PreAuthorize("hasAuthority('CUSTOMER')")
  Object customerStart(Principal p,@PathVariable String id,@Valid @RequestBody Start r){return payments.start(p.getName(),id,r.method());}
- @PostMapping("/api/v1/customer/checkout/drafts/{id}/payment/mock-confirm") @PreAuthorize("hasAuthority('CUSTOMER')")
+ @PostMapping({"/api/v1/customer/checkout/drafts/{id}/payment/confirm","/api/v1/customer/checkout/drafts/{id}/payment/mock-confirm"}) @PreAuthorize("hasAuthority('CUSTOMER')")
  Object customerConfirm(Principal p,@PathVariable String id,@Valid @RequestBody Confirm r){return payments.confirm(p.getName(),id,r.attemptId());}
  @GetMapping("/api/v1/vendor/pos/sales/{id}/tenders") @PreAuthorize("hasAuthority('POS_VIEW')")
  Object tenderStatus(Principal p,@PathVariable String id){return payments.tenderStatus(p.getName(),id);}

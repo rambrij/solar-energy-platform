@@ -35,9 +35,9 @@ public class PaymentCheckoutService {
  public record TenderSummary(String orderId,String orderStatus,BigDecimal total,BigDecimal confirmed,BigDecimal remaining,boolean splitEnabled,List<View> tenders){}
  private List<PaymentAttempt> tenders(DraftOrder order){return attempts.findAllByTenantAndOrderOrderByCreatedAscIdAsc(order.tenant(),order.id());}
  private BigDecimal collected(DraftOrder order){return tenders(order).stream().filter(a->"CONFIRMED".equals(a.state())).map(PaymentAttempt::amount).reduce(BigDecimal.ZERO,BigDecimal::add);}
- private View tenderView(DraftOrder order,PaymentAttempt a){return new View(order.id(),a.id(),a.method(),a.state(),a.amount(),a.merchant(),false,"Only confirmed applied amounts count toward the bill.",terminalPolicy(order).enabled(),order.status(),order.cashier(),a.reference(),a.reviewer(),a.reviewedAt(),a.evidence());}
+ private View tenderView(DraftOrder order,PaymentAttempt a){return new View(order.id(),a.id(),a.method(),a.state(),a.amount(),a.merchant(),false,"Only confirmed applied amounts count toward the bill.",terminalPolicy(order).enabled(),order.status(),order.cashier(),a.reference(),a.reviewer(),a.reviewedAt(),a.evidence(),a.paymentMode(),a.collectedBy(),a.collectedAt());}
  private TenderSummary summary(DraftOrder order){var confirmed=collected(order);return new TenderSummary(order.id(),order.status(),order.total(),confirmed,order.total().subtract(confirmed),terminalPolicy(order).split(),tenders(order).stream().map(a->tenderView(order,a)).toList());}
- public record ReceiptTender(String method,BigDecimal appliedAmount,BigDecimal cashReceived,BigDecimal changeGiven,String reference){}
+ public record ReceiptTender(String method,BigDecimal appliedAmount,BigDecimal cashReceived,BigDecimal changeGiven,String reference,String paymentMode,String collectedBy,Instant collectedAt){}
  public TenderSummary tenderStatus(String username,String id){return summary(owned(username,id,false));}
  public TenderSummary tender(String username,String id,String key,TenderRequest request){
   if(key==null||!key.matches("[A-Za-z0-9_-]{8,80}")||request==null||request.method()==null||!Set.of("CASH","UPI","CARD").contains(request.method())||request.appliedAmount()==null||request.appliedAmount().signum()<0||request.appliedAmount().scale()>2||request.appliedAmount().precision()-request.appliedAmount().scale()>12)throw new ResponseStatusException(BAD_REQUEST,"Valid tender method, amount and idempotency key required");
@@ -52,7 +52,7 @@ public class PaymentCheckoutService {
   PaymentAttempt attempt;
   if("CASH".equals(request.method())){
    var received=request.cashReceived();if(received==null||received.scale()>2||received.precision()-received.scale()>12||received.compareTo(request.appliedAmount())<0)throw new ResponseStatusException(BAD_REQUEST,"Cash received must cover the applied cash amount");
-   attempt=PaymentAttempt.cash(order.tenant(),id,request.appliedAmount(),received,key,hash,clock.instant());
+   attempt=PaymentAttempt.cash(order.tenant(),id,request.appliedAmount(),received,key,hash,username,clock.instant());
   }else{
    if(request.cashReceived()!=null)throw new ResponseStatusException(BAD_REQUEST,"External tender cannot contain cash received");
    if(!configured.enabled())conflict("Manual terminal verification is disabled");
@@ -63,7 +63,7 @@ public class PaymentCheckoutService {
   return summary(order);
  }
  public TenderSummary finalizeTenders(String username,String id){var order=owned(username,id,false);retail.authorize(new PosService.Scope(order.tenant(),order.branch(),username),username,"POS_SALE_CREATE");if(!"PAID".equals(order.status())){payable(order,true);var rows=tenders(order);if(rows.isEmpty()||collected(order).compareTo(order.total())!=0||rows.stream().anyMatch(PaymentAttempt::unresolved))throw new com.saumya.pos.shared.DomainProblem("PAYMENT_TOTAL_MISMATCH","Confirmed tenders must equal the bill total");complete(order,rows.getFirst(),false);}return summary(order);}
- public record View(String orderId,String attemptId,String method,String state,BigDecimal amount,String merchantAccount,boolean mockEnabled,String message,boolean terminalEnabled,String orderStatus,String cashier,String reference,String reviewedBy,Instant reviewedAt,String evidenceReference){}
+ public record View(String orderId,String attemptId,String method,String state,BigDecimal amount,String merchantAccount,boolean mockEnabled,String message,boolean terminalEnabled,String orderStatus,String cashier,String reference,String reviewedBy,Instant reviewedAt,String evidenceReference,String paymentMode,String collectedBy,Instant collectedAt){}
  private void conflict(String reason){throw new ResponseStatusException(CONFLICT,reason);}
  private ResponseStatusException missing(){return new ResponseStatusException(NOT_FOUND,"Payment unavailable");}
     
@@ -89,9 +89,18 @@ public class PaymentCheckoutService {
  }
  private BranchPolicyService.Policy terminalPolicy(DraftOrder order){return terminalPolicies.find(order.tenant(),order.branch()).orElseThrow(this::missing);}
  private View view(DraftOrder order){
-  boolean online="ONLINE".equals(order.channel()),enabled=!online&&terminalPolicy(order).enabled();var attempt=attempts.findByTenantAndOrder(order.tenant(),order.id());
-  String message=online?(policy.enabled()?"Pre-production online simulation. No real funds are collected.":"Online vendor payment provider is not configured."):"Prepare before collecting payment on the vendor's separate terminal. Only a different authorized supervisor can confirm external evidence. Unknown outcomes must be reconciled; do not charge again.";
-  return attempt.map(a->new View(order.id(),a.id(),a.method(),a.state(),a.amount(),a.merchant(),online&&policy.enabled(),message,enabled,order.status(),order.cashier(),a.reference(),a.reviewer(),a.reviewedAt(),a.evidence())).orElseGet(()->new View(order.id(),null,null,"NOT_STARTED",order.total(),null,online&&policy.enabled(),enabled||online?message:"Vendor manual terminal verification is not configured for this outlet.",enabled,order.status(),order.cashier(),null,null,null,null));
+  boolean online="ONLINE".equals(order.channel()),enabled=!online&&terminalPolicy(order).enabled();
+  var attempt=attempts.findByTenantAndOrder(order.tenant(),order.id());
+  String mode=online?(adapter==null?(policy.enabled()?"MOCK":"LIVE"):adapter.paymentMode()):"TERMINAL";
+  boolean liveAvailable=adapter!=null&&adapter.available();
+  String message=online?("MOCK".equals(mode)?"Local test payment only. No real funds are collected.":liveAvailable?"Live vendor payment provider is selected.":"No live payment-provider connector is configured.")
+      :"Prepare before collecting payment on the vendor's separate terminal. Only a different authorized supervisor can confirm external evidence. Unknown outcomes must be reconciled; do not charge again.";
+  return attempt.map(a->new View(order.id(),a.id(),a.method(),a.state(),a.amount(),a.merchant(),
+      online&&"MOCK".equals(a.paymentMode())&&policy.enabled(),message,enabled,order.status(),order.cashier(),
+      a.reference(),a.reviewer(),a.reviewedAt(),a.evidence(),a.paymentMode(),a.collectedBy(),a.collectedAt()))
+      .orElseGet(()->new View(order.id(),null,null,"NOT_STARTED",order.total(),null,
+          online&&"MOCK".equals(mode)&&policy.enabled(),message,enabled,order.status(),order.cashier(),
+          null,null,null,null,online?mode:"TERMINAL",null,null));
  }
  public View status(String username,String id){var order=owned(username,id,true);if("ONLINE".equals(order.channel()))requireOnlineEntitlement(order,false);return view(order);}
  private void payable(DraftOrder order){payable(order,false);}
@@ -115,22 +124,55 @@ public class PaymentCheckoutService {
   if(!reconcilingFunds&&!order.expires().isAfter(clock.instant()))conflict("Reservation expired during validation");
  }
  public View start(String username,String id,String method){
-  policy.requireEnabled();policy.method(method);var order=owned(username,id,true);if("ONLINE".equals(order.channel()))requireOnlineEntitlement(order,true);
+  policy.method(method);
+  var order=owned(username,id,true);
+  if(!"ONLINE".equals(order.channel()))throw missing();
+  requireOnlineEntitlement(order,true);
   var prior=attempts.findByTenantAndOrder(order.tenant(),id);
-  if(prior.isPresent()){if(!prior.get().method().equals(method))conflict("Recover the existing payment; payment method is frozen");return view(order);}
-  requireShipping(order);
-  payable(order);attempts.saveAndFlush(new PaymentAttempt(order.tenant(),id,method,order.total(),clock.instant()));return view(order);
+  if(prior.isPresent()){
+   if(!prior.get().method().equals(method))conflict("Recover the existing payment; payment method is frozen");
+   return view(order);
+  }
+  if(adapter==null||!adapter.available())throw new ResponseStatusException(SERVICE_UNAVAILABLE,
+      "Selected payment adapter is unavailable; no payment was initiated");
+  requireShipping(order);payable(order);
+  String mode=adapter.paymentMode();
+  String merchant=("MOCK".equals(mode)?"mock-vendor-":"live-vendor-")+order.tenant();
+  PaymentAttempt attempt=PaymentAttempt.online(order.tenant(),id,method,order.total(),mode,merchant,clock.instant());
+  attempts.saveAndFlush(attempt);
+  applyProviderResult(order,attempt,adapter.initiate(paymentRequest(order,attempt)));
+  if("CONFIRMED".equals(attempt.state()))complete(order,attempt,true);
+  attempts.flush();return view(order);
  }
  public View confirm(String username,String id,String attemptId){
-  policy.requireEnabled();var order=owned(username,id,true);if("ONLINE".equals(order.channel()))requireOnlineEntitlement(order,true);var attempt=attempts.findByTenantAndOrder(order.tenant(),id).orElseThrow(this::missing);
+  var order=owned(username,id,true);
+  if(!"ONLINE".equals(order.channel()))throw missing();
+  requireOnlineEntitlement(order,true);
+  var attempt=attempts.findByTenantAndOrder(order.tenant(),id).orElseThrow(this::missing);
   if(!attempt.id().equals(attemptId))throw missing();
-  if("CONFIRMED".equals(attempt.state()))return view(order);
-  requireShipping(order);
-  payable(order);
-  if(attempt.amount().compareTo(order.total())!=0||!attempt.merchant().equals("mock-vendor-"+order.tenant()))conflict("Vendor payment context mismatch");
-  var confirmation=adapter.confirmSimulation(attempt.merchant(),attempt.id(),attempt.amount());
-  if(!attempt.id().equals(confirmation.attemptId())||!attempt.merchant().equals(confirmation.merchantAccount())||attempt.amount().compareTo(confirmation.amount())!=0)conflict("Payment confirmation does not match vendor, attempt and amount");
-  attempt.confirm(clock.instant(),confirmation.reference());attempts.flush();complete(order,attempt,true);attempts.flush();return view(order);
+  if("CONFIRMED".equals(attempt.state())||"FAILED".equals(attempt.state()))return view(order);
+  requireShipping(order);payable(order);
+  if(!Objects.equals(attempt.merchant(),("MOCK".equals(attempt.paymentMode())?"mock-vendor-":"live-vendor-")+order.tenant())
+      ||attempt.amount().compareTo(order.total())!=0)conflict("Vendor payment context mismatch");
+  if(adapter==null||!adapter.available())throw new ResponseStatusException(SERVICE_UNAVAILABLE,"Selected payment adapter is unavailable");
+  applyProviderResult(order,attempt,adapter.resolve(paymentRequest(order,attempt)));
+  if("CONFIRMED".equals(attempt.state()))complete(order,attempt,true);
+  attempts.flush();return view(order);
+ }
+ private VendorPaymentAdapter.Request paymentRequest(DraftOrder order,PaymentAttempt attempt){
+  return new VendorPaymentAdapter.Request(order.tenant(),order.id(),attempt.id(),attempt.method(),
+      attempt.amount(),"INR",attempt.paymentMode(),attempt.merchant());
+ }
+ private void applyProviderResult(DraftOrder order,PaymentAttempt attempt,VendorPaymentAdapter.Result result){
+  if(result==null||result.outcome()==null||result.amount()==null||!attempt.id().equals(result.attemptId())
+      ||!attempt.merchant().equals(result.merchantAccount())||attempt.amount().compareTo(result.amount())!=0
+      ||result.reference()==null||result.reference().isBlank()||result.reference().length()>80)
+    conflict("Payment provider result does not match the original tenant, attempt and amount");
+  switch(result.outcome()){
+   case SUCCESS -> attempt.confirm(clock.instant(),result.reference());
+   case FAILURE -> attempt.fail(clock.instant(),result.reference());
+   case PENDING -> attempt.pending(result.reference());
+  }
  }
  private void requireShipping(DraftOrder order){
   if(shipping==null||!"ONLINE".equals(order.channel()))return;
@@ -153,7 +195,7 @@ public class PaymentCheckoutService {
    throw new IllegalStateException("Payment finalizer scope does not match sale ownership");
   if(online){
    var allocation=retail.allocateReceiptForCustomer(order.tenant(),order.stockBranch(),order.customer(),order.id());
-   order.payOnlineMock(attempt.method(),allocation.invoiceRequired(),clock.instant());
+   order.payOnline(attempt.method(),attempt.paymentMode(),allocation.invoiceRequired(),clock.instant());
    documents.issue(ownerScope,actorScope,order,allocation,allocation.invoiceRequired(),true);orders.flush();
   } else {
    var confirmed=tenders(order).stream().filter(a->"CONFIRMED".equals(a.state())).toList();

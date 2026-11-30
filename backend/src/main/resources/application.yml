@@ -38,7 +38,8 @@ checkout:
 messaging:
   mock-enabled: ${MOCK_MESSAGING_ENABLED:false}
 payments:
-  mock-enabled: ${PAYMENTS_MOCK_ENABLED:false}
+  mock-payment-enabled: ${MOCK_PAYMENT_ENABLED:false}
+  mock-outcome: ${MOCK_PAYMENT_OUTCOME:SUCCESS}
 subscriptions:
   mock:
     enabled: ${SUBSCRIPTIONS_MOCK_BILLING_ENABLED:false}

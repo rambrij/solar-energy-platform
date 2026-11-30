@@ -108,7 +108,7 @@ jobs:
       DB_PASSWORD: solar-e2e-app-password
       MYSQL_ROOT_PASSWORD: solar-e2e-root-password
       SPRING_PROFILES_ACTIVE: local
-      PAYMENTS_MOCK_ENABLED: "true"
+      MOCK_PAYMENT_ENABLED: "true"
       AUTH_JWT_SECRET: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
     steps:
       - uses: actions/checkout@v4

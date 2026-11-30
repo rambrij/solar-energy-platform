@@ -2928,9 +2928,9 @@ class PosTest {
   Long receiptA=db.queryForObject("SELECT receipt_number FROM orders WHERE tenant_id=1 AND id=?",Long.class,orderA);
   db.update("INSERT INTO vendor_invoices(tenant_id,order_id,invoice_number,seller_name,outlet_name,total) VALUES(1,?,'P2-CROSS-INVOICE-A','Vendor A','A',?)",orderA,totalA);
   db.update("""
-    INSERT INTO vendor_payment_attempts(id,tenant_id,order_id,method,merchant_account,state,amount,created_at,idempotency_key,request_hash)
-    VALUES('p2-cross-payment-a',1,?,'UPI','merchant-a','PENDING',?,CURRENT_TIMESTAMP,'p2-cross-payment-key-a',REPEAT('a',64))
-    """,orderA,totalA);
+    INSERT INTO vendor_payment_attempts(id,tenant_id,order_id,method,merchant_account,state,amount,order_total,provider_key,created_at,idempotency_key,request_hash)
+    VALUES('p2-cross-payment-a',1,?,'UPI','merchant-a','PENDING',?,?,'MOCK',CURRENT_TIMESTAMP,'p2-cross-payment-key-a',REPEAT('a',64))
+    """,orderA,totalA,totalA);
   db.update("""
     INSERT INTO receipt_document_audit(id,tenant_id,branch_id,order_id,actor,reason,content_sha256,content_length,created_at)
     VALUES('p2-cross-receipt-a',1,1,?,'alice','Copy requested',REPEAT('a',64),128,CURRENT_TIMESTAMP)

@@ -2547,7 +2547,8 @@
       "trustedSource": "Payment attempts are constructed from the already-authorized order; mutations reuse the persisted order tenant and idempotency contract.",
       "evidence": [
         "payable(order)",
-        "new PaymentAttempt(order.tenant(),id"
+        "PaymentAttempt.online(order.tenant(),id",
+        "PaymentAttempt.cash(order.tenant(),id"
       ],
       "calls": [
         {

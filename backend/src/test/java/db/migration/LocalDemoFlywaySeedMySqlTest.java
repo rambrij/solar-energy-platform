@@ -38,7 +38,7 @@ class LocalDemoFlywaySeedMySqlTest {
    var flyway = Flyway.configure().dataSource(targetUrl,user,password)
        .locations("classpath:db/migration","classpath:db/local-migration")
        .schemas(schema).defaultSchema(schema).createSchemas(false).load();
-   assertThat(flyway.migrate().migrationsExecuted).isEqualTo(31);
+   assertThat(flyway.migrate().migrationsExecuted).isEqualTo(32);
    assertThat(flyway.migrate().migrationsExecuted).isZero();
    var dataSource=new org.springframework.jdbc.datasource.DriverManagerDataSource(targetUrl,user,password);
    JdbcTemplate db=new JdbcTemplate(dataSource);
@@ -47,12 +47,29 @@ class LocalDemoFlywaySeedMySqlTest {
        SELECT COUNT(*) FROM product_image_metadata m
        JOIN employees e ON e.tenant_id=m.tenant_id AND e.username=m.created_by
        WHERE m.tenant_id=910001 AND m.created_by='saumya.admin@somya.local'
-       """)).isEqualTo(7);
+       """)).isEqualTo(12);
    assertThat(db.queryForObject("SELECT plain_value FROM platform_configuration WHERE config_key='MARKETPLACE.ONLINE_VENDOR'",String.class))
        .isEqualTo("saumya-rooftops");
-   assertThat(count(db,"SELECT COUNT(*) FROM products WHERE tenant_id IN (910001,920001,930001)")).isEqualTo(42);
-   assertThat(count(db,"SELECT COUNT(*) FROM catalog_categories WHERE tenant_id IN (910001,920001,930001)")).isEqualTo(21);
-   assertThat(count(db,"SELECT COUNT(*) FROM products WHERE tenant_id IN (910001,920001,930001) AND published=TRUE")).isEqualTo(42);
+   assertThat(count(db,"SELECT COUNT(*) FROM products WHERE tenant_id IN (910001,920001,930001)")).isEqualTo(86);
+   assertThat(count(db,"SELECT COUNT(*) FROM catalog_categories WHERE tenant_id IN (910001,920001,930001)")).isEqualTo(22);
+   assertThat(count(db,"SELECT COUNT(*) FROM products WHERE tenant_id IN (910001,920001,930001) AND published=TRUE")).isEqualTo(86);
+   assertThat(count(db,"SELECT COUNT(*) FROM products WHERE tenant_id=910001 AND id BETWEEN 951001 AND 951005")).isEqualTo(5);
+   assertThat(count(db,"SELECT COUNT(*) FROM products WHERE tenant_id=910001 AND id BETWEEN 951101 AND 951130")).isEqualTo(30);
+   assertThat(count(db,"SELECT COUNT(*) FROM products WHERE tenant_id=910001 AND id BETWEEN 951201 AND 951205")).isEqualTo(5);
+   assertThat(count(db,"SELECT COUNT(*) FROM products WHERE tenant_id=910001 AND id BETWEEN 951301 AND 951304")).isEqualTo(4);
+   assertThat(count(db,"SELECT COUNT(*) FROM inventory_receipts WHERE tenant_id=910001 AND command_key LIKE 'local-demo-solar-package-v1-%'")).isEqualTo(44);
+   assertThat(count(db,"SELECT COUNT(*) FROM solar_packages WHERE tenant_id=910001")).isEqualTo(30);
+   assertThat(count(db,"SELECT COUNT(*) FROM solar_packages WHERE tenant_id=910001 AND system_capacity_kw=3.000")).isEqualTo(15);
+   assertThat(count(db,"SELECT COUNT(*) FROM solar_packages WHERE tenant_id=910001 AND system_capacity_kw=5.000")).isEqualTo(15);
+   assertThat(count(db,"SELECT COUNT(*) FROM solar_packages WHERE tenant_id=910001 AND system_type='ON_GRID' AND battery_included=FALSE")).isEqualTo(10);
+   assertThat(count(db,"SELECT COUNT(*) FROM solar_packages WHERE tenant_id=910001 AND system_type='OFF_GRID' AND battery_included=TRUE")).isEqualTo(10);
+   assertThat(count(db,"SELECT COUNT(*) FROM solar_packages WHERE tenant_id=910001 AND system_type='HYBRID' AND battery_included=TRUE")).isEqualTo(10);
+   assertThat(count(db,"SELECT COUNT(*) FROM solar_package_items WHERE tenant_id=910001")).isEqualTo(350);
+   assertThat(count(db,"SELECT COUNT(*) FROM solar_package_items i JOIN solar_packages p ON p.tenant_id=i.tenant_id AND p.id=i.package_id WHERE p.tenant_id=910001 AND p.system_type='ON_GRID' AND i.component_role='BATTERY'")).isZero();
+   assertThat(count(db,"SELECT COUNT(*) FROM solar_package_items WHERE tenant_id=910001 AND component_role='BATTERY'")).isEqualTo(20);
+   assertThat(db.queryForObject("SELECT SUM(quantity) FROM solar_package_items WHERE tenant_id=910001 AND component_role='BATTERY'",Long.class)).isEqualTo(60L);
+   assertThat(count(db,"SELECT COUNT(*) FROM product_image_metadata WHERE tenant_id=910001 AND product_id BETWEEN 951001 AND 951005")).isEqualTo(5);
+   assertThat(count(db,"SELECT COUNT(*) FROM (SELECT tenant_id,sku FROM solar_packages WHERE tenant_id=910001 GROUP BY tenant_id,sku HAVING COUNT(*)>1) duplicate_package_skus")).isZero();
    assertThat(count(db,"SELECT COUNT(*) FROM inventory_receipts WHERE tenant_id IN (910001,920001,930001) AND command_key LIKE 'local-demo-catalog-v2-%'")).isEqualTo(42);
    assertThat(count(db,"""
        SELECT COUNT(*) FROM products p

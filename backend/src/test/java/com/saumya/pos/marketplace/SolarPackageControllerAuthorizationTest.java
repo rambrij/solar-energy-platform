@@ -28,13 +28,13 @@ class SolarPackageControllerAuthorizationTest {
     @MockBean AuthorizationContext authorization;
 
     private static SolarPackageService.View sample() {
-        var component=new SolarPackageService.ItemView(951003L,"SOL-WAAREE-PANEL-560",
+        var component=new SolarPackageService.ItemView(951003L,"SOL-WAAREE-PANEL-550",
             "Waaree 550Wp N-Type TOPCon Solar Module",6,"PANEL",
             new BigDecimal("8900.00"),new BigDecimal("5.00"));
         return new SolarPackageService.View(961013L,"SOL-WAAREE-3KW-ON",
             "Waaree 3 kW ON_GRID Solar Package","Waaree","ON_GRID",false,
             "Panel and inverter warranties are model-specific.",
-            "PV array: 6 x 550Wp = 3.36kWp; 3kW single-phase grid inverter.",
+            "PV array: 6 x 550Wp = 3.30kWp; 3kW single-phase grid inverter.",
             "Indicative demo package.",new BigDecimal("3.000"),new BigDecimal("189500.00"),
             new BigDecimal("5.00"),true,true,1L,
             new ProductImageService.ImagePreview(

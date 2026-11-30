@@ -218,7 +218,7 @@ class ModuleTableOwnershipTest {
                 Matcher tableMatcher = TABLE_ANNOTATION.matcher(source);
                 while (tableMatcher.find()) {
                     entityOwners.computeIfAbsent(tableMatcher.group(1), ignored -> new TreeSet<>())
-                        .add(module + "." + file.getFileName().toString().replaceFirst("\\\\.java$", ""));
+                        .add(module + "." + file.getFileName().toString().replaceFirst("\\.java$", ""));
                 }
             }
         }
@@ -264,7 +264,7 @@ class ModuleTableOwnershipTest {
             sourceRoot.resolve("inventory/internal/InventoryApprovedReturnRepository.java"));
         assertThat(entity)
             .as("the inventory-side pos_returns mapping is a read-only projection")
-            .contains("@Table(name = \\"pos_returns\\")", "Read-only projection")
+            .contains("@Table(name = \"pos_returns\")", "Read-only projection")
             .doesNotContain("public void set", "public void save", "public void update");
         assertThat(repository)
             .as("the inventory-side repository must remain query-only")

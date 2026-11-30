@@ -3910,6 +3910,7 @@ class PosTest {
  }
 
  private String matrixPatternValue(String regex,String field){
+  if(regex.contains("ON_GRID")&&regex.contains("OFF_GRID")&&regex.contains("HYBRID"))return "ON_GRID";
   if(regex.contains("BRANCH")&&regex.contains("WAREHOUSE"))return "BRANCH";
   if(regex.contains("CONTACTED")&&regex.contains("QUALIFIED")&&regex.contains("LOST"))return "CONTACTED";
   if(regex.contains("{64}")||regex.contains("64}"))return "0".repeat(64);

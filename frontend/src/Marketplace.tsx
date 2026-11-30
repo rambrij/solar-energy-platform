@@ -18,7 +18,7 @@ import ProductDetails from './ProductDetails';
 import ProductArtwork, { type ProductImagePreview } from './ProductArtwork';
 import CategoryNav, { type CategoryChoice } from './CategoryNav';
 import RouteOutlet, { useWorkspaceRoute } from './RouteOutlet';
-import { marketplaceGuides, marketplaceInfoPages, marketplaceQuotePage, navigationItems, navigateTo, navigateWorkspace, vendorStorefrontLocation } from './navigation';
+import { marketplaceGuides, marketplaceInfoPages, marketplaceQuotePage, navigationItems, navigateTo, navigateWorkspace, followWorkspaceLink, vendorStorefrontLocation } from './navigation';
 import { usePathname } from './RouteOutlet';
 import { useSession } from './session';
 import BrandFilter from './BrandFilter';
@@ -30,7 +30,7 @@ type Product = { id: number; sku: string; name: string; price: number; taxRate: 
 type Catalogue = {items:Product[];page:number;size:number;totalElements:number;totalPages:number;catalogueTotal:number;categories:CategoryChoice[];brands?:string[];vendorName?:string;vendorSlug?:string};
 type Line = { productId: number; name: string; quantity: number; unitPrice: number | null; tax: number | null; total: number | null; available: boolean; listPrice?: number | null; discount?: number | null };
 type Cart = { id: string | null; vendorSlug: string | null; vendorName: string | null; items: Line[]; total: number; checkoutAvailable: boolean; message: string };
-const money = (amount: number | null) => amount === null ? 'Unavailable' : Number(amount).toFixed(2);
+const money = (amount: number | null | undefined) => amount == null ? 'Unavailable' : marketplaceMoney(amount);
 
 function readCategory() {
   const category = new URLSearchParams(window.location.search).get('category');
@@ -87,6 +87,7 @@ function MarketplaceContent({ canShop }: { canShop: boolean }) {
   const pendingProductIdsRef = useRef<Set<number>>(new Set());
   const cartWriteQueue = useRef<Promise<void>>(Promise.resolve());
   const [search, setSearch] = useState(''), [busy, setBusy] = useState(false), [error, setError] = useState(''), [notice, setNotice] = useState('');
+  const [cartLoading, setCartLoading] = useState(false), [cartActionNotice, setCartActionNotice] = useState(false);
   const [history, setHistory] = useState<Cart[]>(), [restoreTarget, setRestoreTarget] = useState<Cart>();
   const [selectedCategory, setSelectedCategory] = useState(readCategory);
   const [cartEdits,setCartEdits]=useState<Record<number,string>>({});
@@ -116,6 +117,9 @@ function MarketplaceContent({ canShop }: { canShop: boolean }) {
   function openDetails(id: number) { navigateTo(`/vendors/${encodeURIComponent(slug)}/products/${id}`); }
   function closeDetails() { const url = new URL(window.location.href); if (storefront?.product) url.pathname = `/vendors/${encodeURIComponent(slug)}/products`; window.history.replaceState({}, '', url); setDetailId(undefined); }
   const storefrontAvailable=Boolean(slug&&catalogue?.vendorSlug===slug&&!catalogueError);
+  const cartSubtotal = cart?.items.reduce((sum, line) => sum + Number(line.unitPrice ?? 0) * line.quantity, 0) ?? 0;
+  const cartTax = cart?.items.reduce((sum, line) => sum + Number(line.tax ?? 0), 0) ?? 0;
+  const cartSavings = cart?.items.reduce((sum, line) => sum + Number(line.discount ?? 0), 0) ?? 0;
   const categories = catalogue?.vendorSlug === slug ? catalogue.categories : undefined;
   const [headerCategories, setHeaderCategories] = useState<{ slug: string; items?: CategoryChoice[]; failed?: boolean }>();
   const menuCategories = headerCategories?.slug === slug ? headerCategories : undefined;
@@ -171,14 +175,31 @@ function MarketplaceContent({ canShop }: { canShop: boolean }) {
   const cartQuantity=(line:Line)=>Number(cartEdits[line.productId]??line.quantity);
   const validCartQuantity=(line:Line)=>Number.isInteger(cartQuantity(line))&&cartQuantity(line)>=1&&cartQuantity(line)<=10000;
   async function loadCart() {
-    setReview(undefined); setBusy(true); setError(''); setNotice('');
-    try { setCart(await marketplaceApi('/api/v1/customer/cart'));setCartEdits({}); } catch (e) { failure(e); } finally { setBusy(false); }
+    setReview(undefined); setCartLoading(true); setError(''); setNotice(''); setCartActionNotice(false);
+    try { setCart(await marketplaceApi('/api/v1/customer/cart')); setCartEdits({}); }
+    catch (e) { failure(e); }
+    finally { setCartLoading(false); }
   }
-  async function put(product: Pick<Product, 'id' | 'name'>, selectedQuantity?: number) {
-    if (!canShop || pendingProductIdsRef.current.has(product.id)) return;
+
+  // The customer route is protected by the CUSTOMER actor boundary; load the
+  // signed-in customer's own cart when that route becomes active.
+  useEffect(() => {
+    if (activeRoute !== 'customer-cart' || !canShop) return;
+    let active = true;
+    setCartLoading(true);
+    setError('');
+    marketplaceApi('/api/v1/customer/cart')
+      .then((current: Cart) => { if (active) { setCart(current); setCartEdits({}); } })
+      .catch(e => { if (active) failure(e); })
+      .finally(() => { if (active) setCartLoading(false); });
+    return () => { active = false; };
+  }, [activeRoute, canShop]);
+
+  async function put(product: Pick<Product, 'id' | 'name'>, selectedQuantity?: number): Promise<Cart | undefined> {
+    if (!canShop || pendingProductIdsRef.current.has(product.id)) return undefined;
     const target = { productId: product.id, quantity: selectedQuantity ?? quantities[product.id] ?? 1 };
     markProductPending(product.id, true);
-    setReview(undefined); setError(''); setNotice('');
+    setReview(undefined); setError(''); setNotice(''); setCartActionNotice(false);
 
     // Keep customer cart writes in order so a slower response cannot replace a newer cart snapshot.
     const previousWrite = cartWriteQueue.current;
@@ -187,19 +208,28 @@ function MarketplaceContent({ canShop }: { canShop: boolean }) {
     await previousWrite.catch(() => undefined);
     try {
       try {
-        setCart(await marketplaceApi('/api/v1/customer/cart/items', 'POST', target));
+        const updatedCart = await marketplaceApi('/api/v1/customer/cart/items', 'POST', target) as Cart;
+        setCart(updatedCart);
         setNotice(`Cart updated: ${target.quantity} × ${product.name}.`);
+        setCartActionNotice(true);
+        return updatedCart;
       } catch (e) {
         if (e instanceof MarketplaceError && e.status === 409) {
           try { setCart(await marketplaceApi('/api/v1/customer/cart')); }
           catch (loadError) { failure(loadError); }
           setError('The selected online seller or cart changed. Reload the cart and try again.');
         } else failure(e);
+        return undefined;
       }
     } finally {
       releaseWrite();
       markProductPending(product.id, false);
     }
+  }
+
+  async function buyNow(product: Pick<Product, 'id' | 'name'>, selectedQuantity?: number) {
+    const updatedCart = await put(product, selectedQuantity);
+    if (updatedCart?.id) navigateWorkspace('online', 'online-checkout');
   }
   async function updateCartQuantity(productId:number,quantity:number) {
     if(!cart?.vendorSlug||!Number.isInteger(quantity)||quantity<1||quantity>10000)return;
@@ -244,7 +274,7 @@ function MarketplaceContent({ canShop }: { canShop: boolean }) {
   return <Shell mode="online" availableIds={availableIds} customerDisplayName={customerDisplayName} marketplaceNavigation={{storefrontSlug:slug,categories:categories??menuCategories?.items,categoriesUnavailable:menuCategories?.failed,onBrowseCategories:loadMenuCategories}}>
     {!guide&&!infoPage&&sellerLoading&&<p role="status">Loading the platform-selected online store…</p>}
     {!guide&&!infoPage&&sellerError&&<section className="empty-state" role="alert"><h2>Online store unavailable</h2><p>{sellerError}</p></section>}
-    {error && <p role="alert">{error}</p>}{notice && <p role="status">{notice}</p>}
+    {error && <p role="alert">{error}</p>}{notice && <p role="status" className="marketplace-notice">{notice}{cartActionNotice && <> <a href="/customer/cart" onClick={followWorkspaceLink}>View Cart</a></>}</p>}
     {storefrontMismatch || (path.startsWith('/vendors/') && activeRoute==='not-found') ? <section className="empty-state" role="alert"><h2>Storefront not found</h2><p>This storefront is not available.</p></section> : <RouteOutlet id="storefront-products" mode="online"><>
       {slug&&<section className="catalogue-panel" aria-label="Vendor products" aria-busy={catalogueBusy}><h2>{catalogue?.vendorSlug===slug?catalogue.vendorName:selectedSeller?.name??'Online store'}</h2>
       {!canShop && <p>Sign in with a customer account to add products to your cart.</p>}
@@ -258,13 +288,33 @@ function MarketplaceContent({ canShop }: { canShop: boolean }) {
       <ul className="product-grid">{visibleProducts.map(product => {
         const quantity = quantities[product.id] ?? 1;
         return <li key={product.id} className="product-card"><ProductArtwork className="product-art" image={product.image} lazy/><h3>{product.name}</h3><p>{product.sku} · {Number(product.listPrice??product.price)>Number(product.price)&&<><del>{marketplaceMoney(product.listPrice??product.price)}</del> </>}{marketplaceMoney(product.price)} + {product.taxRate}% tax · {product.inStock ? 'In stock' : 'Out of stock'}</p>
-          {Number(product.discountPercent??0)>0&&<span className="offer-badge">{product.discountPercent}% approved offer</span>}<button className="secondary" disabled={busy || confirming} onClick={() => openDetails(product.id)}>View details for {product.name}</button>
-          {canShop && <><label>Quantity for {product.name} <input type="number" min="1" max="10000" value={quantity} onChange={e => setQuantities({ ...quantities, [product.id]: Number(e.target.value) })} /></label>
-          <button type="button" aria-busy={pendingProductIds.has(product.id)} disabled={busy || confirming || pendingProductIds.has(product.id) || !product.inStock || !Number.isInteger(quantity) || quantity < 1 || quantity > 10000} onClick={() => void put(product)}>{pendingProductIds.has(product.id) ? 'Adding to cart…' : `Add or update ${product.name} in cart`}</button></>}
+          {Number(product.discountPercent??0)>0&&<span className="offer-badge">{product.discountPercent}% approved offer</span>}<button type="button" className="secondary" disabled={busy || confirming} onClick={() => openDetails(product.id)}>View details</button>
+          {canShop && <><label>Quantity <input type="number" min="1" max="10000" value={quantity} aria-label={`Quantity for ${product.name}`} onChange={e => setQuantities({ ...quantities, [product.id]: Number(e.target.value) })} /></label>
+          <div className="product-action-group">
+            <button type="button" aria-label={`Add ${product.name} to Cart`} aria-busy={pendingProductIds.has(product.id)} disabled={busy || confirming || pendingProductIds.has(product.id) || !product.inStock || !Number.isInteger(quantity) || quantity < 1 || quantity > 10000} onClick={() => void put(product)}>Add to Cart<span className="visually-hidden">{pendingProductIds.has(product.id) ? ' Adding to cart' : ''}</span></button>
+            <button type="button" className="secondary product-buy-now" aria-label={`Buy ${product.name} now`} aria-busy={pendingProductIds.has(product.id)} disabled={busy || confirming || pendingProductIds.has(product.id) || !product.inStock || !Number.isInteger(quantity) || quantity < 1 || quantity > 10000} onClick={() => void buyNow(product)}>Buy Now<span className="visually-hidden">{pendingProductIds.has(product.id) ? ' Preparing checkout' : ''}</span></button>
+          </div></>}
         </li>;
       })}</ul>{!catalogueBusy&&!catalogueError&&catalogue&&<nav className="catalogue-pagination" aria-label="Catalogue pages"><button className="secondary" disabled={busy||confirming||page===0} onClick={()=>setPage(value=>Math.max(0,value-1))}>Previous products</button><span>Page {page+1} of {Math.max(1,catalogue.totalPages)}</span><button disabled={busy||confirming||page>=catalogue.totalPages-1} onClick={()=>setPage(value=>value+1)}>Next products</button>{page>0&&<button className="secondary" disabled={busy||confirming} onClick={()=>setPage(0)}>First product page</button>}</nav>}</div></div>
     </section>}
-      {storefrontAvailable && detailId !== undefined && <ProductDetails slug={slug} productId={detailId} disabled={busy || confirming} onClose={closeDetails} onAdd={canShop ? (id, quantity) => { const product = products.find(item => item.id === id); closeDetails(); setQuantities(value => ({ ...value, [id]: quantity })); void put({ id, name: product?.name ?? 'Product' }, quantity); } : undefined}/>}
+      {storefrontAvailable && detailId !== undefined && <ProductDetails
+        slug={slug}
+        productId={detailId}
+        disabled={busy || confirming || pendingProductIds.has(detailId)}
+        onClose={closeDetails}
+        onAdd={canShop ? (id, quantity) => {
+          const product = products.find(item => item.id === id);
+          closeDetails();
+          setQuantities(value => ({ ...value, [id]: quantity }));
+          void put({ id, name: product?.name ?? 'Product' }, quantity);
+        } : undefined}
+        onBuyNow={canShop ? (id, quantity) => {
+          const product = products.find(item => item.id === id);
+          closeDetails();
+          setQuantities(value => ({ ...value, [id]: quantity }));
+          void buyNow({ id, name: product?.name ?? 'Product' }, quantity);
+        } : undefined}
+      />}
     </></RouteOutlet>}
     {infoPage && <MarketplaceInfoPage page={infoPage} seller={selectedSeller} sellerLoading={sellerLoading}/>}
     {guide && <SolarGuide key={guide.route} guide={guide} catalogue={cataloguePath} enquiry={slug ? marketplaceQuotePage.path : undefined}/>}
@@ -273,15 +323,64 @@ function MarketplaceContent({ canShop }: { canShop: boolean }) {
     </RouteOutlet>
     <RouteOutlet id="customer-cart" mode="online"><>
       <CheckoutSteps cartItems={cart?.items.length??0} reviewing={!!review&&review===cart} reserved={reservedHeld} paid={paid}/>
-      <section className="customer-cart" aria-label="Customer cart"><h2>My single-vendor cart</h2>
-      <button disabled={busy || confirming} onClick={loadCart}>Sign in / reload my cart</button>
-      {cart && <><h3>{cart.vendorName ?? 'Your cart is empty'}</h3><ul>{cart.items.map(line => <li key={line.productId}>{line.name} × {line.quantity} · Unit price {money(line.unitPrice)} · Tax {money(line.tax)} · Total {money(line.total)} {Number(line.discount??0)>0&&<span className="saving-label"> · Saved {money(line.discount??null)}</span>} {!line.available && '· Unavailable for checkout'} <div className="cart-quantity-editor"><button disabled={busy||confirming||line.unitPrice===null||!validCartQuantity(line)||cartQuantity(line)<=1} aria-label={`Decrease cart ${line.name}`} onClick={()=>updateCartQuantity(line.productId,cartQuantity(line)-1)}>−</button><label>Cart quantity for {line.name}<input type="number" min="1" max="10000" disabled={busy||confirming||line.unitPrice===null} value={cartEdits[line.productId]??String(line.quantity)} onChange={event=>setCartEdits(value=>({...value,[line.productId]:event.target.value}))}/></label><button disabled={busy||confirming||line.unitPrice===null||!validCartQuantity(line)||cartQuantity(line)>=10000} aria-label={`Increase cart ${line.name}`} onClick={()=>updateCartQuantity(line.productId,cartQuantity(line)+1)}>+</button><button className="secondary" disabled={busy||confirming||line.unitPrice===null||!Number.isInteger(Number(cartEdits[line.productId]??line.quantity))||Number(cartEdits[line.productId]??line.quantity)<1||Number(cartEdits[line.productId]??line.quantity)>10000} onClick={()=>updateCartQuantity(line.productId,Number(cartEdits[line.productId]??line.quantity))}>Update cart {line.name}</button></div> <button disabled={busy || confirming} onClick={() => remove(line.productId)}>Remove {line.name}</button></li>)}</ul>
-        <p>Current estimate: {money(cart.total)}. Prices and stock are rechecked on preview; cart items do not reserve stock.</p>
-        <button disabled={busy || confirming || !cart.items.length} onClick={preview}>Preview checkout</button>
-        {review===cart&&Object.keys(cartEdits).length===0&&<section aria-label="Checkout review" className="checkout-review"><h3>Review your solar order</h3><p>Seller: {review.vendorName} · One vendor, one order</p><ul>{review.items.map(line=><li key={line.productId}>{line.name} × {line.quantity} · {money(line.total)}{!line.available&&' · Unavailable'}</li>)}</ul><dl><dt>Items before tax</dt><dd>{money(review.items.reduce((sum,line)=>sum+Number(line.unitPrice??0)*line.quantity,0))}</dd><dt>Promotion savings included</dt><dd>{money(review.items.reduce((sum,line)=>sum+Number(line.discount??0),0))}</dd><dt>Tax</dt><dd>{money(review.items.reduce((sum,line)=>sum+Number(line.tax??0),0))}</dd><dt>Server total</dt><dd>{money(review.total)}</dd></dl><p>No payment has been taken. This quote does not reserve stock. Choose payment options after reserving. Test payments require explicit pre-production configuration; a reservation is an unpaid draft.</p></section>}
-        <a className="checkout-link" href="/customer/reserved-cart" onClick={event=>{event.preventDefault();navigateWorkspace('online','online-checkout');}}>Review checkout →</a><p>{cart.message}</p>
-      </>}
-    </section>
+      <section className="customer-cart" aria-label="Customer cart" aria-busy={cartLoading || busy}>
+        <header className="customer-cart-heading">
+          <div><span className="eyebrow">Your selection</span><h2>Cart</h2><p>{cart?.vendorName ? `Sold by ${cart.vendorName}` : 'Review your selected products'}</p></div>
+          <button type="button" className="secondary cart-refresh" disabled={cartLoading || busy || confirming} onClick={loadCart}>Refresh cart</button>
+        </header>
+        {(cartLoading || (!cart && !error)) && <p role="status">Loading your cart…</p>}
+        {!cartLoading && !cart && error && <div className="empty-state"><h3>Your cart could not be loaded</h3><p>Retry the cart request to see your latest items.</p><button type="button" className="secondary" disabled={busy} onClick={loadCart}>Retry</button></div>}
+        {!cartLoading && cart && cart.items.length === 0 && <div className="empty-state customer-cart-empty"><h3>Your cart is empty</h3><p>Browse the online store and add products when you are ready.</p><a className="customer-cart-continue" href={cataloguePath} onClick={followWorkspaceLink}>Continue shopping</a></div>}
+        {!cartLoading && cart && cart.items.length > 0 && <div className="customer-cart-layout">
+          <ul className="customer-cart-items" aria-label="Cart items">
+            {cart.items.map(line => <li className="customer-cart-item" key={line.productId}>
+              <div className="cart-item-description">
+                <h3>{line.name}</h3>
+                <p>{cart.vendorName ? `Sold by ${cart.vendorName}` : 'Online store'}{!line.available && ' · Unavailable for checkout'}</p>
+                {Number(line.discount??0)>0 && <span className="saving-label">You save {money(line.discount??null)}</span>}
+              </div>
+              <div className="cart-item-unit">
+                <span>Unit price</span><strong>{money(line.unitPrice)}</strong>
+                <small>Tax {money(line.tax)}</small>
+              </div>
+              <div className="cart-quantity-editor">
+                <button type="button" disabled={busy || confirming || line.unitPrice===null || !validCartQuantity(line) || cartQuantity(line)<=1} aria-label={`Decrease quantity for ${line.name}`} onClick={()=>updateCartQuantity(line.productId,cartQuantity(line)-1)}>−</button>
+                <label>Quantity<input aria-label={`Cart quantity for ${line.name}`} type="number" min="1" max="10000" disabled={busy || confirming || line.unitPrice===null} value={cartEdits[line.productId]??String(line.quantity)} onChange={event=>setCartEdits(value=>({...value,[line.productId]:event.target.value}))}/></label>
+                <button type="button" disabled={busy || confirming || line.unitPrice===null || !validCartQuantity(line) || cartQuantity(line)>=10000} aria-label={`Increase quantity for ${line.name}`} onClick={()=>updateCartQuantity(line.productId,cartQuantity(line)+1)}>+</button>
+                <button type="button" className="secondary" aria-label={`Update quantity for ${line.name}`} disabled={busy || confirming || line.unitPrice===null || !Number.isInteger(Number(cartEdits[line.productId]??line.quantity)) || Number(cartEdits[line.productId]??line.quantity)<1 || Number(cartEdits[line.productId]??line.quantity)>10000} onClick={()=>updateCartQuantity(line.productId,Number(cartEdits[line.productId]??line.quantity))}>Update quantity</button>
+              </div>
+              <div className="cart-item-total">
+                <span>Line total</span><strong>{money(line.total)}</strong>
+                <button type="button" className="cart-remove" aria-label={`Remove ${line.name}`} disabled={busy || confirming} onClick={() => remove(line.productId)}>Remove</button>
+              </div>
+            </li>)}
+          </ul>
+          <aside className="customer-cart-summary" aria-label="Order summary">
+            <h3>Order summary</h3>
+            <dl>
+              <div><dt>Items before tax</dt><dd>{money(cartSubtotal)}</dd></div>
+              {cartSavings > 0 && <div className="cart-savings"><dt>Promotion savings</dt><dd>−{money(cartSavings)}</dd></div>}
+              <div><dt>Tax</dt><dd>{money(cartTax)}</dd></div>
+              <div className="cart-estimated-total"><dt>Estimated total</dt><dd>{money(cart.total)}</dd></div>
+            </dl>
+            <p>Prices and stock are rechecked at checkout. Cart items do not reserve stock.</p>
+            <button type="button" disabled={busy || cartLoading || confirming || !cart.items.length} onClick={preview}>Preview checkout</button>
+            <a className="checkout-link" href="/customer/reserved-cart" onClick={event=>{event.preventDefault();navigateWorkspace('online','online-checkout');}}>Continue to checkout →</a>
+            {cart.message && <p className="cart-message">{cart.message}</p>}
+            {review===cart&&Object.keys(cartEdits).length===0&&<section aria-label="Checkout review" className="checkout-review">
+              <h3>Review your solar order</h3><p>Seller: {review.vendorName} · One vendor, one order</p>
+              <ul>{review.items.map(line=><li key={line.productId}>{line.name} × {line.quantity} · {money(line.total)}{!line.available&&' · Unavailable'}</li>)}</ul>
+              <dl>
+                <dt>Items before tax</dt><dd>{money(review.items.reduce((sum,line)=>sum+Number(line.unitPrice??0)*line.quantity,0))}</dd>
+                <dt>Promotion savings included</dt><dd>{money(review.items.reduce((sum,line)=>sum+Number(line.discount??0),0))}</dd>
+                <dt>Tax</dt><dd>{money(review.items.reduce((sum,line)=>sum+Number(line.tax??0),0))}</dd>
+                <dt>Server total</dt><dd>{money(review.total)}</dd>
+              </dl>
+              <p>No payment has been taken. This quote does not reserve stock. Choose payment options after reserving. Test payments require explicit pre-production configuration; a reservation is an unpaid draft.</p>
+            </section>}
+          </aside>
+        </div>}
+      </section>
     </></RouteOutlet>
     <RouteOutlet id="online-checkout" mode="online"><>
       <CheckoutSteps cartItems={cart?.items.length??0} reviewing={!!review&&review===cart} reserved={reservedHeld} paid={paid}/>

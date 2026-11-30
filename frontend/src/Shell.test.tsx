@@ -66,7 +66,7 @@ it('keeps public discovery breadcrumbs aligned with the route without exposing c
   expect(breadcrumbs.getByRole('link', { name: 'Marketplace' })).toBeTruthy();
   expect(breadcrumbs.getByRole('link', { name: 'Shop' }).getAttribute('href')).toBe('/vendors/solar-partner/products');
   expect(breadcrumbs.getByText('Online Store')).toBeTruthy();
-  expect(screen.queryByRole('link', { name: 'My Single-Vendor Cart' })).toBeNull();
+  expect(screen.queryByRole('link', { name: 'Cart' })).toBeNull();
   expect(screen.getByRole('heading', { name: 'Online Store', level: 1 })).toBeTruthy();
 });
 
@@ -89,7 +89,7 @@ it('keeps public marketplace discovery visible while session restoration is pend
   mockUseSession.mockReturnValue({status:'loading',loading:true,refreshing:true,account:null,error:null});
   render(<Shell mode="online"><section><h2>Public discovery while restoring session</h2></section></Shell>);
   expect(screen.getByText('Public discovery while restoring session')).toBeTruthy();
-  expect(screen.queryByRole('link',{name:'My Single-Vendor Cart'})).toBeNull();
+  expect(screen.queryByRole('link',{name:'Cart'})).toBeNull();
 });
 
 it('preserves mounted page state when the mobile navigation is opened and closed', () => {
@@ -120,11 +120,11 @@ it('removes vendor navigation immediately when the active actor changes to CUSTO
 it('updates the URL and selected workspace using sidebar navigation', async () => {
   grantPermissions(['CUSTOMER']);
   render(<Shell mode="online"><section><h2>Marketplace page</h2></section></Shell>);
-  await waitFor(() => expect(within(screen.getByRole('navigation', { name: 'Workspace sections' })).getByRole('link', { name: 'My Single-Vendor Cart' })).toBeTruthy());
-  fireEvent.click(within(screen.getByRole('navigation', { name: 'Workspace sections' })).getByRole('link', { name: 'My Single-Vendor Cart' }));
-  await waitFor(() => expect(within(screen.getByRole('navigation', { name: 'Workspace sections' })).getByRole('link', { name: 'My Single-Vendor Cart' }).getAttribute('aria-current')).toBe('page'));
+  await waitFor(() => expect(within(screen.getByRole('navigation', { name: 'Workspace sections' })).getByRole('link', { name: 'Cart' })).toBeTruthy());
+  fireEvent.click(within(screen.getByRole('navigation', { name: 'Workspace sections' })).getByRole('link', { name: 'Cart' }));
+  await waitFor(() => expect(within(screen.getByRole('navigation', { name: 'Workspace sections' })).getByRole('link', { name: 'Cart' }).getAttribute('aria-current')).toBe('page'));
   expect(window.location.pathname).toBe('/customer/cart');
-  expect(within(screen.getByRole('navigation', { name: 'Workspace sections' })).getByRole('link', { name: 'My Single-Vendor Cart' }).getAttribute('aria-current')).toBe('page');
+  expect(within(screen.getByRole('navigation', { name: 'Workspace sections' })).getByRole('link', { name: 'Cart' }).getAttribute('aria-current')).toBe('page');
 });
 
 
@@ -180,7 +180,7 @@ it('closes the mobile drawer after navigation and focuses the destination conten
   render(<Shell mode="online"><section><h2>Marketplace content remains mounted</h2></section></Shell>);
   const toggle = screen.getByRole('button', { name: 'Open workspace menu' });
   fireEvent.click(toggle);
-  fireEvent.click(within(screen.getByRole('navigation', { name: 'Workspace sections' })).getByRole('link', { name: 'My Single-Vendor Cart' }));
+  fireEvent.click(within(screen.getByRole('navigation', { name: 'Workspace sections' })).getByRole('link', { name: 'Cart' }));
   await waitFor(() => expect(window.location.pathname).toBe('/customer/cart'));
   expect(screen.getByRole('button', { name: 'Open workspace menu' }).getAttribute('aria-expanded')).toBe('false');
   expect(document.activeElement).toBe(document.getElementById('main-content'));

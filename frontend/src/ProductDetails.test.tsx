@@ -9,15 +9,24 @@ it('loads public vendor detail, shows tax-inclusive unit total and submits an ab
   vi.mocked(marketplaceApi).mockResolvedValue(product); const add = vi.fn();
   render(<ProductDetails slug="solar" productId={1} disabled={false} onClose={vi.fn()} onAdd={add}/>);
   await screen.findByText('540W Panel'); expect(marketplaceApi).toHaveBeenCalledWith('/api/v1/marketplace/vendors/solar/products/1'); expect(screen.getByText('₹110.00')).toBeTruthy();
-  fireEvent.change(screen.getByLabelText('Product detail quantity'), { target: { value: '3' } }); fireEvent.click(screen.getByText('Add or update this product in cart'));
+  fireEvent.change(screen.getByLabelText('Quantity'), { target: { value: '3' } }); fireEvent.click(screen.getByText('Add to Cart'));
   expect(add).toHaveBeenCalledWith(1, 3);
+});
+it('offers Buy Now as a separate action using the selected quantity', async () => {
+  vi.mocked(marketplaceApi).mockResolvedValue(product);
+  const buy = vi.fn();
+  render(<ProductDetails slug="solar" productId={1} disabled={false} onClose={vi.fn()} onAdd={vi.fn()} onBuyNow={buy}/>);
+  await screen.findByText('540W Panel');
+  fireEvent.change(screen.getByLabelText('Quantity'), { target: { value: '4' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Buy Now' }));
+  expect(buy).toHaveBeenCalledWith(1, 4);
 });
 it('blocks out-of-stock and invalid quantities', async () => {
   vi.mocked(marketplaceApi).mockResolvedValue(product); const view = render(<ProductDetails slug="solar" productId={1} disabled={false} onClose={vi.fn()} onAdd={vi.fn()}/>);
   await screen.findByText('540W Panel');
-  for (const value of ['0', '1.5', '10001']) { fireEvent.change(screen.getByLabelText('Product detail quantity'), { target: { value } }); expect((screen.getByText('Add or update this product in cart') as HTMLButtonElement).disabled).toBe(true); }
+  for (const value of ['0', '1.5', '10001']) { fireEvent.change(screen.getByLabelText('Quantity'), { target: { value } }); expect((screen.getByText('Add to Cart') as HTMLButtonElement).disabled).toBe(true); }
   vi.mocked(marketplaceApi).mockResolvedValue({ ...product, id: 2, inStock: false }); view.rerender(<ProductDetails slug="solar" productId={2} disabled={false} onClose={vi.fn()} onAdd={vi.fn()}/>);
-  await screen.findByText('Out of stock'); expect((screen.getByText('Add or update this product in cart') as HTMLButtonElement).disabled).toBe(true);
+  await screen.findByText('Out of stock'); expect((screen.getByText('Add to Cart') as HTMLButtonElement).disabled).toBe(true);
 });
 it('offers retry on a withdrawn or unavailable product without changing the cart', async () => {
   vi.mocked(marketplaceApi).mockRejectedValueOnce(new Error('Not found')).mockResolvedValueOnce(product); const add = vi.fn();

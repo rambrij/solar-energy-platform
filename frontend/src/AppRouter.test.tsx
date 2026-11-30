@@ -43,7 +43,7 @@ it('opens the platform-selected public storefront and product URLs without grant
   expect(screen.getByRole('heading', { name: 'Solar Vendor' })).toBeTruthy();
   act(() => navigateTo('/vendors/solar/products/12'));
   expect(await screen.findByRole('heading', { name: 'Public panel' })).toBeTruthy();
-  expect(screen.queryByRole('button', { name: /add or update/i })).toBeNull();
+  expect(screen.queryByRole('button', { name: /add to cart/i })).toBeNull();
   expect(screen.queryByText('Vendor POS surface')).toBeNull();
   act(() => navigateTo('/customer/cart'));
   expect(screen.getByRole('alert').textContent).toContain('Access denied');
@@ -55,7 +55,7 @@ it.each(['CUSTOMER', 'VENDOR', 'PLATFORM'] as const)('rechecks %s access when na
   vi.mocked(marketplaceApi).mockResolvedValue({ items: [] });
   window.history.replaceState({}, '', '/customer/cart');
   render(<AppRouter />);
-  expect(Boolean(screen.queryByRole('heading', { name: 'My single-vendor cart', level: 2 }))).toBe(actor === 'CUSTOMER');
+  expect(Boolean(screen.queryByRole('heading', { name: 'Cart', level: 2 }))).toBe(actor === 'CUSTOMER');
   act(() => navigateTo('/vendor/pos'));
   expect(Boolean(screen.queryByText('Vendor POS surface'))).toBe(actor === 'VENDOR');
   act(() => navigateTo('/platform'));

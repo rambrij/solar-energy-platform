@@ -61,7 +61,7 @@ const pos: NavigationItem[] = [
 
 const online: NavigationItem[] = [
   { id: 'storefront-products', label: 'Online Store', group: 'Shop', description: 'Browse products from the single vendor selected by the Platform Super Admin.', path: '/shop' },
-  { id: 'customer-cart', label: 'My Single-Vendor Cart', group: 'Cart', description: 'Review your active vendor cart, quantities and server-calculated estimate.', path: '/customer/cart' },
+  { id: 'customer-cart', label: 'Cart', group: 'Cart', description: 'Review your items, quantities and order estimate.', path: '/customer/cart' },
   { id: 'online-checkout', label: 'Reserve Vendor Cart', group: 'Cart', description: 'Review existing reservation and checkout steps for your vendor cart.', path: '/customer/reserved-cart' },
   { id: 'saved-vendor-carts', label: 'Saved Vendor Carts', group: 'Cart', description: 'Load and restore your archived vendor carts.', path: '/customer/saved-carts' },
   { id: 'customer-dashboard', label: 'My Dashboard', group: 'Account', description: 'See a private overview of your global account, vendor orders and current cart.', path: '/customer/dashboard' },

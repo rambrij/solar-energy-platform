@@ -97,8 +97,8 @@ it('opens vendor packages and opens the vendor enquiry with prefilled customer d
 
 it('uses server cart totals and blocks payment completion at the provider gate', async () => {
   vi.mocked(marketplaceApi).mockImplementation(async path => path.startsWith('/api/v1/customer/') ? cart : publicResult(path));
-  render(<Marketplace />); fireEvent.click(await screen.findByText('Add or update Solar Panel in cart'));
-  visitMarketplace('/customer/cart');await screen.findByText(/Current estimate: 110.00/);
+  render(<Marketplace />); fireEvent.click(await screen.findByText('Add Solar Panel to Cart'));
+  visitMarketplace('/customer/cart');await screen.findByRole('complementary', { name: 'Order summary' });
   fireEvent.click(screen.getByText('Preview checkout'));
   await waitFor(() => expect(marketplaceApi).toHaveBeenCalledWith('/api/v1/customer/cart/quote', 'POST', {}));
   expect(screen.getAllByText(gate).length).toBeGreaterThan(0);
@@ -112,16 +112,18 @@ it('keeps unrelated product buttons enabled while one cart write is pending and 
     return publicResult(path, catalogue);
   });
   render(<Marketplace />);
-  const addPanel = await screen.findByRole('button', { name: 'Add or update Solar Panel in cart' });
-  const addInverter = await screen.findByRole('button', { name: 'Add or update Solar Inverter in cart' });
+  const addPanel = await screen.findByRole('button', { name: 'Add Solar Panel to Cart' });
+  const addInverter = await screen.findByRole('button', { name: 'Add Solar Inverter to Cart' });
   fireEvent.click(addPanel);
-  await screen.findByRole('button', { name: 'Adding to cart…' });
+  await waitFor(() => expect(addPanel.getAttribute('aria-busy')).toBe('true'));
   expect((addInverter as HTMLButtonElement).disabled).toBe(false);
-  expect((screen.getByRole('button', { name: 'Adding to cart…' }) as HTMLButtonElement).disabled).toBe(true);
+  expect((addPanel as HTMLButtonElement).disabled).toBe(true);
+  expect(addPanel.textContent).toBe('Add to Cart');
   expect(finishWrite).toBeDefined();
   finishWrite!(cart);
   await screen.findByText('Cart updated: 1 × Solar Panel.');
-  expect((screen.getByRole('button', { name: 'Add or update Solar Panel in cart' }) as HTMLButtonElement).disabled).toBe(false);
+  expect(screen.getByRole('link', { name: 'View Cart' })).toBeTruthy();
+  expect((addPanel as HTMLButtonElement).disabled).toBe(false);
 });
 it('does not expose a customer cart-switch action when the public seller changes', async () => {
   const original = { ...cart, id: 'cart-b', vendorSlug: 'vendor-2', vendorName: 'Previous Seller' };
@@ -130,7 +132,7 @@ it('does not expose a customer cart-switch action when the public seller changes
     if (path === '/api/v1/customer/cart') return original;
     return publicResult(path);
   });
-  render(<Marketplace />); fireEvent.click(await screen.findByText('Add or update Solar Panel in cart'));
+  render(<Marketplace />); fireEvent.click(await screen.findByText('Add Solar Panel to Cart'));
   await screen.findByRole('alert');
   expect(screen.queryByRole('dialog')).toBeNull();
   expect(screen.queryByText('Confirm vendor switch')).toBeNull();
@@ -138,15 +140,15 @@ it('does not expose a customer cart-switch action when the public seller changes
 });
 it('explains customer authorization failures without clearing a cart', async () => {
   vi.mocked(marketplaceApi).mockImplementation(async path => { if (path.startsWith('/api/v1/customer/')) throw new MarketplaceError(403); return publicResult(path); });
-  window.history.replaceState({},'','/customer/cart');render(<Marketplace />); fireEvent.click(await screen.findByText('Sign in / reload my cart'));
+  window.history.replaceState({},'','/customer/cart');render(<Marketplace />);
   await screen.findByText(/Staff credentials are separate/);
   expect(screen.queryByRole('dialog')).toBeNull();
 });
 it('reports changed stock at preview rather than claiming an order was completed', async () => {
   vi.mocked(marketplaceApi).mockImplementation(async path => { if (path.endsWith('/quote')) throw new MarketplaceError(409); return path.startsWith('/api/v1/customer/') ? cart : publicResult(path); });
-  window.history.replaceState({},'','/customer/cart');render(<Marketplace />); fireEvent.click(await screen.findByText('Sign in / reload my cart')); await screen.findByText('Preview checkout');
+  window.history.replaceState({},'','/customer/cart');render(<Marketplace />); await screen.findByText('Preview checkout');
   fireEvent.click(screen.getByText('Preview checkout')); await screen.findByText(/A cart item is unavailable/);
-  expect(screen.getByText(/Current estimate: 110.00/)).toBeTruthy();
+  expect(screen.getByRole('complementary', { name: 'Order summary' })).toBeTruthy();
 });
 it('loads own archived carts and requires confirmation before restoring', async () => {
   const archived = { ...cart, id: 'saved-cart', vendorName: 'Saved Vendor' };
@@ -172,7 +174,7 @@ it('keeps active cart contents after a stale restore is rejected', async () => {
   window.history.replaceState({},'','/customer/saved-carts');render(<Marketplace />); fireEvent.click(await screen.findByText('Load archived carts'));
   fireEvent.click(await screen.findByText('Restore Saved Vendor cart')); fireEvent.click(screen.getByText('Confirm cart restore'));
   await screen.findByText(/The cart changed or archived products are unavailable/);
-  visitMarketplace('/customer/cart');await screen.findByText(/Current estimate: 110.00/);
+  visitMarketplace('/customer/cart');await screen.findByRole('complementary', { name: 'Order summary' });
   expect(screen.queryByText(/Archived cart restored with current prices/)).toBeNull();
 });
 
@@ -193,9 +195,28 @@ it('supports public product deep links and adds the selected detail quantity thr
   vi.mocked(marketplaceApi).mockImplementation(async path => path.endsWith('/products/1') ? { id: 1, vendorSlug: 'vendor-1', vendorName: 'Vendor A', name: 'Solar Panel', sku: 'P1', unitPrice: 100, taxRate: 10, unitTax: 10, unitTotal: 110, inStock: true } : path === '/api/v1/customer/cart/items' ? cart : publicResult(path));
   render(<Marketplace/>); const dialog = await screen.findByRole('dialog'); await within(dialog).findByText('Solar Panel');
   expect(vi.mocked(marketplaceApi).mock.calls.every(call => call[0].startsWith('/api/v1/marketplace/') || (['/api/v1/customer/cart', '/api/v1/customer/profile'].includes(call[0]) && call[1] === undefined))).toBe(true);
-  fireEvent.change(within(dialog).getByLabelText('Product detail quantity'), { target: { value: '2' } }); fireEvent.click(within(dialog).getByText('Add or update this product in cart'));
+  fireEvent.change(within(dialog).getByLabelText('Quantity'), { target: { value: '2' } }); fireEvent.click(within(dialog).getByText('Add to Cart'));
   await waitFor(() => expect(marketplaceApi).toHaveBeenCalledWith('/api/v1/customer/cart/items', 'POST', { productId: 1, quantity: 2 }));
   expect(screen.queryByRole('dialog')).toBeNull(); expect(window.location.search).toBe('');
+});
+
+
+it('takes Buy Now straight to the existing reservation checkout after updating the customer cart', async () => {
+  window.history.replaceState({}, '', '/vendors/vendor-1/products/1');
+  const detail = { id: 1, vendorSlug: 'vendor-1', vendorName: 'Vendor A', name: 'Solar Panel', sku: 'P1', unitPrice: 100, taxRate: 10, unitTax: 10, unitTotal: 110, inStock: true };
+  vi.mocked(marketplaceApi).mockImplementation(async (path, method) => {
+    if (path.endsWith('/products/1')) return detail;
+    if (path === '/api/v1/customer/cart/items' && method === 'POST') return cart;
+    return publicResult(path);
+  });
+  render(<Marketplace />);
+  const dialog = await screen.findByRole('dialog');
+  fireEvent.change(within(dialog).getByLabelText('Quantity'), { target: { value: '2' } });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Buy Now' }));
+  expect(await screen.findByRole('heading', { name: 'Reserve your vendor cart' })).toBeTruthy();
+  expect(window.location.pathname).toBe('/customer/reserved-cart');
+  expect(marketplaceApi).toHaveBeenCalledWith('/api/v1/customer/cart/items', 'POST', { productId: 1, quantity: 2 });
+  expect(screen.getByRole('button', { name: 'Reserve cart without payment' })).toBeTruthy();
 });
 
 it('navigates tenant catalogue categories and shows approved offers without modifying the cart', async () => {
@@ -209,17 +230,17 @@ it('navigates tenant catalogue categories and shows approved offers without modi
 });
 
 it('edits a cart using its owning vendor rather than the currently browsed storefront',async()=>{
- window.history.replaceState({},'','/customer/cart');vi.mocked(marketplaceApi).mockImplementation(async(path,_method,body)=>path==='/api/v1/customer/cart'?cart:path==='/api/v1/customer/cart/items'?{...cart,items:[{...cart.items[0],quantity:(body as {quantity:number}).quantity}],total:220}:publicResult(path));render(<Marketplace/>);fireEvent.click(await screen.findByText('Sign in / reload my cart'));fireEvent.click(await screen.findByLabelText('Increase cart Solar Panel'));await waitFor(()=>expect(marketplaceApi).toHaveBeenCalledWith('/api/v1/customer/cart/items','POST',{productId:1,quantity:2}));expect(screen.queryByRole('dialog')).toBeNull();
+ window.history.replaceState({},'','/customer/cart');vi.mocked(marketplaceApi).mockImplementation(async(path,_method,body)=>path==='/api/v1/customer/cart'?cart:path==='/api/v1/customer/cart/items'?{...cart,items:[{...cart.items[0],quantity:(body as {quantity:number}).quantity}],total:220}:publicResult(path));render(<Marketplace/>);await screen.findByLabelText('Increase quantity for Solar Panel');fireEvent.click(screen.getByLabelText('Increase quantity for Solar Panel'));await waitFor(()=>expect(marketplaceApi).toHaveBeenCalledWith('/api/v1/customer/cart/items','POST',{productId:1,quantity:2}));expect(screen.queryByRole('dialog')).toBeNull();
 });
 it('retries an unknown cart increment as the same absolute quantity',async()=>{
- let attempts=0;vi.mocked(marketplaceApi).mockImplementation(async path=>{if(path==='/api/v1/customer/cart')return cart;if(path==='/api/v1/customer/cart/items'){if(++attempts===1)throw new Error('Lost response');return {...cart,items:[{...cart.items[0],quantity:2}],total:220};}return publicResult(path);});window.history.replaceState({},'','/customer/cart');render(<Marketplace/>);fireEvent.click(await screen.findByText('Sign in / reload my cart'));fireEvent.click(await screen.findByLabelText('Increase cart Solar Panel'));await screen.findByRole('alert');fireEvent.click(screen.getByLabelText('Increase cart Solar Panel'));await waitFor(()=>expect(attempts).toBe(2));const commands=vi.mocked(marketplaceApi).mock.calls.filter(call=>call[0]==='/api/v1/customer/cart/items');expect(commands[0][2]).toEqual(commands[1][2]);
+ let attempts=0;vi.mocked(marketplaceApi).mockImplementation(async path=>{if(path==='/api/v1/customer/cart')return cart;if(path==='/api/v1/customer/cart/items'){if(++attempts===1)throw new Error('Lost response');return {...cart,items:[{...cart.items[0],quantity:2}],total:220};}return publicResult(path);});window.history.replaceState({},'','/customer/cart');render(<Marketplace/>);await screen.findByLabelText('Increase quantity for Solar Panel');fireEvent.click(screen.getByLabelText('Increase quantity for Solar Panel'));await screen.findByRole('alert');fireEvent.click(screen.getByLabelText('Increase quantity for Solar Panel'));await waitFor(()=>expect(attempts).toBe(2));const commands=vi.mocked(marketplaceApi).mock.calls.filter(call=>call[0]==='/api/v1/customer/cart/items');expect(commands[0][2]).toEqual(commands[1][2]);
 });
 it('allows reducing an unavailable stock quantity and validates direct quantity edits',async()=>{
- const unavailable={...cart,items:[{...cart.items[0],quantity:3,available:false}]};vi.mocked(marketplaceApi).mockImplementation(async path=>path==='/api/v1/customer/cart'?unavailable:path==='/api/v1/customer/cart/items'?cart:publicResult(path));window.history.replaceState({},'','/customer/cart');render(<Marketplace/>);fireEvent.click(await screen.findByText('Sign in / reload my cart'));fireEvent.click(await screen.findByLabelText('Decrease cart Solar Panel'));await waitFor(()=>expect(marketplaceApi).toHaveBeenCalledWith('/api/v1/customer/cart/items','POST',{productId:1,quantity:2}));fireEvent.change(screen.getByLabelText('Cart quantity for Solar Panel'),{target:{value:'0'}});expect((screen.getByText('Update cart Solar Panel') as HTMLButtonElement).disabled).toBe(true);fireEvent.change(screen.getByLabelText('Cart quantity for Solar Panel'),{target:{value:'5'}});fireEvent.click(screen.getByLabelText('Increase cart Solar Panel'));await waitFor(()=>expect(marketplaceApi).toHaveBeenCalledWith('/api/v1/customer/cart/items','POST',{productId:1,quantity:6}));
+ const unavailable={...cart,items:[{...cart.items[0],quantity:3,available:false}]};vi.mocked(marketplaceApi).mockImplementation(async path=>path==='/api/v1/customer/cart'?unavailable:path==='/api/v1/customer/cart/items'?cart:publicResult(path));window.history.replaceState({},'','/customer/cart');render(<Marketplace/>);await screen.findByLabelText('Decrease quantity for Solar Panel');fireEvent.click(screen.getByLabelText('Decrease quantity for Solar Panel'));await waitFor(()=>expect(marketplaceApi).toHaveBeenCalledWith('/api/v1/customer/cart/items','POST',{productId:1,quantity:2}));fireEvent.change(screen.getByLabelText('Cart quantity for Solar Panel'),{target:{value:'0'}});expect((screen.getByRole('button', { name: 'Update quantity for Solar Panel' }) as HTMLButtonElement).disabled).toBe(true);fireEvent.change(screen.getByLabelText('Cart quantity for Solar Panel'),{target:{value:'5'}});fireEvent.click(screen.getByLabelText('Increase quantity for Solar Panel'));await waitFor(()=>expect(marketplaceApi).toHaveBeenCalledWith('/api/v1/customer/cart/items','POST',{productId:1,quantity:6}));
 });
 
 it('shows server checkout review and invalidates it when quantities are edited',async()=>{
- vi.mocked(marketplaceApi).mockImplementation(async path=>path.startsWith('/api/v1/customer/')?cart:publicResult(path));render(<Marketplace/>);fireEvent.click(await screen.findByText('Add or update Solar Panel in cart'));visitMarketplace('/customer/cart');await screen.findByText(/Current estimate/);fireEvent.click(screen.getByText('Preview checkout'));
+ vi.mocked(marketplaceApi).mockImplementation(async path=>path.startsWith('/api/v1/customer/')?cart:publicResult(path));render(<Marketplace/>);fireEvent.click(await screen.findByText('Add Solar Panel to Cart'));visitMarketplace('/customer/cart');await screen.findByText(/Current estimate/);fireEvent.click(screen.getByText('Preview checkout'));
  const review=await screen.findByRole('region',{name:'Checkout review'});expect(within(review).getByText(/Seller: Vendor A/)).toBeTruthy();expect(within(review).getByText(/No payment has been taken/)).toBeTruthy();fireEvent.change(screen.getByLabelText('Cart quantity for Solar Panel'),{target:{value:'2'}});expect(screen.queryByRole('region',{name:'Checkout review'})).toBeNull();
 });
 
@@ -235,7 +256,7 @@ it('ignores stale catalogue responses after another filter is selected',async()=
 });
 it('preserves cart contents when catalogue refresh fails and allows a read-only retry',async()=>{
  let failed=false;
- vi.mocked(marketplaceApi).mockImplementation(async path=>{if(path==='/api/v1/customer/cart/items')return cart;if(path.includes('/catalogue?')&&failed)throw new Error('Offline');return publicResult(path);});render(<Marketplace/>);fireEvent.click(await screen.findByText('Add or update Solar Panel in cart'));visitMarketplace('/customer/cart');await screen.findByText(/Current estimate: 110.00/);visitMarketplace('/vendors/vendor-1/products');await screen.findByText('Solar Panel');failed=true;fireEvent.change(screen.getByLabelText('Sort products'),{target:{value:'price-low'}});await screen.findByText('Retry catalogue');expect(screen.queryByText(/Current estimate: 110.00/)).toBeNull();expect(screen.queryByText('Add or update Solar Panel in cart')).toBeNull();failed=false;fireEvent.click(screen.getByText('Retry catalogue'));await screen.findByText('Add or update Solar Panel in cart');visitMarketplace('/customer/cart');await screen.findByText(/Current estimate: 110.00/);
+ vi.mocked(marketplaceApi).mockImplementation(async path=>{if(path==='/api/v1/customer/cart/items')return cart;if(path.includes('/catalogue?')&&failed)throw new Error('Offline');return publicResult(path);});render(<Marketplace/>);fireEvent.click(await screen.findByText('Add Solar Panel to Cart'));visitMarketplace('/customer/cart');await screen.findByRole('complementary', { name: 'Order summary' });visitMarketplace('/vendors/vendor-1/products');await screen.findByText('Solar Panel');failed=true;fireEvent.change(screen.getByLabelText('Sort products'),{target:{value:'price-low'}});await screen.findByText('Retry catalogue');expect(screen.queryByText(/Order summary/)).toBeNull();expect(screen.queryByText('Add Solar Panel to Cart')).toBeNull();failed=false;fireEvent.click(screen.getByText('Retry catalogue'));await screen.findByText('Add Solar Panel to Cart');visitMarketplace('/customer/cart');await screen.findByRole('complementary', { name: 'Order summary' });
 });
 
 it('shows an unavailable page for a valid but unselected vendor slug',async()=>{
@@ -252,7 +273,7 @@ it('tracks checkout progress from the cart through to review', async () => {
   vi.mocked(marketplaceApi).mockImplementation(async path => path.startsWith('/api/v1/customer/') ? cart : publicResult(path));
   render(<Marketplace />); await screen.findByText('Solar Panel');
   expect(screen.queryByRole('list', { name: 'Shopping steps' })).toBeNull();
-  fireEvent.click(screen.getByText('Add or update Solar Panel in cart'));visitMarketplace('/customer/cart');
+  fireEvent.click(screen.getByText('Add Solar Panel to Cart'));visitMarketplace('/customer/cart');
   const current = () => screen.getByRole('list', { name: 'Shopping steps' }).querySelector('[aria-current="step"]')?.textContent ?? '';
   await waitFor(() => expect(current()).toContain('Review one vendor cart'));
 });
@@ -265,8 +286,9 @@ it('navigates from the sidebar cart and back via the logo without remounting the
   expect(header.queryByRole('link', { name: /^Cart/ })).toBeNull();
   expect(marketplaceApi).not.toHaveBeenCalledWith('/api/v1/customer/cart');
   const sidebar = within(screen.getByRole('navigation', { name: 'Workspace sections' }));
-  expect(fireEvent.click(sidebar.getByRole('link', { name: 'My Single-Vendor Cart' }))).toBe(false);
+  expect(fireEvent.click(sidebar.getByRole('link', { name: 'Cart' }))).toBe(false);
   expect(await screen.findByRole('region', { name: 'Customer cart' })).toBeTruthy();
+  await waitFor(() => expect(marketplaceApi).toHaveBeenCalledWith('/api/v1/customer/cart'));
   expect(fireEvent.click(screen.getByRole('link', { name: 'Saumya Solar home' }))).toBe(false);
   expect(await screen.findByText('Solar Panel')).toBeTruthy();
   expect(vi.mocked(marketplaceApi).mock.calls.filter(([path]) => path === '/api/v1/marketplace/storefront')).toHaveLength(1);

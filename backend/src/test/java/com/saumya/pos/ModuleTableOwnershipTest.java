@@ -27,7 +27,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  */
 class ModuleTableOwnershipTest {
     private static final Pattern PACKAGE = Pattern.compile(
-        "(?m)^package\\s+com\\.saumya\\.pos(?:\\.([a-z][a-z0-9_]*))?\\s*;");
+        "(?m)^package\\s+com\\.saumya\\.pos(?:\\.([a-z][a-z0-9_]*))?(?:\\.[a-z][a-z0-9_]*)*\\s*;");
     private static final Pattern TABLE_ANNOTATION = Pattern.compile(
         "@Table\\s*\\(\\s*name\\s*=\\s*\"([a-z][a-z0-9_]*)\"");
     private static final Pattern SQL_LITERAL = Pattern.compile(

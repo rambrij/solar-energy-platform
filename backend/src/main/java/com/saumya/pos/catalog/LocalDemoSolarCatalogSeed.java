@@ -40,9 +40,9 @@ public class LocalDemoSolarCatalogSeed implements ApplicationRunner {
         new Photo(910318, "SS-SOLAR-COMBINER-BOX", "Enclosed solar PV DC combiner box"),
         new Photo(951001, "SOL-TATA-PANEL-550", "SS-PANEL-580-TOPCON", "Representative N-type rooftop PV module for Tata Power Solar package"),
         new Photo(951002, "SOL-ADANI-PANEL-620", "SS-PANEL-580-TOPCON", "Representative N-type rooftop PV module for Adani Solar package"),
-        new Photo(951003, "SOL-WAAREE-PANEL-560", "SS-PANEL-580-TOPCON", "Representative N-type rooftop PV module for Waaree package"),
-        new Photo(951004, "SOL-LIVGUARD-PANEL-550", "SS-PANEL-580-TOPCON", "Representative N-type rooftop PV module for Livguard Solar package"),
-        new Photo(951005, "SOL-MICROTEK-PANEL-550", "SS-PANEL-580-TOPCON", "Representative N-type rooftop PV module for Microtek Solar package")
+        new Photo(951003, "SOL-WAAREE-PANEL-550", "SS-PANEL-580-TOPCON", "Representative Waaree 550Wp Mono-PERC bifacial PV module image; exact model appearance may vary"),
+        new Photo(951004, "SOL-LIVGUARD-PANEL-550", "SS-PANEL-580-TOPCON", "Representative Livguard 550Wp Mono-PERC halfcut PV module image; exact model appearance may vary"),
+        new Photo(951005, "SOL-MICROTEK-PANEL-550", "SS-PANEL-580-TOPCON", "Representative illustrative 550Wp PV module image; exact Microtek model is to be confirmed")
     );
 
     private record Photo(long productId, String sku, String assetSku, String altText) {

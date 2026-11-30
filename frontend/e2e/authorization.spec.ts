@@ -760,7 +760,9 @@ test('Selected storefront exposes all seeded solar packages with compatible part
     id:number; sku:string; name:string; brand:string; systemType:'ON_GRID'|'OFF_GRID'|'HYBRID';
     batteryIncluded:boolean; systemCapacityKw:number; packagePrice:number; taxRate:number;
     inStock:boolean; image:{url:string;altText:string}|null;
-    items:Array<{productId:number;name:string;quantity:number;componentRole:string}>;
+    items:Array<{productId:number;name:string;quantity:number;componentRole:string;
+      ratedPowerWatts:number|null;maxPvArrayWatts:number|null;batteryBusVoltageV:number|null;
+      nominalCapacityWh:number|null;datasheetUrl:string|null}>;
   }>;
   expect(packages).toHaveLength(30);
 
@@ -781,9 +783,9 @@ test('Selected storefront exposes all seeded solar packages with compatible part
     for (const role of commonRoles) expect(roles.has(role), item.sku + ' missing ' + role).toBe(true);
     const panel = item.items.find(component => component.componentRole === 'PANEL');
     expect(panel).toBeTruthy();
-    const panelWatts = Number(panel!.name.match(/(\\d{3,4})\\s*W(?:p)?/i)?.[1]);
-    expect(Number.isFinite(panelWatts), item.sku + ' panel wattage is stated').toBe(true);
-    const arrayWatts = panelWatts * panel!.quantity;
+    expect(panel!.ratedPowerWatts, item.sku + ' panel wattage is structured').toBeGreaterThan(0);
+    expect(panel!.datasheetUrl, item.sku + ' panel manufacturer reference is present').toMatch(/^https:\/\//i);
+    const arrayWatts = panel!.ratedPowerWatts! * panel!.quantity;
     expect(arrayWatts).toBeGreaterThanOrEqual(item.systemCapacityKw * 900);
     expect(arrayWatts).toBeLessThanOrEqual(item.systemCapacityKw * 1150);
 
@@ -791,10 +793,11 @@ test('Selected storefront exposes all seeded solar packages with compatible part
       : item.systemType === 'OFF_GRID' ? 'OFF_GRID_PCU' : 'HYBRID_INVERTER';
     const inverter = item.items.find(component => component.componentRole === inverterRole);
     expect(inverter, item.sku + ' must use its matching inverter type').toBeTruthy();
-    const inverterKw = Number(inverter!.name.match(/(\\d+(?:\\.\\d+)?)k(?:W|VA)/i)?.[1]);
-    expect(Number.isFinite(inverterKw), item.sku + ' inverter rating is stated').toBe(true);
-    expect(inverterKw).toBeGreaterThanOrEqual(item.systemCapacityKw * 0.9);
-    expect(inverterKw).toBeLessThanOrEqual(item.systemCapacityKw * 1.2);
+    expect(inverter!.ratedPowerWatts, item.sku + ' inverter AC rating is structured').toBeGreaterThan(0);
+    expect(inverter!.maxPvArrayWatts, item.sku + ' inverter PV ceiling is structured').toBeGreaterThanOrEqual(arrayWatts);
+    expect(inverter!.datasheetUrl, item.sku + ' inverter manufacturer reference is present').toMatch(/^https:\/\//i);
+    expect(inverter!.ratedPowerWatts!).toBeGreaterThanOrEqual(item.systemCapacityKw * 900);
+    expect(inverter!.ratedPowerWatts!).toBeLessThanOrEqual(item.systemCapacityKw * 1200);
 
     const battery = item.items.find(component => component.componentRole === 'BATTERY');
     if (item.systemType === 'ON_GRID') {
@@ -803,11 +806,11 @@ test('Selected storefront exposes all seeded solar packages with compatible part
     } else {
       expect(item.batteryIncluded).toBe(true);
       expect(battery).toBeTruthy();
-      expect(battery!.name).toMatch(/12\\.8V\\s*300Ah/i);
-      const expectedModules = item.systemCapacityKw <= 3.5 ? 2 : 4;
-      const expectedBusVoltage = item.systemCapacityKw <= 3.5 ? 24 : 48;
-      expect(battery!.quantity).toBe(expectedModules);
-      expect(inverter!.name).toMatch(new RegExp('\\\\b' + expectedBusVoltage + 'V\\\\b','i'));
+      expect(battery!.batteryBusVoltageV).toBe(inverter!.batteryBusVoltageV);
+      expect(battery!.nominalCapacityWh).toBeGreaterThan(0);
+      expect(battery!.datasheetUrl).toMatch(/^https:\/\//i);
+      expect(inverter!.batteryBusVoltageV).toBe(48);
+      expect(battery!.quantity).toBe(item.systemCapacityKw <= 3.5 ? 2 : 3);
     }
 
     const url = item.image!.url;
@@ -830,6 +833,10 @@ test('Selected storefront exposes all seeded solar packages with compatible part
   await waareePackage.locator('summary').click();
   await expect(waareePackage.locator('.solar-package-specs')).toContainText('PV array');
   await expect(waareePackage.getByRole('img')).toBeVisible();
-  await expect(waareePackage.getByRole('link', {name:/Ask this vendor about/})).toBeVisible();
+  const packageEnquiry = waareePackage.getByRole('link', {name:/Ask this vendor about/});
+  await expect(packageEnquiry).toBeVisible();
+  await packageEnquiry.click();
+  await expect(page.getByRole('heading', {name:'Ask about package SOL-WAAREE-3KW-ON'})).toBeVisible();
+  await expect(page.getByText(/Package reference: SOL-WAAREE-3KW-ON/)).toBeVisible();
 });
 

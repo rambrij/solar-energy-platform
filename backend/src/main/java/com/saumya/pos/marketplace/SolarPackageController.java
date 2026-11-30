@@ -13,7 +13,12 @@ public class SolarPackageController {
     private final SolarPackageService service;
     public SolarPackageController(SolarPackageService service){this.service=service;}
 
-    public record ItemRequest(@Positive long productId,@Min(1) @Max(10000) int quantity,String componentRole){}
+    public record ItemRequest(@Positive long productId,@Min(1) @Max(10000) int quantity,String componentRole,
+        @DecimalMin("0.01") @Digits(integer=8,fraction=2) BigDecimal ratedPowerWatts,
+        @DecimalMin("0.01") @Digits(integer=8,fraction=2) BigDecimal maxPvArrayWatts,
+        @Min(1) @Max(1000) Integer batteryBusVoltageV,
+        @DecimalMin("0.01") @Digits(integer=10,fraction=2) BigDecimal nominalCapacityWh,
+        @Pattern(regexp="https://[^\\s]+") @Size(max=512) String datasheetUrl){}
     public record PackageRequest(@NotBlank @Size(max=80) String sku,@NotBlank @Size(max=160) String name,
         @Size(max=120) String brand,@Pattern(regexp="ON_GRID|OFF_GRID|HYBRID") String systemType,
         boolean batteryIncluded,@Size(max=1000) String warrantySummary,
@@ -38,7 +43,8 @@ public class SolarPackageController {
             request.systemCapacityKw(),request.packagePrice(),request.taxRate(),request.published(),
             request.expectedVersion(),request.reason(),request.items().stream().map(item->
                 new SolarPackageService.ItemInput(item.productId(),item.quantity(),
-                    item.componentRole()==null?"ACCESSORY":item.componentRole())).toList(),legacy);
+                    item.componentRole()==null?"ACCESSORY":item.componentRole(),item.ratedPowerWatts(),
+                    item.maxPvArrayWatts(),item.batteryBusVoltageV(),item.nominalCapacityWh(),item.datasheetUrl())).toList(),legacy);
     }
     @GetMapping("/api/v1/vendor/packages")
     @PreAuthorize("hasAuthority('PRODUCT_VIEW')")

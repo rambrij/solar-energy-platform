@@ -3,7 +3,10 @@ import {vendorApi,vendorUpload} from './api';
 import {authenticatedFetch,useSession} from './session';
 
 type Product={id:number;sku:string;name:string;published:boolean;price:number|null;taxRate:number|null};
-type PackageItem={productId:number;sku:string;name:string;quantity:number;componentRole:string;unitPrice:number|null;taxRate:number|null};
+type PackageItem={productId:number;sku:string;name:string;quantity:number;componentRole:string;unitPrice:number|null;taxRate:number|null;
+ ratedPowerWatts:number|null;maxPvArrayWatts:number|null;batteryBusVoltageV:number|null;nominalCapacityWh:number|null;datasheetUrl:string|null};
+type ComponentSpec={ratedPowerWatts:string;maxPvArrayWatts:string;batteryBusVoltageV:string;nominalCapacityWh:string;datasheetUrl:string};
+const emptyComponentSpec:ComponentSpec={ratedPowerWatts:'',maxPvArrayWatts:'',batteryBusVoltageV:'',nominalCapacityWh:'',datasheetUrl:''};
 type SolarPackage={id:number;sku:string;name:string;brand:string;systemType:string;batteryIncluded:boolean;warrantySummary:string;technicalSpecifications:string;description:string|null;systemCapacityKw:number;packagePrice:number|null;taxRate:number|null;published:boolean;version:number;items:PackageItem[]};
 type Image={id:string;contentType:string;byteSize:number;sha256:string;altText:string;createdAt:string;url:string};
 type Page<T>={items:T[];page:number;totalPages:number;totalElements:number};
@@ -44,7 +47,7 @@ export default function SolarPackageManager(){
  const {account}=useSession();
  const has=(permission:string)=>!!account?.permissions.includes(permission);
  const [products,setProducts]=useState<Product[]>([]),[packages,setPackages]=useState<SolarPackage[]>([]);
- const [selected,setSelected]=useState<SolarPackage>(),[form,setForm]=useState(empty),[quantities,setQuantities]=useState<Record<number,string>>({}),[componentRolesByProduct,setComponentRolesByProduct]=useState<Record<number,string>>({});
+ const [selected,setSelected]=useState<SolarPackage>(),[form,setForm]=useState(empty),[quantities,setQuantities]=useState<Record<number,string>>({}),[componentRolesByProduct,setComponentRolesByProduct]=useState<Record<number,string>>({}),[componentSpecs,setComponentSpecs]=useState<Record<number,ComponentSpec>>({});
  const [imageProduct,setImageProduct]=useState(''),[images,setImages]=useState<Image[]>([]),[file,setFile]=useState<File>(),[alt,setAlt]=useState(''),[imageReason,setImageReason]=useState('');
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
  const canView=has('PRODUCT_VIEW'),canCreate=has('PRODUCT_CREATE')&&has('PRICE_UPDATE'),canUpdate=has('PRODUCT_UPDATE');
@@ -65,11 +68,24 @@ export default function SolarPackageManager(){
    published:pkg.published,reason:''}:empty);
   setQuantities(pkg?Object.fromEntries(pkg.items.map(item=>[item.productId,String(item.quantity)])):{});
   setComponentRolesByProduct(pkg?Object.fromEntries(pkg.items.map(item=>[item.productId,item.componentRole])):{});
+  setComponentSpecs(pkg?Object.fromEntries(pkg.items.map(item=>[item.productId,{
+   ratedPowerWatts:item.ratedPowerWatts==null?'':String(item.ratedPowerWatts),
+   maxPvArrayWatts:item.maxPvArrayWatts==null?'':String(item.maxPvArrayWatts),
+   batteryBusVoltageV:item.batteryBusVoltageV==null?'':String(item.batteryBusVoltageV),
+   nominalCapacityWh:item.nominalCapacityWh==null?'':String(item.nominalCapacityWh),
+   datasheetUrl:item.datasheetUrl??''
+  }])):{});
  }
  async function save(){
   if(!selected&&!canCreate)return;
   if(selected&&!canUpdate)return;
-  const items=Object.entries(quantities).filter(([,q])=>Number(q)>0).map(([id,q])=>({productId:Number(id),quantity:Number(q),componentRole:componentRolesByProduct[Number(id)]??'ACCESSORY'}));
+  const items=Object.entries(quantities).filter(([,q])=>Number(q)>0).map(([id,q])=>{
+   const spec=componentSpecs[Number(id)]??emptyComponentSpec;
+   return {productId:Number(id),quantity:Number(q),componentRole:componentRolesByProduct[Number(id)]??'ACCESSORY',
+    ratedPowerWatts:spec.ratedPowerWatts||null,maxPvArrayWatts:spec.maxPvArrayWatts||null,
+    batteryBusVoltageV:spec.batteryBusVoltageV?Number(spec.batteryBusVoltageV):null,
+    nominalCapacityWh:spec.nominalCapacityWh||null,datasheetUrl:spec.datasheetUrl.trim()||null};
+  });
   if(!items.length){setError('Select at least one product and quantity.');return;}
   const body={sku:form.sku.trim(),name:form.name.trim(),brand:form.brand.trim(),systemType:form.systemType,
    batteryIncluded:form.batteryIncluded,warrantySummary:form.warrantySummary.trim(),
@@ -135,7 +151,19 @@ export default function SolarPackageManager(){
     <label>Warranty summary<textarea required maxLength={1000} value={form.warrantySummary} onChange={e=>setForm(v=>({...v,warrantySummary:e.target.value}))}/></label>
     <label>Technical specifications<textarea required maxLength={4000} value={form.technicalSpecifications} onChange={e=>setForm(v=>({...v,technicalSpecifications:e.target.value}))}/></label>
     <fieldset><legend>Package components</legend>
-     {products.map(product=><div key={product.id} className="package-component-editor"><label>{product.name} ({product.sku}) <input aria-label={'Quantity '+product.name} type="number" min="0" max="10000" value={quantities[product.id]??''} onChange={e=>setQuantities(v=>({...v,[product.id]:e.target.value}))}/></label><label>Component role for {product.name}<select aria-label={'Component role for '+product.name} value={componentRolesByProduct[product.id]??'ACCESSORY'} onChange={e=>setComponentRolesByProduct(v=>({...v,[product.id]:e.target.value}))}>{componentRoles.map(role=><option value={role} key={role}>{role.replaceAll('_',' ')}</option>)}</select></label></div>)}
+     {products.map(product=>{
+      const spec=componentSpecs[product.id]??emptyComponentSpec;
+      const updateSpec=(key:keyof ComponentSpec,value:string)=>setComponentSpecs(current=>({...current,[product.id]:{...(current[product.id]??emptyComponentSpec),[key]:value}}));
+      return <div key={product.id} className="package-component-editor">
+       <label>{product.name} ({product.sku}) <input aria-label={'Quantity '+product.name} type="number" min="0" max="10000" value={quantities[product.id]??''} onChange={e=>setQuantities(v=>({...v,[product.id]:e.target.value}))}/></label>
+       <label>Component role for {product.name}<select aria-label={'Component role for '+product.name} value={componentRolesByProduct[product.id]??'ACCESSORY'} onChange={e=>setComponentRolesByProduct(v=>({...v,[product.id]:e.target.value}))}>{componentRoles.map(role=><option value={role} key={role}>{role.replaceAll('_',' ')}</option>)}</select></label>
+       <label>Rated power (W) for {product.name}<input type="number" min="0" step="0.01" aria-label={'Rated power watts '+product.name} value={spec.ratedPowerWatts} onChange={e=>updateSpec('ratedPowerWatts',e.target.value)}/></label>
+       <label>Maximum PV array (W) for {product.name}<input type="number" min="0" step="0.01" aria-label={'Maximum PV array watts '+product.name} value={spec.maxPvArrayWatts} onChange={e=>updateSpec('maxPvArrayWatts',e.target.value)}/></label>
+       <label>Battery bus voltage (V) for {product.name}<input type="number" min="0" step="1" aria-label={'Battery bus voltage '+product.name} value={spec.batteryBusVoltageV} onChange={e=>updateSpec('batteryBusVoltageV',e.target.value)}/></label>
+       <label>Nominal capacity (Wh) for {product.name}<input type="number" min="0" step="0.01" aria-label={'Nominal capacity Wh '+product.name} value={spec.nominalCapacityWh} onChange={e=>updateSpec('nominalCapacityWh',e.target.value)}/></label>
+       <label>Manufacturer product/datasheet reference URL for {product.name}<input type="url" maxLength={512} aria-label={'Datasheet URL '+product.name} value={spec.datasheetUrl} onChange={e=>updateSpec('datasheetUrl',e.target.value)}/></label>
+      </div>;
+     })}
     </fieldset>
     <label><input type="checkbox" checked={form.published} onChange={e=>setForm(v=>({...v,published:e.target.checked}))}/>Publish package in the vendor storefront</label>
     <label>Change reason<input required maxLength={250} value={form.reason} onChange={e=>setForm(v=>({...v,reason:e.target.value}))}/></label>

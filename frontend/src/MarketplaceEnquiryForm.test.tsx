@@ -30,3 +30,19 @@ it('offers account linking only in customer actor context',()=>{
  fireEvent.click(screen.getByText('Send a product enquiry'));
  expect(screen.getByLabelText(/Link this enquiry to my customer account/)).toBeTruthy();
 });
+
+it('includes the selected solar package SKU in the vendor enquiry message',async()=>{
+ sessionMock.mockReturnValue({account:null});
+ vi.mocked(marketplaceApi).mockResolvedValue({id:45,status:'NEW'});
+ render(<MarketplaceEnquiryForm slug="vendor-a" packageSku="SOL-WAAREE-3KW-ON"/>);
+ expect(screen.getByText(/Package reference: SOL-WAAREE-3KW-ON/)).toBeTruthy();
+ fireEvent.change(screen.getByLabelText('Your name'),{target:{value:'A Customer'}});
+ fireEvent.change(screen.getByLabelText('Email address'),{target:{value:'customer@example.test'}});
+ fireEvent.change(screen.getByLabelText('Your question'),{target:{value:'Please send the exact equipment datasheets'}});
+ fireEvent.click(screen.getByLabelText(/I agree to share my contact details/));
+ fireEvent.click(screen.getByText('Send enquiry'));
+ await waitFor(()=>expect(marketplaceApi).toHaveBeenCalledWith('/api/v1/marketplace/vendors/vendor-a/enquiries','POST',expect.objectContaining({
+  message:'Package SKU: SOL-WAAREE-3KW-ON\n\nGet a Quotation\n\nPlease send the exact equipment datasheets',
+  productId:undefined,consent:true
+ })));
+});

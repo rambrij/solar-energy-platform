@@ -8,6 +8,7 @@ export default function MarketplaceInfoPage({ page, seller, sellerLoading }: {
   seller?: { slug: string; name: string };
 }) {
   const enquiry = page.route === marketplaceQuotePage.route;
+  const packageSku = new URLSearchParams(window.location.search).get('packageSku')?.trim().slice(0,80) || undefined;
   useEffect(() => {
     const previous = document.title;
     document.title = page.label + ' | Saumya Solar';
@@ -23,7 +24,7 @@ export default function MarketplaceInfoPage({ page, seller, sellerLoading }: {
     </header>
     {enquiry ? <div className="solar-guide-checklist marketplace-enquiry">
       {seller
-        ? <><h2>Send a message to {seller.name}</h2><MarketplaceEnquiryForm key={seller.slug} slug={seller.slug}/></>
+        ? <><h2>Send a message to {seller.name}</h2><MarketplaceEnquiryForm key={seller.slug+":"+ (packageSku??"")} slug={seller.slug} packageSku={packageSku}/></>
         : sellerLoading ? <p role="status">Loading enquiry form…</p>
         : <p>Online enquiries are available when an online seller is configured. Please try again later.</p>}
     </div> : <>

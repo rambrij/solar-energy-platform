@@ -34,8 +34,12 @@ public class SolarPackageService {
         this.events=events;this.authorization=authorization;this.catalog=catalog;this.images=images;this.clock=clock;
     }
 
-    public record ItemInput(long productId,int quantity,String componentRole) {
-        public ItemInput(long productId,int quantity){this(productId,quantity,"ACCESSORY");}
+    public record ItemInput(long productId,int quantity,String componentRole,BigDecimal ratedPowerWatts,
+            BigDecimal maxPvArrayWatts,Integer batteryBusVoltageV,BigDecimal nominalCapacityWh,String datasheetUrl) {
+        public ItemInput(long productId,int quantity,String componentRole) {
+            this(productId,quantity,componentRole,null,null,null,null,null);
+        }
+        public ItemInput(long productId,int quantity){this(productId,quantity,"ACCESSORY",null,null,null,null,null);}
     }
     public record Input(String sku,String name,String brand,String systemType,boolean batteryIncluded,
             String warrantySummary,String technicalSpecifications,String description,BigDecimal systemCapacityKw,
@@ -58,7 +62,13 @@ public class SolarPackageService {
         }
     }
     public record ItemView(long productId,String sku,String name,int quantity,String componentRole,
-            BigDecimal unitPrice,BigDecimal taxRate) {}
+            BigDecimal unitPrice,BigDecimal taxRate,BigDecimal ratedPowerWatts,BigDecimal maxPvArrayWatts,
+            Integer batteryBusVoltageV,BigDecimal nominalCapacityWh,String datasheetUrl) {
+        public ItemView(long productId,String sku,String name,int quantity,String componentRole,
+                BigDecimal unitPrice,BigDecimal taxRate) {
+            this(productId,sku,name,quantity,componentRole,unitPrice,taxRate,null,null,null,null,null);
+        }
+    }
     public record View(long id,String sku,String name,String brand,String systemType,boolean batteryIncluded,
             String warrantySummary,String technicalSpecifications,String description,BigDecimal systemCapacityKw,
             BigDecimal packagePrice,BigDecimal taxRate,boolean published,boolean inStock,long version,
@@ -116,7 +126,9 @@ public class SolarPackageService {
             if(q.published()&&!product.published())
                 throw new ResponseStatusException(CONFLICT,"A published solar package can contain only published products");
             result.add(new SolarPackageItem(tenant,packageId,line.productId(),line.quantity(),
-                line.componentRole().strip().toUpperCase(Locale.ROOT),product.sku(),product.name(),product.price(),product.taxRate()));
+                line.componentRole().strip().toUpperCase(Locale.ROOT),product.sku(),product.name(),product.price(),product.taxRate(),
+                line.ratedPowerWatts(),line.maxPvArrayWatts(),line.batteryBusVoltageV(),line.nominalCapacityWh(),
+                normalize(line.datasheetUrl())));
         }
         validateCompatibility(q,result);
         return result;
@@ -128,7 +140,8 @@ public class SolarPackageService {
             exposePrice?p.packagePrice():null,exposePrice?p.taxRate():null,p.published(),inStock,p.version(),image,
             lines.stream().map(i->new ItemView(i.id().productId(),i.productSkuSnapshot(),i.productNameSnapshot(),
                 i.quantity(),i.componentRole(),exposePrice?i.unitPriceSnapshot():null,
-                exposePrice?i.taxRateSnapshot():null)).toList());
+                exposePrice?i.taxRateSnapshot():null,i.ratedPowerWatts(),i.maxPvArrayWatts(),
+                i.batteryBusVoltageV(),i.nominalCapacityWh(),i.datasheetUrl())).toList());
     }
     private View vendorView(long tenant,SolarPackage p) {
         return view(p,items.findByIdTenantIdAndIdPackageIdOrderByIdProductId(tenant,p.id()),hasPriceView(),false,null);
@@ -149,6 +162,8 @@ public class SolarPackageService {
         var vendor=catalog.requireSelectedOnlineVendor(vendorSlug);
         var rows=packages.findByTenantIdAndPublishedTrueOrderByNameAsc(vendor.id());
         if(rows.isEmpty())return List.of();
+        Set<Long> currentlyPublishedProductIds=products.findByTenantIdAndPublishedTrueOrderById(vendor.id())
+            .stream().map(Product::id).collect(java.util.stream.Collectors.toSet());
         Map<Long,List<SolarPackageItem>> linesByPackage=new LinkedHashMap<>();
         Set<Long> panelProductIds=new LinkedHashSet<>();
         for(var p:rows) {
@@ -161,6 +176,7 @@ public class SolarPackageService {
         List<View> result=new ArrayList<>();
         for(var p:rows) {
             var lines=linesByPackage.get(p.id());
+            if(lines.isEmpty()||lines.stream().anyMatch(i->!currentlyPublishedProductIds.contains(i.id().productId())))continue;
             boolean inStock=lines.stream().allMatch(i->stockCache.computeIfAbsent(
                 i.id().productId()+":"+i.quantity(),
                 ignored->catalog.onlineAvailableAtLeast(vendor.id(),i.id().productId(),i.quantity())));

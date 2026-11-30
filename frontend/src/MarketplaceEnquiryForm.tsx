@@ -2,7 +2,7 @@ import {useEffect,useState,type FormEvent} from 'react';
 import {marketplaceApi} from './marketplaceApi';
 import {useSession} from './session';
 
-export default function MarketplaceEnquiryForm({slug,productId,productName}:{slug:string;productId?:number;productName?:string}){
+export default function MarketplaceEnquiryForm({slug,productId,productName,packageSku}:{slug:string;productId?:number;productName?:string;packageSku?:string}){
  const {account}=useSession();
  const customer=account?.actorType==='CUSTOMER';
  const general=productId===undefined;
@@ -21,12 +21,14 @@ export default function MarketplaceEnquiryForm({slug,productId,productName}:{slu
   event.preventDefault();if(!consent)return;
   setBusy(true);setError('');setNotice('');
   try{
-   await marketplaceApi(`/api/v1/marketplace/vendors/${encodeURIComponent(slug)}/enquiries`,'POST',{contactName:name,contactEmail:email,contactPhone:phone,message:general?subject+'\n\n'+message:message,productId,consent,linkToAccount:link});
+   const enquiryMessage=packageSku?'Package SKU: '+packageSku+'\n\n'+(general?subject+'\n\n':'')+message:(general?subject+'\n\n'+message:message);
+   await marketplaceApi(`/api/v1/marketplace/vendors/${encodeURIComponent(slug)}/enquiries`,'POST',{contactName:name,contactEmail:email,contactPhone:phone,message:enquiryMessage,productId,consent,linkToAccount:link});
    setNotice('Your enquiry has been sent to this vendor.');setOpen(false);
    setName('');setEmail('');setPhone('');setMessage('');setConsent(false);setLink(false);
   }catch(e){setError((e as Error).message||'The enquiry could not be sent.');}finally{setBusy(false);}
  }
- return <section aria-label={general?'Contact this vendor':'Ask this vendor about the product'}><h3>{general?'Contact this vendor':`Ask this vendor about ${productName}`}</h3>
+ return <section aria-label={general?'Contact this vendor':'Ask this vendor about the product'}><h3>{packageSku?'Ask about package '+packageSku:general?'Contact this vendor':`Ask this vendor about ${productName}`}</h3>
+  {packageSku&&<p>Package reference: <strong>{packageSku}</strong>. This reference will be included with your enquiry.</p>}
   <p>Share your question directly with this vendor. Your details are shared only after you give consent.</p>
   {notice&&<p role="status">{notice}</p>}{error&&<p role="alert">{error}</p>}
   {!open?<button type="button" className="secondary" onClick={()=>setOpen(true)}>{general?'Send another enquiry':'Send a product enquiry'}</button>:
@@ -35,7 +37,7 @@ export default function MarketplaceEnquiryForm({slug,productId,productName}:{slu
    <label>Your name<input required maxLength={120} value={name} onChange={e=>setName(e.target.value)}/></label>
    <label>Email address<input required type="email" maxLength={254} value={email} onChange={e=>setEmail(e.target.value)}/></label>
    <label>Phone (optional)<input maxLength={30} value={phone} onChange={e=>setPhone(e.target.value)}/></label>
-   <label>Your question<textarea required maxLength={general?1960:2000} rows={4} value={message} onChange={e=>setMessage(e.target.value)}/></label>
+   <label>Your question<textarea required maxLength={packageSku?1850:general?1960:2000} rows={4} value={message} onChange={e=>setMessage(e.target.value)}/></label>
    <label><input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)}/> I agree to share my contact details and message with this vendor so they can respond.</label>
    {customer&&<label><input type="checkbox" checked={link} onChange={e=>setLink(e.target.checked)}/> Link this enquiry to my customer account (email must match the signed-in account).</label>}
    <button type="submit" disabled={busy||!consent||!name.trim()||!email.trim()||!message.trim()}>{busy?'Sending enquiry…':'Send enquiry'}</button>

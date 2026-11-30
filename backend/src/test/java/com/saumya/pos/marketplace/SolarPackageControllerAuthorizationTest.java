@@ -68,7 +68,7 @@ class SolarPackageControllerAuthorizationTest {
                      "technicalSpecifications":"6 x 560Wp panels and a 3kW grid inverter.",
                      "systemCapacityKw":3.000,"packagePrice":189500.00,"taxRate":5.00,
                      "published":true,"expectedVersion":0,"reason":"Create test package",
-                     "items":[{"productId":951003,"quantity":6,"componentRole":"PANEL"}]}
+                     "items":[{"productId":951003,"quantity":6,"componentRole":"PANEL","ratedPowerWatts":560,"datasheetUrl":"https://shop.waaree.com/waaree-550wp-144cells-44-volts-framed-dual-glass-mono-perc-bifacial-solar-module/"}]}
                     """))
             .andExpect(status().isForbidden());
         verify(service,never()).create(any());
@@ -96,6 +96,8 @@ class SolarPackageControllerAuthorizationTest {
         verify(service).create(captured.capture());
         org.assertj.core.api.Assertions.assertThat(captured.getValue().systemType()).isEqualTo("ON_GRID");
         org.assertj.core.api.Assertions.assertThat(captured.getValue().items().getFirst().componentRole()).isEqualTo("PANEL");
+        org.assertj.core.api.Assertions.assertThat(captured.getValue().items().getFirst().ratedPowerWatts()).isEqualByComparingTo("560");
+        org.assertj.core.api.Assertions.assertThat(captured.getValue().items().getFirst().datasheetUrl()).startsWith("https://");
     }
 
     @Test

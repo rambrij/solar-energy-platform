@@ -142,7 +142,7 @@ public class ProductImageService {
 
     @Transactional(readOnly=true)
     public List<ImageView> publicList(String slug,long productId) {
-        var vendor=catalog.activeVendor(slug);catalog.published(vendor.id(),productId);
+        var vendor=catalog.requireSelectedOnlineVendor(slug);catalog.published(vendor.id(),productId);
         return images.findByTenantIdAndProductIdAndDeletedAtIsNullOrderByCreatedAtDesc(vendor.id(),productId)
             .stream().map(image->view(image,publicUrl(slug,productId,image.id()))).toList();
     }

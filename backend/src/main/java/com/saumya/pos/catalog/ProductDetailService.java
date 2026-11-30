@@ -19,7 +19,7 @@ public class ProductDetailService {
                          BigDecimal taxRate,BigDecimal unitTax,BigDecimal unitTotal,boolean inStock,BigDecimal listPrice,BigDecimal discountPercent,String categoryName,String brand,ProductImageService.ImagePreview image){}
     public Detail detail(String slug,long id){
         if(id<1)throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Catalogue resource unavailable");
-        var vendor=catalog.activeVendor(slug);
+        var vendor=catalog.requireSelectedOnlineVendor(slug);
         var product=catalog.published(vendor.id(),id);
         var amount=pricing.line(product.price(),product.taxRate(),1);
         var image=images.publishedCovers(vendor.id(),vendor.slug(),List.of(id)).get(id);

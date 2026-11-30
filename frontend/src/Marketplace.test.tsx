@@ -283,3 +283,32 @@ it('updates the header immediately when the customer saves a display name', asyn
   fireEvent.click(screen.getByRole('button', { name: 'Save profile' }));
   await waitFor(() => expect(header.textContent).toBe('Hi, Asha Rao · Customer'));
 });
+
+
+it('renders package brand, topology, component details, warranty and the repository-backed panel image', async () => {
+  sessionContext.customer = false;
+  window.history.replaceState({}, '', '/shop/solar-packages');
+  const pkg = {
+    id: 961001, sku: 'SOL-TATA-3KW-ON', name: 'Tata Power Solar 3 kW On-Grid Solar Package',
+    brand: 'Tata Power Solar', systemType: 'ON_GRID', batteryIncluded: false,
+    warrantySummary: 'Module and inverter warranties follow their supplied model-specific certificates.',
+    technicalSpecifications: 'PV array 6 x 550Wp = 3.3kWp. 3kW single-phase grid inverter.',
+    description: 'Indicative package description.', systemCapacityKw: 3,
+    packagePrice: 198500, taxRate: 5, inStock: true,
+    image: { url: '/api/v1/marketplace/vendors/vendor-1/products/951001/images/demo-image', altText: 'Representative N-type rooftop PV module' },
+    items: [{ productId: 951001, sku: 'SOL-TATA-PANEL-550', name: 'Tata Power Solar 550Wp N-Type TOPCon Solar Module', quantity: 6, componentRole: 'PANEL' }]
+  };
+  vi.mocked(marketplaceApi).mockImplementation(async path => path.endsWith('/packages') ? [pkg] : publicResult(path));
+  render(<Marketplace />);
+  expect(await screen.findByRole('heading', { name: pkg.name })).toBeTruthy();
+  expect(screen.getByText('Tata Power Solar · On-Grid')).toBeTruthy();
+  expect(screen.getByText('3 kW system · No battery')).toBeTruthy();
+  expect(screen.getByRole('img', { name: 'Representative N-type rooftop PV module' }).getAttribute('src')).toBe(pkg.image.url);
+  const summary = screen.getByText('Package components and specifications');
+  fireEvent.click(summary);
+  expect(await screen.findByText(/PV array 6 x 550Wp = 3.3kWp/)).toBeTruthy();
+  expect(screen.getByText(pkg.warrantySummary)).toBeTruthy();
+  expect(screen.getByText(/Panel: Tata Power Solar 550Wp/)).toBeTruthy();
+  expect(screen.getByRole('link', { name: /Request a site survey and quotation/ }).getAttribute('href'))
+    .toContain('packageSku=SOL-TATA-3KW-ON');
+});

@@ -31,7 +31,7 @@ public class CatalogService {
     private VendorInfo info(TenantLifecycleService.TenantSummary t){return new VendorInfo(t.id(),t.slug(),t.name(),"ACTIVE".equals(t.lifecycleStatus()));}
     private ProductInfo info(long tenant,Product p){return info(tenant,p,false);}
     private ProductInfo info(long tenant,Product p,boolean locked){var quote=promotions.price(tenant,p.id(),p.price(),locked);var category=categories.forProduct(tenant,p.id());return new ProductInfo(p.id(),p.sku(),p.barcode(),p.name(),quote.price(),p.taxRate(),p.published(),stock.publicInStock(tenant,p.id()),p.price(),quote.percent(),category.map(CategoryRow::id).orElse(null),category.map(CategoryRow::name).orElse("Other"),p.brand());}
-    public List<CategoryInfo> categories(String slug){return publishedCategories(activeVendor(slug).id());}
+    public List<CategoryInfo> categories(String slug){return publishedCategories(requireSelectedOnlineVendor(slug).id());}
     public List<CategoryInfo> publishedCategories(long tenant){return categories.published(tenant).stream().map(c->new CategoryInfo(c.id(),c.name(),c.slug(),c.products())).toList();}
     private ResponseStatusException missing(){return new ResponseStatusException(HttpStatus.NOT_FOUND,"Catalogue resource unavailable");}
     public VendorInfo selectedOnlineVendor(){
@@ -39,12 +39,20 @@ public class CatalogService {
             .orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND,"Public shopping seller unavailable"));
     }
     public VendorInfo activeVendor(String slug){return info(tenants.activeVendor(slug));}
+    /** Public catalogue reads are restricted to the one active seller selected by the Platform Super Admin. */
+    public VendorInfo requireSelectedOnlineVendor(String slug){
+        var selected=selectedOnlineVendor();
+        var requested=info(tenants.activeVendor(slug));
+        if(requested.id()!=selected.id()||!requested.slug().equals(selected.slug())||!allowsOnline(slug))
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Catalogue resource unavailable");
+        return requested;
+    }
     public VendorInfo vendor(long tenant){return info(tenants.get(tenant));}
     public boolean allowsOnline(String slug){return tenants.allowsOnline(slug);}
     public long onlineBranch(long tenant){return tenants.onlineBranch(tenant);}
     public boolean onlineAvailableAtLeast(long tenant,long product,int quantity){var vendor=tenants.get(tenant);if(!"ACTIVE".equals(vendor.lifecycleStatus())||!allowsOnline(vendor.slug())||vendor.onlineBranchId()==null)return false;return stock.publicAvailableAtLeast(tenant,vendor.onlineBranchId(),product,quantity);}
     public boolean onlineInStock(long tenant,long product){return onlineAvailableAtLeast(tenant,product,1);}
-    public List<ProductInfo> products(String slug){long tenant=activeVendor(slug).id();return products.findByTenantIdAndPublishedTrueOrderById(tenant).stream().map(p->info(tenant,p)).toList();}
+    public List<ProductInfo> products(String slug){long tenant=requireSelectedOnlineVendor(slug).id();return products.findByTenantIdAndPublishedTrueOrderById(tenant).stream().map(p->info(tenant,p)).toList();}
     public ProductInfo product(long tenant,long id){return info(tenant,products.findByTenantIdAndId(tenant,id).orElseThrow(this::missing));}
     public ProductInfo published(long tenant,long id){var p=product(tenant,id);if(!p.published())throw missing();return p;}
     /** A vendor salesperson may snapshot an active tenant product into a quotation without requiring POS sale permission. */

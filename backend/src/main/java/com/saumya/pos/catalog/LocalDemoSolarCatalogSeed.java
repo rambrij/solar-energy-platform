@@ -26,6 +26,7 @@ import org.springframework.web.server.ResponseStatusException;
 public class LocalDemoSolarCatalogSeed implements ApplicationRunner {
     private static final org.slf4j.Logger LOG = LoggerFactory.getLogger(LocalDemoSolarCatalogSeed.class);
     private static final String SEED_SCRIPT = "db/local-seed/local_demo_solar_catalog.sql";
+    private static final String PACKAGE_SEED_SCRIPT = "db/local-seed/local_demo_solar_packages.sql";
     private static final long SAUMYA_TENANT = 910001;
     private static final String IMAGE_NAMESPACE = "local-demo-seed";
     private static final String IMAGE_CREATOR = "saumya.admin@somya.local";
@@ -36,10 +37,17 @@ public class LocalDemoSolarCatalogSeed implements ApplicationRunner {
         new Photo(910315, "SS-GROWATT-INV-5K", "Growatt grid-tied solar inverter"),
         new Photo(910316, "SS-PANEL-580-TOPCON", "Framed monocrystalline solar panel"),
         new Photo(910317, "SS-ROOF-MOUNTING-STRUCTURE", "Fixed-tilt rooftop frame shown supporting solar panels"),
-        new Photo(910318, "SS-SOLAR-COMBINER-BOX", "Enclosed solar PV DC combiner box")
+        new Photo(910318, "SS-SOLAR-COMBINER-BOX", "Enclosed solar PV DC combiner box"),
+        new Photo(951001, "SOL-TATA-PANEL-550", "SS-PANEL-580-TOPCON", "Representative N-type rooftop PV module for Tata Power Solar package"),
+        new Photo(951002, "SOL-ADANI-PANEL-620", "SS-PANEL-580-TOPCON", "Representative N-type rooftop PV module for Adani Solar package"),
+        new Photo(951003, "SOL-WAAREE-PANEL-560", "SS-PANEL-580-TOPCON", "Representative N-type rooftop PV module for Waaree package"),
+        new Photo(951004, "SOL-LIVGUARD-PANEL-550", "SS-PANEL-580-TOPCON", "Representative N-type rooftop PV module for Livguard Solar package"),
+        new Photo(951005, "SOL-MICROTEK-PANEL-550", "SS-PANEL-580-TOPCON", "Representative N-type rooftop PV module for Microtek Solar package")
     );
 
-    private record Photo(long productId, String sku, String altText) {}
+    private record Photo(long productId, String sku, String assetSku, String altText) {
+        private Photo(long productId,String sku,String altText){this(productId,sku,sku,altText);}
+    }
 
     private final DataSource dataSource;
     private final ProductRepository products;
@@ -62,6 +70,7 @@ public class LocalDemoSolarCatalogSeed implements ApplicationRunner {
     @Override
     public void run(ApplicationArguments args) throws IOException {
         new ResourceDatabasePopulator(new ClassPathResource(SEED_SCRIPT)).execute(dataSource);
+        new ResourceDatabasePopulator(new ClassPathResource(PACKAGE_SEED_SCRIPT)).execute(dataSource);
         seedPhotos();
     }
 
@@ -90,7 +99,7 @@ public class LocalDemoSolarCatalogSeed implements ApplicationRunner {
         if (existing.isPresent() && existing.get().deletedAt() != null) return;
 
         byte[] bytes;
-        try (var input = new ClassPathResource("images/" + photo.sku() + ".jpg").getInputStream()) {
+        try (var input = new ClassPathResource("images/" + photo.assetSku() + ".jpg").getInputStream()) {
             bytes = input.readAllBytes();
         }
         String contentType = ProductImageService.detectedType(bytes);

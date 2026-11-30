@@ -2,14 +2,17 @@ import { marketplaceMoney } from './marketplaceMoney';
 import { useEffect, useState } from 'react';
 import { marketplaceApi } from './marketplaceApi';
 import { followWorkspaceLink, marketplaceQuotePage } from './navigation';
+import ProductArtwork, { type ProductImagePreview } from './ProductArtwork';
 
-type SolarPackage = {
-  id: number;
-  name: string;
-  description?: string;
-  systemCapacityKw?: number;
-  packagePrice?: number;
+type PackageItem={productId:number;sku:string;name:string;quantity:number;componentRole:string;unitPrice:number|null;taxRate:number|null};
+type SolarPackage={
+  id:number;sku:string;name:string;brand:string;systemType:'ON_GRID'|'OFF_GRID'|'HYBRID';
+  batteryIncluded:boolean;warrantySummary:string;technicalSpecifications:string;description?:string|null;
+  systemCapacityKw:number;packagePrice:number|null;taxRate:number|null;inStock:boolean;
+  image:ProductImagePreview|null;items:PackageItem[];
 };
+const systemLabel=(type:SolarPackage['systemType'])=>type==='ON_GRID'?'On-Grid':type==='OFF_GRID'?'Off-Grid':'Hybrid';
+const roleLabel=(role:string)=>role.replaceAll('_',' ').toLowerCase().replace(/\b\w/g,char=>char.toUpperCase());
 
 export default function MarketplaceVendorActions({ slug }: { slug: string }) {
   const [packages, setPackages] = useState<SolarPackage[]>();
@@ -17,8 +20,7 @@ export default function MarketplaceVendorActions({ slug }: { slug: string }) {
   const [retry, setRetry] = useState(0);
   useEffect(() => {
     let active = true;
-    setError(false);
-    setPackages(undefined);
+    setError(false);setPackages(undefined);
     marketplaceApi(`/api/v1/marketplace/vendors/${encodeURIComponent(slug)}/packages`).then(value => {
       if (!Array.isArray(value)) throw new Error('Invalid package list');
       if (active) setPackages(value);
@@ -26,17 +28,27 @@ export default function MarketplaceVendorActions({ slug }: { slug: string }) {
     return () => { active = false; };
   }, [slug, retry]);
   return <div id="solar-packages" tabIndex={-1}>
-    <section aria-label="Solar packages">
+    <section aria-label="Solar packages" className="catalogue-panel">
       <h1>Solar packages</h1>
+      <p>Compare vendor-published grid-connected, battery-backed and hybrid rooftop systems. Final equipment selection, site suitability and warranty terms are confirmed in the vendor quotation.</p>
       {error ? <p role="alert">Solar packages could not be loaded. <button onClick={() => setRetry(value => value + 1)}>Retry</button></p>
         : !packages ? <p role="status">Loading solar packages…</p>
         : packages.length === 0 ? <p>This vendor has no published solar packages.</p>
-        : <ul>{packages.map(item => <li key={item.id}>
+        : <ul className="product-grid solar-package-grid">{packages.map(item => <li key={item.id} className="product-card solar-package-card">
+          <ProductArtwork className="product-art" image={item.image} lazy/>
+          <span className="eyebrow">{item.brand} · {systemLabel(item.systemType)}</span>
           <h2>{item.name}</h2>
-          {item.systemCapacityKw != null && <p>{item.systemCapacityKw} kW</p>}
+          <p>{item.systemCapacityKw} kW system · {item.batteryIncluded?'Battery bank included':'No battery'}</p>
+          {item.packagePrice != null && <p className="package-price">Indicative package price: {marketplaceMoney(item.packagePrice)} {item.taxRate!=null?'+ '+item.taxRate+'% tax':''}</p>}
+          <p role="status">{item.inStock?'Required components currently available':'Currently unavailable: one or more required components are out of stock'}</p>
           {item.description && <p>{item.description}</p>}
-          {item.packagePrice != null && <p>Package price: {marketplaceMoney(item.packagePrice)}</p>}
-          <a href={marketplaceQuotePage.path} onClick={followWorkspaceLink}>Ask this vendor about {item.name}</a>
+          <details>
+            <summary>Package components and specifications</summary>
+            <ul>{item.items.map(component=><li key={component.productId}>{roleLabel(component.componentRole)}: {component.name} × {component.quantity}</li>)}</ul>
+            <h3>Technical specifications</h3><p className="solar-package-specs">{item.technicalSpecifications}</p>
+            <h3>Warranty summary</h3><p>{item.warrantySummary}</p>
+          </details>
+          <a href={marketplaceQuotePage.path+'?packageSku='+encodeURIComponent(item.sku)} onClick={followWorkspaceLink}>Request a site survey and quotation for {item.name}</a>
         </li>)}</ul>}
     </section>
   </div>;

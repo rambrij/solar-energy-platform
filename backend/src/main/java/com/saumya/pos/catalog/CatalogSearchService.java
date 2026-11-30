@@ -20,7 +20,7 @@ public class CatalogSearchService {
   if(query.length()>120||page<0||page>10000||size<1||size>48||!Set.of("name","price-low","price-high").contains(ordering))throw invalid();
   long categoryId=0;boolean other=category.equals("other");
   if(!other&&!category.equals("all")){try{if(!category.matches("[1-9][0-9]{0,18}"))throw invalid();categoryId=Long.parseLong(category);}catch(NumberFormatException e){throw invalid();}}
-  var vendor=catalogue.activeVendor(slug);long tenant=vendor.id();
+  var vendor=catalogue.requireSelectedOnlineVendor(slug);long tenant=vendor.id();
   String pattern="%"+query.toLowerCase(Locale.ROOT).replace("!","!!").replace("%","!%").replace("_","!_")+"%";
   var result=products.search(tenant,pattern,categoryId,other,brand,stockOnly,ordering,PageRequest.of(page,size));
   long all=products.countByTenantIdAndPublishedTrue(tenant);var categories=new ArrayList<Category>();long categorized=0;

@@ -3,11 +3,12 @@ import {vendorApi,vendorUpload} from './api';
 import {authenticatedFetch,useSession} from './session';
 
 type Product={id:number;sku:string;name:string;published:boolean;price:number|null;taxRate:number|null};
-type PackageItem={productId:number;sku:string;name:string;quantity:number;unitPrice:number|null;taxRate:number|null};
-type SolarPackage={id:number;sku:string;name:string;description:string|null;systemCapacityKw:number;packagePrice:number|null;taxRate:number|null;published:boolean;version:number;items:PackageItem[]};
+type PackageItem={productId:number;sku:string;name:string;quantity:number;componentRole:string;unitPrice:number|null;taxRate:number|null};
+type SolarPackage={id:number;sku:string;name:string;brand:string;systemType:string;batteryIncluded:boolean;warrantySummary:string;technicalSpecifications:string;description:string|null;systemCapacityKw:number;packagePrice:number|null;taxRate:number|null;published:boolean;version:number;items:PackageItem[]};
 type Image={id:string;contentType:string;byteSize:number;sha256:string;altText:string;createdAt:string;url:string};
 type Page<T>={items:T[];page:number;totalPages:number;totalElements:number};
-const empty={sku:'',name:'',description:'',capacity:'1.000',price:'0.00',tax:'0.00',published:false,reason:''};
+const empty={sku:'',name:'',brand:'',systemType:'ON_GRID',batteryIncluded:false,warrantySummary:'',technicalSpecifications:'',description:'',capacity:'3.000',price:'0.00',tax:'5.00',published:false,reason:''};
+const componentRoles=['PANEL','ON_GRID_INVERTER','OFF_GRID_PCU','HYBRID_INVERTER','BATTERY','ACDB','DCDB','DC_CABLE','AC_CABLE','MC4_CONNECTOR','EARTHING_KIT','LIGHTNING_ARRESTER','MOUNTING_STRUCTURE','INSTALLATION_ACCESSORY','ACCESSORY'];
 
 function VendorImagePreview({productId,image}: {productId:string;image:Image}) {
  const [preview,setPreview]=useState('');
@@ -43,7 +44,7 @@ export default function SolarPackageManager(){
  const {account}=useSession();
  const has=(permission:string)=>!!account?.permissions.includes(permission);
  const [products,setProducts]=useState<Product[]>([]),[packages,setPackages]=useState<SolarPackage[]>([]);
- const [selected,setSelected]=useState<SolarPackage>(),[form,setForm]=useState(empty),[quantities,setQuantities]=useState<Record<number,string>>({});
+ const [selected,setSelected]=useState<SolarPackage>(),[form,setForm]=useState(empty),[quantities,setQuantities]=useState<Record<number,string>>({}),[componentRolesByProduct,setComponentRolesByProduct]=useState<Record<number,string>>({});
  const [imageProduct,setImageProduct]=useState(''),[images,setImages]=useState<Image[]>([]),[file,setFile]=useState<File>(),[alt,setAlt]=useState(''),[imageReason,setImageReason]=useState('');
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
  const canView=has('PRODUCT_VIEW'),canCreate=has('PRODUCT_CREATE')&&has('PRICE_UPDATE'),canUpdate=has('PRODUCT_UPDATE');
@@ -58,15 +59,21 @@ export default function SolarPackageManager(){
  }
  function choose(pkg?:SolarPackage){
   setSelected(pkg);
-  setForm(pkg?{sku:pkg.sku,name:pkg.name,description:pkg.description??'',capacity:String(pkg.systemCapacityKw),price:pkg.packagePrice==null?'':String(pkg.packagePrice),tax:pkg.taxRate==null?'':String(pkg.taxRate),published:pkg.published,reason:''}:empty);
+  setForm(pkg?{sku:pkg.sku,name:pkg.name,brand:pkg.brand,systemType:pkg.systemType,batteryIncluded:pkg.batteryIncluded,
+   warrantySummary:pkg.warrantySummary,technicalSpecifications:pkg.technicalSpecifications,description:pkg.description??'',
+   capacity:String(pkg.systemCapacityKw),price:pkg.packagePrice==null?'':String(pkg.packagePrice),tax:pkg.taxRate==null?'':String(pkg.taxRate),
+   published:pkg.published,reason:''}:empty);
   setQuantities(pkg?Object.fromEntries(pkg.items.map(item=>[item.productId,String(item.quantity)])):{});
+  setComponentRolesByProduct(pkg?Object.fromEntries(pkg.items.map(item=>[item.productId,item.componentRole])):{});
  }
  async function save(){
   if(!selected&&!canCreate)return;
   if(selected&&!canUpdate)return;
-  const items=Object.entries(quantities).filter(([,q])=>Number(q)>0).map(([id,q])=>({productId:Number(id),quantity:Number(q)}));
+  const items=Object.entries(quantities).filter(([,q])=>Number(q)>0).map(([id,q])=>({productId:Number(id),quantity:Number(q),componentRole:componentRolesByProduct[Number(id)]??'ACCESSORY'}));
   if(!items.length){setError('Select at least one product and quantity.');return;}
-  const body={sku:form.sku.trim(),name:form.name.trim(),description:form.description.trim()||null,
+  const body={sku:form.sku.trim(),name:form.name.trim(),brand:form.brand.trim(),systemType:form.systemType,
+   batteryIncluded:form.batteryIncluded,warrantySummary:form.warrantySummary.trim(),
+   technicalSpecifications:form.technicalSpecifications.trim(),description:form.description.trim()||null,
    systemCapacityKw:form.capacity,packagePrice:form.price,taxRate:form.tax,published:form.published,
    expectedVersion:selected?.version??0,reason:form.reason.trim(),items};
   setBusy(true);setError('');setNotice('');
@@ -118,12 +125,17 @@ export default function SolarPackageManager(){
    <fieldset disabled={busy||(!selected&&!canCreate)||(!!selected&&!canUpdate)}>
     <label>Package name<input required maxLength={160} value={form.name} onChange={e=>setForm(v=>({...v,name:e.target.value}))}/></label>
     <label>Package SKU<input required maxLength={80} value={form.sku} onChange={e=>setForm(v=>({...v,sku:e.target.value}))}/></label>
+    <label>Brand<input required maxLength={120} value={form.brand} onChange={e=>setForm(v=>({...v,brand:e.target.value}))}/></label>
+    <label>System type<select value={form.systemType} onChange={e=>setForm(v=>({...v,systemType:e.target.value,batteryIncluded:e.target.value!=='ON_GRID'}))}><option value="ON_GRID">On-Grid (no battery)</option><option value="OFF_GRID">Off-Grid (battery)</option><option value="HYBRID">Hybrid (battery)</option></select></label>
+    <label><input type="checkbox" checked={form.batteryIncluded} disabled={form.systemType==='ON_GRID'} onChange={e=>setForm(v=>({...v,batteryIncluded:e.target.checked}))}/>Battery bank included</label>
     <label>System capacity (kW)<input required type="number" min="0.001" step="0.001" value={form.capacity} onChange={e=>setForm(v=>({...v,capacity:e.target.value}))}/></label>
     <label>Package price before tax (INR)<input required type="number" min="0" step="0.01" disabled={!has('PRICE_UPDATE')} value={form.price} onChange={e=>setForm(v=>({...v,price:e.target.value}))}/></label>
     <label>Tax rate (%)<input required type="number" min="0" max="100" step="0.01" disabled={!has('PRICE_UPDATE')} value={form.tax} onChange={e=>setForm(v=>({...v,tax:e.target.value}))}/></label>
     <label>Package description<textarea maxLength={2000} value={form.description} onChange={e=>setForm(v=>({...v,description:e.target.value}))}/></label>
+    <label>Warranty summary<textarea required maxLength={1000} value={form.warrantySummary} onChange={e=>setForm(v=>({...v,warrantySummary:e.target.value}))}/></label>
+    <label>Technical specifications<textarea required maxLength={4000} value={form.technicalSpecifications} onChange={e=>setForm(v=>({...v,technicalSpecifications:e.target.value}))}/></label>
     <fieldset><legend>Package components</legend>
-     {products.map(product=><label key={product.id}>{product.name} ({product.sku}) <input aria-label={'Quantity '+product.name} type="number" min="0" max="10000" value={quantities[product.id]??''} onChange={e=>setQuantities(v=>({...v,[product.id]:e.target.value}))}/></label>)}
+     {products.map(product=><div key={product.id} className="package-component-editor"><label>{product.name} ({product.sku}) <input aria-label={'Quantity '+product.name} type="number" min="0" max="10000" value={quantities[product.id]??''} onChange={e=>setQuantities(v=>({...v,[product.id]:e.target.value}))}/></label><label>Component role for {product.name}<select aria-label={'Component role for '+product.name} value={componentRolesByProduct[product.id]??'ACCESSORY'} onChange={e=>setComponentRolesByProduct(v=>({...v,[product.id]:e.target.value}))}>{componentRoles.map(role=><option value={role} key={role}>{role.replaceAll('_',' ')}</option>)}</select></label></div>)}
     </fieldset>
     <label><input type="checkbox" checked={form.published} onChange={e=>setForm(v=>({...v,published:e.target.checked}))}/>Publish package in the vendor storefront</label>
     <label>Change reason<input required maxLength={250} value={form.reason} onChange={e=>setForm(v=>({...v,reason:e.target.value}))}/></label>

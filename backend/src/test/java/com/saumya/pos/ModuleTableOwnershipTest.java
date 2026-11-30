@@ -53,7 +53,8 @@ class ModuleTableOwnershipTest {
         Map.entry("service_sla_escalations", "service"),
         Map.entry("service_sla_escalation_events", "service"),
         Map.entry("pos_returns", "returns"),
-        Map.entry("orders", "checkout")
+        Map.entry("orders", "checkout"),
+        Map.entry("pos_stock_locations", "retail")
     );
 
     private static final Set<String> SQL_KEYWORDS = Set.of(
@@ -111,6 +112,7 @@ class ModuleTableOwnershipTest {
         "marketplace.MarketplaceEnquiryService|employee_role_assignments",
         "marketplace.MarketplaceEnquiryService|vendor_roles",
         "inventory.WarehouseInventoryService|tenants",
+        "inventory.WarehouseInventoryService|pos_stock_locations",
         "inventory.InventoryApprovedReturnRepository|pos_returns",
         "returns.OnlineOrderService|order_items",
         "returns.OnlineOrderService|tenants"
@@ -364,7 +366,17 @@ class ModuleTableOwnershipTest {
         Set<String> tables = new TreeSet<>();
         while (matcher.find()) {
             String table = matcher.group(1).toLowerCase(java.util.Locale.ROOT);
-            if (!SQL_KEYWORDS.contains(table)) tables.add(table);
+            if (SQL_KEYWORDS.contains(table)) continue;
+
+            // MySQL's INSERT ... ON DUPLICATE KEY UPDATE clause is an assignment
+            // list, not a second UPDATE statement with a table after the keyword.
+            if (matcher.group().stripLeading().regionMatches(true, 0, "UPDATE", 0, 6)) {
+                String precedingSql = sql.substring(0, matcher.start()).stripTrailing();
+                if (precedingSql.toUpperCase(java.util.Locale.ROOT).endsWith("ON DUPLICATE KEY")) {
+                    continue;
+                }
+            }
+            tables.add(table);
         }
         return tables;
     }

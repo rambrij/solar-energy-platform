@@ -55,7 +55,8 @@ class ModuleTableOwnershipTest {
         Map.entry("pos_returns", "returns"),
         Map.entry("orders", "checkout"),
         Map.entry("pos_stock_locations", "retail"),
-        Map.entry("shipment_events", "fulfillment")
+        Map.entry("shipment_events", "fulfillment"),
+        Map.entry("shipments", "fulfillment")
     );
 
     private static final Set<String> SQL_KEYWORDS = Set.of(
@@ -117,6 +118,7 @@ class ModuleTableOwnershipTest {
         "inventory.InventoryApprovedReturnRepository|pos_returns",
         "returns.OnlineOrderService|order_items",
         "returns.OnlineOrderService|shipment_events",
+        "returns.OnlineOrderService|shipments",
         "returns.OnlineOrderService|tenants"
     );
 

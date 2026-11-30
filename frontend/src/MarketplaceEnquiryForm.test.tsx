@@ -35,7 +35,7 @@ it('includes the selected solar package SKU in the vendor enquiry message',async
  sessionMock.mockReturnValue({account:null});
  vi.mocked(marketplaceApi).mockResolvedValue({id:45,status:'NEW'});
  render(<MarketplaceEnquiryForm slug="vendor-a" packageSku="SOL-WAAREE-3KW-ON"/>);
- expect(screen.getByText(/Package reference: SOL-WAAREE-3KW-ON/)).toBeTruthy();
+ expect(screen.getByText('SOL-WAAREE-3KW-ON')).toBeTruthy();
  fireEvent.change(screen.getByLabelText('Your name'),{target:{value:'A Customer'}});
  fireEvent.change(screen.getByLabelText('Email address'),{target:{value:'customer@example.test'}});
  fireEvent.change(screen.getByLabelText('Your question'),{target:{value:'Please send the exact equipment datasheets'}});

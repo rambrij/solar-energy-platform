@@ -1,6 +1,6 @@
 ALTER TABLE solar_package_items ADD COLUMN rated_power_watts DECIMAL(10,2) NULL;
 ALTER TABLE solar_package_items ADD COLUMN max_pv_array_watts DECIMAL(10,2) NULL;
-ALTER TABLE solar_package_items ADD COLUMN battery_bus_voltage_v SMALLINT NULL;
+ALTER TABLE solar_package_items ADD COLUMN battery_bus_voltage_v INT NULL;
 ALTER TABLE solar_package_items ADD COLUMN nominal_capacity_wh DECIMAL(12,2) NULL;
 ALTER TABLE solar_package_items ADD COLUMN datasheet_url VARCHAR(512) NULL;
 

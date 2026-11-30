@@ -67,7 +67,7 @@ it('loads the dedicated solar packages URL for a guest without requesting the pr
 
 it('opens vendor packages and opens the vendor enquiry with prefilled customer details', async () => {
   vi.mocked(marketplaceApi).mockImplementation(async path => {
-    if (path.endsWith('/packages')) return [{ id: 1, name: 'Home bundle', systemCapacityKw: 3, packagePrice: 125000 }];
+    if (path.endsWith('/packages')) return [{ id: 1, sku: 'SOL-HOME-BUNDLE-3KW-ON', name: 'Home bundle', systemCapacityKw: 3, packagePrice: 125000 }];
     if (path.endsWith('/profile')) return { displayName: 'Asha' };
     if (path === '/api/v1/customer/cart') return cart;
     return publicResult(path);
@@ -92,7 +92,7 @@ it('opens vendor packages and opens the vendor enquiry with prefilled customer d
   fireEvent.click(screen.getByLabelText(/I agree to share/));
   fireEvent.click(screen.getByRole('button', { name: 'Send enquiry' }));
   await waitFor(() => expect(marketplaceApi).toHaveBeenCalledWith('/api/v1/marketplace/vendors/vendor-1/enquiries', 'POST',
-    expect.objectContaining({ message: 'Request a Site Survey\n\nPlease call tomorrow.', consent: true, linkToAccount: false })));
+    expect.objectContaining({ message: 'Package SKU: SOL-HOME-BUNDLE-3KW-ON\n\nRequest a Site Survey\n\nPlease call tomorrow.', consent: true, linkToAccount: false })));
 });
 
 it('uses server cart totals and blocks payment completion at the provider gate', async () => {

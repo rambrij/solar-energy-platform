@@ -123,7 +123,11 @@ class ModuleTableOwnershipTest {
                 for (String sql : extractSqlStatements(source)) {
                     for (String table : referencedTables(sql)) {
                         String owner = owners.get(table);
-                        if (owner == null || owner.equals(module) || owner.equals("shared")) continue;
+                        if (owner == null) {
+                            unreviewed.add(caller + " references " + table + " with no declared owner");
+                            continue;
+                        }
+                        if (owner.equals(module) || owner.equals("shared")) continue;
                         String key = caller + "|" + table;
                         if (!REVIEWED_CROSS_MODULE_ACCESS.contains(key)) {
                             unreviewed.add(caller + " references " + table
@@ -149,6 +153,18 @@ class ModuleTableOwnershipTest {
                 .isNotNull()
                 .isNotEqualTo(caller.substring(0, caller.indexOf('.')));
         }
+    }
+
+    @Test
+    void unownedTablesWithMultipleModuleConsumersFailClosed() {
+        Map<String, String> owners = new LinkedHashMap<>();
+        assertThatThrownBy(() -> resolveUnmappedOwner(
+            "new_shared_table", Set.of("catalog", "service"), owners))
+            .isInstanceOf(AssertionError.class)
+            .hasMessageContaining("new_shared_table")
+            .hasMessageContaining("explicit owner");
+        resolveUnmappedOwner("catalog_private_table", Set.of("catalog"), owners);
+        assertThat(owners).containsEntry("catalog_private_table", "catalog");
     }
 
     @Test
@@ -199,7 +215,42 @@ class ModuleTableOwnershipTest {
         }
         EXPLICIT_TABLE_OWNERS.forEach((table, owner) ->
             registerOwner(owners, table, owner, "explicit module table-owner inventory"));
+
+        // A SQL-only table with exactly one production-module consumer is owned by
+        // that module. If multiple modules consume it, it must be declared explicitly;
+        // otherwise a new cross-module dependency could hide behind a missing owner.
+        Map<String, Set<String>> consumers = discoverSqlTableConsumers(sourceRoot);
+        consumers.forEach((table, modules) -> {
+            if (!owners.containsKey(table)) resolveUnmappedOwner(table, modules, owners);
+        });
         return Map.copyOf(owners);
+    }
+
+    private static Map<String, Set<String>> discoverSqlTableConsumers(Path sourceRoot) throws IOException {
+        Map<String, Set<String>> consumers = new LinkedHashMap<>();
+        try (Stream<Path> files = Files.walk(sourceRoot)) {
+            for (Path file : files.filter(Files::isRegularFile)
+                    .filter(path -> path.toString().endsWith(".java"))
+                    .sorted().toList()) {
+                String source = Files.readString(file);
+                String module = moduleOf(sourceRoot.relativize(file), source);
+                for (String sql : extractSqlStatements(source)) {
+                    for (String table : referencedTables(sql)) {
+                        consumers.computeIfAbsent(table, ignored -> new TreeSet<>()).add(module);
+                    }
+                }
+            }
+        }
+        return consumers;
+    }
+
+    private static void resolveUnmappedOwner(
+            String table, Set<String> consumingModules, Map<String, String> owners) {
+        if (consumingModules.size() != 1) {
+            throw new AssertionError("Table " + table + " has consumers in modules "
+                + consumingModules + " but no explicit owner; declare its module owner");
+        }
+        owners.putIfAbsent(table, consumingModules.iterator().next());
     }
 
     private static void registerOwner(

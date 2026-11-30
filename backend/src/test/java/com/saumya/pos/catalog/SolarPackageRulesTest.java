@@ -60,4 +60,19 @@ class SolarPackageRulesTest {
         assertThatCode(()->SolarPackageRules.validate(new BigDecimal("5.000"),"OFF_GRID",true,offGrid)).doesNotThrowAnyException();
     }
 
+    @Test void rejectsOffGridAndHybridBatteryBanksWithTheWrongInverterDcBus() {
+        var offGrid=base("OFF_GRID");
+        offGrid.set(1,item(2,"OFF_GRID_PCU",1,"Microtek 3kW 48V Off-grid solar PCU"));
+        offGrid.add(item(12,"BATTERY",2,"Livguard 12.8V 300Ah LFP battery module"));
+        assertThatThrownBy(()->SolarPackageRules.validate(new BigDecimal("3.000"),"OFF_GRID",true,offGrid))
+            .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("24V");
+
+        var hybrid=base("HYBRID");
+        hybrid.set(1,item(2,"HYBRID_INVERTER",1,"Microtek 5kW 24V Hybrid inverter"));
+        hybrid.set(0,item(1,"PANEL",9,"Waaree 560Wp N-Type bifacial PV module"));
+        hybrid.add(item(12,"BATTERY",4,"Livguard 12.8V 300Ah LFP battery module"));
+        assertThatThrownBy(()->SolarPackageRules.validate(new BigDecimal("5.000"),"HYBRID",true,hybrid))
+            .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("48V");
+    }
+
 }

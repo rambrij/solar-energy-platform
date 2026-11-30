@@ -56,7 +56,10 @@ class ModuleTableOwnershipTest {
         Map.entry("orders", "checkout"),
         Map.entry("pos_stock_locations", "retail"),
         Map.entry("shipment_events", "fulfillment"),
-        Map.entry("shipments", "fulfillment")
+        Map.entry("shipments", "fulfillment"),
+        Map.entry("shipment_serial_assets", "fulfillment"),
+        Map.entry("shipment_serial_asset_events", "fulfillment"),
+        Map.entry("installation_serial_asset_links", "installation")
     );
 
     private static final Set<String> SQL_KEYWORDS = Set.of(
@@ -87,9 +90,21 @@ class ModuleTableOwnershipTest {
         "shared.SubscriptionCapacity|tenants",
         "membership.StandardRoleTemplates|tenants",
         "fulfillment.ShipmentService|order_items",
+        "fulfillment.ShipmentService|orders",
+        "fulfillment.ShipmentService|products",
+        "fulfillment.ShipmentService|installation_jobs",
+        "fulfillment.ShipmentService|installation_serial_asset_links",
+        "fulfillment.ShipmentService|inventory_receipt_serial_assets",
+        "fulfillment.ShipmentService|inventory_serial_asset_positions",
+        "fulfillment.ShipmentService|inventory_serial_asset_movements",
         "installation.InstallationService|employees",
         "installation.InstallationService|employee_role_assignments",
         "installation.InstallationService|vendor_roles",
+        "installation.InstallationService|vendor_role_permissions",
+        "installation.InstallationService|orders",
+        "installation.InstallationService|products",
+        "installation.InstallationService|shipment_serial_assets",
+        "installation.InstallationService|shipment_serial_asset_events",
         "service.ServiceRequestService|employees",
         "service.ServiceRequestService|employee_role_assignments",
         "service.ServiceRequestService|vendor_roles",

@@ -13,7 +13,7 @@ export type SolarPackage={
   image?:ProductImagePreview|null;items:PackageItem[];
 };
 type Props={
-  slug:string;vendorName?:string;canShop?:boolean;disabled?:boolean;
+  slug:string;vendorName?:string;canShop?:boolean;disabled?:boolean;pendingPackageIds?:ReadonlySet<number>;
   onAdd?:(item:SolarPackage,quantity:number)=>void;
   onBuyNow?:(item:SolarPackage,quantity:number)=>void;
 };
@@ -21,7 +21,7 @@ const systemLabel=(type?:SolarPackage['systemType'])=>type==='ON_GRID'?'On-Grid'
 const roleLabel=(role:string)=>role.replaceAll('_',' ').toLowerCase().replace(/\b\w/g,char=>char.toUpperCase());
 const detailId=(path:string)=>{const match=/^\/shop\/solar-packages\/([1-9][0-9]*)$/.exec(path);if(!match)return undefined;const id=Number(match[1]);return Number.isSafeInteger(id)?id:undefined;};
 
-export default function MarketplaceVendorActions({slug,vendorName,canShop=false,disabled=false,onAdd,onBuyNow}:Props) {
+export default function MarketplaceVendorActions({slug,vendorName,canShop=false,disabled=false,pendingPackageIds,onAdd,onBuyNow}:Props) {
   const path=usePathname();
   const selectedId=detailId(path);
   const [packages,setPackages]=useState<SolarPackage[]>();
@@ -81,8 +81,8 @@ export default function MarketplaceVendorActions({slug,vendorName,canShop=false,
               {canShop&&<div className="solar-package-purchase">
                 <label>Quantity<input aria-label="Quantity" type="number" min="1" max="10000" value={quantity} disabled={disabled} onChange={event=>setQuantity(Number(event.target.value))}/></label>
                 <div className="product-detail-actions">
-                  {onAdd&&<button type="button" disabled={disabled||!detail.inStock||!validQuantity} onClick={()=>onAdd(detail,quantity)}>Add to Cart</button>}
-                  {onBuyNow&&<button type="button" className="detail-buy-now" disabled={disabled||!detail.inStock||!validQuantity} onClick={()=>onBuyNow(detail,quantity)}>Buy Now</button>}
+                  {onAdd&&<button type="button" disabled={disabled||pendingPackageIds?.has(detail.id)||!detail.inStock||!validQuantity} onClick={()=>onAdd(detail,quantity)}>Add to Cart</button>}
+                  {onBuyNow&&<button type="button" className="detail-buy-now" disabled={disabled||pendingPackageIds?.has(detail.id)||!detail.inStock||!validQuantity} onClick={()=>onBuyNow(detail,quantity)}>Buy Now</button>}
                 </div>
               </div>}
               {!canShop&&<p>Sign in with a global customer account to add this package to your cart.</p>}
@@ -111,8 +111,8 @@ export default function MarketplaceVendorActions({slug,vendorName,canShop=false,
           {item.description && <p>{item.description}</p>}
           <a className="secondary" href={viewLink(item)} onClick={followWorkspaceLink}>View details</a>
           {canShop&&<div className="product-action-group">
-            {onAdd&&<button type="button" disabled={disabled||!item.inStock} onClick={()=>onAdd(item,1)}>Add to Cart</button>}
-            {onBuyNow&&<button type="button" className="secondary product-buy-now" disabled={disabled||!item.inStock} onClick={()=>onBuyNow(item,1)}>Buy Now</button>}
+            {onAdd&&<button type="button" disabled={disabled||pendingPackageIds?.has(item.id)||!item.inStock} onClick={()=>onAdd(item,1)}>Add to Cart</button>}
+            {onBuyNow&&<button type="button" className="secondary product-buy-now" disabled={disabled||pendingPackageIds?.has(item.id)||!item.inStock} onClick={()=>onBuyNow(item,1)}>Buy Now</button>}
           </div>}
           <details>
             <summary>Package components and specifications</summary>

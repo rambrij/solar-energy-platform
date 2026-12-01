@@ -436,3 +436,36 @@ it('uses the existing reserved checkout flow for solar package Buy Now', async (
   expect(marketplaceApi).toHaveBeenCalledWith('/api/v1/customer/cart/packages', 'POST', { packageId: 961002, quantity: 1 });
 });
 
+
+
+it('keeps other solar package purchase actions enabled while one package add is pending', async () => {
+  const first = { id: 961101, sku: 'SOL-ON-3', name: 'On-Grid starter package', brand: 'Solar Works',
+    systemType: 'ON_GRID', batteryIncluded: false, warrantySummary: 'Warranty A', technicalSpecifications: '3kW On-Grid',
+    description: null, systemCapacityKw: 3, packagePrice: 125000, taxRate: 5, inStock: true, version: 1, items: [] };
+  const second = { id: 961102, sku: 'SOL-OFF-5', name: 'Off-Grid home package', brand: 'Solar Works',
+    systemType: 'OFF_GRID', batteryIncluded: true, warrantySummary: 'Warranty B', technicalSpecifications: '5kW Off-Grid',
+    description: null, systemCapacityKw: 5, packagePrice: 225000, taxRate: 5, inStock: true, version: 1, items: [] };
+  let releaseFirst!: (value: unknown) => void;
+  const firstWrite = new Promise(resolve => { releaseFirst = resolve; });
+  const nextCart = { ...cart, packages: [{ packageId: first.id, sku: first.sku, name: first.name, brand: first.brand,
+    systemType: first.systemType, batteryIncluded: false, quantity: 1, unitPrice: first.packagePrice, taxRate: 5,
+    tax: 6250, total: 131250, available: true, packageVersion: 1, priceChanged: false }], total: 131250 };
+  vi.mocked(marketplaceApi).mockImplementation(async (path, method, body) => {
+    if (path === '/api/v1/marketplace/vendors/vendor-1/packages') return [first, second];
+    if (path === '/api/v1/customer/cart/packages' && method === 'POST' && (body as {packageId:number}).packageId === first.id) return firstWrite;
+    if (path === '/api/v1/customer/cart/packages' && method === 'POST') return nextCart;
+    return publicResult(path);
+  });
+  window.history.replaceState({}, '', '/shop/solar-packages');
+  render(<Marketplace />);
+  await screen.findByRole('heading', { name: first.name });
+  const firstCard = screen.getByRole('heading', { name: first.name }).closest('li')!;
+  const secondCard = screen.getByRole('heading', { name: second.name }).closest('li')!;
+  const firstAdd = within(firstCard).getByRole('button', { name: 'Add to Cart' });
+  const secondAdd = within(secondCard).getByRole('button', { name: 'Add to Cart' });
+  fireEvent.click(firstAdd);
+  await waitFor(() => expect(firstAdd).toBeDisabled());
+  expect(secondAdd).not.toBeDisabled();
+  releaseFirst(nextCart);
+  await waitFor(() => expect(firstAdd).not.toBeDisabled());
+});

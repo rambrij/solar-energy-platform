@@ -378,7 +378,7 @@ function MarketplaceContent({ canShop }: { canShop: boolean }) {
     {guide && <SolarGuide key={guide.route} guide={guide} catalogue={cataloguePath} enquiry={slug ? marketplaceQuotePage.path : undefined}/>}
     <RouteOutlet id="storefront-packages" mode="online">
       {selectedSeller && <MarketplaceVendorActions key={slug} slug={slug} vendorName={selectedSeller.name} canShop={canShop}
-        disabled={busy||confirming||pendingPackageIds.size>0}
+        disabled={busy||confirming} pendingPackageIds={pendingPackageIds}
         onAdd={(item,quantity)=>void putPackage(item,quantity)}
         onBuyNow={(item,quantity)=>void buyNowPackage(item,quantity)}/>} 
     </RouteOutlet>

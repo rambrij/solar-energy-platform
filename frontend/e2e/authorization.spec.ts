@@ -31,7 +31,7 @@ test('Public marketplace: platform-selected store and catalogue are available wi
   await expect(page.getByRole('link', { name: 'Store POS' })).toHaveCount(0);
 
   await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Solar Packages' }).click();
-  await expect(page).toHaveURL(/shop\/solar-packages\/[0-9]+$/);
+  await expect(page).toHaveURL(/\/shop\/solar-packages$/);
   await expect(page.getByRole('heading', { name: 'Solar packages', level: 1 })).toBeVisible();
   await expect(catalogue).toHaveCount(0);
 
@@ -923,7 +923,7 @@ test('Selected storefront exposes all seeded solar packages with compatible part
   await expect(waareePackage.getByRole('link', {name:/Ask this vendor about/})).toHaveCount(0);
 
   await waareePackage.getByRole('link', {name:'View details'}).click();
-  await expect(page).toHaveURL(/\\/shop\\/solar-packages\\/\\d+$/);
+  await expect(page).toHaveURL(/\/shop\/solar-packages\/[0-9]+$/);
   const waareeDetails = page.getByRole('region', {name:'Solar package details'});
   await expect(waareeDetails.getByRole('heading', {name:'Waaree 3 kW ON-GRID Solar Package'})).toBeVisible();
   await expect(waareeDetails.locator('.solar-package-specs')).toContainText('PV array');

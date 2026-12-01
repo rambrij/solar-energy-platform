@@ -138,29 +138,21 @@ jobs:
           # azure.archive.ubuntu.com leaves the active HTTP mirror unchanged.
           # Use one HTTPS Ubuntu archive for standard and security pockets.
           # archive.ubuntu.com publishes noble-security as well as noble and noble-updates.
-          mirror_pattern='https?://[^/[:space:]]*archive\.ubuntu\.com/ubuntu|https?://security\.ubuntu\.com/ubuntu'
+          mirror_pattern='https?://[^/[:space:]]*archive[.]ubuntu[.]com/ubuntu|https?://security[.]ubuntu[.]com/ubuntu'
           while IFS= read -r source_file; do
-            sudo sed -i -E \\
-              -e 's#https?://[^/[:space:]]*archive\.ubuntu\.com/ubuntu#https://archive.ubuntu.com/ubuntu#g' \\
-              -e 's#https?://security\.ubuntu\.com/ubuntu#https://archive.ubuntu.com/ubuntu#g' \\
-              "$source_file"
+            sudo sed -i -E -e 's#https?://[^/[:space:]]*archive[.]ubuntu[.]com/ubuntu#https://archive.ubuntu.com/ubuntu#g' -e 's#https?://security[.]ubuntu[.]com/ubuntu#https://archive.ubuntu.com/ubuntu#g' "$source_file"
           done < <(sudo grep -RIlE "$mirror_pattern" /etc/apt 2>/dev/null || true)
 
           echo "Effective Ubuntu mirror list:"
           if [ -f /etc/apt/apt-mirrors.txt ]; then
             sudo cat /etc/apt/apt-mirrors.txt
           fi
-          if sudo grep -RIE 'https?://[^/[:space:]]*\.ec2\.archive\.ubuntu\.com/ubuntu|https?://security\.ubuntu\.com/ubuntu' /etc/apt 2>/dev/null; then
+          if sudo grep -RIE 'https?://[^/[:space:]]*[.]ec2[.]archive[.]ubuntu[.]com/ubuntu|https?://security[.]ubuntu[.]com/ubuntu' /etc/apt 2>/dev/null; then
             echo "A runner-specific or separate Ubuntu security mirror remains configured." >&2
             exit 1
           fi
 
-          printf '%s\\n' \\
-            'Acquire::Retries "5";' \\
-            'Acquire::ForceIPv4 "true";' \\
-            'Acquire::http::Timeout "45";' \\
-            'Acquire::https::Timeout "45";' \\
-            | sudo tee /etc/apt/apt.conf.d/80-github-actions-network-retries >/dev/null
+          printf '%s\\n' 'Acquire::Retries "5";' 'Acquire::ForceIPv4 "true";' 'Acquire::http::Timeout "45";' 'Acquire::https::Timeout "45";' | sudo tee /etc/apt/apt.conf.d/80-github-actions-network-retries >/dev/null
       - name: Cache Playwright Chromium
         id: playwright-browser-cache
         uses: actions/cache@v4

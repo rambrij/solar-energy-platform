@@ -28,6 +28,10 @@ public class PaymentCheckoutService {
  @org.springframework.beans.factory.annotation.Autowired private BranchPolicyService terminalPolicies;
  @org.springframework.beans.factory.annotation.Autowired private TerminalTenderRules terminalRules;
  @org.springframework.beans.factory.annotation.Autowired private com.saumya.pos.cart.CartService carts;
+ @org.springframework.beans.factory.annotation.Autowired private OrderPackageLineRepository packageOrderLines;
+ @org.springframework.beans.factory.annotation.Autowired private OrderPackageComponentRepository packageOrderComponents;
+ @org.springframework.beans.factory.annotation.Autowired private com.saumya.pos.catalog.internal.SolarPackageRepository packageCatalog;
+ @org.springframework.beans.factory.annotation.Autowired private com.saumya.pos.catalog.internal.SolarPackageItemRepository packageCatalogItems;
  @org.springframework.beans.factory.annotation.Autowired private TenantEntitlementPolicy entitlements;
  private final DraftRepository orders;private final DraftLineRepository lines;private final PaymentAttemptRepository attempts;
  private final PaymentPolicy policy;private final CustomerAccess customers;private final CatalogService catalogue;private final InventoryService stock;private final PosService retail;private final Clock clock;
@@ -149,6 +153,30 @@ public class PaymentCheckoutService {
        :catalogue.lockForSaleForPaymentReview(order.tenant(),line.product());
    if(p.price().compareTo(line.price())!=0||p.taxRate().compareTo(line.rate())!=0||p.listPrice().compareTo(line.listPrice())!=0||p.discountPercent().compareTo(line.discountPercent())!=0)conflict("Price, tax or discount changed; cancel and recreate the draft");
   }
+  if(packageOrderLines!=null&&packageOrderComponents!=null){
+   for(var packageLine:packageOrderLines.findByIdTenantIdAndIdOrderIdOrderByIdPackageId(order.tenant(),order.id())){
+    if(packageCatalog==null||solarPackages==null)throw new ResponseStatusException(SERVICE_UNAVAILABLE,"Solar package payment validation is unavailable");
+    var currentPackage=packageCatalog.locked(order.tenant(),packageLine.packageId())
+        .orElseThrow(()->new ResponseStatusException(CONFLICT,"Solar package is no longer available"));
+    if(!currentPackage.published()||currentPackage.version()!=packageLine.packageVersion()
+        ||currentPackage.packagePrice().compareTo(packageLine.unitPrice())!=0
+        ||currentPackage.taxRate().compareTo(packageLine.taxRate())!=0
+        ||!currentPackage.name().equals(packageLine.name())||!currentPackage.systemType().equals(packageLine.systemType()))
+      conflict("Solar package price, specifications or availability changed; cancel and recreate the reservation");
+    var currentComponents=packageCatalogItems.findByIdTenantIdAndIdPackageIdOrderByIdProductId(order.tenant(),packageLine.packageId());
+    var snapshots=packageOrderComponents.findByIdTenantIdAndIdOrderIdOrderByIdPackageIdAscIdProductIdAsc(order.tenant(),order.id())
+        .stream().filter(component->component.packageId()==packageLine.packageId()).toList();
+    if(snapshots.size()!=currentComponents.size())conflict("Solar package component configuration changed; cancel and recreate the reservation");
+    for(var snapshot:snapshots){
+      var component=currentComponents.stream().filter(item->item.id().productId()==snapshot.productId()).findFirst().orElse(null);
+      if(component==null||component.quantity()!=snapshot.quantityPerPackage()
+          ||!component.componentRole().equals(snapshot.componentRole()))
+        conflict("Solar package component configuration changed; cancel and recreate the reservation");
+      if(reviewerScope==null)catalogue.lockForSale(order.tenant(),snapshot.productId());
+      else catalogue.lockForSaleForPaymentReview(order.tenant(),snapshot.productId());
+    }
+   }
+  }
   if(!reconcilingFunds&&!order.expires().isAfter(clock.instant()))conflict("Reservation expired during validation");
  }
  public View start(String username,String id,String method){
@@ -227,7 +255,21 @@ public class PaymentCheckoutService {
 
  /** Payment supervisors finalize on their own authenticated scope without changing sale ownership. */
  private void complete(DraftOrder order,PaymentAttempt attempt,boolean online,PosService.Scope finalizerScope){
-  String id=order.id();var saved=lines.lines(order.tenant(),id);var expected=new LinkedHashMap<Long,Integer>();for(var line:saved)expected.put(line.product(),line.quantity());
+  String id=order.id();var saved=lines.lines(order.tenant(),id);
+  var expected=new LinkedHashMap<Long,Integer>();
+  var purchasedProducts=new LinkedHashMap<Long,Integer>();
+  for(var line:saved){expected.merge(line.product(),line.quantity(),Math::addExact);purchasedProducts.put(line.product(),line.quantity());}
+  var purchasedPackages=new LinkedHashMap<Long,Integer>();
+  if(packageOrderLines!=null&&packageOrderComponents!=null){
+   for(var packageLine:packageOrderLines.findByIdTenantIdAndIdOrderIdOrderByIdPackageId(order.tenant(),id)){
+    purchasedPackages.put(packageLine.packageId(),packageLine.quantity());
+    for(var component:packageOrderComponents.findByIdTenantIdAndIdOrderIdOrderByIdPackageIdAscIdProductIdAsc(order.tenant(),id)){
+     if(component.packageId()!=packageLine.packageId())continue;
+     int required=Math.multiplyExact(component.quantityPerPackage(),packageLine.quantity());
+     expected.merge(component.productId(),required,Math::addExact);
+    }
+   }
+  }
   if(!stock.consume(order.tenant(),id).equals(expected))throw new IllegalStateException("Reservation does not match sale");
   PosService.Scope ownerScope=new PosService.Scope(order.tenant(),order.stockBranch(),online?"customer:"+order.customer():order.cashier());
   PosService.Scope actorScope=finalizerScope==null?ownerScope:finalizerScope;
@@ -248,7 +290,7 @@ public class PaymentCheckoutService {
    documents.issue(ownerScope,actorScope,order,receipt,invoice,false);orders.flush();
   }
   if(!online)events.publishEvent(new com.saumya.pos.shared.PosDraftStateChanged(order.tenant(),order.branch(),order.cashier(),order.session(),order.id(),order.status()));
-  if(online)carts.archivePurchased(order.customer(),order.tenant(),expected);
+  if(online)carts.archivePurchased(order.customer(),order.tenant(),purchasedProducts,purchasedPackages);
  }
  
  public View unknown(String username, String id, String attemptId) {

@@ -31,7 +31,7 @@ test('Public marketplace: platform-selected store and catalogue are available wi
   await expect(page.getByRole('link', { name: 'Store POS' })).toHaveCount(0);
 
   await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Solar Packages' }).click();
-  await expect(page).toHaveURL(/\/shop\/solar-packages$/);
+  await expect(page).toHaveURL(/shop\/solar-packages\/[0-9]+$/);
   await expect(page.getByRole('heading', { name: 'Solar packages', level: 1 })).toBeVisible();
   await expect(catalogue).toHaveCount(0);
 

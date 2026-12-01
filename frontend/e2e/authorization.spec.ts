@@ -48,6 +48,16 @@ test('Public marketplace: platform-selected store and catalogue are available wi
   expect((await request.get('/api/v1/marketplace/vendors/helio-rural/packages')).status()).toBe(404);
 });
 
+test('Anonymous visitor: Vendor POS explains the required staff sign-in and hides customer registration', async ({ page }) => {
+  await page.goto('/vendor/pos');
+  await expect(page.getByRole('heading', { name: 'Sign in to Store POS' })).toBeVisible();
+  await expect(page.getByText(/authorized Vendor Admins and Vendor Employees/)).toBeVisible();
+  await expect(page.getByRole('form', { name: 'Vendor sign in' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Create a customer account' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Open cashier session' })).toHaveCount(0);
+});
+
 test('Vendor Admin: route refresh, browser history, mobile navigation and cross-tenant resistance', async ({ page, browser }) => {
   const token = await signIn(page, demo.vendorAdmin.username, demo.vendorAdmin.password);
   await page.goto('/vendor/pos/products');
@@ -172,7 +182,9 @@ test('Platform Super Admin: platform workspace works and vendor POS context is r
   expect((await request.get('http://127.0.0.1:8025/api/v1/messages')).ok()).toBeTruthy();
   await expect(page.getByRole('button', { name: /^Platform identities/ })).toBeVisible();
   await page.goto('/vendor/pos');
-  await expect(page.getByRole('alert')).toContainText('Access denied');
+  await expect(page.getByRole('heading', { name: 'Vendor workspace sign-in required' })).toBeVisible();
+  await expect(page.getByText(/Platform identity/)).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Open cashier session' })).toHaveCount(0);
   expect((await apiAs(page, token, '/api/v1/vendor/pos/sessions/active')).status).toBe(403);
   await page.goto('/customer/cart');
   await expect(page.getByRole('alert')).toContainText('Access denied');
@@ -314,10 +326,9 @@ test('Expired refresh session: protected POS route returns to the sign-in bounda
   await page.goto('/vendor/pos/products');
   await page.route('**/api/v1/auth/refresh', route => route.fulfill({ status: 401, contentType: 'application/json', body: '{}' }));
   await page.reload();
-  const signInButton = page.getByRole('button', { name: 'Sign in' });
-  await expect(signInButton).toBeVisible();
-  await signInButton.click();
+  await expect(page.getByRole('heading', { name: 'Sign in to Store POS' })).toBeVisible();
   await expect(page.getByRole('form', { name: 'Vendor sign in' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Create a customer account' })).toHaveCount(0);
 });
 test('Cashier: resume assigned register, complete a cash sale and receive its receipt', async ({ page }) => {
   const token = await signIn(page, demo.cashier.username, demo.cashier.password);
@@ -389,10 +400,12 @@ test('Revoked custom Sales role loses existing bearer access and protected route
   }
 });
 
-test('Customer: direct vendor POS deep link is denied outside the customer workspace', async ({ page }) => {
-  await signIn(page, demo.customer.username, demo.customer.password);
+test('Customer: direct vendor POS deep link explains the separate Vendor workspace boundary', async ({ page }) => {
+  const token = await signIn(page, demo.customer.username, demo.customer.password);
   await page.goto('/vendor/pos');
-  await expect(page.getByRole('alert')).toContainText('Access denied');
+  await expect(page.getByRole('heading', { name: 'Vendor workspace sign-in required' })).toBeVisible();
+  await expect(page.getByText(/Global Customer identity/)).toBeVisible();
+  expect((await apiAs(page, token, '/api/v1/vendor/pos/sessions/active')).status).toBe(403);
   await expect(page.getByRole('heading', { name: 'Open cashier session' })).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Manage Products' })).toHaveCount(0);
 });
@@ -674,7 +687,8 @@ test('P3-02: dual Customer/Vendor browser context switching replaces the complet
   await expect(page).toHaveURL(/\/customer\/dashboard$/);
   await expect(page.getByRole('heading', { name: 'My Dashboard', exact: true })).toBeVisible();
   await page.goto('/vendor/pos');
-  await expect(page.getByRole('alert')).toContainText('effective permission required for this page');
+  await expect(page.getByRole('heading', { name: 'Vendor workspace sign-in required' })).toBeVisible();
+  await expect(page.getByText(/Global Customer identity/)).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Open cashier session' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Switch to Vendor workspace' })).toBeVisible();
 

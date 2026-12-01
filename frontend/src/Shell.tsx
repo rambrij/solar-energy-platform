@@ -37,14 +37,16 @@ export default function Shell({ mode, children, availableIds, marketplaceNavigat
   // session snapshot is revalidated by usePermissions; all failures deny UI access.
   const { permissions, loading, error } = usePermissions();
   const vendorSignInRequired = mode === 'pos' && !loading && !permissions && !error;
-  const vendorContextRequired = mode === 'pos' && !loading && Boolean(permissions) && permissions?.actorType !== 'VENDOR';
   const allItems = navigationItems(mode);
   const featureFlaggedItems = availableNavigation(
     mode,
     new Set(availableIds ?? allItems.map(item => item.id))
   );
   const expectedActor = mode === 'pos' ? 'VENDOR' : 'CUSTOMER';
-  const actorMatchesWorkspace = permissions?.actorType === expectedActor;
+  const actorMatchesWorkspace = mode === 'pos'
+    ? permissions?.actorType === expectedActor && permissions.tenantId !== null && Boolean(permissions.membershipId)
+    : permissions?.actorType === expectedActor;
+  const vendorContextRequired = mode === 'pos' && !loading && Boolean(permissions) && !actorMatchesWorkspace;
   const items = loading || !actorMatchesWorkspace
     ? []
     : featureFlaggedItems.filter(item =>
@@ -201,7 +203,11 @@ export default function Shell({ mode, children, availableIds, marketplaceNavigat
                 : vendorContextRequired
                 ? <section className="workspace-error vendor-auth-prompt" aria-labelledby="vendor-context-title">
                     <h1 id="vendor-context-title">Vendor workspace sign-in required</h1>
-                    <p>You are signed in with a {permissions?.actorType === 'CUSTOMER' ? 'Global Customer' : 'Platform'} identity. Store POS is available only in an authenticated Vendor context.</p>
+                    <p>{permissions?.actorType === 'CUSTOMER'
+                      ? 'You are signed in with a Global Customer identity. Store POS is available only in an authenticated Vendor context.'
+                      : permissions?.actorType === 'PLATFORM'
+                        ? 'You are signed in with a Platform identity. Store POS is available only in an authenticated Vendor context.'
+                        : 'Your Vendor identity does not include an active tenant membership. Store POS is available only to an active Vendor member.'}</p>
                     <p>Use a named Vendor Admin or Vendor Employee account. When your identity also has an active Vendor membership, use “Switch to Vendor workspace” in the header. Platform identities must use separate credentials.</p>
                   </section>
                 : routeAllowed

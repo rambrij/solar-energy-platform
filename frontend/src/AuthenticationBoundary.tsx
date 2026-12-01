@@ -16,6 +16,9 @@ export default function AuthenticationBoundary({permission,mode,children}:{permi
  const wrongActor=mode==='pos'
   ?session.account.actorType!=='VENDOR'||session.account.tenantId===null||!session.account.membershipId
   :permission==='CUSTOMER'&&session.account.actorType!=='CUSTOMER';
+ // Let the POS Shell explain the required Vendor actor context without mounting
+ // the protected POS application for Customer or Platform identities.
+ if(wrongActor&&mode==='pos')return <Shell mode={mode}>{null}</Shell>;
  if(wrongActor||(permission&&!session.account.permissions.includes(permission)))return <Shell mode={mode}><p role="alert">Your account does not have access to this workspace. Choose an authorized account using the sign-in menu.</p></Shell>;
  const actorKey=[session.account.username,session.account.actorType,session.account.tenantId??'none',session.account.branchId??'none',session.account.membershipId??'none'].join(':');
  return <Fragment key={actorKey}>{children}</Fragment>;

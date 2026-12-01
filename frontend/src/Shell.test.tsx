@@ -62,6 +62,29 @@ it('explains how a signed-in Customer enters the separate Vendor POS context', a
   expect(screen.queryByText('Protected POS content')).toBeNull();
 });
 
+it('requires an active tenant membership even when the actor type says Vendor', () => {
+  window.history.replaceState({}, '', '/vendor/pos/products');
+  mockUseSession.mockReturnValue({
+    status: 'authenticated',
+    loading: false,
+    refreshing: false,
+    account: {
+      username: 'orphaned-vendor',
+      tenantId: null,
+      branchId: null,
+      membershipId: null,
+      permissions: posPermissions,
+      actorType: 'VENDOR',
+      availableActorTypes: ['VENDOR'],
+    },
+    error: null,
+  });
+  render(<Shell mode="pos"><section><h2>Protected POS content</h2></section></Shell>);
+  expect(screen.getByRole('heading', { name: 'Vendor workspace sign-in required' })).toBeTruthy();
+  expect(screen.getByText(/does not include an active tenant membership/)).toBeTruthy();
+  expect(screen.queryByText('Protected POS content')).toBeNull();
+});
+
 it('keeps the platform-selected public Marketplace out of the vendor workspace header', async () => {
   window.history.replaceState({}, '', '/vendor/pos');
   grantPermissions(posPermissions);

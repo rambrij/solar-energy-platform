@@ -2533,10 +2533,10 @@
       "evidence": [
         "new DraftOrder(id,tenant,customer",
         "stock.reserve(tenant,branch",
-        "new OrderPackageLine(tenant,id,current.id(),current.version()",
-        "new OrderPackageComponent(tenant,id,current.id(),component.productId()",
         "packageOrderLines.saveAllAndFlush(packageHeaders)",
-        "packageOrderComponents.saveAllAndFlush(packageComponents)"
+        "packageOrderComponents.saveAllAndFlush(packageComponents)",
+        "new com.saumya.pos.checkout.internal.OrderPackageLine(tenant,id,current.id(),current.version(),",
+        "new com.saumya.pos.checkout.internal.OrderPackageComponent(tenant,id,current.id(),"
       ],
       "calls": [
         {

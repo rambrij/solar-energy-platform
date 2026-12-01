@@ -217,9 +217,14 @@ public class SolarPackageService {
      * would correctly reduce unreserved availability.
      */
     @Transactional
-    public View publicPackageForPaymentValidation(String vendorSlug,long packageId) {
-        var vendor=catalog.requireSelectedOnlineVendor(vendorSlug);
-        var entity=packages.locked(vendor.id(),packageId).orElse(null);
+    public View publicPackageForPaymentValidation(long orderTenantId,long packageId) {
+        if(orderTenantId<=0||packageId<=0)
+            throw new ResponseStatusException(BAD_REQUEST,"Valid original order tenant and solar package identifiers are required");
+        // A paid/reserved order belongs to its original vendor even if the platform-selected
+        // storefront changes later. This is intentionally not a public catalogue lookup.
+        var vendor=catalog.vendor(orderTenantId);
+        if(!vendor.active())return null;
+        var entity=packages.locked(orderTenantId,packageId).orElse(null);
         return publicPackageProjection(vendor,entity,1,false);
     }
 

@@ -401,8 +401,9 @@ it('opens a solar package detail page and adds the selected quantity to the same
   const customerCart = await screen.findByRole('region', { name: 'Customer cart' });
   expect(within(customerCart).getByText('Solar Package · ON_GRID')).toBeTruthy();
   expect(within(customerCart).getByText(pkg.name)).toBeTruthy();
-  const packageLine = customerCart.locator('.solar-package-cart-item');
-  expect(packageLine.getByText(/₹4,16,850\.00/)).toBeTruthy();
+  const packageLine = customerCart.querySelector<HTMLElement>('.solar-package-cart-item');
+  expect(packageLine).not.toBeNull();
+  expect(within(packageLine!).getByText(/₹4,16,850\.00/)).toBeTruthy();
   expect(vi.mocked(marketplaceApi).mock.calls.some(call => call[0] === '/api/v1/customer/cart/items' && call[1] === 'POST')).toBe(false);
 });
 

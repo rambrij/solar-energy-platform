@@ -18,7 +18,7 @@ type Props={
   onBuyNow?:(item:SolarPackage,quantity:number)=>void;
 };
 const systemLabel=(type?:SolarPackage['systemType'])=>type==='ON_GRID'?'On-Grid':type==='OFF_GRID'?'Off-Grid':'Hybrid';
-const roleLabel=(role:string)=>role.replaceAll('_',' ').toLowerCase().replace(/\\b\\w/g,char=>char.toUpperCase());
+const roleLabel=(role:string)=>role.replaceAll('_',' ').toLowerCase().replace(/\b\w/g,char=>char.toUpperCase());
 const detailId=(path:string)=>{const match=/^\/shop\/solar-packages\/([1-9][0-9]*)$/.exec(path);if(!match)return undefined;const id=Number(match[1]);return Number.isSafeInteger(id)?id:undefined;};
 
 export default function MarketplaceVendorActions({slug,vendorName,canShop=false,disabled=false,onAdd,onBuyNow}:Props) {

@@ -155,7 +155,7 @@ public class PaymentCheckoutService {
   if(packageOrderLines!=null&&packageOrderComponents!=null&&solarPackages!=null){
    for(var packageLine:packageOrderLines.findByIdTenantIdAndIdOrderIdOrderByIdPackageId(order.tenant(),order.id())){
     var currentPackage=solarPackages.publicPackageForPaymentValidation(
-        catalogue.vendor(order.tenant()).slug(),packageLine.packageId());
+        order.tenant(),packageLine.packageId());
     if(currentPackage==null||currentPackage.version()!=packageLine.packageVersion()
         ||currentPackage.packagePrice().compareTo(packageLine.unitPrice())!=0
         ||currentPackage.taxRate().compareTo(packageLine.taxRate())!=0

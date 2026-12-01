@@ -30,7 +30,7 @@ class VendorWorkspaceDisplayServiceTest {
 
         assertThat(service.display())
                 .contains(new VendorWorkspaceDisplay.Display("Helio Rural Energy", "North Depot"));
-        verify(authorization).current();
+        verify(authorization, times(2)).current();
         verify(branches).findByTenantAndId(31L, 41L);
         verify(tenants).get(31L);
         verify(branch).name();
@@ -49,7 +49,7 @@ class VendorWorkspaceDisplayServiceTest {
         var service = new VendorWorkspaceDisplayService(authorization, branches, tenants);
 
         assertThat(service.display()).isEmpty();
-        verify(authorization).current();
+        verify(authorization, times(2)).current();
         verify(branches).findByTenantAndId(31L, 99L);
         verifyNoMoreInteractions(authorization, branches);
         verifyNoInteractions(tenants);

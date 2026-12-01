@@ -4899,21 +4899,6 @@
         "pos-tender-review-awaiting-read"
       ]
     },
-    "VendorAccessAdmin.tsx:198": {
-      "fn": "vendorApi",
-      "argument": "'/roles/'.concat(encodeURIComponent(roleId),'/access-history')",
-      "actions": [
-        "vendor-role-access-history"
-      ]
-    },
-    "VendorAccessAdmin.tsx:86": {
-      "fn": "vendorApi",
-      "argument": "'/roles/'+role.id",
-      "methodArgument": "'PUT'",
-      "actions": [
-        "vendor-role-update"
-      ]
-    },
     "VendorCustomerCrm.tsx:33": {
       "fn": "vendorApi",
       "argument": "path+'/'+editing.id",
@@ -5039,6 +5024,21 @@
         "transfer-cancel",
         "transfer-dispatch",
         "transfer-receive"
+      ]
+    },
+    "VendorAccessAdmin.tsx:87": {
+      "fn": "vendorApi",
+      "argument": "'/roles/'+role.id",
+      "methodArgument": "'PUT'",
+      "actions": [
+        "vendor-role-update"
+      ]
+    },
+    "VendorAccessAdmin.tsx:199": {
+      "fn": "vendorApi",
+      "argument": "'/roles/'.concat(encodeURIComponent(roleId),'/access-history')",
+      "actions": [
+        "vendor-role-access-history"
       ]
     }
   },

@@ -118,7 +118,7 @@ export default function CashDrawer({ session, revision, disabled, readOnly = fal
     </>}
     <button type="button" disabled={disabled} onClick={() => { setError(''); setRefresh(value => value + 1); }}>Refresh drawer totals</button>
     {allowedTypes.length > 0 || (pending && canMove(pending.body.type)) ? <>
-      {!showMovementForm && <button type="button" disabled={disabled || readOnly} onClick={() => setShowMovementForm(true)}>{pending ? 'Review pending cash movement' : 'Record a cash movement'}</button>}
+      {!showMovementForm && <button type="button" disabled={(disabled || readOnly) && !pending} onClick={() => setShowMovementForm(true)}>{pending ? 'Review pending cash movement' : 'Record a cash movement'}</button>}
       {showMovementForm && <form onSubmit={record}>
       <fieldset disabled={disabled || !!pending || readOnly || (!!summary && summary.state !== 'OPEN')}>
         <legend>Record a cash movement</legend>
@@ -128,7 +128,7 @@ export default function CashDrawer({ session, revision, disabled, readOnly = fal
         <label>Movement amount <input type="number" min="0.01" max="999999999999.99" step="0.01" required value={amount} onChange={e => setAmount(e.target.value)} /></label>
         <label>Movement reason <input maxLength={250} required pattern=".*\S.*" value={reason} onChange={e => setReason(e.target.value)} /></label>
       </fieldset>
-      <button type="submit" disabled={disabled || (pending ? !canMove(pending.body.type) : !canMove(type) || !amount || !reason.trim() || readOnly || (!!summary && summary.state !== 'OPEN'))}>
+      <button type="submit" disabled={pending ? !canMove(pending.body.type) : disabled || !canMove(type) || !amount || !reason.trim() || readOnly || (!!summary && summary.state !== 'OPEN')}>
         {pending ? 'Retry same cash movement' : 'Record cash movement'}
       </button>
       <button type="button" className="secondary" disabled={disabled} onClick={() => setShowMovementForm(false)}>Cancel</button>

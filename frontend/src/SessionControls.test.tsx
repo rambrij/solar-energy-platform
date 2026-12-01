@@ -70,3 +70,10 @@ it.each([{ displayName: ' Asha Rao ', greeting: 'Hi, Asha Rao · Customer' }, { 
   await waitFor(()=>expect(screen.getByLabelText('Active actor context').textContent).toBe(greeting));
   expect(marketplaceApi).toHaveBeenCalledWith('/api/v1/customer/profile');
  });
+
+it('labels the anonymous header action as Vendor sign in in the POS workspace',()=>{
+ vi.mocked(useSession).mockReturnValue({status:'anonymous',loading:false,refreshing:false,account:null,error:null});
+ render(<SessionControls loginAudience="vendor"/>);
+ expect(screen.getByRole('button',{name:'Sign in'})).toBeTruthy();
+ expect(screen.queryByRole('button',{name:'Sign in / Register'})).toBeNull();
+});

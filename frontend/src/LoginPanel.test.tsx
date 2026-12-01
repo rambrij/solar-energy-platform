@@ -27,3 +27,11 @@ it('requires a dual Customer/Vendor identity to select one actor context before 
 });
 
 it('successful customer registration prompts for email verification without opening a session',async()=>{vi.mocked(signIn).mockResolvedValue();const completed=vi.fn();render(<LoginPanel onSignedIn={completed}/>);fireEvent.click(screen.getByText('Create a customer account'));fireEvent.change(screen.getByLabelText('Email address'),{target:{value:'buyer@example.com'}});fireEvent.change(screen.getByLabelText('Password'),{target:{value:'test-password-for-registration'}});fireEvent.submit(screen.getByRole('form'));await screen.findByText(/We sent a verification link to buyer@example.com/);expect(completed).not.toHaveBeenCalled();expect((screen.getByLabelText('Password') as HTMLInputElement).value).toBe('');});
+
+it('shows vendor-specific login guidance and does not offer customer self-registration',()=>{
+ render(<LoginPanel audience="vendor"/>);
+ expect(screen.getByRole('heading',{name:'Vendor sign in'})).toBeTruthy();
+ expect(screen.getByText(/Vendor Admin or Vendor Employee account/)).toBeTruthy();
+ expect(screen.queryByRole('button',{name:'Create a customer account'})).toBeNull();
+ expect(screen.getByRole('button',{name:'Sign in securely'})).toBeTruthy();
+});

@@ -1,7 +1,7 @@
 import {useState} from 'react';
 import {resendCustomerEmailVerification,signIn,type ActorType,type AuthError} from './session';
 
-export default function LoginPanel({onSignedIn}:{onSignedIn?:()=>void}){
+export default function LoginPanel({onSignedIn,audience='general'}:{onSignedIn?:()=>void;audience?:'vendor'|'customer'|'general'}){
  const [register,setRegister]=useState(false),[username,setUsername]=useState(''),[password,setPassword]=useState(''),[totpCode,setTotpCode]=useState('');
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[contextRequired,setContextRequired]=useState(false);
  const [actorType,setActorType]=useState<Exclude<ActorType,'PLATFORM'>>();
@@ -35,9 +35,9 @@ export default function LoginPanel({onSignedIn}:{onSignedIn?:()=>void}){
   catch(e){setError((e as Error).message);}
   finally{setBusy(false);}
  }
- return <form className="login-panel" onSubmit={e=>{e.preventDefault();void submit();}} aria-label={register?'Create customer account':'Sign in'}>
-  <h2>{register?'Create your customer account':'Sign in'}</h2>
-  <p>{register?'One account for purchases across vendors. Staff memberships are provisioned by your vendor.':'Use your own customer or named staff account.'}</p>
+ return <form className="login-panel" onSubmit={e=>{e.preventDefault();void submit();}} aria-label={register?'Create customer account':audience==='vendor'?'Vendor sign in':'Sign in'}>
+  <h2>{register?'Create your customer account':audience==='vendor'?'Vendor sign in':'Sign in'}</h2>
+  <p>{register?'One account for purchases across vendors. Staff memberships are provisioned by your vendor.':audience==='vendor'?'Use the username or email and password for your Vendor Admin or Vendor Employee account. Customer self-registration does not create vendor staff access.':'Use your own customer or named staff account.'}</p>
   {error&&<p role="alert">{error}</p>}
   {verificationPending&&<section aria-label="Email verification"><p role="status">We sent a verification link to {username}. Verify your email before signing in.</p><button type="button" className="secondary" disabled={busy} onClick={()=>void resend()}>Resend verification email</button>{resendMessage&&<p role="status">{resendMessage}</p>}</section>}
   {resendPrompt&&!verificationPending&&<p>Having trouble signing in? You can request an email verification link. <button type="button" className="secondary" disabled={busy} onClick={()=>void resend()}>Resend verification email</button></p>}
@@ -52,7 +52,7 @@ export default function LoginPanel({onSignedIn}:{onSignedIn?:()=>void}){
     <small>Only the selected context's permissions are included in this session.</small>
    </fieldset>}
    <button type="submit" disabled={contextRequired&&!actorType}>{busy?'Signing in…':register?'Create account':contextRequired?'Continue in selected workspace':'Sign in securely'}</button>
-   <button type="button" className="secondary" onClick={()=>{setRegister(value=>!value);setError('');setPassword('');setTotpCode('');setContextRequired(false);setVerificationPending(false);setResendPrompt(false);setResendMessage('');}}>{register?'Use existing account':'Create a customer account'}</button>
+   {audience !== 'vendor' && <button type="button" className="secondary" onClick={()=>{setRegister(value=>!value);setError('');setPassword('');setTotpCode('');setContextRequired(false);setVerificationPending(false);setResendPrompt(false);setResendMessage('');}}>{register?'Use existing account':'Create a customer account'}</button>}
   </fieldset>
  </form>;
 }

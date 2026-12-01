@@ -13,7 +13,7 @@ function vendorWorkspacePath(permissions: string[]) {
  return navigationItems('pos').find(item => hasNavigationPermission(item.id, permissions))?.path ?? '/vendor/pos';
 }
 
-export default function SessionControls({ greetCustomer = false, customerDisplayName }: { greetCustomer?: boolean; customerDisplayName?: string | null }){
+export default function SessionControls({ greetCustomer = false, loginAudience = 'customer', customerDisplayName }: { greetCustomer?: boolean; loginAudience?: 'vendor'|'customer'; customerDisplayName?: string | null }){
  const {account}=useSession();
  const path=usePathname();
  const [open,setOpen]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState('');
@@ -54,8 +54,8 @@ export default function SessionControls({ greetCustomer = false, customerDisplay
    }}>{busy?'Switching…':`Switch to ${nextLabel}`}</button>}
    <button disabled={busy} onClick={async()=>{setBusy(true);setError('');try{await signOut();}catch{setError('Sign-out was not confirmed. Retry before leaving this device.');}finally{setBusy(false);}}}>Sign out</button>
   </>:<>
-   <button aria-expanded={open} onClick={()=>setOpen(value=>!value)}>Sign in / Register</button>
-   {open&&<LoginPanel onSignedIn={()=>setOpen(false)}/>}
+   <button aria-expanded={open} onClick={()=>setOpen(value=>!value)}>{loginAudience==='vendor'?'Sign in':'Sign in / Register'}</button>
+   {open&&<LoginPanel audience={loginAudience} onSignedIn={()=>setOpen(false)}/>}
   </>}
   {error&&<p role="alert">{error}</p>}
  </div>;

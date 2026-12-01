@@ -35,7 +35,8 @@ export default function Shell({ mode, children, availableIds, marketplaceNavigat
 
   // /auth/me supplies the effective grants and active actor context. The
   // session snapshot is revalidated by usePermissions; all failures deny UI access.
-  const { permissions, loading } = usePermissions();
+  const { permissions, loading, error } = usePermissions();
+  const vendorSignInRequired = mode === 'pos' && !loading && !permissions && !error;
   const allItems = navigationItems(mode);
   const featureFlaggedItems = availableNavigation(
     mode,
@@ -130,7 +131,7 @@ export default function Shell({ mode, children, availableIds, marketplaceNavigat
           </nav>
         )}
         <div className="header-tools">
-          <SessionControls greetCustomer={mode === 'online'} customerDisplayName={customerDisplayName} />
+          <SessionControls greetCustomer={mode === 'online'} loginAudience={mode === 'pos' ? 'vendor' : 'customer'} customerDisplayName={customerDisplayName} />
         </div>
       </header>
 
@@ -189,13 +190,20 @@ export default function Shell({ mode, children, availableIds, marketplaceNavigat
           <main ref={mainContentRef} tabIndex={-1} id="main-content" className={`workspace ${mode === 'pos' ? 'pos-workspace' : 'marketplace-workspace'} workspace-page-${route}`}>
             {loading && !publicRoute
               ? <p role="status">Checking your workspace access…</p>
-              : routeAllowed
-                ? children
-                : <section className="access-denied" role="alert">
-                    <h2>Access denied</h2>
-                    <p>Your account does not have the effective permission required for this page.</p>
-                    <p>Choose an authorized page from the workspace menu or contact your administrator.</p>
-                  </section>}
+              : vendorSignInRequired
+                ? <section className="workspace-error vendor-auth-prompt" aria-labelledby="vendor-sign-in-title">
+                    <h1 id="vendor-sign-in-title">Sign in to Store POS</h1>
+                    <p>Store POS is available to authorized Vendor Admins and Vendor Employees.</p>
+                    <p>Sign in using your named vendor staff account to open a cashier session, serve walk-in customers and perform the POS operations assigned to your role. New employee accounts must be created by your Vendor Admin.</p>
+                    {children}
+                  </section>
+                : routeAllowed
+                  ? children
+                  : <section className="access-denied" role="alert">
+                      <h2>Access denied</h2>
+                      <p>Your account does not have the effective permission required for this page.</p>
+                      <p>Choose an authorized page from the workspace menu or contact your administrator.</p>
+                    </section>}
           </main>
         </div>
       </div>

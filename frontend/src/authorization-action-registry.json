@@ -4022,6 +4022,18 @@
       "backendOperation": "POST /api/v1/customer/cart/items"
     },
     {
+      "id": "customer-cart-package-add",
+      "component": "Marketplace.tsx",
+      "trigger": "button",
+      "backendOperation": "POST /api/v1/customer/cart/packages"
+    },
+    {
+      "id": "customer-cart-package-remove",
+      "component": "Marketplace.tsx",
+      "trigger": "button",
+      "backendOperation": "DELETE /api/v1/customer/cart/packages/{packageId}"
+    },
+    {
       "id": "customer-cart-quote",
       "component": "Marketplace.tsx",
       "trigger": "button",

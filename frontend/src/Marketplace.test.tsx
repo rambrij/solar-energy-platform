@@ -329,7 +329,7 @@ it('updates the header immediately when the customer saves a display name', asyn
 });
 
 
-it('renders package brand, topology, component details, warranty and the repository-backed panel image', async () => {
+it('keeps solar package cards compact and shows package specifications only after View details', async () => {
   sessionContext.customer = false;
   window.history.replaceState({}, '', '/shop/solar-packages');
   const pkg = {
@@ -342,15 +342,37 @@ it('renders package brand, topology, component details, warranty and the reposit
     image: { url: '/api/v1/marketplace/vendors/vendor-1/products/951001/images/demo-image', altText: 'Representative N-type rooftop PV module' },
     items: [{ productId: 951001, sku: 'SOL-TATA-PANEL-550', name: 'Tata Power Solar 550Wp N-Type TOPCon Solar Module', quantity: 6, componentRole: 'PANEL' }]
   };
-  vi.mocked(marketplaceApi).mockImplementation(async path => path.endsWith('/packages') ? [pkg] : publicResult(path));
+  vi.mocked(marketplaceApi).mockImplementation(async path => {
+    if (path === '/api/v1/marketplace/vendors/vendor-1/packages') return [pkg];
+    if (path === '/api/v1/marketplace/vendors/vendor-1/packages/961001') return pkg;
+    return publicResult(path);
+  });
   render(<Marketplace />);
-  expect(await screen.findByRole('heading', { name: pkg.name })).toBeTruthy();
+
+  const cardHeading = await screen.findByRole('heading', { name: pkg.name, level: 3 });
+  const card = cardHeading.closest('li');
+  expect(card).not.toBeNull();
+  expect(within(card!).getByRole('img', { name: 'Representative N-type rooftop PV module' }).getAttribute('src')).toBe(pkg.image.url);
+  expect(within(card!).getByRole('link', { name: 'View details' })).toBeTruthy();
+  expect(within(card!).queryByText('Tata Power Solar · On-Grid')).toBeNull();
+  expect(within(card!).queryByText('3 kW system · No battery')).toBeNull();
+  expect(within(card!).queryByText(/Package price:/)).toBeNull();
+  expect(within(card!).queryByText(/Required components currently available/)).toBeNull();
+  expect(within(card!).queryByText(pkg.description)).toBeNull();
+  expect(within(card!).queryByText('Package components and specifications')).toBeNull();
+  expect(within(card!).queryByText(pkg.technicalSpecifications)).toBeNull();
+  expect(within(card!).queryByText(pkg.warrantySummary)).toBeNull();
+  expect(within(card!).queryByRole('link', { name: /Ask this vendor about/ })).toBeNull();
+
+  fireEvent.click(within(card!).getByRole('link', { name: 'View details' }));
+  expect(window.location.pathname).toBe('/shop/solar-packages/961001');
+  await screen.findByRole('heading', { name: pkg.name, level: 1 });
   expect(screen.getByText('Tata Power Solar · On-Grid')).toBeTruthy();
   expect(screen.getByText('3 kW system · No battery')).toBeTruthy();
-  expect(screen.getByRole('img', { name: 'Representative N-type rooftop PV module' }).getAttribute('src')).toBe(pkg.image.url);
-  const summary = screen.getByText('Package components and specifications');
-  fireEvent.click(summary);
-  expect(await screen.findByText(/PV array 6 x 550Wp = 3.3kWp/)).toBeTruthy();
+  expect(screen.getByText(/Package price:/)).toBeTruthy();
+  expect(screen.getByText('Required components available for one system')).toBeTruthy();
+  expect(screen.getByText(pkg.description)).toBeTruthy();
+  expect(screen.getByText(/PV array 6 x 550Wp = 3.3kWp/)).toBeTruthy();
   expect(screen.getByText(pkg.warrantySummary)).toBeTruthy();
   expect(screen.getByText(/Panel:\s*Tata Power Solar 550Wp/)).toBeTruthy();
   expect(screen.getByRole('link', { name: /Ask this vendor about/ }).getAttribute('href'))

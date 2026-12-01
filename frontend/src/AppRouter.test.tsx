@@ -50,6 +50,43 @@ it('opens the platform-selected public storefront and product URLs without grant
   expect(marketplaceApi).not.toHaveBeenCalledWith('/api/v1/customer/cart');
 });
 
+
+it('opens a solar-package detail deep link through the public marketplace router', async () => {
+  authenticate();
+  const detailEndpoint = '/api/v1/marketplace/vendors/solar/packages/961007';
+  vi.mocked(marketplaceApi).mockImplementation(async path => {
+    if (path === '/api/v1/marketplace/storefront') {
+      return { id: 7, slug: 'solar', name: 'Solar Vendor', active: true };
+    }
+    if (path === detailEndpoint) {
+      return {
+        id: 961007, sku: 'SOL-3KW', name: 'Solar Home 3 kW Package', brand: 'Test Solar',
+        systemType: 'ON_GRID', batteryIncluded: false, systemCapacityKw: 3,
+        packagePrice: 125000, taxRate: 5, inStock: true, version: 1, items: [],
+      };
+    }
+    throw new Error('Unexpected marketplace endpoint: ' + path);
+  });
+  window.history.replaceState({}, '', '/shop/solar-packages/961007');
+  render(<AppRouter />);
+
+  expect(await screen.findByRole('heading', { level: 1, name: 'Solar Home 3 kW Package' })).toBeTruthy();
+  expect(window.location.pathname).toBe('/shop/solar-packages/961007');
+  expect(vi.mocked(marketplaceApi).mock.calls.some(([path]) => path === detailEndpoint)).toBe(true);
+  expect(vi.mocked(marketplaceApi).mock.calls.some(([path]) => path.includes('/catalogue'))).toBe(false);
+});
+
+it.each(['/shop/solar-packages/0', '/shop/solar-packages/abc', '/shop/unknown'])(
+  'does not route malformed shop URL %s into the marketplace',
+  path => {
+    authenticate();
+    window.history.replaceState({}, '', path);
+    render(<AppRouter />);
+    expect(screen.getByRole('heading', { name: 'Page not found' })).toBeTruthy();
+    expect(marketplaceApi).not.toHaveBeenCalled();
+  },
+);
+
 it.each(['CUSTOMER', 'VENDOR', 'PLATFORM'] as const)('rechecks %s access when navigating across workspace URLs', actor => {
   authenticate(actor);
   vi.mocked(marketplaceApi).mockResolvedValue({ items: [] });

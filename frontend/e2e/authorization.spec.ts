@@ -216,7 +216,7 @@ test('Customer: purchase history opens only in the customer marketplace context'
   await expect(page.getByRole('navigation', { name: 'Workspace sections' }).getByRole('link', { name: 'Your Purchases' })).toHaveAttribute('href', '/customer/purchases');
   const documentStart = await page.evaluate(() => performance.timeOrigin);
   await expect(page.locator('.marketplace-header-links').getByRole('link', { name: /^Cart/ })).toHaveCount(0);
-  await page.getByRole('navigation', { name: 'Workspace sections' }).getByRole('link', { name: 'Cart' }).click();
+  await page.getByRole('navigation', { name: 'Workspace sections' }).getByRole('link', { name: 'Cart', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Customer cart' })).toBeVisible();
   await page.getByRole('link', { name: 'Saumya Solar home' }).click();
   await expect(page.getByRole('region', { name: 'Vendor products' })).toBeVisible();

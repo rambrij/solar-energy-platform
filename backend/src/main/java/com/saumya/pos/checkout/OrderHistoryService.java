@@ -25,6 +25,8 @@ public class OrderHistoryService {
     private final CustomerAccess customers;
     private final PosService retail;
     private final CatalogService catalog;
+    @org.springframework.beans.factory.annotation.Autowired private OrderPackageLineRepository packageOrderLines;
+    @org.springframework.beans.factory.annotation.Autowired private OrderPackageComponentRepository packageOrderComponents;
     public OrderHistoryService(DraftRepository orders,DraftLineRepository lines,PaymentAttemptRepository paymentAttempts,CustomerAccess customers,PosService retail,CatalogService catalog){
         this.orders=orders;this.lines=lines;this.paymentAttempts=paymentAttempts;this.customers=customers;this.retail=retail;this.catalog=catalog;
     }
@@ -43,7 +45,16 @@ public class OrderHistoryService {
                         BigDecimal total,Long receiptNumber,boolean taxInvoice,String paymentState){}
     public record History(List<Order> items,int page,int size,long totalElements,int totalPages){}
     public record Line(long productId,String name,int quantity,BigDecimal unitPrice,BigDecimal taxRate,BigDecimal tax,BigDecimal total,BigDecimal listPrice,BigDecimal discount){}
-    public record Detail(Order order,List<Line> items,BigDecimal cashReceived,BigDecimal changeGiven,String cancellationReason,Instant statusChangedAt){}
+    public record PackageComponent(long productId,String role,String sku,String name,int quantityPerPackage){}
+    public record PackageLine(long packageId,String sku,String name,String brand,String systemType,boolean batteryIncluded,
+        String warrantySummary,String technicalSpecifications,String description,BigDecimal systemCapacityKw,int quantity,
+        BigDecimal unitPrice,BigDecimal taxRate,BigDecimal tax,BigDecimal total,List<PackageComponent> components){}
+    public record Detail(Order order,List<Line> items,List<PackageLine> packages,BigDecimal cashReceived,
+        BigDecimal changeGiven,String cancellationReason,Instant statusChangedAt){
+        public Detail(Order order,List<Line> items,BigDecimal cashReceived,BigDecimal changeGiven,String cancellationReason,Instant statusChangedAt){
+            this(order,items,List.of(),cashReceived,changeGiven,cancellationReason,statusChangedAt);
+        }
+    }
     private static void bad(String reason){throw new ResponseStatusException(HttpStatus.BAD_REQUEST,reason);}
     private ResponseStatusException missing(){return new ResponseStatusException(HttpStatus.NOT_FOUND,"Order unavailable");}
     private Specification<DraftOrder> customerScope(long customer){return (r,q,b)->b.equal(r.get("customerId"),customer);}
@@ -142,6 +153,15 @@ public class OrderHistoryService {
         var order=orders.findOne(scope.and((r,q,b)->b.equal(r.get("id"),id))).orElseThrow(this::missing);
         var snapshots=lines.lines(order.tenant(),order.id()).stream().map(l->new Line(l.product(),l.name(),l.quantity(),l.price(),l.rate(),l.tax(),l.total(),l.listPrice(),l.discount())).toList();
         var attempts = paymentAttempts.findAllForHistoryByTenantAndOrder(order.tenant(), order.id());
-        return new Detail(view(order,new HashMap<>(),attempts),snapshots,order.cash(),order.change(),order.cancellationReason(),order.changed());
+        var packages=packageOrderLines==null?List.<PackageLine>of():packageOrderLines.findByIdTenantIdAndIdOrderIdOrderByIdPackageId(order.tenant(),order.id()).stream().map(line->{
+            var components=packageOrderComponents.findByIdTenantIdAndIdOrderIdOrderByIdPackageIdAscIdProductIdAsc(order.tenant(),order.id()).stream()
+                .filter(component->component.packageId()==line.packageId())
+                .map(component->new PackageComponent(component.productId(),component.componentRole(),component.productSkuSnapshot(),
+                    component.productNameSnapshot(),component.quantityPerPackage())).toList();
+            return new PackageLine(line.packageId(),line.sku(),line.name(),line.brand(),line.systemType(),line.batteryIncluded(),
+                line.warrantySummary(),line.technicalSpecifications(),line.description(),line.systemCapacityKw(),
+                line.quantity(),line.unitPrice(),line.taxRate(),line.tax(),line.total(),components);
+        }).toList();
+        return new Detail(view(order,new HashMap<>(),attempts),snapshots,packages,order.cash(),order.change(),order.cancellationReason(),order.changed());
     }
 }

@@ -38,6 +38,8 @@ public class CartService {
     }
     public record Item(@Positive long productId,@Min(1) @Max(10000) int quantity) {}
     public record PackageItem(@Positive long packageId,@Min(1) @Max(10000) int quantity) {}
+    public record PackagePurchaseLine(long packageId,int quantity,long packageVersion,String sku,String name,
+        BigDecimal unitPrice,BigDecimal taxRate) {}
     public record Restore(@NotBlank @Size(max=36) String archivedCartId,@Size(max=36) String expectedCartId) {}
     public record CartLine(long productId,String name,int quantity,BigDecimal unitPrice,BigDecimal taxRate,BigDecimal tax,BigDecimal total,boolean available,BigDecimal listPrice,BigDecimal discount) {}
     public record PackageCartLine(long packageId,String sku,String name,String brand,String systemType,boolean batteryIncluded,
@@ -115,6 +117,24 @@ public class CartService {
         item.quantity(request.quantity());item.refreshSnapshot(currentPackage.version(),currentPackage.sku(),currentPackage.name(),
             currentPackage.packagePrice(),currentPackage.taxRate());
         packageItems.saveAndFlush(item);return view(current);
+    }
+    /**
+     * Return only the persisted package selections for this authenticated customer's current cart.
+     * The checkout module receives a public snapshot DTO and never reaches into cart persistence.
+     */
+    public List<PackagePurchaseLine> packageItemsForCheckout(long customer,String expectedCartId){
+        requireCustomer(customer);
+        customers.lock(customer);
+        var current=active(customer);
+        if(current==null||!Objects.equals(current.id(),expectedCartId))
+            throw new ResponseStatusException(CONFLICT,"Cart changed or is empty; reload first");
+        if(!eligible(current))
+            throw new com.saumya.pos.shared.DomainProblem("CART_SELLER_CHANGED","The public shopping seller changed. Reload the selected seller and try again.");
+        requireCustomer(current.customerId());
+        return packageItems.items(current.tenantId(),current.id()).stream()
+            .map(item->new PackagePurchaseLine(item.packageId(),item.quantity(),item.packageVersionSnapshot(),
+                item.packageSkuSnapshot(),item.packageNameSnapshot(),item.packagePriceSnapshot(),item.taxRateSnapshot()))
+            .toList();
     }
     public Cart removePackage(long customer,long packageId){requireCustomer(customer);
         customers.lock(customer);var current=active(customer);

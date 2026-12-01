@@ -198,14 +198,41 @@ public class SolarPackageService {
             throw new ResponseStatusException(BAD_REQUEST,"Solar package quantity must be from 1 to 10000");
         var vendor=catalog.requireSelectedOnlineVendor(vendorSlug);
         var entity=packages.findByTenantIdAndId(vendor.id(),packageId).orElse(null);
+        return publicPackageProjection(vendor,entity,requestedQuantity,true);
+    }
+
+    /** Checkout locks the package row while checking its current components and availability. */
+    @Transactional
+    public View publicPackageForCheckout(String vendorSlug,long packageId,int requestedQuantity) {
+        if(requestedQuantity<1||requestedQuantity>10000)
+            throw new ResponseStatusException(BAD_REQUEST,"Solar package quantity must be from 1 to 10000");
+        var vendor=catalog.requireSelectedOnlineVendor(vendorSlug);
+        var entity=packages.locked(vendor.id(),packageId).orElse(null);
+        return publicPackageProjection(vendor,entity,requestedQuantity,true);
+    }
+
+    /**
+     * Recheck the locked package and its currently published component topology during payment.
+     * Inventory is not checked here because the reservation already belongs to this order and
+     * would correctly reduce unreserved availability.
+     */
+    @Transactional
+    public View publicPackageForPaymentValidation(String vendorSlug,long packageId) {
+        var vendor=catalog.requireSelectedOnlineVendor(vendorSlug);
+        var entity=packages.locked(vendor.id(),packageId).orElse(null);
+        return publicPackageProjection(vendor,entity,1,false);
+    }
+
+    private View publicPackageProjection(CatalogService.VendorInfo vendor,SolarPackage entity,int requestedQuantity,
+            boolean checkAvailability) {
         if(entity==null||!entity.published())return null;
-        var componentLines=items.findByIdTenantIdAndIdPackageIdOrderByIdProductId(vendor.id(),packageId);
+        var componentLines=items.findByIdTenantIdAndIdPackageIdOrderByIdProductId(vendor.id(),entity.id());
         if(componentLines.isEmpty())return null;
         Set<Long> publishedIds=products.findByTenantIdAndPublishedTrueOrderById(vendor.id()).stream()
             .map(Product::id).collect(java.util.stream.Collectors.toSet());
         if(componentLines.stream().anyMatch(line->!publishedIds.contains(line.id().productId())))return null;
         boolean available=true;
-        for(var line:componentLines) {
+        if(checkAvailability)for(var line:componentLines) {
             final int required;
             try { required=Math.multiplyExact(line.quantity(),requestedQuantity); }
             catch(ArithmeticException overflow) {

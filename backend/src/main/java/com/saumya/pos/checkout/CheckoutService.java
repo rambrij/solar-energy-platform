@@ -30,9 +30,6 @@ public class CheckoutService {
  @org.springframework.beans.factory.annotation.Autowired private BuyerDetailsService buyers;
  @org.springframework.beans.factory.annotation.Autowired private org.springframework.context.ApplicationEventPublisher events;
     @org.springframework.beans.factory.annotation.Autowired private PaymentAttemptRepository paymentAttempts;
-    @org.springframework.beans.factory.annotation.Autowired private com.saumya.pos.cart.internal.CartPackageItemRepository packageCartItems;
-    @org.springframework.beans.factory.annotation.Autowired private com.saumya.pos.catalog.internal.SolarPackageRepository packageCatalog;
-    @org.springframework.beans.factory.annotation.Autowired private com.saumya.pos.catalog.internal.SolarPackageItemRepository packageCatalogItems;
     @org.springframework.beans.factory.annotation.Autowired private com.saumya.pos.checkout.internal.OrderPackageLineRepository packageOrderLines;
     @org.springframework.beans.factory.annotation.Autowired private com.saumya.pos.checkout.internal.OrderPackageComponentRepository packageOrderComponents;
     @org.springframework.beans.factory.annotation.Autowired private com.saumya.pos.catalog.SolarPackageService solarPackages;
@@ -132,7 +129,7 @@ public class CheckoutService {
         long branch=catalogue.onlineBranch(vendor.id());
         var draft=create(vendor.id(),customer,null,null,null,"ONLINE",key,hash,branch,"ONLINE:"+customer,
             cart.items().stream().map(i->new Item(i.productId(),i.quantity())).toList(),false,null,
-            packageCartItems.items(vendor.id(),cart.id()));
+            carts.packageItemsForCheckout(customer,request.expectedCartId()));
         if(delivery!=null)buyers.capture(vendor.id(),draft.id(),delivery,false);
         return draft;
     }
@@ -242,7 +239,7 @@ public class CheckoutService {
         return create(tenant,customer,posBranch,cashier,session,channel,key,hash,branch,owner,items,invoice,discountRequest,List.of());
     }
     private Draft create(long tenant,Long customer,Long posBranch,String cashier,String session,String channel,String key,String hash,long branch,String owner,
-            List<Item> items,boolean invoice,SaleDiscountService.Request discountRequest,List<com.saumya.pos.cart.internal.CartPackageItem> packageItems){
+            List<Item> items,boolean invoice,SaleDiscountService.Request discountRequest,List<CartService.PackagePurchaseLine> packageItems){
         int productCount=items==null?0:items.size(),packageCount=packageItems==null?0:packageItems.size();
         if(productCount+packageCount==0||productCount+packageCount>100)
             throw new ResponseStatusException(BAD_REQUEST,"Draft requires 1..100 distinct products or solar packages");
@@ -259,18 +256,16 @@ public class CheckoutService {
         var packageHeaders=new ArrayList<com.saumya.pos.checkout.internal.OrderPackageLine>();
         var packageComponents=new ArrayList<com.saumya.pos.checkout.internal.OrderPackageComponent>();
         BigDecimal packageTotal=BigDecimal.ZERO;
-        for(var cartItem:(packageItems==null?List.<com.saumya.pos.cart.internal.CartPackageItem>of():packageItems).stream()
-                .sorted(Comparator.comparingLong(com.saumya.pos.cart.internal.CartPackageItem::packageId)).toList()){
-            if(packageCatalog==null||solarPackages==null||packageOrderLines==null||packageOrderComponents==null)
+        for(var cartItem:(packageItems==null?List.<CartService.PackagePurchaseLine>of():packageItems).stream()
+                .sorted(Comparator.comparingLong(CartService.PackagePurchaseLine::packageId)).toList()){
+            if(solarPackages==null||packageOrderLines==null||packageOrderComponents==null)
                 throw new ResponseStatusException(SERVICE_UNAVAILABLE,"Solar package checkout is unavailable");
-            var lockedPackage=packageCatalog.locked(tenant,cartItem.packageId())
-                .orElseThrow(()->new ResponseStatusException(CONFLICT,"Solar package is no longer available"));
-            var current=solarPackages.publicPackage(catalogue.vendor(tenant).slug(),cartItem.packageId(),cartItem.quantity());
-            if(current==null||!lockedPackage.published()||!current.inStock())
+            var current=solarPackages.publicPackageForCheckout(catalogue.vendor(tenant).slug(),cartItem.packageId(),cartItem.quantity());
+            if(current==null||!current.inStock())
                 throw new ResponseStatusException(CONFLICT,"Solar package or one of its components is unavailable");
-            if(current.version()!=cartItem.packageVersionSnapshot()
-                    ||current.packagePrice().compareTo(cartItem.packagePriceSnapshot())!=0
-                    ||current.taxRate().compareTo(cartItem.taxRateSnapshot())!=0)
+            if(current.version()!=cartItem.packageVersion()
+                    ||current.packagePrice().compareTo(cartItem.unitPrice())!=0
+                    ||current.taxRate().compareTo(cartItem.taxRate())!=0)
                 throw new ResponseStatusException(CONFLICT,"Solar package changed after it was added to the cart; review the current package price and details");
             var amount=pricing.line(current.packagePrice(),current.taxRate(),cartItem.quantity());
             packageTotal=packageTotal.add(amount.total());

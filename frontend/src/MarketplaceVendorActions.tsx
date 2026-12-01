@@ -13,15 +13,15 @@ export type SolarPackage={
   image?:ProductImagePreview|null;items:PackageItem[];
 };
 type Props={
-  slug:string;canShop?:boolean;disabled?:boolean;
+  slug:string;vendorName?:string;canShop?:boolean;disabled?:boolean;
   onAdd?:(item:SolarPackage,quantity:number)=>void;
   onBuyNow?:(item:SolarPackage,quantity:number)=>void;
 };
 const systemLabel=(type?:SolarPackage['systemType'])=>type==='ON_GRID'?'On-Grid':type==='OFF_GRID'?'Off-Grid':'Hybrid';
 const roleLabel=(role:string)=>role.replaceAll('_',' ').toLowerCase().replace(/\\b\\w/g,char=>char.toUpperCase());
-const detailId=(path:string)=>{const match=/^\\/shop\\/solar-packages\\/([1-9][0-9]*)$/.exec(path);if(!match)return undefined;const id=Number(match[1]);return Number.isSafeInteger(id)?id:undefined;};
+const detailId=(path:string)=>{const match=/^\/shop\/solar-packages\/([1-9][0-9]*)$/.exec(path);if(!match)return undefined;const id=Number(match[1]);return Number.isSafeInteger(id)?id:undefined;};
 
-export default function MarketplaceVendorActions({slug,canShop=false,disabled=false,onAdd,onBuyNow}:Props) {
+export default function MarketplaceVendorActions({slug,vendorName,canShop=false,disabled=false,onAdd,onBuyNow}:Props) {
   const path=usePathname();
   const selectedId=detailId(path);
   const [packages,setPackages]=useState<SolarPackage[]>();
@@ -66,7 +66,7 @@ export default function MarketplaceVendorActions({slug,canShop=false,disabled=fa
               <p>{detail.systemCapacityKw} kW system · {detail.batteryIncluded?'Battery bank included':'No battery included'}</p>
               <p className="package-price">{detail.packagePrice==null?'Price unavailable':`Package price: ${marketplaceMoney(detail.packagePrice)}`}{detail.taxRate!=null?` + ${detail.taxRate}% tax`:''}</p>
               <p role="status">{detail.inStock?'Required components available for one system':'Currently unavailable: one or more required components are out of stock'}</p>
-              <p>Sold by {slug}. Checkout rechecks the package, component publication and inventory at the selected vendor.</p>
+              <p>Sold by {vendorName??slug}. Checkout rechecks the package, component publication and inventory at the selected vendor.</p>
               {detail.description&&<p>{detail.description}</p>}
               <dl className="product-facts">
                 <div><dt>Package SKU</dt><dd>{detail.sku}</dd></div>

@@ -2351,6 +2351,24 @@
       "scope": "platform-selected-active-vendor",
       "assignment": "Seller is resolved exclusively from audited Platform Super Admin marketplace configuration; request paths and customer input cannot select another tenant.",
       "runtimeTest": "TenantServiceDirectoryValidationTest#onlyThePlatformSelectedActiveTenantIsAvailableToPublicShopping"
+    },
+    "MarketplaceController#putPackage": {
+      "actor": "CUSTOMER",
+      "scope": "CUSTOMER_OWNED_SINGLE_VENDOR_CART",
+      "assignment": "CUSTOMER_ID_FROM_AUTHENTICATED_IDENTITY; selected online seller is resolved server-side",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest; CartServiceAuthorizationBoundaryTest"
+    },
+    "MarketplaceController#removePackage": {
+      "actor": "CUSTOMER",
+      "scope": "CUSTOMER_OWNED_SINGLE_VENDOR_CART",
+      "assignment": "CUSTOMER_ID_FROM_AUTHENTICATED_IDENTITY; selected online seller is resolved server-side",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest; CartServiceAuthorizationBoundaryTest"
+    },
+    "SolarPackageController#publicPackage": {
+      "actor": "PUBLIC",
+      "scope": "PUBLISHED_TENANT_SOLAR_PACKAGE_AND_COMPONENTS",
+      "assignment": "Only the platform-selected active vendor slug is eligible; package and every component must remain published and tenant-owned",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; SolarPackageControllerAuthorizationTest#publicPackageDetailIsAnonymous"
     }
   },
   "operationPolicyKey": "ControllerSimpleName#JavaMethodName"

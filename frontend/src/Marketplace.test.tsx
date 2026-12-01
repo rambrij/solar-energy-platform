@@ -80,7 +80,7 @@ it('opens vendor packages and opens the vendor enquiry with prefilled customer d
   expect(screen.queryByText('Solar Panel')).toBeNull();
   expect(screen.getByText('Package price: ₹1,25,000.00')).toBeTruthy();
   expect(marketplaceApi).toHaveBeenCalledWith('/api/v1/marketplace/vendors/vendor-1/packages');
-  fireEvent.click(screen.getByRole('link', { name: 'Ask this vendor about Home bundle' }));
+  fireEvent.click(screen.getByRole('link', { name: 'Ask this vendor about this package' }));
   expect(window.location.pathname).toBe('/request-quote');
   expect(await screen.findByRole('heading', { level: 1, name: 'Request a quote or survey' })).toBeTruthy();
   expect(screen.queryByRole('region', { name: 'Vendor products' })).toBeNull();
@@ -97,7 +97,7 @@ it('opens vendor packages and opens the vendor enquiry with prefilled customer d
 
 it('uses server cart totals and blocks payment completion at the provider gate', async () => {
   vi.mocked(marketplaceApi).mockImplementation(async path => path.startsWith('/api/v1/customer/') ? cart : publicResult(path));
-  render(<Marketplace />); fireEvent.click(await screen.findByRole('button', { name: 'Add Solar Panel to Cart' }));
+  render(<Marketplace />); fireEvent.click(await screen.findByRole('button', { name: 'Add to Cart' }));
   visitMarketplace('/customer/cart');await screen.findByRole('complementary', { name: 'Order summary' });
   fireEvent.click(screen.getByText('Preview checkout'));
   await waitFor(() => expect(marketplaceApi).toHaveBeenCalledWith('/api/v1/customer/cart/quote', 'POST', {}));
@@ -112,13 +112,13 @@ it('keeps unrelated product buttons enabled while one cart write is pending and 
     return publicResult(path, catalogue);
   });
   render(<Marketplace />);
-  const addPanel = await screen.findByRole('button', { name: 'Add Solar Panel to Cart' });
-  const addInverter = await screen.findByRole('button', { name: 'Add Solar Inverter to Cart' });
+  const addPanel = within(screen.getByRole('heading', { name: 'Solar Panel' }).closest('li')!).getByRole('button', { name: 'Add to Cart' });
+  const addInverter = within(screen.getByRole('heading', { name: 'Solar Inverter' }).closest('li')!).getByRole('button', { name: 'Add to Cart' });
   fireEvent.click(addPanel);
   await waitFor(() => expect(addPanel.getAttribute('aria-busy')).toBe('true'));
   expect((addInverter as HTMLButtonElement).disabled).toBe(false);
   expect((addPanel as HTMLButtonElement).disabled).toBe(true);
-  expect(addPanel.getAttribute('aria-label')).toBe('Add Solar Panel to Cart');
+  expect(addPanel.getAttribute('aria-label')).toBe('Add to Cart');
   expect(addPanel.textContent).toBe('Add to Cart');
   expect(finishWrite).toBeDefined();
   finishWrite!(cart);
@@ -133,7 +133,7 @@ it('does not expose a customer cart-switch action when the public seller changes
     if (path === '/api/v1/customer/cart') return original;
     return publicResult(path);
   });
-  render(<Marketplace />); fireEvent.click(await screen.findByRole('button', { name: 'Add Solar Panel to Cart' }));
+  render(<Marketplace />); fireEvent.click(await screen.findByRole('button', { name: 'Add to Cart' }));
   await screen.findByRole('alert');
   expect(screen.queryByRole('dialog')).toBeNull();
   expect(screen.queryByText('Confirm vendor switch')).toBeNull();
@@ -231,18 +231,18 @@ it('navigates tenant catalogue categories and shows approved offers without modi
 });
 
 it('edits a cart using its owning vendor rather than the currently browsed storefront',async()=>{
- window.history.replaceState({},'','/customer/cart');vi.mocked(marketplaceApi).mockImplementation(async(path,_method,body)=>path==='/api/v1/customer/cart'?cart:path==='/api/v1/customer/cart/items'?{...cart,items:[{...cart.items[0],quantity:(body as {quantity:number}).quantity}],total:220}:publicResult(path));render(<Marketplace/>);await screen.findByLabelText('Increase quantity for Solar Panel');fireEvent.click(screen.getByLabelText('Increase quantity for Solar Panel'));await waitFor(()=>expect(marketplaceApi).toHaveBeenCalledWith('/api/v1/customer/cart/items','POST',{productId:1,quantity:2}));expect(screen.queryByRole('dialog')).toBeNull();
+ window.history.replaceState({},'','/customer/cart');vi.mocked(marketplaceApi).mockImplementation(async(path,_method,body)=>path==='/api/v1/customer/cart'?cart:path==='/api/v1/customer/cart/items'?{...cart,items:[{...cart.items[0],quantity:(body as {quantity:number}).quantity}],total:220}:publicResult(path));render(<Marketplace/>);await screen.findByLabelText('Increase quantity');fireEvent.click(screen.getByLabelText('Increase quantity'));await waitFor(()=>expect(marketplaceApi).toHaveBeenCalledWith('/api/v1/customer/cart/items','POST',{productId:1,quantity:2}));expect(screen.queryByRole('dialog')).toBeNull();
 });
 it('retries an unknown cart increment as the same absolute quantity',async()=>{
- let attempts=0;vi.mocked(marketplaceApi).mockImplementation(async path=>{if(path==='/api/v1/customer/cart')return cart;if(path==='/api/v1/customer/cart/items'){if(++attempts===1)throw new Error('Lost response');return {...cart,items:[{...cart.items[0],quantity:2}],total:220};}return publicResult(path);});window.history.replaceState({},'','/customer/cart');render(<Marketplace/>);await screen.findByLabelText('Increase quantity for Solar Panel');fireEvent.click(screen.getByLabelText('Increase quantity for Solar Panel'));await screen.findByRole('alert');fireEvent.click(screen.getByLabelText('Increase quantity for Solar Panel'));await waitFor(()=>expect(attempts).toBe(2));const commands=vi.mocked(marketplaceApi).mock.calls.filter(call=>call[0]==='/api/v1/customer/cart/items');expect(commands[0][2]).toEqual(commands[1][2]);
+ let attempts=0;vi.mocked(marketplaceApi).mockImplementation(async path=>{if(path==='/api/v1/customer/cart')return cart;if(path==='/api/v1/customer/cart/items'){if(++attempts===1)throw new Error('Lost response');return {...cart,items:[{...cart.items[0],quantity:2}],total:220};}return publicResult(path);});window.history.replaceState({},'','/customer/cart');render(<Marketplace/>);await screen.findByLabelText('Increase quantity');fireEvent.click(screen.getByLabelText('Increase quantity'));await screen.findByRole('alert');fireEvent.click(screen.getByLabelText('Increase quantity'));await waitFor(()=>expect(attempts).toBe(2));const commands=vi.mocked(marketplaceApi).mock.calls.filter(call=>call[0]==='/api/v1/customer/cart/items');expect(commands[0][2]).toEqual(commands[1][2]);
 });
 it('allows reducing an unavailable stock quantity and validates direct quantity edits',async()=>{
- const unavailable={...cart,items:[{...cart.items[0],quantity:3,available:false}]};vi.mocked(marketplaceApi).mockImplementation(async path=>path==='/api/v1/customer/cart'?unavailable:path==='/api/v1/customer/cart/items'?cart:publicResult(path));window.history.replaceState({},'','/customer/cart');render(<Marketplace/>);await screen.findByLabelText('Decrease quantity for Solar Panel');fireEvent.click(screen.getByLabelText('Decrease quantity for Solar Panel'));await waitFor(()=>expect(marketplaceApi).toHaveBeenCalledWith('/api/v1/customer/cart/items','POST',{productId:1,quantity:2}));fireEvent.change(screen.getByLabelText('Cart quantity for Solar Panel'),{target:{value:'0'}});expect((screen.getByRole('button', { name: 'Update quantity for Solar Panel' }) as HTMLButtonElement).disabled).toBe(true);fireEvent.change(screen.getByLabelText('Cart quantity for Solar Panel'),{target:{value:'5'}});fireEvent.click(screen.getByLabelText('Increase quantity for Solar Panel'));await waitFor(()=>expect(marketplaceApi).toHaveBeenCalledWith('/api/v1/customer/cart/items','POST',{productId:1,quantity:6}));
+ const unavailable={...cart,items:[{...cart.items[0],quantity:3,available:false}]};vi.mocked(marketplaceApi).mockImplementation(async path=>path==='/api/v1/customer/cart'?unavailable:path==='/api/v1/customer/cart/items'?cart:publicResult(path));window.history.replaceState({},'','/customer/cart');render(<Marketplace/>);await screen.findByLabelText('Decrease quantity');fireEvent.click(screen.getByLabelText('Decrease quantity'));await waitFor(()=>expect(marketplaceApi).toHaveBeenCalledWith('/api/v1/customer/cart/items','POST',{productId:1,quantity:2}));fireEvent.change(screen.getByLabelText('Quantity'),{target:{value:'0'}});expect((screen.getByRole('button', { name: 'Update quantity' }) as HTMLButtonElement).disabled).toBe(true);fireEvent.change(screen.getByLabelText('Quantity'),{target:{value:'5'}});fireEvent.click(screen.getByLabelText('Increase quantity'));await waitFor(()=>expect(marketplaceApi).toHaveBeenCalledWith('/api/v1/customer/cart/items','POST',{productId:1,quantity:6}));
 });
 
 it('shows server checkout review and invalidates it when quantities are edited',async()=>{
- vi.mocked(marketplaceApi).mockImplementation(async path=>path.startsWith('/api/v1/customer/')?cart:publicResult(path));render(<Marketplace/>);fireEvent.click(await screen.findByRole('button', { name: 'Add Solar Panel to Cart' }));visitMarketplace('/customer/cart');await screen.findByRole('complementary', { name: 'Order summary' });fireEvent.click(screen.getByText('Preview checkout'));
- const review=await screen.findByRole('region',{name:'Checkout review'});expect(within(review).getByText(/Seller: Vendor A/)).toBeTruthy();expect(within(review).getByText(/No payment has been taken/)).toBeTruthy();fireEvent.change(screen.getByLabelText('Cart quantity for Solar Panel'),{target:{value:'2'}});expect(screen.queryByRole('region',{name:'Checkout review'})).toBeNull();
+ vi.mocked(marketplaceApi).mockImplementation(async path=>path.startsWith('/api/v1/customer/')?cart:publicResult(path));render(<Marketplace/>);fireEvent.click(await screen.findByRole('button', { name: 'Add to Cart' }));visitMarketplace('/customer/cart');await screen.findByRole('complementary', { name: 'Order summary' });fireEvent.click(screen.getByText('Preview checkout'));
+ const review=await screen.findByRole('region',{name:'Checkout review'});expect(within(review).getByText(/Seller: Vendor A/)).toBeTruthy();expect(within(review).getByText(/No payment has been taken/)).toBeTruthy();fireEvent.change(screen.getByLabelText('Quantity'),{target:{value:'2'}});expect(screen.queryByRole('region',{name:'Checkout review'})).toBeNull();
 });
 
 it('pages a bounded server catalogue and resets to page zero for new search',async()=>{
@@ -257,7 +257,7 @@ it('ignores stale catalogue responses after another filter is selected',async()=
 });
 it('preserves cart contents when catalogue refresh fails and allows a read-only retry',async()=>{
  let failed=false;
- vi.mocked(marketplaceApi).mockImplementation(async path=>{if(path==='/api/v1/customer/cart/items')return cart;if(path.includes('/catalogue?')&&failed)throw new Error('Offline');return publicResult(path);});render(<Marketplace/>);fireEvent.click(await screen.findByRole('button', { name: 'Add Solar Panel to Cart' }));visitMarketplace('/customer/cart');await screen.findByRole('complementary', { name: 'Order summary' });visitMarketplace('/vendors/vendor-1/products');await screen.findByText('Solar Panel');failed=true;fireEvent.change(screen.getByLabelText('Sort products'),{target:{value:'price-low'}});await screen.findByText('Retry catalogue');expect(screen.queryByText(/Order summary/)).toBeNull();expect(screen.queryByRole('button', { name: 'Add Solar Panel to Cart' })).toBeNull();failed=false;fireEvent.click(screen.getByText('Retry catalogue'));await screen.findByRole('button', { name: 'Add Solar Panel to Cart' });visitMarketplace('/customer/cart');await screen.findByRole('complementary', { name: 'Order summary' });
+ vi.mocked(marketplaceApi).mockImplementation(async path=>{if(path==='/api/v1/customer/cart/items')return cart;if(path.includes('/catalogue?')&&failed)throw new Error('Offline');return publicResult(path);});render(<Marketplace/>);fireEvent.click(await screen.findByRole('button', { name: 'Add to Cart' }));visitMarketplace('/customer/cart');await screen.findByRole('complementary', { name: 'Order summary' });visitMarketplace('/vendors/vendor-1/products');await screen.findByText('Solar Panel');failed=true;fireEvent.change(screen.getByLabelText('Sort products'),{target:{value:'price-low'}});await screen.findByText('Retry catalogue');expect(screen.queryByText(/Order summary/)).toBeNull();expect(screen.queryByRole('button', { name: 'Add to Cart' })).toBeNull();failed=false;fireEvent.click(screen.getByText('Retry catalogue'));await screen.findByRole('button', { name: 'Add to Cart' });visitMarketplace('/customer/cart');await screen.findByRole('complementary', { name: 'Order summary' });
 });
 
 it('shows an unavailable page for a valid but unselected vendor slug',async()=>{
@@ -274,7 +274,7 @@ it('tracks checkout progress from the cart through to review', async () => {
   vi.mocked(marketplaceApi).mockImplementation(async path => path.startsWith('/api/v1/customer/') ? cart : publicResult(path));
   render(<Marketplace />); await screen.findByText('Solar Panel');
   expect(screen.queryByRole('list', { name: 'Shopping steps' })).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: 'Add Solar Panel to Cart' }));visitMarketplace('/customer/cart');
+  fireEvent.click(screen.getByRole('button', { name: 'Add to Cart' }));visitMarketplace('/customer/cart');
   const current = () => screen.getByRole('list', { name: 'Shopping steps' }).querySelector('[aria-current="step"]')?.textContent ?? '';
   await waitFor(() => expect(current()).toContain('Review one vendor cart'));
 });
@@ -354,3 +354,80 @@ it('renders package brand, topology, component details, warranty and the reposit
   expect(screen.getByRole('link', { name: /Ask this vendor about/ }).getAttribute('href'))
     .toContain('packageSku=SOL-TATA-3KW-ON');
 });
+
+
+it('opens a solar package detail page and adds the selected quantity to the same customer cart', async () => {
+  const pkg = {
+    id: 961001, sku: 'SOL-TATA-3KW-ON', name: 'Tata Power Solar 3 kW On-Grid Solar Package',
+    brand: 'Tata Power Solar', systemType: 'ON_GRID', batteryIncluded: false,
+    warrantySummary: 'Model-specific warranties apply.', technicalSpecifications: '6 panels and a 3kW grid inverter.',
+    description: 'Configured rooftop system.', systemCapacityKw: 3, packagePrice: 198500, taxRate: 5,
+    published: true, inStock: true, version: 2,
+    image: { url: '/api/v1/marketplace/vendors/vendor-1/products/951001/images/demo-image', altText: 'Solar panel' },
+    items: [{ productId: 951001, sku: 'PANEL-550', name: '550Wp Panel', quantity: 6, componentRole: 'PANEL', unitPrice: 9000, taxRate: 5 }]
+  };
+  const packageCart = {
+    id: 'cart-package', vendorSlug: 'vendor-1', vendorName: 'Vendor A', items: [],
+    packages: [{ packageId: pkg.id, sku: pkg.sku, name: pkg.name, brand: pkg.brand, systemType: pkg.systemType,
+      batteryIncluded: false, quantity: 2, unitPrice: 198500, taxRate: 5, tax: 19850, total: 416850,
+      available: true, packageVersion: 2, warrantySummary: pkg.warrantySummary,
+      technicalSpecifications: pkg.technicalSpecifications, description: pkg.description, priceChanged: false,
+      components: [{ productId: 951001, sku: 'PANEL-550', name: '550Wp Panel', quantity: 6, componentRole: 'PANEL' }] }],
+    total: 416850, checkoutAvailable: false, message: 'Preview does not reserve stock.'
+  };
+  window.history.replaceState({}, '', '/shop/solar-packages');
+  vi.mocked(marketplaceApi).mockImplementation(async (path, method) => {
+    if (path === '/api/v1/marketplace/vendors/vendor-1/packages') return [pkg];
+    if (path === '/api/v1/marketplace/vendors/vendor-1/packages/961001') return pkg;
+    if (path === '/api/v1/customer/cart/packages' && method === 'POST') return packageCart;
+    if (path === '/api/v1/customer/cart') return packageCart;
+    return publicResult(path);
+  });
+  render(<Marketplace />);
+  await screen.findByRole('heading', { name: pkg.name });
+  fireEvent.click(screen.getByRole('link', { name: 'View details' }));
+  expect(window.location.pathname).toBe('/shop/solar-packages/961001');
+  await screen.findByRole('region', { name: 'Solar package details' });
+  expect(screen.getByText('On-Grid')).toBeTruthy();
+  expect(screen.getByText('6 panels and a 3kW grid inverter.')).toBeTruthy();
+  fireEvent.change(screen.getByLabelText('Quantity'), { target: { value: '2' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Add to Cart' }));
+  await waitFor(() => expect(marketplaceApi).toHaveBeenCalledWith('/api/v1/customer/cart/packages', 'POST', { packageId: 961001, quantity: 2 }));
+  expect(await screen.findByText(`Cart updated: 2 × ${pkg.name}.`)).toBeTruthy();
+  fireEvent.click(screen.getByRole('link', { name: 'View Cart' }));
+  const customerCart = await screen.findByRole('region', { name: 'Customer cart' });
+  expect(within(customerCart).getByText('Solar Package · ON_GRID')).toBeTruthy();
+  expect(within(customerCart).getByText(pkg.name)).toBeTruthy();
+  expect(within(customerCart).getByText(/₹4,16,850\.00/)).toBeTruthy();
+  expect(vi.mocked(marketplaceApi).mock.calls.some(call => call[0] === '/api/v1/customer/cart/items' && call[1] === 'POST')).toBe(false);
+});
+
+it('uses the existing reserved checkout flow for solar package Buy Now', async () => {
+  const pkg = {
+    id: 961002, sku: 'SOL-HOME-5KW-OFF', name: 'Home 5 kW Off-Grid System', brand: 'Solar Works',
+    systemType: 'OFF_GRID', batteryIncluded: true, warrantySummary: 'Manufacturer warranties apply.',
+    technicalSpecifications: 'Battery-backed 5kW off-grid system.', description: null,
+    systemCapacityKw: 5, packagePrice: 325000, taxRate: 5, published: true, inStock: true, version: 4,
+    image: null, items: [{ productId: 951002, sku: 'BAT-1', name: 'Battery bank', quantity: 1, componentRole: 'BATTERY', unitPrice: 85000, taxRate: 5 }]
+  };
+  const packageCart = { id: 'cart-offgrid', vendorSlug: 'vendor-1', vendorName: 'Vendor A', items: [],
+    packages: [{ packageId: pkg.id, sku: pkg.sku, name: pkg.name, brand: pkg.brand, systemType: pkg.systemType,
+      batteryIncluded: true, quantity: 1, unitPrice: 325000, taxRate: 5, tax: 16250, total: 341250,
+      available: true, packageVersion: 4, warrantySummary: pkg.warrantySummary,
+      technicalSpecifications: pkg.technicalSpecifications, description: null, priceChanged: false, components: [] }],
+    total: 341250, checkoutAvailable: false, message: 'Preview does not reserve stock.' };
+  window.history.replaceState({}, '', '/shop/solar-packages');
+  vi.mocked(marketplaceApi).mockImplementation(async (path, method) => {
+    if (path === '/api/v1/marketplace/vendors/vendor-1/packages') return [pkg];
+    if (path === '/api/v1/customer/cart/packages' && method === 'POST') return packageCart;
+    if (path === '/api/v1/customer/checkout/drafts') return [];
+    return publicResult(path);
+  });
+  render(<Marketplace />);
+  await screen.findByRole('heading', { name: pkg.name });
+  fireEvent.click(screen.getByRole('button', { name: 'Buy Now' }));
+  expect(await screen.findByRole('heading', { name: 'Reserve your vendor cart' })).toBeTruthy();
+  expect(window.location.pathname).toBe('/customer/reserved-cart');
+  expect(marketplaceApi).toHaveBeenCalledWith('/api/v1/customer/cart/packages', 'POST', { packageId: 961002, quantity: 1 });
+});
+

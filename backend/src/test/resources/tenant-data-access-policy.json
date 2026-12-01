@@ -2200,6 +2200,18 @@
           "expression": "archived.tenantId()",
           "argumentIndex": 0,
           "expectedCallCount": 2
+        },
+        {
+          "caller": "com.saumya.pos.cart.CartService#putPackage",
+          "expression": "vendor.id()",
+          "argumentIndex": 0,
+          "expectedCallCount": 2
+        },
+        {
+          "caller": "com.saumya.pos.cart.CartService#removePackage",
+          "expression": "current.tenantId()",
+          "argumentIndex": 0,
+          "expectedCallCount": 1
         }
       ]
     }

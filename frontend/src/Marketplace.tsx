@@ -377,7 +377,7 @@ function MarketplaceContent({ canShop }: { canShop: boolean }) {
     {infoPage && <MarketplaceInfoPage page={infoPage} seller={selectedSeller} sellerLoading={sellerLoading}/>}
     {guide && <SolarGuide key={guide.route} guide={guide} catalogue={cataloguePath} enquiry={slug ? marketplaceQuotePage.path : undefined}/>}
     <RouteOutlet id="storefront-packages" mode="online">
-      {selectedSeller && <MarketplaceVendorActions key={slug} slug={slug} canShop={canShop}
+      {selectedSeller && <MarketplaceVendorActions key={slug} slug={slug} vendorName={selectedSeller.name} canShop={canShop}
         disabled={busy||confirming||pendingPackageIds.size>0}
         onAdd={(item,quantity)=>void putPackage(item,quantity)}
         onBuyNow={(item,quantity)=>void buyNowPackage(item,quantity)}/>} 
@@ -386,7 +386,7 @@ function MarketplaceContent({ canShop }: { canShop: boolean }) {
       <CheckoutSteps cartItems={cartItemCount} reviewing={!!review&&review===cart} reserved={reservedHeld} paid={paid}/>
       <section className="customer-cart" aria-label="Customer cart" aria-busy={cartLoading || busy}>
         <header className="customer-cart-heading">
-          <div><span className="eyebrow">Your selection</span><h2>Cart</h2><p>{cart?.vendorName ? `Sold by ${cart.vendorName}` : 'Review your selected products'}</p></div>
+          <div><span className="eyebrow">Your selection</span><h2>Cart</h2><p>{cart?.vendorName ? `Sold by ${cart.vendorName}` : 'Review your selected products'}{cartItemCount>0&&` · ${cartItemCount} ${cartItemCount===1?'item':'items'}`}</p></div>
           <button type="button" className="secondary cart-refresh" disabled={cartLoading || busy || confirming} onClick={loadCart}>Refresh cart</button>
         </header>
         {(cartLoading || (!cart && !error)) && <p role="status">Loading your cart…</p>}

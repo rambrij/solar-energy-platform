@@ -30,8 +30,7 @@ public class PaymentCheckoutService {
  @org.springframework.beans.factory.annotation.Autowired private com.saumya.pos.cart.CartService carts;
  @org.springframework.beans.factory.annotation.Autowired private OrderPackageLineRepository packageOrderLines;
  @org.springframework.beans.factory.annotation.Autowired private OrderPackageComponentRepository packageOrderComponents;
- @org.springframework.beans.factory.annotation.Autowired private com.saumya.pos.catalog.internal.SolarPackageRepository packageCatalog;
- @org.springframework.beans.factory.annotation.Autowired private com.saumya.pos.catalog.internal.SolarPackageItemRepository packageCatalogItems;
+ @org.springframework.beans.factory.annotation.Autowired private com.saumya.pos.catalog.SolarPackageService solarPackages;
  @org.springframework.beans.factory.annotation.Autowired private TenantEntitlementPolicy entitlements;
  private final DraftRepository orders;private final DraftLineRepository lines;private final PaymentAttemptRepository attempts;
  private final PaymentPolicy policy;private final CustomerAccess customers;private final CatalogService catalogue;private final InventoryService stock;private final PosService retail;private final Clock clock;
@@ -153,22 +152,21 @@ public class PaymentCheckoutService {
        :catalogue.lockForSaleForPaymentReview(order.tenant(),line.product());
    if(p.price().compareTo(line.price())!=0||p.taxRate().compareTo(line.rate())!=0||p.listPrice().compareTo(line.listPrice())!=0||p.discountPercent().compareTo(line.discountPercent())!=0)conflict("Price, tax or discount changed; cancel and recreate the draft");
   }
-  if(packageOrderLines!=null&&packageOrderComponents!=null&&packageCatalogItems!=null){
+  if(packageOrderLines!=null&&packageOrderComponents!=null&&solarPackages!=null){
    for(var packageLine:packageOrderLines.findByIdTenantIdAndIdOrderIdOrderByIdPackageId(order.tenant(),order.id())){
-    if(packageCatalog==null)throw new ResponseStatusException(SERVICE_UNAVAILABLE,"Solar package payment validation is unavailable");
-    var currentPackage=packageCatalog.locked(order.tenant(),packageLine.packageId())
-        .orElseThrow(()->new ResponseStatusException(CONFLICT,"Solar package is no longer available"));
-    if(!currentPackage.published()||currentPackage.version()!=packageLine.packageVersion()
+    var currentPackage=solarPackages.publicPackageForPaymentValidation(
+        catalogue.vendor(order.tenant()).slug(),packageLine.packageId());
+    if(currentPackage==null||currentPackage.version()!=packageLine.packageVersion()
         ||currentPackage.packagePrice().compareTo(packageLine.unitPrice())!=0
         ||currentPackage.taxRate().compareTo(packageLine.taxRate())!=0
         ||!currentPackage.name().equals(packageLine.name())||!currentPackage.systemType().equals(packageLine.systemType()))
       conflict("Solar package price, specifications or availability changed; cancel and recreate the reservation");
-    var currentComponents=packageCatalogItems.findByIdTenantIdAndIdPackageIdOrderByIdProductId(order.tenant(),packageLine.packageId());
+    var currentComponents=currentPackage.items();
     var snapshots=packageOrderComponents.findByIdTenantIdAndIdOrderIdOrderByIdPackageIdAscIdProductIdAsc(order.tenant(),order.id())
         .stream().filter(component->component.packageId()==packageLine.packageId()).toList();
     if(snapshots.size()!=currentComponents.size())conflict("Solar package component configuration changed; cancel and recreate the reservation");
     for(var snapshot:snapshots){
-      var component=currentComponents.stream().filter(item->item.id().productId()==snapshot.productId()).findFirst().orElse(null);
+      var component=currentComponents.stream().filter(item->item.productId()==snapshot.productId()).findFirst().orElse(null);
       if(component==null||component.quantity()!=snapshot.quantityPerPackage()
           ||!component.componentRole().equals(snapshot.componentRole()))
         conflict("Solar package component configuration changed; cancel and recreate the reservation");

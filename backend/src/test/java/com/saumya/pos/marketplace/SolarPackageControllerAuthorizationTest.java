@@ -102,6 +102,17 @@ class SolarPackageControllerAuthorizationTest {
     }
 
     @Test
+    void publicPackageDetailIsAnonymousAndReturnsTheSelectedPublishedPackage() throws Exception {
+        when(service.publicPackage("saumya-rooftops",961013L,1)).thenReturn(sample());
+        mvc.perform(get("/api/v1/marketplace/vendors/saumya-rooftops/packages/961013"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.id").value(961013))
+            .andExpect(jsonPath("$.systemType").value("ON_GRID"))
+            .andExpect(jsonPath("$.items[0].componentRole").value("PANEL"));
+        verify(service).publicPackage("saumya-rooftops",961013L,1);
+    }
+
+    @Test
     void publicPackageListIsAnonymousAndReturnsTheSelectedVendorPackageProjection() throws Exception {
         when(service.publicList("saumya-rooftops")).thenReturn(List.of(sample()));
         mvc.perform(get("/api/v1/marketplace/vendors/saumya-rooftops/packages"))

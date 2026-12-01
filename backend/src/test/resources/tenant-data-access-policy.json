@@ -2532,7 +2532,11 @@
       "trustedSource": "Orders, order lines and payment attempts are created inside the authorized checkout transaction using server-resolved tenant, branch, customer and order ownership.",
       "evidence": [
         "new DraftOrder(id,tenant,customer",
-        "stock.reserve(tenant,branch"
+        "stock.reserve(tenant,branch",
+        "new OrderPackageLine(tenant,id,current.id(),current.version()",
+        "new OrderPackageComponent(tenant,id,current.id(),component.productId()",
+        "packageOrderLines.saveAllAndFlush(packageHeaders)",
+        "packageOrderComponents.saveAllAndFlush(packageComponents)"
       ],
       "calls": [
         {
@@ -2545,6 +2549,14 @@
         },
         {
           "call": "paymentAttempts.saveAndFlush",
+          "expectedCallCount": 1
+        },
+        {
+          "call": "packageOrderLines.saveAllAndFlush",
+          "expectedCallCount": 1
+        },
+        {
+          "call": "packageOrderComponents.saveAllAndFlush",
           "expectedCallCount": 1
         }
       ]

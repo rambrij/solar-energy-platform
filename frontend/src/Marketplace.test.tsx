@@ -352,8 +352,7 @@ it('renders package brand, topology, component details, warranty and the reposit
   fireEvent.click(summary);
   expect(await screen.findByText(/PV array 6 x 550Wp = 3.3kWp/)).toBeTruthy();
   expect(screen.getByText(pkg.warrantySummary)).toBeTruthy();
-  expect(screen.getByText('Panel', { exact: true })).toBeTruthy();
-  expect(screen.getByText(/Tata Power Solar 550Wp/)).toBeTruthy();
+  expect(screen.getByText(/Panel:\s*Tata Power Solar 550Wp/)).toBeTruthy();
   expect(screen.getByRole('link', { name: /Ask this vendor about/ }).getAttribute('href'))
     .toContain('packageSku=SOL-TATA-3KW-ON');
 });
@@ -464,8 +463,8 @@ it('keeps other solar package purchase actions enabled while one package add is 
   const firstAdd = within(firstCard).getByRole('button', { name: 'Add to Cart' });
   const secondAdd = within(secondCard).getByRole('button', { name: 'Add to Cart' });
   fireEvent.click(firstAdd);
-  await waitFor(() => expect(firstAdd).toBeDisabled());
-  expect(secondAdd).not.toBeDisabled();
+  await waitFor(() => expect((firstAdd as HTMLButtonElement).disabled).toBe(true));
+  expect((secondAdd as HTMLButtonElement).disabled).toBe(false);
   releaseFirst(nextCart);
-  await waitFor(() => expect(firstAdd).not.toBeDisabled());
+  await waitFor(() => expect((firstAdd as HTMLButtonElement).disabled).toBe(false));
 });

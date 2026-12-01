@@ -152,7 +152,12 @@ jobs:
             exit 1
           fi
 
-          printf '%s\\n' 'Acquire::Retries "5";' 'Acquire::ForceIPv4 "true";' 'Acquire::http::Timeout "45";' 'Acquire::https::Timeout "45";' | sudo tee /etc/apt/apt.conf.d/80-github-actions-network-retries >/dev/null
+          sudo tee /etc/apt/apt.conf.d/80-github-actions-network-retries >/dev/null <<'APT'
+          Acquire::Retries "5";
+          Acquire::ForceIPv4 "true";
+          Acquire::http::Timeout "45";
+          Acquire::https::Timeout "45";
+          APT
       - name: Cache Playwright Chromium
         id: playwright-browser-cache
         uses: actions/cache@v4

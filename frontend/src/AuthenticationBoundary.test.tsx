@@ -9,6 +9,14 @@ const session=(account:any,status:'loading'|'authenticated'|'anonymous'|'error'=
 vi.mock('./Shell',()=>({default:({children,mode}:{children:import('react').ReactNode;mode:'online'|'pos'})=><div data-testid="workspace-shell" data-mode={mode}>{children}</div>}));
 afterEach(()=>{cleanup();vi.resetAllMocks();});
 
+it('routes anonymous Vendor POS visitors to the single contextual sign-in action',()=>{
+ vi.mocked(useSession).mockReturnValue(session(null,'anonymous'));
+ render(<AuthenticationBoundary permission="POS_VIEW" mode="pos"><p>Billing workflow</p></AuthenticationBoundary>);
+ expect(screen.getByTestId('workspace-shell').getAttribute('data-mode')).toBe('pos');
+ expect(screen.queryByRole('form',{name:'Vendor sign in'})).toBeNull();
+ expect(screen.queryByText('Billing workflow')).toBeNull();
+});
+
 it('does not mount protected work before a secure session is restored',()=>{
  vi.mocked(useSession).mockReturnValue(session(null,'loading'));
  render(<AuthenticationBoundary permission="POS_VIEW" mode="pos"><p>Billing workflow</p></AuthenticationBoundary>);

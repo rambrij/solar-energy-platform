@@ -41,10 +41,13 @@ it('renders route-based links, active state and navigable breadcrumbs', async ()
 it('shows a vendor staff sign-in prompt instead of Access denied for anonymous POS visitors', async () => {
   window.history.replaceState({}, '', '/vendor/pos');
   mockUseSession.mockReturnValue({status:'anonymous',loading:false,refreshing:false,account:null,error:null});
-  render(<Shell mode="pos"><form aria-label="Vendor sign in"><button type="submit">Sign in securely</button></form></Shell>);
+  render(<Shell mode="pos">{null}</Shell>);
 
   expect(await screen.findByRole('heading', { name: 'Sign in to Store POS' })).toBeTruthy();
   expect(screen.getByText(/Vendor Admins and Vendor Employees/)).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Sign in' })).toBeTruthy();
+  expect(screen.queryByRole('form', { name: 'Vendor sign in' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
   expect(screen.getByRole('form', { name: 'Vendor sign in' })).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Sign in securely' })).toBeTruthy();
   expect(screen.queryByRole('alert')).toBeNull();

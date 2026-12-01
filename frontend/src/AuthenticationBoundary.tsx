@@ -12,7 +12,11 @@ export default function AuthenticationBoundary({permission,mode,children}:{permi
  const session=useSession();
  if(session.loading)return <Shell mode={mode}><p role="status">Restoring your secure session…</p></Shell>;
  if(session.status==='error')return <Shell mode={mode}><p role="alert">Your secure session could not be verified. Protected workspace access is unavailable. Reload or sign in again.</p></Shell>;
- if(!session.account)return <Shell mode={mode}><LoginPanel audience={mode==='pos'?'vendor':'customer'}/></Shell>;
+ // The POS Shell owns the staff sign-in action in its header. Do not mount a
+ // second vendor LoginPanel inside the anonymous POS prompt.
+ if(!session.account)return mode==='pos'
+  ? <Shell mode={mode}>{null}</Shell>
+  : <Shell mode={mode}><LoginPanel audience="customer"/></Shell>;
  const wrongActor=mode==='pos'
   ?session.account.actorType!=='VENDOR'||session.account.tenantId===null||!session.account.membershipId
   :permission==='CUSTOMER'&&session.account.actorType!=='CUSTOMER';

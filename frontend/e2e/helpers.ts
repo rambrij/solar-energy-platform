@@ -12,9 +12,9 @@ export const demo = {
 
 export async function signIn(page: Page, username: string, password: string): Promise<string> {
   if (page.url() === 'about:blank') await page.goto('/');
-  const form = page.getByRole('form', { name: /^(Sign in|Vendor sign in)$/ });
+  const form = page.getByRole('form', { name: /^(Sign in|Vendor sign in)$/ }).first();
   if (!(await form.isVisible().catch(() => false))) {
-    await page.getByRole('button', { name: /^(Sign in \/ Register|Sign in)$/ }).click();
+    await page.getByRole('button', { name: /^(Sign in \/ Register|Sign in)$/ }).first().click();
   }
   await expect(form).toBeVisible();
   await page.getByLabel('Email or username').fill(username);

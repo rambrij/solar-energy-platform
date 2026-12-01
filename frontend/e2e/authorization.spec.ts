@@ -52,8 +52,9 @@ test('Anonymous visitor: Vendor POS explains the required staff sign-in and hide
   await page.goto('/vendor/pos');
   await expect(page.getByRole('heading', { name: 'Sign in to Store POS' })).toBeVisible();
   await expect(page.getByText(/authorized Vendor Admins and Vendor Employees/)).toBeVisible();
-  await expect(page.getByRole('form', { name: 'Vendor sign in' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible();
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page.getByRole('form', { name: 'Vendor sign in' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Create a customer account' })).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Open cashier session' })).toHaveCount(0);
 });
@@ -327,6 +328,8 @@ test('Expired refresh session: protected POS route returns to the sign-in bounda
   await page.route('**/api/v1/auth/refresh', route => route.fulfill({ status: 401, contentType: 'application/json', body: '{}' }));
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Sign in to Store POS' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible();
+  await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page.getByRole('form', { name: 'Vendor sign in' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Create a customer account' })).toHaveCount(0);
 });

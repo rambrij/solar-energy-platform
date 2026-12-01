@@ -633,6 +633,30 @@
       "backendOperation": "GET /api/v1/customer/cart/history"
     },
     {
+      "id": "customer-cart-package-add",
+      "component": "Marketplace.tsx",
+      "trigger": "button",
+      "method": "POST",
+      "endpoint": "/api/v1/customer/cart/packages",
+      "permissions": [
+        "CUSTOMER"
+      ],
+      "actor": "CUSTOMER",
+      "backendOperation": "POST /api/v1/customer/cart/packages"
+    },
+    {
+      "id": "customer-cart-package-remove",
+      "component": "Marketplace.tsx",
+      "trigger": "button",
+      "method": "DELETE",
+      "endpoint": "/api/v1/customer/cart/packages/{packageId}",
+      "permissions": [
+        "CUSTOMER"
+      ],
+      "actor": "CUSTOMER",
+      "backendOperation": "DELETE /api/v1/customer/cart/packages/{packageId}"
+    },
+    {
       "id": "customer-cart-quote",
       "component": "Marketplace.tsx",
       "trigger": "button",
@@ -1253,18 +1277,6 @@
       "backendOperation": "GET /api/v1/customer/warranties"
     },
     {
-      "id": "marketplace-header-customer-name",
-      "component": "SessionControls.tsx",
-      "trigger": "load",
-      "method": "GET",
-      "endpoint": "/api/v1/customer/profile",
-      "permissions": [
-        "CUSTOMER"
-      ],
-      "actor": "CUSTOMER",
-      "backendOperation": "GET /api/v1/customer/profile"
-    },
-    {
       "id": "marketplace-enquiry-profile-prefill",
       "component": "MarketplaceEnquiryForm.tsx",
       "trigger": "load",
@@ -1285,6 +1297,28 @@
       "permissions": [],
       "actor": "PUBLIC",
       "backendOperation": "POST /api/v1/marketplace/vendors/{slug}/enquiries"
+    },
+    {
+      "id": "marketplace-header-customer-name",
+      "component": "SessionControls.tsx",
+      "trigger": "load",
+      "method": "GET",
+      "endpoint": "/api/v1/customer/profile",
+      "permissions": [
+        "CUSTOMER"
+      ],
+      "actor": "CUSTOMER",
+      "backendOperation": "GET /api/v1/customer/profile"
+    },
+    {
+      "id": "marketplace-vendor-package-detail",
+      "component": "MarketplaceVendorActions.tsx",
+      "trigger": "load",
+      "method": "GET",
+      "endpoint": "/api/v1/marketplace/vendors/{slug}/packages/{packageId}",
+      "permissions": [],
+      "actor": "PUBLIC",
+      "backendOperation": "GET /api/v1/marketplace/vendors/{slug}/packages/{packageId}"
     },
     {
       "id": "marketplace-vendor-package-list",
@@ -4985,6 +5019,14 @@
       "actions": [
         "solar-package-update",
         "solar-package-create"
+      ]
+    },
+    "MarketplaceVendorActions.tsx:39": {
+      "fn": "marketplaceApi",
+      "argument": "endpoint",
+      "actions": [
+        "marketplace-vendor-package-detail",
+        "marketplace-vendor-package-list"
       ]
     }
   },

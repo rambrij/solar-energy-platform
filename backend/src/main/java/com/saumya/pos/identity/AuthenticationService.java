@@ -292,7 +292,7 @@ public class AuthenticationService {
   if(!Objects.equals(current.membershipId(),details.membershipId()))
    throw new ResponseStatusException(FORBIDDEN,"Actor membership context changed");
   if(current.actorType()!=ActorType.VENDOR||workspaceDisplay==null||current.tenantId()==null||current.branchId()==null)return current;
-  return workspaceDisplay.display(current.tenantId(),current.branchId())
+  return workspaceDisplay.display()
    .map(display->new Account(current.username(),current.tenantId(),current.branchId(),current.permissions(),
     current.actorType(),current.membershipId(),current.availableActorTypes(),display.vendorName(),display.branchName()))
    .orElse(current);

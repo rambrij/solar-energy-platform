@@ -61,10 +61,8 @@ class AuthenticationServiceTest {
   var environment=new MockEnvironment();environment.setActiveProfiles("test");
   var service=new AuthenticationService(users,customers,null,null,membership,encoder,
     new JwtService("",environment,Clock.systemUTC()),Clock.systemUTC(),platform,environment);
-  ReflectionTestUtils.setField(service,"workspaceDisplay",(VendorWorkspaceDisplay)(tenant,branch)->{
-   assertThat(tenant).isEqualTo(7L);assertThat(branch).isEqualTo(9L);
-   return Optional.of(new VendorWorkspaceDisplay.Display("Helio Rural Energy","North Depot"));
-  });
+  ReflectionTestUtils.setField(service,"workspaceDisplay",(VendorWorkspaceDisplay)()->
+   Optional.of(new VendorWorkspaceDisplay.Display("Helio Rural Energy","North Depot")));
   var authentication=UsernamePasswordAuthenticationToken.authenticated("employee@example.test",null,List.of());
   authentication.setDetails(new ActorSessionDetails(
     "VENDOR",7L,"7:employee@example.test","family"));

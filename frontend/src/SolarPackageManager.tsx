@@ -49,7 +49,7 @@ export default function SolarPackageManager(){
  const [products,setProducts]=useState<Product[]>([]),[packages,setPackages]=useState<SolarPackage[]>([]);
  const [selected,setSelected]=useState<SolarPackage>(),[form,setForm]=useState(empty),[quantities,setQuantities]=useState<Record<number,string>>({}),[componentRolesByProduct,setComponentRolesByProduct]=useState<Record<number,string>>({}),[componentSpecs,setComponentSpecs]=useState<Record<number,ComponentSpec>>({});
  const [imageProduct,setImageProduct]=useState(''),[images,setImages]=useState<Image[]>([]),[file,setFile]=useState<File>(),[alt,setAlt]=useState(''),[imageReason,setImageReason]=useState('');
- const [busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
+ const [busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[showEditor,setShowEditor]=useState(false),[showImageUpload,setShowImageUpload]=useState(false);
  const canView=has('PRODUCT_VIEW'),canCreate=has('PRODUCT_CREATE')&&has('PRICE_UPDATE'),canUpdate=has('PRODUCT_UPDATE');
  useEffect(()=>{if(canView)void load();},[canView]);
  async function load(){
@@ -61,7 +61,7 @@ export default function SolarPackageManager(){
   finally{setBusy(false);}
  }
  function choose(pkg?:SolarPackage){
-  setSelected(pkg);
+  setSelected(pkg);setShowEditor(true);
   setForm(pkg?{sku:pkg.sku,name:pkg.name,brand:pkg.brand,systemType:pkg.systemType,batteryIncluded:pkg.batteryIncluded,
    warrantySummary:pkg.warrantySummary,technicalSpecifications:pkg.technicalSpecifications,description:pkg.description??'',
    capacity:String(pkg.systemCapacityKw),price:pkg.packagePrice==null?'':String(pkg.packagePrice),tax:pkg.taxRate==null?'':String(pkg.taxRate),
@@ -95,12 +95,12 @@ export default function SolarPackageManager(){
   setBusy(true);setError('');setNotice('');
   try{
    await vendorApi(selected?'/packages/'+selected.id:'/packages',selected?'PUT':'POST',body);
-   setNotice(selected?'Solar package updated.':'Solar package created.');choose();await load();
+   setNotice(selected?'Solar package updated.':'Solar package created.');choose();setShowEditor(false);await load();
   }catch(e){setError((e as Error).message||'Solar package could not be saved.');}
   finally{setBusy(false);}
  }
  async function loadImages(productId:string){
-  setImageProduct(productId);setImages([]);
+  setImageProduct(productId);setImages([]);setShowImageUpload(false);
   if(!productId)return;
   setBusy(true);setError('');
   try{setImages(await vendorApi(`/products/${encodeURIComponent(productId)}/images`));}
@@ -112,7 +112,7 @@ export default function SolarPackageManager(){
   setBusy(true);setError('');setNotice('');
   try{
    await vendorUpload(`/products/${encodeURIComponent(imageProduct)}/images`,file,alt,imageReason.trim());
-   setNotice('Product image uploaded.');setFile(undefined);setAlt('');setImageReason('');
+   setNotice('Product image uploaded.');setFile(undefined);setAlt('');setImageReason('');setShowImageUpload(false);
    await loadImages(imageProduct);
   }catch(e){setError((e as Error).message||'Product image upload failed.');}
   finally{setBusy(false);}
@@ -131,12 +131,12 @@ export default function SolarPackageManager(){
   <h2>Solar packages & product images</h2>
   <p>Build vendor-owned solar system packages from products in this tenant catalogue. Product images are stored in tenant-scoped object storage.</p>
   {error&&<p role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}
-  <div className="pagination-controls"><button type="button" disabled={busy||!canView} onClick={()=>void load()}>Refresh packages and products</button><button type="button" disabled={busy||!canCreate} onClick={()=>choose()}>New solar package</button></div>
+  <div className="pagination-controls"><button type="button" disabled={busy||!canView} onClick={()=>void load()}>Refresh packages and products</button>{canCreate&&<button type="button" disabled={busy} onClick={()=>choose()}>New solar package</button>}</div>
   <h3>Existing packages</h3>
   {!packages.length&&<p>No solar packages have been created yet.</p>}
   <ul>{packages.map(pkg=><li key={pkg.id}><strong>{pkg.name}</strong> — {pkg.sku} — {pkg.systemCapacityKw} kW — {pkg.published?'Published':'Unpublished'} {pkg.packagePrice!=null?'— ₹'+pkg.packagePrice:''}
-   <button type="button" disabled={busy||!canUpdate} onClick={()=>choose(pkg)}>Edit package {pkg.name}</button></li>)}</ul>
-  <form onSubmit={event=>{event.preventDefault();void save();}}>
+   {canUpdate&&<button type="button" disabled={busy} onClick={()=>choose(pkg)}>Edit package {pkg.name}</button>}</li>)}</ul>
+  {showEditor&&<form onSubmit={event=>{event.preventDefault();void save();}}>
    <h3>{selected?'Edit solar package':'Create solar package'}</h3>
    <fieldset disabled={busy||(!selected&&!canCreate)||(!!selected&&!canUpdate)}>
     <label>Package name<input required maxLength={160} value={form.name} onChange={e=>setForm(v=>({...v,name:e.target.value}))}/></label>
@@ -169,17 +169,19 @@ export default function SolarPackageManager(){
     <label>Change reason<input required maxLength={250} value={form.reason} onChange={e=>setForm(v=>({...v,reason:e.target.value}))}/></label>
     <button disabled={busy||!form.sku.trim()||!form.name.trim()||!form.reason.trim()||!Object.values(quantities).some(q=>Number(q)>0)}>Save solar package</button>
    </fieldset>
-   {selected&&<button type="button" className="secondary" disabled={busy} onClick={()=>choose()}>Cancel package edit</button>}
-  </form>
+   <button type="button" className="secondary" disabled={busy} onClick={()=>{setShowEditor(false);setSelected(undefined);}}>Cancel</button>
+  </form>}
   <hr/>
   <h3>Product image gallery</h3>
   <label>Select product<select disabled={busy} value={imageProduct} onChange={e=>void loadImages(e.target.value)}><option value="">Choose a product</option>{products.map(product=><option key={product.id} value={product.id}>{product.name} ({product.sku})</option>)}</select></label>
   {imageProduct&&<><ul>{images.map(image=><li key={image.id}><VendorImagePreview productId={imageProduct} image={image}/><span>{image.contentType} · {Math.round(image.byteSize/1024)} KB</span>{canUpdate&&<button type="button" disabled={busy} onClick={()=>void deactivateImage(image.id)}>Remove image</button>}</li>)}</ul>
-   {canUpdate&&<form onSubmit={event=>{event.preventDefault();void uploadImage();}}>
+   {canUpdate&&!showImageUpload&&<button type="button" disabled={busy} onClick={()=>setShowImageUpload(true)}>Add product image</button>}
+   {canUpdate&&showImageUpload&&<form onSubmit={event=>{event.preventDefault();void uploadImage();}}>
     <label>Product image (PNG, JPEG or WebP, max 5 MB)<input type="file" accept="image/png,image/jpeg,image/webp" onChange={e=>setFile(e.target.files?.[0])}/></label>
     <label>Image description<input maxLength={180} value={alt} onChange={e=>setAlt(e.target.value)}/></label>
     <label>Upload reason<input required maxLength={250} value={imageReason} onChange={e=>setImageReason(e.target.value)}/></label>
     <button disabled={busy||!canUpdate||!file||!imageReason.trim()}>Upload product image</button>
+    <button type="button" className="secondary" disabled={busy} onClick={()=>setShowImageUpload(false)}>Cancel</button>
    </form>}
   </>}
  </section>;

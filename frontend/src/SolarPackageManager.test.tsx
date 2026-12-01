@@ -32,6 +32,7 @@ it('loads preview bytes with the authenticated helper and releases the preview o
  createObjectURL.mockReturnValue('blob:preview');
  vi.mocked(authenticatedFetch).mockResolvedValue(new Response(new Blob(['demo'], { type: 'image/png' })));
  const { unmount } = render(<SolarPackageManager />);
+ expect(screen.queryByLabelText('Package name')).toBeNull();
  await screen.findByRole('option', { name: 'Solar panel (PV7)' });
  fireEvent.change(screen.getByLabelText('Select product'), { target: { value: '7' } });
  const preview = await screen.findByRole('img', { name: 'Panel front' });

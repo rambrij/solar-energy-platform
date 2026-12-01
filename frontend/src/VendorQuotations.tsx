@@ -25,7 +25,7 @@ export default function VendorQuotations(){
  const [validityDays,setValidityDays]=useState('30');
  const [terms,setTerms]=useState('');
  const [reason,setReason]=useState('');
- const [editing,setEditing]=useState(false);
+ const [editing,setEditing]=useState(false),[showEditor,setShowEditor]=useState(false);
  const [loading,setLoading]=useState(true);
  const [saving,setSaving]=useState(false);
  const [error,setError]=useState('');
@@ -67,7 +67,7 @@ export default function VendorQuotations(){
  function startRevision(quote:Quote){
   const current=newest(quote);
   if(!current||quote.status!=='OPEN')return;
-  setSelectedQuoteId(quote.id);setLeadId(String(quote.enquiryId));setEditing(true);
+  setSelectedQuoteId(quote.id);setLeadId(String(quote.enquiryId));setEditing(true);setShowEditor(true);
   setItems(current.items.map(line=>({productId:String(line.productId),quantity:line.quantity})));
   setValidityDays('30');setTerms(current.terms??'');setReason('');setNotice('');setError('');
  }
@@ -82,7 +82,7 @@ export default function VendorQuotations(){
     ?await vendorApi(revisionPath,'POST',payload) as Quote
     :await vendorApi('/quotations','POST',{enquiryId:Number(leadId),...payload}) as Quote;
    setQuotes(current=>[result,...current.filter(quote=>quote.id!==result.id)]);
-   setSelectedQuoteId(result.id);setEditing(false);setReason('');
+   setSelectedQuoteId(result.id);setEditing(false);setShowEditor(false);setReason('');
    setNotice(editing?'Quotation revision sent. Prices are saved in that revision.':'Quotation sent. The customer can now review it in My Quotations.');
   }catch(e){setError((e as Error).message||'Quotation could not be sent.');}
   finally{setSaving(false);}
@@ -118,7 +118,8 @@ export default function VendorQuotations(){
     <ul>{revision.items.map(line=><li key={line.productId}>{line.name} × {line.quantity} · {money(line.unitPrice)} each + {money(line.tax)} tax · {money(line.total)}</li>)}</ul>
    </article>)}
   </section>}
-  {canUpdate&&<section aria-label={editing?'Create quotation revision':'Create quotation'}>
+  {canUpdate&&!showEditor&&<button type="button" disabled={saving||loading} onClick={()=>{setEditing(false);setSelectedQuoteId(null);setLeadId('');setItems([{productId:'',quantity:1}]);setTerms('');setReason('');setShowEditor(true);}}>Create quotation</button>}
+  {canUpdate&&showEditor&&<section aria-label={editing?'Create quotation revision':'Create quotation'}>
    <h3>{editing&&selectedQuote?'Create revision for quotation #'+selectedQuote.id:'Send a new quotation'}</h3>
    <form onSubmit={submit}>
     {!editing&&<label>Customer enquiry
@@ -154,7 +155,7 @@ export default function VendorQuotations(){
     <button type="submit" disabled={saving||loading||!canUpdate||!reason.trim()||!items.length||items.some(line=>!line.productId||!Number.isInteger(line.quantity)||line.quantity<1||line.quantity>10000)||(!editing&&!leadId)||!Number.isInteger(Number(validityDays))||Number(validityDays)<1||Number(validityDays)>90}>
      {saving?'Sending…':editing?'Send quotation revision':'Send quotation'}
     </button>
-    {editing&&<button type="button" className="secondary" disabled={saving} onClick={()=>{setEditing(false);setItems([{productId:'',quantity:1}]);setReason('');}}>Cancel revision</button>}
+    <button type="button" className="secondary" disabled={saving} onClick={()=>{setShowEditor(false);setEditing(false);setItems([{productId:'',quantity:1}]);setReason('');}}>Cancel</button>
    </form>
   </section>}
   <button type="button" className="secondary" disabled={loading||saving} onClick={()=>void refresh()}>Refresh quotations</button>

@@ -6,6 +6,8 @@ export type Account={
  tenantId:number|null;
  branchId:number|null;
  membershipId:string|null;
+ vendorName?:string|null;
+ branchName?:string|null;
  permissions:string[];
  actorType:ActorType;
  availableActorTypes:ActorType[];
@@ -114,7 +116,9 @@ async function loadAuthoritativeAccount():Promise<Account>{
     !Array.isArray(value.permissions)||!value.permissions.every((permission:unknown)=>typeof permission==='string')||
     !(value.tenantId===null||(typeof value.tenantId==='number'&&Number.isSafeInteger(value.tenantId)))||
     !(value.branchId===null||(typeof value.branchId==='number'&&Number.isSafeInteger(value.branchId)))||
-    !(value.membershipId===null||typeof value.membershipId==='string')){
+    !(value.membershipId===null||typeof value.membershipId==='string')||
+    !(value.vendorName===undefined||value.vendorName===null||typeof value.vendorName==='string')||
+    !(value.branchName===undefined||value.branchName===null||typeof value.branchName==='string')){
   throw new AuthError(403,'The server returned an invalid authenticated-session snapshot.');
  }
  const permissions=[...new Set(value.permissions as string[])];
@@ -140,7 +144,7 @@ async function loadAuthoritativeAccount():Promise<Account>{
  }
  const validActors=[...new Set(value.availableActorTypes as ActorType[])];
  return {
-  username:value.username,tenantId,branchId,membershipId,permissions,actorType:value.actorType,
+  username:value.username,tenantId,branchId,membershipId,vendorName:value.vendorName??null,branchName:value.branchName??null,permissions,actorType:value.actorType,
   availableActorTypes:[...new Set(validActors)]
  };
 }

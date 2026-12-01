@@ -88,14 +88,24 @@ it('requires an active tenant membership even when the actor type says Vendor', 
   expect(screen.queryByText('Protected POS content')).toBeNull();
 });
 
-it('keeps the platform-selected public Marketplace out of the vendor workspace header', async () => {
+it('keeps POS navigation in the sidebar without a duplicate top navigation link', async () => {
   window.history.replaceState({}, '', '/vendor/pos');
   grantPermissions(posPermissions);
   render(<Shell mode="pos"><section><h2>Vendor workspace</h2></section></Shell>);
-
-  const mainNavigation = await screen.findByRole('navigation', { name: 'Main navigation' });
-  expect(within(mainNavigation).queryByRole('link', { name: 'Marketplace' })).toBeNull();
-  expect(within(mainNavigation).getByRole('link', { name: 'Store POS' }).getAttribute('href')).toBe('/vendor/pos');
+  expect(screen.queryByRole('navigation', { name: 'Main navigation' })).toBeNull();
+  const sections=within(screen.getByRole('navigation', { name: 'Workspace sections' }));
+  expect(sections.getByRole('link', { name: 'Cashier Session' }).getAttribute('href')).toBe('/vendor/pos');
+});
+it('shows authenticated vendor and branch labels in the POS workspace bar',async()=>{
+  window.history.replaceState({}, '', '/vendor/pos');
+  grantPermissions(posPermissions);
+  const current=mockUseSession.mock.results.at(-1)?.value;
+  mockUseSession.mockReturnValue({...current,account:{...current.account,vendorName:'Helio Rural Energy',branchName:'North Depot'}});
+  const {container}=render(<Shell mode="pos"><section><h2>Vendor workspace</h2></section></Shell>);
+  const bar=container.querySelector('.workspace-bar')!;
+  expect(bar.textContent).toContain('Helio Rural Energy');
+  expect(bar.textContent).toContain('North Depot');
+  expect(bar.textContent).not.toContain('Saumya Solar Energy');
 });
 
 it('blocks direct navigation to a POS page without its exact permission', async () => {
@@ -197,6 +207,19 @@ it('allows a vendor employee with a narrow page grant to enter without POS_VIEW'
 });
 
 
+it('opens the active sidebar group and allows another group to collapse it',async()=>{
+  window.history.replaceState({}, '', '/vendor/pos/products');
+  grantPermissions(posPermissions);
+  render(<Shell mode="pos"><section><h2>Manage products</h2></section></Shell>);
+  const nav=within(screen.getByRole('navigation',{name:'Workspace sections'}));
+  const current=nav.getByRole('button',{name:/Catalogue & Inventory/});
+  const pos=nav.getByRole('button',{name:/POS/});
+  await waitFor(()=>expect(current.getAttribute('aria-expanded')).toBe('true'));
+  expect(pos.getAttribute('aria-expanded')).toBe('false');
+  fireEvent.click(pos);
+  expect(pos.getAttribute('aria-expanded')).toBe('true');
+  expect(current.getAttribute('aria-expanded')).toBe('false');
+});
 it('keeps the parent navigation item active for nested direct routes and refresh URLs', async () => {
   window.history.replaceState({}, '', '/vendor/pos/products/SKU-204/details?tab=stock');
   grantPermissions(posPermissions);

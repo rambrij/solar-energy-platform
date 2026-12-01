@@ -26,6 +26,7 @@ export default function Shell({ mode, children, availableIds, marketplaceNavigat
   marketplaceNavigation?: Pick<React.ComponentProps<typeof MarketplaceNavigation>, 'storefrontSlug' | 'categories' | 'categoriesUnavailable' | 'onBrowseCategories'>;
 }) {
   const [open, setOpen] = useState(false);
+  const [expandedGroup, setExpandedGroup] = useState<string | null>(null);
   const route = useWorkspaceRoute(mode);
   const toggle = useRef<HTMLButtonElement>(null);
   const navigationRef = useRef<HTMLElement>(null);
@@ -61,6 +62,7 @@ export default function Shell({ mode, children, availableIds, marketplaceNavigat
   const breadcrumbItems = publicRoute ? allItems : items;
   const selected = routeAllowed ? selectedNavigation(breadcrumbItems, route) : undefined;
   const groups = Array.from(new Set(items.map(item => item.group)));
+  useEffect(() => { setExpandedGroup(selected?.group ?? null); }, [route, selected?.group]);
   const homePath = mode === 'pos' ? '/vendor/pos' : marketplaceNavigation?.storefrontSlug
     ? '/vendors/' + encodeURIComponent(marketplaceNavigation.storefrontSlug) + '/products' : '/shop';
 
@@ -95,7 +97,7 @@ export default function Shell({ mode, children, availableIds, marketplaceNavigat
       if (event.key !== 'Tab' || !navigationRef.current) return;
       const focusable = Array.from(
         navigationRef.current.querySelectorAll<HTMLElement>('a[href], button:not([disabled])')
-      );
+      ).filter(element => !element.closest('[hidden], [aria-hidden="true"]'));
       if (!focusable.length) return;
       const first = focusable[0];
       const last = focusable[focusable.length - 1];
@@ -128,20 +130,19 @@ export default function Shell({ mode, children, availableIds, marketplaceNavigat
           <span className="brand-mark"><SolarMark /></span>
           <span className="brand-copy">Saumya Solar<small>ENERGY FOR A BRIGHTER TOMORROW</small></span>
         </a>
-        {mode === 'online' ? <MarketplaceNavigation route={route} {...marketplaceNavigation} /> : items.some(item => item.id === 'checkout') && (
-          <nav className="primary-navigation" aria-label="Main navigation">
-            <a href="/vendor/pos" aria-current={route === 'checkout' ? 'page' : undefined}>Store POS</a>
-          </nav>
-        )}
+        {mode === 'online' && <MarketplaceNavigation route={route} {...marketplaceNavigation} />}
         <div className="header-tools">
           <SessionControls greetCustomer={mode === 'online'} loginAudience={mode === 'pos' ? 'vendor' : 'customer'} customerDisplayName={customerDisplayName} />
         </div>
       </header>
 
       <div className="workspace-bar">
-        <span className="workspace-label"><span className="status-dot" />{mode === 'pos' ? 'Retail workspace' : 'Solar marketplace'}</span>
-        <span className="workspace-context">{mode === 'pos' ? 'Store operations' : 'Shop the platform-selected solar vendor'}</span>
-        <span className="workspace-bar-note">Saumya Solar Energy</span>
+        <span className="workspace-label"><span className="status-dot" />{mode === 'pos' ? 'Retail Workspace' : 'Solar Marketplace'}</span>
+        <span className="workspace-context">{mode === 'pos' ? 'Store Operations' : 'Shop the platform-selected solar vendor'}</span>
+        {mode === 'pos' && <span className="workspace-bar-note" aria-label="Authenticated vendor and assigned branch">
+          <strong>{permissions?.vendorName || 'Vendor workspace'}</strong>
+          <span>{permissions?.branchName || (permissions?.branchId != null ? 'Branch #' + permissions.branchId : 'Branch unavailable')}</span>
+        </span>}
       </div>
 
       <div className="workspace-layout">
@@ -160,15 +161,24 @@ export default function Shell({ mode, children, availableIds, marketplaceNavigat
               <strong>{mode === 'pos' ? 'Store operations' : 'Marketplace'}</strong>
               <span>{mode === 'pos' ? 'Sales, stock and service' : 'Browse and manage purchases'}</span>
             </div>
-            {groups.map(group => <div className={`workspace-menu-group ${selected?.group === group ? 'is-active' : ''}`} key={group}>
-              <h2>{group}{selected?.group === group && <span className="workspace-current-section">Current section</span>}</h2>
-              <ul>{items.filter(item => item.group === group).map(item => <li key={item.id}>
-                <a href={navigationPath(mode, item.id)} aria-current={selected?.id === item.id ? 'page' : undefined} onClick={event => navigate(event, item.id)}>
-                  <span>{item.label}</span>
-                  {selected?.id === item.id && <><span className="navigation-active-mark" aria-hidden="true" /><span className="navigation-current-text" aria-hidden="true">Current page</span></>}
-                </a>
-              </li>)}</ul>
-            </div>)}
+            {groups.map((group, index) => {
+              const expanded = expandedGroup === group;
+              const groupId = `workspace-group-${index}`;
+              return <div className={`workspace-menu-group ${selected?.group === group ? 'is-active' : ''} ${expanded ? 'is-expanded' : ''}`} key={group}>
+                <h2><button type="button" className="workspace-menu-group-toggle" aria-expanded={expanded} aria-controls={groupId}
+                  onClick={() => setExpandedGroup(current => current === group ? null : group)}>
+                  <span>{group}</span>
+                  <span className="workspace-current-section">{selected?.group === group ? 'Current section' : ''}</span>
+                  <span className="workspace-group-chevron" aria-hidden="true">{expanded ? '−' : '+'}</span>
+                </button></h2>
+                <ul id={groupId} hidden={!expanded}>{items.filter(item => item.group === group).map(item => <li key={item.id}>
+                  <a href={navigationPath(mode, item.id)} aria-current={selected?.id === item.id ? 'page' : undefined} onClick={event => navigate(event, item.id)}>
+                    <span>{item.label}</span>
+                    {selected?.id === item.id && <><span className="navigation-active-mark" aria-hidden="true" /><span className="navigation-current-text" aria-hidden="true">Current page</span></>}
+                  </a>
+                </li>)}</ul>
+              </div>;
+            })}
             <div className="workspace-menu-foot"><span className="status-dot" /> Your workspace is connected</div>
           </nav>
         </aside>

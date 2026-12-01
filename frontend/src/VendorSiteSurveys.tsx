@@ -28,6 +28,7 @@ export default function VendorSiteSurveys(){
  const [saving,setSaving]=useState(false);
  const [error,setError]=useState('');
  const [notice,setNotice]=useState('');
+ const [showScheduleForm,setShowScheduleForm]=useState(false);
 
  const refresh=useCallback(async()=>{
   setBusy(true);setError('');
@@ -58,7 +59,7 @@ export default function VendorSiteSurveys(){
    });
    setSiteAddress('');setScheduledAt('');setRoofType('');setMonthlyConsumption('');
    setCapacity('');setNotes('');setReason('');
-   setNotice('Site survey scheduled.');
+   setNotice('Site survey scheduled.');setShowScheduleForm(false);
    await refresh();
   }catch(e){setError((e as Error).message||'Site survey could not be scheduled.');}
   finally{setSaving(false);}
@@ -84,7 +85,8 @@ export default function VendorSiteSurveys(){
   <p>Surveys are attached to this vendor’s existing leads. Employees see only work assigned to them; tenant managers can see all surveys for their tenant.</p>
   {error&&<p role="alert">{error}</p>}
   {notice&&<p role="status">{notice}</p>}
-  {canUpdate&&<form onSubmit={schedule}>
+  {canUpdate&&!showScheduleForm&&<button type="button" disabled={saving||busy} onClick={()=>setShowScheduleForm(true)}>Schedule a site survey</button>}
+  {canUpdate&&showScheduleForm&&<form onSubmit={schedule}>
    <h3>Schedule a site survey</h3>
    <label>Lead
     <select required value={leadId} onChange={event=>setLeadId(event.target.value)}>
@@ -116,6 +118,7 @@ export default function VendorSiteSurveys(){
    <button type="submit" disabled={saving||busy||!leadId||!siteAddress.trim()||!scheduledAt||!reason.trim()}>
     {saving?'Saving…':'Schedule survey'}
    </button>
+   <button type="button" className="secondary" disabled={saving} onClick={()=>setShowScheduleForm(false)}>Cancel</button>
   </form>}
   <h3>Scheduled and completed surveys</h3>
   {busy&&!surveys.length&&<p role="status">Loading site surveys…</p>}

@@ -23,6 +23,7 @@ it('loads tenant leads and surveys and schedules a survey against the selected l
   throw new Error('Unexpected request '+path);
  });
  render(<VendorSiteSurveys/>);
+ fireEvent.click(await screen.findByRole('button',{name:'Schedule a site survey'}));
  await screen.findByRole('option',{name:/Customer A/});
  fireEvent.change(screen.getByLabelText('Lead'),{target:{value:'21'}});
  fireEvent.change(screen.getByLabelText('Site address'),{target:{value:'12 Solar Park'}});
@@ -55,7 +56,7 @@ it('shows scheduled surveys without loading write options or rendering mutation 
  }]);
  render(<VendorSiteSurveys/>);
  await screen.findByText('12 Solar Park');
- for(const label of ['Schedule survey','Mark completed','Cancel survey']){
+ for(const label of ['Schedule a site survey','Mark completed','Cancel survey']){
   expect(screen.queryByText(label)).toBeNull();
  }
  expect(vendorApi).toHaveBeenCalledTimes(1);

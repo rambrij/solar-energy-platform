@@ -5,6 +5,8 @@ export interface UserPermissions {
  tenantId:number|null;
  branchId:number|null;
  membershipId:string|null;
+ vendorName:string|null;
+ branchName:string|null;
  permissions:string[];
  actorType:ActorType;
 }
@@ -23,7 +25,8 @@ export function usePermissions():{
  const session=useSession();
  const permissions:UserPermissions|null=session.account?{
   username:session.account.username,tenantId:session.account.tenantId,branchId:session.account.branchId,
-  membershipId:session.account.membershipId,permissions:session.account.permissions,actorType:session.account.actorType
+  membershipId:session.account.membershipId,vendorName:session.account.vendorName??null,branchName:session.account.branchName??null,
+  permissions:session.account.permissions,actorType:session.account.actorType
  }:null;
  const hasPermission=(permission:string)=>permissions?.permissions.includes(permission)??false;
  const hasAnyPermission=(...perms:string[])=>!!permissions&&perms.some(p=>permissions.permissions.includes(p));

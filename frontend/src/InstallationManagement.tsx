@@ -31,6 +31,7 @@ export default function InstallationManagement(){
  const [busy,setBusy]=useState(false);
  const [error,setError]=useState('');
  const [notice,setNotice]=useState('');
+ const [showCreateForm,setShowCreateForm]=useState(false);
 
  const refresh=useCallback(async()=>{
   setBusy(true);setError('');
@@ -58,7 +59,7 @@ export default function InstallationManagement(){
     orderId,siteAddress:siteAddress.trim(),scheduledAt:new Date(scheduledAt).toISOString(),
     assignedTo,reason:reasons.trim()
    });
-   setOrderId('');setSiteAddress('');setScheduledAt('');setReasons('');
+   setOrderId('');setSiteAddress('');setScheduledAt('');setReasons('');setShowCreateForm(false);
    setNotice('Installation job created and assigned.');
    await refresh();
   }catch(e){setError((e as Error).message||'Installation job was not created.');}
@@ -127,7 +128,7 @@ export default function InstallationManagement(){
   {error&&<p role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}
   {canAssign&&<section aria-label="Create installation job">
    <h3>Paid orders awaiting installation</h3>
-   {orders.length===0?<p>No paid online customer orders are awaiting installation.</p>:<form onSubmit={create}>
+   {orders.length===0?<p>No paid online customer orders are awaiting installation.</p>:<>{!showCreateForm&&<button type="button" disabled={busy} onClick={()=>setShowCreateForm(true)}>Create installation job</button>}{showCreateForm&&<form onSubmit={create}>
     <label>Paid order
      <select required value={orderId} onChange={e=>setOrderId(e.target.value)}>
       <option value="">Select a paid order</option>
@@ -151,7 +152,8 @@ export default function InstallationManagement(){
      <input required maxLength={500} value={reasons} onChange={e=>setReasons(e.target.value)}/>
     </label>
     <button disabled={busy||!orderId||!siteAddress.trim()||!scheduledAt||!assignedTo||!reasons.trim()}>Create installation job</button>
-   </form>}
+    <button type="button" className="secondary" disabled={busy} onClick={()=>setShowCreateForm(false)}>Cancel</button>
+   </form>}</>}
   </section>}
   <section aria-label="Installation job register">
    <h3>Installation jobs</h3>

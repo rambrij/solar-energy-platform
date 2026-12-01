@@ -56,6 +56,8 @@ describe('VendorAccessAdmin role editor',()=>{
 
  it('offers only server-resolved vendor permissions and never exposes platform permissions',async()=>{
   render(<VendorAccessAdmin mode="roles"/>);
+  expect(screen.queryByTestId('create-role-form')).toBeNull();
+  fireEvent.click(await screen.findByRole('button',{name:'Create tenant role'}));
   const form=await screen.findByTestId('create-role-form');
   expect(within(form).getByRole('checkbox',{name:'PRODUCT_VIEW'})).toBeTruthy();
   expect(within(form).getByRole('checkbox',{name:'POS_VIEW'})).toBeTruthy();
@@ -193,11 +195,11 @@ it('shows empty effective access and ignores a response for a previously selecte
  });
  render(<VendorAccessAdmin mode="employees"/>);
  const first=await screen.findByText('first@vendor.test');
- fireEvent.click(within(first.closest('article')!).getByRole('button',{name:'Manage'}));
+ fireEvent.click(within(first.closest('tr')!).getByRole('button',{name:'Manage'}));
  fireEvent.click(screen.getByRole('button',{name:'Preview effective permissions'}));
  expect(screen.getByText(/Checking effective permissions/)).toBeTruthy();
  const second=screen.getByText('second@vendor.test');
- fireEvent.click(within(second.closest('article')!).getByRole('button',{name:'Manage'}));
+ fireEvent.click(within(second.closest('tr')!).getByRole('button',{name:'Manage'}));
  fireEvent.click(screen.getByRole('button',{name:'Preview effective permissions'}));
  expect(await screen.findByText('No effective permissions.')).toBeTruthy();
  expect(screen.getByText(/Saved branch #13.*Disabled.*none assigned/)).toBeTruthy();
@@ -222,8 +224,8 @@ it('uses tenant branch names to move an employee without accepting a raw branch 
  });
  render(<VendorAccessAdmin mode="employees"/>);
  const row=await screen.findByText('staff@vendor.test');
- expect(within(row.closest('article')!).getByText(/Branch Main branch/)).toBeTruthy();
- fireEvent.click(within(row.closest('article')!).getByRole('button',{name:'Manage'}));
+ expect(within(row.closest('tr')!).getByText('Main branch')).toBeTruthy();
+ fireEvent.click(within(row.closest('tr')!).getByRole('button',{name:'Manage'}));
  const branchSelect=screen.getByLabelText('New branch');
  expect(within(branchSelect).getByRole('option',{name:'North branch (#13)'})).toBeTruthy();
  fireEvent.change(branchSelect,{target:{value:'13'}});
@@ -244,6 +246,8 @@ it('shows the invitation expiry and a token-free activation page link',async()=>
   return {permissions:[]};
  });
  render(<VendorAccessAdmin mode="employees"/>);
+ expect(screen.queryByLabelText('Initial role')).toBeNull();
+ fireEvent.click(await screen.findByRole('button',{name:'Invite Employee'}));
  const initialRole=await screen.findByLabelText('Initial role');
  await screen.findByRole('option',{name:'Sales role'});
  fireEvent.change(screen.getByLabelText('Employee email'),{target:{value:'new@vendor.test'}});
@@ -272,7 +276,7 @@ it('shows tenant-scoped invitation status and allows a reasoned resend without e
  });
  render(<VendorAccessAdmin mode="employees"/>);
  const row=await screen.findByText('staff@vendor.test');
- fireEvent.click(within(row.closest('article')!).getByRole('button',{name:'Manage'}));
+ fireEvent.click(within(row.closest('tr')!).getByRole('button',{name:'Manage'}));
  expect(await screen.findByText('Invitation expired')).toBeTruthy();
  expect(screen.queryByText(/old-token/)).toBeNull();
  fireEvent.change(screen.getAllByLabelText('Audit reason').at(-1)!,{target:{value:'Employee requested a fresh invitation'}});
@@ -293,12 +297,27 @@ it('does not offer resend for an already active employee identity',async()=>{
  });
  render(<VendorAccessAdmin mode="employees"/>);
  const row=await screen.findByText('active@vendor.test');
- fireEvent.click(within(row.closest('article')!).getByRole('button',{name:'Manage'}));
+ fireEvent.click(within(row.closest('tr')!).getByRole('button',{name:'Manage'}));
  expect(await screen.findByText('Account active')).toBeTruthy();
  expect(screen.queryByRole('button',{name:'Resend invitation'})).toBeNull();
  expect(screen.queryByRole('button',{name:'Issue invitation'})).toBeNull();
 });
 
+it('does not expose hard delete and disables only with an audit reason',async()=>{
+ mockUseSession.mockReturnValue({account:{...account,permissions:['USER_VIEW','USER_DISABLE']}});
+ mockVendorApi.mockImplementation(async(path:string)=>{
+  if(path==='/employees')return [{username:'staff@vendor.test',branchId:12,enabled:true,roleIds:[],registerIds:[]}];
+  if(path==='/employees/branches')return [{id:12,name:'Main branch'}];
+  return [];
+ });
+ render(<VendorAccessAdmin mode="employees"/>);
+ const employee=await screen.findByText('staff@vendor.test');
+ const row=employee.closest('tr')!;
+ expect(within(row).queryByRole('button',{name:/Delete employee/i})).toBeNull();
+ fireEvent.click(within(row).getByRole('button',{name:'Manage'}));
+ expect((screen.getByRole('button',{name:'Disable employee'}) as HTMLButtonElement).disabled).toBe(true);
+ expect(screen.getByLabelText('Audit reason')).toBeTruthy();
+});
 it('reactivates a disabled employee only with explicitly selected active roles',async()=>{
  mockUseSession.mockReturnValue({account:{...account,permissions:['USER_VIEW','USER_UPDATE','ROLE_ASSIGN','ROLE_VIEW']}});
  mockVendorApi.mockImplementation(async(path:string,method='GET',body?:any)=>{
@@ -314,14 +333,14 @@ it('reactivates a disabled employee only with explicitly selected active roles',
  });
  render(<VendorAccessAdmin mode="employees"/>);
  const row=await screen.findByText('disabled@vendor.test');
- fireEvent.click(within(row.closest('article')!).getByRole('button',{name:'Manage'}));
- const initialButton=screen.getByRole('button',{name:'Reactivate employee with selected roles'});
+ fireEvent.click(within(row.closest('tr')!).getByRole('button',{name:'Manage'}));
+ const initialButton=screen.getByRole('button',{name:'Enable employee with selected roles'});
  expect((initialButton as HTMLButtonElement).disabled).toBe(true);
  const roles=screen.getByLabelText('Role assignments');
  fireEvent.change(roles,{target:{value:'7'}});
  fireEvent.change(screen.getByLabelText('Audit reason'),{target:{value:'Approved return'}});
- expect((screen.getByRole('button',{name:'Reactivate employee with selected roles'}) as HTMLButtonElement).disabled).toBe(false);
- fireEvent.click(screen.getByRole('button',{name:'Reactivate employee with selected roles'}));
+ expect((screen.getByRole('button',{name:'Enable employee with selected roles'}) as HTMLButtonElement).disabled).toBe(false);
+ fireEvent.click(screen.getByRole('button',{name:'Enable employee with selected roles'}));
  expect(await screen.findByText('Effective permissions: POS_VIEW')).toBeTruthy();
  expect(mockVendorApi).toHaveBeenCalledWith('/employees/disabled%40vendor.test/reactivate','POST',{
   roleIds:[7],reason:'Approved return'

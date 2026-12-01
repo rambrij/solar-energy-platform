@@ -17,6 +17,7 @@ export default function VendorPaymentAccounts(){
  const [saving,setSaving]=useState(false);
  const [error,setError]=useState('');
  const [notice,setNotice]=useState('');
+ const [showForm,setShowForm]=useState(false);
 
  const refresh=useCallback(async()=>{
   if(!canView)return;
@@ -39,7 +40,7 @@ export default function VendorPaymentAccounts(){
     expectedVersion:existing?.version??0,reason:auditReason
    }) as Account;
    setAccounts(current=>[saved,...current.filter(item=>item.providerKey!==saved.providerKey)]);
-   setMerchantReference('');setReason('');
+   setMerchantReference('');setReason('');setShowForm(false);
    setNotice('Merchant account reference submitted. It remains pending until the selected provider verifies the merchant identity.');
   }catch(e){setError((e as Error).message||'Merchant account could not be submitted.');}
   finally{setSaving(false);}
@@ -61,7 +62,8 @@ export default function VendorPaymentAccounts(){
    {item.verifiedAt&&<p>Provider verified: {new Date(item.verifiedAt).toLocaleString()}</p>}
    {item.rejectionReason&&<p>Provider review: {item.rejectionReason}</p>}
   </li>)}</ul>}
-  {canUpdate&&<form aria-label="Submit merchant account reference" onSubmit={submit}>
+  {canUpdate&&!showForm&&<button type="button" disabled={saving||loading} onClick={()=>setShowForm(true)}>Add payment account</button>}
+  {canUpdate&&showForm&&<form aria-label="Submit merchant account reference" onSubmit={submit}>
    <label>Payment provider key
     <input required minLength={2} maxLength={40} pattern="[A-Za-z][A-Za-z0-9_-]{1,39}" value={providerKey} onChange={e=>setProviderKey(e.target.value)} placeholder="Provider key from your onboarding instructions"/>
    </label>
@@ -74,6 +76,7 @@ export default function VendorPaymentAccounts(){
    <button type="submit" disabled={saving||loading||!providerKey.trim()||!merchantReference.trim()||!reason.trim()}>
     {saving?'Submitting…':'Submit merchant account'}
    </button>
+   <button type="button" className="secondary" disabled={saving} onClick={()=>setShowForm(false)}>Cancel</button>
   </form>}
   <button type="button" className="secondary" disabled={loading||saving} onClick={()=>void refresh()}>Refresh account status</button>
  </section>;

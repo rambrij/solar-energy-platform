@@ -5,10 +5,10 @@ import {authenticatedFetch,restoreSession,resendCustomerEmailVerification,signIn
 function response(body:unknown,status=200){
  return {ok:status>=200&&status<300,status,json:vi.fn().mockResolvedValue(body)} as unknown as Response;
 }
-const account=(actorType:'PLATFORM'|'VENDOR'|'CUSTOMER'='VENDOR',permissions=['POS_VIEW'],tenantId:number|null=actorType==='VENDOR'?8:null)=>({
+const account=(actorType:'PLATFORM'|'VENDOR'|'CUSTOMER'='VENDOR',permissions=['POS_VIEW'],tenantId:number|null=actorType==='VENDOR'?8:null,display:Record<string,string>={})=>({
  username:'actor@example.test',tenantId,branchId:actorType==='VENDOR'?80:null,
  membershipId:actorType==='VENDOR'?`${tenantId}:actor@example.test`:null,
- permissions,actorType,
+ ...display,permissions,actorType,
  availableActorTypes:[actorType]
 });
 function authMe(value=account()){
@@ -24,6 +24,15 @@ describe('canonical authenticated session snapshot',()=>{
  beforeEach(()=>{vi.stubGlobal('fetch',vi.fn());});
  afterEach(()=>{vi.unstubAllGlobals();vi.restoreAllMocks();});
 
+ it('accepts authenticated vendor and assigned branch labels from /auth/me',async()=>{
+  const fetchMock=vi.mocked(fetch);
+  const enriched=account('VENDOR',['POS_VIEW'],8,{vendorName:'Helio Rural Energy',branchName:'North Depot'});
+  loginSequence(fetchMock,enriched);
+  await signIn('actor@example.test','safe-test-password');
+  const {result}=renderHook(()=>useSession());
+  expect(result.current.account?.vendorName).toBe('Helio Rural Energy');
+  expect(result.current.account?.branchName).toBe('North Depot');
+ });
  it('uses the exact backend Account record from /auth/me, not the login payload, and loads it once',async()=>{
   const fetchMock=vi.mocked(fetch);
   const loginAccount=account('VENDOR',['POS_VIEW']);

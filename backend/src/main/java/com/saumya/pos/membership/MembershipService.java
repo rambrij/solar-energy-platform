@@ -4,6 +4,7 @@ import com.saumya.pos.membership.internal.EmployeeMembership;
 import com.saumya.pos.membership.internal.EmployeeMembershipRepository;
 import com.saumya.pos.tenant.TenantLifecycleService;
 import com.saumya.pos.security.VendorMembershipAccess;
+import com.saumya.pos.security.VendorWorkspaceDisplay;
 import com.saumya.pos.security.VendorMembershipResolver;
 import com.saumya.pos.security.PlatformAuthorization;
 import java.util.*;
@@ -14,7 +15,7 @@ import org.springframework.web.server.ResponseStatusException;
 import org.springframework.http.HttpStatus;
 
 @Service @Transactional(readOnly=true)
-public class MembershipService implements VendorMembershipAccess {
+public class MembershipService implements VendorMembershipAccess, VendorWorkspaceDisplay {
     private final EmployeeMembershipRepository memberships;
     private final TenantLifecycleService tenants;
     private final JdbcTemplate jdbc;
@@ -55,6 +56,17 @@ public class MembershipService implements VendorMembershipAccess {
             .toList();
     }
     @Override public boolean hasMembership(String username){return memberships.findByUsernameIgnoreCase(username).isPresent();}
+    /** Resolve display labels only inside the active membership's tenant and assigned branch. */
+    @Override public Optional<VendorWorkspaceDisplay.Display> display(long tenantId,long branchId){
+        return jdbc.query("""
+            SELECT t.name AS vendor_name,b.name AS branch_name
+            FROM tenants t
+            JOIN branches b ON b.tenant_id=t.id
+            WHERE t.id=? AND b.id=?
+            """, rs -> rs.next()
+                ? Optional.of(new VendorWorkspaceDisplay.Display(rs.getString("vendor_name"),rs.getString("branch_name")))
+                : Optional.empty(), tenantId, branchId);
+    }
     public Access require(String username){return access(username).orElseThrow(()->new ResponseStatusException(HttpStatus.FORBIDDEN,"Active vendor membership required"));}
 
     @Transactional

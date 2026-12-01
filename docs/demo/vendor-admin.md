@@ -55,14 +55,42 @@ The stock receipt shows availability immediately after that receipt. Subsequent 
 ## Employee and role lifecycle
 
 1. Open **Roles & Permissions** to inspect the seeded roles. To create a limited role, enter a role key, display name, only the needed permissions, and an audit reason. For example, a stock history viewer can use `INVENTORY_VIEW` without `INVENTORY_RECEIVE`. When editing an existing role, review **Permission changes** before saving. It compares the replacement set against the loaded role version and lists the grants that will be added or removed.
-2. Open **Employees → Invite employee**. Enter a fresh demo email, your fixture branch ID, an active initial role, and an audit reason. A new identity receives a one-time invitation token. The invitation result shows the expiry and links to the vendor activation page. Share the token through an approved secure channel. The employee opens `/vendor/invitation`, pastes the token, sets a password, and signs in as Vendor. An already active identity may use its existing credentials.
+2. Open **Employees** and select **Invite Employee** to reveal the invitation form. Enter a fresh demo email, your fixture branch ID, an active initial role, and an audit reason. A new identity receives a one-time invitation token. The invitation result shows the expiry and links to the vendor activation page. Share the token through an approved secure channel. The employee opens `/vendor/invitation`, pastes the token, sets a password, and signs in as Vendor. An already active identity may use its existing credentials.
 3. In **Employees**, filter the directory by email, account status, or role where available. Choose **Manage** on the matching employee to review their assignments. **Save role assignments** saves the selected set, so include every role the employee should retain. Save POS register assignments separately where needed.
 4. Use **Preview effective permissions** to read the server-calculated grants. The result explicitly shows when the employee has no effective permissions. Review the saved branch and register assignments separately, then sign in as the employee in a separate browser session. Confirm the pages and actions match the assigned role. If you remove access, verify the affected operation is denied by the backend.
-5. Use **Disable** with an audit reason on a disposable employee if you want to demonstrate revocation. Keep at least one working administrator for the tenant.
+5. Use **Disable employee** with an audit reason on a disposable employee if you want to demonstrate revocation. Re-enable only after selecting an active role and entering a new audit reason; restore register assignments separately. Keep at least one working administrator for the tenant.
 
 The invitation sets the initial password. An eligible pending invitation can be reissued from employee administration. The current workspace has no password change or reset action for active employees.
 
 Platform grants are outside this workflow. Vendor permissions depend on active memberships, tenant roles, entitlements, and applicable branch, register, and session assignments.
+
+## Vendor employee role and permission matrix
+
+This matrix follows the implemented Version 2.0 standard role definitions in `StandardRoleTemplates`. A role title is not an authorization grant by itself. An employee receives only permissions persisted on the active vendor membership; tenant entitlements and branch, warehouse, register, assigned-record and active-session scope still apply.
+
+| Employee role | View | Create | Update / execute | Disable / enable | Approve | Manage |
+| --- | --- | --- | --- | --- | --- | --- |
+| **VENDOR_ADMIN** | Employees and roles; vendor profile; catalogue/inventory; customer relationships and CRM; leads; invoices; POS/reports; shipments, installations and service where their specific view grants are assigned | Employee invitations (`USER_CREATE`), roles (`ROLE_CREATE`), products/categories, CRM notes, service cases and other tenant operations covered by persisted grants | Employee branch/role/register assignments, tenant roles, profile, catalogue, inventory, POS, fulfilment and service operations under their individual update grants | Disable with `USER_DISABLE`; enable with `USER_UPDATE` plus `ROLE_ASSIGN` and at least one selected active role | Only explicit approval grants, such as `POS_SHIFT_VARIANCE_APPROVE`, `POS_REFUND_APPROVE`, `POS_RETURN_APPROVE` and `POS_DISCOUNT_APPROVE` | Tenant-scoped vendor operations; role delegation is restricted to the server-provided vendor permission catalogue |
+| **POS_CASHIER** | Assigned POS session, sale, bill and receipt data within register/session scope | Walk-in sales and permitted tender entries | Assigned POS session, sale and tender workflows; discounts only where separately granted | — | — | Assigned register/session operations only; no employee or role administration |
+| **SALES_MANAGER** | POS reports and authorized lead records | — | Update and assign lead records | — | — | Sales pipeline and report access only; no employee, role, price or inventory administration |
+| **INVENTORY_MANAGER** | Product, inventory and permitted return records | Receive stock (`INVENTORY_RECEIVE`) | Transfer stock (`INVENTORY_TRANSFER`) within authorized location scope | — | — | Catalogue/inventory operations; standard template does not grant product creation or employee administration |
+| **ACCOUNTANT** | POS reports, refund records and invoices | — | — | — | — | Financial read/reconciliation; refund viewing does not grant refund approval or execution |
+| **SALES_EXECUTIVE** | Authorized lead records | — | Update lead records | — | — | Lead follow-up only |
+| **OPERATIONS_MANAGER** | Shipments and installation jobs | — | Update shipments and installations; assign/commission installations where separately granted | — | — | Fulfilment within eligible paid-order and assigned operational scope |
+| **SERVICE_MANAGER** | Service cases | Create service cases | Assign, update and resolve service cases | — | — | Tenant-scoped service operations |
+| **SERVICE_ENGINEER** | Assigned/authorized service cases | — | Update and resolve assigned cases | — | — | Field-service execution only; standard template has no case creation or assignment grant |
+| **CONTENT_MANAGER** | Not available | Not available | Not available | — | — | Deferred: vendor storefront editorial APIs are not implemented |
+
+### Employee administration action rules
+
+- **View:** `USER_VIEW` is required for the employee directory, invitation details, effective-permission preview and access history.
+- **Invite:** `USER_CREATE` is required. The form appears only after **Invite Employee** is selected. A valid branch and active initial tenant role are mandatory; the backend validates tenant scope and records the audit event.
+- **Change branch:** `USER_UPDATE` is required. **Assign roles/registers:** `ROLE_ASSIGN` is required. Mutations require an audit reason; a branch move revokes previous register assignments.
+- **Disable:** `USER_DISABLE` is required. Disable is the supported lifecycle operation and revokes active employee assignments. **There is no employee hard-delete permission or API**, so the interface must not offer Delete.
+- **Enable:** requires `USER_UPDATE` and `ROLE_ASSIGN`, at least one explicitly selected active role and an audit reason. Previous register assignments remain revoked and must be restored separately.
+- **Approve:** employee administration does not grant business approval. Each approval requires its own explicit permission and any applicable amount threshold, lifecycle, branch, register and separation-of-duties checks.
+- **Manage roles:** `ROLE_VIEW` views roles, `ROLE_CREATE` creates, `ROLE_UPDATE` updates/deactivates, and `ROLE_ASSIGN` assigns. Delegation is limited to server-returned vendor permissions. Platform and customer identity grants are never assignable.
+- A visible menu or action is not authorization. Every request remains subject to backend permission checks and current tenant/resource scope; never infer access from a role label or client-supplied tenant/branch ID.
 
 ## Cash sale, close, and after-sale flow
 

@@ -5006,17 +5006,6 @@
         "pos-stock-list"
       ]
     },
-    "WarehouseTransfers.tsx:71": {
-      "fn": "vendorApi",
-      "argument": "path",
-      "methodArgument": "'POST'",
-      "actions": [
-        "transfer-approve",
-        "transfer-cancel",
-        "transfer-dispatch",
-        "transfer-receive"
-      ]
-    },
     "SolarPackageManager.tsx:97": {
       "fn": "vendorApi",
       "argument": "selected?'/packages/'+selected.id:'/packages'",
@@ -5039,6 +5028,17 @@
       "argument": "'/installations/'+id",
       "actions": [
         "vendor-installation-detail"
+      ]
+    },
+    "WarehouseTransfers.tsx:72": {
+      "fn": "vendorApi",
+      "argument": "path",
+      "methodArgument": "'POST'",
+      "actions": [
+        "transfer-approve",
+        "transfer-cancel",
+        "transfer-dispatch",
+        "transfer-receive"
       ]
     }
   },

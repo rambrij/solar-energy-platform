@@ -284,7 +284,12 @@ public class CheckoutService {
                     component.batteryBusVoltageV(),component.nominalCapacityWh(),component.datasheetUrl()));
             }
         }
-        var priced=discounts.calculate(tenant,saved.stream().map(l->new com.saumya.pos.shared.BillPricing.Input(l.product(),l.price(),l.quantity(),l.rate(),BigDecimal.ZERO)).toList(),discountRequest);
+        // The legacy product discount calculator requires at least one product line.
+        // Package-only carts are priced/taxed by the package header above and must not
+        // be forced through a synthetic or zero-value product line.
+        var priced=saved.isEmpty()?List.<com.saumya.pos.shared.BillPricing.Line>of():
+            discounts.calculate(tenant,saved.stream().map(l->new com.saumya.pos.shared.BillPricing.Input(
+                l.product(),l.price(),l.quantity(),l.rate(),BigDecimal.ZERO)).toList(),discountRequest);
         total=BigDecimal.ZERO;
         for(int i=0;i<saved.size();i++){var value=priced.get(i);saved.get(i).manualDiscount(value.manualDiscount(),value.tax(),value.total());total=total.add(value.total());}
         total=total.add(packageTotal);

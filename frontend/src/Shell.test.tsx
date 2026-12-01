@@ -191,8 +191,10 @@ it('removes vendor navigation immediately when the active actor changes to CUSTO
 it('updates the URL and selected workspace using sidebar navigation', async () => {
   grantPermissions(['CUSTOMER']);
   render(<Shell mode="online"><section><h2>Marketplace page</h2></section></Shell>);
-  await waitFor(() => expect(within(screen.getByRole('navigation', { name: 'Workspace sections' })).getByRole('link', { name: 'Cart' })).toBeTruthy());
-  fireEvent.click(within(screen.getByRole('navigation', { name: 'Workspace sections' })).getByRole('link', { name: 'Cart' }));
+  const workspace=within(screen.getByRole('navigation', { name: 'Workspace sections' }));
+  fireEvent.click(workspace.getByRole('button', { name: 'Cart' }));
+  await waitFor(() => expect(workspace.getByRole('link', { name: 'Cart' })).toBeTruthy());
+  fireEvent.click(workspace.getByRole('link', { name: 'Cart' }));
   await waitFor(() => expect(within(screen.getByRole('navigation', { name: 'Workspace sections' })).getByRole('link', { name: 'Cart' }).getAttribute('aria-current')).toBe('page'));
   expect(window.location.pathname).toBe('/customer/cart');
   expect(within(screen.getByRole('navigation', { name: 'Workspace sections' })).getByRole('link', { name: 'Cart' }).getAttribute('aria-current')).toBe('page');
@@ -266,7 +268,9 @@ it('closes the mobile drawer after navigation and focuses the destination conten
   render(<Shell mode="online"><section><h2>Marketplace content remains mounted</h2></section></Shell>);
   const toggle = screen.getByRole('button', { name: 'Open workspace menu' });
   fireEvent.click(toggle);
-  fireEvent.click(within(screen.getByRole('navigation', { name: 'Workspace sections' })).getByRole('link', { name: 'Cart' }));
+  const workspace=within(screen.getByRole('navigation', { name: 'Workspace sections' }));
+  fireEvent.click(workspace.getByRole('button', { name: 'Cart' }));
+  fireEvent.click(workspace.getByRole('link', { name: 'Cart' }));
   await waitFor(() => expect(window.location.pathname).toBe('/customer/cart'));
   expect(screen.getByRole('button', { name: 'Open workspace menu' }).getAttribute('aria-expanded')).toBe('false');
   expect(document.activeElement).toBe(document.getElementById('main-content'));
@@ -286,5 +290,5 @@ it('does not mark a default first menu item active for an unknown deep link', as
   grantPermissions(posPermissions);
   render(<Shell mode="pos"><section><h2>Unknown route content</h2></section></Shell>);
   await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('Access denied'));
-  expect(screen.queryByRole('link', { name: 'Cashier Session' })).toBeNull();
+  expect(screen.getByRole('link', { name: 'Cashier Session' }).getAttribute('aria-current')).toBeNull();
 });

@@ -124,10 +124,11 @@ export default function Shell({ mode, children, availableIds, marketplaceNavigat
           <span className="brand-mark"><SolarMark /></span>
           <span className="brand-copy">Saumya Solar<small>ENERGY FOR A BRIGHTER TOMORROW</small></span>
         </a>
-        {mode === 'online' ? <MarketplaceNavigation route={route} {...marketplaceNavigation} /> : <nav className="primary-navigation" aria-label="Main navigation">
-          <a href="/">Marketplace</a>
-          {mode === 'pos' && items.some(item => item.id === 'checkout') && <a href="/vendor/pos" aria-current="page">Store POS</a>}
-        </nav>}
+        {mode === 'online' ? <MarketplaceNavigation route={route} {...marketplaceNavigation} /> : items.some(item => item.id === 'checkout') && (
+          <nav className="primary-navigation" aria-label="Main navigation">
+            <a href="/vendor/pos" aria-current={route === 'checkout' ? 'page' : undefined}>Store POS</a>
+          </nav>
+        )}
         <div className="header-tools">
           <SessionControls greetCustomer={mode === 'online'} customerDisplayName={customerDisplayName} />
         </div>

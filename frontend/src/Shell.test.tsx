@@ -38,6 +38,16 @@ it('renders route-based links, active state and navigable breadcrumbs', async ()
   expect(screen.queryByRole('navigation', { name: 'Workspace tabs' })).toBeNull();
 });
 
+it('keeps the platform-selected public Marketplace out of the vendor workspace header', async () => {
+  window.history.replaceState({}, '', '/vendor/pos');
+  grantPermissions(posPermissions);
+  render(<Shell mode="pos"><section><h2>Vendor workspace</h2></section></Shell>);
+
+  const mainNavigation = await screen.findByRole('navigation', { name: 'Main navigation' });
+  expect(within(mainNavigation).queryByRole('link', { name: 'Marketplace' })).toBeNull();
+  expect(within(mainNavigation).getByRole('link', { name: 'Store POS' }).getAttribute('href')).toBe('/vendor/pos');
+});
+
 it('blocks direct navigation to a POS page without its exact permission', async () => {
   window.history.replaceState({}, '', '/vendor/pos/products');
   grantPermissions(['POS_VIEW']);

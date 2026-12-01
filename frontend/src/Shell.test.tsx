@@ -50,6 +50,18 @@ it('shows a vendor staff sign-in prompt instead of Access denied for anonymous P
   expect(screen.queryByRole('alert')).toBeNull();
 });
 
+it('explains how a signed-in Customer enters the separate Vendor POS context', async () => {
+  window.history.replaceState({}, '', '/vendor/pos');
+  grantPermissions(['CUSTOMER']);
+  render(<Shell mode="pos"><section><h2>Protected POS content</h2></section></Shell>);
+
+  expect(await screen.findByRole('heading', { name: 'Vendor workspace sign-in required' })).toBeTruthy();
+  expect(screen.getByText(/Global Customer identity/)).toBeTruthy();
+  expect(screen.getByText(/named Vendor Admin or Vendor Employee account/)).toBeTruthy();
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(screen.queryByText('Protected POS content')).toBeNull();
+});
+
 it('keeps the platform-selected public Marketplace out of the vendor workspace header', async () => {
   window.history.replaceState({}, '', '/vendor/pos');
   grantPermissions(posPermissions);

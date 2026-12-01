@@ -37,6 +37,7 @@ export default function Shell({ mode, children, availableIds, marketplaceNavigat
   // session snapshot is revalidated by usePermissions; all failures deny UI access.
   const { permissions, loading, error } = usePermissions();
   const vendorSignInRequired = mode === 'pos' && !loading && !permissions && !error;
+  const vendorContextRequired = mode === 'pos' && !loading && Boolean(permissions) && permissions?.actorType !== 'VENDOR';
   const allItems = navigationItems(mode);
   const featureFlaggedItems = availableNavigation(
     mode,
@@ -196,6 +197,12 @@ export default function Shell({ mode, children, availableIds, marketplaceNavigat
                     <p>Store POS is available to authorized Vendor Admins and Vendor Employees.</p>
                     <p>Sign in using your named vendor staff account to open a cashier session, serve walk-in customers and perform the POS operations assigned to your role. New employee accounts must be created by your Vendor Admin.</p>
                     {children}
+                  </section>
+                : vendorContextRequired
+                ? <section className="workspace-error vendor-auth-prompt" aria-labelledby="vendor-context-title">
+                    <h1 id="vendor-context-title">Vendor workspace sign-in required</h1>
+                    <p>You are signed in with a {permissions?.actorType === 'CUSTOMER' ? 'Global Customer' : 'Platform'} identity. Store POS is available only in an authenticated Vendor context.</p>
+                    <p>Use a named Vendor Admin or Vendor Employee account. When your identity also has an active Vendor membership, use “Switch to Vendor workspace” in the header. Platform identities must use separate credentials.</p>
                   </section>
                 : routeAllowed
                   ? children

@@ -104,6 +104,20 @@ export function normalizedPathname(pathname: string) {
   return normalized;
 }
 
+/** Returns a positive, safe integer only for a canonical solar-package detail URL. */
+export function solarPackageDetailId(pathname: string): number | undefined {
+  const match = /^\/shop\/solar-packages\/([1-9][0-9]*)$/.exec(normalizedPathname(pathname));
+  if (!match) return undefined;
+  const id = Number(match[1]);
+  return Number.isSafeInteger(id) ? id : undefined;
+}
+
+/** Identifies the solar-package listing and valid detail URLs, not malformed descendants. */
+export function isSolarPackagePath(pathname: string): boolean {
+  const path = normalizedPathname(pathname);
+  return path === '/shop/solar-packages' || solarPackageDetailId(path) !== undefined;
+}
+
 function pathMatchesRoute(pathname: string, routePath: string) {
   const path = normalizedPathname(pathname);
   const route = normalizedPathname(routePath);
@@ -118,7 +132,9 @@ export function resolveWorkspaceRoute(mode: WorkspaceMode, pathname = window.loc
     const guide = marketplacePublicPages.find(item => item.path === path);
     if (guide) return guide.route;
     if (path === '/customer/associate') return 'customer-purchases';
-    if (path === '/shop/solar-packages' || /^\/shop\/solar-packages\/[1-9][0-9]*$/.test(path)) return 'storefront-packages';
+    if (isSolarPackagePath(path)) return 'storefront-packages';
+    // Do not let the generic /shop navigation entry claim malformed or unknown shop URLs.
+    if (path.startsWith('/shop/')) return 'not-found';
     if (path === '/' || path === '/shop') return 'storefront-products';
     if (vendorStorefrontLocation(path)) return 'storefront-products';
     if (path === '/customer') return 'customer-dashboard';

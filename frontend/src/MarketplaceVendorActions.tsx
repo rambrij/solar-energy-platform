@@ -1,7 +1,7 @@
 import { marketplaceMoney } from './marketplaceMoney';
 import { useEffect, useState } from 'react';
 import { marketplaceApi } from './marketplaceApi';
-import { followWorkspaceLink, marketplaceQuotePage, solarPackageDetailId } from './navigation';
+import { followWorkspaceLink, marketplaceQuotePage } from './navigation';
 import { usePathname } from './RouteOutlet';
 import ProductArtwork, { type ProductImagePreview } from './ProductArtwork';
 
@@ -19,10 +19,11 @@ type Props={
 };
 const systemLabel=(type?:SolarPackage['systemType'])=>type==='ON_GRID'?'On-Grid':type==='OFF_GRID'?'Off-Grid':'Hybrid';
 const roleLabel=(role:string)=>role.replaceAll('_',' ').toLowerCase().split(' ').filter(Boolean).map(word=>word.charAt(0).toUpperCase()+word.slice(1)).join(' ');
+const detailId=(path:string)=>{const match=/^\/shop\/solar-packages\/([1-9][0-9]*)$/.exec(path);if(!match)return undefined;const id=Number(match[1]);return Number.isSafeInteger(id)?id:undefined;};
 
 export default function MarketplaceVendorActions({slug,vendorName,canShop=false,disabled=false,pendingPackageIds,onAdd,onBuyNow}:Props) {
   const path=usePathname();
-  const selectedId=solarPackageDetailId(path);
+  const selectedId=detailId(path);
   const [packages,setPackages]=useState<SolarPackage[]>();
   const [detail,setDetail]=useState<SolarPackage>();
   const [error,setError]=useState('');

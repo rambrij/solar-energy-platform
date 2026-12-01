@@ -118,7 +118,7 @@ export function resolveWorkspaceRoute(mode: WorkspaceMode, pathname = window.loc
     const guide = marketplacePublicPages.find(item => item.path === path);
     if (guide) return guide.route;
     if (path === '/customer/associate') return 'customer-purchases';
-    if (path === '/shop/solar-packages') return 'storefront-packages';
+    if (path === '/shop/solar-packages' || /^\\/shop\\/solar-packages\\/[1-9][0-9]*$/.test(path)) return 'storefront-packages';
     if (path === '/' || path === '/shop') return 'storefront-products';
     if (vendorStorefrontLocation(path)) return 'storefront-products';
     if (path === '/customer') return 'customer-dashboard';

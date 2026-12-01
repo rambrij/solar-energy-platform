@@ -153,9 +153,9 @@ public class PaymentCheckoutService {
        :catalogue.lockForSaleForPaymentReview(order.tenant(),line.product());
    if(p.price().compareTo(line.price())!=0||p.taxRate().compareTo(line.rate())!=0||p.listPrice().compareTo(line.listPrice())!=0||p.discountPercent().compareTo(line.discountPercent())!=0)conflict("Price, tax or discount changed; cancel and recreate the draft");
   }
-  if(packageOrderLines!=null&&packageOrderComponents!=null){
+  if(packageOrderLines!=null&&packageOrderComponents!=null&&packageCatalogItems!=null){
    for(var packageLine:packageOrderLines.findByIdTenantIdAndIdOrderIdOrderByIdPackageId(order.tenant(),order.id())){
-    if(packageCatalog==null||solarPackages==null)throw new ResponseStatusException(SERVICE_UNAVAILABLE,"Solar package payment validation is unavailable");
+    if(packageCatalog==null)throw new ResponseStatusException(SERVICE_UNAVAILABLE,"Solar package payment validation is unavailable");
     var currentPackage=packageCatalog.locked(order.tenant(),packageLine.packageId())
         .orElseThrow(()->new ResponseStatusException(CONFLICT,"Solar package is no longer available"));
     if(!currentPackage.published()||currentPackage.version()!=packageLine.packageVersion()

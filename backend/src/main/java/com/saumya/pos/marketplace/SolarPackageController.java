@@ -62,4 +62,12 @@ public class SolarPackageController {
     @GetMapping("/api/v1/marketplace/vendors/{slug}/packages")
     @PreAuthorize("permitAll()")
     public List<SolarPackageService.View> publicList(@PathVariable String slug){return service.publicList(slug);}
+    @GetMapping("/api/v1/marketplace/vendors/{slug}/packages/{packageId}")
+    @PreAuthorize("permitAll()")
+    public SolarPackageService.View publicPackage(@PathVariable String slug,@PathVariable @Positive long packageId){
+        var result=service.publicPackage(slug,packageId,1);
+        if(result==null)throw new org.springframework.web.server.ResponseStatusException(
+            org.springframework.http.HttpStatus.NOT_FOUND,"Published solar package unavailable");
+        return result;
+    }
 }

@@ -136,24 +136,30 @@ jobs:
           # /etc/apt/apt-mirrors.txt. Its hostname is runner-region-specific
           # (for example us-east-2.ec2.archive.ubuntu.com), so replacing only
           # azure.archive.ubuntu.com leaves the active HTTP mirror unchanged.
-          mirror_pattern='https?://[^/[:space:]]*archive\.ubuntu\.com/ubuntu'
+          # Use one HTTPS Ubuntu archive for standard and security pockets.
+          # archive.ubuntu.com publishes noble-security as well as noble and noble-updates.
+          mirror_pattern='https?://[^/[:space:]]*archive\\.ubuntu\\.com/ubuntu|https?://security\\.ubuntu\\.com/ubuntu'
           while IFS= read -r source_file; do
-            sudo sed -i -E 's#https?://[^/[:space:]]*archive\.ubuntu\.com/ubuntu#https://archive.ubuntu.com/ubuntu#g' "$source_file"
+            sudo sed -i -E \\
+              -e 's#https?://[^/[:space:]]*archive\\.ubuntu\\.com/ubuntu#https://archive.ubuntu.com/ubuntu#g' \\
+              -e 's#https?://security\\.ubuntu\\.com/ubuntu#https://archive.ubuntu.com/ubuntu#g' \\
+              "$source_file"
           done < <(sudo grep -RIlE "$mirror_pattern" /etc/apt 2>/dev/null || true)
 
           echo "Effective Ubuntu mirror list:"
           if [ -f /etc/apt/apt-mirrors.txt ]; then
             sudo cat /etc/apt/apt-mirrors.txt
           fi
-          if sudo grep -RIE 'https?://[^/[:space:]]*\.ec2\.archive\.ubuntu\.com/ubuntu' /etc/apt 2>/dev/null; then
-            echo "A runner-specific EC2 Ubuntu archive mirror remains configured." >&2
+          if sudo grep -RIE 'https?://[^/[:space:]]*\\.ec2\\.archive\\.ubuntu\\.com/ubuntu|https?://security\\.ubuntu\\.com/ubuntu' /etc/apt 2>/dev/null; then
+            echo "A runner-specific or separate Ubuntu security mirror remains configured." >&2
             exit 1
           fi
 
-          printf '%s\n' \
-            'Acquire::Retries "2";' \
-            'Acquire::http::Timeout "20";' \
-            'Acquire::https::Timeout "20";' \
+          printf '%s\\n' \\
+            'Acquire::Retries "5";' \\
+            'Acquire::ForceIPv4 "true";' \\
+            'Acquire::http::Timeout "45";' \\
+            'Acquire::https::Timeout "45";' \\
             | sudo tee /etc/apt/apt.conf.d/80-github-actions-network-retries >/dev/null
       - name: Cache Playwright Chromium
         id: playwright-browser-cache
@@ -161,19 +167,57 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ runner.arch }}-chromium-1.52.0
-      - name: Install Chromium system dependencies
-        working-directory: frontend
-        timeout-minutes: 10
-        run: npx playwright install-deps chromium
+
       - name: Install Chromium browser
         if: steps.playwright-browser-cache.outputs.cache-hit != 'true'
         working-directory: frontend
         timeout-minutes: 8
         run: npx playwright install chromium
-      - name: Verify Chromium installation
+      - name: Check whether cached Chromium already runs on the hosted runner
+        id: chromium-runtime
+        continue-on-error: true
         working-directory: frontend
+        timeout-minutes: 2
         run: |
-          node -e "const fs=require('node:fs'); const {chromium}=require('@playwright/test'); const executable=chromium.executablePath(); if(!fs.existsSync(executable)) throw new Error('Chromium executable is missing: '+executable); console.log('Chromium executable ready:', executable);"
+          node --input-type=module <<'NODE'
+          import { chromium } from '@playwright/test';
+
+          const browser = await chromium.launch({ headless: true });
+          try {
+            const page = await browser.newPage();
+            await page.setContent('<!doctype html><title>Playwright Chromium smoke test</title><main>ready</main>');
+            if (await page.locator('main').innerText() !== 'ready') {
+              throw new Error('Chromium did not render the smoke-test document');
+            }
+            console.log('Cached Chromium launches and renders successfully.');
+          } finally {
+            await browser.close();
+          }
+          NODE
+      - name: Install Chromium system dependencies only when runtime libraries are missing
+        if: steps.chromium-runtime.outcome == 'failure'
+        working-directory: frontend
+        timeout-minutes: 15
+        run: npx playwright install-deps chromium
+      - name: Verify Chromium launches and renders
+        working-directory: frontend
+        timeout-minutes: 2
+        run: |
+          node --input-type=module <<'NODE'
+          import { chromium } from '@playwright/test';
+
+          const browser = await chromium.launch({ headless: true });
+          try {
+            const page = await browser.newPage();
+            await page.setContent('<!doctype html><title>Playwright Chromium smoke test</title><main>ready</main>');
+            if (await page.locator('main').innerText() !== 'ready') {
+              throw new Error('Chromium did not render the smoke-test document');
+            }
+            console.log('Chromium runtime verified.');
+          } finally {
+            await browser.close();
+          }
+          NODE
       - name: Start clean local-profile MySQL 8.4 stack
         run: docker compose -f docker-compose.yml -f docker-compose.e2e.yml -p solar-e2e up -d --build
       - name: Wait for seeded application readiness

@@ -98,6 +98,8 @@ test('Vendor Admin: route refresh, browser history, mobile navigation and cross-
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Manage Products', level: 1 })).toBeVisible();
+  await page.getByRole('button', { name: /^POS/ }).click();
+  await navigation.getByRole('button', { name: /^POS/ }).click();
   await page.getByRole('link', { name: 'Sales History' }).click();
   await expect(page).toHaveURL(/sales-history/);
   await page.goBack();
@@ -226,7 +228,9 @@ test('Customer: purchase history opens only in the customer marketplace context'
   await expect(page.getByRole('link', { name: 'Your Purchases' })).toBeVisible();
   await page.goto('/vendors/saumya-rooftops/products');
   await expect(page.getByLabel('Active actor context')).toContainText('Customer');
-  await expect(page.getByRole('navigation', { name: 'Workspace sections' }).getByRole('link', { name: 'Your Purchases' })).toHaveAttribute('href', '/customer/purchases');
+  const customerNavigation = page.getByRole('navigation', { name: 'Workspace sections' });
+  await customerNavigation.getByRole('button', { name: /^Purchases/ }).click();
+  await expect(customerNavigation.getByRole('link', { name: 'Your Purchases' })).toHaveAttribute('href', '/customer/purchases');
   const documentStart = await page.evaluate(() => performance.timeOrigin);
   await expect(page.locator('.marketplace-header-links').getByRole('link', { name: /^Cart/ })).toHaveCount(0);
   await page.getByRole('navigation', { name: 'Workspace sections' }).getByRole('link', { name: 'Cart', exact: true }).click();
@@ -443,7 +447,7 @@ test('P3-01: mobile navigation supports keyboard dismissal, focus restoration an
   await page.keyboard.press('Shift+Tab');
   // The final permitted item can change as new workspace capabilities are added.
   // Assert the focus trap against the last link actually rendered for this actor.
-  await expect(navigation.locator('a[href]').last()).toBeFocused();
+  await expect(navigation.locator('a[href]:visible').last()).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(close).toBeFocused();
   await page.keyboard.press('Escape');

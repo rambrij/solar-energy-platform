@@ -243,7 +243,15 @@ test('Customer: adds a catalogue product to the server cart without disabling ot
   // server result and product controls before searching for an in-stock product.
   await expect(catalogue.getByText(/^\d+ products found$/)).toBeVisible();
   const cards = catalogue.locator('ul.product-grid > li.product-card');
-  await expect.poll(async () => cards.count()).toBeGreaterThanOrEqual(2);
+  await expect.poll(async () => {
+    let enabledActions = 0;
+    const cardCount = await cards.count();
+    for (let index = 0; index < cardCount; index += 1) {
+      const addAction = cards.nth(index).getByRole('button', { name: 'Add to Cart' });
+      if (await addAction.count() > 0 && await addAction.isEnabled()) enabledActions += 1;
+    }
+    return enabledActions;
+  }, { timeout: 10000 }).toBeGreaterThanOrEqual(2);
   let targetIndex = -1;
   let otherIndex = -1;
   for (let index = 0; index < await cards.count(); index += 1) {

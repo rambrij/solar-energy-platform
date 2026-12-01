@@ -22,6 +22,10 @@ public class MarketplaceController {
     Object cart(Principal p){return service.cart(customers.resolve(p.getName()));}
     @PostMapping("/api/v1/customer/cart/items") @PreAuthorize("hasAuthority('CUSTOMER')")
     Object put(Principal p,@Valid @RequestBody CartService.Item item){return service.put(customers.resolve(p.getName()),item);}
+    @PostMapping("/api/v1/customer/cart/packages") @PreAuthorize("hasAuthority('CUSTOMER')")
+    Object putPackage(Principal p,@Valid @RequestBody CartService.PackageItem item){return service.putPackage(customers.resolve(p.getName()),item);}
+    @DeleteMapping("/api/v1/customer/cart/packages/{packageId}") @PreAuthorize("hasAuthority('CUSTOMER')")
+    Object removePackage(Principal p,@PathVariable long packageId){return service.removePackage(customers.resolve(p.getName()),packageId);}
     @DeleteMapping("/api/v1/customer/cart/items/{productId}") @PreAuthorize("hasAuthority('CUSTOMER')")
     Object remove(Principal p,@PathVariable long productId){return service.remove(customers.resolve(p.getName()),productId);}
     @PostMapping("/api/v1/customer/cart/quote") @PreAuthorize("hasAuthority('CUSTOMER')")

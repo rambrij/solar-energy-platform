@@ -187,6 +187,38 @@ public class SolarPackageService {
         return List.copyOf(result);
     }
 
+    /**
+     * Resolve one package for the selected public seller and calculate availability for the
+     * requested number of complete systems. Component compatibility remains governed by the
+     * package validation performed when the vendor publishes/updates the package.
+     */
+    @Transactional(readOnly=true)
+    public View publicPackage(String vendorSlug,long packageId,int requestedQuantity) {
+        if(requestedQuantity<1||requestedQuantity>10000)
+            throw new ResponseStatusException(BAD_REQUEST,"Solar package quantity must be from 1 to 10000");
+        var vendor=catalog.requireSelectedOnlineVendor(vendorSlug);
+        var entity=packages.findByTenantIdAndId(vendor.id(),packageId).orElse(null);
+        if(entity==null||!entity.published())return null;
+        var componentLines=items.findByIdTenantIdAndIdPackageIdOrderByIdProductId(vendor.id(),packageId);
+        if(componentLines.isEmpty())return null;
+        Set<Long> publishedIds=products.findByTenantIdAndPublishedTrueOrderById(vendor.id()).stream()
+            .map(Product::id).collect(java.util.stream.Collectors.toSet());
+        if(componentLines.stream().anyMatch(line->!publishedIds.contains(line.id().productId())))return null;
+        boolean available=true;
+        for(var line:componentLines) {
+            final int required;
+            try { required=Math.multiplyExact(line.quantity(),requestedQuantity); }
+            catch(ArithmeticException overflow) {
+                throw new ResponseStatusException(BAD_REQUEST,"Solar package quantity exceeds the supported component quantity");
+            }
+            if(!catalog.onlineAvailableAtLeast(vendor.id(),line.id().productId(),required))available=false;
+        }
+        var panel=componentLines.stream().filter(line->"PANEL".equals(line.componentRole())).findFirst().orElse(null);
+        var cover=panel==null?null:images.publishedCovers(vendor.id(),vendor.slug(),Set.of(panel.id().productId()))
+            .get(panel.id().productId());
+        return view(entity,componentLines,true,available,cover);
+    }
+
     @Transactional
     public View create(Input request) {
         var context=actor("PRODUCT_CREATE");validate(request);

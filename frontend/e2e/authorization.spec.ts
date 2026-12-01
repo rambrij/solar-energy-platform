@@ -1070,6 +1070,10 @@ test('Customer: product details Add to Cart and Buy Now use the shared product c
   const catalogue=page.getByRole('region',{name:'Vendor products'});
   await expect(catalogue.getByText(/products found/)).toBeVisible();
   const cards=catalogue.locator('ul.product-grid > li.product-card');
+  // The result-count status can become visible just before React commits the
+  // returned product array to the grid. Wait for a rendered card before
+  // inspecting stock or selecting the detail flow target.
+  await expect(cards.first(), 'catalogue product cards should render after loading completes').toBeVisible();
   let chosen=-1;
   for(let index=0;index<await cards.count();index++){
     const card=cards.nth(index), status=await card.innerText();

@@ -177,7 +177,7 @@ function MarketplaceContent({ canShop }: { canShop: boolean }) {
     setError(e instanceof MarketplaceError && e.status===401
       ? 'Your customer session could not be verified. Refresh your session and try again.'
       : e instanceof MarketplaceError && e.status===403
-        ? 'Your customer account is not permitted to perform this cart action.'
+        ? 'Your customer account is not permitted to perform this cart action. Staff credentials are separate.'
         : 'Request was not confirmed. Refresh the cart before retrying. No payment has been taken.');
   }
   function markProductPending(productId: number, pending: boolean) {

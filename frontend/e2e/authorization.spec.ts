@@ -231,6 +231,10 @@ test('Customer: adds a catalogue product to the server cart without disabling ot
     const removed = await apiAs(page, token, `/api/v1/customer/cart/items/${line.productId}`, 'DELETE');
     expect(removed.status).toBe(200);
   }
+  for (const line of existingCart.body.packages ?? []) {
+    const removed = await apiAs(page, token, `/api/v1/customer/cart/packages/${line.packageId}`, 'DELETE');
+    expect(removed.status).toBe(200);
+  }
 
   await page.goto('/vendors/saumya-rooftops/products');
   const catalogue = page.getByRole('region', { name: 'Vendor products' });
@@ -243,7 +247,7 @@ test('Customer: adds a catalogue product to the server cart without disabling ot
   let targetIndex = -1;
   let otherIndex = -1;
   for (let index = 0; index < await cards.count(); index += 1) {
-    const button = cards.nth(index).getByRole('button', { name: /^Add .* to Cart$/i });
+    const button = cards.nth(index).getByRole('button', { name: 'Add to Cart' });
     if (await button.count() && await button.isEnabled()) {
       if (targetIndex < 0) targetIndex = index;
       else { otherIndex = index; break; }
@@ -255,8 +259,8 @@ test('Customer: adds a catalogue product to the server cart without disabling ot
   const targetCard = cards.nth(targetIndex);
   const otherCard = cards.nth(otherIndex);
   const productName = (await targetCard.getByRole('heading', { level: 3 }).textContent())?.trim() ?? '';
-  const addButton = targetCard.getByRole('button', { name: /^Add .* to Cart$/i });
-  const otherAddButton = otherCard.getByRole('button', { name: /^Add .* to Cart$/i });
+  const addButton = targetCard.getByRole('button', { name: 'Add to Cart' });
+  const otherAddButton = otherCard.getByRole('button', { name: 'Add to Cart' });
 
   await page.route('**/api/v1/customer/cart/items', async route => {
     await new Promise(resolve => setTimeout(resolve, 400));
@@ -281,11 +285,11 @@ test('Customer: adds a catalogue product to the server cart without disabling ot
   await page.goto('/customer/cart');
   const cartRegion = page.getByRole('region', { name: 'Customer cart' });
   await expect(cartRegion.getByRole('heading', { name: productName })).toBeVisible();
-  await expect(cartRegion.getByRole('spinbutton', { name: `Cart quantity for ${productName}` })).toHaveValue('1');
+  await expect(cartRegion.getByRole('spinbutton', { name: 'Quantity' })).toHaveValue('1');
 
   const updateResponsePromise = page.waitForResponse(response =>
     response.url().endsWith('/api/v1/customer/cart/items') && response.request().method() === 'POST');
-  await cartRegion.getByRole('button', { name: `Increase quantity for ${productName}` }).click();
+  await cartRegion.getByRole('button', { name: 'Increase quantity' }).click();
   const updateResponse = await updateResponsePromise;
   expect(updateResponse.status(), 'customer cart quantity update must be accepted by the backend').toBe(200);
   const updatedCart = await updateResponse.json() as { items: Array<{ productId: number; quantity: number }> };
@@ -294,7 +298,7 @@ test('Customer: adds a catalogue product to the server cart without disabling ot
   await page.goto('/customer/cart');
   const reloadedCart = page.getByRole('region', { name: 'Customer cart' });
   await expect(reloadedCart.getByRole('heading', { name: productName })).toBeVisible();
-  await expect(reloadedCart.getByRole('spinbutton', { name: `Cart quantity for ${productName}` })).toHaveValue('2');
+  await expect(reloadedCart.getByRole('spinbutton', { name: 'Quantity' })).toHaveValue('2');
 });
 
 test('Expired refresh session: protected POS route returns to the sign-in boundary', async ({ page }) => {
@@ -912,5 +916,181 @@ test('Selected storefront exposes all seeded solar packages with compatible part
   await packageEnquiry.click();
   await expect(page.getByRole('heading', {name:'Ask about package SOL-WAAREE-3KW-ON'})).toBeVisible();
   await expect(page.getByText(/Package reference: SOL-WAAREE-3KW-ON/)).toBeVisible();
+});
+
+
+
+test('Customer: buys On-Grid and Off-Grid solar packages through details, cart and reserved checkout', async ({ page, request }) => {
+  const token = await signIn(page, demo.customer.username, demo.customer.password);
+  const existingCart = await apiAs(page, token, '/api/v1/customer/cart');
+  expect(existingCart.status).toBe(200);
+  for (const line of existingCart.body.items ?? []) {
+    const removed = await apiAs(page, token, `/api/v1/customer/cart/items/${line.productId}`, 'DELETE');
+    expect(removed.status).toBe(200);
+  }
+  for (const line of existingCart.body.packages ?? []) {
+    const removed = await apiAs(page, token, `/api/v1/customer/cart/packages/${line.packageId}`, 'DELETE');
+    expect(removed.status).toBe(200);
+  }
+
+  const packageResponse = await request.get('/api/v1/marketplace/vendors/saumya-rooftops/packages');
+  expect(packageResponse.status()).toBe(200);
+  const packages = await packageResponse.json() as Array<{id:number;name:string;sku:string;systemType:string;inStock:boolean}>;
+  const onGrid = packages.find(item => item.systemType === 'ON_GRID' && item.inStock);
+  const offGrid = packages.find(item => item.systemType === 'OFF_GRID' && item.inStock);
+  expect(onGrid, 'selected vendor publishes an available On-Grid package').toBeTruthy();
+  expect(offGrid, 'selected vendor publishes an available Off-Grid package').toBeTruthy();
+
+  await page.goto('/shop/solar-packages');
+  const navigationOrigin = await page.evaluate(() => performance.timeOrigin);
+  const onGridCard = page.locator('li.solar-package-card').filter({hasText:onGrid!.name});
+  await expect(onGridCard).toBeVisible();
+  await onGridCard.getByRole('link',{name:'View details'}).click();
+  await expect(page).toHaveURL(new RegExp(`/shop/solar-packages/${onGrid!.id}$`));
+  expect(await page.evaluate(() => performance.timeOrigin)).toBe(navigationOrigin);
+  const onGridDetails = page.getByRole('region',{name:'Solar package details'});
+  await expect(onGridDetails.getByRole('heading',{name:onGrid!.name})).toBeVisible();
+  await expect(onGridDetails.getByText('On-Grid')).toBeVisible();
+
+  const addOnGridPromise=page.waitForResponse(response =>
+    response.url().endsWith('/api/v1/customer/cart/packages')&&response.request().method()==='POST');
+  await onGridDetails.getByRole('button',{name:'Add to Cart'}).click();
+  const addOnGrid=await addOnGridPromise;
+  expect(addOnGrid.status()).toBe(200);
+  const onGridCart=await addOnGrid.json() as {packages:Array<{packageId:number;quantity:number;systemType:string}>};
+  expect(onGridCart.packages.some(line=>line.packageId===onGrid!.id&&line.quantity===1&&line.systemType==='ON_GRID')).toBe(true);
+
+  await page.getByRole('link',{name:'View Cart'}).click();
+  expect(await page.evaluate(() => performance.timeOrigin)).toBe(navigationOrigin);
+  const cart=page.getByRole('region',{name:'Customer cart'});
+  await expect(cart.getByText('Solar Package · ON_GRID')).toBeVisible();
+  await expect(cart.getByRole('heading',{name:onGrid!.name})).toBeVisible();
+
+  const updatePackagePromise=page.waitForResponse(response =>
+    response.url().endsWith('/api/v1/customer/cart/packages')&&response.request().method()==='POST');
+  await cart.getByRole('button',{name:'Increase package quantity'}).click();
+  const updatePackage=await updatePackagePromise;
+  expect(updatePackage.status()).toBe(200);
+  const updatedCart=await updatePackage.json() as {packages:Array<{packageId:number;quantity:number}>};
+  expect(updatedCart.packages.find(line=>line.packageId===onGrid!.id)?.quantity).toBe(2);
+  await expect(cart.getByRole('spinbutton',{name:'Package quantity'})).toHaveValue('2');
+  await expect(cart.getByText(/2 items/)).toBeVisible();
+
+  await page.goto('/shop/solar-packages');
+  const offGridCard=page.locator('li.solar-package-card').filter({hasText:offGrid!.name});
+  await expect(offGridCard).toBeVisible();
+  await offGridCard.getByRole('link',{name:'View details'}).click();
+  await expect(page).toHaveURL(new RegExp(`/shop/solar-packages/${offGrid!.id}$`));
+  const offGridDetails=page.getByRole('region',{name:'Solar package details'});
+  await expect(offGridDetails.getByRole('heading',{name:offGrid!.name})).toBeVisible();
+  await expect(offGridDetails.getByText('Off-Grid')).toBeVisible();
+
+  const buyOffGridPromise=page.waitForResponse(response =>
+    response.url().endsWith('/api/v1/customer/cart/packages')&&response.request().method()==='POST');
+  await offGridDetails.getByRole('button',{name:'Buy Now'}).click();
+  expect((await buyOffGridPromise).status()).toBe(200);
+  await expect(page).toHaveURL(/\/customer\/reserved-cart$/);
+
+  const draftsRegion=page.getByRole('region',{name:'Reserved online drafts'});
+  await expect(draftsRegion.getByRole('heading',{name:'Reserve your vendor cart'})).toBeVisible();
+  const createDraftPromise=page.waitForResponse(response =>
+    response.url().endsWith('/api/v1/customer/checkout/drafts')&&response.request().method()==='POST');
+  await draftsRegion.getByRole('button',{name:'Reserve cart without payment'}).click();
+  const draftResponse=await createDraftPromise;
+  expect(draftResponse.status()).toBe(200);
+  const draft=await draftResponse.json() as {id:string;packages:Array<{packageId:number;name:string;quantity:number;systemType:string}>};
+  expect(draft.packages.some(line=>line.packageId===onGrid!.id&&line.quantity===2&&line.systemType==='ON_GRID')).toBe(true);
+  expect(draft.packages.some(line=>line.packageId===offGrid!.id&&line.quantity===1&&line.systemType==='OFF_GRID')).toBe(true);
+  const draftRegion=draftsRegion.getByRole('region',{name:`Draft ${draft.id}`});
+  await expect(draftRegion.getByText(new RegExp(onGrid!.name))).toBeVisible();
+  await expect(draftRegion.getByText(new RegExp(offGrid!.name))).toBeVisible();
+
+  await draftRegion.getByLabel('Cancellation reason').fill('E2E release of package reservation');
+  const cancelDraftPromise=page.waitForResponse(response =>
+    response.url().endsWith(`/api/v1/customer/checkout/drafts/${draft.id}/cancel`)&&response.request().method()==='POST');
+  await draftRegion.getByRole('button',{name:`Cancel draft ${draft.id}`}).click();
+  expect((await cancelDraftPromise).status()).toBe(200);
+
+  const freshCart=await apiAs(page,token,'/api/v1/customer/cart');
+  for(const line of freshCart.body.packages??[]){
+    const removed=await apiAs(page,token,`/api/v1/customer/cart/packages/${line.packageId}`,'DELETE');
+    expect(removed.status).toBe(200);
+  }
+});
+
+
+test('Customer: product details Add to Cart and Buy Now use the shared product checkout flow', async ({ page }) => {
+  const token=await signIn(page,demo.customer.username,demo.customer.password);
+  const existingCart=await apiAs(page,token,'/api/v1/customer/cart');
+  expect(existingCart.status).toBe(200);
+  for(const line of existingCart.body.items??[]){
+    const removed=await apiAs(page,token,`/api/v1/customer/cart/items/${line.productId}`,'DELETE');
+    expect(removed.status).toBe(200);
+  }
+  for(const line of existingCart.body.packages??[]){
+    const removed=await apiAs(page,token,`/api/v1/customer/cart/packages/${line.packageId}`,'DELETE');
+    expect(removed.status).toBe(200);
+  }
+
+  await page.goto('/vendors/saumya-rooftops/products');
+  const catalogue=page.getByRole('region',{name:'Vendor products'});
+  await expect(catalogue.getByText(/products found/)).toBeVisible();
+  const cards=catalogue.locator('ul.product-grid > li.product-card');
+  let chosen=-1;
+  for(let index=0;index<await cards.count();index++){
+    const card=cards.nth(index), status=await card.innerText();
+    if(/In stock/.test(status)&&!/Out of stock/.test(status)&&await card.getByRole('button',{name:'View details'}).count()){
+      chosen=index;break;
+    }
+  }
+  expect(chosen).toBeGreaterThanOrEqual(0);
+  const card=cards.nth(chosen);
+  const name=(await card.getByRole('heading',{level:3}).textContent())?.trim()??'';
+  const navigationOrigin=await page.evaluate(()=>performance.timeOrigin);
+  await card.getByRole('button',{name:'View details'}).click();
+  const details=page.getByRole('dialog');
+  await expect(details.getByRole('heading',{name}).first()).toBeVisible();
+  expect(await page.evaluate(()=>performance.timeOrigin)).toBe(navigationOrigin);
+
+  const addProductPromise=page.waitForResponse(response =>
+    response.url().endsWith('/api/v1/customer/cart/items')&&response.request().method()==='POST');
+  await details.getByRole('button',{name:'Add to Cart'}).click();
+  expect((await addProductPromise).status()).toBe(200);
+  await page.getByRole('link',{name:'View Cart'}).click();
+  const cart=page.getByRole('region',{name:'Customer cart'});
+  await expect(cart.getByRole('heading',{name})).toBeVisible();
+  expect(await page.evaluate(()=>performance.timeOrigin)).toBe(navigationOrigin);
+
+  await page.goto('/vendors/saumya-rooftops/products');
+  const buyCard=page.locator('ul.product-grid > li.product-card').filter({hasText:name});
+  await expect(buyCard).toBeVisible();
+  await buyCard.getByRole('button',{name:'View details'}).click();
+  const buyDetails=page.getByRole('dialog');
+  const buyNowPromise=page.waitForResponse(response =>
+    response.url().endsWith('/api/v1/customer/cart/items')&&response.request().method()==='POST');
+  await buyDetails.getByRole('button',{name:'Buy Now'}).click();
+  expect((await buyNowPromise).status()).toBe(200);
+  await expect(page).toHaveURL(/\/customer\/reserved-cart$/);
+
+  const drafts=page.getByRole('region',{name:'Reserved online drafts'});
+  const createDraft=page.waitForResponse(response =>
+    response.url().endsWith('/api/v1/customer/checkout/drafts')&&response.request().method()==='POST');
+  await drafts.getByRole('button',{name:'Reserve cart without payment'}).click();
+  const draftResponse=await createDraft;
+  expect(draftResponse.status()).toBe(200);
+  const draft=await draftResponse.json() as {id:string;items:Array<{name:string;quantity:number}>};
+  expect(draft.items.some(line=>line.name===name&&line.quantity===1)).toBe(true);
+  const region=drafts.getByRole('region',{name:`Draft ${draft.id}`});
+  await region.getByLabel('Cancellation reason').fill('E2E release of product reservation');
+  const cancelDraft=page.waitForResponse(response =>
+    response.url().endsWith(`/api/v1/customer/checkout/drafts/${draft.id}/cancel`)&&response.request().method()==='POST');
+  await region.getByRole('button',{name:`Cancel draft ${draft.id}`}).click();
+  expect((await cancelDraft).status()).toBe(200);
+
+  const freshCart=await apiAs(page,token,'/api/v1/customer/cart');
+  for(const line of freshCart.body.items??[]){
+    const removed=await apiAs(page,token,`/api/v1/customer/cart/items/${line.productId}`,'DELETE');
+    expect(removed.status).toBe(200);
+  }
 });
 

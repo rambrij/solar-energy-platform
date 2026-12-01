@@ -112,8 +112,10 @@ it('keeps unrelated product buttons enabled while one cart write is pending and 
     return publicResult(path, catalogue);
   });
   render(<Marketplace />);
-  const addPanel = within(screen.getByRole('heading', { name: 'Solar Panel' }).closest('li')!).getByRole('button', { name: 'Add to Cart' });
-  const addInverter = within(screen.getByRole('heading', { name: 'Solar Inverter' }).closest('li')!).getByRole('button', { name: 'Add to Cart' });
+  const panelHeading = await screen.findByRole('heading', { name: 'Solar Panel' });
+  const inverterHeading = await screen.findByRole('heading', { name: 'Solar Inverter' });
+  const addPanel = within(panelHeading.closest('li')!).getByRole('button', { name: 'Add to Cart' });
+  const addInverter = within(inverterHeading.closest('li')!).getByRole('button', { name: 'Add to Cart' });
   fireEvent.click(addPanel);
   await waitFor(() => expect(addPanel.getAttribute('aria-busy')).toBe('true'));
   expect((addInverter as HTMLButtonElement).disabled).toBe(false);
@@ -350,7 +352,8 @@ it('renders package brand, topology, component details, warranty and the reposit
   fireEvent.click(summary);
   expect(await screen.findByText(/PV array 6 x 550Wp = 3.3kWp/)).toBeTruthy();
   expect(screen.getByText(pkg.warrantySummary)).toBeTruthy();
-  expect(screen.getByText(/Panel: Tata Power Solar 550Wp/)).toBeTruthy();
+  expect(screen.getByText('Panel', { exact: true })).toBeTruthy();
+  expect(screen.getByText(/Tata Power Solar 550Wp/)).toBeTruthy();
   expect(screen.getByRole('link', { name: /Ask this vendor about/ }).getAttribute('href'))
     .toContain('packageSku=SOL-TATA-3KW-ON');
 });
@@ -398,7 +401,8 @@ it('opens a solar package detail page and adds the selected quantity to the same
   const customerCart = await screen.findByRole('region', { name: 'Customer cart' });
   expect(within(customerCart).getByText('Solar Package · ON_GRID')).toBeTruthy();
   expect(within(customerCart).getByText(pkg.name)).toBeTruthy();
-  expect(within(customerCart).getByText(/₹4,16,850\.00/)).toBeTruthy();
+  const packageLine = customerCart.locator('.solar-package-cart-item');
+  expect(packageLine.getByText(/₹4,16,850\.00/)).toBeTruthy();
   expect(vi.mocked(marketplaceApi).mock.calls.some(call => call[0] === '/api/v1/customer/cart/items' && call[1] === 'POST')).toBe(false);
 });
 

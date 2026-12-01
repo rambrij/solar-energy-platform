@@ -2329,16 +2329,19 @@
     {
       "source": "com/saumya/pos/cart/CartService.java",
       "scope": "CUSTOMER_CART_AND_PRODUCT_TENANT_KEYS",
-      "trustedSource": "Cart and item saves use the authenticated customer and published vendor selection; child key contains tenant, cart and product.",
+      "trustedSource": "Cart and package-item saves use the authenticated customer and platform-selected online vendor; child keys contain tenant, cart and product/package identity. Package checkout exposes a customer-checked purchase snapshot DTO rather than internal cart entities.",
       "evidence": [
         "customers.resolve(context.username())",
         "new CartItem.Key(vendor.id(),current.id(),request.productId())",
-        "items.item(current.tenantId(),current.id(),product).ifPresent(items::delete)"
+        "items.item(current.tenantId(),current.id(),product).ifPresent(items::delete)",
+        "new CartPackageItem.Key(vendor.id(),current.id(),request.packageId())",
+        "packageItems.item(current.tenantId(),current.id(),packageId).ifPresent(packageItems::delete)",
+        "packageItems.items(current.tenantId(),current.id())"
       ],
       "calls": [
         {
           "call": "carts.saveAndFlush",
-          "expectedCallCount": 1
+          "expectedCallCount": 2
         },
         {
           "call": "items.saveAndFlush",
@@ -2346,6 +2349,14 @@
         },
         {
           "call": "items::delete",
+          "expectedCallCount": 1
+        },
+        {
+          "call": "packageItems.saveAndFlush",
+          "expectedCallCount": 1
+        },
+        {
+          "call": "packageItems::delete",
           "expectedCallCount": 1
         }
       ]

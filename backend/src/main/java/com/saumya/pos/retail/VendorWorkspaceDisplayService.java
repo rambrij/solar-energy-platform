@@ -33,7 +33,7 @@ public class VendorWorkspaceDisplayService implements VendorWorkspaceDisplay {
         var ctx = authorization.current();
         ctx.requireVendorMembership();
         if (ctx.branchId() == null) return Optional.empty();
-        long tenant = ctx.tenantId();
+        long tenant = authorization.current().tenantId();
         long branchId = ctx.branchId();
         return branches.findByTenantAndId(tenant, branchId)
                 .map(branch -> new Display(tenants.get(tenant).name(), branch.name()));

@@ -384,7 +384,8 @@ it('keeps solar package cards compact and shows package specifications only afte
   expect(screen.getByText(pkg.description)).toBeTruthy();
   expect(screen.getByText(/PV array 6 x 550Wp = 3.3kWp/)).toBeTruthy();
   expect(screen.getByText(pkg.warrantySummary)).toBeTruthy();
-  expect(screen.getByText(/Panel:\s*Tata Power Solar 550Wp/)).toBeTruthy();
+  expect(screen.getByText('Panel:', { exact: true })).toBeTruthy();
+  expect(screen.getByText(/Tata Power Solar 550Wp N-Type TOPCon Solar Module/)).toBeTruthy();
   expect(screen.getByRole('link', { name: /Ask this vendor about/ }).getAttribute('href'))
     .toContain('packageSku=SOL-TATA-3KW-ON');
 });

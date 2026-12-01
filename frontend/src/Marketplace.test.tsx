@@ -66,8 +66,14 @@ it('loads the dedicated solar packages URL for a guest without requesting the pr
 });
 
 it('opens vendor packages and opens the vendor enquiry with prefilled customer details', async () => {
+  const pkg = {
+    id: 1, sku: 'SOL-HOME-BUNDLE-3KW-ON', name: 'Home bundle',
+    systemType: 'ON_GRID', batteryIncluded: false, systemCapacityKw: 3,
+    packagePrice: 125000, taxRate: 5, inStock: true, version: 1, items: [],
+  };
   vi.mocked(marketplaceApi).mockImplementation(async path => {
-    if (path.endsWith('/packages')) return [{ id: 1, sku: 'SOL-HOME-BUNDLE-3KW-ON', name: 'Home bundle', systemCapacityKw: 3, packagePrice: 125000 }];
+    if (path === '/api/v1/marketplace/vendors/vendor-1/packages') return [pkg];
+    if (path === '/api/v1/marketplace/vendors/vendor-1/packages/1') return pkg;
     if (path.endsWith('/profile')) return { displayName: 'Asha' };
     if (path === '/api/v1/customer/cart') return cart;
     return publicResult(path);
@@ -78,8 +84,12 @@ it('opens vendor packages and opens the vendor enquiry with prefilled customer d
   await screen.findByRole('heading', { name: 'Home bundle' });
   expect(window.location.pathname).toBe('/shop/solar-packages');
   expect(screen.queryByText('Solar Panel')).toBeNull();
-  expect(screen.getByText('Package price: ₹1,25,000.00')).toBeTruthy();
+  expect(screen.queryByText('Package price: ₹1,25,000.00')).toBeNull();
   expect(marketplaceApi).toHaveBeenCalledWith('/api/v1/marketplace/vendors/vendor-1/packages');
+  fireEvent.click(screen.getByRole('link', { name: 'View details' }));
+  expect(window.location.pathname).toBe('/shop/solar-packages/1');
+  await screen.findByRole('region', { name: 'Solar package details' });
+  expect(screen.getByText('Package price: ₹1,25,000.00 + 5% tax')).toBeTruthy();
   fireEvent.click(screen.getByRole('link', { name: 'Ask this vendor about this package' }));
   expect(window.location.pathname).toBe('/request-quote');
   expect(await screen.findByRole('heading', { level: 1, name: 'Request a quote or survey' })).toBeTruthy();
@@ -368,7 +378,7 @@ it('keeps solar package cards compact and shows package specifications only afte
   expect(window.location.pathname).toBe('/shop/solar-packages/961001');
   await screen.findByRole('heading', { name: pkg.name, level: 1 });
   expect(screen.getByText('Tata Power Solar · On-Grid')).toBeTruthy();
-  expect(screen.getByText('3 kW system · No battery')).toBeTruthy();
+  expect(screen.getByText('3 kW system · No battery included')).toBeTruthy();
   expect(screen.getByText(/Package price:/)).toBeTruthy();
   expect(screen.getByText('Required components available for one system')).toBeTruthy();
   expect(screen.getByText(pkg.description)).toBeTruthy();

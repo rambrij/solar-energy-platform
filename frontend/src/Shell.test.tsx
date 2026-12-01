@@ -146,7 +146,7 @@ it('removes vendor navigation immediately when the active actor changes to CUSTO
   expect(await screen.findByRole('link', { name: 'Manage Products' })).toBeTruthy();
   grantPermissions(['CUSTOMER']);
   view.rerender(<Shell mode="pos"><section><h2>Vendor-only product area</h2></section></Shell>);
-  expect(screen.getByRole('alert').textContent).toContain('Access denied');
+  expect(screen.getByRole('heading', { name: 'Vendor workspace sign-in required' })).toBeTruthy();
   expect(screen.queryByRole('link', { name: 'Manage Products' })).toBeNull();
   expect(screen.queryByText('Vendor-only product area')).toBeNull();
 });
@@ -225,7 +225,7 @@ it('keeps platform and vendor/customer navigation actor contexts separate', asyn
   window.history.replaceState({}, '', '/vendor/pos');
   grantPermissions(['PLATFORM_ANALYTICS_VIEW']);
   render(<Shell mode="pos"><section><h2>Platform must not enter POS</h2></section></Shell>);
-  await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('Access denied'));
+  await waitFor(() => expect(screen.getByRole('heading', { name: 'Vendor workspace sign-in required' })).toBeTruthy());
   expect(screen.queryByRole('link', { name: 'Cashier Session' })).toBeNull();
 });
 

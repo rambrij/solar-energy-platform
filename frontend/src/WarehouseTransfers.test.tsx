@@ -32,6 +32,8 @@ it('creates a warehouse with a reason and refreshes the scoped lists',async()=>{
  });
  render(<WarehouseTransfers/>);
  await screen.findByText('No warehouses found for this branch.');
+ expect(screen.queryByLabelText('Warehouse code')).toBeNull();
+ fireEvent.click(screen.getByRole('button',{name:'Add warehouse'}));
  fireEvent.change(screen.getByLabelText('Warehouse code'),{target:{value:'main'}});
  fireEvent.change(screen.getByLabelText('Warehouse name'),{target:{value:'Main Warehouse'}});
  fireEvent.change(screen.getByLabelText('Reason'),{target:{value:'Approved storage location'}});
@@ -54,6 +56,8 @@ it('creates a branch-to-branch transfer with an idempotency key',async()=>{
  });
  render(<WarehouseTransfers/>);
  await screen.findByText('No transfers found.');
+ expect(screen.queryByLabelText('Destination branch ID')).toBeNull();
+ fireEvent.click(screen.getByRole('button',{name:'Create stock transfer'}));
  fireEvent.change(screen.getByLabelText('Destination branch ID'),{target:{value:'20'}});
  fireEvent.change(screen.getByLabelText('Product ID'),{target:{value:'7'}});
  fireEvent.change(screen.getByLabelText('Quantity'),{target:{value:'4'}});

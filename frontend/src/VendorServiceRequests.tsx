@@ -17,7 +17,7 @@ export default function VendorServiceRequests(){
  const [orderId,setOrderId]=useState(''),[subject,setSubject]=useState(''),[description,setDescription]=useState(''),[priority,setPriority]=useState('NORMAL');
  const [assignments,setAssignments]=useState<Record<number,{assignedTo:string;reason:string}>>({});
  const [notes,setNotes]=useState<Record<number,string>>({}),[nextStatuses,setNextStatuses]=useState<Record<number,string>>({});
- const [busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
+ const [busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[showCreateForm,setShowCreateForm]=useState(false);
 
  const refresh=useCallback(async()=>{
   setBusy(true);setError('');
@@ -38,7 +38,7 @@ export default function VendorServiceRequests(){
   setBusy(true);setError('');setNotice('');
   try{
    await vendorApi('/service-requests','POST',{orderId,subject:subject.trim(),description:description.trim(),priority});
-   setOrderId('');setSubject('');setDescription('');setPriority('NORMAL');setNotice('Service request created.');await refresh();
+   setOrderId('');setSubject('');setDescription('');setPriority('NORMAL');setShowCreateForm(false);setNotice('Service request created.');await refresh();
   }catch(e){setError((e as Error).message||'Service request was not created.');}
   finally{setBusy(false);}
  }
@@ -79,13 +79,17 @@ export default function VendorServiceRequests(){
    <p>Manage customer support cases linked to paid orders and their installation history.</p></header>
   {error&&<p role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}
   {canCreate&&<section aria-label="Create service request"><h3>Open a service case</h3>
-   {orders.length===0?<p>No eligible paid customer orders are available.</p>:<form onSubmit={create}>
+   {orders.length===0?<p>No eligible paid customer orders are available.</p>:<>
+    {!showCreateForm&&<button type="button" disabled={busy} onClick={()=>setShowCreateForm(true)}>Open service request</button>}
+    {showCreateForm&&<form onSubmit={create}>
     <label>Customer order<select required value={orderId} onChange={e=>setOrderId(e.target.value)}><option value="">Select a paid order</option>{orders.map(o=><option key={o.orderId} value={o.orderId}>{o.orderId} · {o.sellerName}</option>)}</select></label>
     <label>Subject<input required maxLength={160} value={subject} onChange={e=>setSubject(e.target.value)}/></label>
     <label>Issue details<textarea required rows={3} maxLength={2000} value={description} onChange={e=>setDescription(e.target.value)}/></label>
     <label>Priority<select value={priority} onChange={e=>setPriority(e.target.value)}><option value="LOW">Low</option><option value="NORMAL">Normal</option><option value="HIGH">High</option><option value="URGENT">Urgent</option></select></label>
     <button disabled={busy||!orderId||!subject.trim()||!description.trim()}>Create service request</button>
+    <button type="button" className="secondary" disabled={busy} onClick={()=>setShowCreateForm(false)}>Cancel</button>
    </form>}
+   </>}
   </section>}
   <section aria-label="Service request register"><h3>Service request register</h3>
    {rows.length===0?<p>No service requests are assigned to or managed by this account.</p>:rows.map(row=><article key={row.id} className="service-request">

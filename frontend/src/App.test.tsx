@@ -87,7 +87,8 @@ it('keeps a closed session available only for resolving a saved movement',async(
   return {state:'CLOSED',openingFloat:0,cashReceived:0,changeGiven:0,cashIn:0,cashOut:0,safeDrops:0,expectedCash:0,movements:[]};
  });
  window.history.replaceState({},'','/vendor/pos/register');render(<App/>);
- await screen.findByText('Retry same cash movement');
+ fireEvent.click(await screen.findByRole('button',{name:'Review pending cash movement'}));
+  await screen.findByText('Retry same cash movement');
  expect((screen.getByText('Choose another session') as HTMLButtonElement).disabled).toBe(true);
  expect(screen.queryByText('Complete cash sale')).toBeNull();
  expect(JSON.parse(sessionStorage.getItem('pos-drawer-attempt-v1:session')!)).toEqual(attempt);
@@ -100,7 +101,8 @@ it('blocks checkout and session close while a cash movement outcome is uncertain
   return {state:'OPEN',openingFloat:50,cashReceived:0,changeGiven:0,cashIn:0,cashOut:0,safeDrops:0,expectedCash:50,movements:[]};
  });
  window.history.replaceState({},'','/vendor/pos/register');render(<App/>);
- fireEvent.change(await screen.findByLabelText('Movement amount'),{target:{value:'10'}});
+ fireEvent.click(await screen.findByRole('button',{name:'Record a cash movement'}));
+  fireEvent.change(await screen.findByLabelText('Movement amount'),{target:{value:'10'}});
  fireEvent.change(screen.getByLabelText('Movement reason'),{target:{value:'Float'}});
  fireEvent.click(screen.getByText('Record cash movement'));
  await screen.findByText(/outcome is uncertain/);
@@ -117,7 +119,7 @@ it('shows a closing drawer as frozen until supervisor review',async()=>{
   return {state:'CLOSING',openingFloat:50,cashReceived:0,changeGiven:0,cashIn:0,cashOut:0,safeDrops:0,expectedCash:50,movements:[]};
  });
  window.history.replaceState({},'','/vendor/pos/register');render(<App/>);await screen.findByText(/Awaiting a different supervisor/);
- expect((screen.getByText('Record cash movement') as HTMLButtonElement).disabled).toBe(true);
+ expect((screen.getByRole('button',{name:'Record a cash movement'}) as HTMLButtonElement).disabled).toBe(true);
  visitPos('/vendor/pos');expect((await screen.findByText('Add Panel') as HTMLButtonElement).disabled).toBe(true);
  visitPos('/vendor/pos/current-sale');expect((await screen.findByText('Complete cash sale') as HTMLButtonElement).disabled).toBe(true);
  expect(screen.queryByText('Reconcile and close session')).toBeNull();

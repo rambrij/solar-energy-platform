@@ -29,7 +29,7 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.resetAllMocks(); vi.unstubAllGlobals(); });
 
 it('keeps the solar package editor closed until New solar package is selected', async () => {
- vi.mocked(useSession).mockReturnValue({ account: { permissions: ['PRODUCT_VIEW','PRODUCT_CREATE'] } } as ReturnType<typeof useSession>);
+ vi.mocked(useSession).mockReturnValue({ account: { permissions: ['PRODUCT_VIEW','PRODUCT_CREATE','PRICE_UPDATE'] } } as ReturnType<typeof useSession>);
  render(<SolarPackageManager />);
  await screen.findByRole('option', { name: 'Solar panel (PV7)' });
  expect(screen.queryByLabelText('Package name')).toBeNull();

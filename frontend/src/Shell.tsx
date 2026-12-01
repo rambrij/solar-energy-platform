@@ -26,7 +26,6 @@ export default function Shell({ mode, children, availableIds, marketplaceNavigat
   marketplaceNavigation?: Pick<React.ComponentProps<typeof MarketplaceNavigation>, 'storefrontSlug' | 'categories' | 'categoriesUnavailable' | 'onBrowseCategories'>;
 }) {
   const [open, setOpen] = useState(false);
-  const [expandedGroup, setExpandedGroup] = useState<string | null>(null);
   const route = useWorkspaceRoute(mode);
   const toggle = useRef<HTMLButtonElement>(null);
   const navigationRef = useRef<HTMLElement>(null);
@@ -62,7 +61,9 @@ export default function Shell({ mode, children, availableIds, marketplaceNavigat
   const breadcrumbItems = publicRoute ? allItems : items;
   const selected = routeAllowed ? selectedNavigation(breadcrumbItems, route) : undefined;
   const groups = Array.from(new Set(items.map(item => item.group)));
-  useEffect(() => { setExpandedGroup(selected?.group ?? null); }, [route, selected?.group]);
+  const defaultExpandedGroup = selected?.group && groups.includes(selected.group) ? selected.group : groups[0] ?? null;
+  const [expandedGroup, setExpandedGroup] = useState<string | null>(() => defaultExpandedGroup);
+  useEffect(() => { setExpandedGroup(defaultExpandedGroup); }, [route, defaultExpandedGroup, groups.join('|')]);
   const homePath = mode === 'pos' ? '/vendor/pos' : marketplaceNavigation?.storefrontSlug
     ? '/vendors/' + encodeURIComponent(marketplaceNavigation.storefrontSlug) + '/products' : '/shop';
 

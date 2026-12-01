@@ -248,8 +248,10 @@ it('moves focus into the mobile drawer, traps tab navigation and restores focus 
   expect(document.activeElement).toBe(close);
 
   fireEvent.keyDown(document, { key: 'Tab', shiftKey: true });
-  const workspaceLinks = within(screen.getByRole('navigation', { name: 'Workspace sections' })).getAllByRole('link');
-  expect(document.activeElement).toBe(workspaceLinks[workspaceLinks.length - 1]);
+  const nav=screen.getByRole('navigation', { name: 'Workspace sections' });
+  const focusable=Array.from(nav.querySelectorAll<HTMLElement>('a[href], button:not([disabled])'))
+    .filter(element=>!element.closest('[hidden], [aria-hidden="true"]'));
+  expect(document.activeElement).toBe(focusable[focusable.length - 1]);
   fireEvent.keyDown(document, { key: 'Tab' });
   expect(document.activeElement).toBe(close);
 

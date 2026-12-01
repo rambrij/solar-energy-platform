@@ -25,7 +25,9 @@ export function usePermissions():{
  const session=useSession();
  const permissions:UserPermissions|null=session.account?{
   username:session.account.username,tenantId:session.account.tenantId,branchId:session.account.branchId,
-  membershipId:session.account.membershipId,vendorName:session.account.vendorName??null,branchName:session.account.branchName??null,
+  membershipId:session.account.membershipId,
+  ...(typeof session.account.vendorName==='string'?{vendorName:session.account.vendorName}:{}),
+  ...(typeof session.account.branchName==='string'?{branchName:session.account.branchName}:{}),
   permissions:session.account.permissions,actorType:session.account.actorType
  }:null;
  const hasPermission=(permission:string)=>permissions?.permissions.includes(permission)??false;

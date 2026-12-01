@@ -916,10 +916,19 @@ test('Selected storefront exposes all seeded solar packages with compatible part
   await expect(cards).toHaveCount(30);
   const waareePackage = cards.filter({hasText:'Waaree 3 kW ON-GRID Solar Package'});
   await expect(waareePackage).toHaveCount(1);
-  await waareePackage.locator('summary').click();
-  await expect(waareePackage.locator('.solar-package-specs')).toContainText('PV array');
   await expect(waareePackage.getByRole('img')).toBeVisible();
-  const packageEnquiry = waareePackage.getByRole('link', {name:/Ask this vendor about/});
+  await expect(waareePackage.getByRole('heading', {name:'Waaree 3 kW ON-GRID Solar Package'})).toBeVisible();
+  await expect(waareePackage.getByRole('link', {name:'View details'})).toBeVisible();
+  await expect(waareePackage.locator('details, summary, .solar-package-specs')).toHaveCount(0);
+  await expect(waareePackage.getByRole('link', {name:/Ask this vendor about/})).toHaveCount(0);
+
+  await waareePackage.getByRole('link', {name:'View details'}).click();
+  await expect(page).toHaveURL(/\\/shop\\/solar-packages\\/\\d+$/);
+  const waareeDetails = page.getByRole('region', {name:'Solar package details'});
+  await expect(waareeDetails.getByRole('heading', {name:'Waaree 3 kW ON-GRID Solar Package'})).toBeVisible();
+  await expect(waareeDetails.locator('.solar-package-specs')).toContainText('PV array');
+  await expect(waareeDetails.getByRole('img')).toBeVisible();
+  const packageEnquiry = waareeDetails.getByRole('link', {name:/Ask this vendor about/});
   await expect(packageEnquiry).toBeVisible();
   await packageEnquiry.click();
   await expect(page.getByRole('heading', {name:'Ask about package SOL-WAAREE-3KW-ON'})).toBeVisible();

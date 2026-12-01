@@ -958,7 +958,7 @@ test('Customer: buys On-Grid and Off-Grid solar packages through details, cart a
   expect(await page.evaluate(() => performance.timeOrigin)).toBe(navigationOrigin);
   const onGridDetails = page.getByRole('region',{name:'Solar package details'});
   await expect(onGridDetails.getByRole('heading',{name:onGrid!.name})).toBeVisible();
-  await expect(onGridDetails.getByText('On-Grid')).toBeVisible();
+  await expect(onGridDetails.getByText('On-Grid', { exact: true })).toBeVisible();
 
   const addOnGridPromise=page.waitForResponse(response =>
     response.url().endsWith('/api/v1/customer/cart/packages')&&response.request().method()==='POST');
@@ -991,7 +991,7 @@ test('Customer: buys On-Grid and Off-Grid solar packages through details, cart a
   await expect(page).toHaveURL(new RegExp(`/shop/solar-packages/${offGrid!.id}$`));
   const offGridDetails=page.getByRole('region',{name:'Solar package details'});
   await expect(offGridDetails.getByRole('heading',{name:offGrid!.name})).toBeVisible();
-  await expect(offGridDetails.getByText('Off-Grid')).toBeVisible();
+  await expect(offGridDetails.getByText('Off-Grid', { exact: true })).toBeVisible();
 
   const buyOffGridPromise=page.waitForResponse(response =>
     response.url().endsWith('/api/v1/customer/cart/packages')&&response.request().method()==='POST');

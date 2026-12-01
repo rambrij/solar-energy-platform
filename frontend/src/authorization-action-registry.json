@@ -5017,13 +5017,6 @@
         "transfer-receive"
       ]
     },
-    "InstallationManagement.tsx:71": {
-      "fn": "vendorApi",
-      "argument": "'/installations/'+id",
-      "actions": [
-        "vendor-installation-detail"
-      ]
-    },
     "SolarPackageManager.tsx:97": {
       "fn": "vendorApi",
       "argument": "selected?'/packages/'+selected.id:'/packages'",
@@ -5039,6 +5032,13 @@
       "actions": [
         "marketplace-vendor-package-detail",
         "marketplace-vendor-package-list"
+      ]
+    },
+    "InstallationManagement.tsx:72": {
+      "fn": "vendorApi",
+      "argument": "'/installations/'+id",
+      "actions": [
+        "vendor-installation-detail"
       ]
     }
   },

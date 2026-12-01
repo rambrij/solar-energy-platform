@@ -195,11 +195,11 @@ it('shows empty effective access and ignores a response for a previously selecte
  });
  render(<VendorAccessAdmin mode="employees"/>);
  const first=await screen.findByText('first@vendor.test');
- fireEvent.click(within(first.closest('tr')!).getByRole('button',{name:'Manage'}));
+ fireEvent.click(within(first.closest('tr')!).getByRole('button',{name:'View'}));
  fireEvent.click(screen.getByRole('button',{name:'Preview effective permissions'}));
  expect(screen.getByText(/Checking effective permissions/)).toBeTruthy();
  const second=screen.getByText('second@vendor.test');
- fireEvent.click(within(second.closest('tr')!).getByRole('button',{name:'Manage'}));
+ fireEvent.click(within(second.closest('tr')!).getByRole('button',{name:'View'}));
  fireEvent.click(screen.getByRole('button',{name:'Preview effective permissions'}));
  expect(await screen.findByText('No effective permissions.')).toBeTruthy();
  expect(screen.getByText(/Saved branch #13.*Disabled.*none assigned/)).toBeTruthy();

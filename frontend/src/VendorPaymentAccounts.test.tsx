@@ -22,9 +22,17 @@ it('shows only masked provider account reference and verification status',async(
  expect(screen.getByText(/Online payments remain unavailable until a real provider verifies/)).toBeTruthy();
  expect(screen.queryByRole('button',{name:/mark verified/i})).toBeNull();
 });
+it('keeps the payment account form closed until Add payment account is selected',async()=>{
+ render(<VendorPaymentAccounts/>);
+ await screen.findByText('RAZORPAY');
+ expect(screen.queryByLabelText('Payment provider key')).toBeNull();
+ fireEvent.click(screen.getByRole('button',{name:'Add payment account'}));
+ expect(screen.getByLabelText('Payment provider key')).toBeTruthy();
+});
 it('submits provider reference with optimistic version and an audit reason',async()=>{
  render(<VendorPaymentAccounts/>);
  await screen.findByText('RAZORPAY');
+ fireEvent.click(screen.getByRole('button',{name:'Add payment account'}));
  fireEvent.change(screen.getByLabelText('Payment provider key'),{target:{value:'razorpay'}});
  fireEvent.change(screen.getByLabelText('Merchant account reference'),{target:{value:'acc_12345678'}});
  fireEvent.change(screen.getByLabelText('Reason for submission'),{target:{value:'Vendor provider onboarding submitted'}});

@@ -144,7 +144,10 @@ async function loadAuthoritativeAccount():Promise<Account>{
  }
  const validActors=[...new Set(value.availableActorTypes as ActorType[])];
  return {
-  username:value.username,tenantId,branchId,membershipId,vendorName:value.vendorName??null,branchName:value.branchName??null,permissions,actorType:value.actorType,
+  username:value.username,tenantId,branchId,membershipId,
+  ...(typeof value.vendorName==='string'?{vendorName:value.vendorName}:{}),
+  ...(typeof value.branchName==='string'?{branchName:value.branchName}:{}),
+  permissions,actorType:value.actorType,
   availableActorTypes:[...new Set(validActors)]
  };
 }

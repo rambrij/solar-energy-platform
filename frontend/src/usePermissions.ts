@@ -5,8 +5,8 @@ export interface UserPermissions {
  tenantId:number|null;
  branchId:number|null;
  membershipId:string|null;
- vendorName:string|null;
- branchName:string|null;
+ vendorName?:string|null;
+ branchName?:string|null;
  permissions:string[];
  actorType:ActorType;
 }

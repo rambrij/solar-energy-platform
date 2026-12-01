@@ -99,8 +99,9 @@ it('keeps POS navigation in the sidebar without a duplicate top navigation link'
 it('shows authenticated vendor and branch labels in the POS workspace bar',async()=>{
   window.history.replaceState({}, '', '/vendor/pos');
   grantPermissions(posPermissions);
-  const current=mockUseSession.mock.results.at(-1)?.value;
-  mockUseSession.mockReturnValue({...current,account:{...current.account,vendorName:'Helio Rural Energy',branchName:'North Depot'}});
+  mockUseSession.mockReturnValue({status:'authenticated',loading:false,refreshing:false,
+    account:{username:'test-user',tenantId:1,branchId:10,membershipId:'1:test-user',permissions:posPermissions,
+      actorType:'VENDOR',availableActorTypes:['VENDOR'],vendorName:'Helio Rural Energy',branchName:'North Depot'},error:null});
   const {container}=render(<Shell mode="pos"><section><h2>Vendor workspace</h2></section></Shell>);
   const bar=container.querySelector('.workspace-bar')!;
   expect(bar.textContent).toContain('Helio Rural Energy');
@@ -283,5 +284,5 @@ it('does not mark a default first menu item active for an unknown deep link', as
   grantPermissions(posPermissions);
   render(<Shell mode="pos"><section><h2>Unknown route content</h2></section></Shell>);
   await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('Access denied'));
-  expect(screen.queryByRole('link', { name: 'Cashier Session' })?.getAttribute('aria-current')).toBeNull();
+  expect(screen.queryByRole('link', { name: 'Cashier Session' })).toBeNull();
 });

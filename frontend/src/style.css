@@ -1819,8 +1819,8 @@ tbody tr:hover { background: #fbfcfd; }
 /* Vendor workspace refinements: responsive employee directory and accordion navigation. */
 .workspace-menu-group h2 { margin: 0; }
 .workspace-menu-group-toggle { width: 100%; display: grid; grid-template-columns: minmax(0,1fr) auto 18px; align-items: center; gap: 8px; min-height: 38px; padding: 8px 10px; border: 0; border-radius: 8px; background: transparent; color: #596f82; text-align: left; font-size: .68rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; cursor: pointer; }
-.workspace-menu-group-toggle:hover,.workspace-menu-group-toggle:focus-visible { background: #f1f6fb; color: #173d5c; }
-.workspace-menu-group.is-active .workspace-menu-group-toggle { color: #173d5c; }
+.workspace-menu-group-toggle:hover,.workspace-menu-group-toggle:focus-visible { background: #f1f6fb; color: #102b40; }
+.workspace-menu-group.is-active .workspace-menu-group-toggle { color: #102b40; }
 .workspace-menu-group-toggle .workspace-current-section { min-height: 17px; }
 .workspace-group-chevron { text-align: center; color: #6f8394; font-size: 1rem; }
 .workspace-menu-group ul[hidden] { display: none !important; }

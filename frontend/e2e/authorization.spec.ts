@@ -98,7 +98,6 @@ test('Vendor Admin: route refresh, browser history, mobile navigation and cross-
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Manage Products', level: 1 })).toBeVisible();
-  await page.getByRole('button', { name: /^POS/ }).click();
   await navigation.getByRole('button', { name: /^POS/ }).click();
   await page.getByRole('link', { name: 'Sales History' }).click();
   await expect(page).toHaveURL(/sales-history/);
@@ -233,7 +232,8 @@ test('Customer: purchase history opens only in the customer marketplace context'
   await expect(customerNavigation.getByRole('link', { name: 'Your Purchases' })).toHaveAttribute('href', '/customer/purchases');
   const documentStart = await page.evaluate(() => performance.timeOrigin);
   await expect(page.locator('.marketplace-header-links').getByRole('link', { name: /^Cart/ })).toHaveCount(0);
-  await page.getByRole('navigation', { name: 'Workspace sections' }).getByRole('link', { name: 'Cart', exact: true }).click();
+  await customerNavigation.getByRole('button', { name: /^Cart/ }).click();
+  await customerNavigation.getByRole('link', { name: 'Cart', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Customer cart' })).toBeVisible();
   await page.getByRole('link', { name: 'Saumya Solar home' }).click();
   await expect(page.getByRole('region', { name: 'Vendor products' })).toBeVisible();
@@ -445,9 +445,9 @@ test('P3-01: mobile navigation supports keyboard dismissal, focus restoration an
   await expect(active).toHaveAttribute('aria-current', 'page');
   await expect(active.locator('.navigation-current-text')).toHaveText('Current page');
   await page.keyboard.press('Shift+Tab');
-  // The final permitted item can change as new workspace capabilities are added.
-  // Assert the focus trap against the last link actually rendered for this actor.
-  await expect(navigation.locator('a[href]:visible').last()).toBeFocused();
+  // The final permitted control can be a group toggle or a link, depending on grants.
+  // Assert against the last focusable control actually rendered for this actor.
+  await expect(navigation.locator('a[href]:visible, button:not([disabled]):visible').last()).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(close).toBeFocused();
   await page.keyboard.press('Escape');
@@ -456,6 +456,7 @@ test('P3-01: mobile navigation supports keyboard dismissal, focus restoration an
 
   await toggle.click();
   await expect(close).toBeFocused();
+  await navigation.getByRole('button', { name: /^POS/ }).click();
   await page.getByRole('link', { name: 'Sales History' }).click();
   await expect(page).toHaveURL(/sales-history/);
   await expect(page.getByRole('button', { name: 'Open workspace menu' })).toHaveAttribute('aria-expanded', 'false');

@@ -80,8 +80,26 @@ describe('PlatformApp',()=>{
  it('renders a platform-only control plane',async()=>{
   render(<PlatformApp/>);
   expect(screen.getByText('Platform Super Admin')).toBeTruthy();
+  expect(screen.queryByText(account.username)).toBeNull();
   expect(screen.queryByText('Store POS')).toBeNull();
   await waitFor(()=>expect(platformApi).toHaveBeenCalledWith('/dashboard'));
+ });
+ it('opens the catalogue before showing the create form',async()=>{
+  render(<PlatformApp/>);
+  fireEvent.click(screen.getByRole('button',{name:/Subscription plans/}));
+  expect(screen.getByRole('heading',{name:'Plan catalogue'})).toBeTruthy();
+  expect(screen.queryByLabelText('Plan key')).toBeNull();
+  fireEvent.click(screen.getByRole('button',{name:'Create subscription plan'}));
+  expect(screen.getByLabelText('Plan key')).toBeTruthy();
+ });
+ it('graphs every lifecycle status returned by the server, including zero counts',async()=>{
+  vi.mocked(platformApi).mockResolvedValue({
+   tenantStatuses:[{status:'UNDER_REVIEW',count:4},{status:'ACTIVE',count:7},{status:'SUSPENDED',count:0}],
+   subscriptionStatuses:[]
+  });
+  render(<PlatformApp/>);
+  const chart=await screen.findByRole('list',{name:'Tenant counts by lifecycle status'});
+  expect(within(chart).getAllByRole('listitem').map(item=>item.textContent)).toEqual(['under review4','active7','suspended0']);
  });
  it('shows aggregated subscription statuses on the overview',async()=>{
   vi.mocked(platformApi).mockResolvedValue({tenantStatuses:[],subscriptionStatuses:[{status:'ACTIVE',count:3},{status:'GRACE_PERIOD',count:2}]});
@@ -133,6 +151,8 @@ describe('PlatformApp',()=>{
   });
   render(<PlatformApp/>);
   fireEvent.click(screen.getAllByRole('button',{name:/tenants/i})[0]);
+  expect(screen.queryByLabelText('Store slug')).toBeNull();
+  fireEvent.click(screen.getByRole('button',{name:'Onboard vendor tenant'}));
   fireEvent.change(screen.getByLabelText('Store slug'),{target:{value:'demo-vendor'}});
   fireEvent.change(screen.getByLabelText('Display name'),{target:{value:'Demo Vendor'}});
   fireEvent.change(screen.getByLabelText('Legal name'),{target:{value:'Demo Vendor Ltd'}});
@@ -144,6 +164,29 @@ describe('PlatformApp',()=>{
   expect(await screen.findByText('one-time-invitation-token')).toBeTruthy();
   expect(screen.getByText('contact@demo.test')).toBeTruthy();
   expect(screen.getByRole('link',{name:'http://localhost:8025'})).toBeTruthy();
+ });
+ it('reviews and approves a pending tenant with a reason for each transition',async()=>{
+  window.history.replaceState({},'','/platform#tenants');
+  let lifecycleStatus='PENDING';
+  vi.mocked(platformApi).mockImplementation(async(path,method,body)=>{
+   if(method==='POST')lifecycleStatus=(body as {status:string}).status;
+   if(path.startsWith('/tenants?'))return {
+    items:[{id:12,slug:'solar',name:'Solar Vendor',legalName:'Solar Ltd',lifecycleStatus}],totalElements:1,totalPages:1,page:0
+   };
+   return [];
+  });
+  render(<PlatformApp/>);
+  expect(screen.queryByRole('button',{name:'Approve and activate'})).toBeNull();
+  fireEvent.click(await screen.findByRole('button',{name:'Start review'}));
+  expect((screen.getByRole('button',{name:'Confirm status change'}) as HTMLButtonElement).disabled).toBe(true);
+  fireEvent.change(screen.getByLabelText(/Reason for moving Solar Vendor/),{target:{value:'Review started'}});
+  fireEvent.click(screen.getByRole('button',{name:'Confirm status change'}));
+  fireEvent.click(await screen.findByRole('button',{name:'Approve and activate'}));
+  fireEvent.change(screen.getByLabelText(/Reason for moving Solar Vendor/),{target:{value:'Review passed'}});
+  fireEvent.click(screen.getByRole('button',{name:'Confirm status change'}));
+  await within(screen.getByRole('row',{name:/Solar Vendor/})).findByText('ACTIVE');
+  expect(platformApi).toHaveBeenCalledWith('/tenants/12/lifecycle','POST',{status:'UNDER_REVIEW',reason:'Review started'});
+  expect(platformApi).toHaveBeenCalledWith('/tenants/12/lifecycle','POST',{status:'ACTIVE',reason:'Review passed'});
  });
  it('opens an existing vendor profile and records terms via the authorized update endpoint',async()=>{
   vi.mocked(platformApi).mockImplementation(async(path)=>path.startsWith('/tenants?')?
@@ -189,7 +232,7 @@ describe('PlatformApp',()=>{
    [{id:1,planKey:'starter',displayName:'Starter',active:true,currentVersion:2,versions:[current]}]:{tenantStatuses:[]});
   render(<PlatformApp/>);
   fireEvent.click(screen.getByRole('button',{name:/subscription plans/i}));
-  fireEvent.click(await screen.findByRole('button',{name:'Revise plan'}));
+  fireEvent.click(await screen.findByRole('button',{name:'Edit plan'}));
   expect(screen.getByRole('heading',{name:'Revise subscription plan'})).toBeTruthy();
   const trial=screen.getByRole('checkbox',{name:'Eligible for trial'}) as HTMLInputElement;
   expect(trial.checked).toBe(true);
@@ -197,7 +240,7 @@ describe('PlatformApp',()=>{
   expect((screen.getByRole('checkbox',{name:'Point of sale'}) as HTMLInputElement).checked).toBe(true);
   fireEvent.click(screen.getByRole('checkbox',{name:'Catalogue'}));
   fireEvent.change(screen.getByLabelText('Price'),{target:{value:'1099'}});
-  fireEvent.click(screen.getByRole('button',{name:'Save plan version'}));
+  fireEvent.click(screen.getByRole('button',{name:'Update plan'}));
   await waitFor(()=>expect(platformApi).toHaveBeenCalledWith('/subscription-plans/1/versions','PUT',
    expect.objectContaining({planKey:'starter',price:1099,trialEligible:false,entitlements:'{"features":{"POS":true,"CATALOG":true}}'})));
  });

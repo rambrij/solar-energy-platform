@@ -140,7 +140,7 @@ describe('VendorAccessAdmin role editor',()=>{
   },error:null});
   mockVendorApi.mockImplementation(async(path:string,method='GET')=>{
    if(path==='/roles')return [role];
-   if(path==='/roles/permissions')return {permissions:['ROLE_VIEW']};
+   if(path==='/roles/permissions')return {permissions:['PRODUCT_VIEW']};
    if(path==='/employees/branches')return [{id:12,name:'Main branch'},{id:13,name:'North branch'}];
   if(path==='/employees')return [{username:'staff@vendor.test',branchId:12,enabled:true,roleIds:[7],registerIds:[]}];
    if(path==='/employees/staff%40vendor.test/roles'&&method==='PUT')return {username:'staff@vendor.test',roleIds:[7]};
@@ -237,10 +237,11 @@ it('uses tenant branch names to move an employee without accepting a raw branch 
 });
 
 it('shows the invitation expiry and a token-free activation page link',async()=>{
- mockUseSession.mockReturnValue({account:{...account,permissions:['ROLE_VIEW','USER_CREATE']}});
+ mockUseSession.mockReturnValue({account:{...account,permissions:['ROLE_VIEW','USER_CREATE','ROLE_ASSIGN']}});
  mockVendorApi.mockImplementation(async(path:string,method='GET')=>{
   if(path==='/employees/branches')return [{id:12,name:'Main branch'},{id:13,name:'North branch'}];
-  if(path==='/roles')return [role];
+  if(path==='/roles')return [role,{...role,id:8,displayName:'Unlicensed POS role',permissions:['POS_VIEW']}];
+  if(path==='/roles/permissions')return {permissions:['PRODUCT_VIEW']};
   if(path==='/employees'&&method==='POST')return {username:'new@vendor.test',invitationToken:'one-time-token',
    expiresAt:'2026-11-25T10:00:00Z',accountAlreadyActive:false};
   return {permissions:[]};
@@ -250,6 +251,7 @@ it('shows the invitation expiry and a token-free activation page link',async()=>
  fireEvent.click(await screen.findByRole('button',{name:'Invite Employee'}));
  const initialRole=await screen.findByLabelText('Initial role');
  await screen.findByRole('option',{name:'Sales role'});
+ expect(within(initialRole).queryByRole('option',{name:'Unlicensed POS role'})).toBeNull();
  fireEvent.change(screen.getByLabelText('Employee email'),{target:{value:'new@vendor.test'}});
  fireEvent.change(screen.getByLabelText('Branch'),{target:{value:'12'}});
  fireEvent.change(initialRole,{target:{value:'7'}});
@@ -321,7 +323,8 @@ it('does not expose hard delete and disables only with an audit reason',async()=
 it('reactivates a disabled employee only with explicitly selected active roles',async()=>{
  mockUseSession.mockReturnValue({account:{...account,permissions:['USER_VIEW','USER_UPDATE','ROLE_ASSIGN','ROLE_VIEW']}});
  mockVendorApi.mockImplementation(async(path:string,method='GET',body?:any)=>{
-  if(path==='/roles')return [role];
+  if(path==='/roles')return [role,{...role,id:8,displayName:'Unlicensed POS role',permissions:['POS_VIEW']}];
+  if(path==='/roles/permissions')return {permissions:['PRODUCT_VIEW']};
   if(path==='/employees/branches')return [{id:12,name:'Main branch'},{id:13,name:'North branch'}];
   if(path==='/employees')return [{username:'disabled@vendor.test',branchId:12,enabled:false,roleIds:[],registerIds:[]}];
   if(path==='/employees/disabled%40vendor.test/reactivate'&&method==='POST'){

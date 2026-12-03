@@ -41,6 +41,10 @@ export default function VendorAccessAdmin({mode}:{mode:'roles'|'employees'}){
   .filter(permission=>!permission.startsWith('PLATFORM_')&&permission!=='CUSTOMER')
   .sort();
 
+ const assignableRoles=roles.filter(role=>role.active&&role.permissions.length>0&&
+  role.permissions.every(permission=>permissionOptions.includes(permission)));
+ const canAssignRole=(id:number)=>assignableRoles.some(role=>role.id===id);
+
  const load=useCallback(async()=>{
   setError('');
   try{
@@ -91,6 +95,7 @@ export default function VendorAccessAdmin({mode}:{mode:'roles'|'employees'}){
  }
  async function createEmployee(e:FormEvent){
   e.preventDefault();
+  if(!canUserCreate||!canRoleAssign||!canAssignRole(Number(employeeRole)))return;
   const value=await run(()=>vendorApi('/employees','POST',{username:employeeEmail,branchId:Number(employeeBranch),roleId:Number(employeeRole),reason}),'Employee invitation and initial role assignment created.');
   if(value)setInvitation(value);
  }
@@ -134,6 +139,7 @@ export default function VendorAccessAdmin({mode}:{mode:'roles'|'employees'}){
   }
  }
  async function assignRoles(){
+  if(!selectedRoles.every(canAssignRole))return;
   const value=await run(()=>vendorApi('/employees/'+encodeURIComponent(subject)+'/roles','PUT',{roleIds:selectedRoles,reason}),'Employee roles updated and audited.');
   if(value)await refreshEffectivePermissions();
  }
@@ -145,6 +151,7 @@ export default function VendorAccessAdmin({mode}:{mode:'roles'|'employees'}){
   if(value)await refreshEffectivePermissions();
  }
  async function reactivateEmployee(username:string){
+  if(!selectedRoles.length||!selectedRoles.every(canAssignRole))return;
   const value=await run(()=>vendorApi('/employees/'+encodeURIComponent(username)+'/reactivate','POST',{roleIds:selectedRoles,reason}),'Employee reactivated with explicit role assignments. Previous register assignments remain revoked and must be assigned separately.');
   if(value)await refreshEffectivePermissions();
  }
@@ -273,16 +280,17 @@ export default function VendorAccessAdmin({mode}:{mode:'roles'|'employees'}){
    </form>}
   </>}
   {mode==='employees'&&<>
-   {canUserCreate&&<button type="button" className="primary-action" disabled={busy} onClick={()=>{setShowInvitationForm(value=>!value);setInvitation(null);setReason('');}} aria-expanded={showInvitationForm} aria-controls="invite-employee-form">Invite Employee</button>}
-   {canUserCreate&&showInvitationForm&&<form id="invite-employee-form" onSubmit={e=>void createEmployee(e)} className="vendor-access-form">
+   {canUserCreate&&canRoleAssign&&<button type="button" className="primary-action" disabled={busy} onClick={()=>{setShowInvitationForm(value=>!value);setInvitation(null);setReason('');}} aria-expanded={showInvitationForm} aria-controls="invite-employee-form">Invite Employee</button>}
+   {canUserCreate&&canRoleAssign&&showInvitationForm&&<form id="invite-employee-form" onSubmit={e=>void createEmployee(e)} className="vendor-access-form">
     <h3>Invite employee</h3>
     <label>Employee email<input type="email" required value={employeeEmail} onChange={e=>setEmployeeEmail(e.target.value)}/></label>
     <label>Branch<select required value={employeeBranch} onChange={e=>setEmployeeBranch(e.target.value)} disabled={!branches.length}>
      <option value="">Select branch</option>{branches.map(branch=><option key={branch.id} value={branch.id}>{branch.name} (#{branch.id})</option>)}
     </select></label>
-    <label>Initial role<select required value={employeeRole} onChange={e=>setEmployeeRole(e.target.value)}><option value="">Select role</option>{roles.filter(r=>r.active).map(r=><option key={r.id} value={r.id}>{r.displayName}</option>)}</select></label>
+    <label>Initial role<select required value={employeeRole} onChange={e=>setEmployeeRole(e.target.value)}><option value="">Select role</option>{assignableRoles.map(r=><option key={r.id} value={r.id}>{r.displayName}</option>)}</select></label>
     <label>Audit reason<input required maxLength={500} value={reason} onChange={e=>setReason(e.target.value)}/></label>
-    <button disabled={busy||!employeeRole||!selectedBranchIsValid}>Create employee invitation</button>
+    {assignableRoles.length===0&&<p>No active roles are available to delegate.</p>}
+    <button disabled={busy||!canAssignRole(Number(employeeRole))||!selectedBranchIsValid}>Create employee invitation</button>
     {invitation&&<section aria-label="Employee invitation result">
      <p role="status">Invitation result for {invitation.username}</p>
      {invitation.invitationToken?<>
@@ -340,12 +348,13 @@ export default function VendorAccessAdmin({mode}:{mode:'roles'|'employees'}){
     {savedEmployee&&<p>Saved branch #{savedEmployee.branchId}{branchNames.has(savedEmployee.branchId)?' · '+branchNames.get(savedEmployee.branchId):''} · {savedEmployee.enabled?'Enabled':'Disabled'}
      {' · Registers '}{savedEmployee.registerIds.join(', ')||'none assigned'}</p>}
     {(canRoleAssign||canUserUpdate||canUserDisable||canUserCreate)&&<label>Audit reason<input required maxLength={500} value={reason} onChange={e=>setReason(e.target.value)}/></label>}
-    {canRoleAssign&&<><label>Role assignments<select multiple value={selectedRoles.map(String)} onChange={e=>setSelectedRoles(Array.from(e.target.selectedOptions).map(x=>Number(x.value)))}>{roles.filter(r=>r.active).map(r=><option key={r.id} value={r.id}>{r.displayName}</option>)}</select></label>{savedEmployee?.enabled!==false&&<button type="button" disabled={busy} onClick={()=>void assignRoles()}>Save role assignments</button>}</>}
+    {canRoleAssign&&savedEmployee?.roleIds.some(id=>!canAssignRole(id))&&<p>Some current roles are outside your delegation permissions. Select the allowed roles to keep before saving.</p>}
+    {canRoleAssign&&<><label>Role assignments<select multiple value={selectedRoles.map(String)} onChange={e=>setSelectedRoles(Array.from(e.target.selectedOptions).map(x=>Number(x.value)))}>{assignableRoles.map(r=><option key={r.id} value={r.id}>{r.displayName}</option>)}</select></label>{savedEmployee?.enabled!==false&&<button type="button" disabled={busy||!selectedRoles.every(canAssignRole)} onClick={()=>void assignRoles()}>Save role assignments</button>}</>}
     {canRoleAssign&&<><label>Assigned register IDs (comma separated)<input value={registerIds} onChange={e=>setRegisterIds(e.target.value)}/></label><button type="button" disabled={busy} onClick={()=>void assignRegisters()}>Save register assignments</button></>}
     {canUserUpdate&&<><label>New branch<select value={employeeBranch} onChange={e=>setEmployeeBranch(e.target.value)} disabled={!branches.length}>
      <option value="">Select branch</option>{branches.map(branch=><option key={branch.id} value={branch.id}>{branch.name} (#{branch.id})</option>)}
     </select></label><button type="button" className="secondary" disabled={busy||!selectedBranchIsValid} onClick={()=>void changeBranch()}>Change branch</button></>}
-    {savedEmployee&&!savedEmployee.enabled&&canReactivateEmployee&&<><p>Re-enabling requires at least one active role. Previous register assignments remain revoked.</p><button type="button" disabled={busy||selectedRoles.length===0||!reason.trim()} onClick={()=>void reactivateEmployee(subject)}>Enable employee with selected roles</button></>}
+    {savedEmployee&&!savedEmployee.enabled&&canReactivateEmployee&&<><p>Re-enabling requires at least one active role. Previous register assignments remain revoked.</p><button type="button" disabled={busy||selectedRoles.length===0||!selectedRoles.every(canAssignRole)||!reason.trim()} onClick={()=>void reactivateEmployee(subject)}>Enable employee with selected roles</button></>}
     {savedEmployee?.enabled&&canUserDisable&&<button type="button" className="secondary" disabled={busy||!reason.trim()} onClick={()=>void disableEmployee(subject)}>Disable employee</button>}
     {canUserView&&<button type="button" className="secondary" disabled={busy||checkingPermissions} onClick={()=>void preview()}>Preview effective permissions</button>}
     {checkingPermissions&&<p role="status">Checking effective permissions…</p>}

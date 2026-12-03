@@ -13,7 +13,7 @@ Open **Platform overview** to return to the left navigation. **Tenant subscripti
 
 | What you want to do | Where to find it |
 | --- | --- |
-| Create a tenant and its first Vendor Admin | **Tenants → Onboard a vendor tenant**. Enter the initial Vendor Admin email. A new identity receives a one-time invitation token. |
+| Create a tenant and its first Vendor Admin | **Tenants → Onboard vendor tenant**. Enter the initial Vendor Admin email. A new identity receives a one-time invitation token. |
 | Review, activate, suspend, reactivate, or close a tenant | **Tenants → Tenant directory**. Enter a lifecycle reason and select an action on the tenant row. A new tenant moves from **Pending** to **Under review**, then to **Active**. Other actions depend on its current status. |
 | Manage plans, prices, billing periods, and entitlements | **Subscription plans → Create subscription plan** for a new plan, or **Revise plan** on an existing plan. Saving a revision creates a new version and preserves the previous terms. |
 | Assign Trial, Basic, Premium, or Enterprise | **Tenant subscriptions → Assign a plan to a tenant**. Enter the vendor's numeric Tenant ID, select the offer, and choose **Create pending subscription**. See [Assign a plan](#assign-a-plan-to-a-vendor). |
@@ -31,11 +31,11 @@ Open **Platform overview** to return to the left navigation. **Tenant subscripti
 
 ## Vendor tenant onboarding and lifecycle
 
-Open **Tenants → Onboard a vendor tenant**. Enter a unique storefront slug, display name, legal name, and the initial Vendor Admin's email. Submission creates a pending tenant, initial branch, and Vendor Admin membership. Share a newly issued invitation token once through the approved secure channel so the nominated admin can accept the invitation. If the nominated identity is already active, use its existing credentials.
+Open **Tenants → Onboard vendor tenant**. Enter a unique storefront slug, display name, legal name, and the initial Vendor Admin's email. Submission creates a pending tenant, initial branch, and Vendor Admin membership. Share a newly issued invitation token once through the approved secure channel so the nominated admin can accept the invitation. If the nominated identity is already active, use its existing credentials.
 
 1. Sign in as `PLATFORM_SUPER_ADMIN` with `PLATFORM_TENANT_CREATE` and the applicable lifecycle grants. Create the tenant using the form above. Creating the vendor means onboarding this ordinary commercial tenant.
 2. Create or choose a subscription plan and assign it using the steps below. Complete the local payment simulation if your tenant needs an active subscription to exercise the intended features.
-3. In **Tenant directory**, enter an audit reason for each lifecycle change and select the available action.
+3. In **Tenant directory**, choose **Start review** on a pending tenant. Enter an audit reason and choose **Confirm status change**. When review is complete, choose **Approve and activate**, enter the approval reason, and confirm.
 4. In the same directory, use **Set as online seller** on one ACTIVE tenant to control the single public storefront. Only Platform Super Admin users with configuration permission can change this selection; every other tenant remains POS-only.
 5. The initial Vendor Admin opens **Vendor Invitation** at `/vendor/invitation`, pastes the token and chooses their initial password. The onboarding flow assigns `VENDOR_ADMIN`. A previously activated identity signs in with its existing password. The Platform workspace does not reset an active Vendor Admin password.
 6. In a separate browser session, sign in as the invited admin, select the Vendor actor if prompted and open **Administration / Vendor Profile**. Verify that the slug and tenant name match the new tenant. Use the Vendor Admin walkthrough to test catalogue access.
@@ -60,8 +60,8 @@ Required permission to add, revise, retire, or restore offers is `PLATFORM_PLAN_
 1. Open **Subscription plans → Plan catalogue → Add default plans** to create missing offers. This adds **Trial** plus **Basic**, **Premium**, and **Enterprise** in **Monthly**, **Quarterly**, and **Yearly** variants. Existing plan keys and retired offers are preserved. If an offer is inactive, choose **Restore plan** on its card.
 2. To create a custom offer, open **Subscription plans → Create subscription plan**. Enter a unique **Plan key**, a **Display name**, the full period **Price**, **Currency**, and **Billing interval**. Set **Included users**, **Storage (MB)**, **Branches**, **Warehouses**, **Eligible for trial**, **Grace days**, and **Included features**. Supply **Tax metadata JSON** and an **Invoice description**, then choose **Add plan**. Use a different key for each billing interval.
 3. To view the saved terms, expand the version on the offer's card in **Plan catalogue**. Review the interval, price, limits, and features before assigning it.
-4. To change an offer, choose **Revise plan**, edit its terms, and choose **Save plan version**. New assignments use the current version. Existing subscriptions and invoices keep their saved terms.
-5. To remove an offer from the assignment list, choose **Delete plan → Confirm delete**. This retires the offer. **Restore plan** makes it available for new assignments again.
+4. To change an offer, choose **Edit plan**, edit its terms, and choose **Update plan**. New assignments use the current version. Existing subscriptions and invoices keep their saved terms.
+5. To remove an offer from the assignment list, choose **Disable plan** or **Delete plan → Confirm delete**. Both actions retire the offer and preserve existing subscriptions and invoices. **Restore plan** makes it available for new assignments again.
 
 ## Assign a plan to a vendor
 
@@ -70,7 +70,7 @@ Use the `PLATFORM` actor with `PLATFORM_TENANT_VIEW` to look up the vendor and `
 ### Find the tenant ID
 
 - **Existing vendor**. Open **Tenants → Tenant directory**. Search by display name, legal name, or storefront slug. Confirm the correct row and copy the number shown after `#` under the vendor name. Check **Tenant subscriptions → Subscription history** for this tenant ID before assigning a plan.
-- **New vendor**. Open **Tenants → Onboard a vendor tenant**, fill **Store slug**, **Display name**, **Legal name**, and **Initial Vendor Admin email**, then choose **Create vendor tenant**. In **Tenant directory**, copy the ID from the new **Pending** row. You can assign its plan while onboarding. Before testing vendor operations, enter a lifecycle reason and use **UNDER REVIEW**, then **ACTIVE**, and have the invited Vendor Admin complete account activation.
+- **New vendor**. Open **Tenants → Onboard vendor tenant**, fill **Store slug**, **Display name**, **Legal name**, and **Initial Vendor Admin email**, then choose **Create vendor tenant**. In **Tenant directory**, copy the ID from the new **Pending** row. You can assign its plan while onboarding. Before testing vendor operations, enter a lifecycle reason and use **UNDER REVIEW**, then **ACTIVE**, and have the invited Vendor Admin complete account activation.
 
 ### Select the offer and create the subscription
 

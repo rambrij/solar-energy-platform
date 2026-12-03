@@ -79,6 +79,29 @@ class VendorRoleServiceProvisioningTest {
         verify(invitations).issueInvitation("cashier@vendor.test");
     }
 
+    @Test void employeeProvisioningRejectsRoleOutsideEffectivePermissionsBeforeCreatingIdentity(){
+        var db=mock(JdbcTemplate.class);
+        var auth=mock(AuthorizationContext.class);
+        var invitations=mock(IdentityInvitationPort.class);
+        var actor=new AuthorizationContext.Context("admin@vendor.test",7L,12L,"7:admin@vendor.test",
+            java.util.Set.of("USER_CREATE","ROLE_ASSIGN"),false,false,true);
+        when(auth.current()).thenReturn(actor);
+        when(db.queryForList(startsWith("SELECT id,role_key,display_name,active,version"),eq(7L),eq(41L)))
+            .thenReturn(List.of(Map.of("id",41L,"active",true)));
+        when(db.queryForList(startsWith("SELECT permission FROM vendor_role_permissions"),eq(String.class),eq(7L),eq(41L)))
+            .thenReturn(List.of("POS_VIEW"));
+        var service=new VendorRoleService(db,auth,invitations,mock(MembershipService.class));
+
+        assertThatThrownBy(()->service.createEmployee("cashier@vendor.test",12L,41L,"Approved"))
+            .isInstanceOfSatisfying(ResponseStatusException.class,error->
+                assertThat(error.getStatusCode().value()).isEqualTo(403));
+        assertThatThrownBy(()->service.createEmployee("cashier@vendor.test",12L,99L,"Approved"))
+            .isInstanceOfSatisfying(ResponseStatusException.class,error->
+                assertThat(error.getStatusCode().value()).isEqualTo(404));
+        verifyNoInteractions(invitations);
+        verify(db,never()).update(anyString(),any(Object[].class));
+    }
+
     @Test void roleAccessHistoryReadsOnlyCurrentTenantRoleAndIncludesRoleAssignments(){
         var db=mock(JdbcTemplate.class);var auth=mock(AuthorizationContext.class);
         var actor=new AuthorizationContext.Context("admin@vendor.test",7L,12L,"7:admin@vendor.test",java.util.Set.of("ROLE_VIEW"),false,false,true);

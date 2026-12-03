@@ -1,5 +1,4 @@
 import {useCallback,useEffect,useRef,useState,type FormEvent} from 'react';
-import {defaultSubscriptionPlans} from './subscriptionPlanPresets';
 import {platformApi,ApiError} from './api';
 import PlatformIdentityAdmin from './PlatformIdentityAdmin';
 import {signOut,useSession} from './session';
@@ -31,7 +30,7 @@ const mailAdapters=[
 type SupportGrant={id:number;tenantId:number;actor:string;purpose:string;ticketReference:string;grantedAt:string;expiresAt:string;active:boolean;revokedAt:string|null;revokedBy:string|null};
 const emptyPlanForm={planKey:'',displayName:'',price:'',currency:'INR',billingInterval:'MONTHLY',maxUsers:'5',maxStorageMb:'1024',maxBranches:'1',maxWarehouses:'0',entitlements:'{"features":{}}',trialEligible:false,graceDays:'7',taxMetadata:'{}',invoiceDescription:'SaaS subscription'};
 
-function readPlanEntitlements(value:string):{features?:Record<string,boolean>} {
+function readPlanEntitlements(value:string):{features?:Record<string,boolean>;allowedPermissions?:string[]} {
  try{return JSON.parse(value)??{};}catch{return {};}
 }
 
@@ -84,6 +83,7 @@ export default function PlatformApp(){
  const [tenantForm,setTenantForm]=useState(emptyTenantForm);
  const [editingTenant,setEditingTenant]=useState<Tenant|null>(null);
  const [planForm,setPlanForm]=useState(emptyPlanForm);
+ const [planPermissionDraft,setPlanPermissionDraft]=useState('');
  const planEntitlements=readPlanEntitlements(planForm.entitlements);
  const [editingPlan,setEditingPlan]=useState<number|null>(null);
  const [revokingGrant,setRevokingGrant]=useState<SupportGrant|null>(null);
@@ -227,6 +227,7 @@ export default function PlatformApp(){
   if(!version)return;
   setShowPlanForm(true);
   setEditingPlan(plan.id);
+  setPlanPermissionDraft(readPlanEntitlements(version.entitlements).allowedPermissions?.join('\n')??'');
   setPlanForm({
    planKey:plan.planKey,displayName:plan.displayName,price:String(version.price),
    currency:version.currency,billingInterval:version.billingInterval,maxUsers:String(version.maxUsers),
@@ -239,40 +240,27 @@ export default function PlatformApp(){
   setShowPlanForm(false);
   setEditingPlan(null);
   setPlanForm(emptyPlanForm);
+  setPlanPermissionDraft('');
  }
  async function savePlan(event:FormEvent){
   event.preventDefault();
   if(!can('PLATFORM_PLAN_MANAGE'))return;
-  const body={...planForm,price:Number(planForm.price),maxUsers:Number(planForm.maxUsers),maxStorageMb:Number(planForm.maxStorageMb),maxBranches:Number(planForm.maxBranches),maxWarehouses:Number(planForm.maxWarehouses),graceDays:Number(planForm.graceDays)};
+  const entitlements=Array.isArray(planEntitlements.allowedPermissions)
+   ?JSON.stringify({...planEntitlements,allowedPermissions:planPermissionDraft.split(/[\s,]+/).filter(Boolean)})
+   :planForm.entitlements;
+  const body={...planForm,entitlements,price:Number(planForm.price),maxUsers:Number(planForm.maxUsers),maxStorageMb:Number(planForm.maxStorageMb),maxBranches:Number(planForm.maxBranches),maxWarehouses:Number(planForm.maxWarehouses),graceDays:Number(planForm.graceDays)};
   await run(async()=>{
    if(editingPlan===null)await platformApi('/subscription-plans','POST',body);
    else await platformApi(`/subscription-plans/${editingPlan}/versions`,'PUT',body);
    cancelPlanEdit();
   },'A new plan version has been saved.');
  }
- async function addDefaultPlans(){
-  if(!can('PLATFORM_PLAN_MANAGE'))return;
-  await run(async()=>{
-   const existing:Plan[]=await platformApi('/subscription-plans');
-   const keys=new Set(existing.map(plan=>plan.planKey));
-   for(const preset of defaultSubscriptionPlans){
-    if(keys.has(preset.planKey))continue;
-    try{
-     await platformApi('/subscription-plans','POST',preset);
-    }catch(error){
-     if(!(error instanceof ApiError)||error.status!==409)throw error;
-     const refreshed:Plan[]=await platformApi('/subscription-plans');
-     if(!refreshed.some(plan=>plan.planKey===preset.planKey))throw error;
-    }
-   }
-  },'Default plans are available. Existing plans were kept.');
- }
  async function changePlanAvailability(plan:Plan,active:boolean){
   if(!can('PLATFORM_PLAN_MANAGE'))return;
   await run(async()=>{
    await platformApi(`/subscription-plans/${plan.id}/active`,'PATCH',{active});
    setPlanToDelete(null);
-  },active?'Plan restored.':'Plan removed from new subscriptions.');
+  },active?'Plan restored.':'Plan disabled and vendor access revoked.');
  }
  async function createSupport(event:FormEvent){
   event.preventDefault();
@@ -390,7 +378,7 @@ export default function PlatformApp(){
     </>}
     {page==='plans'&&<>
      {can('PLATFORM_PLAN_MANAGE')&&!showPlanForm&&<div className="platform-form-actions"><button type="button" onClick={()=>setShowPlanForm(true)}>Create subscription plan</button></div>}
-     {can('PLATFORM_PLAN_MANAGE')&&showPlanForm&&<section ref={planFormRef} tabIndex={-1} className="platform-panel"><h2>{editingPlan===null?"Create subscription plan":"Revise subscription plan"}</h2><p>Each saved change creates a new immutable plan version. Existing invoices and subscription snapshots are not rewritten.</p>
+     {can('PLATFORM_PLAN_MANAGE')&&showPlanForm&&<section ref={planFormRef} tabIndex={-1} className="platform-panel"><h2>{editingPlan===null?"Create subscription plan":"Revise subscription plan"}</h2><p>Each saved change creates a new immutable plan version. Feature and permission changes apply to vendors on this plan. Existing invoices and saved subscription terms retain their original terms.</p>
       <form className="platform-form-grid" onSubmit={savePlan}>
        <label>Plan key<input required readOnly={editingPlan!==null} value={planForm.planKey} onChange={e=>setPlanForm({...planForm,planKey:e.target.value})}/></label><label>Display name<input required value={planForm.displayName} onChange={e=>setPlanForm({...planForm,displayName:e.target.value})}/></label>
        <label>Price<input required type="number" min="0" step="0.0001" value={planForm.price} onChange={e=>setPlanForm({...planForm,price:e.target.value})}/></label><label>Currency<input required maxLength={3} value={planForm.currency} onChange={e=>setPlanForm({...planForm,currency:e.target.value.toUpperCase()})}/></label>
@@ -408,13 +396,22 @@ export default function PlatformApp(){
           })}/>{label}
          </label>)}
        </fieldset>
+       <fieldset className="platform-wide"><legend>Vendor permission ceiling</legend>
+        <label className="platform-check"><input type="checkbox" checked={Array.isArray(planEntitlements.allowedPermissions)} onChange={event=>{
+         const {allowedPermissions,...featuresAndMetadata}=planEntitlements;
+         setPlanForm({...planForm,entitlements:JSON.stringify(event.target.checked?{...featuresAndMetadata,allowedPermissions:[]}:featuresAndMetadata)});
+        }}/> Allow only listed permissions</label>
+        {Array.isArray(planEntitlements.allowedPermissions)&&<label>Allowed vendor permissions
+         <textarea placeholder="One permission per line" value={planPermissionDraft} onChange={event=>setPlanPermissionDraft(event.target.value)}/>
+        </label>}
+       </fieldset>
        <label className="platform-wide">Tax metadata JSON<textarea required value={planForm.taxMetadata} onChange={e=>setPlanForm({...planForm,taxMetadata:e.target.value})}/></label>
        <label className="platform-wide">Invoice description<input required value={planForm.invoiceDescription} onChange={e=>setPlanForm({...planForm,invoiceDescription:e.target.value})}/></label>
        <div className="platform-form-actions"><button disabled={busy}>{editingPlan===null?'Add plan':'Update plan'}</button><button type="button" className="secondary" disabled={busy} onClick={cancelPlanEdit}>Cancel</button></div>
       </form>
      </section>}
-     {(can('PLATFORM_PLAN_MANAGE')||can('PLATFORM_SUBSCRIPTION_VIEW'))&&<section className="platform-panel"><div className="platform-panel-heading"><h2>Plan catalogue</h2>{can('PLATFORM_PLAN_MANAGE')&&<button type="button" disabled={busy} onClick={()=>void addDefaultPlans()}>Add default plans</button>}<button className="secondary" onClick={()=>void load('plans')}>Refresh</button></div>
-      {plans.length===0&&<p>No plans yet. Add an individual plan or load the default offers.</p>}
+     {(can('PLATFORM_PLAN_MANAGE')||can('PLATFORM_SUBSCRIPTION_VIEW'))&&<section className="platform-panel"><div className="platform-panel-heading"><h2>Plan catalogue</h2><button className="secondary" onClick={()=>void load('plans')}>Refresh</button></div>
+      {plans.length===0&&<p>No subscription plans are available.</p>}
       {plans.map(plan=><article className="platform-plan-card" key={plan.id}><div><h3>{plan.displayName} <small>({plan.planKey})</small></h3><p>{plan.active?'Available for new subscriptions':'Inactive'} · Current version {plan.currentVersion}</p></div><div className="platform-plan-versions">{plan.versions.map(v=><details key={v.version} className="platform-plan-version">
        <summary aria-label={'View plan version '+v.version}>v{v.version} · {v.currency} {v.price} · {v.billingInterval}{v.trialEligible&&' · Trial eligible'}</summary>
        <dl>
@@ -431,7 +428,7 @@ export default function PlatformApp(){
        <details><summary>Feature entitlements</summary><pre>{v.entitlements}</pre></details>
        <details><summary>Tax metadata</summary><pre>{v.taxMetadata}</pre></details>
       </details>)}</div>{can('PLATFORM_PLAN_MANAGE')&&<><button type="button" className="secondary" disabled={busy} onClick={()=>editPlan(plan)}>Edit plan</button>{plan.active?<><button type="button" className="secondary" disabled={busy} onClick={()=>void changePlanAvailability(plan,false)}>Disable plan</button><button type="button" className="secondary" disabled={busy} onClick={()=>setPlanToDelete(plan.id)}>Delete plan</button></>:<button type="button" className="secondary" disabled={busy} onClick={()=>void changePlanAvailability(plan,true)}>Restore plan</button>}
-      {planToDelete===plan.id&&<div role="group" aria-label="Confirm plan deletion"><p>Remove this plan from new subscriptions? Existing subscriptions, versions, and invoices are preserved.</p><button type="button" disabled={busy} onClick={()=>void changePlanAvailability(plan,false)}>Confirm delete</button><button type="button" className="secondary" disabled={busy} onClick={()=>setPlanToDelete(null)}>Cancel</button></div>}</>}</article>)}
+      {planToDelete===plan.id&&<div role="group" aria-label="Confirm plan deletion"><p>Disable this plan and revoke vendor access? Existing subscriptions, versions, and invoices are preserved.</p><button type="button" disabled={busy} onClick={()=>void changePlanAvailability(plan,false)}>Confirm delete</button><button type="button" className="secondary" disabled={busy} onClick={()=>setPlanToDelete(null)}>Cancel</button></div>}</>}</article>)}
      </section>}
     </>}
     {page==='audit'&&can('PLATFORM_AUDIT_VIEW')&&<PlatformAudit/>}

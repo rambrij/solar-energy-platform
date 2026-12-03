@@ -57,11 +57,11 @@ Tenant activation and subscription activation are separate. The Platform actor h
 
 Required permission to add, revise, retire, or restore offers is `PLATFORM_PLAN_MANAGE`. The Plan catalogue also supports read access with `PLATFORM_SUBSCRIPTION_VIEW`.
 
-1. Open **Subscription plans → Plan catalogue → Add default plans** to create missing offers. This adds **Trial** plus **Basic**, **Premium**, and **Enterprise** in **Monthly**, **Quarterly**, and **Yearly** variants. Existing plan keys and retired offers are preserved. If an offer is inactive, choose **Restore plan** on its card.
-2. To create a custom offer, open **Subscription plans → Create subscription plan**. Enter a unique **Plan key**, a **Display name**, the full period **Price**, **Currency**, and **Billing interval**. Set **Included users**, **Storage (MB)**, **Branches**, **Warehouses**, **Eligible for trial**, **Grace days**, and **Included features**. Supply **Tax metadata JSON** and an **Invoice description**, then choose **Add plan**. Use a different key for each billing interval.
+1. Open **Subscription plans → Plan catalogue** to find the database-seeded **Trial**, **Basic**, **Premium**, and **Enterprise** offers. Basic, Premium, and Enterprise have monthly, quarterly, and yearly variants. The migration preserves existing plan keys and their versions. If an offer is inactive, choose **Restore plan** on its card.
+2. To create a custom offer, open **Subscription plans → Create subscription plan**. Enter a unique **Plan key**, a **Display name**, the full period **Price**, **Currency**, and **Billing interval**. Set **Included users**, **Storage (MB)**, **Branches**, **Warehouses**, **Eligible for trial**, **Grace days**, and **Included features**. Use **Vendor permission ceiling** to limit vendor access to explicit permission identifiers, one per line. Supply **Tax metadata JSON** and an **Invoice description**, then choose **Add plan**. Use a different key for each billing interval.
 3. To view the saved terms, expand the version on the offer's card in **Plan catalogue**. Review the interval, price, limits, and features before assigning it.
-4. To change an offer, choose **Edit plan**, edit its terms, and choose **Update plan**. New assignments use the current version. Existing subscriptions and invoices keep their saved terms.
-5. To remove an offer from the assignment list, choose **Disable plan** or **Delete plan → Confirm delete**. Both actions retire the offer and preserve existing subscriptions and invoices. **Restore plan** makes it available for new assignments again.
+4. To change an offer, choose **Edit plan**, edit its terms, and choose **Update plan**. New assignments use the current version. Vendors on the plan use its current feature flags, permission ceiling, and enforced capacity limits. Existing subscriptions and invoices retain their saved billing terms.
+5. To remove an offer from the assignment list, choose **Disable plan** or **Delete plan → Confirm delete**. Both actions retire the offer and revoke its vendor access. Existing subscriptions and invoices are preserved. **Restore plan** makes the offer available again and restores access where the subscription and role still allow it.
 
 ## Assign a plan to a vendor
 
@@ -75,11 +75,11 @@ Use the `PLATFORM` actor with `PLATFORM_TENANT_VIEW` to look up the vendor and `
 ### Select the offer and create the subscription
 
 1. In the top bar, open **Tenant subscriptions → Assign a plan to a tenant**.
-2. Enter the numeric **Tenant ID**. From **Plan**, choose **Trial** or the approved paid offer, such as **Basic · Monthly**, **Premium · Quarterly**, or **Enterprise · Yearly**. Check the displayed version number. If the list is empty or the offer is missing, return to **Subscription plans → Plan catalogue** to add defaults or restore the offer, then refresh **Tenant subscriptions**.
+2. Enter the numeric **Tenant ID**. From **Plan**, choose **Trial** or the approved paid offer, such as **Basic · Monthly**, **Premium · Quarterly**, or **Enterprise · Yearly**. Check the displayed version number. If the list is empty or the offer is missing, return to **Subscription plans → Plan catalogue** to review or restore the offer, then refresh **Tenant subscriptions**.
 3. Enter **Billing period start**. For a paid offer, leave **Billing period** on **Use plan interval** to calculate the end from the saved monthly, quarterly, or yearly interval. If the start day does not exist in the target month, the calculation uses the last day of that month. To set an explicit initial period, choose **Enter end date** and enter an end after the start.
-4. For **Trial**, the preset costs ₹0, has a monthly interval, and is marked **Eligible for trial**. If the approved initial period is 14 days, choose **Enter end date**. For example, a start of 1 December and an end of 15 December are 14 days apart. Trial assignment uses the same pending workflow as paid plans. The trial flag does not activate the subscription, schedule a conversion, or change the renewal interval.
-5. Enter a **Reason** of up to 500 characters, then choose **Create pending subscription**. In **Subscription history**, verify the tenant ID, plan, version, dates, and **PENDING** status. Open **Billing and events → Saved subscription terms → Saved feature entitlements** to check exactly what was assigned.
-6. Subscription activation requires a verified platform payment outcome, including for a ₹0 offer. For a local-only walkthrough, see [Simulate subscription invoicing, retries, and reactivation](#simulate-subscription-invoicing-retries-and-reactivation). Once the tenant and subscription are active, sign in separately as its Vendor Admin and confirm access matches both the assigned features and the vendor role.
+4. For **Trial**, the preset costs ₹0, has a monthly interval, and is marked **Eligible for trial**. If the approved initial period is 14 days, choose **Enter end date**. For example, a start of 1 December and an end of 15 December are 14 days apart. A current no-charge trial becomes active when assigned. It does not schedule a paid conversion.
+5. Enter a **Reason** of up to 500 characters, then choose **Assign subscription**. In **Subscription history**, verify the tenant ID, plan, version, dates, and status. Paid subscriptions are pending until verified payment. Open **Billing and events → Saved subscription terms → Saved feature entitlements** to check exactly what was assigned.
+6. Paid subscription activation requires a verified platform payment outcome. Vendor workspace access also requires an approved active tenant and an activated employee account. For a local-only walkthrough, see [Simulate subscription invoicing, retries, and reactivation](#simulate-subscription-invoicing-retries-and-reactivation). Once the tenant and subscription are active, sign in separately as its Vendor Admin and confirm access matches both the assigned features and the vendor role.
 
 ### Existing subscriptions and assignment errors
 
@@ -109,13 +109,13 @@ Each saved plan version has one billing interval, one price, and its own entitle
 | Premium | ₹2,999 | ₹8,367 | ₹28,790 |
 | Enterprise | From ₹9,999 | From ₹26,997 | From ₹89,991 |
 
-**Add default plans** uses the INR amounts above before tax and leaves tax metadata empty for review. Enterprise starts at the listed minimums. Review and revise the saved prices and taxes before assigning plans. The Trial preset is ₹0 with a monthly billing interval and the **Eligible for trial** flag. Use an explicit initial end date if a shorter period is approved.
+The seeded plan catalogue uses the INR amounts above before tax and leaves tax metadata empty for review. Enterprise starts at the listed minimums. Review and revise the saved prices and taxes before assigning plans. The Trial preset is ₹0 with a monthly billing interval and the **Eligible for trial** flag. Use an explicit initial end date if a shorter period is approved.
 
 | Default preset | Included users | Storage (MB) | Branches | Warehouses | Included features | Grace days |
 | --- | --- | --- | --- | --- | --- | --- |
-| Trial | 1 | 512 | 1 | 0 | Point of sale and Catalogue | 0 |
-| Basic | 2 | 1,024 | 1 | 0 | Trial features plus Inventory, Staff and roles, Leads, Quotations, Orders, and Reporting | 7 |
-| Premium | 6 | 10,240 | 3 | 2 | All supported features in the matrix below | 7 |
+| Trial | 1 | 512 | 1 | 0 | Core cash POS, catalogue, and profile viewing | 0 |
+| Basic | 3 | 2,048 | 1 | 0 | Trial features plus Inventory, Staff and roles, Leads, Quotations, Orders, and Reporting | 7 |
+| Premium | 12 | 10,240 | 3 | 2 | Basic plus CRM, Returns, Finance, Shipments, and additional POS permissions | 7 |
 | Enterprise | 50 | 51,200 | 10 | 10 | All supported features in the matrix below | 7 |
 
 The included user count includes the Vendor Admin. These starter limits apply to each interval within a tier. Review them before assignment and adjust them through a new version.

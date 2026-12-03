@@ -43,22 +43,28 @@ public class TenantEntitlementPolicy {
             case "REPORTING" -> write?"REPORT_EXPORT":"REPORT_VIEW";
             default -> throw new IllegalArgumentException("Unknown subscription feature: "+feature);
         };
-        if(!permissions(tenant,List.of(probe)).contains(probe))
+        if(!evaluatePermissions(tenant,List.of(probe),false).contains(probe))
             throw new org.springframework.web.server.ResponseStatusException(
                 org.springframework.http.HttpStatus.FORBIDDEN,
                 "Tenant subscription does not entitle "+(write?"write":"read")+" access to "+feature);
     }
     public List<String> permissions(long tenant,List<String> grants){
+        return evaluatePermissions(tenant,grants,true);
+    }
+    private List<String> evaluatePermissions(long tenant,List<String> grants,boolean vendorPermissions){
         var rows=db.queryForList("""
             SELECT s.status,s.billing_period_end,s.grace_until,
-                   v.entitlements AS entitlements
+                   p.active AS plan_active,v.entitlements AS entitlements
             FROM tenant_subscriptions s
-            JOIN subscription_plan_versions v ON v.plan_id=s.plan_id AND v.version=s.plan_version
+            JOIN subscription_plans p ON p.id=s.plan_id
+            JOIN subscription_plan_versions v ON v.plan_id=p.id AND v.version=p.current_version
             WHERE s.tenant_id=?
             ORDER BY s.created_at DESC,s.id DESC
             """,tenant);
         if(rows.isEmpty())return List.of();
-        var row=rows.getFirst();String status=((String)row.get("status")).toUpperCase(Locale.ROOT);
+        var row=rows.getFirst();
+        if(!Boolean.TRUE.equals(row.get("plan_active")))return List.of();
+        String status=((String)row.get("status")).toUpperCase(Locale.ROOT);
         LocalDate end=((Date)row.get("billing_period_end")).toLocalDate();
         Object graceValue=row.get("grace_until");Instant grace=graceValue==null?null:((Timestamp)graceValue).toInstant();
         boolean graceActive=grace!=null&&grace.isAfter(clock.instant());
@@ -90,11 +96,18 @@ public class TenantEntitlementPolicy {
         }
         if(!entitlements.isObject())return List.of();
         JsonNode features=entitlements.path("features");
+        JsonNode allowed=entitlements.get("allowedPermissions");
+        if(vendorPermissions&&allowed!=null&&!allowed.isArray())return List.of();
+        Set<String> whitelist=new HashSet<>();
+        if(allowed!=null&&allowed.isArray())allowed.forEach(value->{
+            if(value.isTextual())whitelist.add(value.textValue());
+        });
         List<String> result=new ArrayList<>();
         for(String permission:grants){
             if(!writable&&!READ_ONLY.contains(permission))continue;
+            if(vendorPermissions&&allowed!=null&&!whitelist.contains(permission))continue;
             String feature=feature(permission);
-            if(feature!=null&&(!features.isObject()||!features.path(feature).asBoolean(false)))continue;
+            if(feature==null||!features.path(feature).isBoolean()||!features.path(feature).booleanValue())continue;
             result.add(permission);
         }
         return List.copyOf(result);

@@ -1,6 +1,6 @@
 import {act,renderHook,waitFor} from '@testing-library/react';
 import {afterEach,beforeEach,describe,expect,it,vi} from 'vitest';
-import {authenticatedFetch,restoreSession,resendCustomerEmailVerification,signIn,signOut,switchActorContext,useSession,verifyCustomerEmail,type ActorType} from './session';
+import {authenticatedFetch,refreshVendorEntitlements,restoreSession,resendCustomerEmailVerification,signIn,signOut,switchActorContext,useSession,verifyCustomerEmail,type ActorType} from './session';
 
 function response(body:unknown,status=200){
  return {ok:status>=200&&status<300,status,json:vi.fn().mockResolvedValue(body)} as unknown as Response;
@@ -76,6 +76,19 @@ describe('canonical authenticated session snapshot',()=>{
   expect(fetchMock.mock.calls.filter(([url])=>url==='/api/v1/auth/me')).toHaveLength(1);
  });
 
+ it('revalidates vendor grants through /auth/me without a new sign-in',async()=>{
+  const fetchMock=vi.mocked(fetch);
+  loginSequence(fetchMock,account('VENDOR',['POS_VIEW','PRODUCT_VIEW']));
+  await signIn('actor@example.test','safe-test-password');
+  const {result}=renderHook(()=>useSession());
+  fetchMock.mockResolvedValueOnce(authMe(account('VENDOR',['PRODUCT_VIEW'])));
+  await act(async()=>{refreshVendorEntitlements();});
+  await waitFor(()=>expect(result.current.account?.permissions).toEqual(['PRODUCT_VIEW']));
+  expect(result.current.status).toBe('authenticated');
+  expect(fetchMock.mock.calls.map(([url])=>url)).toEqual([
+   '/api/v1/auth/csrf','/api/v1/auth/login','/api/v1/auth/me','/api/v1/auth/me'
+  ]);
+ });
  it('fails closed while initial restore is pending and on a failed refresh',async()=>{
   const fetchMock=vi.mocked(fetch);
   let release:(value:Response)=>void=()=>{};

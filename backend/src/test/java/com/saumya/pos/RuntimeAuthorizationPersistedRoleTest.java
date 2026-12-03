@@ -127,6 +127,33 @@ class RuntimeAuthorizationPersistedRoleTest {
     }
 
     @Test
+    void sameBearerLosesAndRegainsAccessWhenItsPlanIsDisabledAndRestored() throws Exception {
+        assertThat(db.queryForList("""
+            SELECT plan_key FROM subscription_plans
+            WHERE plan_key IN ('trial','basic-monthly','premium-monthly','enterprise-monthly')
+            """,String.class)).containsExactlyInAnyOrder("trial","basic-monthly","premium-monthly","enterprise-monthly");
+        long trial=db.queryForObject("SELECT id FROM subscription_plans WHERE plan_key='trial'",Long.class);
+        db.update("UPDATE tenant_subscriptions SET plan_id=?,plan_version=1 WHERE tenant_id=91001",trial);
+        String token=bearerToken();
+        mvc.perform(get("/api/v1/vendor/products").header("Authorization","Bearer "+token))
+            .andExpect(status().isOk());
+        mvc.perform(get("/api/v1/vendor/roles").header("Authorization","Bearer "+token))
+            .andExpect(status().isForbidden());
+        try {
+            db.update("UPDATE subscription_plans SET active=FALSE WHERE id=?",trial);
+            mvc.perform(get("/api/v1/vendor/products").header("Authorization","Bearer "+token))
+                .andExpect(status().isForbidden());
+            var denied=mvc.perform(get("/api/v1/auth/me").header("Authorization","Bearer "+token))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+            assertThat(json.readTree(denied).path("permissions").size()).isZero();
+        } finally {
+            db.update("UPDATE subscription_plans SET active=TRUE WHERE id=?",trial);
+        }
+        mvc.perform(get("/api/v1/vendor/products").header("Authorization","Bearer "+token))
+            .andExpect(status().isOk());
+    }
+
+    @Test
     void persistedRoleViewGrantAllowsRoleReadButNeverRoleCreation() throws Exception {
         String token = bearerToken();
 

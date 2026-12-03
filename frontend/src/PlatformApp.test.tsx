@@ -16,25 +16,20 @@ beforeEach(()=>{
 afterEach(()=>{cleanup();vi.restoreAllMocks();window.history.replaceState({},'','/platform');});
 
 describe('PlatformApp',()=>{
- it('adds missing default offers without changing an existing or retired offer',async()=>{
+ it('submits an explicit permission ceiling with plan features',async()=>{
   window.history.replaceState({},'','/platform#plans');
-  const saved=[{id:99,planKey:'basic-monthly',displayName:'Custom Basic',active:false,currentVersion:1,versions:[]}];
-  vi.mocked(platformApi).mockImplementation(async(_path,method,body)=>{
-   if(method==='POST'){
-    const offer=body as {planKey:string;displayName:string};
-    saved.push({...offer,id:saved.length,active:true,currentVersion:1,versions:[]});
-   }
-   return [...saved];
-  });
   render(<PlatformApp/>);
-  await screen.findByRole('heading',{name:/Custom Basic/});
-  fireEvent.click(screen.getByRole('button',{name:'Add default plans'}));
-  await screen.findByText('Default plans are available. Existing plans were kept.');
-  const added=vi.mocked(platformApi).mock.calls.filter(call=>call[1]==='POST').map(call=>call[2]);
-  expect(added).toHaveLength(9);
-  expect(added).toContainEqual(expect.objectContaining({planKey:'trial',price:0,trialEligible:true,maxUsers:1}));
-  expect(added).toContainEqual(expect.objectContaining({planKey:'enterprise-quarterly',price:26997,billingInterval:'QUARTERLY'}));
-  expect(saved.find(plan=>plan.planKey==='basic-monthly')).toMatchObject({active:false,displayName:'Custom Basic'});
+  fireEvent.click(screen.getByRole('button',{name:'Create subscription plan'}));
+  fireEvent.change(screen.getByLabelText('Plan key'),{target:{value:'custom-basic'}});
+  fireEvent.change(screen.getByLabelText('Display name'),{target:{value:'Custom Basic'}});
+  fireEvent.change(screen.getByLabelText('Price'),{target:{value:'100'}});
+  fireEvent.click(screen.getByLabelText('Point of sale'));
+  fireEvent.click(screen.getByLabelText('Allow only listed permissions'));
+  fireEvent.change(screen.getByLabelText('Allowed vendor permissions'),{target:{value:'POS_VIEW'}});
+  fireEvent.click(screen.getByRole('button',{name:'Add plan'}));
+  await waitFor(()=>expect(platformApi).toHaveBeenCalledWith('/subscription-plans','POST',expect.objectContaining({
+   entitlements:'{"features":{"POS":true},"allowedPermissions":["POS_VIEW"]}'
+  })));
  });
  it('requires confirmation to delete an offer and can restore it with its history',async()=>{
   window.history.replaceState({},'','/platform#plans');

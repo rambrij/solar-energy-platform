@@ -136,7 +136,7 @@ describe('VendorAccessAdmin role editor',()=>{
  it('refreshes employee effective permissions after role assignment succeeds',async()=>{
   mockUseSession.mockReturnValue({status:'authenticated',loading:false,refreshing:false,account:{
    username:'admin@vendor.test',tenantId:7,branchId:12,membershipId:'7:admin@vendor.test',actorType:'VENDOR',availableActorTypes:['VENDOR'],
-   permissions:['ROLE_VIEW','ROLE_ASSIGN','USER_VIEW']
+   permissions:['ROLE_VIEW','ROLE_ASSIGN','USER_VIEW','PRODUCT_VIEW']
   },error:null});
   mockVendorApi.mockImplementation(async(path:string,method='GET')=>{
    if(path==='/roles')return [role];
@@ -237,7 +237,7 @@ it('uses tenant branch names to move an employee without accepting a raw branch 
 });
 
 it('shows the invitation expiry and a token-free activation page link',async()=>{
- mockUseSession.mockReturnValue({account:{...account,permissions:['ROLE_VIEW','USER_CREATE','ROLE_ASSIGN']}});
+ mockUseSession.mockReturnValue({account:{...account,permissions:['ROLE_VIEW','USER_CREATE','ROLE_ASSIGN','PRODUCT_VIEW']}});
  mockVendorApi.mockImplementation(async(path:string,method='GET')=>{
   if(path==='/employees/branches')return [{id:12,name:'Main branch'},{id:13,name:'North branch'}];
   if(path==='/roles')return [role,{...role,id:8,displayName:'Unlicensed POS role',permissions:['POS_VIEW']}];
@@ -321,7 +321,7 @@ it('does not expose hard delete and disables only with an audit reason',async()=
  expect(screen.getByLabelText('Audit reason')).toBeTruthy();
 });
 it('reactivates a disabled employee only with explicitly selected active roles',async()=>{
- mockUseSession.mockReturnValue({account:{...account,permissions:['USER_VIEW','USER_UPDATE','ROLE_ASSIGN','ROLE_VIEW']}});
+ mockUseSession.mockReturnValue({account:{...account,permissions:['USER_VIEW','USER_UPDATE','ROLE_ASSIGN','ROLE_VIEW','PRODUCT_VIEW']}});
  mockVendorApi.mockImplementation(async(path:string,method='GET',body?:any)=>{
   if(path==='/roles')return [role,{...role,id:8,displayName:'Unlicensed POS role',permissions:['POS_VIEW']}];
   if(path==='/roles/permissions')return {permissions:['PRODUCT_VIEW']};

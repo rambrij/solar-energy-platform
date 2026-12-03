@@ -43,7 +43,7 @@ export default function PlatformSubscriptions(){
   await action(()=>platformApi(`/tenants/${Number(tenantId)}/subscription`,'POST',{
    planId:selectedPlan.id,expectedPlanVersion:selectedPlan.currentVersion,periodStart:start,
    usePlanInterval,...(usePlanInterval?{}:{periodEnd:end}),reason,
-  }),'Pending subscription recorded. No payment is marked successful.');
+  }),'Subscription assignment recorded. Check its current status in the history below.');
  }
  async function loadDetails(id:number){
   const request=++detailRequest.current;
@@ -82,7 +82,7 @@ export default function PlatformSubscriptions(){
  return <div className="platform-content">
   <div className="platform-page-heading"><div><span className="platform-kicker">PLATFORM / SUBSCRIPTIONS</span><h1>Tenant subscriptions</h1><p>Platform billing records are separate from vendor customer-purchase payments.</p></div><button className="secondary" onClick={()=>void load()}>Refresh</button></div>
   {error&&<p className="platform-alert" role="alert">{error}</p>}{message&&<p className="platform-notice" role="status">{message}</p>}{busy&&<p role="status">Saving subscription administration change…</p>}
-  {canAdjust&&<section className="platform-panel"><h2>Assign a plan to a tenant</h2><p>Creates a PENDING subscription with an immutable plan-version snapshot. Mock billing runs only when explicitly enabled in local or test environments.</p>
+  {canAdjust&&<section className="platform-panel"><h2>Assign a plan to a tenant</h2><p>Current no-charge trials start on assignment. Paid plans require verified payment. The assignment saves an immutable plan-version snapshot.</p>
    <form className="platform-form-grid" onSubmit={create}>
     <label>Tenant ID<input required type="number" min="1" value={tenantId} onChange={e=>setTenantId(e.target.value)}/></label>
     <label>Plan<select required value={planId} onChange={e=>setPlanId(e.target.value)}><option value="">Choose plan</option>{plans.filter(p=>p.active).map(p=><option value={p.id} key={p.id}>{p.displayName} · v{p.currentVersion}</option>)}</select></label>
@@ -94,7 +94,7 @@ export default function PlatformSubscriptions(){
     {usePlanInterval?<p>The end date is calculated from the start and the selected plan version.</p>:
      <label>Billing period end<input required type="date" value={end} onChange={e=>setEnd(e.target.value)}/></label>}
     <label className="platform-wide">Reason<input required value={reason} onChange={e=>setReason(e.target.value)}/></label>
-    <div className="platform-form-actions"><button disabled={busy||!selectedPlan}>Create pending subscription</button></div>
+    <div className="platform-form-actions"><button disabled={busy||!selectedPlan}>Assign subscription</button></div>
    </form>
   </section>}
   <section className="platform-panel"><h2>Subscription history</h2><div className="platform-table-wrap"><table><thead><tr><th>Tenant</th><th>Plan / version</th><th>Status</th><th>Period</th><th>History</th></tr></thead><tbody>{rows.map(s=><tr key={s.id}><td>{s.tenantName} · #{s.tenantId}</td><td>{s.planName} · v{s.planVersion}</td><td>{s.status}{s.graceUntil&&<div>Grace ends <time dateTime={s.graceUntil}>{new Date(s.graceUntil).toLocaleString()}</time></div>}</td><td>{s.periodStart} – {s.periodEnd}</td><td><button className="secondary" disabled={busy} onClick={()=>void show(s.id)}>Billing and events</button></td></tr>)}</tbody></table></div></section>

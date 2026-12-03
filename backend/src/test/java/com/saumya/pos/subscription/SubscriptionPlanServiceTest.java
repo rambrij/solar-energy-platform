@@ -56,6 +56,24 @@ class SubscriptionPlanServiceTest {
         verify(versions,never()).saveAndFlush(any());
     }
 
+    @Test void rejectsPlatformPermissionsInTheVendorPermissionCeiling(){
+        var plan=mock(SubscriptionPlan.class);
+        when(plans.findByPlanKey("starter")).thenReturn(Optional.empty());
+        when(plans.saveAndFlush(any())).thenReturn(plan);
+        when(plan.id()).thenReturn(1L);
+        var service=new SubscriptionPlanServiceImpl(plans,versions,Clock.systemUTC(),new ObjectMapper());
+        var auth=mock(AuthorizationContext.class);
+        when(auth.current()).thenReturn(new AuthorizationContext.Context(
+            "admin",null,null,null,Set.of("PLATFORM_PLAN_MANAGE"),true,false,false));
+        ReflectionTestUtils.setField(service,"authorization",auth);
+        var input=new SubscriptionPlanService.PlanInput("starter","Starter",BigDecimal.ONE,"INR","MONTHLY",
+            2,512,1,0,"{\"features\":{\"POS\":true},\"allowedPermissions\":[\"PLATFORM_PLAN_MANAGE\"]}",false,7,"{}","plan");
+        assertThatThrownBy(()->service.create(input,"admin",null))
+            .isInstanceOfSatisfying(org.springframework.web.server.ResponseStatusException.class,
+                error->assertThat(error.getStatusCode().value()).isEqualTo(400));
+        verifyNoInteractions(versions);
+    }
+
     @Test void planCreateReviseActivateAndListDenyBeforeRepositoryAccessForVendorActor(){
         var service=new SubscriptionPlanServiceImpl(plans,versions,Clock.systemUTC(),new ObjectMapper());
         var auth=mock(AuthorizationContext.class);

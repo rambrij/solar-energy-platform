@@ -37,7 +37,7 @@ export default function VendorProfile(){
   <button type="button" disabled={busy} onClick={()=>void load()}>Load vendor profile</button>
   {profile&&draft&&<><dl><dt>Business name</dt><dd>{profile.name}</dd><dt>Legal business name</dt><dd>{profile.legalName}</dd><dt>Contact email</dt><dd>{profile.contactEmail||'Not provided'}</dd><dt>Contact phone</dt><dd>{profile.contactPhone||'Not provided'}</dd><dt>Tax identifier</dt><dd>{profile.taxIdentifier||'Not provided'}</dd><dt>Business address</dt><dd>{profile.address||'Not provided'}</dd><dt>Storefront slug</dt><dd>{profile.slug}</dd><dt>Tenant status</dt><dd>{profile.lifecycleStatus}</dd><dt>Profile version</dt><dd>{profile.version}</dd></dl>
    {canUpdate&&!editing&&<button type="button" disabled={busy} onClick={()=>setEditing(true)}>Edit business profile</button>}
-   {editing&&<form aria-label="Vendor business profile" onSubmit={save}><fieldset disabled={busy||!canUpdate}>
+   {editing&&canUpdate&&<form aria-label="Vendor business profile" onSubmit={save}><fieldset disabled={busy}>
     <label>Business name<input required maxLength={160} value={draft.name} onChange={e=>change('name',e.target.value)}/></label>
     <label>Legal business name<input required maxLength={180} value={draft.legalName} onChange={e=>change('legalName',e.target.value)}/></label>
     <label>Contact email<input type="email" maxLength={100} value={draft.contactEmail} onChange={e=>change('contactEmail',e.target.value)}/></label>

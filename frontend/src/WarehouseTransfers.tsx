@@ -99,7 +99,7 @@ export default function WarehouseTransfers(){
    <button type="button" className="secondary" disabled={busy} onClick={()=>setShowWarehouseForm(false)}>Cancel</button>
   </form>}
   <h3>Warehouses in your assigned branch</h3>
-  {warehouses.length===0?<p>No warehouses found for this branch.</p>:<ul>{warehouses.map(w=><li key={w.id}>{w.code} — {w.name} ({w.active?'Active':'Inactive'}) <button type="button" disabled={busy||!canView} onClick={()=>void openWarehouseStock(w.id)}>View stock</button> {canTransfer&&<button type="button" disabled={busy} onClick={()=>beginEdit(w)}>Edit warehouse</button>}</li>)}</ul>}
+  {warehouses.length===0?<p>No warehouses found for this branch.</p>:<ul>{warehouses.map(w=><li key={w.id}>{w.code} — {w.name} ({w.active?'Active':'Inactive'}) {canView&&<button type="button" disabled={busy} onClick={()=>void openWarehouseStock(w.id)}>View stock</button>} {canTransfer&&<button type="button" disabled={busy} onClick={()=>beginEdit(w)}>Edit warehouse</button>}</li>)}</ul>}
   {editing&&canTransfer&&<form onSubmit={saveWarehouse} aria-label="Edit warehouse">
    <h3>Edit {editing.code}</h3>
    <label>Warehouse name<input required maxLength={160} value={editName} onChange={e=>setEditName(e.target.value)}/></label>

@@ -86,6 +86,17 @@ class MockSubscriptionBillingJob {
         key.planId=subscription.planId();
         key.version=subscription.planVersion();
         var plan=versions.findById(key).orElseThrow();
+        if(plan.trialEligible()&&plan.price().signum()==0){
+            if(initial&&!subscription.periodEnd().isBefore(today)){
+                subscription.transition("ACTIVE",now,0);
+                event(subscription,"PENDING","ACTIVE","Free trial started",now);
+            }else if(subscription.periodEnd().isBefore(today)){
+                String prior=subscription.status();
+                subscription.transition("EXPIRED",now,0);
+                event(subscription,prior,"EXPIRED","Free trial ended",now);
+            }
+            return;
+        }
         var invoice=existing.orElseGet(()->issue(subscription,plan,start,initial,now));
         if(!invoice.invoiceNumber().startsWith(INVOICE_PREFIX))return;
         long attempt=payments.countByTenantIdAndInvoiceIdAndProvider(tenantId,invoice.id(),PROVIDER)+1;

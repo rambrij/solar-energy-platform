@@ -43,6 +43,48 @@ class TenantSubscriptionServiceAuthorizationTest {
     }
 
     @Test
+    void currentFreeTrialActivatesAtAssignmentWhilePaidPlanAwaitsPayment() {
+        var now=java.time.Instant.parse("2026-12-03T12:00:00Z");
+        var clock=Clock.fixed(now,java.time.ZoneOffset.UTC);
+        var subscriptions=mock(TenantSubscriptionRepository.class);
+        var plans=mock(SubscriptionPlanRepository.class);
+        var versions=mock(SubscriptionPlanVersionRepository.class);
+        var events=mock(SubscriptionEventRepository.class);
+        var invoices=mock(SubscriptionInvoiceRepository.class);
+        var payments=mock(SubscriptionPaymentRepository.class);
+        var tenants=mock(TenantLifecycleService.class);
+        var tenant=new TenantLifecycleService.TenantSummary(7L,"vendor","Vendor","Vendor Ltd",null,null,null,null,
+            "ACTIVE",null,"admin@vendor.test",now,now,0L,null);
+        when(tenants.get(7L)).thenReturn(tenant);
+        var plan=mock(SubscriptionPlan.class);
+        when(plan.active()).thenReturn(true);
+        when(plan.id()).thenReturn(1L);
+        when(plan.currentVersion()).thenReturn(1);
+        when(plans.findById(1L)).thenReturn(java.util.Optional.of(plan));
+        when(subscriptions.saveAndFlush(any(TenantSubscription.class))).thenAnswer(invocation->{
+            var subscription=invocation.getArgument(0,TenantSubscription.class);
+            ReflectionTestUtils.setField(subscription,"id",42L);
+            return subscription;
+        });
+        var authorization=mock(AuthorizationContext.class);
+        when(authorization.current()).thenReturn(new AuthorizationContext.Context(
+            "platform",null,null,null,java.util.Set.of("PLATFORM_SUBSCRIPTION_ADJUST"),true,false,false));
+        var service=new TenantSubscriptionServiceImpl(subscriptions,plans,versions,events,invoices,
+            payments,tenants,new ObjectMapper(),clock);
+        ReflectionTestUtils.setField(service,"authorization",authorization);
+        var input=new TenantSubscriptionService.SubscriptionInput(7L,1L,java.time.LocalDate.now(clock),
+            null,"Approved assignment",true,1);
+        for (var price : java.util.List.of(java.math.BigDecimal.ZERO,java.math.BigDecimal.TEN)) {
+            var version=new SubscriptionPlanVersion(1L,1,price,"INR","MONTHLY",1,512,1,0,
+                "{\"features\":{\"POS\":true}}",true,0,"{}","Trial","platform",now);
+            when(versions.findById(any(SubscriptionPlanVersion.Key.class))).thenReturn(java.util.Optional.of(version));
+            var result=service.create(input,"platform");
+            org.assertj.core.api.Assertions.assertThat(result.status()).isEqualTo(price.signum()==0?"ACTIVE":"PENDING");
+        }
+        verifyNoInteractions(invoices,payments);
+    }
+
+    @Test
     void mockInvoiceUsesTheResolvedTenantAndReturnsNotFoundForAnUnrelatedInvoice() {
         var subscriptions=mock(TenantSubscriptionRepository.class);
         var invoices=mock(SubscriptionInvoiceRepository.class);

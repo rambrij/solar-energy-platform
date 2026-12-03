@@ -89,8 +89,11 @@ class ModuleTableOwnershipTest {
     private static final Set<String> REVIEWED_CROSS_MODULE_ACCESS = Set.of(
         "membership.TenantEntitlementPolicy|tenant_subscriptions",
         "membership.TenantEntitlementPolicy|subscription_plan_versions",
+        // Current-plan authorization follows the global parent of the tenant-scoped subscription.
+        "membership.TenantEntitlementPolicy|subscription_plans",
         "shared.SubscriptionCapacity|tenant_subscriptions",
         "shared.SubscriptionCapacity|subscription_plan_versions",
+        "shared.SubscriptionCapacity|subscription_plans",
         "shared.SubscriptionCapacity|employees",
         "shared.SubscriptionCapacity|warehouses",
         "shared.SubscriptionCapacity|tenants",

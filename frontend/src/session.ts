@@ -193,6 +193,25 @@ export function restoreSession(){
  return task;
 }
 
+let entitlementRefresh:Promise<void>|undefined;
+
+/** Recheck the vendor snapshot without disrupting an unchanged workspace. */
+export function refreshVendorEntitlements(){
+ if(snapshot.account?.actorType!=='VENDOR'||refreshTask||entitlementRefresh)return;
+ const current=generation;
+ const previousToken=token;
+ entitlementRefresh=(async()=>{
+  try{
+   const account=await loadAuthoritativeAccount();
+   if(current!==generation||token!==previousToken||refreshTask)return;
+   if(JSON.stringify(account)!==JSON.stringify(snapshot.account))publish('authenticated',account);
+  }catch{
+   if(current===generation&&token===previousToken&&!refreshTask)await restoreSession();
+  }finally{
+   entitlementRefresh=undefined;
+  }
+ })();
+}
 export async function resendCustomerEmailVerification(email:string){
  await authRequest('/email-verification/resend',{email});
 }

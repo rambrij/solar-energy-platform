@@ -731,3 +731,10 @@ The exact-commit Playwright run verified mobile keyboard/drawer navigation, WCAG
 The canonical state path is `session.ts` → `useSession()` → read-only `usePermissions()` / direct `useSession()` consumers → navigation, route boundaries, page/tab/action controls. `/api/v1/auth/me` is the sole permission/actor/scope read. API requests continue to treat backend 401/403 as authoritative; 403 triggers a canonical refresh but the rejected request is not replayed. No database schema, backend authorization policy, permission ID, actor-context semantics, API contract or P3-01 navigation behavior was changed by this P3-02 consolidation.
 
 Detailed criterion-by-criterion implementation, file, test, result and gap/fix evidence is maintained in the companion gap analysis. P3-02 exit criteria are met; no unresolved P3-02 test gate remains.
+
+## Live subscription authorization increment
+
+- **Requirements evidence.** Product Requirements §§2.3 and 4.2 and SRS/HLD SUB-003 and SUB-007A distinguish saved billing terms from runtime vendor authorization. V35 seeds the four offer tiers, including feature flags, explicit vendor permission ceilings, and limits. Existing plan versions are retained.
+- **Runtime enforcement.** The server resolves the current enabled plan and intersects its features and permission ceiling with active tenant role grants. Staff and warehouse capacity checks use current plan limits. Tenant and resource checks still apply. The vendor UI rechecks the authoritative session on foregrounding and every five seconds while visible.
+- **Verified.** H2 applied V35. Runtime API tests exercised a plan disable and restore using the same authenticated vendor token. Service tests covered permission filtering, rejection of platform grants in a vendor ceiling, and current no-charge trial assignment while preserving payment verification for paid plans.
+- **Open verification.** The Docker-backed MySQL, Mailpit, and browser workflows require a running application stack. Immediate in-place paid upgrades and downgrades still need a billing-safe replacement workflow.

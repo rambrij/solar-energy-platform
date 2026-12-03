@@ -131,22 +131,22 @@ export default function SolarPackageManager(){
   <h2>Solar packages & product images</h2>
   <p>Build vendor-owned solar system packages from products in this tenant catalogue. Product images are stored in tenant-scoped object storage.</p>
   {error&&<p role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}
-  <div className="pagination-controls"><button type="button" disabled={busy||!canView} onClick={()=>void load()}>Refresh packages and products</button>{canCreate&&<button type="button" disabled={busy} onClick={()=>choose()}>New solar package</button>}</div>
+  <div className="pagination-controls">{canView&&<button type="button" disabled={busy} onClick={()=>void load()}>Refresh packages and products</button>}{canCreate&&<button type="button" disabled={busy} onClick={()=>choose()}>New solar package</button>}</div>
   <h3>Existing packages</h3>
   {!packages.length&&<p>No solar packages have been created yet.</p>}
   <ul>{packages.map(pkg=><li key={pkg.id}><strong>{pkg.name}</strong> — {pkg.sku} — {pkg.systemCapacityKw} kW — {pkg.published?'Published':'Unpublished'} {pkg.packagePrice!=null?'— ₹'+pkg.packagePrice:''}
    {canUpdate&&<button type="button" disabled={busy} onClick={()=>choose(pkg)}>Edit package {pkg.name}</button>}</li>)}</ul>
-  {showEditor&&<form onSubmit={event=>{event.preventDefault();void save();}}>
+  {showEditor&&(selected?canUpdate:canCreate)&&<form onSubmit={event=>{event.preventDefault();void save();}}>
    <h3>{selected?'Edit solar package':'Create solar package'}</h3>
-   <fieldset disabled={busy||(!selected&&!canCreate)||(!!selected&&!canUpdate)}>
+   <fieldset disabled={busy}>
     <label>Package name<input required maxLength={160} value={form.name} onChange={e=>setForm(v=>({...v,name:e.target.value}))}/></label>
     <label>Package SKU<input required maxLength={80} value={form.sku} onChange={e=>setForm(v=>({...v,sku:e.target.value}))}/></label>
     <label>Brand<input required maxLength={120} value={form.brand} onChange={e=>setForm(v=>({...v,brand:e.target.value}))}/></label>
     <label>System type<select value={form.systemType} onChange={e=>setForm(v=>({...v,systemType:e.target.value,batteryIncluded:e.target.value!=='ON_GRID'}))}><option value="ON_GRID">On-Grid (no battery)</option><option value="OFF_GRID">Off-Grid (battery)</option><option value="HYBRID">Hybrid (battery)</option></select></label>
     <label><input type="checkbox" checked={form.batteryIncluded} disabled={form.systemType==='ON_GRID'} onChange={e=>setForm(v=>({...v,batteryIncluded:e.target.checked}))}/>Battery bank included</label>
     <label>System capacity (kW)<input required type="number" min="0.001" step="0.001" value={form.capacity} onChange={e=>setForm(v=>({...v,capacity:e.target.value}))}/></label>
-    <label>Package price before tax (INR)<input required type="number" min="0" step="0.01" disabled={!has('PRICE_UPDATE')} value={form.price} onChange={e=>setForm(v=>({...v,price:e.target.value}))}/></label>
-    <label>Tax rate (%)<input required type="number" min="0" max="100" step="0.01" disabled={!has('PRICE_UPDATE')} value={form.tax} onChange={e=>setForm(v=>({...v,tax:e.target.value}))}/></label>
+    {has('PRICE_UPDATE')&&<label>Package price before tax (INR)<input required type="number" min="0" step="0.01" value={form.price} onChange={e=>setForm(v=>({...v,price:e.target.value}))}/></label>}
+    {has('PRICE_UPDATE')&&<label>Tax rate (%)<input required type="number" min="0" max="100" step="0.01" value={form.tax} onChange={e=>setForm(v=>({...v,tax:e.target.value}))}/></label>}
     <label>Package description<textarea maxLength={2000} value={form.description} onChange={e=>setForm(v=>({...v,description:e.target.value}))}/></label>
     <label>Warranty summary<textarea required maxLength={1000} value={form.warrantySummary} onChange={e=>setForm(v=>({...v,warrantySummary:e.target.value}))}/></label>
     <label>Technical specifications<textarea required maxLength={4000} value={form.technicalSpecifications} onChange={e=>setForm(v=>({...v,technicalSpecifications:e.target.value}))}/></label>

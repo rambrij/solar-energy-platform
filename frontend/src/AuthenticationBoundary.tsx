@@ -1,10 +1,23 @@
 import {Fragment,useEffect,type ReactNode} from 'react';
-import {useSession,restoreSession} from './session';
+import {useSession,restoreSession,refreshVendorEntitlements} from './session';
 import LoginPanel from './LoginPanel';
 import Shell from './Shell';
 
 export function SessionBootstrap({children}:{children:ReactNode}){
- useEffect(()=>{void restoreSession();},[]);
+ useEffect(()=>{
+  void restoreSession();
+  const recheck=()=>{
+   if(document.visibilityState==='visible')refreshVendorEntitlements();
+  };
+  const timer=window.setInterval(recheck,5_000);
+  document.addEventListener('visibilitychange',recheck);
+  window.addEventListener('focus',recheck);
+  return ()=>{
+   window.clearInterval(timer);
+   document.removeEventListener('visibilitychange',recheck);
+   window.removeEventListener('focus',recheck);
+  };
+ },[]);
  return children;
 }
 
@@ -25,5 +38,8 @@ export default function AuthenticationBoundary({permission,mode,children}:{permi
  if(wrongActor&&mode==='pos')return <Shell mode={mode}>{null}</Shell>;
  if(wrongActor||(permission&&!session.account.permissions.includes(permission)))return <Shell mode={mode}><p role="alert">Your account does not have access to this workspace. Choose an authorized account using the sign-in menu.</p></Shell>;
  const actorKey=[session.account.username,session.account.actorType,session.account.tenantId??'none',session.account.branchId??'none',session.account.membershipId??'none'].join(':');
- return <Fragment key={actorKey}>{children}</Fragment>;
+ const grantKey=session.account.actorType==='VENDOR'
+  ?[...session.account.permissions].sort().join(',')
+  :'';
+ return <Fragment key={actorKey+'|'+grantKey}>{children}</Fragment>;
 }

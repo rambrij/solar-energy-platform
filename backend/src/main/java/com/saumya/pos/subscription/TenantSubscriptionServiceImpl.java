@@ -47,8 +47,13 @@ public class TenantSubscriptionServiceImpl implements TenantSubscriptionService 
         var version=planVersion(plan.id(),plan.currentVersion());var snapshot=snapshot(version);var now=clock.instant();
         var periodEnd=BillingPeriod.end(input.periodStart(),input.periodEnd(),input.usePlanInterval(),version.billingInterval());
         String reason=required(input.reason());
-        var entity=subscriptions.saveAndFlush(new TenantSubscription(input.tenantId(),plan.id(),version.version(),input.periodStart(),periodEnd,snapshot,now));
-        events.saveAndFlush(new SubscriptionEvent(input.tenantId(),entity.id(),null,"PENDING",actor,reason,now));
+        var today=java.time.LocalDate.now(clock);
+        var entity=new TenantSubscription(input.tenantId(),plan.id(),version.version(),input.periodStart(),periodEnd,snapshot,now);
+        boolean currentFreeTrial=version.trialEligible()&&version.price().signum()==0
+            &&!input.periodStart().isAfter(today)&&!periodEnd.isBefore(today);
+        if(currentFreeTrial)entity.transition("ACTIVE",now,0);
+        subscriptions.saveAndFlush(entity);
+        events.saveAndFlush(new SubscriptionEvent(input.tenantId(),entity.id(),null,entity.status(),actor,reason,now));
         return view(entity);
     }
     @Override public SubscriptionView transition(long id,String target,String reason,String actor,Long expectedVersion){

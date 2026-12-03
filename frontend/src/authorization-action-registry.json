@@ -5026,7 +5026,7 @@
         "transfer-receive"
       ]
     },
-    "VendorAccessAdmin.tsx:91": {
+    "VendorAccessAdmin.tsx:97": {
       "fn": "vendorApi",
       "argument": "'/roles/'+role.id",
       "methodArgument": "'PUT'",
@@ -5034,7 +5034,7 @@
         "vendor-role-update"
       ]
     },
-    "VendorAccessAdmin.tsx:206": {
+    "VendorAccessAdmin.tsx:212": {
       "fn": "vendorApi",
       "argument": "'/roles/'.concat(encodeURIComponent(roleId),'/access-history')",
       "actions": [

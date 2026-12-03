@@ -22,6 +22,7 @@ function errorMessage(error:unknown){
 export default function VendorAccessAdmin({mode}:{mode:'roles'|'employees'}){
  const {account}=useSession();
  const rights=new Set(account?.permissions??[]);
+ const grantKey=JSON.stringify(account?.permissions??[]);
  const [roles,setRoles]=useState<Role[]>([]),[employees,setEmployees]=useState<Employee[]>([]),[branches,setBranches]=useState<EmployeeBranch[]>([]);
  const [templates,setTemplates]=useState<Template[]>([]),[source,setSource]=useState<Template|null>(null);
  const [delegablePermissions,setDelegablePermissions]=useState<string[]>([]);
@@ -38,12 +39,15 @@ export default function VendorAccessAdmin({mode}:{mode:'roles'|'employees'}){
  const canUserView=rights.has('USER_VIEW'),canUserCreate=rights.has('USER_CREATE'),canUserUpdate=rights.has('USER_UPDATE'),canUserDisable=rights.has('USER_DISABLE');
  const canReactivateEmployee=canUserUpdate&&canRoleAssign;
  const permissionOptions=[...new Set(delegablePermissions)]
-  .filter(permission=>!permission.startsWith('PLATFORM_')&&permission!=='CUSTOMER')
+  .filter(permission=>rights.has(permission)&&!permission.startsWith('PLATFORM_')&&permission!=='CUSTOMER')
   .sort();
 
  const assignableRoles=roles.filter(role=>role.active&&role.permissions.length>0&&
   role.permissions.every(permission=>permissionOptions.includes(permission)));
  const canAssignRole=(id:number)=>assignableRoles.some(role=>role.id===id);
+ const visibleTemplates=templates.filter(template=>!template.deferredReason&&
+  template.permissions.some(permission=>permissionOptions.includes(permission)));
+ const canManageRole=(role:Role)=>role.permissions.every(permission=>permissionOptions.includes(permission));
 
  const load=useCallback(async()=>{
   setError('');
@@ -59,7 +63,7 @@ export default function VendorAccessAdmin({mode}:{mode:'roles'|'employees'}){
    if(mode==='employees'&&(canUserView||canUserCreate||canUserUpdate))setBranches(await vendorApi('/employees/branches'));
    else setBranches([]);
   }catch(e){setError(errorMessage(e));}
- },[mode,canRoleView,canRoleCreate,canRoleUpdate,canUserView,canUserCreate,canUserUpdate]);
+ },[mode,canRoleView,canRoleCreate,canRoleUpdate,canUserView,canUserCreate,canUserUpdate,grantKey]);
  useEffect(()=>{void load();},[load]);
 
  async function run(action:()=>Promise<any>,message:string){
@@ -78,6 +82,7 @@ export default function VendorAccessAdmin({mode}:{mode:'roles'|'employees'}){
  }
  async function createRole(e:FormEvent){
   e.preventDefault();
+  if(!canRoleCreate||!selectedPermissions.every(p=>permissionOptions.includes(p)))return;
   const value=await run(()=>vendorApi('/roles','POST',{roleKey,displayName,permissions:selectedPermissions,reason,...(source?{templateKey:source.key,templateVersion:source.version}:{})}),'Role created and audited.');
   if(value){setSource(null);setRoleKey('');setDisplayName('');setSelectedPermissions([]);setShowRoleForm(false);}
  }
@@ -86,7 +91,8 @@ export default function VendorAccessAdmin({mode}:{mode:'roles'|'employees'}){
   setEditPermissions(role.permissions.filter(p=>permissionOptions.includes(p)));
  }
  async function updateRole(e:FormEvent){
-  e.preventDefault();if(!editingRole)return;
+  e.preventDefault();
+  if(!canRoleUpdate||!editingRole||!canManageRole(editingRole)||!editPermissions.every(p=>permissionOptions.includes(p)))return;
   const role=editingRole;
   const value=await run(()=>vendorApi('/roles/'+role.id,'PUT',{
    expectedVersion:role.version,displayName:editDisplayName,permissions:editPermissions,reason
@@ -215,13 +221,13 @@ export default function VendorAccessAdmin({mode}:{mode:'roles'|'employees'}){
   {error&&<p role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}
   <div className="vendor-access-toolbar"><span>Tenant #{account?.tenantId??'unavailable'}</span><button type="button" className="secondary" disabled={busy} onClick={()=>void load()}>Refresh</button></div>
   {mode==='roles'&&<>
-   {templates.length>0&&<section><h3>Standard role templates</h3>
+   {visibleTemplates.length>0&&<section><h3>Standard role templates</h3>
     <p>Branch, register, session and resource assignments still apply.</p>
-    {templates.map(t=><article key={t.key}><strong>{t.key} · v{t.version}</strong>
-     <p>{t.deferredReason?'Deferred · '+t.deferredReason:t.permissions.join(', ')}</p>
+    {visibleTemplates.map(t=><article key={t.key}><strong>{t.key} · v{t.version}</strong>
+     <p>{t.permissions.filter(p=>permissionOptions.includes(p)).join(', ')}</p>
      {canRoleCreate&&!t.deferredReason&&<>
       <button type="button" onClick={()=>{setSource(t);setRoleKey('');setDisplayName('');setSelectedPermissions(t.permissions.filter(p=>permissionOptions.includes(p)));setShowRoleForm(true);}}>Customize {t.key}</button>
-      <button type="button" disabled={busy||!t.permissions.every(p=>permissionOptions.includes(p))} onClick={()=>void run(()=>vendorApi('/roles','POST',{roleKey:'standard:'+t.key,displayName:t.key,templateKey:t.key,templateVersion:t.version,permissions:t.permissions,reason:'Initialize standard tenant role '+t.key}),'Tenant role initialized.')}>Initialize {t.key}</button>
+      {t.permissions.every(p=>permissionOptions.includes(p))&&<button type="button" disabled={busy} onClick={()=>void run(()=>vendorApi('/roles','POST',{roleKey:'standard:'+t.key,displayName:t.key,templateKey:t.key,templateVersion:t.version,permissions:t.permissions,reason:'Initialize standard tenant role '+t.key}),'Tenant role initialized.')}>Initialize {t.key}</button>}
      </>}</article>)}</section>}
    {canRoleCreate&&<button type="button" disabled={busy} onClick={()=>{setSource(null);setRoleKey('');setDisplayName('');setSelectedPermissions([]);setShowRoleForm(true);}}>Create tenant role</button>}
    {canRoleCreate&&showRoleForm&&<form data-testid="create-role-form" onSubmit={e=>void createRole(e)} className="vendor-access-form">
@@ -238,10 +244,10 @@ export default function VendorAccessAdmin({mode}:{mode:'roles'|'employees'}){
     <button type="button" className="secondary" disabled={busy} onClick={()=>{setShowRoleForm(false);setSource(null);}}>Cancel</button>
    </form>}
    {canRoleView&&<div className="vendor-access-list"><h3>Tenant roles</h3>{roles.map(role=><article key={role.id}>
-     <div><strong>{role.displayName}</strong><small>{role.templateKey?('Standard template '+role.templateKey+' · template v'+role.templateVersion):'Tenant custom role'} · {role.key} · {role.active?'Active':'Inactive'} · role v{role.version}</small><p>{role.permissions.join(', ')}</p></div>
+     <div><strong>{role.displayName}</strong><small>{role.templateKey?('Standard template '+role.templateKey+' · template v'+role.templateVersion):'Tenant custom role'} · {role.key} · {role.active?'Active':'Inactive'} · role v{role.version}</small><p>{role.permissions.filter(p=>permissionOptions.includes(p)).join(', ')}</p></div>
     <div className="vendor-access-actions">
-     {canRoleUpdate&&role.active&&<button type="button" className="secondary" disabled={busy} onClick={()=>startEdit(role)}>Edit role {role.displayName}</button>}
-     {canRoleUpdate&&role.active&&<button type="button" className="secondary" disabled={busy} onClick={()=>void run(()=>vendorApi(`/roles/${encodeURIComponent(role.id)}/deactivate`,'POST',{reason}),'Role deactivated.')}>Deactivate role {role.displayName}</button>}
+     {canRoleUpdate&&role.active&&canManageRole(role)&&<button type="button" className="secondary" disabled={busy} onClick={()=>startEdit(role)}>Edit role {role.displayName}</button>}
+     {canRoleUpdate&&role.active&&canManageRole(role)&&<button type="button" className="secondary" disabled={busy} onClick={()=>void run(()=>vendorApi(`/roles/${encodeURIComponent(role.id)}/deactivate`,'POST',{reason}),'Role deactivated.')}>Deactivate role {role.displayName}</button>}
      <button type="button" className="secondary" disabled={busy||checkingRoleHistory} onClick={()=>void refreshRoleHistory(role.id)}>
       {checkingRoleHistory&&roleHistory?.roleId===role.id?'Loading role history…':roleHistory?.roleId===role.id?'Refresh role history':'View audit history for '+role.displayName}
      </button>
@@ -262,7 +268,7 @@ export default function VendorAccessAdmin({mode}:{mode:'roles'|'employees'}){
      <p>Newest events first. This timeline includes role changes and employee role-assignment activity.</p>
     </section>}
    </article>)}</div>}
-   {editingRole&&<form data-testid="edit-role-form" onSubmit={e=>void updateRole(e)} className="vendor-access-form">
+   {canRoleUpdate&&editingRole&&canManageRole(editingRole)&&<form data-testid="edit-role-form" onSubmit={e=>void updateRole(e)} className="vendor-access-form">
     <h3>Edit tenant role: {editingRole.displayName} Â· v{editingRole.version}</h3>
     <label>Updated role name<input required maxLength={120} value={editDisplayName} onChange={e=>setEditDisplayName(e.target.value)}/></label>
     <fieldset><legend>Replacement permissions</legend>
@@ -280,8 +286,8 @@ export default function VendorAccessAdmin({mode}:{mode:'roles'|'employees'}){
    </form>}
   </>}
   {mode==='employees'&&<>
-   {canUserCreate&&canRoleAssign&&<button type="button" className="primary-action" disabled={busy} onClick={()=>{setShowInvitationForm(value=>!value);setInvitation(null);setReason('');}} aria-expanded={showInvitationForm} aria-controls="invite-employee-form">Invite Employee</button>}
-   {canUserCreate&&canRoleAssign&&showInvitationForm&&<form id="invite-employee-form" onSubmit={e=>void createEmployee(e)} className="vendor-access-form">
+   {canUserCreate&&canRoleAssign&&assignableRoles.length>0&&<button type="button" className="primary-action" disabled={busy} onClick={()=>{setShowInvitationForm(value=>!value);setInvitation(null);setReason('');}} aria-expanded={showInvitationForm} aria-controls="invite-employee-form">Invite Employee</button>}
+   {canUserCreate&&canRoleAssign&&assignableRoles.length>0&&showInvitationForm&&<form id="invite-employee-form" onSubmit={e=>void createEmployee(e)} className="vendor-access-form">
     <h3>Invite employee</h3>
     <label>Employee email<input type="email" required value={employeeEmail} onChange={e=>setEmployeeEmail(e.target.value)}/></label>
     <label>Branch<select required value={employeeBranch} onChange={e=>setEmployeeBranch(e.target.value)} disabled={!branches.length}>
@@ -289,7 +295,6 @@ export default function VendorAccessAdmin({mode}:{mode:'roles'|'employees'}){
     </select></label>
     <label>Initial role<select required value={employeeRole} onChange={e=>setEmployeeRole(e.target.value)}><option value="">Select role</option>{assignableRoles.map(r=><option key={r.id} value={r.id}>{r.displayName}</option>)}</select></label>
     <label>Audit reason<input required maxLength={500} value={reason} onChange={e=>setReason(e.target.value)}/></label>
-    {assignableRoles.length===0&&<p>No active roles are available to delegate.</p>}
     <button disabled={busy||!canAssignRole(Number(employeeRole))||!selectedBranchIsValid}>Create employee invitation</button>
     {invitation&&<section aria-label="Employee invitation result">
      <p role="status">Invitation result for {invitation.username}</p>

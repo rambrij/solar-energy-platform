@@ -493,7 +493,7 @@
     {
       "source": "com.saumya.pos.membership.TenantEntitlementPolicy",
       "methods": [
-        "permissions"
+        "evaluatePermissions"
       ],
       "authority": "Called by MembershipService with the tenant from the persisted active EmployeeMembership; no request DTO is accepted.",
       "evidence": [
@@ -501,6 +501,9 @@
         "requireFeature(long tenant"
       ],
       "trustedTenantParameters": {
+        "evaluatePermissions": [
+          "tenant"
+        ],
         "permissions": [
           "tenant"
         ],
@@ -1436,6 +1439,18 @@
         {
           "caller": "com.saumya.pos.membership.MembershipService#access",
           "expression": "m.tenant()",
+          "argumentIndex": 0,
+          "expectedCallCount": 1
+        }
+      ]
+    },
+    {
+      "callee": "com.saumya.pos.membership.TenantEntitlementPolicy#evaluatePermissions",
+      "parameter": "tenant",
+      "callers": [
+        {
+          "caller": "com.saumya.pos.membership.TenantEntitlementPolicy#permissions",
+          "expression": "tenant",
           "argumentIndex": 0,
           "expectedCallCount": 1
         },

@@ -199,9 +199,9 @@ export default function InstallationManagement(){
       <textarea required rows={2} maxLength={1000} value={notes[job.id]??''}
        onChange={e=>setNotes(current=>({...current,[job.id]:e.target.value}))}/>
      </label>
-     <button disabled={busy||!(notes[job.id]??'').trim()||job.status==='IN_PROGRESS'&&!canCommission}>
+     {(job.status==='ASSIGNED'||canCommission)&&<button disabled={busy||!(notes[job.id]??'').trim()}>
       {job.status==='ASSIGNED'?'Start installation':'Commission installation'}
-     </button>
+     </button>}
     </form>}
     {canAssign&&canUpdate&&job.status!=='COMPLETED'&&job.status!=='CANCELLED'&&<button type="button" className="secondary" disabled={busy||!(notes[job.id]??'').trim()}
       onClick={()=>void changeStatus(job,'CANCELLED')}>Cancel installation</button>}

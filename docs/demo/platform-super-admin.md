@@ -29,6 +29,8 @@ Open **Platform overview** to return to the left navigation. **Tenant subscripti
 | Issue or reset platform MFA and view activity notices | **Platform identities → Issue / reset MFA** on a different provisioned platform identity. Enter a reason and share the one-time token through the approved secure channel. Activity notices appear in [Mailpit](http://localhost:8025). |
 | Simulate a vendor payment locally | Set `PAYMENTS_MOCK_ENABLED=true` with the `local` profile, then sign out of Platform and follow the [Global Customer journey](customer-journey.md#6-check-payment-and-complete-the-local-demo-order). |
 
+**Sign out** returns Platform, Vendor POS, and Customer users to the public marketplace. The current browser session is revoked. Public product browsing remains available and opening a protected workspace requires a new sign-in.
+
 ## Vendor tenant onboarding and lifecycle
 
 Open **Tenants → Onboard vendor tenant**. Enter a unique storefront slug, display name, legal name, and the initial Vendor Admin's email. Submission creates a pending tenant, initial branch, and Vendor Admin membership. Share a newly issued invitation token once through the approved secure channel so the nominated admin can accept the invitation. If the nominated identity is already active, use its existing credentials.

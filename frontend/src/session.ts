@@ -1,4 +1,5 @@
 import {useSyncExternalStore} from 'react';
+import {navigateTo} from './navigation';
 
 export type ActorType='PLATFORM'|'VENDOR'|'CUSTOMER';
 export type Account={
@@ -281,21 +282,22 @@ export async function switchActorContext(actorType:Exclude<ActorType,'PLATFORM'>
 export async function signOut(){
  const current=++generation;
  const pendingRefresh=refreshTask;
+ token=undefined;
  publish('loading',null,null,true);
- let failure:unknown;
  try{
-  // Logout using the current refresh cookie, after a pending rotation is settled.
+  // Revoke the cookie's session family after any earlier cookie rotation.
   if(pendingRefresh)await pendingRefresh;
-  if(current===generation)await authRequest('/logout',{},true);
- }
- catch(error){failure=error;}
- finally{
+  if(current!==generation)return;
+  const result=await authRequest('/logout',{});
+  if(result.loggedOut!==true)throw new Error('Sign-out was not confirmed.');
+  if(current!==generation)return;
+  publish('anonymous');
+  navigateTo('/', 'replace');
+ }catch{
   if(current===generation){
-   token=undefined;
-   publish('anonymous');
+   publish('anonymous',null,new Error('Sign-out was not confirmed. Retry before leaving this device.'));
   }
  }
- if(failure)throw failure;
 }
 
 export async function authenticatedFetch(path:string,options:RequestInit={}){

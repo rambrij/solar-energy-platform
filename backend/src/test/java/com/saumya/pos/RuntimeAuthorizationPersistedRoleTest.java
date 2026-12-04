@@ -127,6 +127,24 @@ class RuntimeAuthorizationPersistedRoleTest {
     }
 
     @Test
+    void logoutWithRefreshCookieRevokesRefreshAndBearerButLeavesPublicApiAvailable() throws Exception {
+        String body=json.writeValueAsString(Map.of("username",USER,"password",PASSWORD));
+        var login=mvc.perform(post("/api/v1/auth/login").with(csrf()).contentType(APPLICATION_JSON).content(body))
+            .andExpect(status().isOk()).andReturn().getResponse();
+        var refresh=login.getCookie("solar-refresh");
+        assertThat(refresh).isNotNull();
+        String bearer="Bearer "+json.readTree(login.getContentAsString()).path("accessToken").asText();
+        mvc.perform(get("/api/v1/vendor/products").header("Authorization",bearer)).andExpect(status().isOk());
+
+        var logout=mvc.perform(post("/api/v1/auth/logout").with(csrf()).cookie(refresh))
+            .andExpect(status().isOk()).andReturn().getResponse();
+        assertThat(logout.getCookie("solar-refresh").getMaxAge()).isZero();
+        mvc.perform(get("/api/v1/auth/me").header("Authorization",bearer)).andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/v1/auth/refresh").with(csrf()).cookie(refresh)).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/v1/auth/csrf")).andExpect(status().isOk());
+    }
+
+    @Test
     void sameBearerLosesAndRegainsAccessWhenItsPlanIsDisabledAndRestored() throws Exception {
         assertThat(db.queryForList("""
             SELECT plan_key FROM subscription_plans

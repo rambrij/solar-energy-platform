@@ -52,7 +52,7 @@ export default function SessionControls({ greetCustomer = false, loginAudience =
     }catch(e){setError((e as Error).message||'Context switch was not completed.');}
     finally{setBusy(false);}
    }}>{busy?'Switching…':`Switch to ${nextLabel}`}</button>}
-   <button disabled={busy} onClick={async()=>{setBusy(true);setError('');try{await signOut();}catch{setError('Sign-out was not confirmed. Retry before leaving this device.');}finally{setBusy(false);}}}>Sign out</button>
+   <button disabled={busy} onClick={()=>void signOut()}>Sign out</button>
   </>:<>
    <button aria-expanded={open} onClick={()=>setOpen(value=>!value)}>{loginAudience==='vendor'?'Sign in':'Sign in / Register'}</button>
    {open&&<LoginPanel audience={loginAudience} onSignedIn={()=>setOpen(false)}/>}

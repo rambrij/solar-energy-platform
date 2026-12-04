@@ -579,6 +579,26 @@
       "backendOperation": "POST /api/v1/auth/logout"
     },
     {
+      "id": "auth-logout-retry",
+      "component": "AppRouter.tsx",
+      "trigger": "button",
+      "actor": "PUBLIC",
+      "permissions": [],
+      "method": "POST",
+      "endpoint": "/api/v1/auth/logout",
+      "backendOperation": "POST /api/v1/auth/logout"
+    },
+    {
+      "id": "auth-logout-platform-subscriptions",
+      "component": "PlatformBoundary.tsx",
+      "trigger": "button",
+      "actor": "PUBLIC",
+      "permissions": [],
+      "method": "POST",
+      "endpoint": "/api/v1/auth/logout",
+      "backendOperation": "POST /api/v1/auth/logout"
+    },
+    {
       "id": "auth-register",
       "component": "LoginPanel.tsx",
       "trigger": "submit",
@@ -4006,6 +4026,18 @@
     {
       "id": "auth-logout",
       "component": "SessionControls.tsx",
+      "trigger": "button",
+      "backendOperation": "POST /api/v1/auth/logout"
+    },
+    {
+      "id": "auth-logout-retry",
+      "component": "AppRouter.tsx",
+      "trigger": "button",
+      "backendOperation": "POST /api/v1/auth/logout"
+    },
+    {
+      "id": "auth-logout-platform-subscriptions",
+      "component": "PlatformBoundary.tsx",
       "trigger": "button",
       "backendOperation": "POST /api/v1/auth/logout"
     },

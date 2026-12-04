@@ -65,6 +65,30 @@ it('loads the dedicated solar packages URL for a guest without requesting the pr
   expect(vi.mocked(marketplaceApi).mock.calls.some(([path]) => path.includes('/catalogue') || path.startsWith('/api/v1/customer/'))).toBe(false);
 });
 
+it('shows the same solar package detail layout to guests without exposing cart actions', async () => {
+  sessionContext.customer = false;
+  window.history.replaceState({}, '', '/vendors/vendor-1/solar-packages/1');
+  const pkg = {
+    id: 1, sku: 'SOL-HOME-BUNDLE-3KW-ON', name: 'Home bundle',
+    systemType: 'ON_GRID', batteryIncluded: false, systemCapacityKw: 3,
+    packagePrice: 125000, taxRate: 5, inStock: true, version: 1, items: [],
+  };
+  vi.mocked(marketplaceApi).mockImplementation(async path => {
+    if (path === '/api/v1/marketplace/vendors/vendor-1/packages/1') return pkg;
+    return publicResult(path);
+  });
+  render(<Marketplace />);
+  await screen.findByRole('heading', { name: 'Home bundle' });
+  expect(screen.getByRole('heading', { name: 'Package specifications' })).toBeTruthy();
+  expect(screen.getByRole('heading', { name: 'Included components' })).toBeTruthy();
+  expect(screen.getByRole('heading', { name: 'Warranty' })).toBeTruthy();
+  expect(screen.getByRole('region', { name: 'Purchase options' })).toBeTruthy();
+  expect(screen.getByText(/Sign in with a global customer account/)).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Add to Cart' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Buy Now' })).toBeNull();
+  expect(vi.mocked(marketplaceApi).mock.calls.some(([path]) => path.startsWith('/api/v1/customer/'))).toBe(false);
+});
+
 it('opens vendor packages and opens the vendor enquiry with prefilled customer details', async () => {
   const pkg = {
     id: 1, sku: 'SOL-HOME-BUNDLE-3KW-ON', name: 'Home bundle',
@@ -89,6 +113,12 @@ it('opens vendor packages and opens the vendor enquiry with prefilled customer d
   expect(window.location.pathname).toBe('/vendors/vendor-1/solar-packages/1');
   await screen.findByRole('region', { name: 'Solar package details' });
   expect(screen.getByText('Package price: ₹1,25,000.00 + 5% tax')).toBeTruthy();
+  expect(screen.getByRole('heading', { name: 'Package specifications' })).toBeTruthy();
+  expect(screen.getByRole('heading', { name: 'Included components' })).toBeTruthy();
+  expect(screen.getByRole('heading', { name: 'Warranty' })).toBeTruthy();
+  expect(screen.getByRole('region', { name: 'Purchase options' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Add to Cart' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Buy Now' })).toBeTruthy();
   fireEvent.click(screen.getByRole('link', { name: 'Ask this vendor about this package' }));
   expect(window.location.pathname).toBe('/request-quote');
   expect(await screen.findByRole('heading', { level: 1, name: 'Request a Quote / Survey' })).toBeTruthy();

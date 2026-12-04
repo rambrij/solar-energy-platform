@@ -28,6 +28,7 @@ export default function MarketplaceVendorActions({slug,vendorName,canShop=false,
   const [error,setError]=useState('');
   const [retry,setRetry]=useState(0);
   const [quantity,setQuantity]=useState(1);
+  const [activeDetailTab,setActiveDetailTab]=useState<'overview'|'package'|'engineering'|'peace'>('overview');
   const loading=selectedId!==undefined?!detail&&!error:!packages&&!error;
   useEffect(() => {
     let active = true;
@@ -109,41 +110,45 @@ export default function MarketplaceVendorActions({slug,vendorName,canShop=false,
             </div>
           </div>
           <div className="solar-package-detail-sections">
-            <section className="solar-package-detail-card solar-package-specification-card" aria-label="Package specifications">
-              <header>
-                <span className="eyebrow">System overview</span>
-                <h2>Package specifications</h2>
-              </header>
-              <dl className="product-facts">
-                <div><dt>Package SKU</dt><dd>{detail.sku}</dd></div>
-                <div><dt>System type</dt><dd>{systemLabel(detail.systemType)}</dd></div>
-                <div><dt>System capacity</dt><dd>{detail.systemCapacityKw} kW</dd></div>
-                <div><dt>Battery</dt><dd>{detail.batteryIncluded?'Included':'Not included'}</dd></div>
-              </dl>
-            </section>
-            {detail.technicalSpecifications&&<section className="solar-package-detail-card" aria-label="Technical specifications">
-              <header>
-                <span className="eyebrow">Engineering details</span>
-                <h2>Technical specifications</h2>
-              </header>
-              <p className="solar-package-specs">{detail.technicalSpecifications}</p>
-            </section>}
-            <section className="solar-package-detail-card" aria-label="Included components">
-              <header>
-                <span className="eyebrow">What's in the package</span>
-                <h2>Included components</h2>
-              </header>
-              <ul className="solar-package-components">{(detail.items??[]).map(component=><li key={component.productId}>
-                <span><strong>{roleLabel(component.componentRole??'ACCESSORY')}</strong><small>{component.name}</small></span>
-                <span className="solar-package-component-quantity">Qty {component.quantity}</span>
-              </li>)}</ul>
-            </section>
-            <section className="solar-package-detail-card solar-package-warranty-card" aria-label="Warranty">
-              <header>
-                <span className="eyebrow">Peace of mind</span>
-                <h2>Warranty</h2>
-              </header>
-              <p>{detail.warrantySummary||'Warranty coverage is confirmed against the supplied manufacturer warranty cards.'}</p>
+            <div className="solar-package-tabs" role="tablist" aria-label="Solar package information">
+              <button type="button" role="tab" id="solar-package-tab-overview" aria-controls="solar-package-panel-overview" aria-selected={activeDetailTab==='overview'} tabIndex={activeDetailTab==='overview'?0:-1} onClick={()=>setActiveDetailTab('overview')}>System overview</button>
+              <button type="button" role="tab" id="solar-package-tab-package" aria-controls="solar-package-panel-package" aria-selected={activeDetailTab==='package'} tabIndex={activeDetailTab==='package'?0:-1} onClick={()=>setActiveDetailTab('package')}>What's in the package</button>
+              <button type="button" role="tab" id="solar-package-tab-engineering" aria-controls="solar-package-panel-engineering" aria-selected={activeDetailTab==='engineering'} tabIndex={activeDetailTab==='engineering'?0:-1} onClick={()=>setActiveDetailTab('engineering')}>Engineering details</button>
+              <button type="button" role="tab" id="solar-package-tab-peace" aria-controls="solar-package-panel-peace" aria-selected={activeDetailTab==='peace'} tabIndex={activeDetailTab==='peace'?0:-1} onClick={()=>setActiveDetailTab('peace')}>Peace of mind</button>
+            </div>
+            <section className="solar-package-detail-card solar-package-tab-panel" role="tabpanel" id={`solar-package-panel-${activeDetailTab}`} aria-labelledby={`solar-package-tab-${activeDetailTab}`}>
+              {activeDetailTab==='overview'&&<>
+                <header><span className="eyebrow">At a glance</span><h2>System overview</h2></header>
+                <dl className="product-facts">
+                  <div><dt>Package SKU</dt><dd>{detail.sku}</dd></div>
+                  <div><dt>System type</dt><dd>{systemLabel(detail.systemType)}</dd></div>
+                  <div><dt>System capacity</dt><dd>{detail.systemCapacityKw} kW</dd></div>
+                  <div><dt>Battery</dt><dd>{detail.batteryIncluded?'Included':'Not included'}</dd></div>
+                </dl>
+                {detail.description&&<p className="solar-package-tab-description">{detail.description}</p>}
+              </>}
+              {activeDetailTab==='package'&&<>
+                <header><span className="eyebrow">Included equipment</span><h2>What's in the package</h2></header>
+                {(detail.items??[]).length>0?<ul className="solar-package-components">{(detail.items??[]).map(component=><li key={component.productId}>
+                  <span><strong>{roleLabel(component.componentRole??'ACCESSORY')}</strong><small>{component.name}</small></span>
+                  <span className="solar-package-component-quantity">Qty {component.quantity}</span>
+                </li>)}</ul>:<p>Component details have not been provided for this package.</p>}
+              </>}
+              {activeDetailTab==='engineering'&&<>
+                <header><span className="eyebrow">System specifications</span><h2>Engineering details</h2></header>
+                {detail.technicalSpecifications?<p className="solar-package-specs">{detail.technicalSpecifications}</p>:<p>Engineering specifications have not been provided for this package.</p>}
+                <dl className="product-facts">
+                  <div><dt>System type</dt><dd>{systemLabel(detail.systemType)}</dd></div>
+                  <div><dt>Rated capacity</dt><dd>{detail.systemCapacityKw} kW</dd></div>
+                  <div><dt>Battery configuration</dt><dd>{detail.batteryIncluded?'Included':'Not included'}</dd></div>
+                </dl>
+              </>}
+              {activeDetailTab==='peace'&&<>
+                <header><span className="eyebrow">Support & coverage</span><h2>Peace of mind</h2></header>
+                <h3>Warranty</h3>
+                <p>{detail.warrantySummary||'Warranty coverage is confirmed against the supplied manufacturer warranty cards.'}</p>
+                <p className="solar-package-tab-note">Final site suitability, installation scope and warranty terms are confirmed by the selected vendor.</p>
+              </>}
             </section>
           </div>
         </>}

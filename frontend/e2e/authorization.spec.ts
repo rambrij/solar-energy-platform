@@ -24,6 +24,7 @@ test('Solar home and the selected catalogue are available without login', async 
   await expect(catalogue.getByRole('heading', { name: selectedSeller.name })).toHaveCount(0);
   await expect(catalogue.getByText('Sign in with a customer account to add products to your cart.')).toHaveCount(0);
   await expect(productsLink).toHaveAttribute('href', `/vendors/${selectedSeller.slug}/products`);
+  await page.getByRole('heading', { name: 'Solar Products', level: 1 }).hover();
   await productsLink.hover();
   await expect(header.getByRole('button', { name: 'Product categories' })).toHaveAttribute('aria-expanded', 'true');
   await expect(header.getByRole('link', { name: 'All products' })).toBeVisible();

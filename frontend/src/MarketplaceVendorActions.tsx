@@ -109,14 +109,14 @@ export default function MarketplaceVendorActions({slug,vendorName,canShop=false,
               </section>
             </div>
           </div>
-          <div className="solar-package-detail-sections">
+          <section className="solar-package-detail-sections" aria-label="Package information">
             <div className="solar-package-tabs" role="tablist" aria-label="Solar package information">
               <button type="button" role="tab" id="solar-package-tab-overview" aria-controls="solar-package-panel-overview" aria-selected={activeDetailTab==='overview'} tabIndex={activeDetailTab==='overview'?0:-1} onClick={()=>setActiveDetailTab('overview')}>System overview</button>
               <button type="button" role="tab" id="solar-package-tab-package" aria-controls="solar-package-panel-package" aria-selected={activeDetailTab==='package'} tabIndex={activeDetailTab==='package'?0:-1} onClick={()=>setActiveDetailTab('package')}>What's in the package</button>
               <button type="button" role="tab" id="solar-package-tab-engineering" aria-controls="solar-package-panel-engineering" aria-selected={activeDetailTab==='engineering'} tabIndex={activeDetailTab==='engineering'?0:-1} onClick={()=>setActiveDetailTab('engineering')}>Engineering details</button>
               <button type="button" role="tab" id="solar-package-tab-peace" aria-controls="solar-package-panel-peace" aria-selected={activeDetailTab==='peace'} tabIndex={activeDetailTab==='peace'?0:-1} onClick={()=>setActiveDetailTab('peace')}>Peace of mind</button>
             </div>
-            <section className="solar-package-detail-card solar-package-tab-panel" role="tabpanel" id={`solar-package-panel-${activeDetailTab}`} aria-labelledby={`solar-package-tab-${activeDetailTab}`}>
+            <div className="solar-package-tab-content" role="tabpanel" id={`solar-package-panel-${activeDetailTab}`} aria-labelledby={`solar-package-tab-${activeDetailTab}`}>
               {activeDetailTab==='overview'&&<>
                 <header>
                   <span className="eyebrow">At a glance</span>
@@ -151,8 +151,8 @@ export default function MarketplaceVendorActions({slug,vendorName,canShop=false,
                 <p>{detail.warrantySummary||'Warranty coverage is confirmed against the supplied manufacturer warranty cards.'}</p>
                 <p className="solar-package-tab-note">Final site suitability, installation scope and warranty terms are confirmed by the selected vendor.</p>
               </>}
-            </section>
-          </div>
+            </div>
+          </section>
         </>}
       </section>
     </div>;

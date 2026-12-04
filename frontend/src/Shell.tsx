@@ -61,6 +61,11 @@ export default function Shell({ mode, children, availableIds, marketplaceNavigat
   // Public storefront routes remain meaningful without a signed-in customer.
   const breadcrumbItems = publicRoute ? allItems : items;
   const selected = routeAllowed ? selectedNavigation(breadcrumbItems, route) : undefined;
+  // Product discovery remains a public page, but it is reached from the
+  // marketplace header rather than duplicated in the customer account menu.
+  const pageHeading = selected ?? (mode === 'online' && route === 'storefront-products'
+    ? { label: 'Solar Products', description: 'Explore panels, inverters, batteries and mounting equipment.' }
+    : undefined);
   const groups = Array.from(new Set(items.map(item => item.group)));
   const defaultExpandedGroup = selected?.group && groups.includes(selected.group) ? selected.group : groups[0] ?? null;
   const [expandedGroup, setExpandedGroup] = useState<string | null>(() => defaultExpandedGroup);
@@ -76,7 +81,7 @@ export default function Shell({ mode, children, availableIds, marketplaceNavigat
     if (previousRoute.current !== route) {
       closeMobileMenu();
       const fromLanding = previousRoute.current === 'solar-home' && publicRoute && !window.location.hash;
-      mainContentRef.current?.focus({ preventScroll: fromLanding });
+      mainContentRef.current?.focus({ preventScroll: true });
       if (fromLanding && window.scrollY !== 0) {
         window.scrollTo({ top: 0, behavior: 'instant' });
       }
@@ -124,7 +129,6 @@ export default function Shell({ mode, children, availableIds, marketplaceNavigat
     event.preventDefault();
     navigateWorkspace(mode, id);
     closeMobileMenu();
-    mainContentRef.current?.focus();
   }
 
   return (
@@ -204,9 +208,9 @@ export default function Shell({ mode, children, availableIds, marketplaceNavigat
             </nav>
             {!publicRoute && <span className="workspace-mode-label">{mode === 'pos' ? 'RETAIL OPERATIONS' : 'CUSTOMER PORTAL'}</span>}
           </div>}
-          {selected && <div className="workspace-page-heading">
-            <div><h1>{selected.label}</h1><p>{selected.description}</p></div>
-            <span className="workspace-page-group">{selected.group}</span>
+          {pageHeading && <div className="workspace-page-heading">
+            <div><h1>{pageHeading.label}</h1><p>{pageHeading.description}</p></div>
+            {selected && <span className="workspace-page-group">{selected.group}</span>}
           </div>}
           <main ref={mainContentRef} tabIndex={-1} id="main-content" className={`workspace ${mode === 'pos' ? 'pos-workspace' : 'marketplace-workspace'} workspace-page-${route}`}>
             {loading && !publicRoute

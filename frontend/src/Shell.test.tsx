@@ -135,8 +135,10 @@ it('keeps public discovery breadcrumbs aligned with the route without exposing c
   expect(await screen.findByText('Public storefront content')).toBeTruthy();
   const breadcrumbs = within(screen.getByRole('navigation', { name: 'Breadcrumb' }));
   expect(breadcrumbs.getByRole('link', { name: 'Home' }).getAttribute('href')).toBe('/');
-  expect(breadcrumbs.getByRole('link', { name: 'Catalogue' }).getAttribute('href')).toBe('/vendors/solar-partner/products');
-  expect(breadcrumbs.getByText('Solar Products')).toBeTruthy();
+  expect(breadcrumbs.queryByRole('link', { name: 'Catalogue' })).toBeNull();
+  expect(breadcrumbs.queryByText('Solar Products')).toBeNull();
+  expect(screen.queryByRole('link', { name: 'Solar Products' })).toBeNull();
+  expect(screen.queryByRole('button', { name: /Catalogue/ })).toBeNull();
   expect(screen.queryByRole('link', { name: 'Cart' })).toBeNull();
   expect(screen.getByRole('heading', { name: 'Solar Products', level: 1 })).toBeTruthy();
 });
@@ -262,6 +264,43 @@ it('moves focus into the mobile drawer, traps tab navigation and restores focus 
   expect(toggle.getAttribute('aria-expanded')).toBe('false');
   expect(document.activeElement).toBe(toggle);
   expect(screen.getByText('Selected storefront content')).toBeTruthy();
+});
+
+it('keeps customer catalogue discovery in the header instead of duplicating it in the sidebar', async () => {
+  window.history.replaceState({}, '', '/customer/installations');
+  grantPermissions(['CUSTOMER']);
+  render(<Shell mode="online"><section><h2>Customer installations</h2></section></Shell>);
+
+  const sidebar = within(screen.getByRole('navigation', { name: 'Workspace sections' }));
+  await sidebar.findByRole('link', { name: 'My Quotations' });
+  expect(sidebar.queryByRole('link', { name: 'Solar Products' })).toBeNull();
+  expect(sidebar.queryByRole('button', { name: /Catalogue/ })).toBeNull();
+  expect(sidebar.getByRole('link', { name: 'My Installations' })).toBeTruthy();
+  expect(sidebar.getByRole('link', { name: 'My Warranties' })).toBeTruthy();
+  expect(sidebar.getByRole('link', { name: 'My Quotations' })).toBeTruthy();
+
+  screen.getByText('☰ Menu').closest('details')!.open = true;
+  expect(within(screen.getByRole('navigation', { name: 'Main navigation' }))
+    .getByRole('link', { name: 'Products' })).toBeTruthy();
+});
+
+it('keeps the shared customer shell stable and suppresses scroll when moving from installations to quotations', async () => {
+  window.history.replaceState({}, '', '/customer/installations');
+  grantPermissions(['CUSTOMER']);
+  render(<Shell mode="online"><section><h2>Customer account content</h2></section></Shell>);
+
+  const quotationLink = await screen.findByRole('link', { name: 'My Quotations' });
+  const header = screen.getByRole('banner');
+  const main = screen.getByRole('main');
+  const focus = vi.spyOn(HTMLElement.prototype, 'focus');
+  fireEvent.click(quotationLink);
+
+  await waitFor(() => expect(window.location.pathname).toBe('/customer/quotations'));
+  expect(screen.getByRole('heading', { name: 'My Quotations', level: 1 })).toBeTruthy();
+  expect(screen.getByRole('banner')).toBe(header);
+  expect(screen.getByRole('main')).toBe(main);
+  expect(document.activeElement).toBe(main);
+  expect(focus).toHaveBeenLastCalledWith({ preventScroll: true });
 });
 
 it('closes the mobile drawer after navigation and focuses the destination content', async () => {

@@ -14,6 +14,14 @@ it('groups unique workspace destinations without exposing unrelated modules', ()
   expect(availableNavigation('pos', new Set(['checkout', 'order-history'])).map(item => item.id)).toEqual(['checkout', 'order-history']);
 });
 
+it('keeps catalogue discovery out of customer account navigation while retaining customer destinations', () => {
+  const items = navigationItems('online');
+  expect(items.some(item => item.id === 'storefront-products' || item.group === 'Catalogue')).toBe(false);
+  expect(items.some(item => item.id === 'customer-quotations')).toBe(true);
+  expect(items.some(item => item.id === 'customer-installations')).toBe(true);
+  expect(items.some(item => item.id === 'customer-warranties')).toBe(true);
+});
+
 it('resolves current workspace paths only', () => {
   expect(resolveWorkspaceRoute('pos', '/vendor/pos')).toBe('checkout');
   expect(resolveWorkspaceRoute('pos', '/vendor/pos/products')).toBe('product-management');

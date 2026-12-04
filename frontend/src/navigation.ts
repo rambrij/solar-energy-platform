@@ -61,7 +61,6 @@ const pos: NavigationItem[] = [
 ];
 
 const online: NavigationItem[] = [
-  { id: 'storefront-products', label: 'Solar Products', group: 'Catalogue', description: 'Explore panels, inverters, batteries and mounting equipment.', path: '/shop' },
   { id: 'customer-cart', label: 'Cart', group: 'Cart', description: 'Review your items, quantities and order estimate.', path: '/customer/cart' },
   { id: 'online-checkout', label: 'Reserve Vendor Cart', group: 'Cart', description: 'Review existing reservation and checkout steps for your vendor cart.', path: '/customer/reserved-cart' },
   { id: 'saved-vendor-carts', label: 'Saved Vendor Carts', group: 'Cart', description: 'Load and restore your archived vendor carts.', path: '/customer/saved-carts' },
@@ -88,12 +87,15 @@ export function selectedNavigation(items: NavigationItem[], routeId: string): Na
 }
 
 export function navigationPath(mode: WorkspaceMode, id: string, currentPath = window.location.pathname) {
-  const item = navigationItems(mode).find(candidate => candidate.id === id);
-  if (!item) return mode === 'pos' ? '/vendor/pos' : '/shop';
+  // Public catalogue navigation lives in the marketplace header, not in the
+  // customer workspace sidebar. Keep its canonical path helper for header and
+  // related-page links without modelling it as a customer account destination.
   if (mode === 'online' && id === 'storefront-products') {
     const storefront = vendorStorefrontLocation(currentPath);
     return storefront?.section === 'products' ? `/vendors/${encodeURIComponent(storefront.slug)}/products` : '/shop';
   }
+  const item = navigationItems(mode).find(candidate => candidate.id === id);
+  if (!item) return mode === 'pos' ? '/vendor/pos' : '/shop';
   return item.path;
 }
 

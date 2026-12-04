@@ -60,6 +60,26 @@ test('Solar home and the selected catalogue are available without login', async 
   expect((await request.get('/api/v1/marketplace/vendors/helio-rural/packages')).status()).toBe(404);
 });
 
+test('Landing resource links open Products and Solar Technology at the top', async ({ page }) => {
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 720 });
+    for (const destination of [
+      { link: 'Browse solar products', pathname: /\/vendors\/[^/]+\/products$/, title: 'Solar Products' },
+      { link: 'Read the technology guide', pathname: /\/solar-technology$/, title: 'Solar Technology' },
+    ]) {
+      await page.goto('/');
+      const link = page.getByRole('link', { name: destination.link });
+      await link.scrollIntoViewIfNeeded();
+      await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+      await link.click();
+      await expect(page).toHaveURL(destination.pathname);
+      await expect(page.getByRole('heading', { name: destination.title, level: 1 })).toBeInViewport();
+      await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+      await expect(page.getByRole('main')).toBeFocused();
+    }
+  }
+});
+
 test('Solar home fits mobile and tablet widths and links to the quote form from the page', async ({ page }) => {
   for (const width of [320, 390, 768, 1050, 1440]) {
     await page.setViewportSize({ width, height: 850 });

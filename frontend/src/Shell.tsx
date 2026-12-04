@@ -75,10 +75,14 @@ export default function Shell({ mode, children, availableIds, marketplaceNavigat
   useEffect(() => {
     if (previousRoute.current !== route) {
       closeMobileMenu();
-      mainContentRef.current?.focus();
+      const fromLanding = previousRoute.current === 'solar-home' && publicRoute && !window.location.hash;
+      mainContentRef.current?.focus({ preventScroll: fromLanding });
+      if (fromLanding && window.scrollY !== 0) {
+        window.scrollTo({ top: 0, behavior: 'instant' });
+      }
       previousRoute.current = route;
     }
-  }, [route]);
+  }, [route, publicRoute]);
 
   useEffect(() => {
     if (!open) return;

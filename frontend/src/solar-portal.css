@@ -559,3 +559,41 @@
   .site-header .customer-header-actions { width: 100%; }
   .site-header .customer-header-actions a.customer-header-action { flex: 1 1 0; }
 }
+
+
+/* Tabbed solar package information */
+.solar-package-detail-sections { display: grid; gap: 1rem; margin-top: clamp(1.5rem, 3vw, 2.5rem); }
+.solar-package-tabs {
+  display: flex; gap: .45rem; overflow-x: auto; padding: .35rem;
+  border: 1px solid var(--solar-border); border-radius: 1rem; background: #edf4ee;
+  scrollbar-width: thin;
+}
+.solar-package-tabs [role="tab"] {
+  flex: 1 0 max-content; min-height: 46px; padding: .7rem 1rem;
+  border: 1px solid transparent; border-radius: .7rem; background: transparent;
+  color: var(--solar-muted); font: inherit; font-size: .9rem; font-weight: 750;
+  cursor: pointer; transition: background-color .16s ease, color .16s ease, box-shadow .16s ease;
+}
+.solar-package-tabs [role="tab"]:hover { background: #fff; color: var(--solar-ink); }
+.solar-package-tabs [role="tab"][aria-selected="true"] {
+  border-color: #d5e5d9; background: #fff; color: var(--solar-leaf);
+  box-shadow: 0 3px 12px rgb(19 63 55 / 9%);
+}
+.solar-package-tabs [role="tab"]:focus-visible { outline: 3px solid var(--solar-leaf); outline-offset: 2px; }
+.solar-package-tab-panel {
+  min-height: 220px; padding: clamp(1.15rem, 3vw, 2rem);
+  border: 1px solid var(--solar-border); border-radius: 1rem; background: #fff;
+  box-shadow: 0 8px 24px rgb(19 63 55 / 6%);
+}
+.solar-package-tab-panel header { margin-bottom: 1rem; }
+.solar-package-tab-panel h2 { margin: .3rem 0 0; color: var(--solar-ink); font-size: clamp(1.35rem, 2.5vw, 1.8rem); }
+.solar-package-tab-panel h3 { margin: 1rem 0 .35rem; color: var(--solar-ink); }
+.solar-package-tab-panel p { color: var(--solar-muted); line-height: 1.7; }
+.solar-package-tab-description { margin-top: 1.25rem; }
+.solar-package-tab-note { padding: .9rem 1rem; border-left: 3px solid var(--solar-leaf); border-radius: .35rem; background: #f2f8f3; }
+@media (max-width: 600px) {
+  .solar-package-tabs { margin-inline: -.15rem; }
+  .solar-package-tabs [role="tab"] { min-height: 44px; padding: .65rem .8rem; font-size: .82rem; }
+  .solar-package-tab-panel { min-height: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .solar-package-tabs [role="tab"] { transition: none; } }

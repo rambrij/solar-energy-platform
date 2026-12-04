@@ -146,7 +146,7 @@
     },
     {
       "id": "shop",
-      "label": "Shop",
+      "label": "Catalogue",
       "items": [
         "storefront-products"
       ]
@@ -395,7 +395,7 @@
     {
       "id": "storefront-products",
       "path": "/shop",
-      "group": "Shop"
+      "group": "Catalogue"
     },
     {
       "id": "terminal-tender-review",

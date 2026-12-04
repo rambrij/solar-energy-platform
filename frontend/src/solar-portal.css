@@ -184,8 +184,12 @@
   .solar-landing-hero img { height: clamp(190px, 55vw, 340px); }
 }
 @media (max-width: 700px) {
-  .app-shell-online .site-header .brand { flex-basis: 165px; }
+  .app-shell-online .site-header { flex-direction: row; }
+  .app-shell-online .site-header .brand { flex: 1 1 auto; }
+  .app-shell-online .site-header .brand small { display: none; }
   .marketplace-header-links { margin-inline-start: auto; }
+  .marketplace-menu summary { list-style: none; }
+  .marketplace-menu summary::-webkit-details-marker { display: none; }
   .site-header .marketplace-menu nav {
     inset-inline: auto 0;
     width: min(18rem, calc(100vw - 2rem));

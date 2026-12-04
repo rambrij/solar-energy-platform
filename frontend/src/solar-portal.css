@@ -34,7 +34,6 @@
 .app-shell-online .site-header { position: sticky; top: 0; column-gap: clamp(12px, 1.6vw, 24px); }
 .marketplace-header-links { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .8rem; }
 .marketplace-menu { position: relative; }
-.marketplace-info-links { display: contents; }
 .marketplace-menu summary { cursor: pointer; padding: .45rem .25rem; font-weight: 700; }
 .marketplace-menu summary:focus-visible { outline: 2px solid var(--solar-leaf); outline-offset: 3px; }
 .site-header .marketplace-menu nav {
@@ -51,23 +50,6 @@
 }
 .marketplace-header-links a { color: var(--solar-ink); font-weight: 700; }
 .marketplace-header-links a[aria-current="page"] { text-decoration-thickness: 3px; }
-.marketplace-header-links .marketplace-enquiry-link {
-  background: var(--solar-leaf);
-  color: white;
-  padding: .55rem .85rem;
-  font-size: .82rem;
-  line-height: 1.25;
-  display: inline-flex;
-  align-items: center;
-  min-height: 40px;
-  border-radius: .45rem;
-  text-decoration: none;
-}
-.site-header .marketplace-header-links .marketplace-enquiry-link:hover,
-.site-header .marketplace-header-links .marketplace-enquiry-link[aria-current="page"] {
-  background: var(--solar-ink);
-  color: white;
-}
 
 .app-shell-landing {
   background: #f8faf5;
@@ -266,9 +248,7 @@
 
 @media (min-width: 1050px) {
   .marketplace-menu > summary { display: none; }
-  .marketplace-info-links { display: flex; align-items: center; white-space: nowrap; }
   .site-header .marketplace-menu nav > a,
-  .site-header .marketplace-info-links > a:not(.marketplace-enquiry-link),
   .site-header .marketplace-products-menu > a { padding-inline: .55rem; margin-inline: 0; }
   .site-header .marketplace-menu nav {
     position: static;

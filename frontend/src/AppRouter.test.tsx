@@ -42,7 +42,9 @@ it('opens the platform-selected public storefront and product URLs without grant
   expect(vi.mocked(marketplaceApi).mock.calls.some(([path]) => path.includes('/catalogue'))).toBe(false);
   fireEvent.click(screen.getByRole('link', { name: 'Explore products' }));
   await waitFor(()=>expect(window.location.pathname).toBe('/vendors/solar/products'));
-  expect(screen.getByRole('heading', { name: 'Solar Vendor' })).toBeTruthy();
+  expect(screen.getByRole('heading', { name: 'Solar Products' })).toBeTruthy();
+  expect(screen.queryByRole('heading', { name: 'Solar Vendor' })).toBeNull();
+  expect(screen.queryByText('Sign in with a customer account to add products to your cart.')).toBeNull();
   act(() => navigateTo('/vendors/solar/products/12'));
   expect(await screen.findByRole('heading', { name: 'Public panel' })).toBeTruthy();
   expect(screen.queryByRole('button', { name: /add to cart/i })).toBeNull();
@@ -115,7 +117,7 @@ it.each([
   expect(screen.getByRole('heading', { name: section })).toBeTruthy();
   expect(document.title).toBe(title + ' | Saumya Solar');
   expect(screen.queryByRole('alert')).toBeNull();
-  expect(screen.getByRole('link', { name: 'Request a Quote / Survey' }).getAttribute('href')).toBe('/request-quote');
+  expect(screen.queryByRole('link', { name: 'Request a Quote / Survey' })).toBeNull();
   const related = screen.getByRole('main').querySelector<HTMLAnchorElement>('a[href="' + relatedPath + '"]');
   expect(related?.textContent).toBe(relatedTitle);
   act(() => related?.click());

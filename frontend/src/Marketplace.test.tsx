@@ -30,7 +30,7 @@ it('browses only the platform-selected public storefront without a customer acco
   expect(screen.queryByRole('link',{name:'Vendors'})).toBeNull();
   visitMarketplace('/shop');
   await waitFor(()=>expect(window.location.pathname).toBe('/vendors/vendor-1/products'));
-  expect(screen.getByRole('heading',{name:'Vendor A storefront'})).toBeTruthy();
+  expect(screen.getByRole('heading',{name:'Solar Products'})).toBeTruthy();
 });
 it('combines the vendor brand and category filters in the public catalogue request', async () => {
   const catalogue = [{ ...products[0], categoryId: 1, categoryName: 'Panels' }];
@@ -79,7 +79,6 @@ it('opens vendor packages and opens the vendor enquiry with prefilled customer d
     return publicResult(path);
   });
   render(<Marketplace />);
-  expect((await screen.findByRole('link', { name: 'Request a Quote / Survey' })).getAttribute('href')).toBe('/request-quote');
   fireEvent.click(screen.getByRole('link', { name: 'Solar Packages' }));
   await screen.findByRole('heading', { name: 'Home bundle' });
   expect(window.location.pathname).toBe('/shop/solar-packages');

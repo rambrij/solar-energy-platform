@@ -13,15 +13,16 @@ test('Solar home and the selected catalogue are available without login', async 
   await expect(page.getByRole('heading', { name: 'Make more of every sunrise.' })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Vendor products' })).toHaveCount(0);
   await expect(page.getByText(selectedSeller.name, { exact: true })).toHaveCount(0);
-  await page.getByRole('link', { name: 'Explore products' }).click();
+  const header = page.getByRole('navigation', { name: 'Main navigation' });
+  const productsLink = header.getByRole('link', { name: 'Products', exact: true });
+  await productsLink.click();
   const selectedStoreUrl = new RegExp('/vendors/' + selectedSeller.slug + '/products');
   await expect(page).toHaveURL(selectedStoreUrl);
   await expect(page.getByRole('heading', { name: 'Solar Products', level: 1 })).toBeVisible();
   const catalogue = page.getByRole('region', { name: 'Vendor products' });
   await expect(catalogue).toBeVisible();
-  await expect(catalogue.getByRole('heading', { name: selectedSeller.name, level: 2 })).toBeVisible();
-  const header = page.getByRole('navigation', { name: 'Main navigation' });
-  const productsLink = header.getByRole('link', { name: 'Products', exact: true });
+  await expect(catalogue.getByRole('heading', { name: selectedSeller.name })).toHaveCount(0);
+  await expect(catalogue.getByText('Sign in with a customer account to add products to your cart.')).toHaveCount(0);
   await expect(productsLink).toHaveAttribute('href', `/vendors/${selectedSeller.slug}/products`);
   await productsLink.hover();
   await expect(header.getByRole('button', { name: 'Product categories' })).toHaveAttribute('aria-expanded', 'true');
@@ -52,7 +53,7 @@ test('Solar home and the selected catalogue are available without login', async 
   expect((await request.get('/api/v1/marketplace/vendors/helio-rural/packages')).status()).toBe(404);
 });
 
-test('Solar home fits mobile and tablet widths and links to the quote form beside About', async ({ page }) => {
+test('Solar home fits mobile and tablet widths and links to the quote form from the page', async ({ page }) => {
   for (const width of [320, 390, 768, 1050, 1440]) {
     await page.setViewportSize({ width, height: 850 });
     await page.goto('/');
@@ -66,12 +67,13 @@ test('Solar home fits mobile and tablet widths and links to the quote form besid
   await page.setViewportSize({ width: 320, height: 850 });
   await page.getByText('☰ Menu', { exact: true }).click();
   const nav = page.getByRole('navigation', { name: 'Main navigation' });
-  const links = await nav.getByRole('link').allTextContents();
-  expect(links.slice(-2)).toEqual(['About', 'Request a Quote / Survey']);
+  await expect(nav.getByRole('link', { name: 'About' })).toBeVisible();
+  await expect(nav.getByRole('link', { name: 'Request a Quote / Survey' })).toHaveCount(0);
   const menuBounds = await nav.boundingBox();
   expect(menuBounds?.x).toBeGreaterThanOrEqual(0);
   expect(menuBounds!.x + menuBounds!.width).toBeLessThanOrEqual(320);
-  await nav.getByRole('link', { name: 'Request a Quote / Survey' }).click();
+  await page.getByText('☰ Menu', { exact: true }).click();
+  await page.getByRole('main').getByRole('link', { name: 'Request a Quote / Survey' }).click();
   await expect(page).toHaveURL(/\/request-quote$/);
   await expect(page.getByLabel('What do you need?')).toBeVisible();
   await expect(nav).toBeHidden();
@@ -845,7 +847,7 @@ test('Public solar guides support direct entry and navigation at mobile and desk
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(1280);
 });
 
-test('About and the quote link stay together in the mobile menu', async ({ page }) => {
+test('About keeps its quote link in the page content on mobile', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/about');
   await expect(page.getByRole('heading', { level: 1, name: 'About' })).toBeVisible();
@@ -853,7 +855,9 @@ test('About and the quote link stay together in the mobile menu', async ({ page 
   const navigation = page.getByRole('navigation', { name: 'Main navigation' });
   await expect(navigation.getByRole('link', { name: 'About' })).toHaveAttribute('aria-current', 'page');
   await expect(navigation.getByRole('link', { name: 'Contact Us' })).toHaveCount(0);
-  await navigation.getByRole('link', { name: 'Request a Quote / Survey' }).click();
+  await expect(navigation.getByRole('link', { name: 'Request a Quote / Survey' })).toHaveCount(0);
+  await page.getByText('☰ Menu', { exact: true }).click();
+  await page.getByRole('main').getByRole('link', { name: 'Request a Quote / Survey' }).click();
   await expect(page).toHaveURL(/\/request-quote$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Request a Quote / Survey' })).toBeVisible();
   await expect(page.getByLabel('What do you need?')).toHaveValue('Get a Quotation');

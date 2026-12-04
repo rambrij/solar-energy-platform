@@ -5,8 +5,9 @@ export const marketplaceGuides = [
 ] as const;
 
 export const marketplaceQuotePage = { route: 'request-quote', path: '/request-quote', label: 'Request a Quote / Survey' } as const;
+export const marketplaceAboutPage = { route: 'about', path: '/about', label: 'About' } as const;
 export const marketplaceInfoPages = [
-  { route: 'about', path: '/about', label: 'About' },
+  marketplaceAboutPage,
   marketplaceQuotePage,
 ] as const;
 export const marketplacePublicPages = [...marketplaceGuides, ...marketplaceInfoPages];

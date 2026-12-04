@@ -28,7 +28,7 @@ import SolarGuide from './SolarGuide';
 import MarketplaceVendorActions, { type SolarPackage } from './MarketplaceVendorActions';
 
 type Product = { id: number; sku: string; name: string; price: number; taxRate: number; inStock: boolean; listPrice?: number; discountPercent?: number; categoryId?: number | null; categoryName?: string; image?: ProductImagePreview | null };
-type Catalogue = {items:Product[];page:number;size:number;totalElements:number;totalPages:number;catalogueTotal:number;categories:CategoryChoice[];brands?:string[];vendorName?:string;vendorSlug?:string};
+type Catalogue = {items:Product[];page:number;size:number;totalElements:number;totalPages:number;catalogueTotal:number;categories:CategoryChoice[];brands?:string[];vendorSlug?:string};
 type Line = { productId: number; name: string; quantity: number; unitPrice: number | null; tax: number | null; total: number | null; available: boolean; listPrice?: number | null; discount?: number | null };
 type PackageLine = { packageId:number; sku:string; name:string; brand?:string|null; systemType?:string|null; batteryIncluded?:boolean;
   quantity:number; unitPrice:number|null; taxRate:number|null; tax:number|null; total:number|null; available:boolean;
@@ -339,8 +339,7 @@ function MarketplaceContent({ canShop }: { canShop: boolean }) {
     {!landing&&!guide&&!infoPage&&sellerError&&<section className="empty-state" role="alert"><h2>Catalogue unavailable</h2><p>{sellerError}</p></section>}
     {error && <p role="alert">{error}</p>}{notice && <p role="status" className="marketplace-notice">{notice}{cartActionNotice && <> <a href="/customer/cart" onClick={followWorkspaceLink}>View Cart</a></>}</p>}
     {storefrontMismatch || (path.startsWith('/vendors/') && activeRoute==='not-found') ? <section className="empty-state" role="alert"><h2>Storefront not found</h2><p>This storefront is not available.</p></section> : <RouteOutlet id="storefront-products" mode="online"><>
-      {slug&&<section className="catalogue-panel" aria-label="Vendor products" aria-busy={catalogueBusy}><h2>{catalogue?.vendorSlug===slug?catalogue.vendorName:selectedSeller?.name??'Product catalogue'}</h2>
-      {!canShop && <p>Sign in with a customer account to add products to your cart.</p>}
+      {slug&&<section className="catalogue-panel" aria-label="Vendor products" aria-busy={catalogueBusy}>
       <div className="market-search"><label>Search products <input id="marketplace-product-search" placeholder="Search panels, inverters, batteries and more" maxLength={120} value={search} onChange={e => setSearch(e.target.value)} /></label></div>
       <div className="retail-catalogue-layout"><details className="marketplace-category-filter">
         <summary>Browse by category{selectedCategory !== 'all' && <span> · {categories?.find(category => category.id === selectedCategory)?.name ?? 'Selected category'}</span>}</summary>

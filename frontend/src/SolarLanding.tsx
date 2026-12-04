@@ -1,26 +1,26 @@
 import { followWorkspaceLink, marketplaceGuides, marketplaceQuotePage } from './navigation';
 
-const solarResources = [
-  {
-    title: 'Solar packages',
-    description: 'Compare systems with components designed to work together, from grid-connected setups to options with battery backup.',
-    label: 'Explore solar packages',
-    path: '/shop/solar-packages',
-  },
-  {
-    title: 'Panels, inverters and batteries',
-    description: 'Find the equipment you need to build a new solar system or upgrade the one you already have.',
-    label: 'Browse solar products',
-  },
-  {
-    title: 'Solar technology',
-    description: 'Learn how panels, inverters and storage work together and what to consider before you choose a system.',
-    label: 'Read the technology guide',
-    path: marketplaceGuides[0].path,
-  },
-];
-
-export default function SolarLanding({ catalogue }: { catalogue: string }) {
+export default function SolarLanding({ catalogue, packages }: { catalogue: string; packages: string }) {
+  const solarResources = [
+    {
+      title: 'Solar packages',
+      description: 'Compare systems with components designed to work together, from grid-connected setups to options with battery backup.',
+      label: 'Explore solar packages',
+      path: packages,
+    },
+    {
+      title: 'Panels, inverters and batteries',
+      description: 'Find the equipment you need to build a new solar system or upgrade the one you already have.',
+      label: 'Browse solar products',
+      path: catalogue,
+    },
+    {
+      title: 'Solar technology',
+      description: 'Learn how panels, inverters and storage work together and what to consider before you choose a system.',
+      label: 'Read the technology guide',
+      path: marketplaceGuides[0].path,
+    },
+  ];
   return <div className="solar-landing">
     <section className="solar-landing-hero" aria-labelledby="solar-home-title">
       <div className="solar-landing-intro">
@@ -43,7 +43,7 @@ export default function SolarLanding({ catalogue }: { catalogue: string }) {
         {solarResources.map(resource => <article key={resource.title}>
           <h3>{resource.title}</h3>
           <p>{resource.description}</p>
-          <a href={resource.path ?? catalogue} onClick={followWorkspaceLink}>{resource.label} <span aria-hidden="true">↗</span></a>
+          <a href={resource.path} onClick={followWorkspaceLink}>{resource.label} <span aria-hidden="true">↗</span></a>
         </article>)}
       </div>
     </section>

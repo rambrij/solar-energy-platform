@@ -16,7 +16,7 @@ The portal uses English. Public catalogue, product detail, and package prices ar
 | Solar Technology | `/solar-technology` | Public guide to panel types and quote comparisons |
 | Mounting Guide | `/mounting-structures` | Public guide to rooftop and ground mounting |
 | About | `/about` | Public introduction to the marketplace |
-| Solar packages | `/shop/solar-packages` | Public, published packages from the selected vendor |
+| Solar packages | `/vendors/{selectedVendorSlug}/solar-packages` | Public, published packages from the selected vendor |
 | Quotation, site survey request, and general enquiry | `/request-quote` | Public, explicit consent |
 | Dashboard | `/customer/dashboard` | Customer |
 | Cart and checkout | `/customer/cart`, `/customer/reserved-cart` | Customer |

@@ -55,8 +55,13 @@ it('opens the platform-selected public storefront and product URLs without grant
 });
 
 
-it('opens a solar-package detail deep link through the public marketplace router', async () => {
-  authenticate();
+it.each([
+  { actor: undefined, url: '/shop/solar-packages/961007?source=bookmark#details' },
+  { actor: 'CUSTOMER', url: '/vendors/solar/solar-packages/961007?source=bookmark#details' },
+  { actor: 'VENDOR', url: '/vendors/solar/solar-packages/961007?source=bookmark#details' },
+  { actor: 'PLATFORM', url: '/vendors/solar/solar-packages/961007?source=bookmark#details' },
+] as const)('opens the selected package detail for $actor without changing purchase permissions', async ({ actor, url }) => {
+  authenticate(actor);
   const detailEndpoint = '/api/v1/marketplace/vendors/solar/packages/961007';
   vi.mocked(marketplaceApi).mockImplementation(async path => {
     if (path === '/api/v1/marketplace/storefront') {
@@ -71,14 +76,31 @@ it('opens a solar-package detail deep link through the public marketplace router
     }
     throw new Error('Unexpected marketplace endpoint: ' + path);
   });
-  window.history.replaceState({}, '', '/shop/solar-packages/961007');
+  window.history.replaceState({}, '', url);
   render(<AppRouter />);
 
   expect(await screen.findByRole('heading', { level: 1, name: 'Solar Home 3 kW Package' })).toBeTruthy();
-  expect(window.location.pathname).toBe('/shop/solar-packages/961007');
+  expect(window.location.pathname + window.location.search + window.location.hash)
+    .toBe('/vendors/solar/solar-packages/961007?source=bookmark#details');
+  expect(Boolean(screen.queryByRole('button', { name: 'Add to Cart' }))).toBe(actor === 'CUSTOMER');
   expect(vi.mocked(marketplaceApi).mock.calls.some(([path]) => path === detailEndpoint)).toBe(true);
   expect(vi.mocked(marketplaceApi).mock.calls.some(([path]) => path.includes('/catalogue'))).toBe(false);
 });
+
+it.each(['/vendors/other/solar-packages', '/vendors/other/solar-packages/961007'])(
+  'rejects a package URL for an unselected vendor at %s without fetching packages',
+  async path => {
+    authenticate('CUSTOMER');
+    vi.mocked(marketplaceApi).mockImplementation(async endpoint =>
+      endpoint === '/api/v1/marketplace/storefront' ? { slug: 'solar', name: 'Solar Vendor' } : {});
+    window.history.replaceState({}, '', path);
+    render(<AppRouter />);
+
+    expect(await screen.findByRole('heading', { name: 'Storefront not found' })).toBeTruthy();
+    expect(window.location.pathname).toBe(path);
+    expect(vi.mocked(marketplaceApi).mock.calls.some(([endpoint]) => endpoint.includes('/packages'))).toBe(false);
+  },
+);
 
 it.each(['/shop/solar-packages/0', '/shop/solar-packages/abc', '/shop/unknown'])(
   'does not route malformed shop URL %s into the marketplace',

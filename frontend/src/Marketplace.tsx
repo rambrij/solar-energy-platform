@@ -18,7 +18,7 @@ import ProductDetails from './ProductDetails';
 import ProductArtwork, { type ProductImagePreview } from './ProductArtwork';
 import CategoryNav, { type CategoryChoice } from './CategoryNav';
 import RouteOutlet, { useWorkspaceRoute } from './RouteOutlet';
-import { marketplaceGuides, marketplaceInfoPages, marketplaceQuotePage, navigationItems, navigateTo, navigateWorkspace, followWorkspaceLink, vendorStorefrontLocation } from './navigation';
+import { marketplaceGuides, marketplaceInfoPages, marketplaceQuotePage, navigationItems, navigateTo, navigateWorkspace, followWorkspaceLink, normalizedPathname, solarPackageDetailId, solarPackagesPath, vendorStorefrontLocation } from './navigation';
 import { usePathname } from './RouteOutlet';
 import { useSession } from './session';
 import BrandFilter from './BrandFilter';
@@ -43,7 +43,11 @@ function readCategory() {
   return category && (category === 'other' || /^[1-9][0-9]{0,18}$/.test(category)) ? category : 'all';
 }
 
-function readProductId() { const value = vendorStorefrontLocation(window.location.pathname)?.product; const id = Number(value); return value && /^[1-9][0-9]*$/.test(value) && Number.isSafeInteger(id) ? id : undefined; }
+function readProductId() {
+  const storefront = vendorStorefrontLocation(window.location.pathname);
+  const id = Number(storefront?.id);
+  return storefront?.section === 'products' && Number.isSafeInteger(id) ? id : undefined;
+}
 
 export default function Marketplace() {
   const { account } = useSession();
@@ -70,21 +74,27 @@ function MarketplaceContent({ canShop }: { canShop: boolean }) {
     return()=>{active=false;};
   },[]);
   useEffect(()=>{
-    if (sellerLoading || !selectedSeller || storefrontMismatch) return;
+    if (sellerLoading || !selectedSeller || storefrontMismatch || window.location.pathname !== path) return;
     if ((landing || activeRoute === 'storefront-products' || activeRoute === 'storefront-packages') && window.location.hash === '#vendor-enquiry') {
       navigateTo(marketplaceQuotePage.path, 'replace');
       return;
     }
+    if (activeRoute === 'storefront-packages') {
+      const packageId = solarPackageDetailId(path);
+      const canonical = solarPackagesPath(slug) + (packageId === undefined ? '' : `/${packageId}`);
+      if (path !== canonical) navigateTo(canonical + window.location.search + window.location.hash, 'replace');
+      return;
+    }
     if (!landing && activeRoute !== 'storefront-products') return;
-    if (window.location.hash==='#solar-packages') { navigateTo('/shop/solar-packages', 'replace'); return; }
+    if (window.location.hash==='#solar-packages') { navigateTo(solarPackagesPath(slug), 'replace'); return; }
     const canonical=`/vendors/${encodeURIComponent(selectedSeller.slug)}/products`;
-    const productSuffix=storefront?.product?`/${storefront.product}`:'';
+    const productSuffix=storefront?.id?`/${storefront.id}`:'';
     const destination=canonical+productSuffix+window.location.search+window.location.hash;
     if(storefront&&path!==canonical+productSuffix)navigateTo(destination);
-    else if (!storefront && (path === '/shop' || (landing && (readCategory() !== 'all' || window.location.hash === '#marketplace-product-search')))) {
+    else if (!storefront && (normalizedPathname(path) === '/shop' || (landing && (readCategory() !== 'all' || window.location.hash === '#marketplace-product-search')))) {
       navigateTo(destination, 'replace');
     }
-  },[sellerLoading,selectedSeller,path,storefront,activeRoute,storefrontMismatch,landing]);
+  },[sellerLoading,selectedSeller,slug,path,storefront,activeRoute,storefrontMismatch,landing]);
   useEffect(() => {
     if (!slug || activeRoute !== 'storefront-products' || window.location.hash !== '#marketplace-product-search') return;
     document.getElementById('marketplace-product-search')?.focus();
@@ -127,7 +137,7 @@ function MarketplaceContent({ canShop }: { canShop: boolean }) {
   const [detailId, setDetailId] = useState<number | undefined>(readProductId);
   useEffect(() => { const sync = () => setDetailId(readProductId()); window.addEventListener('popstate', sync); return () => window.removeEventListener('popstate', sync); }, []);
   function openDetails(id: number) { navigateTo(`/vendors/${encodeURIComponent(slug)}/products/${id}`); }
-  function closeDetails() { const url = new URL(window.location.href); if (storefront?.product) url.pathname = `/vendors/${encodeURIComponent(slug)}/products`; window.history.replaceState({}, '', url); setDetailId(undefined); }
+  function closeDetails() { const url = new URL(window.location.href); if (storefront?.section === 'products' && storefront.id) url.pathname = `/vendors/${encodeURIComponent(slug)}/products`; window.history.replaceState({}, '', url); setDetailId(undefined); }
   const storefrontAvailable=Boolean(slug&&catalogue?.vendorSlug===slug&&!catalogueError);
   const packageCartLines=cart?.packages??[];
   const cartSubtotal = (cart?.items.reduce((sum, line) => sum + Number(line.unitPrice ?? 0) * line.quantity, 0) ?? 0)
@@ -334,7 +344,7 @@ function MarketplaceContent({ canShop }: { canShop: boolean }) {
   const [customerDisplayName, setCustomerDisplayName] = useState<string | null>();
   const cataloguePath = slug ? '/vendors/' + encodeURIComponent(slug) + '/products' : '/shop';
   return <Shell mode="online" availableIds={availableIds} customerDisplayName={customerDisplayName} marketplaceNavigation={{storefrontSlug:slug,categories:categories??menuCategories?.items,categoriesUnavailable:menuCategories?.failed,onBrowseCategories:loadMenuCategories}}>
-    {landing && <SolarLanding catalogue={cataloguePath} />}
+    {landing && <SolarLanding catalogue={cataloguePath} packages={solarPackagesPath(slug)} />}
     {!landing&&!guide&&!infoPage&&sellerLoading&&<p role="status">Loading solar products and packages…</p>}
     {!landing&&!guide&&!infoPage&&sellerError&&<section className="empty-state" role="alert"><h2>Catalogue unavailable</h2><p>{sellerError}</p></section>}
     {error && <p role="alert">{error}</p>}{notice && <p role="status" className="marketplace-notice">{notice}{cartActionNotice && <> <a href="/customer/cart" onClick={followWorkspaceLink}>View Cart</a></>}</p>}
@@ -381,7 +391,7 @@ function MarketplaceContent({ canShop }: { canShop: boolean }) {
     {infoPage && <MarketplaceInfoPage page={infoPage} seller={selectedSeller} sellerLoading={sellerLoading}/>}
     {guide && <SolarGuide key={guide.route} guide={guide} catalogue={cataloguePath} enquiry={slug ? marketplaceQuotePage.path : undefined}/>}
     <RouteOutlet id="storefront-packages" mode="online">
-      {selectedSeller && <MarketplaceVendorActions key={slug} slug={slug} vendorName={selectedSeller.name} canShop={canShop}
+      {selectedSeller && !storefrontMismatch && <MarketplaceVendorActions key={slug} slug={slug} vendorName={selectedSeller.name} canShop={canShop}
         disabled={busy||confirming} pendingPackageIds={pendingPackageIds}
         onAdd={(item,quantity)=>void putPackage(item,quantity)}
         onBuyNow={(item,quantity)=>void buyNowPackage(item,quantity)}/>} 

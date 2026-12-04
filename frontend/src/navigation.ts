@@ -92,7 +92,7 @@ export function navigationPath(mode: WorkspaceMode, id: string, currentPath = wi
   if (!item) return mode === 'pos' ? '/vendor/pos' : '/shop';
   if (mode === 'online' && id === 'storefront-products') {
     const storefront = vendorStorefrontLocation(currentPath);
-    return storefront ? `/vendors/${encodeURIComponent(storefront.slug)}/products` : '/shop';
+    return storefront?.section === 'products' ? `/vendors/${encodeURIComponent(storefront.slug)}/products` : '/shop';
   }
   return item.path;
 }
@@ -105,18 +105,27 @@ export function normalizedPathname(pathname: string) {
   return normalized;
 }
 
-/** Returns a positive, safe integer only for a canonical solar-package detail URL. */
+const legacySolarPackagesPath = '/shop/solar-packages';
+const legacySolarPackageDetail = /^\/shop\/solar-packages\/([1-9][0-9]*)$/;
+
+export function solarPackagesPath(slug?: string) {
+  return slug ? `/vendors/${encodeURIComponent(slug)}/solar-packages` : legacySolarPackagesPath;
+}
+
+/** Accepts canonical package details and existing package bookmarks. */
 export function solarPackageDetailId(pathname: string): number | undefined {
-  const match = /^\/shop\/solar-packages\/([1-9][0-9]*)$/.exec(normalizedPathname(pathname));
-  if (!match) return undefined;
-  const id = Number(match[1]);
+  const path = normalizedPathname(pathname);
+  const storefront = vendorStorefrontLocation(path);
+  const id = Number(storefront?.section === 'solar-packages' ? storefront.id : legacySolarPackageDetail.exec(path)?.[1]);
   return Number.isSafeInteger(id) ? id : undefined;
 }
 
 /** Identifies the solar-package listing and valid detail URLs, not malformed descendants. */
 export function isSolarPackagePath(pathname: string): boolean {
   const path = normalizedPathname(pathname);
-  return path === '/shop/solar-packages' || solarPackageDetailId(path) !== undefined;
+  return path === legacySolarPackagesPath
+    || vendorStorefrontLocation(path)?.section === 'solar-packages'
+    || solarPackageDetailId(path) !== undefined;
 }
 
 function pathMatchesRoute(pathname: string, routePath: string) {
@@ -151,14 +160,17 @@ export function resolveWorkspaceRoute(mode: WorkspaceMode, pathname = window.loc
   return match?.id ?? 'not-found';
 }
 
-const vendorStorefrontPath = /^\/vendors\/([^/]+)\/products(?:\/([1-9][0-9]*))?$/;
+const vendorStorefrontPath = /^\/vendors\/([^/]+)\/(products|solar-packages)(?:\/([1-9][0-9]*))?$/;
 
 export function vendorStorefrontLocation(pathname: string) {
   const match = vendorStorefrontPath.exec(normalizedPathname(pathname));
   if (!match) return undefined;
   try {
     const slug = decodeURIComponent(match[1]);
-    return slug.includes('/') ? undefined : { slug, product: match[2] };
+    const section = match[2] === 'products' ? 'products' : 'solar-packages';
+    const id = match[3];
+    if (slug.includes('/') || (section === 'solar-packages' && id && !Number.isSafeInteger(Number(id)))) return undefined;
+    return { slug, section, id };
   } catch {
     return undefined;
   }

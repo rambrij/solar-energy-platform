@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type MouseEvent } from 'react';
 import type { CategoryChoice } from './CategoryNav';
-import { followWorkspaceLink, marketplaceAboutPage, marketplaceGuides } from './navigation';
+import { followWorkspaceLink, marketplaceAboutPage, marketplaceGuides, solarPackagesPath } from './navigation';
 
 type Props = {
   route: string;
@@ -81,7 +81,7 @@ export default function MarketplaceNavigation({
             </div>
           </div>
         </div>
-        <a href="/shop/solar-packages" aria-current={route === 'storefront-packages' ? 'page' : undefined} onClick={openPage}>Solar Packages</a>
+        <a href={solarPackagesPath(storefrontSlug)} aria-current={route === 'storefront-packages' ? 'page' : undefined} onClick={openPage}>Solar Packages</a>
         {[...marketplaceGuides, marketplaceAboutPage].map(page => <a key={page.route} href={page.path}
           aria-current={route === page.route ? 'page' : undefined} onClick={openPage}>{page.label}</a>)}
       </nav>

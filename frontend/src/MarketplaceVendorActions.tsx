@@ -1,7 +1,7 @@
 import { marketplaceMoney } from './marketplaceMoney';
 import { useEffect, useState } from 'react';
 import { marketplaceApi } from './marketplaceApi';
-import { followWorkspaceLink, marketplaceQuotePage, solarPackageDetailId } from './navigation';
+import { followWorkspaceLink, marketplaceQuotePage, solarPackageDetailId, solarPackagesPath } from './navigation';
 import { usePathname } from './RouteOutlet';
 import ProductArtwork, { type ProductImagePreview } from './ProductArtwork';
 
@@ -48,12 +48,12 @@ export default function MarketplaceVendorActions({slug,vendorName,canShop=false,
     return () => { active = false; };
   }, [slug, retry, selectedId]);
   const validQuantity=Number.isInteger(quantity)&&quantity>=1&&quantity<=10000;
-  const viewLink=(item:SolarPackage)=>`/shop/solar-packages/${item.id}`;
+  const packagesPath = solarPackagesPath(slug);
 
   if(selectedId!==undefined){
     return <div id="solar-package-detail" tabIndex={-1}>
       <section className="catalogue-panel solar-package-detail" aria-label="Solar package details" aria-busy={loading}>
-        <a href="/shop/solar-packages" onClick={followWorkspaceLink}>← Back to solar packages</a>
+        <a href={packagesPath} onClick={followWorkspaceLink}>← Back to solar packages</a>
         {error?<div role="alert"><h1>Solar package unavailable</h1><p>{error}</p><button className="secondary" onClick={()=>setRetry(value=>value+1)}>Retry</button></div>
         :!detail?<p role="status">Loading solar package details…</p>
         :<>
@@ -103,7 +103,7 @@ export default function MarketplaceVendorActions({slug,vendorName,canShop=false,
         : <ul className="product-grid solar-package-grid">{packages.map(item => <li key={item.id} className="product-card solar-package-card">
           <ProductArtwork className="product-art" image={item.image} lazy/>
           <h3>{item.name}</h3>
-          <a className="secondary" href={viewLink(item)} onClick={followWorkspaceLink}>View details</a>
+          <a className="secondary" href={`${packagesPath}/${item.id}`} onClick={followWorkspaceLink}>View details</a>
           {canShop&&<div className="product-action-group">
             {onAdd&&<button type="button" disabled={disabled||pendingPackageIds?.has(item.id)||!item.inStock} onClick={()=>onAdd(item,1)}>Add to Cart</button>}
             {onBuyNow&&<button type="button" className="secondary product-buy-now" disabled={disabled||pendingPackageIds?.has(item.id)||!item.inStock} onClick={()=>onBuyNow(item,1)}>Buy Now</button>}

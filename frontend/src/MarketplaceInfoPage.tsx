@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import MarketplaceEnquiryForm from './MarketplaceEnquiryForm';
-import { followWorkspaceLink, marketplaceInfoPages, marketplaceQuotePage } from './navigation';
+import { followWorkspaceLink, marketplaceInfoPages, marketplaceQuotePage, solarPackagesPath } from './navigation';
 
 export default function MarketplaceInfoPage({ page, seller, sellerLoading }: {
   page: typeof marketplaceInfoPages[number];
@@ -34,7 +34,7 @@ export default function MarketplaceInfoPage({ page, seller, sellerLoading }: {
       </section>
       <div className="solar-guide-actions">
         <a href="/shop" onClick={followWorkspaceLink}>Browse products</a>
-        <a href="/shop/solar-packages" onClick={followWorkspaceLink}>Browse solar packages</a>
+        <a href={solarPackagesPath(seller?.slug)} onClick={followWorkspaceLink}>Browse solar packages</a>
         <a href={marketplaceQuotePage.path} onClick={followWorkspaceLink}>{marketplaceQuotePage.label}</a>
       </div>
     </>}

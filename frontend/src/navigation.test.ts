@@ -43,6 +43,11 @@ it('routes only the selected-storefront route shape and valid product detail IDs
   expect(isSolarPackagePath('/shop/solar-packages/0')).toBe(false);
   expect(solarPackageDetailId('/shop/solar-packages/961007')).toBe(961007);
   expect(solarPackageDetailId('/shop/solar-packages/9007199254740992')).toBeUndefined();
+  expect(resolveWorkspaceRoute('online', '/vendors/solar-selected/solar-packages')).toBe('storefront-packages');
+  expect(resolveWorkspaceRoute('online', '/vendors/solar-selected/solar-packages/961007')).toBe('storefront-packages');
+  expect(resolveWorkspaceRoute('online', '/vendors/solar-selected/solar-packages/9007199254740992')).toBe('not-found');
+  expect(solarPackageDetailId('/vendors/solar-selected/solar-packages/961007')).toBe(961007);
+  expect(solarPackageDetailId('/vendors/solar-selected/products/961007')).toBeUndefined();
   expect(resolveWorkspaceRoute('online', '/vendors/solar-selected/products')).toBe('storefront-products');
   expect(resolveWorkspaceRoute('online', '/vendors/solar-selected/products/12')).toBe('storefront-products');
   expect(resolveWorkspaceRoute('online', '/vendors/solar-selected')).toBe('not-found');

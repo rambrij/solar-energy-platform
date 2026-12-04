@@ -37,7 +37,7 @@ test('Solar home and the selected catalogue are available without login', async 
   await expect(page.getByRole('link', { name: 'Store POS' })).toHaveCount(0);
 
   await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Solar Packages' }).click();
-  await expect(page).toHaveURL(/\/shop\/solar-packages$/);
+  await expect(page).toHaveURL(new RegExp(`/vendors/${selectedSeller.slug}/solar-packages$`));
   await expect(page.getByRole('heading', { name: 'Solar packages', level: 1 })).toBeVisible();
   await expect(catalogue).toHaveCount(0);
 
@@ -978,7 +978,7 @@ test('Selected storefront exposes all seeded solar packages with compatible part
   await expect(waareePackage.getByRole('link', {name:/Ask this vendor about/})).toHaveCount(0);
 
   await waareePackage.getByRole('link', {name:'View details'}).click();
-  await expect(page).toHaveURL(/\/shop\/solar-packages\/[0-9]+$/);
+  await expect(page).toHaveURL(/\/vendors\/saumya-rooftops\/solar-packages\/[0-9]+$/);
   const waareeDetails = page.getByRole('region', {name:'Solar package details'});
   await expect(waareeDetails.getByRole('heading', {name:'Waaree 3 kW ON-GRID Solar Package'})).toBeVisible();
   await expect(waareeDetails.locator('.solar-package-specs')).toContainText('PV array');
@@ -1018,7 +1018,7 @@ test('Customer: buys On-Grid and Off-Grid solar packages through details, cart a
   const onGridCard = page.locator('li.solar-package-card').filter({hasText:onGrid!.name});
   await expect(onGridCard).toBeVisible();
   await onGridCard.getByRole('link',{name:'View details'}).click();
-  await expect(page).toHaveURL(new RegExp(`/shop/solar-packages/${onGrid!.id}$`));
+  await expect(page).toHaveURL(new RegExp(`/vendors/saumya-rooftops/solar-packages/${onGrid!.id}$`));
   expect(await page.evaluate(() => performance.timeOrigin)).toBe(navigationOrigin);
   const onGridDetails = page.getByRole('region',{name:'Solar package details'});
   await expect(onGridDetails.getByRole('heading',{name:onGrid!.name})).toBeVisible();
@@ -1052,7 +1052,7 @@ test('Customer: buys On-Grid and Off-Grid solar packages through details, cart a
   const offGridCard=page.locator('li.solar-package-card').filter({hasText:offGrid!.name});
   await expect(offGridCard).toBeVisible();
   await offGridCard.getByRole('link',{name:'View details'}).click();
-  await expect(page).toHaveURL(new RegExp(`/shop/solar-packages/${offGrid!.id}$`));
+  await expect(page).toHaveURL(new RegExp(`/vendors/saumya-rooftops/solar-packages/${offGrid!.id}$`));
   const offGridDetails=page.getByRole('region',{name:'Solar package details'});
   await expect(offGridDetails.getByRole('heading',{name:offGrid!.name})).toBeVisible();
   await expect(offGridDetails.getByText('Off-Grid', { exact: true })).toBeVisible();

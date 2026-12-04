@@ -81,12 +81,12 @@ it('opens vendor packages and opens the vendor enquiry with prefilled customer d
   render(<Marketplace />);
   fireEvent.click(screen.getByRole('link', { name: 'Solar Packages' }));
   await screen.findByRole('heading', { name: 'Home bundle' });
-  expect(window.location.pathname).toBe('/shop/solar-packages');
+  expect(window.location.pathname).toBe('/vendors/vendor-1/solar-packages');
   expect(screen.queryByText('Solar Panel')).toBeNull();
   expect(screen.queryByText('Package price: ₹1,25,000.00')).toBeNull();
   expect(marketplaceApi).toHaveBeenCalledWith('/api/v1/marketplace/vendors/vendor-1/packages');
   fireEvent.click(screen.getByRole('link', { name: 'View details' }));
-  expect(window.location.pathname).toBe('/shop/solar-packages/1');
+  expect(window.location.pathname).toBe('/vendors/vendor-1/solar-packages/1');
   await screen.findByRole('region', { name: 'Solar package details' });
   expect(screen.getByText('Package price: ₹1,25,000.00 + 5% tax')).toBeTruthy();
   fireEvent.click(screen.getByRole('link', { name: 'Ask this vendor about this package' }));
@@ -376,7 +376,7 @@ it('keeps solar package cards compact and shows package specifications only afte
   expect(within(card!).queryByRole('link', { name: /Ask this vendor about/ })).toBeNull();
 
   fireEvent.click(within(card!).getByRole('link', { name: 'View details' }));
-  expect(window.location.pathname).toBe('/shop/solar-packages/961001');
+  expect(window.location.pathname).toBe('/vendors/vendor-1/solar-packages/961001');
   await screen.findByRole('heading', { name: pkg.name, level: 1 });
   expect(screen.getByText('Tata Power Solar · On-Grid')).toBeTruthy();
   expect(screen.getByText('3 kW system · No battery included')).toBeTruthy();
@@ -422,7 +422,7 @@ it('opens a solar package detail page and adds the selected quantity to the same
   render(<Marketplace />);
   await screen.findByRole('heading', { name: pkg.name });
   fireEvent.click(screen.getByRole('link', { name: 'View details' }));
-  expect(window.location.pathname).toBe('/shop/solar-packages/961001');
+  expect(window.location.pathname).toBe('/vendors/vendor-1/solar-packages/961001');
   await screen.findByRole('region', { name: 'Solar package details' });
   expect(screen.getByText('On-Grid')).toBeTruthy();
   expect(screen.getByText('6 panels and a 3kW grid inverter.')).toBeTruthy();

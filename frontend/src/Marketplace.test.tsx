@@ -80,6 +80,10 @@ it('shows the same solar package detail layout to guests without exposing cart a
   render(<Marketplace />);
   await screen.findByRole('heading', { name: 'Home bundle' });
   const tabs = screen.getByRole('tablist', { name: 'Solar package information' });
+  const sharedDetailsCard = tabs.closest('.solar-package-detail-sections');
+  expect(sharedDetailsCard).not.toBeNull();
+  expect(tabs.nextElementSibling).toBe(sharedDetailsCard?.querySelector('.solar-package-tab-content'));
+  expect(sharedDetailsCard?.querySelector('.solar-package-tab-panel')).toBeNull();
   expect(within(tabs).getByRole('tab', { name: 'System overview' }).getAttribute('aria-selected')).toBe('true');
   expect(screen.getByRole('heading', { name: 'System overview' })).toBeTruthy();
   fireEvent.click(within(tabs).getByRole('tab', { name: "What's in the package" }));

@@ -34,7 +34,7 @@ export default function MarketplaceInfoPage({ page, seller, sellerLoading }: {
       </section>
       <div className="solar-guide-actions">
         <a href="/shop" onClick={followWorkspaceLink}>Browse products</a>
-        <a href={solarPackagesPath(seller?.slug)} onClick={followWorkspaceLink}>Browse solar packages</a>
+        {seller && <a href={solarPackagesPath(seller.slug)} onClick={followWorkspaceLink}>Browse solar packages</a>}
         <a href={marketplaceQuotePage.path} onClick={followWorkspaceLink}>{marketplaceQuotePage.label}</a>
       </div>
     </>}

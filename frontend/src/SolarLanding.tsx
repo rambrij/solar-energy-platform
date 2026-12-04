@@ -1,6 +1,6 @@
 import { followWorkspaceLink, marketplaceGuides, marketplaceQuotePage } from './navigation';
 
-export default function SolarLanding({ catalogue, packages }: { catalogue: string; packages: string }) {
+export default function SolarLanding({ catalogue, packages }: { catalogue: string; packages?: string }) {
   const solarResources = [
     {
       title: 'Solar packages',
@@ -43,7 +43,7 @@ export default function SolarLanding({ catalogue, packages }: { catalogue: strin
         {solarResources.map(resource => <article key={resource.title}>
           <h3>{resource.title}</h3>
           <p>{resource.description}</p>
-          <a href={resource.path} onClick={followWorkspaceLink}>{resource.label} <span aria-hidden="true">↗</span></a>
+          {resource.path && <a href={resource.path} onClick={followWorkspaceLink}>{resource.label} <span aria-hidden="true">↗</span></a>}
         </article>)}
       </div>
     </section>

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { availableNavigation, isSolarPackagePath, navigationItems, navigationPath, resolveWorkspaceRoute, selectedNavigation, solarPackageDetailId } from './navigation';
+import { availableNavigation, navigationItems, navigationPath, resolveWorkspaceRoute, selectedNavigation, solarPackageDetailId } from './navigation';
 
 it('groups unique workspace destinations without exposing unrelated modules', () => {
   for (const mode of ['pos', 'online'] as const) {
@@ -29,20 +29,14 @@ it('resolves current workspace paths only', () => {
 it('routes only the selected-storefront route shape and valid product detail IDs', () => {
   expect(resolveWorkspaceRoute('online', '/')).toBe('solar-home');
   expect(resolveWorkspaceRoute('online', '/shop')).toBe('storefront-products');
-  expect(resolveWorkspaceRoute('online', '/shop/solar-packages')).toBe('storefront-packages');
-  expect(resolveWorkspaceRoute('online', '/shop/solar-packages/961007')).toBe('storefront-packages');
-  expect(resolveWorkspaceRoute('online', '/shop/solar-packages/0')).toBe('not-found');
-  expect(resolveWorkspaceRoute('online', '/shop/solar-packages/abc')).toBe('not-found');
-  expect(resolveWorkspaceRoute('online', '/shop/solar-packages/01')).toBe('not-found');
-  expect(resolveWorkspaceRoute('online', '/shop/solar-packages/9007199254740992')).toBe('not-found');
-  expect(resolveWorkspaceRoute('online', '/shop/solar-packages/961007/extra')).toBe('not-found');
+  expect(resolveWorkspaceRoute('online', '/shop/solar-packages')).toBe('not-found');
+  expect(resolveWorkspaceRoute('online', '/shop/solar-packages/961007')).toBe('not-found');
+  expect(resolveWorkspaceRoute('online', '/vendors/solar-selected/solar-packages/0')).toBe('not-found');
+  expect(resolveWorkspaceRoute('online', '/vendors/solar-selected/solar-packages/abc')).toBe('not-found');
+  expect(resolveWorkspaceRoute('online', '/vendors/solar-selected/solar-packages/01')).toBe('not-found');
+  expect(resolveWorkspaceRoute('online', '/vendors/solar-selected/solar-packages/961007/extra')).toBe('not-found');
   expect(resolveWorkspaceRoute('online', '/shop/unknown')).toBe('not-found');
-  expect(isSolarPackagePath('/shop/solar-packages')).toBe(true);
-  expect(isSolarPackagePath('/shop/solar-packages/961007')).toBe(true);
-  expect(isSolarPackagePath('/shop/solar-packages/961007/')).toBe(true);
-  expect(isSolarPackagePath('/shop/solar-packages/0')).toBe(false);
-  expect(solarPackageDetailId('/shop/solar-packages/961007')).toBe(961007);
-  expect(solarPackageDetailId('/shop/solar-packages/9007199254740992')).toBeUndefined();
+  expect(solarPackageDetailId('/shop/solar-packages/961007')).toBeUndefined();
   expect(resolveWorkspaceRoute('online', '/vendors/solar-selected/solar-packages')).toBe('storefront-packages');
   expect(resolveWorkspaceRoute('online', '/vendors/solar-selected/solar-packages/961007')).toBe('storefront-packages');
   expect(resolveWorkspaceRoute('online', '/vendors/solar-selected/solar-packages/9007199254740992')).toBe('not-found');

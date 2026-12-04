@@ -206,7 +206,7 @@ Example route design:
 - / — public solar landing page with links to the catalogue and quote/survey page
 - /shop — catalogue entry point redirected to the selected seller
 - /vendors/{selectedVendorSlug}/products — canonical public storefront and catalogue
-- `/vendors/{selectedVendorSlug}/products` and `/vendors/{selectedVendorSlug}/solar-packages` are the public catalogue routes, including their numeric detail routes. Existing `/shop/solar-packages` listing and detail links open the corresponding route for the active selected seller. Bare `/vendors/{slug}` and unselected vendor slugs return not found.
+- `/vendors/{selectedVendorSlug}/products` and `/vendors/{selectedVendorSlug}/solar-packages` are the public catalogue routes, including their numeric detail routes. Bare `/vendors/{slug}` and unselected vendor slugs return not found.
 - /vendors/{vendorSlug}/products/{productSlug} — product detail
 - /customer/* — global customer portal
 - /vendor/* — authenticated vendor workspace

@@ -56,7 +56,7 @@ it('opens the platform-selected public storefront and product URLs without grant
 
 
 it.each([
-  { actor: undefined, url: '/shop/solar-packages/961007?source=bookmark#details' },
+  { actor: undefined, url: '/vendors/solar/solar-packages/961007?source=bookmark#details' },
   { actor: 'CUSTOMER', url: '/vendors/solar/solar-packages/961007?source=bookmark#details' },
   { actor: 'VENDOR', url: '/vendors/solar/solar-packages/961007?source=bookmark#details' },
   { actor: 'PLATFORM', url: '/vendors/solar/solar-packages/961007?source=bookmark#details' },
@@ -85,6 +85,13 @@ it.each([
   expect(Boolean(screen.queryByRole('button', { name: 'Add to Cart' }))).toBe(actor === 'CUSTOMER');
   expect(vi.mocked(marketplaceApi).mock.calls.some(([path]) => path === detailEndpoint)).toBe(true);
   expect(vi.mocked(marketplaceApi).mock.calls.some(([path]) => path.includes('/catalogue'))).toBe(false);
+  for (const removedPath of ['/shop/solar-packages', '/shop/solar-packages/961007']) {
+    vi.mocked(marketplaceApi).mockClear();
+    act(() => navigateTo(removedPath));
+    expect(screen.getByRole('heading', { name: 'Page not found' })).toBeTruthy();
+    expect(window.location.pathname).toBe(removedPath);
+    expect(marketplaceApi).not.toHaveBeenCalled();
+  }
 });
 
 it.each(['/vendors/other/solar-packages', '/vendors/other/solar-packages/961007'])(

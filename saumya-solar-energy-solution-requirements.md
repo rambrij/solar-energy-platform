@@ -99,7 +99,7 @@ All customers and vendors use one common platform domain, for example:
 - Public shop: https://marketplace.example.com/shop
 - Selected vendor storefront: https://marketplace.example.com/vendors/{selectedVendorSlug}/products
 
-The selected seller's canonical public routes are `/vendors/{selectedVendorSlug}/products` and `/vendors/{selectedVendorSlug}/solar-packages`, including their numeric detail routes. Existing `/shop/solar-packages` listing and detail links open the corresponding route for the active selected seller. Bare `/vendors/{slug}` paths, unselected slugs and obsolete route aliases return not found.
+The selected seller's canonical public routes are `/vendors/{selectedVendorSlug}/products` and `/vendors/{selectedVendorSlug}/solar-packages`, including their numeric detail routes. Bare `/vendors/{slug}` paths, unselected slugs and obsolete route aliases return not found.
 
 Do not create per-vendor subdomains or custom vendor domains for the Commercial MVP.
 

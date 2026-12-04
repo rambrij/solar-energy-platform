@@ -81,7 +81,7 @@ export default function MarketplaceNavigation({
             </div>
           </div>
         </div>
-        <a href={solarPackagesPath(storefrontSlug)} aria-current={route === 'storefront-packages' ? 'page' : undefined} onClick={openPage}>Solar Packages</a>
+        {storefrontSlug && <a href={solarPackagesPath(storefrontSlug)} aria-current={route === 'storefront-packages' ? 'page' : undefined} onClick={openPage}>Solar Packages</a>}
         {[...marketplaceGuides, marketplaceAboutPage].map(page => <a key={page.route} href={page.path}
           aria-current={route === page.route ? 'page' : undefined} onClick={openPage}>{page.label}</a>)}
       </nav>

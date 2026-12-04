@@ -20,7 +20,7 @@ it('links straight to the catalogue and the separate public packages page', () =
 });
 
 it('restores mobile menu focus on Escape', () => {
-  render(<MarketplaceNavigation route="storefront-packages" />);
+  render(<MarketplaceNavigation route="storefront-packages" storefrontSlug="solar-selected" />);
   expect(screen.queryByText('My Account')).toBeNull();
   const menu = screen.getByText('☰ Menu');
   menu.closest('details')!.open = true;

@@ -105,27 +105,13 @@ export function normalizedPathname(pathname: string) {
   return normalized;
 }
 
-const legacySolarPackagesPath = '/shop/solar-packages';
-const legacySolarPackageDetail = /^\/shop\/solar-packages\/([1-9][0-9]*)$/;
-
-export function solarPackagesPath(slug?: string) {
-  return slug ? `/vendors/${encodeURIComponent(slug)}/solar-packages` : legacySolarPackagesPath;
+export function solarPackagesPath(slug: string) {
+  return `/vendors/${encodeURIComponent(slug)}/solar-packages`;
 }
 
-/** Accepts canonical package details and existing package bookmarks. */
 export function solarPackageDetailId(pathname: string): number | undefined {
-  const path = normalizedPathname(pathname);
-  const storefront = vendorStorefrontLocation(path);
-  const id = Number(storefront?.section === 'solar-packages' ? storefront.id : legacySolarPackageDetail.exec(path)?.[1]);
-  return Number.isSafeInteger(id) ? id : undefined;
-}
-
-/** Identifies the solar-package listing and valid detail URLs, not malformed descendants. */
-export function isSolarPackagePath(pathname: string): boolean {
-  const path = normalizedPathname(pathname);
-  return path === legacySolarPackagesPath
-    || vendorStorefrontLocation(path)?.section === 'solar-packages'
-    || solarPackageDetailId(path) !== undefined;
+  const storefront = vendorStorefrontLocation(pathname);
+  return storefront?.section === 'solar-packages' && storefront.id ? Number(storefront.id) : undefined;
 }
 
 function pathMatchesRoute(pathname: string, routePath: string) {
@@ -142,12 +128,12 @@ export function resolveWorkspaceRoute(mode: WorkspaceMode, pathname = window.loc
     const guide = marketplacePublicPages.find(item => item.path === path);
     if (guide) return guide.route;
     if (path === '/customer/associate') return 'customer-purchases';
-    if (isSolarPackagePath(path)) return 'storefront-packages';
     // Do not let the generic /shop navigation entry claim malformed or unknown shop URLs.
     if (path.startsWith('/shop/')) return 'not-found';
     if (path === '/') return 'solar-home';
     if (path === '/shop') return 'storefront-products';
-    if (vendorStorefrontLocation(path)) return 'storefront-products';
+    const storefront = vendorStorefrontLocation(path);
+    if (storefront) return storefront.section === 'solar-packages' ? 'storefront-packages' : 'storefront-products';
     if (path === '/customer') return 'customer-dashboard';
   }
 

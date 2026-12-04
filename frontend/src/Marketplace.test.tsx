@@ -55,7 +55,7 @@ it('rejects a POS-only vendor storefront path without requesting its catalogue',
 
 it('loads the dedicated solar packages URL for a guest without requesting the product catalogue', async () => {
   sessionContext.customer = false;
-  window.history.replaceState({}, '', '/shop/solar-packages');
+  window.history.replaceState({}, '', '/vendors/vendor-1/solar-packages');
   vi.mocked(marketplaceApi).mockImplementation(async path => path.endsWith('/packages') ? [] : publicResult(path));
   render(<Marketplace />);
   expect(await screen.findByText('This vendor has no published solar packages.')).toBeTruthy();
@@ -79,7 +79,7 @@ it('opens vendor packages and opens the vendor enquiry with prefilled customer d
     return publicResult(path);
   });
   render(<Marketplace />);
-  fireEvent.click(screen.getByRole('link', { name: 'Solar Packages' }));
+  fireEvent.click(await screen.findByRole('link', { name: 'Solar Packages' }));
   await screen.findByRole('heading', { name: 'Home bundle' });
   expect(window.location.pathname).toBe('/vendors/vendor-1/solar-packages');
   expect(screen.queryByText('Solar Panel')).toBeNull();
@@ -310,7 +310,7 @@ it('navigates from the sidebar cart to the solar home without remounting the sto
 
 it('opens the catalogue from packages and keeps search available on the page', async () => {
   sessionContext.customer = false;
-  window.history.replaceState({}, '', '/shop/solar-packages');
+  window.history.replaceState({}, '', '/vendors/vendor-1/solar-packages');
   vi.mocked(marketplaceApi).mockImplementation(async path => path.endsWith('/packages') ? [] : publicResult(path));
   render(<Marketplace />);
   await screen.findByRole('heading', { name: 'Solar packages' });
@@ -342,7 +342,7 @@ it('updates the header immediately when the customer saves a display name', asyn
 
 it('keeps solar package cards compact and shows package specifications only after View details', async () => {
   sessionContext.customer = false;
-  window.history.replaceState({}, '', '/shop/solar-packages');
+  window.history.replaceState({}, '', '/vendors/vendor-1/solar-packages');
   const pkg = {
     id: 961001, sku: 'SOL-TATA-3KW-ON', name: 'Tata Power Solar 3 kW On-Grid Solar Package',
     brand: 'Tata Power Solar', systemType: 'ON_GRID', batteryIncluded: false,
@@ -411,7 +411,7 @@ it('opens a solar package detail page and adds the selected quantity to the same
       components: [{ productId: 951001, sku: 'PANEL-550', name: '550Wp Panel', quantity: 6, componentRole: 'PANEL' }] }],
     total: 416850, checkoutAvailable: false, message: 'Preview does not reserve stock.'
   };
-  window.history.replaceState({}, '', '/shop/solar-packages');
+  window.history.replaceState({}, '', '/vendors/vendor-1/solar-packages');
   vi.mocked(marketplaceApi).mockImplementation(async (path, method) => {
     if (path === '/api/v1/marketplace/vendors/vendor-1/packages') return [pkg];
     if (path === '/api/v1/marketplace/vendors/vendor-1/packages/961001') return pkg;
@@ -454,7 +454,7 @@ it('uses the existing reserved checkout flow for solar package Buy Now', async (
       available: true, packageVersion: 4, warrantySummary: pkg.warrantySummary,
       technicalSpecifications: pkg.technicalSpecifications, description: null, priceChanged: false, components: [] }],
     total: 341250, checkoutAvailable: false, message: 'Preview does not reserve stock.' };
-  window.history.replaceState({}, '', '/shop/solar-packages');
+  window.history.replaceState({}, '', '/vendors/vendor-1/solar-packages');
   vi.mocked(marketplaceApi).mockImplementation(async (path, method) => {
     if (path === '/api/v1/marketplace/vendors/vendor-1/packages') return [pkg];
     if (path === '/api/v1/customer/cart/packages' && method === 'POST') return packageCart;
@@ -489,7 +489,7 @@ it('keeps other solar package purchase actions enabled while one package add is 
     if (path === '/api/v1/customer/cart/packages' && method === 'POST') return nextCart;
     return publicResult(path);
   });
-  window.history.replaceState({}, '', '/shop/solar-packages');
+  window.history.replaceState({}, '', '/vendors/vendor-1/solar-packages');
   render(<Marketplace />);
   await screen.findByRole('heading', { name: first.name });
   const firstCard = screen.getByRole('heading', { name: first.name }).closest('li')!;

@@ -41,6 +41,12 @@ test('Solar home and the selected catalogue are available without login', async 
   await expect(page.getByRole('heading', { name: 'Solar packages', level: 1 })).toBeVisible();
   await expect(catalogue).toHaveCount(0);
 
+  for (const removedPath of ['/shop/solar-packages', '/shop/solar-packages/961007']) {
+    await page.goto(removedPath);
+    expect(new URL(page.url()).pathname).toBe(removedPath);
+    await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible();
+  }
+
   // A public slug is not permission to select an unselected tenant. The
   // canonical application route must not redirect or expose another seller.
   await page.goto('/vendors/helio-rural/products');
@@ -965,7 +971,7 @@ test('Selected storefront exposes all seeded solar packages with compatible part
   }
   expect(imageUrls.size).toBe(5);
 
-  await page.goto('/shop/solar-packages');
+  await page.goto('/vendors/saumya-rooftops/solar-packages');
   await expect(page.getByRole('heading', {name:'Solar packages',level:1})).toBeVisible();
   const cards = page.locator('li.solar-package-card');
   await expect(cards).toHaveCount(30);
@@ -1013,7 +1019,7 @@ test('Customer: buys On-Grid and Off-Grid solar packages through details, cart a
   expect(onGrid, 'selected vendor publishes an available On-Grid package').toBeTruthy();
   expect(offGrid, 'selected vendor publishes an available Off-Grid package').toBeTruthy();
 
-  await page.goto('/shop/solar-packages');
+  await page.goto('/vendors/saumya-rooftops/solar-packages');
   const navigationOrigin = await page.evaluate(() => performance.timeOrigin);
   const onGridCard = page.locator('li.solar-package-card').filter({hasText:onGrid!.name});
   await expect(onGridCard).toBeVisible();
@@ -1048,7 +1054,7 @@ test('Customer: buys On-Grid and Off-Grid solar packages through details, cart a
   await expect(cart.getByRole('spinbutton',{name:'Package quantity'})).toHaveValue('2');
   await expect(cart.getByText(/2 items/)).toBeVisible();
 
-  await page.goto('/shop/solar-packages');
+  await page.goto('/vendors/saumya-rooftops/solar-packages');
   const offGridCard=page.locator('li.solar-package-card').filter({hasText:offGrid!.name});
   await expect(offGridCard).toBeVisible();
   await offGridCard.getByRole('link',{name:'View details'}).click();

@@ -116,7 +116,7 @@ export default function MarketplaceVendorActions({slug,vendorName,canShop=false,
               <button type="button" role="tab" id="solar-package-tab-engineering" aria-controls="solar-package-panel-engineering" aria-selected={activeDetailTab==='engineering'} tabIndex={activeDetailTab==='engineering'?0:-1} onClick={()=>setActiveDetailTab('engineering')}>Engineering details</button>
               <button type="button" role="tab" id="solar-package-tab-peace" aria-controls="solar-package-panel-peace" aria-selected={activeDetailTab==='peace'} tabIndex={activeDetailTab==='peace'?0:-1} onClick={()=>setActiveDetailTab('peace')}>Peace of mind</button>
             </div>
-            <section className="solar-package-detail-card solar-package-tab-panel" role="tabpanel" id={`solar-package-panel-${activeDetailTab}`} aria-labelledby={`solar-package-tab-${activeDetailTab}`}>
+            <section className="solar-package-detail-card solar-package-tab-panel" role="tabpanel" id="solar-package-details-panel" aria-labelledby={`solar-package-tab-${activeDetailTab}`}>
               {activeDetailTab==='overview'&&<>
                 <header><h2>System overview</h2></header>
                 <ul className="solar-package-overview-list">

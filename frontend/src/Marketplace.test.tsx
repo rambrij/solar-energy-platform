@@ -298,7 +298,7 @@ it('navigates from the sidebar cart to the solar home without remounting the sto
   expect(header.queryByRole('link', { name: /^Cart/ })).toBeNull();
   expect(marketplaceApi).not.toHaveBeenCalledWith('/api/v1/customer/cart');
   const sidebar = within(screen.getByRole('navigation', { name: 'Workspace sections' }));
-  fireEvent.click(sidebar.getByRole('button', { name: 'Cart' }));
+  expect(sidebar.getByRole('button', { name: 'Cart' }).getAttribute('aria-expanded')).toBe('true');
   expect(fireEvent.click(sidebar.getByRole('link', { name: 'Cart' }))).toBe(false);
   expect(await screen.findByRole('region', { name: 'Customer cart' })).toBeTruthy();
   await waitFor(() => expect(marketplaceApi).toHaveBeenCalledWith('/api/v1/customer/cart'));

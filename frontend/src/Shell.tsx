@@ -2,6 +2,7 @@ import SessionControls from './SessionControls';
 import MarketplaceNavigation from './MarketplaceNavigation';
 import { useEffect, useId, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import {
+  publicMarketplaceNavigation,
   availableNavigation,
   followWorkspaceLink,
   marketplacePublicPages,
@@ -63,8 +64,8 @@ export default function Shell({ mode, children, availableIds, marketplaceNavigat
   const selected = routeAllowed ? selectedNavigation(breadcrumbItems, route) : undefined;
   // Product discovery remains a public page, but it is reached from the
   // marketplace header rather than duplicated in the customer account menu.
-  const pageHeading = selected ?? (mode === 'online' && route === 'storefront-products'
-    ? { label: 'Solar Products', description: 'Explore panels, inverters, batteries and mounting equipment.' }
+  const pageHeading = selected ?? (mode === 'online' && route === publicMarketplaceNavigation.id
+    ? publicMarketplaceNavigation
     : undefined);
   const groups = Array.from(new Set(items.map(item => item.group)));
   const defaultExpandedGroup = selected?.group && groups.includes(selected.group) ? selected.group : groups[0] ?? null;

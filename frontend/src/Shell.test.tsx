@@ -195,8 +195,8 @@ it('updates the URL and selected workspace using sidebar navigation', async () =
   grantPermissions(['CUSTOMER']);
   render(<Shell mode="online"><section><h2>Marketplace page</h2></section></Shell>);
   const workspace=within(screen.getByRole('navigation', { name: 'Workspace sections' }));
-  fireEvent.click(workspace.getByRole('button', { name: 'Cart' }));
-  await waitFor(() => expect(workspace.getByRole('link', { name: 'Cart' })).toBeTruthy());
+  expect(workspace.getByRole('button', { name: 'Cart' }).getAttribute('aria-expanded')).toBe('true');
+  expect(workspace.getByRole('link', { name: 'Cart' })).toBeTruthy();
   fireEvent.click(workspace.getByRole('link', { name: 'Cart' }));
   await waitFor(() => expect(within(screen.getByRole('navigation', { name: 'Workspace sections' })).getByRole('link', { name: 'Cart' }).getAttribute('aria-current')).toBe('page'));
   expect(window.location.pathname).toBe('/customer/cart');
@@ -310,7 +310,7 @@ it('closes the mobile drawer after navigation and focuses the destination conten
   const toggle = screen.getByRole('button', { name: 'Open workspace menu' });
   fireEvent.click(toggle);
   const workspace=within(screen.getByRole('navigation', { name: 'Workspace sections' }));
-  fireEvent.click(workspace.getByRole('button', { name: 'Cart' }));
+  expect(workspace.getByRole('button', { name: 'Cart' }).getAttribute('aria-expanded')).toBe('true');
   fireEvent.click(workspace.getByRole('link', { name: 'Cart' }));
   await waitFor(() => expect(window.location.pathname).toBe('/customer/cart'));
   expect(screen.getByRole('button', { name: 'Open workspace menu' }).getAttribute('aria-expanded')).toBe('false');

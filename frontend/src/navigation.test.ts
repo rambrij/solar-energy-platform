@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { availableNavigation, navigationItems, navigationPath, resolveWorkspaceRoute, selectedNavigation, solarPackageDetailId } from './navigation';
+import { availableNavigation, navigationItems, navigationPath, publicMarketplaceNavigation, resolveWorkspaceRoute, selectedNavigation, solarPackageDetailId } from './navigation';
 
 it('groups unique workspace destinations without exposing unrelated modules', () => {
   for (const mode of ['pos', 'online'] as const) {
@@ -17,6 +17,7 @@ it('groups unique workspace destinations without exposing unrelated modules', ()
 it('keeps catalogue discovery out of customer account navigation while retaining customer destinations', () => {
   const items = navigationItems('online');
   expect(items.some(item => item.id === 'storefront-products' || item.group === 'Catalogue')).toBe(false);
+  expect(publicMarketplaceNavigation).toMatchObject({ id: 'storefront-products', path: '/shop', label: 'Solar Products' });
   expect(items.some(item => item.id === 'customer-quotations')).toBe(true);
   expect(items.some(item => item.id === 'customer-installations')).toBe(true);
   expect(items.some(item => item.id === 'customer-warranties')).toBe(true);

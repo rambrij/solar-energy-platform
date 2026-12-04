@@ -60,6 +60,14 @@ const pos: NavigationItem[] = [
   { id: 'vendor-online-returns', label: 'Online Returns', group: 'After-Sale', description: 'Review delivered online order return requests and configure the tenant return window.', path: '/vendor/online-returns' },
 ];
 
+// Public product discovery is an application route linked from the marketplace
+// header, not a customer account sidebar destination. Keep its route metadata
+// canonical for route authorization and control-inventory checks.
+export const publicMarketplaceNavigation: NavigationItem = {
+  id: 'storefront-products', label: 'Solar Products', group: 'Catalogue',
+  description: 'Explore panels, inverters, batteries and mounting equipment.', path: '/shop'
+};
+
 const online: NavigationItem[] = [
   { id: 'customer-cart', label: 'Cart', group: 'Cart', description: 'Review your items, quantities and order estimate.', path: '/customer/cart' },
   { id: 'online-checkout', label: 'Reserve Vendor Cart', group: 'Cart', description: 'Review existing reservation and checkout steps for your vendor cart.', path: '/customer/reserved-cart' },

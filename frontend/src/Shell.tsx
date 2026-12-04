@@ -19,6 +19,21 @@ export function SolarMark() {
   return <svg viewBox="0 0 48 48" aria-hidden="true" focusable="false"><circle cx="31" cy="15" r="7" fill="currentColor" /><path d="M31 3v3m0 18v3M19 15h-3m30 0h-3M22 6l2 2m14 14 2 2M40 6l-2 2" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /><path d="M8 23h23l6 17H2z" fill="#173c64" stroke="#fff" strokeWidth="1.5" /><path d="M12 23 9 40m14-17 4 17M5 32h29" stroke="#91b5cf" strokeWidth="1.5" /><path d="M15 40v5m-5 0h15" stroke="#173c64" strokeWidth="2" /></svg>;
 }
 
+function CustomerShortcutIcon({ itemId }: { itemId: string }) {
+  if (itemId === 'customer-cart') {
+    return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+      <path d="M3 4h2l2.1 10.1a2 2 0 0 0 2 1.6h8.1a2 2 0 0 0 1.9-1.5L21 8H7" />
+      <circle cx="10" cy="19" r="1.25" /><circle cx="18" cy="19" r="1.25" />
+    </svg>;
+  }
+  return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+    <rect x="3.5" y="3.5" width="7" height="7" rx="1.5" />
+    <rect x="13.5" y="3.5" width="7" height="7" rx="1.5" />
+    <rect x="3.5" y="13.5" width="7" height="7" rx="1.5" />
+    <rect x="13.5" y="13.5" width="7" height="7" rx="1.5" />
+  </svg>;
+}
+
 export default function Shell({ mode, children, availableIds, marketplaceNavigation, customerDisplayName }: {
   mode: WorkspaceMode;
   children: ReactNode;
@@ -68,6 +83,9 @@ export default function Shell({ mode, children, availableIds, marketplaceNavigat
     ? publicMarketplaceNavigation
     : undefined);
   const groups = Array.from(new Set(items.map(item => item.group)));
+  const customerHeaderActions = landing
+    ? items.filter(item => ['customer-cart', 'customer-dashboard'].includes(item.id))
+    : [];
   const defaultExpandedGroup = selected?.group && groups.includes(selected.group) ? selected.group : groups[0] ?? null;
   const [expandedGroup, setExpandedGroup] = useState<string | null>(() => defaultExpandedGroup);
   useEffect(() => { setExpandedGroup(defaultExpandedGroup); }, [route, defaultExpandedGroup, groups.join('|')]);
@@ -142,9 +160,15 @@ export default function Shell({ mode, children, availableIds, marketplaceNavigat
         </a>
         {mode === 'online' && <MarketplaceNavigation route={route} {...marketplaceNavigation} />}
         <div className="header-tools">
-          {landing && items.filter(item => ['customer-dashboard', 'customer-cart'].includes(item.id)).map(item =>
-            <a key={item.id} href={item.path} onClick={followWorkspaceLink}>{item.label}</a>
-          )}
+          {customerHeaderActions.length > 0 && <nav className="customer-header-actions" aria-label="Customer shortcuts">
+            {customerHeaderActions.map(item =>
+              <a key={item.id} className={`customer-header-action customer-header-action-${item.id}`}
+                href={item.path} onClick={followWorkspaceLink} aria-label={item.label} title={item.label}>
+                <CustomerShortcutIcon itemId={item.id} />
+                <span>{item.label}</span>
+              </a>
+            )}
+          </nav>}
           <SessionControls greetCustomer={mode === 'online'} loginAudience={mode === 'pos' ? 'vendor' : 'customer'} customerDisplayName={customerDisplayName} />
         </div>
       </header>

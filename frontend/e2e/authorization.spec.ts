@@ -14,6 +14,8 @@ test('Solar home and the selected catalogue are available without login', async 
   await expect(page.getByRole('region', { name: 'Vendor products' })).toHaveCount(0);
   await expect(page.getByText(selectedSeller.name, { exact: true })).toHaveCount(0);
   const header = page.getByRole('navigation', { name: 'Main navigation' });
+  await expect(header.getByRole('link', { name: 'Solar Technology', exact: true })).toHaveCount(0);
+  await expect(header.getByRole('link', { name: 'Mounting Guide', exact: true })).toHaveCount(0);
   const productsLink = header.getByRole('link', { name: 'Products', exact: true });
   await productsLink.click();
   const selectedStoreUrl = new RegExp('/vendors/' + selectedSeller.slug + '/products');
@@ -60,15 +62,16 @@ test('Solar home and the selected catalogue are available without login', async 
   expect((await request.get('/api/v1/marketplace/vendors/helio-rural/packages')).status()).toBe(404);
 });
 
-test('Landing resource links open Products and Solar Technology at the top', async ({ page }) => {
+test('Landing resource links open Products and both solar guides from the homepage', async ({ page }) => {
   for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: 720 });
     for (const destination of [
       { link: 'Browse solar products', pathname: /\/vendors\/[^/]+\/products$/, title: 'Solar Products' },
-      { link: 'Read the technology guide', pathname: /\/solar-technology$/, title: 'Solar Technology' },
+      { link: 'Read the Technology Guide', pathname: /\/solar-technology$/, title: 'Solar Technology' },
+      { link: 'Mounting Structures', pathname: /\/mounting-structures$/, title: 'Mounting Guide' },
     ]) {
       await page.goto('/');
-      const link = page.getByRole('link', { name: destination.link });
+      const link = page.getByRole('link', { name: destination.link, exact: true });
       await link.scrollIntoViewIfNeeded();
       await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
       await link.click();
@@ -77,6 +80,19 @@ test('Landing resource links open Products and Solar Technology at the top', asy
       await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
       await expect(page.getByRole('main')).toBeFocused();
     }
+  }
+});
+
+test('Customer homepage Cart and My Dashboard shortcuts remain responsive and keep their routes', async ({ page }) => {
+  await signIn(page, demo.customer.username, demo.customer.password);
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto('/');
+    const shortcuts = page.getByRole('navigation', { name: 'Customer shortcuts' });
+    await expect(shortcuts.getByRole('link', { name: 'Cart' })).toHaveAttribute('href', '/customer/cart');
+    await expect(shortcuts.getByRole('link', { name: 'My Dashboard' })).toHaveAttribute('href', '/customer/dashboard');
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
+    expect(overflow, `customer homepage horizontal overflow at ${width}px`).toBe(false);
   }
 });
 

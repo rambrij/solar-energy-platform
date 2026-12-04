@@ -5,20 +5,20 @@ export default function SolarLanding({ catalogue, packages }: { catalogue: strin
     {
       title: 'Solar packages',
       description: 'Compare systems with components designed to work together, from grid-connected setups to options with battery backup.',
-      label: 'Explore solar packages',
-      path: packages,
+      links: [{ label: 'Explore solar packages', path: packages }],
     },
     {
       title: 'Panels, inverters and batteries',
       description: 'Find the equipment you need to build a new solar system or upgrade the one you already have.',
-      label: 'Browse solar products',
-      path: catalogue,
+      links: [{ label: 'Browse solar products', path: catalogue }],
     },
     {
       title: 'Solar technology',
       description: 'Learn how panels, inverters and storage work together and what to consider before you choose a system.',
-      label: 'Read the technology guide',
-      path: marketplaceGuides[0].path,
+      links: [
+        { label: 'Read the Technology Guide', path: marketplaceGuides[0].path },
+        { label: 'Mounting Structures', path: marketplaceGuides[1].path },
+      ],
     },
   ];
   return <div className="solar-landing">
@@ -43,7 +43,13 @@ export default function SolarLanding({ catalogue, packages }: { catalogue: strin
         {solarResources.map(resource => <article key={resource.title}>
           <h3>{resource.title}</h3>
           <p>{resource.description}</p>
-          {resource.path && <a href={resource.path} onClick={followWorkspaceLink}>{resource.label} <span aria-hidden="true">↗</span></a>}
+          <div className="solar-landing-resource-links">
+            {resource.links.filter(link => link.path).map(link =>
+              <a key={link.path} href={link.path} onClick={followWorkspaceLink}>
+                {link.label} <span aria-hidden="true">↗</span>
+              </a>
+            )}
+          </div>
         </article>)}
       </div>
     </section>

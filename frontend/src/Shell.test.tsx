@@ -121,6 +121,21 @@ it('blocks direct navigation to a POS page without its exact permission', async 
   expect(links.queryByRole('link',{name:'Solar Packages & Images'})).toBeNull();
 });
 
+it('shows Cart and My Dashboard shortcuts on the customer homepage with their existing routes', () => {
+  window.history.replaceState({}, '', '/');
+  grantPermissions(['CUSTOMER']);
+  render(<Shell mode="online"><section><h2>Solar home</h2></section></Shell>);
+
+  const shortcuts = within(screen.getByRole('navigation', { name: 'Customer shortcuts' }));
+  const cart = shortcuts.getByRole('link', { name: 'Cart' });
+  const dashboard = shortcuts.getByRole('link', { name: 'My Dashboard' });
+  expect(cart.getAttribute('href')).toBe('/customer/cart');
+  expect(dashboard.getAttribute('href')).toBe('/customer/dashboard');
+  expect(cart.className).toContain('customer-header-action-cart');
+  expect(dashboard.className).toContain('customer-header-action-customer-dashboard');
+  expect(shortcuts.getAllByRole('link')).toHaveLength(2);
+});
+
 it('keeps the selected public storefront available without a customer login', async () => {
   window.history.replaceState({}, '', '/vendors/solar-partner/products');
   mockUseSession.mockReturnValue({status:'anonymous',loading:false,refreshing:false,account:null,error:null});

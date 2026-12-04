@@ -655,3 +655,67 @@
 @media (prefers-reduced-motion: reduce) {
   .solar-package-detail-sections .solar-package-tabs [role="tab"] { transition: none; }
 }
+
+
+/* Keep the package tab strip above its content in one vertical flow.
+   style.css still contains an older two-column definition for this section. */
+.solar-package-detail-sections {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+.solar-package-detail-sections > .solar-package-tabs {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  justify-content: flex-start;
+  align-items: center;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  gap: .45rem;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 0 0 .85rem;
+  white-space: nowrap;
+  overscroll-behavior-inline: contain;
+  -webkit-overflow-scrolling: touch;
+  scroll-snap-type: x proximity;
+}
+.solar-package-detail-sections > .solar-package-tabs [role="tab"] {
+  flex: 0 0 auto;
+  width: auto;
+  max-width: none;
+  min-width: 0;
+  min-height: 39px;
+  padding: .5rem .85rem;
+  white-space: nowrap;
+  scroll-snap-align: start;
+}
+.solar-package-detail-sections > .solar-package-tab-content {
+  display: block;
+  flex: 1 1 auto;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  margin: 0;
+  align-self: stretch;
+}
+@media (max-width: 600px) {
+  .solar-package-detail-sections > .solar-package-tabs {
+    gap: .4rem;
+    padding-bottom: .7rem;
+  }
+  .solar-package-detail-sections > .solar-package-tabs [role="tab"] {
+    min-height: 37px;
+    padding: .45rem .75rem;
+    font-size: .8rem;
+  }
+}

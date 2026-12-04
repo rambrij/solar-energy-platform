@@ -408,8 +408,10 @@ it('keeps solar package cards compact and shows package specifications only afte
   fireEvent.click(within(card!).getByRole('link', { name: 'View details' }));
   expect(window.location.pathname).toBe('/vendors/vendor-1/solar-packages/961001');
   await screen.findByRole('heading', { name: pkg.name, level: 1 });
-  expect(screen.getByText('Tata Power Solar · On-Grid')).toBeTruthy();
-  expect(screen.getByText('3 kW system · No battery included')).toBeTruthy();
+  expect(screen.getByText('Tata Power Solar', { exact: true })).toBeTruthy();
+  expect(screen.getByText('On-Grid system')).toBeTruthy();
+  expect(screen.getByText('3 kW capacity')).toBeTruthy();
+  expect(screen.getByText('Not included', { exact: true })).toBeTruthy();
   expect(screen.getByText(/Package price:/)).toBeTruthy();
   expect(screen.getByText('Required components available for one system')).toBeTruthy();
   expect(screen.getByText(pkg.description)).toBeTruthy();

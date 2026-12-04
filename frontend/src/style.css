@@ -1842,3 +1842,190 @@ tbody tr:hover { background: #fbfcfd; }
  .workspace-bar-note span { padding-left: 0; border-left: 0; }
  .workspace-menu-group-toggle { min-height: 42px; }
 }
+
+
+/* Modern shared solar-package detail experience (guest and customer storefront). */
+.solar-package-detail-page { min-width: 0; }
+.solar-package-detail-page > .solar-package-detail {
+  overflow: hidden;
+  padding: clamp(16px, 2.8vw, 32px);
+  border: 1px solid #dbe8df;
+  border-radius: 20px;
+  background: #fff;
+  box-shadow: 0 12px 36px rgb(19 63 55 / 7%);
+}
+.solar-package-detail-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 18px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid #e5eee7;
+}
+.solar-package-back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #136550;
+  font-size: .82rem;
+  font-weight: 800;
+  text-decoration: none;
+}
+.solar-package-back-link:hover { color: #103d32; text-decoration: underline; text-underline-offset: 3px; }
+.solar-package-reference { color: #60786c; font-size: .72rem; font-weight: 700; overflow-wrap: anywhere; }
+.solar-package-detail-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.02fr) minmax(0, 1fr);
+  gap: clamp(22px, 4vw, 52px);
+  align-items: start;
+  margin-top: clamp(20px, 3vw, 34px);
+}
+.solar-package-gallery-column { min-width: 0; }
+.solar-package-detail-layout > .solar-package-gallery-column > .detail-visual {
+  min-width: 0;
+  aspect-ratio: 1 / .88;
+  max-height: 560px;
+  margin: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border: 1px solid #dfeae1;
+  border-radius: 18px;
+  background: radial-gradient(circle at 50% 35%, #fff 0, #f7faf5 58%, #edf5ed 100%);
+}
+.solar-package-detail-layout > .solar-package-gallery-column > .detail-visual img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-height: 560px;
+  object-fit: contain;
+}
+.solar-package-gallery-note {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  padding: 12px 3px 0;
+  color: #60786c;
+  font-size: .74rem;
+}
+.solar-package-gallery-note strong { color: #174b3e; }
+.solar-package-detail-info { min-width: 0; }
+.solar-package-badges { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 16px; }
+.solar-package-pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 27px;
+  padding: 5px 10px;
+  border: 1px solid #d9e9dc;
+  border-radius: 999px;
+  background: #f2f8f3;
+  color: #174b3e;
+  font-size: .68rem;
+  font-weight: 800;
+}
+.solar-package-pill-accent { border-color: #f1dfb8; background: #fff8e8; color: #76551c; }
+.solar-package-detail-info > .eyebrow { margin: 0 0 7px; color: #547364; font-size: .72rem; letter-spacing: .1em; }
+.solar-package-detail-info h1 {
+  margin: 0 0 12px;
+  color: #133f37;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: clamp(1.8rem, 3.1vw, 2.75rem);
+  font-weight: 600;
+  line-height: 1.08;
+  letter-spacing: -.035em;
+  overflow-wrap: anywhere;
+}
+.solar-package-detail-info .solar-package-description { margin: 0 0 16px; color: #52695e; font-size: .9rem; line-height: 1.65; }
+.solar-package-stock-status {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 16px 0;
+  padding: 11px 13px;
+  border: 1px solid #dcebe0;
+  border-radius: 12px;
+  background: #f5faf5;
+}
+.solar-package-stock-status[data-available="false"] { border-color: #f0dfd6; background: #fff8f5; }
+.solar-package-stock-dot { width: 9px; height: 9px; flex: 0 0 9px; margin-top: 5px; border-radius: 50%; background: #25835c; }
+.solar-package-stock-status[data-available="false"] .solar-package-stock-dot { background: #b65b37; }
+.solar-package-stock-status strong, .solar-package-stock-status small { display: block; }
+.solar-package-stock-status strong { color: #174b3e; font-size: .78rem; }
+.solar-package-stock-status small { margin-top: 3px; color: #61766a; font-size: .7rem; line-height: 1.45; }
+.solar-package-stock-status[data-available="false"] strong { color: #8b452e; }
+.solar-package-purchase-card {
+  margin-top: 18px;
+  padding: clamp(15px, 2.3vw, 22px);
+  border: 1px solid #dce9df;
+  border-radius: 16px;
+  background: linear-gradient(145deg, #fbfdf9, #f3f8f2);
+  box-shadow: 0 7px 20px rgb(19 63 55 / 5%);
+}
+.solar-package-detail-info .package-price { margin: 0; color: #133f37; font-size: clamp(1.3rem, 2.2vw, 1.8rem); font-weight: 900; line-height: 1.25; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.solar-package-price-note { margin: 6px 0 0; color: #6a7f72; font-size: .7rem; line-height: 1.5; }
+.solar-package-seller-copy { margin: 12px 0 0; color: #52695e; font-size: .76rem; line-height: 1.55; }
+.solar-package-purchase { display: grid; gap: 12px; max-width: none; margin: 18px 0 0; }
+.solar-package-purchase > label { display: grid; grid-template-columns: 1fr minmax(90px, 116px); gap: 12px; align-items: center; color: #244b3e; font-size: .78rem; font-weight: 800; }
+.solar-package-purchase input { min-height: 43px; margin: 0; border: 1px solid #cbded0; border-radius: 9px; background: white; color: #133f37; text-align: center; }
+.solar-package-purchase .product-detail-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin: 0; }
+.solar-package-purchase .product-detail-actions button { min-height: 46px; border-radius: 10px; font-size: .8rem; font-weight: 850; }
+.solar-package-purchase .product-detail-actions button:first-child { background: #155c49; color: white; }
+.solar-package-purchase .product-detail-actions button:first-child:hover:not(:disabled) { background: #104b3b; }
+.solar-package-purchase .product-detail-actions .detail-buy-now { border: 1px solid #155c49; background: #fff; color: #155c49; }
+.solar-package-purchase .product-detail-actions .detail-buy-now:hover:not(:disabled) { background: #eaf4ec; }
+.solar-package-guest-note { margin-top: 17px; padding: 12px; border: 1px dashed #c8d9cc; border-radius: 10px; background: #fff; }
+.solar-package-guest-note strong { color: #174b3e; font-size: .78rem; }
+.solar-package-guest-note p { margin: 4px 0 0; color: #60786c; font-size: .74rem; line-height: 1.5; }
+.solar-package-quote-link { display: inline-flex; margin-top: 15px; color: #136550; font-size: .78rem; font-weight: 800; text-decoration: none; }
+.solar-package-quote-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+.solar-package-detail-sections {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: clamp(24px, 4vw, 42px);
+}
+.solar-package-detail-card {
+  min-width: 0;
+  padding: clamp(15px, 2vw, 22px);
+  border: 1px solid #e0eae2;
+  border-radius: 14px;
+  background: #fff;
+}
+.solar-package-detail-card > header { margin-bottom: 13px; }
+.solar-package-detail-card > header .eyebrow { margin: 0 0 5px; color: #658071; font-size: .64rem; letter-spacing: .1em; }
+.solar-package-detail-card > header h2 { margin: 0; color: #174b3e; font-size: 1.05rem; font-weight: 850; }
+.solar-package-detail-card .product-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; margin: 0; }
+.solar-package-detail-card .product-facts > div { min-width: 0; padding: 11px; border: 1px solid #e6eee7; border-radius: 10px; background: #f8fbf7; }
+.solar-package-detail-card .product-facts dt { color: #6a7f72; font-size: .68rem; }
+.solar-package-detail-card .product-facts dd { margin: 5px 0 0; color: #174b3e; font-size: .82rem; font-weight: 850; text-align: left; overflow-wrap: anywhere; }
+.solar-package-detail-card > p { margin: 0; color: #536b5e; font-size: .82rem; line-height: 1.7; overflow-wrap: anywhere; }
+.solar-package-components { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.solar-package-components li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 11px; border: 1px solid #e6eee7; border-radius: 10px; background: #f8fbf7; }
+.solar-package-components li > span:first-child { min-width: 0; }
+.solar-package-components li strong, .solar-package-components li small { display: block; }
+.solar-package-components li strong { color: #174b3e; font-size: .74rem; }
+.solar-package-components li small { margin-top: 3px; color: #6a7f72; font-size: .7rem; overflow-wrap: anywhere; }
+.solar-package-component-quantity { flex: 0 0 auto; color: #52695e; font-size: .68rem; font-weight: 800; }
+.solar-package-specs { margin: 0; color: #536b5e; font-size: .82rem; line-height: 1.7; white-space: pre-line; overflow-wrap: anywhere; }
+.solar-package-state { padding: 36px 16px; text-align: center; color: #52695e; }
+.solar-package-state h1 { color: #133f37; }
+.solar-package-loading-mark { display: inline-block; width: 28px; height: 28px; border: 3px solid #dce9df; border-top-color: #155c49; border-radius: 50%; animation: solar-package-spin .8s linear infinite; }
+@keyframes solar-package-spin { to { transform: rotate(360deg); } }
+.solar-package-detail-page :is(a, button, input):focus-visible { outline: 3px solid #2c876d; outline-offset: 3px; }
+@media (max-width: 820px) {
+  .solar-package-detail-layout { grid-template-columns: minmax(0, 1fr); }
+  .solar-package-detail-layout > .solar-package-gallery-column > .detail-visual { aspect-ratio: 16 / 10; max-height: 390px; }
+}
+@media (max-width: 620px) {
+  .solar-package-detail-page > .solar-package-detail { padding: 13px; border-radius: 14px; }
+  .solar-package-detail-toolbar { align-items: flex-start; }
+  .solar-package-detail-sections { grid-template-columns: minmax(0, 1fr); }
+  .solar-package-detail-card .product-facts { grid-template-columns: minmax(0, 1fr); }
+  .solar-package-purchase .product-detail-actions { grid-template-columns: minmax(0, 1fr); }
+  .solar-package-gallery-note { flex-direction: column; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .solar-package-loading-mark { animation: none; }
+}

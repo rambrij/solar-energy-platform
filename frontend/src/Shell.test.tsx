@@ -132,7 +132,7 @@ it('shows Cart and My Dashboard shortcuts on the customer homepage with their ex
   expect(cart.getAttribute('href')).toBe('/customer/cart');
   expect(dashboard.getAttribute('href')).toBe('/customer/dashboard');
   expect(cart.className).toContain('customer-header-action-cart');
-  expect(dashboard.className).toContain('customer-header-action-customer-dashboard');
+  expect(dashboard.className).toContain('customer-header-action-dashboard');
   expect(shortcuts.getAllByRole('link')).toHaveLength(2);
 });
 

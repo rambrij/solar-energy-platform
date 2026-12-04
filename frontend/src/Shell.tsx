@@ -162,7 +162,7 @@ export default function Shell({ mode, children, availableIds, marketplaceNavigat
         <div className="header-tools">
           {customerHeaderActions.length > 0 && <nav className="customer-header-actions" aria-label="Customer shortcuts">
             {customerHeaderActions.map(item =>
-              <a key={item.id} className={`customer-header-action customer-header-action-${item.id}`}
+              <a key={item.id} className={`customer-header-action customer-header-action-${item.id === 'customer-cart' ? 'cart' : 'dashboard'}`}
                 href={item.path} onClick={followWorkspaceLink} aria-label={item.label} title={item.label}>
                 <CustomerShortcutIcon itemId={item.id} />
                 <span>{item.label}</span>

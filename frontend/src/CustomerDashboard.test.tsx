@@ -21,12 +21,13 @@ beforeEach(() => vi.mocked(marketplaceApi).mockImplementation(async path => {
 }));
 afterEach(() => { cleanup(); vi.resetAllMocks(); });
 
-it('combines only the signed-in customer profile, cross-vendor orders and current cart', async () => {
+it('combines the signed-in customer profile, order history and current cart without vendor discovery links', async () => {
   render(<CustomerDashboard/>);
   expect(await screen.findByRole('heading', { name: 'Welcome back, Asha Rao' })).toBeTruthy();
   expect(screen.getByRole('link',{name:'View your purchases'}).getAttribute('href')).toBe('/customer/purchases');
-  expect(screen.getByRole('link',{name:'Explore solar vendors'}).getAttribute('href')).toBe('/vendors');
-  expect(screen.getByText('Orders across vendors').parentElement?.textContent).toContain('2');
+  expect(screen.queryByRole('link', { name: /Explore .*vendors?/i })).toBeNull();
+  expect(document.querySelector('a[href="/vendors"]')).toBeNull();
+  expect(screen.getByText('Orders').parentElement?.textContent).toContain('2');
   expect(screen.getAllByText('Vendor A').length).toBeGreaterThan(0);
   expect(screen.getByText('Vendor B')).toBeTruthy();
   expect(screen.getByText('asha@example.test')).toBeTruthy();
@@ -50,7 +51,9 @@ it('explains empty order and cart states without implying a reservation', async 
   });
   render(<CustomerDashboard/>);
   expect(await screen.findByText('No orders yet')).toBeTruthy();
-  expect(screen.getByText('Your cart is empty. Choose a vendor to start a new cart.')).toBeTruthy();
+  expect(screen.getByText('Your cart is empty. Browse products from the selected solar storefront to get started.')).toBeTruthy();
+  expect(screen.queryByRole('link', { name: /Explore .*vendors?/i })).toBeNull();
+  expect(document.querySelector('a[href="/vendors"]')).toBeNull();
   expect(screen.getByText('Display name not set')).toBeTruthy();
   expect(await screen.findByText('No shipments have been registered for your paid online orders yet.')).toBeTruthy();
 });

@@ -109,6 +109,15 @@ it.each(['/vendors/other/solar-packages', '/vendors/other/solar-packages/961007'
   },
 );
 
+it('does not expose a legacy public vendor-directory route', () => {
+  authenticate('CUSTOMER');
+  window.history.replaceState({}, '', '/vendors');
+  render(<AppRouter />);
+  expect(screen.getByRole('heading', { name: 'Page not found' })).toBeTruthy();
+  expect(screen.queryByRole('link', { name: /Explore .*vendors?/i })).toBeNull();
+  expect(marketplaceApi).not.toHaveBeenCalled();
+});
+
 it.each(['/shop/solar-packages/0', '/shop/solar-packages/abc', '/shop/unknown'])(
   'does not route malformed shop URL %s into the marketplace',
   path => {

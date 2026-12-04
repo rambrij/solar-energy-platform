@@ -872,24 +872,49 @@ test('Vendor Admin and Accountant: invoice register is tenant-scoped and loads t
   expect(accountantResponse.status).toBe(200);
 });
 
-test('Public solar guides support direct entry and navigation at mobile and desktop widths', async ({ page }) => {
+test('Public solar guides are directly accessible and linked from the homepage, not the header', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/solar-technology');
   await expect(page.getByRole('heading', { level: 1, name: 'Solar Technology' })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 
   await page.getByText('☰ Menu', { exact: true }).click();
-  await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Mounting Guide' }).click();
+  const mobileNavigation = page.getByRole('navigation', { name: 'Main navigation' });
+  await expect(mobileNavigation.getByRole('link', { name: 'Solar Technology' })).toHaveCount(0);
+  await expect(mobileNavigation.getByRole('link', { name: 'Mounting Guide' })).toHaveCount(0);
+  await page.getByText('☰ Menu', { exact: true }).click();
+
+  await page.goto('/');
+  const mountingLink = page.getByRole('link', { name: 'Mounting Structures', exact: true });
+  await mountingLink.scrollIntoViewIfNeeded();
+  await mountingLink.click();
   await expect(page).toHaveURL(/\/mounting-structures$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Mounting Guide' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Ground-mounted arrays' })).toBeVisible();
 
   await page.setViewportSize({ width: 1280, height: 800 });
-  const nav = page.getByRole('navigation', { name: 'Main navigation' });
-  await expect(nav.getByRole('link', { name: 'Mounting Guide' })).toHaveAttribute('aria-current', 'page');
-  await nav.getByRole('link', { name: 'Solar Technology' }).click();
+  await page.goto('/');
+  const desktopNavigation = page.getByRole('navigation', { name: 'Main navigation' });
+  await expect(desktopNavigation.getByRole('link', { name: 'Solar Technology' })).toHaveCount(0);
+  await expect(desktopNavigation.getByRole('link', { name: 'Mounting Guide' })).toHaveCount(0);
+  const technologyLink = page.getByRole('link', { name: 'Read the Technology Guide', exact: true });
+  await technologyLink.scrollIntoViewIfNeeded();
+  await technologyLink.click();
+  await expect(page).toHaveURL(/\/solar-technology$/);
   await expect(page).toHaveTitle('Solar Technology | Saumya Solar');
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(1280);
+});
+
+test('Customer dashboard contains no public multi-vendor discovery option', async ({ page }) => {
+  await signIn(page, demo.customer.username, demo.customer.password);
+  await page.goto('/customer/dashboard');
+  await expect(page.getByRole('heading', { name: /Welcome back,/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: /Explore .*vendors?/i })).toHaveCount(0);
+  await expect(page.locator('a[href="/vendors"]')).toHaveCount(0);
+
+  await page.goto('/vendors');
+  await expect(page).toHaveURL(/\/vendors$/);
+  await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible();
 });
 
 test('About keeps its quote link in the page content on mobile', async ({ page }) => {

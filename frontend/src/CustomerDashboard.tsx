@@ -62,11 +62,10 @@ export default function CustomerDashboard() {
         <p>Track orders, follow deliveries and pick up where you left off.</p>
         <div className="solar-dashboard-actions">
           <a className="solar-hero-action" href="/customer/purchases">View your purchases</a>
-          <a className="solar-hero-secondary" href="/vendors">Explore solar vendors</a>
         </div>
       </header>
       <div className="customer-dashboard-summary" aria-label="Account summary">
-        <article className="customer-dashboard-stat"><span>Orders across vendors</span><strong>{data.orders.totalElements}</strong></article>
+        <article className="customer-dashboard-stat"><span>Orders</span><strong>{data.orders.totalElements}</strong></article>
         <article className="customer-dashboard-stat"><span>Recent orders shown</span><strong>{data.orders.items.length}</strong></article>
         <article className="customer-dashboard-stat"><span>Items in current cart</span><strong>{cartCount}</strong></article>
       </div>
@@ -81,12 +80,12 @@ export default function CustomerDashboard() {
           {data.orders.items.length ? <ul className="customer-dashboard-orders">{data.orders.items.map(order => <li className="customer-dashboard-order" key={order.id}>
             <div><span className={`badge status-${order.status.toLowerCase()}`}>{order.status}</span><h4>{order.vendorName}</h4><p>Order {order.id} · {date(order.createdAt)} · {order.channel === 'IN_STORE' ? 'Verified store purchase' : 'Online order'}</p><p>Payment: {order.paymentState}{order.receiptNumber !== null ? ` · Receipt ${order.receiptNumber}` : ''}</p></div>
             <strong className="customer-dashboard-order-total">{money(order.total)}</strong>
-          </li>)}</ul> : <div className="empty-state"><h4>No orders yet</h4><p>Your online purchases and verified in-store purchases will appear here.</p><a className="customer-dashboard-link" href="/vendors">Explore vendors</a></div>}
+          </li>)}</ul> : <div className="empty-state"><h4>No orders yet</h4><p>Your online purchases and verified in-store purchases will appear here.</p></div>}
         </section>
         <aside className="customer-dashboard-aside">
           <section className="customer-dashboard-card" aria-labelledby="customer-dashboard-cart-title">
             <div className="customer-dashboard-card-heading"><h3 id="customer-dashboard-cart-title">Your current cart</h3><a className="customer-dashboard-link" href="/customer/cart">Open cart</a></div>
-            {data.cart.items.length ? <><strong>{data.cart.vendorName ?? 'One vendor'}</strong><p>{cartCount} item{cartCount === 1 ? '' : 's'} in your single-vendor cart</p><p className="customer-dashboard-cart-total">Current estimate: {money(data.cart.total)}</p><p>Prices and stock are rechecked during checkout. No stock is reserved by this cart.</p></> : <p>Your cart is empty. Choose a vendor to start a new cart.</p>}
+            {data.cart.items.length ? <><strong>{data.cart.vendorName ?? 'One vendor'}</strong><p>{cartCount} item{cartCount === 1 ? '' : 's'} in your single-vendor cart</p><p className="customer-dashboard-cart-total">Current estimate: {money(data.cart.total)}</p><p>Prices and stock are rechecked during checkout. No stock is reserved by this cart.</p></> : <p>Your cart is empty. Browse products from the selected solar storefront to get started.</p>}
           </section>
           <section className="customer-dashboard-card" aria-labelledby="customer-dashboard-account-title">
             <div className="customer-dashboard-card-heading"><h3 id="customer-dashboard-account-title">Account details</h3><a className="customer-dashboard-link" href="/customer/profile">Manage profile</a></div>

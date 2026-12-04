@@ -116,16 +116,18 @@ export default function MarketplaceVendorActions({slug,vendorName,canShop=false,
               <button type="button" role="tab" id="solar-package-tab-engineering" aria-controls="solar-package-panel-engineering" aria-selected={activeDetailTab==='engineering'} tabIndex={activeDetailTab==='engineering'?0:-1} onClick={()=>setActiveDetailTab('engineering')}>Engineering details</button>
               <button type="button" role="tab" id="solar-package-tab-peace" aria-controls="solar-package-panel-peace" aria-selected={activeDetailTab==='peace'} tabIndex={activeDetailTab==='peace'?0:-1} onClick={()=>setActiveDetailTab('peace')}>Peace of mind</button>
             </div>
-            <section className="solar-package-detail-card solar-package-tab-panel" role="tabpanel" id="solar-package-details-panel" aria-labelledby={`solar-package-tab-${activeDetailTab}`}>
+            <section className="solar-package-detail-card solar-package-tab-panel" role="tabpanel" id={`solar-package-panel-${activeDetailTab}`} aria-labelledby={`solar-package-tab-${activeDetailTab}`}>
               {activeDetailTab==='overview'&&<>
-                <header><h2>System overview</h2></header>
-                <ul className="solar-package-overview-list">
-                  <li><strong>Package SKU:</strong> {detail.sku}</li>
-                  <li><strong>System type:</strong> {systemLabel(detail.systemType)}</li>
-                  <li><strong>System capacity:</strong> {detail.systemCapacityKw} kW</li>
-                  <li><strong>Battery configuration:</strong> {detail.batteryIncluded?'Included':'Not included'}</li>
-                  <li><strong>Package description:</strong> {detail.description||'Not provided'}</li>
-                </ul>
+                <header>
+                  <span className="eyebrow">At a glance</span>
+                  <h2>System overview</h2>
+                </header>
+                <dl className="product-facts">
+                  <div><dt>Package SKU</dt><dd>{detail.sku}</dd></div>
+                  <div><dt>System type</dt><dd>{systemLabel(detail.systemType)}</dd></div>
+                  <div><dt>System capacity</dt><dd>{detail.systemCapacityKw} kW</dd></div>
+                  <div><dt>Battery</dt><dd>{detail.batteryIncluded?'Included':'Not included'}</dd></div>
+                </dl>
               </>}
               {activeDetailTab==='package'&&<>
                 <header><span className="eyebrow">Included equipment</span><h2>What's in the package</h2></header>

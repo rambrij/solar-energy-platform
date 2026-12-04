@@ -5000,14 +5000,6 @@
         "solar-package-create"
       ]
     },
-    "MarketplaceVendorActions.tsx:38": {
-      "fn": "marketplaceApi",
-      "argument": "endpoint",
-      "actions": [
-        "marketplace-vendor-package-detail",
-        "marketplace-vendor-package-list"
-      ]
-    },
     "InstallationManagement.tsx:72": {
       "fn": "vendorApi",
       "argument": "'/installations/'+id",
@@ -5039,6 +5031,14 @@
       "argument": "'/roles/'.concat(encodeURIComponent(roleId),'/access-history')",
       "actions": [
         "vendor-role-access-history"
+      ]
+    },
+    "MarketplaceVendorActions.tsx:39": {
+      "fn": "marketplaceApi",
+      "argument": "endpoint",
+      "actions": [
+        "marketplace-vendor-package-detail",
+        "marketplace-vendor-package-list"
       ]
     }
   },

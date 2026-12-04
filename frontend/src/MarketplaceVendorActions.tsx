@@ -125,7 +125,7 @@ export default function MarketplaceVendorActions({slug,vendorName,canShop=false,
                   <div><dt>System capacity</dt><dd>{detail.systemCapacityKw} kW</dd></div>
                   <div><dt>Battery</dt><dd>{detail.batteryIncluded?'Included':'Not included'}</dd></div>
                 </dl>
-                {detail.description&&<p className="solar-package-tab-description">{detail.description}</p>}
+                
               </>}
               {activeDetailTab==='package'&&<>
                 <header><span className="eyebrow">Included equipment</span><h2>What's in the package</h2></header>

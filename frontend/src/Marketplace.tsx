@@ -23,6 +23,7 @@ import { usePathname } from './RouteOutlet';
 import { useSession } from './session';
 import BrandFilter from './BrandFilter';
 import MarketplaceInfoPage from './MarketplaceInfoPage';
+import SolarLanding from './SolarLanding';
 import SolarGuide from './SolarGuide';
 import MarketplaceVendorActions, { type SolarPackage } from './MarketplaceVendorActions';
 
@@ -52,6 +53,7 @@ export default function Marketplace() {
 function MarketplaceContent({ canShop }: { canShop: boolean }) {
   const path = usePathname();
   const activeRoute = useWorkspaceRoute('online');
+  const landing = activeRoute === 'solar-home';
   const storefront = vendorStorefrontLocation(path);
   const [selectedSeller,setSelectedSeller] = useState<{slug:string;name:string}>();
   const [sellerLoading,setSellerLoading] = useState(true);
@@ -63,24 +65,26 @@ function MarketplaceContent({ canShop }: { canShop: boolean }) {
     marketplaceApi('/api/v1/marketplace/storefront').then((seller:{slug:string;name:string})=>{
       if(!seller||typeof seller.slug!=='string'||!seller.slug)throw new Error('Public seller is not configured');
       if(active){setSelectedSeller({slug:seller.slug,name:seller.name});setSellerError('');}
-    }).catch(()=>{if(active)setSellerError('Online shopping is currently unavailable. The Platform Super Admin must select an active online seller.');})
+    }).catch(()=>{if(active)setSellerError('Solar products and packages are temporarily unavailable. Please try again later.');})
       .finally(()=>{if(active)setSellerLoading(false);});
     return()=>{active=false;};
   },[]);
   useEffect(()=>{
     if (sellerLoading || !selectedSeller || storefrontMismatch) return;
-    if ((activeRoute === 'storefront-products' || activeRoute === 'storefront-packages') && window.location.hash === '#vendor-enquiry') {
+    if ((landing || activeRoute === 'storefront-products' || activeRoute === 'storefront-packages') && window.location.hash === '#vendor-enquiry') {
       navigateTo(marketplaceQuotePage.path, 'replace');
       return;
     }
-    if (activeRoute !== 'storefront-products') return;
-    if (window.location.hash==='#solar-packages') { navigateTo('/shop/solar-packages'); return; }
+    if (!landing && activeRoute !== 'storefront-products') return;
+    if (window.location.hash==='#solar-packages') { navigateTo('/shop/solar-packages', 'replace'); return; }
     const canonical=`/vendors/${encodeURIComponent(selectedSeller.slug)}/products`;
     const productSuffix=storefront?.product?`/${storefront.product}`:'';
     const destination=canonical+productSuffix+window.location.search+window.location.hash;
     if(storefront&&path!==canonical+productSuffix)navigateTo(destination);
-    else if(!storefront&&(path==='/'||path==='/shop'))navigateTo(canonical+window.location.search+window.location.hash);
-  },[sellerLoading,selectedSeller,path,storefront,activeRoute,storefrontMismatch]);
+    else if (!storefront && (path === '/shop' || (landing && (readCategory() !== 'all' || window.location.hash === '#marketplace-product-search')))) {
+      navigateTo(destination, 'replace');
+    }
+  },[sellerLoading,selectedSeller,path,storefront,activeRoute,storefrontMismatch,landing]);
   useEffect(() => {
     if (!slug || activeRoute !== 'storefront-products' || window.location.hash !== '#marketplace-product-search') return;
     document.getElementById('marketplace-product-search')?.focus();
@@ -330,15 +334,16 @@ function MarketplaceContent({ canShop }: { canShop: boolean }) {
   const [customerDisplayName, setCustomerDisplayName] = useState<string | null>();
   const cataloguePath = slug ? '/vendors/' + encodeURIComponent(slug) + '/products' : '/shop';
   return <Shell mode="online" availableIds={availableIds} customerDisplayName={customerDisplayName} marketplaceNavigation={{storefrontSlug:slug,categories:categories??menuCategories?.items,categoriesUnavailable:menuCategories?.failed,onBrowseCategories:loadMenuCategories}}>
-    {!guide&&!infoPage&&sellerLoading&&<p role="status">Loading the platform-selected online store…</p>}
-    {!guide&&!infoPage&&sellerError&&<section className="empty-state" role="alert"><h2>Online store unavailable</h2><p>{sellerError}</p></section>}
+    {landing && <SolarLanding catalogue={cataloguePath} />}
+    {!landing&&!guide&&!infoPage&&sellerLoading&&<p role="status">Loading solar products and packages…</p>}
+    {!landing&&!guide&&!infoPage&&sellerError&&<section className="empty-state" role="alert"><h2>Catalogue unavailable</h2><p>{sellerError}</p></section>}
     {error && <p role="alert">{error}</p>}{notice && <p role="status" className="marketplace-notice">{notice}{cartActionNotice && <> <a href="/customer/cart" onClick={followWorkspaceLink}>View Cart</a></>}</p>}
     {storefrontMismatch || (path.startsWith('/vendors/') && activeRoute==='not-found') ? <section className="empty-state" role="alert"><h2>Storefront not found</h2><p>This storefront is not available.</p></section> : <RouteOutlet id="storefront-products" mode="online"><>
-      {slug&&<section className="catalogue-panel" aria-label="Vendor products" aria-busy={catalogueBusy}><h2>{catalogue?.vendorSlug===slug?catalogue.vendorName:selectedSeller?.name??'Online store'}</h2>
+      {slug&&<section className="catalogue-panel" aria-label="Vendor products" aria-busy={catalogueBusy}><h2>{catalogue?.vendorSlug===slug?catalogue.vendorName:selectedSeller?.name??'Product catalogue'}</h2>
       {!canShop && <p>Sign in with a customer account to add products to your cart.</p>}
       <div className="market-search"><label>Search products <input id="marketplace-product-search" placeholder="Search panels, inverters, batteries and more" maxLength={120} value={search} onChange={e => setSearch(e.target.value)} /></label></div>
       <div className="retail-catalogue-layout"><details className="marketplace-category-filter">
-        <summary>Shop by category{selectedCategory !== 'all' && <span> · {categories?.find(category => category.id === selectedCategory)?.name ?? 'Selected category'}</span>}</summary>
+        <summary>Browse by category{selectedCategory !== 'all' && <span> · {categories?.find(category => category.id === selectedCategory)?.name ?? 'Selected category'}</span>}</summary>
         <CategoryNav categories={categories??[]} selected={selectedCategory} onSelect={categoryChanged} total={catalogue?.catalogueTotal??0}/>
       </details><div className="catalogue-results"><div className="catalogue-toolbar"><BrandFilter brands={catalogue?.vendorSlug===slug?catalogue.brands:undefined} value={brand} onChange={value=>{setBrand(value);setPage(0);}}/><label>Sort products<select value={sort} onChange={event=>{setSort(event.target.value);setPage(0);}}><option value="name">Name A–Z</option><option value="price-low">Price: low to high</option><option value="price-high">Price: high to low</option></select></label><label className="check-label"><input type="checkbox" checked={inStockOnly} onChange={event=>{setInStockOnly(event.target.checked);setPage(0);}}/> In stock only</label><button type="button" className="secondary marketplace-clear-filters" onClick={clearFilters} disabled={selectedCategory==='all'&&!search&&!brand&&!inStockOnly&&sort==='name'}>Clear filters</button><span role="status">{catalogueBusy?'Searching catalogue...':catalogueError?'Results unavailable':`${catalogue?.totalElements??0} products found`}</span></div>
       {catalogueBusy&&<p role="status">Loading products...</p>}{!catalogueBusy&&catalogueError&&<p role="alert">{catalogueError} <button onClick={()=>setStockRevision(value=>value+1)}>Retry catalogue</button></p>}

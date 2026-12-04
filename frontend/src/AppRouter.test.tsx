@@ -37,8 +37,10 @@ it('opens the platform-selected public storefront and product URLs without grant
     return { vendorSlug: 'solar', vendorName: 'Solar Vendor', items: [], categories: [], totalElements: 0 };
   });
   render(<AppRouter />);
-  expect(await screen.findByRole('heading', { name: 'Solar Vendor' })).toBeTruthy();
-  act(() => navigateTo('/shop'));
+  expect(await screen.findByRole('heading', { name: 'Make more of every sunrise.' })).toBeTruthy();
+  expect(screen.queryByText('Solar Vendor')).toBeNull();
+  expect(vi.mocked(marketplaceApi).mock.calls.some(([path]) => path.includes('/catalogue'))).toBe(false);
+  fireEvent.click(screen.getByRole('link', { name: 'Explore products' }));
   await waitFor(()=>expect(window.location.pathname).toBe('/vendors/solar/products'));
   expect(screen.getByRole('heading', { name: 'Solar Vendor' })).toBeTruthy();
   act(() => navigateTo('/vendors/solar/products/12'));
@@ -113,7 +115,7 @@ it.each([
   expect(screen.getByRole('heading', { name: section })).toBeTruthy();
   expect(document.title).toBe(title + ' | Saumya Solar');
   expect(screen.queryByRole('alert')).toBeNull();
-  expect(screen.queryByRole('link', { name: 'Request a quote or survey' })).toBeNull();
+  expect(screen.getByRole('link', { name: 'Request a Quote / Survey' }).getAttribute('href')).toBe('/request-quote');
   const related = screen.getByRole('main').querySelector<HTMLAnchorElement>('a[href="' + relatedPath + '"]');
   expect(related?.textContent).toBe(relatedTitle);
   act(() => related?.click());
@@ -130,7 +132,7 @@ it('opens About and the dedicated quote and survey page publicly and sends enqui
   render(<AppRouter />);
   expect(await screen.findByRole('heading', { level: 1, name: 'About' })).toBeTruthy();
   fireEvent.click(screen.getByRole('main').querySelector('a[href="/request-quote"]')!);
-  expect(await screen.findByRole('heading', { level: 1, name: 'Request a quote or survey' })).toBeTruthy();
+  expect(await screen.findByRole('heading', { level: 1, name: 'Request a Quote / Survey' })).toBeTruthy();
   expect(await screen.findByRole('heading', { name: 'Send a message to Solar Vendor' })).toBeTruthy();
   expect((screen.getByLabelText('What do you need?') as HTMLSelectElement).value).toBe('Get a Quotation');
   expect(screen.queryByRole('link', { name: 'Contact Us' })).toBeNull();

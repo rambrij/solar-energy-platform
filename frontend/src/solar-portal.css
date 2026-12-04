@@ -31,9 +31,10 @@
 
 .solar-directory #vendor-directory { scroll-margin-top: 5rem; }
 
-.app-shell-online .site-header { position: sticky; top: 0; }
+.app-shell-online .site-header { position: sticky; top: 0; column-gap: clamp(12px, 1.6vw, 24px); }
 .marketplace-header-links { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .8rem; }
 .marketplace-menu { position: relative; }
+.marketplace-info-links { display: contents; }
 .marketplace-menu summary { cursor: pointer; padding: .45rem .25rem; font-weight: 700; }
 .marketplace-menu summary:focus-visible { outline: 2px solid var(--solar-leaf); outline-offset: 3px; }
 .site-header .marketplace-menu nav {
@@ -51,16 +52,145 @@
 .marketplace-header-links a { color: var(--solar-ink); font-weight: 700; }
 .marketplace-header-links a[aria-current="page"] { text-decoration-thickness: 3px; }
 .marketplace-header-links .marketplace-enquiry-link {
-  background: #136550;
+  background: var(--solar-leaf);
   color: white;
-  padding: .3rem .55rem;
-  font-size: .75rem;
+  padding: .55rem .85rem;
+  font-size: .82rem;
   line-height: 1.25;
   display: inline-flex;
   align-items: center;
-  min-height: 32px;
+  min-height: 40px;
   border-radius: .45rem;
   text-decoration: none;
+}
+.site-header .marketplace-header-links .marketplace-enquiry-link:hover,
+.site-header .marketplace-header-links .marketplace-enquiry-link[aria-current="page"] {
+  background: var(--solar-ink);
+  color: white;
+}
+
+.app-shell-landing {
+  background: #f8faf5;
+}
+.app-shell-landing .brand small,
+.app-shell-landing .site-footer span:last-child { color: var(--solar-muted); }
+.app-shell-landing .header-tools { flex-wrap: wrap; }
+.app-shell-landing .workspace-layout {
+  display: block;
+  width: min(100%, 1550px);
+  padding-inline: clamp(.75rem, 3.5vw, 3.5rem);
+}
+.app-shell-landing .workspace-content > .workspace {
+  padding-block: clamp(1rem, 3vw, 2.75rem) clamp(2.5rem, 6vw, 6rem);
+}
+.solar-landing {
+  display: grid;
+  gap: clamp(2.5rem, 6vw, 5.5rem);
+  color: var(--solar-ink);
+}
+.solar-landing .solar-landing-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  border-radius: clamp(1rem, 2vw, 1.75rem);
+  background: #103d32;
+  color: #f7fbf5;
+}
+.solar-landing-intro {
+  align-self: center;
+  padding: clamp(1.5rem, 4.8vw, 5rem);
+}
+.solar-landing-intro .solar-landing-kicker {
+  margin: 0 0 1.1rem;
+  color: #c6e8a9;
+  font-size: .8rem;
+  font-weight: 750;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+.solar-landing h1,
+.solar-landing h2 {
+  margin: 0;
+  font-family: Georgia, serif;
+  font-weight: 500;
+  letter-spacing: -.045em;
+  text-wrap: balance;
+}
+.solar-landing h1 {
+  color: inherit;
+  font-size: clamp(2.65rem, 5.5vw, 6rem);
+  line-height: .99;
+}
+.solar-landing h1 em { display: block; color: #d4efb9; }
+.solar-landing-intro > p:not(.solar-landing-kicker) {
+  margin: 1.25rem 0 1.75rem;
+  max-width: 38ch;
+  color: #e0ece3;
+  font-size: clamp(.95rem, 1.25vw, 1.15rem);
+  line-height: 1.65;
+}
+.solar-landing-hero img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: cover;
+  object-position: 84% center;
+}
+.solar-landing-actions { display: flex; flex-wrap: wrap; gap: .65rem; }
+.solar-landing-actions a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .4rem;
+  min-height: 46px;
+  padding: .65rem 1rem;
+  border: 1px solid transparent;
+  border-radius: .55rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+.solar-landing-actions a:focus-visible { outline-color: white; }
+.solar-landing-actions .solar-landing-primary { background: #d4efb9; color: #103d32; }
+.solar-landing-actions .solar-landing-primary:hover { background: #edf8df; }
+.solar-landing-actions .solar-landing-secondary { border-color: #91b9a6; color: white; }
+.solar-landing-actions .solar-landing-secondary:hover { background: #235548; }
+.solar-landing .solar-landing-resources {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.solar-landing-section-heading { margin-bottom: 1.5rem; }
+.solar-landing h2 { color: var(--solar-ink); font-size: clamp(2rem, 4vw, 3.65rem); line-height: 1.05; }
+.solar-landing-resources p { color: var(--solar-muted); line-height: 1.6; }
+.solar-landing-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
+.solar-landing-grid article {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  padding: clamp(1.15rem, 2.4vw, 2rem);
+  border: 1px solid var(--solar-border);
+  border-radius: 1rem;
+  background: white;
+}
+.solar-landing-grid h3 { margin: 0; color: var(--solar-ink); font-size: clamp(1.05rem, 2vw, 1.4rem); }
+.solar-landing-grid p { margin: .6rem 0 1rem; }
+.solar-landing-grid a { justify-self: start; padding-block: .35rem; color: var(--solar-leaf); font-weight: 750; }
+
+@media (max-width: 720px) {
+  .solar-landing .solar-landing-hero, .solar-landing-grid { grid-template-columns: minmax(0, 1fr); }
+  .solar-landing-hero img { height: clamp(190px, 55vw, 340px); }
+}
+@media (max-width: 700px) {
+  .app-shell-online .site-header .brand { flex-basis: 165px; }
+  .marketplace-header-links { margin-inline-start: auto; }
+  .site-header .marketplace-menu nav {
+    inset-inline: auto 0;
+    width: min(18rem, calc(100vw - 2rem));
+  }
+  .app-shell-landing .workspace-content { padding-inline: 0; }
 }
 .marketplace-workspace .retail-catalogue-layout { grid-template-columns: minmax(0, 1fr); }
 .marketplace-products-menu {
@@ -132,6 +262,10 @@
 
 @media (min-width: 1050px) {
   .marketplace-menu > summary { display: none; }
+  .marketplace-info-links { display: flex; align-items: center; white-space: nowrap; }
+  .site-header .marketplace-menu nav > a,
+  .site-header .marketplace-info-links > a:not(.marketplace-enquiry-link),
+  .site-header .marketplace-products-menu > a { padding-inline: .55rem; margin-inline: 0; }
   .site-header .marketplace-menu nav {
     position: static;
     display: flex;
@@ -160,6 +294,13 @@
     background: white;
     box-shadow: 0 12px 30px #133f3726;
   }
+}
+@media (min-width: 1050px) and (max-width: 1180px) {
+  .app-shell-online .marketplace-header-links { grid-column: 1 / -1; }
+}
+@media (min-width: 1181px) {
+  .app-shell-online .site-header { grid-template-columns: max-content minmax(0, 1fr) max-content; }
+  .app-shell-online .marketplace-header-links { justify-content: center; }
 }
 @media (prefers-reduced-motion: reduce) {
   .marketplace-products-panel,

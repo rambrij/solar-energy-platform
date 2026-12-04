@@ -23,7 +23,7 @@ export default function AppRouter() {
   else if (path === '/' || path === '/shop' || isSolarPackagePath(path)
     || marketplacePublicPages.some(guide => guide.path === path) || path.startsWith('/vendors/')
     || path === '/customer' || path.startsWith('/customer/')) content = <Marketplace />;
-  else content = <main><h1>Page not found</h1><a href="/">Return to the marketplace</a></main>;
+  else content = <main><h1>Page not found</h1><a href="/">Return home</a></main>;
 
   return <SessionBootstrap><WorkspaceErrorBoundary>{content}</WorkspaceErrorBoundary></SessionBootstrap>;
 }

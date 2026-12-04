@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { apiAs, demo, ensureCustomSalesRole, signIn } from './helpers';
 
-test('Public marketplace: platform-selected store and catalogue are available without login', async ({ page, request }) => {
+test('Solar home and the selected catalogue are available without login', async ({ page, request }) => {
   const storefrontResponse = await request.get('/api/v1/marketplace/storefront');
   expect(storefrontResponse.status()).toBe(200);
   const selectedSeller = await storefrontResponse.json() as { slug: string; name: string };
@@ -10,9 +10,13 @@ test('Public marketplace: platform-selected store and catalogue are available wi
   expect(selectedSeller.name).toBeTruthy();
 
   await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Make more of every sunrise.' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Vendor products' })).toHaveCount(0);
+  await expect(page.getByText(selectedSeller.name, { exact: true })).toHaveCount(0);
+  await page.getByRole('link', { name: 'Explore products' }).click();
   const selectedStoreUrl = new RegExp('/vendors/' + selectedSeller.slug + '/products');
   await expect(page).toHaveURL(selectedStoreUrl);
-  await expect(page.getByRole('heading', { name: 'Online Store', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Solar Products', level: 1 })).toBeVisible();
   const catalogue = page.getByRole('region', { name: 'Vendor products' });
   await expect(catalogue).toBeVisible();
   await expect(catalogue.getByRole('heading', { name: selectedSeller.name, level: 2 })).toBeVisible();
@@ -23,7 +27,7 @@ test('Public marketplace: platform-selected store and catalogue are available wi
   await expect(header.getByRole('button', { name: 'Product categories' })).toHaveAttribute('aria-expanded', 'true');
   await expect(header.getByRole('link', { name: 'All products' })).toBeVisible();
   await expect(catalogue.getByRole('navigation', { name: 'Product categories' })).toBeHidden();
-  await catalogue.locator('summary').filter({ hasText: 'Shop by category' }).click();
+  await catalogue.locator('summary').filter({ hasText: 'Browse by category' }).click();
   await expect(catalogue.getByRole('navigation', { name: 'Product categories' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Vendors', exact: true })).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Helio Rural Energy', exact: true })).toHaveCount(0);
@@ -46,6 +50,31 @@ test('Public marketplace: platform-selected store and catalogue are available wi
   expect((await request.get('/api/v1/vendor/pos/sessions/active')).status()).toBe(401);
   expect((await request.get('/api/v1/marketplace/vendors/helio-rural/catalogue')).status()).toBe(404);
   expect((await request.get('/api/v1/marketplace/vendors/helio-rural/packages')).status()).toBe(404);
+});
+
+test('Solar home fits mobile and tablet widths and links to the quote form beside About', async ({ page }) => {
+  for (const width of [320, 390, 768, 1050, 1440]) {
+    await page.setViewportSize({ width, height: 850 });
+    await page.goto('/');
+    await expect(page.getByRole('heading', { level: 1, name: 'Make more of every sunrise.' })).toBeVisible();
+    await expect.poll(() => page.getByRole('img', { name: 'Solar panels installed on a rooftop' }).evaluate(
+      (image: HTMLImageElement) => image.naturalWidth,
+    )).toBeGreaterThan(0);
+    const layout = await page.evaluate(() => ({ content: document.documentElement.scrollWidth, viewport: window.innerWidth }));
+    expect(layout.content, `Unexpected horizontal overflow at ${width}px`).toBeLessThanOrEqual(layout.viewport);
+  }
+  await page.setViewportSize({ width: 320, height: 850 });
+  await page.getByText('☰ Menu', { exact: true }).click();
+  const nav = page.getByRole('navigation', { name: 'Main navigation' });
+  const links = await nav.getByRole('link').allTextContents();
+  expect(links.slice(-2)).toEqual(['About', 'Request a Quote / Survey']);
+  const menuBounds = await nav.boundingBox();
+  expect(menuBounds?.x).toBeGreaterThanOrEqual(0);
+  expect(menuBounds!.x + menuBounds!.width).toBeLessThanOrEqual(320);
+  await nav.getByRole('link', { name: 'Request a Quote / Survey' }).click();
+  await expect(page).toHaveURL(/\/request-quote$/);
+  await expect(page.getByLabel('What do you need?')).toBeVisible();
+  await expect(nav).toBeHidden();
 });
 
 test('Anonymous visitor: Vendor POS explains the required staff sign-in and hides customer registration', async ({ page }) => {
@@ -816,7 +845,7 @@ test('Public solar guides support direct entry and navigation at mobile and desk
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(1280);
 });
 
-test('About stays in the mobile menu and the quote button opens its own public page', async ({ page }) => {
+test('About and the quote link stay together in the mobile menu', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/about');
   await expect(page.getByRole('heading', { level: 1, name: 'About' })).toBeVisible();
@@ -824,10 +853,9 @@ test('About stays in the mobile menu and the quote button opens its own public p
   const navigation = page.getByRole('navigation', { name: 'Main navigation' });
   await expect(navigation.getByRole('link', { name: 'About' })).toHaveAttribute('aria-current', 'page');
   await expect(navigation.getByRole('link', { name: 'Contact Us' })).toHaveCount(0);
-  await page.getByText('☰ Menu', { exact: true }).click();
-  await page.getByRole('banner').getByRole('link', { name: 'Request a quote or survey' }).click();
+  await navigation.getByRole('link', { name: 'Request a Quote / Survey' }).click();
   await expect(page).toHaveURL(/\/request-quote$/);
-  await expect(page.getByRole('heading', { level: 1, name: 'Request a quote or survey' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Request a Quote / Survey' })).toBeVisible();
   await expect(page.getByLabel('What do you need?')).toHaveValue('Get a Quotation');
   await expect(page.getByRole('region', { name: 'Vendor products' })).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);

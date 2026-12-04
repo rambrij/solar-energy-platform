@@ -134,11 +134,11 @@ it('keeps public discovery breadcrumbs aligned with the route without exposing c
   render(<Shell mode="online"><section><h2>Public storefront content</h2></section></Shell>);
   expect(await screen.findByText('Public storefront content')).toBeTruthy();
   const breadcrumbs = within(screen.getByRole('navigation', { name: 'Breadcrumb' }));
-  expect(breadcrumbs.getByRole('link', { name: 'Marketplace' })).toBeTruthy();
-  expect(breadcrumbs.getByRole('link', { name: 'Shop' }).getAttribute('href')).toBe('/vendors/solar-partner/products');
-  expect(breadcrumbs.getByText('Online Store')).toBeTruthy();
+  expect(breadcrumbs.getByRole('link', { name: 'Home' }).getAttribute('href')).toBe('/');
+  expect(breadcrumbs.getByRole('link', { name: 'Catalogue' }).getAttribute('href')).toBe('/vendors/solar-partner/products');
+  expect(breadcrumbs.getByText('Solar Products')).toBeTruthy();
   expect(screen.queryByRole('link', { name: 'Cart' })).toBeNull();
-  expect(screen.getByRole('heading', { name: 'Online Store', level: 1 })).toBeTruthy();
+  expect(screen.getByRole('heading', { name: 'Solar Products', level: 1 })).toBeTruthy();
 });
 
 it('fails closed while permissions are loading and after an unresolved permission error', async () => {
@@ -189,6 +189,7 @@ it('removes vendor navigation immediately when the active actor changes to CUSTO
 });
 
 it('updates the URL and selected workspace using sidebar navigation', async () => {
+  window.history.replaceState({}, '', '/shop');
   grantPermissions(['CUSTOMER']);
   render(<Shell mode="online"><section><h2>Marketplace page</h2></section></Shell>);
   const workspace=within(screen.getByRole('navigation', { name: 'Workspace sections' }));
@@ -264,6 +265,7 @@ it('moves focus into the mobile drawer, traps tab navigation and restores focus 
 });
 
 it('closes the mobile drawer after navigation and focuses the destination content', async () => {
+  window.history.replaceState({}, '', '/shop');
   grantPermissions(['CUSTOMER']);
   render(<Shell mode="online"><section><h2>Marketplace content remains mounted</h2></section></Shell>);
   const toggle = screen.getByRole('button', { name: 'Open workspace menu' });

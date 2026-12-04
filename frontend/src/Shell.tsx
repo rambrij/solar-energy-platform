@@ -55,7 +55,8 @@ export default function Shell({ mode, children, availableIds, marketplaceNavigat
 
   // The platform-selected storefront remains public. Customer account routes and
   // every POS entry require their matching actor.
-  const publicRoute = mode === 'online' && (['storefront-products', 'storefront-packages'].includes(route) || marketplacePublicPages.some(guide => guide.route === route));
+  const landing = mode === 'online' && route === 'solar-home';
+  const publicRoute = mode === 'online' && (landing || ['storefront-products', 'storefront-packages'].includes(route) || marketplacePublicPages.some(guide => guide.route === route));
   const routeAllowed = publicRoute || (!loading && actorMatchesWorkspace && items.some(item => item.id === route));
   // Public storefront routes remain meaningful without a signed-in customer.
   const breadcrumbItems = publicRoute ? allItems : items;
@@ -64,8 +65,7 @@ export default function Shell({ mode, children, availableIds, marketplaceNavigat
   const defaultExpandedGroup = selected?.group && groups.includes(selected.group) ? selected.group : groups[0] ?? null;
   const [expandedGroup, setExpandedGroup] = useState<string | null>(() => defaultExpandedGroup);
   useEffect(() => { setExpandedGroup(defaultExpandedGroup); }, [route, defaultExpandedGroup, groups.join('|')]);
-  const homePath = mode === 'pos' ? '/vendor/pos' : marketplaceNavigation?.storefrontSlug
-    ? '/vendors/' + encodeURIComponent(marketplaceNavigation.storefrontSlug) + '/products' : '/shop';
+  const homePath = mode === 'pos' ? '/vendor/pos' : '/';
 
   function closeMobileMenu(restoreToggleFocus = false) {
     setOpen(false);
@@ -124,7 +124,7 @@ export default function Shell({ mode, children, availableIds, marketplaceNavigat
   }
 
   return (
-    <div className={`app-shell app-shell-${mode}`}>
+    <div className={`app-shell app-shell-${mode}${landing ? ' app-shell-landing' : ''}`}>
       <a className="skip-link" href="#main-content">Skip to content</a>
       <header className="site-header">
         <a className="brand" href={homePath} onClick={mode === 'online' ? followWorkspaceLink : undefined} aria-label="Saumya Solar home">
@@ -133,33 +133,36 @@ export default function Shell({ mode, children, availableIds, marketplaceNavigat
         </a>
         {mode === 'online' && <MarketplaceNavigation route={route} {...marketplaceNavigation} />}
         <div className="header-tools">
+          {landing && items.filter(item => ['customer-dashboard', 'customer-cart'].includes(item.id)).map(item =>
+            <a key={item.id} href={item.path} onClick={followWorkspaceLink}>{item.label}</a>
+          )}
           <SessionControls greetCustomer={mode === 'online'} loginAudience={mode === 'pos' ? 'vendor' : 'customer'} customerDisplayName={customerDisplayName} />
         </div>
       </header>
 
-      <div className="workspace-bar">
-        <span className="workspace-label"><span className="status-dot" />{mode === 'pos' ? 'Retail Workspace' : 'Solar Marketplace'}</span>
-        <span className="workspace-context">{mode === 'pos' ? 'Store Operations' : 'Shop the platform-selected solar vendor'}</span>
-        {mode === 'pos' && <span className="workspace-bar-note" aria-label="Authenticated vendor and assigned branch">
+      {mode === 'pos' && <div className="workspace-bar">
+        <span className="workspace-label"><span className="status-dot" />Retail Workspace</span>
+        <span className="workspace-context">Store Operations</span>
+        <span className="workspace-bar-note" aria-label="Authenticated vendor and assigned branch">
           <strong>{permissions?.vendorName || 'Vendor workspace'}</strong>
           <span>{permissions?.branchName || (permissions?.branchId != null ? 'Branch #' + permissions.branchId : 'Branch unavailable')}</span>
-        </span>}
-      </div>
+        </span>
+      </div>}
 
       <div className="workspace-layout">
-        <aside className={`workspace-menu ${open ? 'menu-open' : ''}`} role={open ? 'dialog' : undefined} aria-modal={open ? true : undefined} aria-label="Workspace menu">
+        {!landing && <aside className={`workspace-menu ${open ? 'menu-open' : ''}`} role={open ? 'dialog' : undefined} aria-modal={open ? true : undefined} aria-label="Workspace menu">
           {open && <div className="workspace-menu-backdrop" aria-hidden="true" onClick={() => closeMobileMenu(true)} />}
           <button type="button" ref={toggle} className="workspace-menu-toggle" aria-label={open ? 'Close workspace menu' : 'Open workspace menu'} aria-expanded={open} aria-controls={navigationId} onClick={() => setOpen(value => !value)}>
             <span aria-hidden="true">{open ? '×' : '☰'}</span> {open ? 'Close workspace menu' : 'Open workspace menu'}
           </button>
           <nav ref={navigationRef} id={navigationId} className="workspace-navigation" aria-label="Workspace sections">
             <div className="workspace-drawer-header">
-              <span>{mode === 'pos' ? 'Store operations' : 'Marketplace'} navigation</span>
+              <span>{mode === 'pos' ? 'Store operations' : 'Customer'} navigation</span>
               <button type="button" className="workspace-drawer-close" aria-label="Close workspace navigation" onClick={() => closeMobileMenu(true)}>×</button>
             </div>
             <div className="workspace-menu-heading">
               <span className="workspace-menu-kicker">WORKSPACE</span>
-              <strong>{mode === 'pos' ? 'Store operations' : 'Marketplace'}</strong>
+              <strong>{mode === 'pos' ? 'Store operations' : 'Customer account'}</strong>
               <span>{mode === 'pos' ? 'Sales, stock and service' : 'Browse and manage purchases'}</span>
             </div>
             {groups.map((group, index) => {
@@ -182,21 +185,21 @@ export default function Shell({ mode, children, availableIds, marketplaceNavigat
             })}
             <div className="workspace-menu-foot"><span className="status-dot" /> Your workspace is connected</div>
           </nav>
-        </aside>
+        </aside>}
 
         <div className="workspace-content">
-          <div className="workspace-topline">
+          {!landing && <div className="workspace-topline">
             <nav className="workspace-breadcrumb" aria-label="Breadcrumb">
               <ol>
-                <li><a href={homePath}>{mode === 'pos' ? 'Store POS' : 'Marketplace'}</a></li>
+                <li><a href={homePath} onClick={mode === 'online' ? followWorkspaceLink : undefined}>{mode === 'pos' ? 'Store POS' : 'Home'}</a></li>
                 {selected && <>
                   <li><a href={navigationPath(mode, breadcrumbItems.find(item => item.group === selected.group)?.id ?? selected.id)}>{selected.group}</a></li>
                   <li aria-current="page"><span>{selected.label}</span></li>
                 </>}
               </ol>
             </nav>
-            <span className="workspace-mode-label">{mode === 'pos' ? 'RETAIL OPERATIONS' : publicRoute ? 'PUBLIC MARKETPLACE' : 'CUSTOMER PORTAL'}</span>
-          </div>
+            {!publicRoute && <span className="workspace-mode-label">{mode === 'pos' ? 'RETAIL OPERATIONS' : 'CUSTOMER PORTAL'}</span>}
+          </div>}
           {selected && <div className="workspace-page-heading">
             <div><h1>{selected.label}</h1><p>{selected.description}</p></div>
             <span className="workspace-page-group">{selected.group}</span>

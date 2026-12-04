@@ -4,7 +4,7 @@ export const marketplaceGuides = [
   { route: 'mounting-structures', path: '/mounting-structures', label: 'Mounting Guide' },
 ] as const;
 
-export const marketplaceQuotePage = { route: 'request-quote', path: '/request-quote', label: 'Request a quote or survey' } as const;
+export const marketplaceQuotePage = { route: 'request-quote', path: '/request-quote', label: 'Request a Quote / Survey' } as const;
 export const marketplaceInfoPages = [
   { route: 'about', path: '/about', label: 'About' },
   marketplaceQuotePage,
@@ -60,7 +60,7 @@ const pos: NavigationItem[] = [
 ];
 
 const online: NavigationItem[] = [
-  { id: 'storefront-products', label: 'Online Store', group: 'Shop', description: 'Browse products from the single vendor selected by the Platform Super Admin.', path: '/shop' },
+  { id: 'storefront-products', label: 'Solar Products', group: 'Catalogue', description: 'Explore panels, inverters, batteries and mounting equipment.', path: '/shop' },
   { id: 'customer-cart', label: 'Cart', group: 'Cart', description: 'Review your items, quantities and order estimate.', path: '/customer/cart' },
   { id: 'online-checkout', label: 'Reserve Vendor Cart', group: 'Cart', description: 'Review existing reservation and checkout steps for your vendor cart.', path: '/customer/reserved-cart' },
   { id: 'saved-vendor-carts', label: 'Saved Vendor Carts', group: 'Cart', description: 'Load and restore your archived vendor carts.', path: '/customer/saved-carts' },
@@ -135,7 +135,8 @@ export function resolveWorkspaceRoute(mode: WorkspaceMode, pathname = window.loc
     if (isSolarPackagePath(path)) return 'storefront-packages';
     // Do not let the generic /shop navigation entry claim malformed or unknown shop URLs.
     if (path.startsWith('/shop/')) return 'not-found';
-    if (path === '/' || path === '/shop') return 'storefront-products';
+    if (path === '/') return 'solar-home';
+    if (path === '/shop') return 'storefront-products';
     if (vendorStorefrontLocation(path)) return 'storefront-products';
     if (path === '/customer') return 'customer-dashboard';
   }

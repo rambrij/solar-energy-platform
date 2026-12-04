@@ -20,7 +20,7 @@ export default function MarketplaceInfoPage({ page, seller, sellerLoading }: {
       <h1>{page.label}</h1>
       <p>{enquiry
         ? 'Ask about products, request a quotation, or arrange a site survey.'
-        : 'Saumya Solar brings solar products, packages, and practical buying guides together in one online store.'}</p>
+        : 'Saumya Solar helps you explore solar equipment and plan a system for your home or business.'}</p>
     </header>
     {enquiry ? <div className="solar-guide-checklist marketplace-enquiry">
       {seller
@@ -30,7 +30,7 @@ export default function MarketplaceInfoPage({ page, seller, sellerLoading }: {
     </div> : <>
       <section className="solar-guide-checklist">
         <h2>Plan your solar purchase</h2>
-        <p>Browse the selected online seller’s products and published packages. Use the Solar Technology and Mounting Guide pages to compare options before requesting a quotation or site survey.</p>
+        <p>Compare solar equipment and complete packages. Use the Solar Technology and Mounting Guide pages to narrow down your options before requesting a quote or site survey.</p>
       </section>
       <div className="solar-guide-actions">
         <a href="/shop" onClick={followWorkspaceLink}>Browse products</a>

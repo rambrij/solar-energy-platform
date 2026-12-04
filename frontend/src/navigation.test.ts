@@ -27,7 +27,7 @@ it('resolves current workspace paths only', () => {
 });
 
 it('routes only the selected-storefront route shape and valid product detail IDs', () => {
-  expect(resolveWorkspaceRoute('online', '/')).toBe('storefront-products');
+  expect(resolveWorkspaceRoute('online', '/')).toBe('solar-home');
   expect(resolveWorkspaceRoute('online', '/shop')).toBe('storefront-products');
   expect(resolveWorkspaceRoute('online', '/shop/solar-packages')).toBe('storefront-packages');
   expect(resolveWorkspaceRoute('online', '/shop/solar-packages/961007')).toBe('storefront-packages');

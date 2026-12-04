@@ -95,7 +95,7 @@ A customer's global account does not make any vendor's private CRM data globally
 
 All customers and vendors use one common platform domain, for example:
 
-- Marketplace: https://marketplace.example.com/ (redirects to the platform-selected storefront)
+- Solar landing page: https://marketplace.example.com/ (links to the selected seller's catalogue and the quote/survey page)
 - Public shop: https://marketplace.example.com/shop
 - Selected vendor storefront: https://marketplace.example.com/vendors/{selectedVendorSlug}/products
 

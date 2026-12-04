@@ -203,7 +203,8 @@ Each module owns its persistence and application-service boundary. Cross-module 
 
 Example route design:
 
-- / and /shop — marketplace entry points redirected to the selected seller
+- / — public solar landing page with links to the catalogue and quote/survey page
+- /shop — catalogue entry point redirected to the selected seller
 - /vendors/{selectedVendorSlug}/products — canonical public storefront and catalogue
 - Only `/vendors/{selectedVendorSlug}/products` and its numeric product-detail child route are valid. Bare `/vendors/{slug}` and unselected vendor slugs return not found; no legacy storefront aliases or redirects are supported.
 - /vendors/{vendorSlug}/products/{productSlug} — product detail
@@ -1484,7 +1485,7 @@ Adapters:
 ## 23. Screen catalogue
 
 ### Public marketplace
-- Landing page redirected to the single platform-selected vendor storefront; selected vendor product/package search/detail, enquiry/quotation request, login/register and legal pages. No public vendor directory or seller selector.
+- Public solar landing page with links to the single platform-selected vendor's catalogue and the quote/survey page. Other public screens include selected vendor product/package search and detail, enquiry/quotation request, login/register and legal pages. No public vendor directory or seller selector.
 
 ### Global customer portal
 - Global dashboard, profile, order history across vendors, vendor-labelled order details, cart, cart-switch confirmation, checkout, invoices/receipts, payment status, shipments, returns/refunds, installation, warranty, service and notifications.

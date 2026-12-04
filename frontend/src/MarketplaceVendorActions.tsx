@@ -51,42 +51,100 @@ export default function MarketplaceVendorActions({slug,vendorName,canShop=false,
   const packagesPath = solarPackagesPath(slug);
 
   if(selectedId!==undefined){
-    return <div id="solar-package-detail" tabIndex={-1}>
+    return <div id="solar-package-detail" className="solar-package-detail-page" tabIndex={-1}>
       <section className="catalogue-panel solar-package-detail" aria-label="Solar package details" aria-busy={loading}>
-        <a href={packagesPath} onClick={followWorkspaceLink}>← Back to solar packages</a>
-        {error?<div role="alert"><h1>Solar package unavailable</h1><p>{error}</p><button className="secondary" onClick={()=>setRetry(value=>value+1)}>Retry</button></div>
-        :!detail?<p role="status">Loading solar package details…</p>
+        <div className="solar-package-detail-toolbar">
+          <a className="solar-package-back-link" href={packagesPath} onClick={followWorkspaceLink}>
+            <span aria-hidden="true">←</span> Back to solar packages
+          </a>
+          {detail&&!error&&<span className="solar-package-reference">Package SKU · {detail.sku}</span>}
+        </div>
+        {error?<div className="solar-package-state" role="alert"><h1>Solar package unavailable</h1><p>{error}</p><button className="secondary" onClick={()=>setRetry(value=>value+1)}>Retry</button></div>
+        :!detail?<div className="solar-package-state" role="status"><span className="solar-package-loading-mark" aria-hidden="true"/><p>Loading solar package details…</p></div>
         :<>
           <div className="solar-package-detail-layout">
-            <ProductArtwork className="detail-visual" image={detail.image}/>
+            <div className="solar-package-gallery-column">
+              <ProductArtwork className="detail-visual solar-package-detail-art" image={detail.image}/>
+              <div className="solar-package-gallery-note">
+                <span>Vendor-published solar package</span>
+                <strong>{vendorName??slug}</strong>
+              </div>
+            </div>
             <div className="solar-package-detail-info">
-              <span className="eyebrow">{detail.brand??'Solar system'} · {systemLabel(detail.systemType)}</span>
+              <div className="solar-package-badges">
+                <span className="solar-package-pill">{systemLabel(detail.systemType)} system</span>
+                <span className="solar-package-pill">{detail.systemCapacityKw} kW capacity</span>
+                {detail.batteryIncluded&&<span className="solar-package-pill solar-package-pill-accent">Battery included</span>}
+              </div>
+              <span className="eyebrow">{detail.brand??'Solar system'}</span>
               <h1>{detail.name}</h1>
-              <p>{detail.systemCapacityKw} kW system · {detail.batteryIncluded?'Battery bank included':'No battery included'}</p>
-              <p className="package-price">{detail.packagePrice==null?'Price unavailable':`Package price: ${marketplaceMoney(detail.packagePrice)}`}{detail.taxRate!=null?` + ${detail.taxRate}% tax`:''}</p>
-              <p role="status">{detail.inStock?'Required components available for one system':'Currently unavailable: one or more required components are out of stock'}</p>
-              <p>Sold by {vendorName??slug}. Checkout rechecks the package, component publication and inventory at the selected vendor.</p>
-              {detail.description&&<p>{detail.description}</p>}
+              {detail.description&&<p className="solar-package-description">{detail.description}</p>}
+              <div className="solar-package-stock-status" data-available={detail.inStock?'true':'false'} role="status">
+                <span className="solar-package-stock-dot" aria-hidden="true"/>
+                <span>
+                  <strong>{detail.inStock?'Available for purchase':'Currently unavailable'}</strong>
+                  <small>{detail.inStock?'Required components available for one system':'One or more required components are out of stock'}</small>
+                </span>
+              </div>
+              <section className="solar-package-purchase-card" aria-label="Purchase options">
+                <p className="package-price">
+                  Package price: {detail.packagePrice==null?'Price unavailable':marketplaceMoney(detail.packagePrice)}{detail.taxRate!=null?` + ${detail.taxRate}% tax`:''}
+                </p>
+                <p className="solar-package-price-note">The final amount and component availability are rechecked at checkout.</p>
+                <p className="solar-package-seller-copy">Sold by {vendorName??slug}. Checkout rechecks the package, component publication and inventory at the selected vendor.</p>
+                {canShop?<div className="solar-package-purchase">
+                  <label>Quantity
+                    <input aria-label="Quantity" type="number" min="1" max="10000" value={quantity} disabled={disabled} onChange={event=>setQuantity(Number(event.target.value))}/>
+                  </label>
+                  <div className="product-detail-actions">
+                    {onAdd&&<button type="button" disabled={disabled||pendingPackageIds?.has(detail.id)||!detail.inStock||!validQuantity} onClick={()=>onAdd(detail,quantity)}>Add to Cart</button>}
+                    {onBuyNow&&<button type="button" className="detail-buy-now" disabled={disabled||pendingPackageIds?.has(detail.id)||!detail.inStock||!validQuantity} onClick={()=>onBuyNow(detail,quantity)}>Buy Now</button>}
+                  </div>
+                </div>:<div className="solar-package-guest-note">
+                  <strong>Interested in this system?</strong>
+                  <p>Sign in with a global customer account to add this package to your cart.</p>
+                </div>}
+                <a className="solar-package-quote-link" href={marketplaceQuotePage.path+'?packageSku='+encodeURIComponent(detail.sku)} onClick={followWorkspaceLink}>Ask this vendor about this package</a>
+              </section>
+            </div>
+          </div>
+          <div className="solar-package-detail-sections">
+            <section className="solar-package-detail-card solar-package-specification-card" aria-label="Package specifications">
+              <header>
+                <span className="eyebrow">System overview</span>
+                <h2>Package specifications</h2>
+              </header>
               <dl className="product-facts">
                 <div><dt>Package SKU</dt><dd>{detail.sku}</dd></div>
                 <div><dt>System type</dt><dd>{systemLabel(detail.systemType)}</dd></div>
                 <div><dt>System capacity</dt><dd>{detail.systemCapacityKw} kW</dd></div>
                 <div><dt>Battery</dt><dd>{detail.batteryIncluded?'Included':'Not included'}</dd></div>
               </dl>
-              {detail.technicalSpecifications&&<><h2>Technical specifications</h2><p className="solar-package-specs">{detail.technicalSpecifications}</p></>}
-              <h2>Included components</h2>
-              <ul className="solar-package-components">{(detail.items??[]).map(component=><li key={component.productId}><strong>{roleLabel(component.componentRole??'ACCESSORY')}</strong>: {component.name} × {component.quantity}</li>)}</ul>
-              <h2>Warranty</h2><p>{detail.warrantySummary||'Warranty coverage is confirmed against the supplied manufacturer warranty cards.'}</p>
-              {canShop&&<div className="solar-package-purchase">
-                <label>Quantity<input aria-label="Quantity" type="number" min="1" max="10000" value={quantity} disabled={disabled} onChange={event=>setQuantity(Number(event.target.value))}/></label>
-                <div className="product-detail-actions">
-                  {onAdd&&<button type="button" disabled={disabled||pendingPackageIds?.has(detail.id)||!detail.inStock||!validQuantity} onClick={()=>onAdd(detail,quantity)}>Add to Cart</button>}
-                  {onBuyNow&&<button type="button" className="detail-buy-now" disabled={disabled||pendingPackageIds?.has(detail.id)||!detail.inStock||!validQuantity} onClick={()=>onBuyNow(detail,quantity)}>Buy Now</button>}
-                </div>
-              </div>}
-              {!canShop&&<p>Sign in with a global customer account to add this package to your cart.</p>}
-              <a href={marketplaceQuotePage.path+'?packageSku='+encodeURIComponent(detail.sku)} onClick={followWorkspaceLink}>Ask this vendor about this package</a>
-            </div>
+            </section>
+            {detail.technicalSpecifications&&<section className="solar-package-detail-card" aria-label="Technical specifications">
+              <header>
+                <span className="eyebrow">Engineering details</span>
+                <h2>Technical specifications</h2>
+              </header>
+              <p className="solar-package-specs">{detail.technicalSpecifications}</p>
+            </section>}
+            <section className="solar-package-detail-card" aria-label="Included components">
+              <header>
+                <span className="eyebrow">What's in the package</span>
+                <h2>Included components</h2>
+              </header>
+              <ul className="solar-package-components">{(detail.items??[]).map(component=><li key={component.productId}>
+                <span><strong>{roleLabel(component.componentRole??'ACCESSORY')}</strong><small>{component.name}</small></span>
+                <span className="solar-package-component-quantity">Qty {component.quantity}</span>
+              </li>)}</ul>
+            </section>
+            <section className="solar-package-detail-card solar-package-warranty-card" aria-label="Warranty">
+              <header>
+                <span className="eyebrow">Peace of mind</span>
+                <h2>Warranty</h2>
+              </header>
+              <p>{detail.warrantySummary||'Warranty coverage is confirmed against the supplied manufacturer warranty cards.'}</p>
+            </section>
           </div>
         </>}
       </section>
@@ -97,7 +155,7 @@ export default function MarketplaceVendorActions({slug,vendorName,canShop=false,
     <section aria-label="Solar packages" className="catalogue-panel">
       <h1>Solar packages</h1>
       <p>Compare vendor-published on-grid, off-grid and hybrid systems. Final equipment selection, site suitability and warranty terms are confirmed by the vendor.</p>
-      {error ? <p role="alert">Solar packages could not be loaded. <button onClick={() => setRetry(value => value + 1)}>Retry</button></p>
+      {error ? <p role="alert">Solar packages could not be loaded. <button onClick={() => setRetry(value => value+1)}>Retry</button></p>
         : !packages ? <p role="status">Loading solar packages…</p>
         : packages.length === 0 ? <p>This vendor has no published solar packages.</p>
         : <ul className="product-grid solar-package-grid">{packages.map(item => <li key={item.id} className="product-card solar-package-card">

@@ -79,8 +79,9 @@ export default function ReservedDrafts({ mode, session, cartId, items = [], invo
     } finally { setBusy(false); }
   }
   function create() { void run({ action: 'create', key: crypto.randomUUID(), ...(mode==='online'&&deliveryAddress.trim()?{needsDeliveryAddress:true}:{}), body: mode === 'pos' ? { sessionId: session, items, invoiceRequested, discounts,...(buyer?{buyer}:{}) } : { expectedCartId: cartId } }); }
+  const DraftHeading = mode === 'pos' ? 'h3' : 'h2';
   return <section id={mode === 'online' ? 'online-checkout' : 'reserved-pos-checkout'} aria-label={mode === 'pos' ? 'Reserved POS sales' : 'Reserved online drafts'}>
-    <h2>{mode === 'pos' ? 'Reserve and complete a walk-in sale' : 'Reserve your vendor cart'}</h2>
+    {mode === 'pos' && <h2>Reserve and complete a walk-in sale</h2>}
     <p>Stock is held until the displayed expiry. A draft is unpaid. Check the reserved order payment status/options before taking funds. Online simulation is separate from independently verified vendor terminal tenders.</p>
     {error && <p role="alert">{error}</p>}
     {mode==='online'&&(cartId||pending?.needsDeliveryAddress)&&<div><label htmlFor={deliveryAddressId}>Delivery address</label>
@@ -98,7 +99,7 @@ export default function ReservedDrafts({ mode, session, cartId, items = [], invo
     {mode==='pos'&&visibleDrafts.length>0&&shownDrafts.length===0&&<p role="status">{tab==='held'?'No bills are on hold. Reserve a sale to hold it with its stock.':'No completed bills yet.'}</p>}
     <div id="held-tab-panel" role={mode==='pos'&&visibleDrafts.length>0?'tabpanel':undefined} aria-labelledby={mode==='pos'&&visibleDrafts.length>0?`held-tab-${tab}`:undefined}>
     {shownDrafts.map(draft => <section key={draft.id} aria-label={`Draft ${draft.id}`}>
-      <h3>{draft.vendorName} · {draft.status}</h3><p>Reference {draft.id} · Expires {new Date(draft.expiresAt).toLocaleString()} · Total {Number(draft.total).toFixed(2)}</p>{mode==='pos'&&draft.status==='DRAFT'&&<p className="hold-timer" role="timer" aria-label="Time left on hold">Time left on hold: {formatTimeLeft(Date.parse(draft.expiresAt)-now)}</p>}
+      <DraftHeading>{draft.vendorName} · {draft.status}</DraftHeading><p>Reference {draft.id} · Expires {new Date(draft.expiresAt).toLocaleString()} · Total {Number(draft.total).toFixed(2)}</p>{mode==='pos'&&draft.status==='DRAFT'&&<p className="hold-timer" role="timer" aria-label="Time left on hold">Time left on hold: {formatTimeLeft(Date.parse(draft.expiresAt)-now)}</p>}
       <ul>{draft.items.map(line => <li key={`product-${line.productId}`}>{line.name} × {line.quantity}: {Number(line.total).toFixed(2)} (tax {Number(line.tax).toFixed(2)}){Number(line.discount??0)>0&&<> · Discount {Number(line.discount).toFixed(2)}</>}</li>)}
         {(draft.packages??[]).map(line=><li key={`package-${line.packageId}`}><strong>Solar Package · {line.name}</strong> × {line.quantity}: {Number(line.total).toFixed(2)} (tax {Number(line.tax).toFixed(2)}) · {line.systemType.replaceAll('_',' ')} · {line.systemCapacityKw} kW</li>)}</ul><p>{draft.message}</p>
       {draft.status==='DRAFT'&&(draft.expired||Date.parse(draft.expiresAt)<=now)&&<p role="status">Reservation time elapsed. Reload the saved tender balance before taking funds. Unpaid bills must be cancelled; partially paid bills require reconciliation.</p>}

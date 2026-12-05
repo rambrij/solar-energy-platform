@@ -57,8 +57,7 @@ export default function CustomerQuotations(){
   finally{setSavingId(null);}
  }
 
- return <section className="customer-quotations" aria-labelledby="customer-quotations-title">
-  <header><h2 id="customer-quotations-title">My solar quotations</h2><p>Review offers sent by vendors. Each revision shows the prices and taxes that were saved when it was sent.</p></header>
+ return <section className="customer-quotations">
   {error&&<p role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}
   {loading&&<p role="status">Loading your quotations…</p>}
   {!loading&&!quotes.length&&!error&&<p className="empty-state">No quotations have been sent to your verified customer account yet.</p>}
@@ -68,10 +67,10 @@ export default function CustomerQuotations(){
    const expired=awaitingDecision&&new Date(current.validUntil).getTime()<=Date.now();
    const canDecide=awaitingDecision&&!expired;
    return <article className="customer-quotation-card" key={quote.id}>
-    <h3>Quotation #{quote.id}</h3>
+    <h2>Quotation #{quote.id}</h2>
     <p>Status: {quote.status}{quote.convertedOrderId? ` · Order ${quote.convertedOrderId}`:''}</p>
     {quote.revisions.slice().sort((a,b)=>a.revisionNumber-b.revisionNumber).map(revision=><section key={revision.id} aria-label={`Quotation revision ${revision.revisionNumber}`}>
-     <h4>Revision {revision.revisionNumber} · {revision.status}</h4>
+     <h3>Revision {revision.revisionNumber} · {revision.status}</h3>
      <p>{revision.currency} {money(revision.total)} · Valid until {new Date(revision.validUntil).toLocaleString()}</p>
      <button type="button" className="secondary" disabled={savingId!==null}
        onClick={()=>void downloadRevision(quote.id,revision.revisionNumber)}>

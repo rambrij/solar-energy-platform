@@ -304,7 +304,7 @@ test('Platform subscription assignment uses the selected plan version and calend
 test('Customer: purchase history opens only in the customer marketplace context', async ({ page }) => {
   await signIn(page, demo.customer.username, demo.customer.password);
   await page.goto('/customer/purchases');
-  await expect(page.getByRole('heading', { name: 'My orders' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Your Purchases', level: 1 })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Your Purchases' })).toBeVisible();
   await page.goto('/vendors/saumya-rooftops/products');
   await expect(page.getByLabel('Active actor context')).toContainText('Customer');
@@ -585,7 +585,7 @@ test('P3-01: marketplace customer navigation remains responsive and has no horiz
   ]) {
     await page.setViewportSize(viewport);
     await page.goto('/customer/purchases');
-    await expect(page.getByRole('heading', { name: 'My orders' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Your Purchases', level: 1 })).toBeVisible();
     const toggle = page.getByRole('button', { name: 'Open workspace menu' });
     const navigation = page.locator('.workspace-navigation');
     if (viewport.width <= 760) {
@@ -821,7 +821,7 @@ test('Customer: signing out other devices revokes the other browser session and 
     expect(otherProfile.body.id).toBe(currentProfile.body.id);
 
     await page.goto('/customer/profile');
-    await expect(page.getByRole('heading', { name: 'My customer profile' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'My Profile', level: 1 })).toBeVisible();
     await page.getByRole('button', { name: 'Sign out other devices' }).click();
     const confirmation = page.getByRole('dialog', { name: 'Sign out other sessions?' });
     await expect(confirmation).toBeVisible();
@@ -834,7 +834,7 @@ test('Customer: signing out other devices revokes the other browser session and 
 
     // The initiating browser's refresh family is deliberately preserved.
     await page.reload();
-    await expect(page.getByRole('heading', { name: 'My customer profile' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'My Profile', level: 1 })).toBeVisible();
     const stillAuthenticated = await apiAs(page, currentToken, '/api/v1/customer/profile');
     expect(stillAuthenticated.status).toBe(200);
   } finally {
@@ -1141,7 +1141,7 @@ test('Customer: buys On-Grid and Off-Grid solar packages through details, cart a
   await expect(page).toHaveURL(/\/customer\/reserved-cart$/);
 
   const draftsRegion=page.getByRole('region',{name:'Reserved online drafts'});
-  await expect(draftsRegion.getByRole('heading',{name:'Reserve your vendor cart'})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Reserve Vendor Cart',level:1})).toBeVisible();
   const createDraftPromise=page.waitForResponse(response =>
     response.url().endsWith('/api/v1/customer/checkout/drafts')&&response.request().method()==='POST');
   await draftsRegion.getByRole('button',{name:'Reserve cart without payment'}).click();

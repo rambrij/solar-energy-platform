@@ -393,17 +393,17 @@ function MarketplaceContent({ canShop }: { canShop: boolean }) {
       <CheckoutSteps cartItems={cartItemCount} reviewing={!!review&&review===cart} reserved={reservedHeld} paid={paid}/>
       <section className="customer-cart" aria-label="Customer cart" aria-busy={cartLoading || busy}>
         <header className="customer-cart-heading">
-          <div><span className="eyebrow">Your selection</span><h2>Cart</h2><p>{cart?.vendorName ? `Sold by ${cart.vendorName}` : 'Review your selected products'}{cartItemCount>0&&` · ${cartItemCount} ${cartItemCount===1?'item':'items'}`}</p></div>
+          <p>{cart?.vendorName && `Sold by ${cart.vendorName} · `}{cartItemCount} {cartItemCount === 1 ? 'item' : 'items'}</p>
           <button type="button" className="secondary cart-refresh" disabled={cartLoading || busy || confirming} onClick={loadCart}>Refresh cart</button>
         </header>
         {(cartLoading || (!cart && !error)) && <p role="status">Loading your cart…</p>}
-        {!cartLoading && !cart && error && <div className="empty-state"><h3>Your cart could not be loaded</h3><p>Retry the cart request to see your latest items.</p><button type="button" className="secondary" disabled={busy} onClick={loadCart}>Retry</button></div>}
-        {!cartLoading && cart && cart.items.length === 0 && packageCartLines.length===0 && <div className="empty-state customer-cart-empty"><h3>Your cart is empty</h3><p>Browse the online store and add products when you are ready.</p><a className="customer-cart-continue" href={cataloguePath} onClick={followWorkspaceLink}>Continue shopping</a></div>}
+        {!cartLoading && !cart && error && <div className="empty-state"><h2>Your cart could not be loaded</h2><p>Retry the cart request to see your latest items.</p><button type="button" className="secondary" disabled={busy} onClick={loadCart}>Retry</button></div>}
+        {!cartLoading && cart && cart.items.length === 0 && packageCartLines.length===0 && <div className="empty-state customer-cart-empty"><h2>Your cart is empty</h2><p>Browse the online store and add products when you are ready.</p><a className="customer-cart-continue" href={cataloguePath} onClick={followWorkspaceLink}>Continue shopping</a></div>}
         {!cartLoading && cart && (cart.items.length > 0||packageCartLines.length>0) && <div className="customer-cart-layout">
           <ul className="customer-cart-items" aria-label="Cart items">
             {cart.items.map(line => <li className="customer-cart-item" key={line.productId}>
               <div className="cart-item-description">
-                <h3>{line.name}</h3>
+                <h2>{line.name}</h2>
                 <p>{cart.vendorName ? `Sold by ${cart.vendorName}` : 'Online store'}{!line.available && ' · Unavailable for checkout'}</p>
                 {Number(line.discount??0)>0 && <span className="saving-label">You save {money(line.discount??null)}</span>}
               </div>
@@ -425,7 +425,7 @@ function MarketplaceContent({ canShop }: { canShop: boolean }) {
             {packageCartLines.map(line=><li className="customer-cart-item solar-package-cart-item" key={`package-${line.packageId}`}>
               <div className="cart-item-description">
                 <span className="eyebrow">Solar Package · {line.systemType??'System'}</span>
-                <h3>{line.name}</h3>
+                <h2>{line.name}</h2>
                 <p>{cart.vendorName? `Sold by ${cart.vendorName}`:'Online store'}{!line.available&&' · Unavailable for checkout'}</p>
                 {line.priceChanged&&<p role="alert">Package details or price changed. Remove and add the current package before checkout.</p>}
               </div>
@@ -442,7 +442,7 @@ function MarketplaceContent({ canShop }: { canShop: boolean }) {
             </li>)}
           </ul>
           <aside className="customer-cart-summary" aria-label="Order summary">
-            <h3>Order summary</h3>
+            <h2>Order summary</h2>
             <dl>
               <div><dt>Items before tax</dt><dd>{money(cartSubtotal)}</dd></div>
               {cartSavings > 0 && <div className="cart-savings"><dt>Promotion savings</dt><dd>−{money(cartSavings)}</dd></div>}
@@ -455,7 +455,7 @@ function MarketplaceContent({ canShop }: { canShop: boolean }) {
             <a className="checkout-link" href="/customer/reserved-cart" onClick={event=>{event.preventDefault();navigateWorkspace('online','online-checkout');}}>Continue to checkout →</a>
             {cart.message && <p className="cart-message">{cart.message}</p>}
             {review===cart&&Object.keys(cartEdits).length===0&&<section aria-label="Checkout review" className="checkout-review">
-              <h3>Review your solar order</h3><p>Seller: {review.vendorName} · One vendor, one order</p>
+              <h2>Review your solar order</h2><p>Seller: {review.vendorName} · One vendor, one order</p>
               <ul>{review.items.map(line=><li key={`product-${line.productId}`}>{line.name} × {line.quantity} · {money(line.total)}{!line.available&&' · Unavailable'}</li>)}
                 {(review.packages??[]).map(line=><li key={`package-${line.packageId}`}>Solar Package: {line.name} × {line.quantity} · {money(line.total)}{!line.available&&' · Unavailable'}{line.priceChanged&&' · Changed'}</li>)}</ul>
               <dl>
@@ -474,9 +474,9 @@ function MarketplaceContent({ canShop }: { canShop: boolean }) {
       <CheckoutSteps cartItems={cart?.items.length??0} reviewing={!!review&&review===cart} reserved={reservedHeld} paid={paid}/>
       <ReservedDrafts mode="online" onBlocked={setReservedHeld} onPaymentComplete={()=>{setPaid(true);setReview(undefined);setNotice("Test payment completed. No funds were collected. View the saved order in order history.");void marketplaceApi("/api/v1/customer/cart").then(value=>{setCart(value);setCartEdits({});}).catch(()=>setNotice("Check order history and reload your cart before another payment."));}} cartId={cart?.id} disabled={busy||confirming} onStockChange={()=>setStockRevision(value=>value+1)}/>
     </></RouteOutlet>
-    <RouteOutlet id="saved-vendor-carts" mode="online"><section aria-label="Archived carts"><h2>Saved vendor carts</h2>
+    <RouteOutlet id="saved-vendor-carts" mode="online"><section aria-label="Archived carts">
       <button disabled={busy || confirming} onClick={loadHistory}>Load archived carts</button>
-      {history && (history.length ? <ul>{history.map(saved => <li key={saved.id}><h3>{saved.vendorName}</h3>
+      {history && (history.length ? <ul>{history.map(saved => <li key={saved.id}><h2>{saved.vendorName}</h2>
         <p>{[...saved.items.map(line => `${line.name} × ${line.quantity}`),...(saved.packages??[]).map(line => `Solar Package: ${line.name} × ${line.quantity}`)].join(', ')} · Current estimate {money(saved.total)}</p>
         <button disabled={busy || confirming || (!saved.items.length&&!(saved.packages??[]).length)} onClick={() => setRestoreTarget(saved)}>Restore {saved.vendorName} cart</button>
       </li>)}</ul> : <p>No archived carts found.</p>)}

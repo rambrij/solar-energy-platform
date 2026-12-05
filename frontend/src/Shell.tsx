@@ -226,7 +226,7 @@ export default function Shell({ mode, children, availableIds, marketplaceNavigat
               <ol>
                 <li><a href={homePath} onClick={mode === 'online' ? followWorkspaceLink : undefined}>{mode === 'pos' ? 'Store POS' : 'Home'}</a></li>
                 {selected && <>
-                  <li><a href={navigationPath(mode, breadcrumbItems.find(item => item.group === selected.group)?.id ?? selected.id)}>{selected.group}</a></li>
+                  {(mode !== 'online' || selected.group !== selected.label) && <li><a href={navigationPath(mode, breadcrumbItems.find(item => item.group === selected.group)?.id ?? selected.id)}>{selected.group}</a></li>}
                   <li aria-current="page"><span>{selected.label}</span></li>
                 </>}
               </ol>
@@ -235,7 +235,7 @@ export default function Shell({ mode, children, availableIds, marketplaceNavigat
           </div>}
           {pageHeading && <div className="workspace-page-heading">
             <div><h1>{pageHeading.label}</h1><p>{pageHeading.description}</p></div>
-            {selected && <span className="workspace-page-group">{selected.group}</span>}
+            {selected && (mode !== 'online' || publicRoute) && <span className="workspace-page-group">{selected.group}</span>}
           </div>}
           <main ref={mainContentRef} tabIndex={-1} id="main-content" className={`workspace ${mode === 'pos' ? 'pos-workspace' : 'marketplace-workspace'} workspace-page-${route}`}>
             {loading && !publicRoute

@@ -134,7 +134,7 @@ it.each(['CUSTOMER', 'VENDOR', 'PLATFORM'] as const)('rechecks %s access when na
   vi.mocked(marketplaceApi).mockResolvedValue({ items: [] });
   window.history.replaceState({}, '', '/customer/cart');
   render(<AppRouter />);
-  expect(Boolean(screen.queryByRole('heading', { name: 'Cart', level: 2 }))).toBe(actor === 'CUSTOMER');
+  expect(Boolean(screen.queryByRole('heading', { name: 'Cart', level: 1 }))).toBe(actor === 'CUSTOMER');
   act(() => navigateTo('/vendor/pos'));
   expect(Boolean(screen.queryByText('Vendor POS surface'))).toBe(actor === 'VENDOR');
   act(() => navigateTo('/platform'));

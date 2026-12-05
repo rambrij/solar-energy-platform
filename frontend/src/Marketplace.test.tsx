@@ -21,6 +21,36 @@ function publicResult(path:string,source=products){
  const page=Number(params.get('page')??0),size=Number(params.get('size')??24);
  return {items:items.slice(page*size,(page+1)*size),page,size,totalElements:items.length,totalPages:Math.ceil(items.length/size),catalogueTotal:source.length,categories,vendorSlug:'vendor-1',vendorName:'Vendor A storefront'};
 }
+it.each([
+  ['/customer/cart', 'Cart', 'Cart'],
+  ['/customer/reserved-cart', 'Reserve Vendor Cart', 'Reserve your vendor cart'],
+  ['/customer/saved-carts', 'Saved Vendor Carts', 'Saved vendor carts'],
+  ['/customer/profile', 'My Profile', 'My customer profile'],
+  ['/customer/purchases', 'Your Purchases', 'My orders'],
+  ['/customer/quotations', 'My Quotations', 'My solar quotations'],
+  ['/customer/installations', 'My Installations', 'My solar installations'],
+  ['/customer/service-requests', 'Service & Support', 'Service & support'],
+  ['/customer/returns', 'Online Returns', 'Online order returns'],
+  ['/customer/warranties', 'My Warranties', 'My warranties'],
+  ['/customer/warranty-claims', 'Warranty Claims', 'Warranty claims'],
+  ['/customer/service-visits', 'Engineer Visits', 'My engineer visits'],
+])('uses a single page title at %s', async (path, title, formerTitle) => {
+  window.history.replaceState({}, '', path);
+  vi.mocked(marketplaceApi).mockImplementation(async endpoint => {
+    if (endpoint === '/api/v1/customer/cart') return cart;
+    if (endpoint === '/api/v1/customer/profile') return { displayName: 'Solar Customer' };
+    if (endpoint === '/api/v1/customer/online-returns') return { eligibleOrders: [], returns: [] };
+    return endpoint.startsWith('/api/v1/customer/') ? [] : publicResult(endpoint);
+  });
+  const { container } = render(<Marketplace />);
+  await screen.findByRole('heading', { name: title, level: 1 });
+  expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+  expect(within(screen.getByRole('main')).queryByRole('heading', { name: formerTitle })).toBeNull();
+  expect(container.querySelector('.workspace-page-group')).toBeNull();
+  const breadcrumb = screen.getByRole('navigation', { name: 'Breadcrumb' });
+  expect(within(breadcrumb).getAllByText(title)).toHaveLength(1);
+});
+
 it('browses only the platform-selected public storefront without a customer account', async () => {
   sessionContext.customer = false;
   vi.mocked(marketplaceApi).mockImplementation(async path => publicResult(path));
@@ -274,7 +304,7 @@ it('takes Buy Now straight to the existing reservation checkout after updating t
   const dialog = await screen.findByRole('dialog');
   fireEvent.change(within(dialog).getByLabelText('Quantity'), { target: { value: '2' } });
   fireEvent.click(within(dialog).getByRole('button', { name: 'Buy Now' }));
-  expect(await screen.findByRole('heading', { name: 'Reserve your vendor cart' })).toBeTruthy();
+  expect(await screen.findByRole('heading', { name: 'Reserve Vendor Cart', level: 1 })).toBeTruthy();
   expect(window.location.pathname).toBe('/customer/reserved-cart');
   expect(marketplaceApi).toHaveBeenCalledWith('/api/v1/customer/cart/items', 'POST', { productId: 1, quantity: 2 });
   expect(screen.getByRole('button', { name: 'Reserve cart without payment' })).toBeTruthy();
@@ -521,7 +551,7 @@ it('uses the existing reserved checkout flow for solar package Buy Now', async (
   render(<Marketplace />);
   await screen.findByRole('heading', { name: pkg.name });
   fireEvent.click(screen.getByRole('button', { name: 'Buy Now' }));
-  expect(await screen.findByRole('heading', { name: 'Reserve your vendor cart' })).toBeTruthy();
+  expect(await screen.findByRole('heading', { name: 'Reserve Vendor Cart', level: 1 })).toBeTruthy();
   expect(window.location.pathname).toBe('/customer/reserved-cart');
   expect(marketplaceApi).toHaveBeenCalledWith('/api/v1/customer/cart/packages', 'POST', { packageId: 961002, quantity: 1 });
 });

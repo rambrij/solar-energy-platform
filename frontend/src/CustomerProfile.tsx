@@ -17,8 +17,7 @@ export default function CustomerProfile({onDisplayNameSaved}: {onDisplayNameSave
   catch{setError('Profile update was not confirmed. Your previous profile values remain saved.');}
   finally{setSaving(false);}
  }
- return <section aria-labelledby="customer-profile-title" className="customer-profile">
-  <h2 id="customer-profile-title">My customer profile</h2>
+ return <section className="customer-profile">
   {busy&&<p role="status">Loading your profile…</p>}
   {error&&<p role="alert">{error}</p>}
   {notice&&<p role="status">{notice}</p>}
@@ -42,7 +41,7 @@ function CustomerSessionSecurity(){
   finally{setBusy(false);}
  }
  return <section aria-labelledby="customer-security-title" className="customer-security">
-  <h3 id="customer-security-title">Account security</h3>
+  <h2 id="customer-security-title">Account security</h2>
   <p>Sign out other active sessions for this global account. This device will remain signed in.</p>
   {error&&<p role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}
   <button type="button" className="secondary" disabled={busy} onClick={()=>{setError('');setNotice('');setConfirm(true);}}>Sign out other devices</button>

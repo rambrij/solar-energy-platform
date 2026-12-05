@@ -660,7 +660,7 @@ button+button {
   gap:20px;
   border-top:1px solid var(--line)
 }
-.order-card h3 {
+.order-card :is(h2, h3) {
   margin:8px 0 4px
 }
 .order-card p {
@@ -1722,15 +1722,13 @@ tbody tr:hover { background: #fbfcfd; }
 .marketplace-notice a { font-weight: 800; color: #174f80; }
 .customer-cart { min-width: 0; }
 .customer-cart-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding-bottom: 17px; border-bottom: 1px solid #e7edf2; }
-.customer-cart-heading h2 { margin: 2px 0 5px; font-size: clamp(1.35rem,2vw,1.7rem); }
 .customer-cart-heading p { margin: 0; font-size: .82rem; }
-.customer-cart-heading .eyebrow { margin-bottom: 4px; }
 .customer-cart-heading .cart-refresh { flex: 0 0 auto; min-height: 40px; padding: 8px 13px; }
 .customer-cart-layout { display: grid; grid-template-columns: minmax(0,1.5fr) minmax(260px,.8fr); gap: 20px; align-items: start; margin-top: 18px; }
 .customer-cart-items { min-width: 0; list-style: none; margin: 0; padding: 0; }
 .customer-cart-item { display: grid; grid-template-columns: minmax(0,1.35fr) minmax(105px,.65fr) minmax(190px,.85fr) minmax(85px,.5fr); align-items: center; gap: 14px; padding: 18px 0; margin: 0; border-bottom: 1px solid #e8edf1; }
 .cart-item-description { min-width: 0; }
-.cart-item-description h3 { margin: 0 0 5px; color: #183e5c; font-size: .94rem; overflow-wrap: anywhere; }
+.cart-item-description h2 { margin: 0 0 5px; color: #183e5c; font-size: .94rem; overflow-wrap: anywhere; }
 .cart-item-description p { margin: 0; font-size: .74rem; }
 .cart-item-unit,.cart-item-total { display: grid; gap: 4px; min-width: 0; }
 .cart-item-unit > span,.cart-item-total > span { color: #6d8191; font-size: .69rem; }
@@ -1744,7 +1742,7 @@ tbody tr:hover { background: #fbfcfd; }
 .customer-cart .cart-quantity-editor > button { min-height: 40px; width: 36px; padding: 4px; margin: 0; }
 .customer-cart .cart-quantity-editor > button[aria-label^="Update quantity"] { grid-column: 1 / -1; width: 100%; }
 .customer-cart-summary { position: sticky; top: 24px; min-width: 0; padding: 19px; border: 1px solid #dfe8ee; border-radius: 14px; background: #f9fbfc; }
-.customer-cart-summary h3 { margin: 0 0 14px; color: #183f5d; }
+.customer-cart-summary h2 { margin: 0 0 14px; color: #183f5d; }
 .customer-cart-summary dl { display: grid; gap: 10px; margin: 0 0 15px; }
 .customer-cart-summary dl > div { display: flex; justify-content: space-between; gap: 12px; font-size: .79rem; }
 .customer-cart-summary dt { color: #647b8d; }

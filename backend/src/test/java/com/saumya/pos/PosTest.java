@@ -76,6 +76,9 @@ class PosTest {
   update("DELETE FROM order_buyer_snapshots");
   update("DELETE FROM vendor_payment_attempts");
   update("UPDATE tenants SET online_branch_id=NULL");
+  for(String table:List.of("quotation_audit_events","quotation_lines","quotation_revisions",
+      "quotations","site_surveys","marketplace_enquiry_status_events","marketplace_enquiries"))
+   update("DELETE FROM "+table);
   for(String table:List.of("subscription_events","subscription_payments","subscription_invoices","tenant_subscriptions"))
    update("DELETE FROM "+table);
   // MySQL suites share a migrated schema. Keep the catalogue created by Flyway for later test classes.

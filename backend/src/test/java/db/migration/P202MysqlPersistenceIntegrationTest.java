@@ -218,7 +218,7 @@ class P202MysqlPersistenceIntegrationTest {
                     "employee_register_assignments", "vendor_access_audit_events",
                     "pos_stock_locations", "catalog_discount_policy", "pos_shift_reviews",
                     "platform_support_access", "stock_reservations", "vendor_customer_crm_notes",
-                    "shipments", "shipment_events", "marketplace_enquiries", "tenant_profile_audit_events", "solar_packages", "solar_package_items", "cart_package_items", "order_package_lines", "order_package_components", "product_image_metadata", "site_surveys", "quotations", "quotation_revisions", "quotation_lines", "quotation_audit_events", "vendor_payment_accounts", "vendor_payment_account_events",
+                    "shipments", "shipment_events", "marketplace_enquiries", "marketplace_enquiry_status_events", "tenant_profile_audit_events", "solar_packages", "solar_package_items", "cart_package_items", "order_package_lines", "order_package_components", "product_image_metadata", "site_surveys", "quotations", "quotation_revisions", "quotation_lines", "quotation_audit_events", "vendor_payment_accounts", "vendor_payment_account_events",
                     "installation_jobs", "installation_events", "installation_checklist_items", "installation_checklist_events", "service_requests", "service_request_events", "warranty_records", "warranty_events", "warranty_claims", "warranty_claim_events", "warranty_claim_evidence", "service_visits", "service_visit_events", "service_sla_policies", "service_case_sla", "service_sla_events", "service_sla_policy_audit",
                     "service_sla_escalation_policies", "service_sla_escalations", "service_sla_escalation_events", "service_sla_escalation_policy_audit",
                     "warehouses", "warehouse_inventory", "inventory_transfers",
@@ -334,6 +334,7 @@ class P202MysqlPersistenceIntegrationTest {
             assertForeignKey(db, schema, "marketplace_enquiries", "tenant_id,customer_id", "tenant_customers", "tenant_id,customer_id");
             assertForeignKey(db, schema, "marketplace_enquiries", "tenant_id,product_id", "products", "tenant_id,id");
             assertForeignKey(db, schema, "site_surveys", "tenant_id,enquiry_id", "marketplace_enquiries", "tenant_id,id");
+            assertForeignKey(db, schema, "marketplace_enquiry_status_events", "tenant_id,enquiry_id", "marketplace_enquiries", "tenant_id,id");
             assertForeignKey(db, schema, "site_surveys", "tenant_id,assigned_to", "employees", "tenant_id,username");
             assertForeignKey(db, schema, "site_surveys", "tenant_id,created_by", "employees", "tenant_id,username");
             assertForeignKey(db, schema, "site_surveys", "tenant_id,updated_by", "employees", "tenant_id,username");

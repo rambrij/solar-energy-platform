@@ -164,7 +164,8 @@ class P004TenantIsolationTest {
         assertThat(vendorCustomers.existsByTenantAndCustomer(VENDOR_B_TENANT, CUSTOMER_A_ID)).isTrue();
         assertThat(vendorCustomers.existsByTenantAndCustomer(VENDOR_A_TENANT, CUSTOMER_B_ID)).isFalse();
         assertThat(vendorCustomers.existsByTenantAndCustomer(VENDOR_B_TENANT, CUSTOMER_B_ID)).isTrue();
-        assertThat(db.queryForObject("SELECT COUNT(*) FROM tenant_customers", Integer.class)).isEqualTo(3);
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM tenant_customers WHERE tenant_id IN (?,?)",
+            Integer.class,VENDOR_A_TENANT,VENDOR_B_TENANT)).isEqualTo(3);
     }
 
     @Test

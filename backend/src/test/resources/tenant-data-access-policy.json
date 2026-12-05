@@ -2888,12 +2888,17 @@
       "trustedSource": "Enquiry creation uses the resolved vendor tenant; status/assignment updates start from a tenant-scoped locked lead and are audited with the same tenant.",
       "evidence": [
         "new MarketplaceEnquiry(vendor.id()",
-        "lead.changeLeadStatus(status,actor.username()"
+        "lead.changeLeadStatus(status,actor.username()",
+        "actor.tenantId(),saved.id(),status,saved.updatedAt()"
       ],
       "calls": [
         {
           "call": "enquiries.saveAndFlush",
           "expectedCallCount": 3
+        },
+        {
+          "call": "statusEvents.save",
+          "expectedCallCount": 1
         }
       ]
     },

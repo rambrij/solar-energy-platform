@@ -24,11 +24,29 @@ it('requires explicit consent and sends a product enquiry to the selected vendor
  }));
  expect(await screen.findByText('Your enquiry has been sent to this vendor. Reference #44.')).toBeTruthy();
 });
-it('offers account linking only in customer actor context',()=>{
- sessionMock.mockReturnValue({account:{actorType:'CUSTOMER'}});
+it('uses the signed-in email for a linked product enquiry and preserves a separate contact email for unlinked enquiries',async()=>{
+ sessionMock.mockReturnValue({account:{actorType:'CUSTOMER',username:'account@example.test'}});
+ vi.mocked(marketplaceApi).mockResolvedValue({id:46,status:'NEW'});
  render(<MarketplaceEnquiryForm slug="vendor-a" productId={7} productName="Solar panel"/>);
  fireEvent.click(screen.getByText('Send a product enquiry'));
- expect(screen.getByLabelText(/Link this enquiry to my customer account/)).toBeTruthy();
+ const email=screen.getByLabelText('Email address') as HTMLInputElement;
+ const link=screen.getByLabelText(/Link this enquiry to my customer account/);
+ expect(email.value).toBe('account@example.test');
+ fireEvent.change(email,{target:{value:'contact@example.test'}});
+ fireEvent.click(link);
+ expect(email.value).toBe('account@example.test');
+ expect(email.readOnly).toBe(true);
+ fireEvent.click(link);
+ expect(email.value).toBe('contact@example.test');
+ expect(email.readOnly).toBe(false);
+ fireEvent.click(link);
+ fireEvent.change(screen.getByLabelText('Your name'),{target:{value:'A Customer'}});
+ fireEvent.change(screen.getByLabelText('Your question'),{target:{value:'Please share installation details'}});
+ fireEvent.click(screen.getByLabelText(/I agree to share my contact details/));
+ fireEvent.click(screen.getByText('Send enquiry'));
+ await waitFor(()=>expect(marketplaceApi).toHaveBeenCalledWith('/api/v1/marketplace/vendors/vendor-a/enquiries','POST',
+  expect.objectContaining({contactEmail:'account@example.test',productId:7,linkToAccount:true})));
+ expect((await screen.findByRole('status')).textContent).toContain('Reference #46.');
 });
 
 it('includes the selected solar package SKU in the vendor enquiry message',async()=>{

@@ -64,14 +64,14 @@ Only active vendors and published catalogue records are listed publicly. A vendo
 
 From product details, choose **Send a product enquiry**. Enter a name, email, optional phone and question. The consent checkbox is required before submission; contact details and the message are shared with the selected vendor so it can respond.
 
-A signed-in CUSTOMER can separately choose **Link this enquiry to my customer account**. That option is not required to send the enquiry. The form expects the enquiry email to match the signed-in account email before linking. A public enquiry does not give the vendor access to the customer's cross-vendor order history or other vendors' records.
+A signed-in customer can choose **Link this enquiry to my customer account** to track the request in the portal. While selected, the form uses the sign-in email and locks the email field. To use a different contact email, clear the linking checkbox. After sending, look for the confirmation and request reference. If the form displays an error, correct it and submit again. A public enquiry does not give the vendor access to the customer's cross-vendor order history or other vendors' records.
 
 ### Track a quotation request, enquiry, or survey
 
 Use **Get a Quotation**, **General Enquiry**, or **Request a Site Survey** on [Request a quote or survey](http://localhost:8080/request-quote). For a specific product, use **Send a product enquiry** from its details. All three flows create a tenant-owned request in the selected vendor’s lead inbox. The selected subject is included in the message. Submitting a survey request asks the vendor to follow up and does not book an appointment.
 
 - **Guest.** Submit contact details and explicit consent, then save the displayed **Request #** for follow-up with the vendor. Signing in later with the same email does not attach the guest request to an account. The vendor can respond using the supplied contact details. A portal quotation requires a new request explicitly linked to a verified Customer account.
-- **Signed-in Customer.** Choose **Link this enquiry to my customer account** and use the verified account email. Open **My Dashboard → Your requests → Load your requests** to see your linked requests, their current lead status, recorded status history, and the latest vendor-entered survey appointments. **Refresh requests** reloads the server record. There is no public reference lookup or exposure of employee names, private notes, or audit reasons.
+- **Signed-in Customer.** Choose **Link this enquiry to my customer account** to use the verified sign-in email. Open **My Dashboard → Your requests → Load your requests** to see your linked requests, their current lead status, recorded status history, and the latest vendor-entered survey appointments. **Refresh requests** reloads the server record. There is no public reference lookup or exposure of employee names, private notes, or audit reasons.
 
 | Stage | What happens | What you do next |
 | --- | --- | --- |

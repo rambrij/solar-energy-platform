@@ -37,6 +37,7 @@ public class VendorSiteSurveyController {
         @DecimalMin("0.01") @Digits(integer=10,fraction=2) BigDecimal monthlyConsumptionKwh,
         @DecimalMin("0.01") @Digits(integer=8,fraction=2) BigDecimal proposedCapacityKw,
         @Size(max=4000) String findings,
+        @Size(max=2000) String customerSummary,
         @NotBlank @Size(max=500) String reason) {}
 
     @GetMapping("/api/v1/vendor/site-surveys")
@@ -64,6 +65,6 @@ public class VendorSiteSurveyController {
         return service.update(id,new VendorSiteSurveyService.Update(request.expectedVersion(),
             request.status(),request.scheduledAt(),request.roofType(),
             request.monthlyConsumptionKwh(),request.proposedCapacityKw(),
-            request.findings(),request.reason()));
+            request.findings(),request.reason(),request.customerSummary()));
     }
 }

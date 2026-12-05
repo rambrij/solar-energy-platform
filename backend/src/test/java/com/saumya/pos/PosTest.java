@@ -1516,6 +1516,51 @@ class PosTest {
   org.springframework.security.core.context.SecurityContextHolder.setContext(context);
   try{return action.get();}finally{org.springframework.security.core.context.SecurityContextHolder.setContext(previous);}
  }
+ @Test
+ @org.springframework.transaction.annotation.Transactional
+ void customerTracksOnlyExplicitlyLinkedRequestsAndTheirSurveySchedules() throws Exception {
+  customers();
+  update("UPDATE users SET username='request-owner@example.test' WHERE id=100");
+  var owner=bearer("request-owner@example.test","CustomerPassword");
+  var submitPath="/api/v1/marketplace/vendors/vendor-1/enquiries";
+  String request="{\"contactName\":\"Buyer\",\"contactEmail\":\"request-owner@example.test\",\"message\":\"Request a Site Survey\",\"productId\":1,\"consent\":true";
+  mvc.perform(post(submitPath).with(csrf()).contentType("application/json").content(request+"}"))
+   .andExpect(status().isCreated());
+  var linked=mvc.perform(post(submitPath).with(owner).with(csrf()).contentType("application/json")
+      .content(request+",\"linkToAccount\":true}"))
+   .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+  long id=new com.fasterxml.jackson.databind.ObjectMapper().readTree(linked).path("id").asLong();
+  update("""
+      INSERT INTO site_surveys(tenant_id,enquiry_id,site_address,scheduled_at,status,assigned_to,
+        created_by,updated_by,created_at,updated_at,notes)
+      VALUES(1,?,'Private site address',?,'SCHEDULED','alice','alice','alice',
+        CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,'Internal note')
+      """,id,java.sql.Timestamp.from(java.time.Instant.now().plusSeconds(3600)));
+  mvc.perform(get("/api/v1/customer/requests").with(owner))
+   .andExpect(status().isOk())
+   .andExpect(jsonPath("$.length()").value(1))
+   .andExpect(jsonPath("$[0].id").value(id))
+   .andExpect(jsonPath("$[0].history[0].status").value("NEW"))
+   .andExpect(jsonPath("$[0].surveys[0].status").value("SCHEDULED"))
+   .andExpect(jsonPath("$[0].surveys[0].notes").doesNotExist())
+   .andExpect(jsonPath("$[0].surveys[0].siteAddress").doesNotExist());
+  long surveyId=db.queryForObject("SELECT id FROM site_surveys WHERE tenant_id=1 AND enquiry_id=?",Long.class,id);
+  String confirmationPath="/api/v1/customer/site-surveys/"+surveyId+"/confirmation";
+  mvc.perform(post(confirmationPath).with(bearer("other-customer","OtherPassword")).with(csrf())
+      .contentType("application/json").content("{\"expectedVersion\":0}"))
+   .andExpect(status().isNotFound());
+  mvc.perform(post(confirmationPath).with(owner).with(csrf())
+      .contentType("application/json").content("{\"expectedVersion\":0}"))
+   .andExpect(status().isOk()).andExpect(jsonPath("$.confirmed").value(true));
+  mvc.perform(get("/api/v1/customer/requests").with(owner))
+   .andExpect(status().isOk()).andExpect(jsonPath("$[0].surveys[0].confirmedAt").isNotEmpty());
+  mvc.perform(get("/api/v1/customer/requests").with(bearer("other-customer","OtherPassword")))
+   .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+  mvc.perform(get("/api/v1/customer/requests").with(bearer("alice","StaffPasswordForTests")))
+   .andExpect(status().isForbidden());
+  mvc.perform(get("/api/v1/customer/requests").with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.anonymous()))
+   .andExpect(status().isUnauthorized());
+ }
  @Test void onlineMarketplaceExposesOnlyThePlatformSelectedSellerWhileOtherVendorsRetainPosAccess() throws Exception {
   customers();update("DELETE FROM platform_configuration WHERE config_key='MARKETPLACE.ONLINE_VENDOR'");update("UPDATE tenants SET slug='saumya-rooftops' WHERE id=1");
   mvc.perform(get("/api/v1/marketplace/storefront")).andExpect(status().isNotFound());

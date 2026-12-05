@@ -25,6 +25,22 @@ public class MarketplaceEnquiryController {
     @PreAuthorize("permitAll()")
     public Map<String,String> csrf(CsrfToken token){return Map.of("token",token.getToken());}
 
+    @GetMapping("/api/v1/customer/requests")
+    @PreAuthorize("hasAuthority('CUSTOMER')")
+    public org.springframework.http.ResponseEntity<java.util.List<MarketplaceEnquiryService.CustomerRequest>> customerRequests(Principal actor) {
+        return org.springframework.http.ResponseEntity.ok().cacheControl(org.springframework.http.CacheControl.noStore())
+            .body(service.customerRequests(actor.getName()));
+    }
+
+    public record SurveyConfirmation(@NotNull @Min(0) Long expectedVersion) {}
+
+    @PostMapping("/api/v1/customer/site-surveys/{id}/confirmation")
+    @PreAuthorize("hasAuthority('CUSTOMER')")
+    public Map<String,Boolean> confirmSurvey(Principal actor,@PathVariable long id,@Valid @RequestBody SurveyConfirmation request) {
+        service.confirmSurvey(actor.getName(),id,request.expectedVersion());
+        return Map.of("confirmed",true);
+    }
+
     @PostMapping("/api/v1/marketplace/vendors/{slug}/enquiries")
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("permitAll()")

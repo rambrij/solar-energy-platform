@@ -14,6 +14,14 @@ public interface SiteSurveyRepository extends JpaRepository<SiteSurvey,Long> {
         long tenantId,String assignedTo);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+        select s from SiteSurvey s, MarketplaceEnquiry e
+        where s.id=:surveyId and e.customerId=:customerId
+          and e.id=s.enquiryId and e.tenantId=s.tenantId
+        """)
+    Optional<SiteSurvey> lockCustomerSurvey(@Param("customerId") long customerId,@Param("surveyId") long surveyId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select s from SiteSurvey s where s.tenantId=:tenantId and s.id=:id")
     Optional<SiteSurvey> findByTenantIdAndIdForUpdate(
         @Param("tenantId") long tenantId,@Param("id") long id);

@@ -1068,6 +1068,18 @@
       "assignment": "CSRF_TOKEN_ONLY_NO_TENANT_DATA",
       "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest#everyLiveControllerEndpointHasCanonicalActorScopeAndAssignmentMetadata"
     },
+    "MarketplaceEnquiryController#customerRequests": {
+      "actor": "CUSTOMER",
+      "scope": "CUSTOMER_OWNED_LINKED_REQUESTS_AND_SURVEY_SUMMARIES",
+      "assignment": "Customer ID resolved from the authenticated principal; surveys joined to the same tenant and owned enquiry",
+      "runtimeTest": "PosTest#customerTracksOnlyExplicitlyLinkedRequestsAndTheirSurveySchedules"
+    },
+    "MarketplaceEnquiryController#confirmSurvey": {
+      "actor": "CUSTOMER",
+      "scope": "CUSTOMER_OWNED_LINKED_SURVEY",
+      "assignment": "The server resolves the customer and locks the survey through its same-tenant linked enquiry",
+      "runtimeTest": "PosTest#customerTracksOnlyExplicitlyLinkedRequestsAndTheirSurveySchedules"
+    },
     "MarketplaceEnquiryController#submit": {
       "actor": "PUBLIC",
       "scope": "ACTIVE_VENDOR_FROM_STOREFRONT_SLUG_AND_TENANT_OWNED_ENQUIRY",

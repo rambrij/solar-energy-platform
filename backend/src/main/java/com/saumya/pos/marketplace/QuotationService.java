@@ -22,6 +22,8 @@ import org.springframework.web.server.ResponseStatusException;
 @Service
 @Transactional
 public class QuotationService {
+    @org.springframework.beans.factory.annotation.Autowired
+    private org.springframework.context.ApplicationEventPublisher noticeEvents;
     private final QuotationRepository quotations;
     private final QuotationRevisionRepository revisions;
     private final QuotationLineRepository lines;
@@ -112,6 +114,7 @@ public class QuotationService {
         audit.save(new QuotationAuditEvent(actor.tenantId(),quote.id(),revision.id(),"VENDOR",actorName,null,
             "QUOTATION_SENT",reason,now));
         vendorAudit.recordQuotationMutation(quote.id(),"QUOTATION_SENT",reason);
+        CustomerRequestNotice.publish(noticeEvents,lead.contactEmail(),lead.id(),"A quotation is ready to review.","/customer/quotations");
         return view(quote);
     }
 
@@ -136,6 +139,7 @@ public class QuotationService {
         audit.save(new QuotationAuditEvent(actor.tenantId(),quote.id(),revision.id(),"VENDOR",actorName,null,
             "QUOTATION_REVISION_SENT",reason,now));
         vendorAudit.recordQuotationMutation(quote.id(),"QUOTATION_REVISION_SENT",reason);
+        CustomerRequestNotice.publish(noticeEvents,lead.contactEmail(),lead.id(),"A revised quotation is ready to review.","/customer/quotations");
         return view(quote);
     }
 

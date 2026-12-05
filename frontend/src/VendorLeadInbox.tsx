@@ -107,7 +107,7 @@ export default function VendorLeadInbox() {
    <h3>{lead.contactName}{lead.productName && ' · ' + lead.productName}</h3>
    <p><a href={'mailto:' + encodeURIComponent(lead.contactEmail)}>{lead.contactEmail}</a>{lead.contactPhone && ' · ' + lead.contactPhone}</p>
    <p>{lead.message}</p>
-   <p>{new Date(lead.createdAt).toLocaleString()} · {lead.status} · {lead.assignedTo ?? 'Unassigned'}</p>
+   <p>Request #{lead.id} · {new Date(lead.createdAt).toLocaleString()} · {lead.status} · {lead.assignedTo ?? 'Unassigned'}</p>
    {canUpdate && nextStatuses[lead.status] && <button type="button" disabled={saving} onClick={() => edit(lead, 'status')}>Update lead status</button>}
    {canAssign && assignees && lead.status !== 'LOST' && <button type="button" disabled={saving} onClick={() => edit(lead, 'assignment')}>Change lead assignment</button>}
    {selected?.id === lead.id && (action === 'status' ? canUpdate : canAssign) && <form onSubmit={save}>

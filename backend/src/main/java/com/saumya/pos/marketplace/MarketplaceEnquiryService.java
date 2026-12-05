@@ -31,6 +31,12 @@ import static org.springframework.http.HttpStatus.*;
 
 @Service
 public class MarketplaceEnquiryService {
+    @org.springframework.beans.factory.annotation.Autowired
+    private org.springframework.context.ApplicationEventPublisher noticeEvents;
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.saumya.pos.marketplace.internal.EnquiryStatusEventRepository statusEvents;
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.saumya.pos.marketplace.internal.SiteSurveyRepository siteSurveys;
     private static final int MAX_REQUESTS_PER_WINDOW=5;
     private static final Duration RATE_WINDOW=Duration.ofMinutes(10);
     private final CatalogService catalogue;
@@ -112,7 +118,48 @@ public class MarketplaceEnquiryService {
 
         var saved=enquiries.saveAndFlush(new MarketplaceEnquiry(vendor.id(),customerId,productId,productName,
             name,email,phone,message,now,requesterHash,now));
+        CustomerRequestNotice.publish(noticeEvents,email,saved.id(),"We received your request.",
+            customerId==null?null:"/customer/dashboard");
         return new Receipt(saved.id(),saved.createdAt(),saved.status());
+    }
+
+    public record CustomerSurvey(long id,Instant scheduledAt,String status,Instant confirmedAt,String summary,long version) {}
+    public record RequestStatus(String status,Instant occurredAt) {}
+    public record CustomerRequest(long id,String vendorName,String productName,String message,String status,
+        Instant createdAt,List<CustomerSurvey> surveys,List<RequestStatus> history) {}
+
+    @Transactional(readOnly=true)
+    public List<CustomerRequest> customerRequests(String username) {
+        long customerId=customers.resolve(username);
+        var requests=enquiries.findTop100ByCustomerIdOrderByCreatedAtDescIdDesc(customerId);
+        if(requests.isEmpty())return List.of();
+        var surveys=new java.util.HashMap<Long,List<CustomerSurvey>>();
+        var requestIds=requests.stream().map(MarketplaceEnquiry::id).toList();
+        for(var survey:enquiries.findCustomerSurveys(customerId,requestIds,PageRequest.of(0,100))){
+            surveys.computeIfAbsent(survey.getEnquiryId(),id->new java.util.ArrayList<>())
+                .add(new CustomerSurvey(survey.getId(),survey.getScheduledAt(),survey.getStatus(),survey.getConfirmedAt(),survey.getCustomerSummary(),survey.getVersion()));
+        }
+        var history=new java.util.HashMap<Long,List<RequestStatus>>();
+        for(var row:requests)history.put(row.id(),new java.util.ArrayList<>(List.of(new RequestStatus("NEW",row.createdAt()))));
+        for(var event:enquiries.findCustomerStatusHistory(customerId,requestIds)){
+            history.get(event.getEnquiryId()).add(new RequestStatus(event.getStatus(),event.getOccurredAt()));
+        }
+        var vendorNames=new java.util.HashMap<Long,String>();
+        return requests.stream().map(row->new CustomerRequest(row.id(),
+            vendorNames.computeIfAbsent(row.tenantId(),id->tenants.get(id).name()),
+            row.productNameSnapshot(),row.message(),row.status(),row.createdAt(),
+            surveys.getOrDefault(row.id(),List.of()),history.get(row.id()))).toList();
+    }
+
+    @Transactional
+    public void confirmSurvey(String username,long surveyId,long expectedVersion) {
+        long customerId=customers.resolve(username);
+        var survey=siteSurveys.lockCustomerSurvey(customerId,surveyId)
+            .orElseThrow(()->new ResponseStatusException(NOT_FOUND,"Site survey unavailable"));
+        if(!"SCHEDULED".equals(survey.status())||!survey.scheduledAt().isAfter(clock.instant())
+            ||survey.version()!=expectedVersion)
+            throw new ResponseStatusException(CONFLICT,"Survey appointment changed or is no longer available. Refresh your requests.");
+        if(survey.customerConfirmedAt()==null)survey.confirm(clock.instant());
     }
 
     @Transactional
@@ -174,6 +221,10 @@ public class MarketplaceEnquiryService {
         lead.changeLeadStatus(status,actor.username(),clock.instant());
         var saved=enquiries.saveAndFlush(lead);
         audit.recordLeadMutation(saved.id(),saved.assignedTo(),"LEAD_STATUS_UPDATED",reason);
+        if(statusEvents!=null)statusEvents.save(new com.saumya.pos.marketplace.internal.EnquiryStatusEvent(
+            actor.tenantId(),saved.id(),status,saved.updatedAt()));
+        CustomerRequestNotice.publish(noticeEvents,saved.contactEmail(),saved.id(),"Your request status is "+status+".",
+            saved.customerId()==null?null:"/customer/dashboard");
         return leadView(saved);
     }
 
@@ -234,7 +285,7 @@ public class MarketplaceEnquiryService {
             VendorCustomerService.APPROVAL_PRINCIPAL,null,
             List.of(new SimpleGrantedAuthority(VendorCustomerService.APPROVAL_AUTHORITY))));
         SecurityContextHolder.setContext(delegated);
-        try { relationships.associate(tenant,customer,consent,"CUSTOMER_AUTHENTICATED_MARKETPLACE_ENQUIRY"); }
+        try { relationships.associate(tenant,customer,consent,VendorCustomerService.MARKETPLACE_ENQUIRY_CONSENT); }
         finally { SecurityContextHolder.setContext(previous); }
     }
 

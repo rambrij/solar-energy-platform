@@ -529,6 +529,26 @@
   ],
   "actions": [
     {
+      "id": "customer-confirm-survey",
+      "component": "CustomerRequests.tsx",
+      "trigger": "button",
+      "method": "POST",
+      "endpoint": "/api/v1/customer/site-surveys/{id}/confirmation",
+      "permissions": ["CUSTOMER"],
+      "actor": "CUSTOMER",
+      "backendOperation": "POST /api/v1/customer/site-surveys/{id}/confirmation"
+    },
+    {
+      "id": "customer-request-list",
+      "component": "CustomerRequests.tsx",
+      "trigger": "button",
+      "method": "GET",
+      "endpoint": "/api/v1/customer/requests",
+      "permissions": ["CUSTOMER"],
+      "actor": "CUSTOMER",
+      "backendOperation": "GET /api/v1/customer/requests"
+    },
+    {
       "id": "auth-context-switch",
       "component": "SessionControls.tsx",
       "trigger": "button",
@@ -4006,6 +4026,18 @@
   ],
   "buttons": [
     {
+      "id": "customer-confirm-survey",
+      "component": "CustomerRequests.tsx",
+      "trigger": "button",
+      "backendOperation": "POST /api/v1/customer/site-surveys/{id}/confirmation"
+    },
+    {
+      "id": "customer-request-list",
+      "component": "CustomerRequests.tsx",
+      "trigger": "button",
+      "backendOperation": "GET /api/v1/customer/requests"
+    },
+    {
       "id": "auth-context-switch",
       "component": "SessionControls.tsx",
       "trigger": "button",
@@ -4931,7 +4963,7 @@
         "pos-tender-review-awaiting-read"
       ]
     },
-    "VendorCustomerCrm.tsx:33": {
+    "VendorCustomerCrm.tsx:35": {
       "fn": "vendorApi",
       "argument": "path+'/'+editing.id",
       "methodArgument": "'PUT'",
@@ -4939,7 +4971,7 @@
         "vendor-crm-note-update"
       ]
     },
-    "VendorCustomerCrm.tsx:34": {
+    "VendorCustomerCrm.tsx:36": {
       "fn": "vendorApi",
       "argument": "path",
       "methodArgument": "'POST'",
@@ -4947,7 +4979,7 @@
         "vendor-crm-note-create"
       ]
     },
-    "VendorCustomerCrm.tsx:35": {
+    "VendorCustomerCrm.tsx:37": {
       "fn": "vendorApi",
       "argument": "path",
       "actions": [

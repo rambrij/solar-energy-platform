@@ -16,24 +16,24 @@ The customer identity is not a vendor employee membership. A customer can see th
 
 | Stage | Customer action | Expected result |
 | --- | --- | --- |
-| Discover | Search the public vendor directory | Active vendors are listed; vendor search does not change the cart |
+| Discover | Browse the public marketplace | The platform-selected active online seller is shown |
 | Evaluate | Open one vendor storefront and browse published products | Product details show the vendor, availability and displayed price/tax |
 | Ask | Submit a product enquiry with explicit consent | The selected vendor receives the enquiry; account linking is optional |
 | Select | Add products from one vendor to the cart | The cart is bound to that vendor |
-| Online seller | Open the public vendor directory | Only the selected active seller is listed (Saumya Solar Rooftops in the initial demo) |
+| Online seller | Open the public catalogue | Only the selected active seller’s published catalogue is shown (Saumya Solar Rooftops in the initial demo) |
 | Review | Preview the cart, then reserve it | Current prices and stock are rechecked; a time-limited unpaid draft and stock reservation are created |
 | Pay | Check payment status and complete the available payment flow | In local demo mode, the mock provider can mark the order paid without collecting money |
 | Keep records | Open My Orders, receipt and any issued invoice | The customer sees only their own order and saved transaction documents, labelled by vendor |
 | Follow fulfilment | Open My Dashboard or an order detail | Customer-safe shipment details and tracking events appear after the vendor registers them |
 | Manage account | Update display name or revoke other sessions | The sign-in email stays read-only in the current profile screen |
 
-The marketplace shell and vendor discovery are public. Cart, checkout, dashboard, profile, purchase history, receipts and customer-owned tracking require the authenticated CUSTOMER actor.
+The marketplace shell and selected seller’s catalogue are public. Cart, checkout, dashboard, profile, purchase history, receipts and customer-owned tracking require the authenticated CUSTOMER actor.
 
 ## 2. Prepare the local customer workspace
 
 1. In the repository root .env, set SPRING_PROFILES_ACTIVE=local. Follow [Clean Development Database Setup](../implementation/CLEAN_DEVELOPMENT_DATABASE.md) only when the existing database volume is disposable or needs the documented reset.
 2. Start the local stack with docker compose up --build -d.
-3. Open the [Marketplace](http://localhost:8080/) or [vendor directory](http://localhost:8080/vendors). When using Vite directly, open http://localhost:5173/vendors.
+3. Open the [Marketplace](http://localhost:8080/). When using Vite directly, open http://localhost:5173/.
 4. Use **Sign in / Register** in the header. Create a customer account with a unique email and a password of at least 12 characters, or use one of the seeded CUSTOMER accounts in the [local demo account matrix](README.md).
 5. After signing in, confirm the header identifies the active actor as **Customer**. The customer workspace menu should show My Dashboard, Your Purchases, My Profile, cart and marketplace destinations.
 
@@ -52,9 +52,9 @@ If an identity also has a vendor employee membership, select **Customer marketpl
 
 ## 3. Discover a vendor and evaluate products
 
-1. Open **Find Energy Partners** or visit /vendors.
-2. Search by vendor name or storefront address. Clear the search or use the directory paging controls to explore the active vendor directory.
-3. Open a vendor storefront. Its route is /vendors/{vendor-slug}; the slug selects the public storefront, but it is not authorization evidence.
+1. Open the marketplace home page.
+2. Use the catalogue link for the platform-selected online seller.
+3. The storefront route is /vendors/{vendor-slug}. The server checks that the requested slug matches the active online seller.
 4. Search the vendor's published catalogue. Select a category and a brand, switch on **In stock only** if needed, and sort the matching products. Select **All brands** to clear the brand filter. Open **View details** for a product.
 5. Review the vendor name, SKU, availability, unit price before tax, displayed tax and unit total. Availability is for the vendor's designated online stock location. Checkout rechecks availability, price and tax later.
 
@@ -65,6 +65,24 @@ Only active vendors and published catalogue records are listed publicly. A vendo
 From product details, choose **Send a product enquiry**. Enter a name, email, optional phone and question. The consent checkbox is required before submission; contact details and the message are shared with the selected vendor so it can respond.
 
 A signed-in CUSTOMER can separately choose **Link this enquiry to my customer account**. That option is not required to send the enquiry. The form expects the enquiry email to match the signed-in account email before linking. A public enquiry does not give the vendor access to the customer's cross-vendor order history or other vendors' records.
+
+### Track a quotation request, enquiry, or survey
+
+Use **Get a Quotation**, **General Enquiry**, or **Request a Site Survey** on [Request a quote or survey](http://localhost:8080/request-quote). For a specific product, use **Send a product enquiry** from its details. All three flows create a tenant-owned request in the selected vendor’s lead inbox. The selected subject is included in the message. Submitting a survey request asks the vendor to follow up and does not book an appointment.
+
+- **Guest.** Submit contact details and explicit consent, then save the displayed **Request #** for follow-up with the vendor. Signing in later with the same email does not attach the guest request to an account. The vendor can respond using the supplied contact details. A portal quotation requires a new request explicitly linked to a verified Customer account.
+- **Signed-in Customer.** Choose **Link this enquiry to my customer account** and use the verified account email. Open **My Dashboard → Your requests → Load your requests** to see your linked requests, their current lead status, recorded status history, and the latest vendor-entered survey appointments. **Refresh requests** reloads the server record. There is no public reference lookup or exposure of employee names, private notes, or audit reasons.
+
+| Stage | What happens | What you do next |
+| --- | --- | --- |
+| Submit | The selected vendor receives a **NEW** lead. The browser shows the request reference. | Keep the reference. Use **Your requests** if linked, or wait for the vendor to contact you. |
+| Vendor follow-up | Staff can move the lead to **CONTACTED**, **QUALIFIED**, or **LOST** under the vendor’s transition rules. | Respond to the vendor. **LOST** closes the lead. |
+| Survey | The vendor adds a **SCHEDULED** appointment and can reschedule it, mark it **COMPLETED**, or mark it **CANCELLED**. A linked account sees the date and status. | Choose **Confirm appointment** on an upcoming linked survey. Contact the vendor to arrange a different time. After completion, read any summary the vendor shared. |
+| Quotation | A sent or revised offer appears under **My Quotations** for the linked account. The saved revision shows price, tax, terms and validity, and can be downloaded as a PDF. | Review and accept a valid revision or reject with a reason. Ask the vendor for a revision after rejection or expiry. |
+| Acceptance and payment | Acceptance creates at most one unpaid online order reservation, subject to stock and online seller eligibility. | Use the checkout link from **My Quotations** to recover and pay the saved reservation. Check draft status before retrying or asking for a fresh offer. |
+| After payment | The paid order and applicable receipts, invoices and shipment updates appear in the customer portal. | Use **Your Purchases** and **My Dashboard** to follow fulfilment. |
+
+In the local profile, open [Mailpit](http://localhost:8025) and look for **Saumya Solar request #…** addressed to the enquiry email. Mail is sent after a request, lead status change, survey update, or sent quotation commits. The email contains a reference and a sign-in link where applicable. The portal shows lead status changes recorded after the history migration, plus the original submission. Earlier intermediate status changes cannot be reconstructed. Survey summaries appear only when the vendor explicitly shares one. Guest availability and other follow-ups can be arranged directly with the vendor.
 
 ## 4. Build and manage the single-vendor cart
 
@@ -169,7 +187,6 @@ The global customer identity is shared across vendors. Profile edits do not chan
 | Customer page | Route | Main current behavior |
 | --- | --- | --- |
 | Public marketplace home | / | Start browsing without an account |
-| Public vendor directory | /vendors | Search and page active vendor listings |
 | Vendor storefront | /vendors/{vendor-slug} | Browse published catalogue and open product details |
 | Published catalogue and product details | /vendors/{vendor-slug}/products and /vendors/{vendor-slug}/products/{product-id} | Browse a vendor catalogue or open a product directly |
 | Product enquiry | Product details dialog | Submit vendor-directed enquiry with explicit contact-sharing consent |
@@ -185,6 +202,7 @@ Customer APIs currently used by these screens include:
 
 | Purpose | API |
 | --- | --- |
+| Linked enquiries and survey appointments | GET /api/v1/customer/requests |
 | Customer profile | GET and PUT /api/v1/customer/profile |
 | Customer cart | GET /api/v1/customer/cart; POST /api/v1/customer/cart/items; DELETE /api/v1/customer/cart/items/{productId}; POST /api/v1/customer/cart/quote; POST /api/v1/customer/cart/switch; GET /api/v1/customer/cart/history; POST /api/v1/customer/cart/restore |
 | Online draft | POST and GET /api/v1/customer/checkout/drafts; GET /api/v1/customer/checkout/drafts/{id}; POST /api/v1/customer/checkout/drafts/{id}/cancel |
@@ -196,7 +214,7 @@ Customer APIs currently used by these screens include:
 | POS purchase association | POST /api/v1/customer/pos-association/preview; POST /api/v1/customer/pos-association/approve |
 | Other-session revocation | POST /api/v1/auth/sessions/revoke-others |
 
-Public vendor-directory, catalogue, product-detail and enquiry APIs are separate from the customer-owned APIs above. The vendor slug selects public content; it does not let the browser choose a customer ID or tenant authorization context.
+Public storefront, catalogue, product-detail and enquiry APIs are separate from the customer-owned APIs above. The vendor slug selects public content; it does not let the browser choose a customer ID or tenant authorization context.
 
 ## 12. Privacy and authorization checkpoints
 

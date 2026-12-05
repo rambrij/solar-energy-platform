@@ -22,7 +22,7 @@ it('requires explicit consent and sends a product enquiry to the selected vendor
  await waitFor(()=>expect(marketplaceApi).toHaveBeenCalledWith('/api/v1/marketplace/vendors/vendor-a/enquiries','POST',{
   contactName:'A Customer',contactEmail:'customer@example.test',contactPhone:'',message:'Please share installation details',productId:7,consent:true,linkToAccount:false
  }));
- expect(await screen.findByText('Your enquiry has been sent to this vendor.')).toBeTruthy();
+ expect(await screen.findByText('Your enquiry has been sent to this vendor. Reference #44.')).toBeTruthy();
 });
 it('offers account linking only in customer actor context',()=>{
  sessionMock.mockReturnValue({account:{actorType:'CUSTOMER'}});

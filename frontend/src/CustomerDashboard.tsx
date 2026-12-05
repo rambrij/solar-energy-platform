@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { marketplaceApi } from './marketplaceApi';
+import CustomerRequests from './CustomerRequests';
 
 type Profile = { id: number; displayName: string | null; email: string };
 type Order = { id: string; vendorName: string; channel: string; status: string; paymentState: string; createdAt: string; total: number; receiptNumber: number | null };
@@ -74,6 +75,7 @@ export default function CustomerDashboard() {
         {shipmentBusy?<p role="status">Loading shipment updates…</p>:shipmentError?<div role="alert"><p>{shipmentError}</p><button type="button" className="secondary" onClick={()=>setShipmentRetry(v=>v+1)}>Retry shipment updates</button></div>:shipments.length===0?<p>No shipments have been registered for your paid online orders yet.</p>:<ul className="customer-dashboard-orders">{shipments.map(s=><li className="customer-dashboard-order" key={s.id}><div><h4>{s.vendorName}</h4><p>Order {s.orderId} · {s.carrier}</p><p>Tracking reference: {s.trackingReference}</p>{s.events.length?<ol>{s.events.slice(-3).reverse().map(e=><li key={e.id}><strong>{e.eventCode.replaceAll('_',' ')}</strong> · {e.description} · {date(e.occurredAt)}</li>)}</ol>:<p>Shipment registered; no tracking events have been added yet.</p>}{s.trackingUrl&&<a href={s.trackingUrl} target="_blank" rel="noreferrer">Open carrier tracking</a>}</div></li>)}</ul>}
         <p className="receipt-note">Only tracking updates for your own paid online orders are shown. Vendor audit reasons and employee identities are not shared.</p>
       </section>
+      <CustomerRequests/>
       <div className="customer-dashboard-grid">
         <section className="customer-dashboard-card" aria-labelledby="customer-dashboard-orders-title">
           <div className="customer-dashboard-card-heading"><h3 id="customer-dashboard-orders-title">Recent orders</h3><a className="customer-dashboard-link" href="/customer/purchases">View all orders</a></div>

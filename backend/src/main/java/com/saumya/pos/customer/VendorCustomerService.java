@@ -9,6 +9,7 @@ import org.springframework.web.server.ResponseStatusException;
 import org.springframework.http.HttpStatus;
 @Service
 public class VendorCustomerService {
+ public static final String MARKETPLACE_ENQUIRY_CONSENT="CUSTOMER_MARKETPLACE_ENQUIRY";
  private final VendorCustomerRepository relationships;
  public static final String APPROVAL_PRINCIPAL = "system:customer-association";
  public static final String APPROVAL_AUTHORITY = "SYSTEM_CUSTOMER_ASSOCIATION";
@@ -22,7 +23,7 @@ public class VendorCustomerService {
   if(actor==null||!actor.isAuthenticated()||!APPROVAL_PRINCIPAL.equals(actor.getName())
       ||actor.getAuthorities().stream().noneMatch(grant->APPROVAL_AUTHORITY.equals(grant.getAuthority())))
    throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Verified customer-association approval required");
-  if(tenant<1||customer<1||consent==null||!java.util.Set.of("CUSTOMER_AUTHENTICATED_POS_CONSENT","CUSTOMER_AUTHENTICATED_MARKETPLACE_ENQUIRY").contains(provenance))
+  if(tenant<1||customer<1||consent==null||!java.util.Set.of("CUSTOMER_AUTHENTICATED_POS_CONSENT",MARKETPLACE_ENQUIRY_CONSENT).contains(provenance))
    throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Valid approved customer association required");
   if(!relationships.existsByTenantAndCustomer(tenant,customer))
    relationships.saveAndFlush(new VendorCustomer(tenant,customer,consent,provenance));

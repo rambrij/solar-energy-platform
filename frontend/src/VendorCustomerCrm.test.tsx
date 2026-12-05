@@ -19,6 +19,8 @@ it('drops previously visible tenant leads when assignment access is revoked',asy
   createdAt:'2026-11-28T09:00:00Z',status:'NEW',assignedTo:null,version:0,
  }]:[]));
  const {rerender}=render(<VendorCustomerCrm/>);
+ expect(apiMock).not.toHaveBeenCalledWith('/leads');
+ fireEvent.click(screen.getByRole('button',{name:'Enquiries'}));
  await screen.findByText('Unassigned enquiry');
  sessionMock.mockReturnValue({account:{...account,permissions:['LEAD_VIEW']}});
  apiMock.mockResolvedValue([]);

@@ -64,7 +64,9 @@ export default function CustomerQuotations(){
   {!loading&&!quotes.length&&!error&&<p className="empty-state">No quotations have been sent to your verified customer account yet.</p>}
   <div className="customer-quotation-list">{quotes.map(quote=>{
    const current=newest(quote);
-   const canDecide=quote.status==='OPEN'&&current?.status==='SENT'&&new Date(current.validUntil).getTime()>Date.now();
+   const awaitingDecision=quote.status==='OPEN'&&current?.status==='SENT';
+   const expired=awaitingDecision&&new Date(current.validUntil).getTime()<=Date.now();
+   const canDecide=awaitingDecision&&!expired;
    return <article className="customer-quotation-card" key={quote.id}>
     <h3>Quotation #{quote.id}</h3>
     <p>Status: {quote.status}{quote.convertedOrderId? ` · Order ${quote.convertedOrderId}`:''}</p>
@@ -79,6 +81,7 @@ export default function CustomerQuotations(){
      {revision.terms&&<p>Terms: {revision.terms}</p>}
      <ul>{revision.items.map(line=><li key={line.productId}>{line.name} × {line.quantity} · {money(line.unitPrice)} each · Tax {money(line.tax)} · Total {money(line.total)}</li>)}</ul>
     </section>)}
+    {expired&&<p>This revision has expired. Contact the vendor if you need a revised offer.</p>}
     {canDecide&&current&&<div>
      <label>Reason (required to reject)
       <textarea maxLength={500} rows={2} value={reasons[quote.id]??''} onChange={event=>setReasons(value=>({...value,[quote.id]:event.target.value}))}/>

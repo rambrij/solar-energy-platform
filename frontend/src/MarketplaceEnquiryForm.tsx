@@ -22,8 +22,8 @@ export default function MarketplaceEnquiryForm({slug,productId,productName,packa
   setBusy(true);setError('');setNotice('');
   try{
    const enquiryMessage=packageSku?'Package SKU: '+packageSku+'\n\n'+(general?subject+'\n\n':'')+message:(general?subject+'\n\n'+message:message);
-   await marketplaceApi(`/api/v1/marketplace/vendors/${encodeURIComponent(slug)}/enquiries`,'POST',{contactName:name,contactEmail:email,contactPhone:phone,message:enquiryMessage,productId,consent,linkToAccount:link});
-   setNotice('Your enquiry has been sent to this vendor.');setOpen(false);
+   const receipt=await marketplaceApi(`/api/v1/marketplace/vendors/${encodeURIComponent(slug)}/enquiries`,'POST',{contactName:name,contactEmail:email,contactPhone:phone,message:enquiryMessage,productId,consent,linkToAccount:link});
+   setNotice('Your enquiry has been sent to this vendor.'+(receipt?.id?' Reference #'+receipt.id+'.':'')+(link?' Track it in My Dashboard under Your requests.':''));setOpen(false);
    setName('');setEmail('');setPhone('');setMessage('');setConsent(false);setLink(false);
   }catch(e){setError((e as Error).message||'The enquiry could not be sent.');}finally{setBusy(false);}
  }

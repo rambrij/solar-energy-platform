@@ -5,7 +5,7 @@ import {usePermissions} from './usePermissions';
 
 type Lead={id:number;status:string;contactName:string;productName:string|null;assignedTo:string|null};
 type Survey={id:number;enquiryId:number;siteAddress:string;scheduledAt:string;status:string;roofType:string|null;
- monthlyConsumptionKwh:number|null;proposedCapacityKw:number|null;notes:string|null;findings:string|null;
+ monthlyConsumptionKwh:number|null;proposedCapacityKw:number|null;notes:string|null;findings:string|null;customerSummary?:string|null;customerConfirmedAt?:string|null;
  assignedTo:string;version:number};
 
 export default function VendorSiteSurveys(){
@@ -23,6 +23,7 @@ export default function VendorSiteSurveys(){
  const [capacity,setCapacity]=useState('');
  const [notes,setNotes]=useState('');
  const [reason,setReason]=useState('');
+ const [summaries,setSummaries]=useState<Record<number,string>>({});
  const [findings,setFindings]=useState<Record<number,string>>({});
  const [busy,setBusy]=useState(true);
  const [saving,setSaving]=useState(false);
@@ -72,6 +73,7 @@ export default function VendorSiteSurveys(){
    await vendorApi(`/site-surveys/${survey.id}`,'PATCH',{
     expectedVersion:survey.version,status,
     findings:status==='COMPLETED'?(findings[survey.id]||''):null,
+    ...(status==='COMPLETED'&&summaries[survey.id]?.trim()?{customerSummary:summaries[survey.id].trim()}:{}),
     reason:status==='COMPLETED'?'Site survey completed':'Site survey cancelled'
    });
    setNotice(status==='COMPLETED'?'Survey marked complete.':'Survey cancelled.');
@@ -134,10 +136,16 @@ export default function VendorSiteSurveys(){
      <textarea maxLength={4000} value={findings[survey.id]??''}
       onChange={event=>setFindings(value=>({...value,[survey.id]:event.target.value}))}/>
     </label>
+    <label>Summary to share with customer
+     <textarea maxLength={2000} value={summaries[survey.id]??''}
+      onChange={event=>setSummaries(previous=>({...previous,[survey.id]:event.target.value}))}/>
+    </label>
     <button disabled={saving||!findings[survey.id]?.trim()} onClick={()=>update(survey,'COMPLETED')}>Mark completed</button>
     <button type="button" className="secondary" disabled={saving} onClick={()=>update(survey,'CANCELLED')}>Cancel survey</button>
    </>}
+   {survey.customerConfirmedAt&&<p>Customer confirmed the appointment.</p>}
    {survey.findings&&<p>{survey.findings}</p>}
+   {survey.customerSummary&&<p>Shared with customer: {survey.customerSummary}</p>}
    <small>Assigned to {survey.assignedTo}</small>
   </li>)}</ul>
   <button type="button" className="secondary" disabled={busy||saving} onClick={()=>void refresh()}>Refresh surveys</button>

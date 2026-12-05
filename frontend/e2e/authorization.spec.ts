@@ -72,8 +72,15 @@ test('Landing resource links open Products and both solar guides from the homepa
     ]) {
       await page.goto('/');
       const link = page.getByRole('link', { name: destination.link, exact: true });
-      await link.scrollIntoViewIfNeeded();
-      await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+      await expect.poll(async () => {
+        // The public storefront bootstrap can replace a link while resolving the seller.
+        try {
+          await link.scrollIntoViewIfNeeded({ timeout: 750 });
+          return await page.evaluate(() => window.scrollY);
+        } catch {
+          return 0;
+        }
+      }).toBeGreaterThan(0);
       await link.click();
       await expect(page).toHaveURL(destination.pathname);
       await expect(page.getByRole('heading', { name: destination.title, level: 1 })).toBeInViewport();
@@ -1050,7 +1057,8 @@ test('Selected storefront exposes all seeded solar packages with compatible part
   await expect(page).toHaveURL(/\/vendors\/saumya-rooftops\/solar-packages\/[0-9]+$/);
   const waareeDetails = page.getByRole('region', {name:'Solar package details'});
   await expect(waareeDetails.getByRole('heading', {name:'Waaree 3 kW ON-GRID Solar Package'})).toBeVisible();
-  await expect(waareeDetails.locator('.solar-package-specs')).toContainText('PV array');
+  await waareeDetails.getByRole('tab', { name: 'Engineering details' }).click();
+  await expect(waareeDetails.getByRole('tabpanel')).toContainText('PV array');
   await expect(waareeDetails.getByRole('img')).toBeVisible();
   const packageEnquiry = waareeDetails.getByRole('link', {name:/Ask this vendor about/});
   await expect(packageEnquiry).toBeVisible();

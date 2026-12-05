@@ -1,7 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { vendorApi } from './api';
 import { useSession } from './session';
-import VendorLeadInbox from './VendorLeadInbox';
 
 type CustomerRelationship={relationshipId:string;customerId:number;displayName:string;consentAt:string;provenance:string};
 type CrmNote={id:number;relationshipId:string;note:string;createdBy:string;updatedBy:string;createdAt:string;updatedAt:string;version:number};
@@ -9,25 +8,23 @@ type CrmNote={id:number;relationshipId:string;note:string;createdBy:string;updat
 export default function VendorCustomerCrm(){
  const {account}=useSession(); const permissions=account?.permissions??[];
  const canView=permissions.includes('CRM_NOTE_VIEW'),canCreate=permissions.includes('CRM_NOTE_CREATE'),canUpdate=permissions.includes('CRM_NOTE_UPDATE');
- const [section,setSection]=useState<'customers'|'enquiries'>('customers');
- const showEnquiries=section==='enquiries'&&permissions.includes('LEAD_VIEW');
  const [customers,setCustomers]=useState<CustomerRelationship[]>([]),[selected,setSelected]=useState('');
  const [notes,setNotes]=useState<CrmNote[]>([]),[draft,setDraft]=useState(''),[reason,setReason]=useState('');
  const [editing,setEditing]=useState<CrmNote>(),[showNoteForm,setShowNoteForm]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
 
- useEffect(()=>{if(showEnquiries||!permissions.includes('CUSTOMER_RELATION_VIEW')){setCustomers([]);return;}let active=true;setBusy(true);setError('');
+ useEffect(()=>{if(!permissions.includes('CUSTOMER_RELATION_VIEW')){setCustomers([]);return;}let active=true;setBusy(true);setError('');
   vendorApi('/customers').then((items:CustomerRelationship[])=>{if(active){setCustomers(items);setSelected(current=>current||(items.length?items[0].relationshipId:''));}})
    .catch(e=>{if(active)setError((e as Error).message||'Customer relationships could not be loaded.');})
    .finally(()=>{if(active)setBusy(false);});
   return()=>{active=false;};
- },[account?.tenantId,account?.username,permissions.includes('CUSTOMER_RELATION_VIEW'),showEnquiries]);
+ },[account?.tenantId,account?.username,permissions.includes('CUSTOMER_RELATION_VIEW')]);
 
- useEffect(()=>{if(showEnquiries||!selected||!canView){setNotes([]);return;}let active=true;setBusy(true);setError('');
+ useEffect(()=>{if(!selected||!canView){setNotes([]);return;}let active=true;setBusy(true);setError('');
   vendorApi('/customers/'+encodeURIComponent(selected)+'/crm-notes').then((items:CrmNote[])=>{if(active)setNotes(items);})
    .catch(e=>{if(active)setError((e as Error).message||'Private CRM notes could not be loaded.');})
    .finally(()=>{if(active)setBusy(false);});
   return()=>{active=false;};
- },[selected,canView,account?.tenantId,account?.username,showEnquiries]);
+ },[selected,canView,account?.tenantId,account?.username]);
 
  async function saveNote(event:FormEvent){event.preventDefault();if(!selected||!draft.trim()||!reason.trim())return;
   setBusy(true);setError('');setNotice('');
@@ -41,11 +38,6 @@ export default function VendorCustomerCrm(){
   <h1 id="customer-crm-title">Customer relationships &amp; private CRM</h1>
   <p>Relationships and notes belong only to the active vendor tenant. Customers and other vendors cannot view this private workspace data.</p>
   {error&&<p role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}
-  <nav aria-label="Customers & CRM submenu">
-   {permissions.includes('CUSTOMER_RELATION_VIEW')&&<button type="button" className="secondary" aria-current={!showEnquiries?'page':undefined} onClick={()=>setSection('customers')}>Customer relationships</button>}
-   {permissions.includes('LEAD_VIEW')&&<button type="button" className="secondary" aria-current={showEnquiries?'page':undefined} onClick={()=>setSection('enquiries')}>Enquiries</button>}
-  </nav>
-  {showEnquiries?<VendorLeadInbox key={permissions.includes("LEAD_ASSIGN")?"tenant-leads":"assigned-leads"}/>:<>
   {permissions.includes("CUSTOMER_RELATION_VIEW")&&<section aria-label="Vendor customer relationships"><h2>Linked customers</h2>
    {busy&&!customers.length&&<p role="status">Loading customer relationships…</p>}
    {!busy&&!customers.length&&<p className="empty-state">No verified customer relationships are available for this vendor.</p>}
@@ -67,6 +59,5 @@ export default function VendorCustomerCrm(){
     <button type="button" className="secondary" disabled={busy} onClick={()=>{setEditing(undefined);setDraft('');setReason('');setShowNoteForm(false);}}>Cancel</button>
    </form>}
   </section>}
-  </>}
  </section>;
 }

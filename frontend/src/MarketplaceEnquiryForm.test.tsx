@@ -64,3 +64,16 @@ it('includes the selected solar package SKU in the vendor enquiry message',async
   productId:undefined,consent:true
  })));
 });
+
+
+it('shows follow-up guidance for the selected request type',()=>{
+ sessionMock.mockReturnValue({account:null});
+ render(<MarketplaceEnquiryForm slug="vendor-a"/>);
+ const request=screen.getByLabelText('What do you need?');
+ expect(screen.getByText(/may ask for more details before sending an offer/)).toBeTruthy();
+ fireEvent.change(request,{target:{value:'Request a Site Survey'}});
+ expect(screen.getByText(/does not book an appointment/)).toBeTruthy();
+ fireEvent.change(request,{target:{value:'General Enquiry'}});
+ expect(screen.getByText(/can reply using the contact details/)).toBeTruthy();
+ expect(screen.queryByText(/arrange a survey/)).toBeNull();
+});

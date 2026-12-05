@@ -60,29 +60,36 @@ If an identity also has a vendor employee membership, select **Customer marketpl
 
 Only active vendors and published catalogue records are listed publicly. A vendor's unpublished products, internal pricing discussion and private CRM data are not exposed through the storefront.
 
-### Optional: send a product enquiry
-
-From product details, choose **Send a product enquiry**. Enter a name, email, optional phone and question. The consent checkbox is required before submission; contact details and the message are shared with the selected vendor so it can respond.
-
-A signed-in customer can choose **Link this enquiry to my customer account** to track the request in the portal. While selected, the form uses the sign-in email and locks the email field. To use a different contact email, clear the linking checkbox. After sending, look for the confirmation and request reference. If the form displays an error, correct it and submit again. A public enquiry does not give the vendor access to the customer's cross-vendor order history or other vendors' records.
-
 ### Track a quotation request, enquiry, or survey
 
-Use **Get a Quotation**, **General Enquiry**, or **Request a Site Survey** on [Request a quote or survey](http://localhost:8080/request-quote). For a specific product, use **Send a product enquiry** from its details. All three flows create a tenant-owned request in the selected vendor’s lead inbox. The selected subject is included in the message. Submitting a survey request asks the vendor to follow up and does not book an appointment.
+Open [Request a quote or survey](http://localhost:8080/request-quote), choose the request type, enter your name, email and message, and consent to sharing those details with the selected vendor. Sign in and select **Link this enquiry to my customer account** if you want to track it in the portal. The linked form uses your sign-in email. An unlinked request stays unlinked even if you later sign in with the same email. Save the **Request #** after the form confirms submission. If you see an error, correct it and send again.
 
-- **Guest.** Submit contact details and explicit consent, then save the displayed **Request #** for follow-up with the vendor. Signing in later with the same email does not attach the guest request to an account. The vendor can respond using the supplied contact details. A portal quotation requires a new request explicitly linked to a verified Customer account.
-- **Signed-in Customer.** Choose **Link this enquiry to my customer account** to use the verified sign-in email. Open **My Dashboard → Your requests → Load your requests** to see your linked requests, their current lead status, recorded status history, and the latest vendor-entered survey appointments. **Refresh requests** reloads the server record. There is no public reference lookup or exposure of employee names, private notes, or audit reasons.
+For linked requests, go to **My Dashboard → Your requests → Load your requests**. Use **Refresh requests** to see changes. The dashboard shows the original **NEW** status and later status changes recorded by the system. In the local environment, [Mailpit](http://localhost:8025) captures the customer receipt, lead status updates, survey updates, and sent quotation emails. For an unlinked request, use its reference when following up with the vendor by email or phone.
 
-| Stage | What happens | What you do next |
+#### Get a Quotation
+
+| Stage | What happens | Your next action |
 | --- | --- | --- |
-| Submit | The selected vendor receives a **NEW** lead. The browser shows the request reference. | Keep the reference. Use **Your requests** if linked, or wait for the vendor to contact you. |
-| Vendor follow-up | Staff can move the lead to **CONTACTED**, **QUALIFIED**, or **LOST** under the vendor’s transition rules. | Respond to the vendor. **LOST** closes the lead. |
-| Survey | The vendor adds a **SCHEDULED** appointment and can reschedule it, mark it **COMPLETED**, or mark it **CANCELLED**. A linked account sees the date and status. | Choose **Confirm appointment** on an upcoming linked survey. Contact the vendor to arrange a different time. After completion, read any summary the vendor shared. |
-| Quotation | A sent or revised offer appears under **My Quotations** for the linked account. The saved revision shows price, tax, terms and validity, and can be downloaded as a PDF. | Review and accept a valid revision or reject with a reason. Ask the vendor for a revision after rejection or expiry. |
-| Acceptance and payment | Acceptance creates at most one unpaid online order reservation, subject to stock and online seller eligibility. | Use the checkout link from **My Quotations** to recover and pay the saved reservation. Check draft status before retrying or asking for a fresh offer. |
-| After payment | The paid order and applicable receipts, invoices and shipment updates appear in the customer portal. | Use **Your Purchases** and **My Dashboard** to follow fulfilment. |
+| Request pricing | Choose **Get a Quotation** and describe the installation or equipment. Successful submission creates a **NEW** enquiry and sends a receipt to the supplied email. | Save the reference. Link the request when submitting if you want to review or accept an offer in the portal. |
+| Clarify scope | The vendor may contact you, mark the lead **CONTACTED** or **QUALIFIED**, or arrange a site survey. It may mark the lead **LOST** if follow-up ends. | Reply with requested details. If a visit is needed, follow the site survey steps below. |
+| Review an offer | A sent or revised offer for a linked request appears in **Purchases → My Quotations** and triggers an email. It shows saved prices, taxes, terms and validity, and offers a PDF copy. | Accept while the offer is valid, reject with a reason, or contact the vendor for a revision if the offer expires or needs changes. For a guest or unlinked request, arrange follow-up directly. |
+| Pay and track | Acceptance can create one unpaid reservation if stock and seller eligibility allow it. Payment confirmation makes the order eligible for fulfilment. | Recover the reservation through the quotation checkout link and pay using an available option. Check **Your Purchases** for the order, receipt and applicable fulfilment updates. |
 
-In the local profile, open [Mailpit](http://localhost:8025) and look for **Saumya Solar request #…** addressed to the enquiry email. Mail is sent after a request, lead status change, survey update, or sent quotation commits. The email contains a reference and a sign-in link where applicable. The portal shows lead status changes recorded after the history migration, plus the original submission. Earlier intermediate status changes cannot be reconstructed. Survey summaries appear only when the vendor explicitly shares one. Guest availability and other follow-ups can be arranged directly with the vendor.
+#### Request a Site Survey
+
+| Stage | What happens | Your next action |
+| --- | --- | --- |
+| Request a visit | Choose **Request a Site Survey** and describe the location or work. This creates a **NEW** enquiry and sends a receipt. The vendor still needs to schedule the appointment. | Save the reference and respond when the vendor asks for your address or availability. |
+| Review the appointment | The vendor creates a **SCHEDULED** appointment. Linked customers can see the appointment in **Your requests**. Survey updates trigger a customer email. | Select **Confirm appointment** on an upcoming linked survey, or confirm directly with the vendor for unlinked requests. Contact the vendor to ask for a different time. |
+| Follow changes and outcome | The vendor can reschedule, mark the appointment **CANCELLED**, or mark it **COMPLETED**. Only findings the vendor explicitly shares appear in the customer portal. | Reconfirm a rescheduled appointment where prompted. Read the shared summary or ask the vendor for findings. If you want to proceed with an offer, follow the quotation steps when one is sent. |
+
+#### General Enquiry
+
+| Stage | What happens | Your next action |
+| --- | --- | --- |
+| Send the question | Choose **General Enquiry**, or choose **Send a product enquiry** from a product's details to include its product reference. The selected vendor receives a **NEW** enquiry and you receive a receipt email. | Save the reference and check the contact details you provided for a response. |
+| Follow up | The vendor replies using the shared email or phone and records the applicable lead status. A linked account can see status history in **Your requests**. | Reply directly to the vendor. If more work is needed, follow the survey or quotation steps once the vendor schedules a visit or sends an offer. |
+| Close | The vendor may mark the lead **LOST** to end follow-up. A general enquiry creates no appointment or order by itself. | Contact the vendor with your reference if you still need help. |
 
 ## 4. Build and manage the single-vendor cart
 

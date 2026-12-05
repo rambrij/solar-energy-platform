@@ -33,6 +33,7 @@ import StockReceiving from './StockReceiving';
 import WarehouseTransfers from './WarehouseTransfers';
 import VendorAccessAdmin from './VendorAccessAdmin';
 import VendorCustomerCrm from './VendorCustomerCrm';
+import VendorLeadInbox from './VendorLeadInbox';
 import VendorSiteSurveys from './VendorSiteSurveys';
 import VendorQuotations from './VendorQuotations';
 import VendorProfile from './VendorProfile';
@@ -188,6 +189,9 @@ export default function App() {
     <RouteOutlet id="employee-management" mode="pos"><VendorAccessAdmin mode="employees"/></RouteOutlet>
     <RouteOutlet id="vendor-profile" mode="pos"><VendorProfile/></RouteOutlet>
     <RouteOutlet id="vendor-customer-crm" mode="pos"><VendorCustomerCrm/></RouteOutlet>
+    {account && has('LEAD_VIEW') && <RouteOutlet id="vendor-enquiries" mode="pos">
+      <VendorLeadInbox key={`${account.tenantId}:${account.username}:${has('LEAD_ASSIGN')}`}/>
+    </RouteOutlet>}
     {has("LEAD_VIEW")&&<RouteOutlet id="vendor-site-surveys" mode="pos"><VendorSiteSurveys key={has("LEAD_ASSIGN")?"tenant-surveys":"assigned-surveys"}/></RouteOutlet>}
     {has("LEAD_VIEW")&&<RouteOutlet id="vendor-quotations" mode="pos"><VendorQuotations key={has("LEAD_ASSIGN")?"tenant-quotations":"assigned-quotations"}/></RouteOutlet>}
     <RouteOutlet id="shipment-management" mode="pos"><ShipmentManagement/></RouteOutlet>

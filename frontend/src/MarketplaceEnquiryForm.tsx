@@ -2,13 +2,20 @@ import {useEffect,useState,type FormEvent} from 'react';
 import {marketplaceApi} from './marketplaceApi';
 import {useSession} from './session';
 
+const requestGuidance = {
+ 'Get a Quotation': 'The vendor will review your requirements and may ask for more details before sending an offer.',
+ 'Request a Site Survey': 'The vendor will contact you to arrange a survey. Sending this request does not book an appointment.',
+ 'General Enquiry': 'The vendor can reply using the contact details you share.',
+};
+type RequestSubject = keyof typeof requestGuidance;
+
 export default function MarketplaceEnquiryForm({slug,productId,productName,packageSku}:{slug:string;productId?:number;productName?:string;packageSku?:string}){
  const {account}=useSession();
  const customer=account?.actorType==='CUSTOMER';
  const accountEmail=customer&&account.username?.includes('@')?account.username.trim():'';
  const general=productId===undefined;
  const [open,setOpen]=useState(general),[name,setName]=useState(''),[contactEmail,setContactEmail]=useState<string>();
- const [phone,setPhone]=useState(''),[message,setMessage]=useState(''),[subject,setSubject]=useState('Get a Quotation');
+ const [phone,setPhone]=useState(''),[message,setMessage]=useState(''),[subject,setSubject]=useState<RequestSubject>('Get a Quotation');
  const [consent,setConsent]=useState(false),[link,setLink]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
  const email=link?accountEmail:(contactEmail??accountEmail);
  useEffect(()=>{
@@ -35,7 +42,7 @@ export default function MarketplaceEnquiryForm({slug,productId,productName,packa
   {notice&&<p role="status">{notice}</p>}{error&&<p role="alert">{error}</p>}
   {!open?<button type="button" className="secondary" onClick={()=>setOpen(true)}>{general?'Send another enquiry':'Send a product enquiry'}</button>:
   <form onSubmit={submit}>
-   {general&&<><label>What do you need?<select value={subject} onChange={e=>setSubject(e.target.value)}><option>Get a Quotation</option><option>Request a Site Survey</option><option>General Enquiry</option></select></label><p>The vendor will contact you to arrange a survey.</p></>}
+   {general&&<><label>What do you need?<select value={subject} onChange={e=>setSubject(e.target.value as RequestSubject)}><option>Get a Quotation</option><option>Request a Site Survey</option><option>General Enquiry</option></select></label><p>{requestGuidance[subject]}</p></>}
    <label>Your name<input required maxLength={120} value={name} onChange={e=>setName(e.target.value)}/></label>
    <label>Email address<input required type="email" maxLength={254} value={email} readOnly={link} onChange={e=>setContactEmail(e.target.value)}/></label>
    <label>Phone (optional)<input maxLength={30} value={phone} onChange={e=>setPhone(e.target.value)}/></label>

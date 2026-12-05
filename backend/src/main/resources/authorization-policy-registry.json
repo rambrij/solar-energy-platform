@@ -307,8 +307,12 @@
       ]
     },
     "vendor-customer-crm": {
-      "anyOf": [
-        "CUSTOMER_RELATION_VIEW",
+      "allOf": [
+        "CUSTOMER_RELATION_VIEW"
+      ]
+    },
+    "vendor-enquiries": {
+      "allOf": [
         "LEAD_VIEW"
       ]
     },

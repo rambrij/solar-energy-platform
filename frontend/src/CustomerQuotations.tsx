@@ -39,6 +39,8 @@ export default function CustomerQuotations(){
   }
  }
 
+ const [deliveryAddresses,setDeliveryAddresses]=useState<Record<number,string>>({});
+
  async function decide(quote:Quote,accept:boolean){
   const revision=newest(quote);
   const reason=(reasons[quote.id]??'').trim();
@@ -47,12 +49,13 @@ export default function CustomerQuotations(){
   try{
    const decisionPath='/api/v1/customer/quotations/'+quote.id+'/revisions/'+revision.revisionNumber+'/decision';
    const result=await marketplaceApi(
-    decisionPath,'POST',{accept,reason:reason||null}
+    decisionPath,'POST',{accept,reason:reason||null,...(accept&&deliveryAddresses[quote.id]?.trim()?{deliveryAddress:deliveryAddresses[quote.id].trim()}:{})}
    ) as DecisionResult;
    setQuotes(current=>current.map(item=>item.id===quote.id?result.quotation:item));
    if(result.order)setOrders(current=>({...current,[quote.id]:result.order!.id}));
    setNotice(accept?'Quotation accepted. Your unpaid order reservation has been created.':'Quotation revision rejected.');
    setReasons(current=>({...current,[quote.id]:''}));
+   setDeliveryAddresses(current=>({...current,[quote.id]:''}));
   }catch(e){setError((e as Error).message||'Your decision was not confirmed. Reload quotations before retrying.');}
   finally{setSavingId(null);}
  }
@@ -82,6 +85,11 @@ export default function CustomerQuotations(){
     </section>)}
     {expired&&<p>This revision has expired. Contact the vendor if you need a revised offer.</p>}
     {canDecide&&current&&<div>
+     <label>Delivery address
+      <textarea maxLength={1000} rows={2} value={deliveryAddresses[quote.id]??''}
+       onChange={event=>setDeliveryAddresses(value=>({...value,[quote.id]:event.target.value}))}/>
+     </label>
+     <p>Enter a delivery address before accepting if the vendor checks delivery areas. Put the postal code on the last line.</p>
      <label>Reason (required to reject)
       <textarea maxLength={500} rows={2} value={reasons[quote.id]??''} onChange={event=>setReasons(value=>({...value,[quote.id]:event.target.value}))}/>
      </label>

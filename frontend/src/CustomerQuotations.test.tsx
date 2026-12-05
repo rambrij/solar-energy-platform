@@ -11,11 +11,13 @@ it('shows the saved revision price, tax and validity to the global customer',asy
  expect(await screen.findByText(/INR 11800\.00 · Valid until/)).toBeTruthy();
  expect(screen.getByText(/Roof inspection before installation/)).toBeTruthy();
 });
-it('accepts a current revision and displays the unpaid converted order',async()=>{
+it('accepts a current revision with a delivery address and displays the unpaid order',async()=>{
  render(<CustomerQuotations/>);
- fireEvent.click(await screen.findByRole('button',{name:'Accept quotation'}));
+ const address=await screen.findByLabelText('Delivery address');
+ fireEvent.change(address,{target:{value:'12 Solar Park\n411001'}});
+ fireEvent.click(screen.getByRole('button',{name:'Accept quotation'}));
  await waitFor(()=>expect(apiMock).toHaveBeenCalledWith(
-  '/api/v1/customer/quotations/12/revisions/1/decision','POST',{accept:true,reason:null}
+  '/api/v1/customer/quotations/12/revisions/1/decision','POST',{accept:true,reason:null,deliveryAddress:'12 Solar Park\n411001'}
  ));
  expect(await screen.findByText(/Order reservation created: order-12/)).toBeTruthy();
  expect(screen.getByText(/no payment has been taken/i)).toBeTruthy();

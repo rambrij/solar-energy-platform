@@ -1557,6 +1557,39 @@ class PosTest {
    .andExpect(status().isOk()).andExpect(jsonPath("$.confirmed").value(true));
   mvc.perform(get("/api/v1/customer/requests").with(owner))
    .andExpect(status().isOk()).andExpect(jsonPath("$[0].surveys[0].confirmedAt").isNotEmpty());
+  var vendor=bearer("alice","StaffPasswordForTests");
+  String updatePath="/api/v1/vendor/site-surveys/"+surveyId;
+  long confirmedVersion=db.queryForObject("SELECT version FROM site_surveys WHERE id=?",Long.class,surveyId);
+  java.time.Instant newDate=java.time.Instant.now().plusSeconds(7200);
+  String rescheduleBody="""
+    {"status":"SCHEDULED","expectedVersion":%d,"scheduledAt":"%s","reason":"Customer requested a different time"}
+    """.formatted(confirmedVersion,newDate);
+  mvc.perform(patch(updatePath).with(bearer("bob","StaffPasswordForTests"))
+      .contentType("application/json").content(rescheduleBody))
+   .andExpect(status().isNotFound());
+  mvc.perform(patch(updatePath).with(vendor).contentType("application/json")
+      .content(rescheduleBody.replace(newDate.toString(),java.time.Instant.now().minusSeconds(60).toString())))
+   .andExpect(status().isBadRequest());
+  mvc.perform(patch(updatePath).with(vendor).contentType("application/json").content(rescheduleBody))
+   .andExpect(status().isOk()).andExpect(jsonPath("$.customerConfirmedAt").doesNotExist());
+  mvc.perform(post(confirmationPath).with(owner).with(csrf()).contentType("application/json")
+      .content("{\"expectedVersion\":"+confirmedVersion+"}"))
+   .andExpect(status().isConflict());
+  mvc.perform(get("/api/v1/customer/requests").with(owner))
+   .andExpect(status().isOk()).andExpect(jsonPath("$[0].surveys[0].confirmedAt").doesNotExist())
+   .andExpect(jsonPath("$[0].surveys[0].status").value("SCHEDULED"));
+  long newVersion=db.queryForObject("SELECT version FROM site_surveys WHERE id=?",Long.class,surveyId);
+  mvc.perform(post(confirmationPath).with(owner).with(csrf()).contentType("application/json")
+      .content("{\"expectedVersion\":"+newVersion+"}")).andExpect(status().isOk());
+  long completionVersion=db.queryForObject("SELECT version FROM site_surveys WHERE id=?",Long.class,surveyId);
+  mvc.perform(patch(updatePath).with(vendor).contentType("application/json").content("""
+    {"status":"COMPLETED","expectedVersion":%d,"reason":"Visit complete",
+     "findings":"Private roof measurements","customerSummary":"Roof can support the proposed array"}
+    """.formatted(completionVersion))).andExpect(status().isOk());
+  mvc.perform(get("/api/v1/customer/requests").with(owner)).andExpect(status().isOk())
+   .andExpect(jsonPath("$[0].surveys[0].status").value("COMPLETED"))
+   .andExpect(jsonPath("$[0].surveys[0].summary").value("Roof can support the proposed array"))
+   .andExpect(jsonPath("$[0].surveys[0].findings").doesNotExist());
   mvc.perform(get("/api/v1/customer/requests").with(bearer("other-customer","OtherPassword")))
    .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
   mvc.perform(get("/api/v1/customer/requests").with(bearer("alice","StaffPasswordForTests")))
@@ -1564,6 +1597,90 @@ class PosTest {
   mvc.perform(get("/api/v1/customer/requests").with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.anonymous()))
    .andExpect(status().isUnauthorized());
  }
+ @Test void generalEnquiryStatusIsSharedOnlyWithItsOwnerAndVendor() throws Exception {
+  customers();
+  update("UPDATE users SET username='enquiry-owner@example.test' WHERE id=100");
+  var customer=bearer("enquiry-owner@example.test","CustomerPassword");
+  var vendor=bearer("alice","StaffPasswordForTests");
+  String leads="/api/v1/vendor/leads";
+  var receipt=mvc.perform(post("/api/v1/marketplace/vendors/vendor-1/enquiries").with(customer).with(csrf())
+      .contentType("application/json").content("""
+       {"contactName":"Buyer","contactEmail":"enquiry-owner@example.test","message":"General Enquiry",
+        "consent":true,"linkToAccount":true}
+       """)).andExpect(status().isCreated()).andReturn().getResponse();
+  long id=new com.fasterxml.jackson.databind.ObjectMapper().readTree(receipt.getContentAsString()).path("id").asLong();
+  mvc.perform(get(leads).with(vendor)).andExpect(status().isOk()).andExpect(jsonPath("$[0].id").value(id));
+  mvc.perform(get(leads).with(bearer("bob","StaffPasswordForTests")))
+   .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+  String contacted="{\"status\":\"CONTACTED\",\"reason\":\"Replied to question\",\"expectedVersion\":0}";
+  mvc.perform(patch(leads+"/"+id).with(vendor).contentType("application/json")
+      .content(contacted.replace("CONTACTED","QUALIFIED"))).andExpect(status().isConflict());
+  mvc.perform(patch(leads+"/"+id).with(vendor).contentType("application/json").content(contacted))
+   .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("CONTACTED"));
+  mvc.perform(get("/api/v1/customer/requests").with(customer)).andExpect(status().isOk())
+   .andExpect(jsonPath("$[0].history[0].status").value("NEW"))
+   .andExpect(jsonPath("$[0].history[1].status").value("CONTACTED"))
+   .andExpect(jsonPath("$[0].history[1].reason").doesNotExist());
+  mvc.perform(get("/api/v1/customer/requests").with(bearer("other-customer","OtherPassword")))
+   .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+ }
+
+ @Test void customerQuotationDecisionCreatesOnlyOneDraftAndCannotBeReversed() throws Exception {
+  customers();
+  update("UPDATE users SET username='quote-owner@example.test' WHERE id=100");
+  var customer=bearer("quote-owner@example.test","CustomerPassword");
+  var vendor=bearer("alice","StaffPasswordForTests");
+  var json=new com.fasterxml.jackson.databind.ObjectMapper();
+  var receipt=mvc.perform(post("/api/v1/marketplace/vendors/vendor-1/enquiries").with(customer).with(csrf())
+      .contentType("application/json").content("""
+       {"contactName":"Buyer","contactEmail":"quote-owner@example.test","productId":1,
+        "message":"Get a Quotation","consent":true,"linkToAccount":true}
+       """)).andExpect(status().isCreated()).andReturn().getResponse();
+  long leadId=json.readTree(receipt.getContentAsString()).path("id").asLong();
+  var offer=mvc.perform(post("/api/v1/vendor/quotations").with(vendor).contentType("application/json")
+      .content("""
+       {"enquiryId":%d,"items":[{"productId":1,"quantity":1}],"validityDays":10,"reason":"Customer request"}
+       """.formatted(leadId))).andExpect(status().isOk()).andReturn().getResponse();
+  long quoteId=json.readTree(offer.getContentAsString()).path("id").asLong();
+  String decisions="/api/v1/customer/quotations/"+quoteId+"/revisions/1/decision";
+  mvc.perform(post(decisions).with(bearer("other-customer","OtherPassword")).contentType("application/json")
+      .content("{\"accept\":true}")).andExpect(status().isNotFound());
+  mvc.perform(post(decisions).with(customer).contentType("application/json")
+      .content("{\"accept\":false,\"reason\":\"Please revise the terms\"}"))
+   .andExpect(status().isOk()).andExpect(jsonPath("$.quotation.revisions[0].status").value("REJECTED"));
+  mvc.perform(post("/api/v1/vendor/quotations/"+quoteId+"/revisions").with(vendor).contentType("application/json")
+      .content("""
+       {"items":[{"productId":1,"quantity":1}],"validityDays":10,"reason":"Revised terms"}
+       """)).andExpect(status().isOk()).andExpect(jsonPath("$.revisions[1].status").value("SENT"));
+  mvc.perform(post(decisions).with(customer).contentType("application/json").content("{\"accept\":true}"))
+   .andExpect(status().isConflict());
+  decisions="/api/v1/customer/quotations/"+quoteId+"/revisions/2/decision";
+  var converted=mvc.perform(post(decisions).with(customer).contentType("application/json").content("""
+   {"accept":true,"deliveryAddress":"12 Solar Park\\n411001"}
+   """))
+   .andExpect(status().isOk()).andExpect(jsonPath("$.quotation.status").value("CONVERTED"))
+   .andExpect(jsonPath("$.order.status").value("DRAFT")).andReturn().getResponse();
+  String orderId=json.readTree(converted.getContentAsString()).path("order").path("id").asText();
+  mvc.perform(post(decisions).with(customer).contentType("application/json").content("{\"accept\":true}"))
+   .andExpect(status().isOk()).andExpect(jsonPath("$.order.id").value(orderId));
+  mvc.perform(post(decisions).with(customer).contentType("application/json")
+      .content("{\"accept\":false,\"reason\":\"Changed my mind\"}")).andExpect(status().isConflict());
+  mvc.perform(get("/api/v1/vendor/quotations").with(vendor)).andExpect(status().isOk())
+   .andExpect(jsonPath("$[0].convertedOrderId").value(orderId))
+   .andExpect(jsonPath("$[0].revisions[1].status").value("ACCEPTED"));
+  assertThat(db.queryForObject("SELECT address FROM order_buyer_snapshots WHERE tenant_id=1 AND order_id=?",
+      String.class,orderId)).isEqualTo("12 Solar Park\n411001");
+  String payment="/api/v1/customer/checkout/drafts/"+orderId+"/payment";
+  var started=mvc.perform(post(payment).with(customer).contentType("application/json")
+      .content("{\"method\":\"UPI\"}")).andExpect(status().isOk()).andReturn().getResponse();
+  String attemptId=json.readTree(started.getContentAsString()).path("attemptId").asText();
+  mvc.perform(post(payment+"/mock-confirm").with(customer).contentType("application/json")
+      .content("{\"attemptId\":\""+attemptId+"\"}")).andExpect(status().isOk())
+   .andExpect(jsonPath("$.state").value("CONFIRMED"));
+  mvc.perform(get("/api/v1/customer/orders/"+orderId).with(customer)).andExpect(status().isOk())
+   .andExpect(jsonPath("$.order.status").value("PAID"));
+ }
+
  @Test void onlineMarketplaceExposesOnlyThePlatformSelectedSellerWhileOtherVendorsRetainPosAccess() throws Exception {
   customers();update("DELETE FROM platform_configuration WHERE config_key='MARKETPLACE.ONLINE_VENDOR'");update("UPDATE tenants SET slug='saumya-rooftops' WHERE id=1");
   mvc.perform(get("/api/v1/marketplace/storefront")).andExpect(status().isNotFound());

@@ -4921,7 +4921,7 @@
         "customer-installation-detail"
       ]
     },
-    "CustomerQuotations.tsx:49": {
+    "CustomerQuotations.tsx:51": {
       "fn": "marketplaceApi",
       "argument": "decisionPath",
       "methodArgument": "'POST'",

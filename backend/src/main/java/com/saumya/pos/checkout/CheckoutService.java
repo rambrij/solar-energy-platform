@@ -98,13 +98,17 @@ public class CheckoutService {
                 line.warrantySummary(),line.technicalSpecifications(),line.description(),line.systemCapacityKw())).toList();
     }
     private Draft replay(DraftOrder order,String hash){if(!hash.equals(order.hash()))conflict("Idempotency key already used for a different draft request");return view(order);}
+    private BuyerDetailsPolicy.Input deliveryDetails(String address) {
+        if(address==null)return null;
+        var delivery=buyers.canonical(new BuyerDetailsPolicy.Input(null,null,null,address));
+        if(delivery==null)throw new ResponseStatusException(BAD_REQUEST,"Enter a delivery address");
+        return delivery;
+    }
+
     public Draft online(String username,String clientKey,OnlineDraft request){
         retail.authorizeCustomer(username);
         long customer=customers.resolve(username);customers.lock(customer);
-        var delivery = request.deliveryAddress()==null ? null
-            : buyers.canonical(new BuyerDetailsPolicy.Input(null,null,null,request.deliveryAddress()));
-        if(request.deliveryAddress()!=null && delivery==null)
-            throw new ResponseStatusException(BAD_REQUEST,"Enter a delivery address");
+        var delivery=deliveryDetails(request.deliveryAddress());
         String key=key("ONLINE:"+customer,clientKey);
         var prior=orders.findByCustomerIdAndKey(customer,key);
         var cart=carts.cart(customer);
@@ -163,7 +167,7 @@ public class CheckoutService {
      * Caller must be the same authenticated global customer whose identity accepted the quote.
      */
     public Draft fromAcceptedQuotation(long tenant,long customer,long quotationId,
-            BigDecimal quotedTotal,List<QuotationLineSnapshot> snapshots){
+            BigDecimal quotedTotal,List<QuotationLineSnapshot> snapshots,String deliveryAddress){
         var authentication=org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
         if(authentication==null||!authentication.isAuthenticated())
             throw new ResponseStatusException(UNAUTHORIZED,"Authenticated customer required");
@@ -195,6 +199,8 @@ public class CheckoutService {
         if(entitlements==null)throw new ResponseStatusException(FORBIDDEN,"Tenant entitlement policy unavailable");
         entitlements.requireFeature(tenant,"ORDERS",true);
         entitlements.requireFeature(tenant,"CATALOG",false);
+        var delivery=deliveryDetails(deliveryAddress);
+        if(shipping!=null)shipping.requireEligible(vendor.slug(),delivery==null?null:delivery.address());
         long branch=catalogue.onlineBranch(tenant);
         String owner="ONLINE:"+customer;
         if(orders.existsByTenantIdAndDraftOwner(tenant,owner))
@@ -232,6 +238,7 @@ public class CheckoutService {
             orderKey,requestHash,calculatedTotal,branch,owner,expires,false));
         lines.saveAllAndFlush(saved);
         for(var line:saved)stock.reserve(tenant,branch,line.product(),line.quantity(),id,expires);
+        if(delivery!=null)buyers.capture(tenant,id,delivery,false);
         return view(order);
     }
 

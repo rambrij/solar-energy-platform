@@ -94,36 +94,7 @@ This matrix follows the implemented Version 2.0 standard role definitions in `St
 
 ## Customer requests, site surveys, and quotations
 
-Open **Customer Management → Enquiries** in the sidebar, or go to [Enquiries](http://localhost:8080/vendor/enquiries). The inbox is a separate workspace. Use **Refresh enquiries** to check for recent submissions and match the **Request #**, product, or contact details. The quote and survey form includes the chosen request type in the message. If the customer saw an error and has no reference, have them correct the form and resubmit.
-
-Effective `LEAD_VIEW` grants inbox access. Staff without `LEAD_ASSIGN` see only their assigned leads. Authorized staff can use **Change lead assignment** to assign within the tenant. With `LEAD_UPDATE`, use **Update lead status** and record the reason. Move a **NEW** lead to **CONTACTED** or **LOST**. Move a contacted lead to **QUALIFIED** or **LOST**. A qualified lead can be closed as **LOST**. Contact the customer through the email or phone they shared. Status update emails are separate from those conversations.
-
-#### Get a Quotation
-
-| Stage | Vendor action | Customer outcome |
-| --- | --- | --- |
-| Receive and qualify | Open the **NEW** request in **Enquiries**, assign it if needed, and verify requirements. Arrange a survey if the installation needs one. | The customer receives the request receipt and recorded lead status updates. |
-| Prepare and send | Open **Customer Management → Quotations** and select the lead linked to a verified customer account. Enter products, quantities, validity and terms. Send the revision with an audit reason. For unlinked requests, follow up directly or ask the customer to submit a linked request for portal acceptance. | **My Quotations** shows the sent revision with snapshotted prices and taxes, and the customer receives a notification email. |
-| Review the decision | Check the quotation state. Use **Create next revision** where offered if terms need to change or the prior offer expires. Stop follow-up if the lead is marked **LOST**. | The customer can reject with a reason or accept a valid offer. An expired offer cannot be accepted. |
-| Complete the sale | Acceptance attempts to create one unpaid online reservation, subject to stock and seller eligibility. Start fulfilment only after payment is confirmed. | The customer recovers and pays for the reservation through checkout and tracks the paid order in the portal. |
-
-#### Request a Site Survey
-
-| Stage | Vendor action | Customer outcome |
-| --- | --- | --- |
-| Review and schedule | Find the **NEW** request in **Enquiries** and agree on an address and time. In **Customer Management → Site Surveys**, select the lead and save the appointment with a reason. | The **SCHEDULED** update triggers a customer email. A linked customer can see the date in **Your requests**. |
-| Confirm or change | Check the survey card for the linked customer's confirmation. For unlinked customers, confirm directly. Update the appointment with a reason if the date changes or the visit is cancelled. | Linked customers can confirm an upcoming appointment. The customer receives survey updates, including cancellation. |
-| Record findings | Mark the visit **COMPLETED**. Put customer-facing findings in **Summary to share with customer** and keep internal findings in the private fields. Prepare a quotation separately if appropriate. | The linked customer sees the completed status and any shared summary. A survey does not create a quotation or order automatically. |
-
-#### General Enquiry
-
-| Stage | Vendor action | Customer outcome |
-| --- | --- | --- |
-| Receive and assign | Open the **NEW** general or product enquiry in **Enquiries**. Check the question and any product reference. Assign it to eligible staff if needed. | The customer receives the request reference and receipt email. |
-| Answer and track | Reply by email or phone and update the lead with a reason. If the enquiry leads to a survey or quotation, use the corresponding workflow above. | The customer receives the direct reply and lead status notifications. A linked account can follow status history in **Your requests**. |
-| End follow-up | Record **LOST** with an audit reason when the lead needs to be closed without proceeding. | The status update is sent to the customer. No order is created through an enquiry alone. |
-
-Use [Mailpit](http://localhost:8025) in the local profile to verify customer notifications by request reference. See the [customer lifecycle tables](customer-journey.md#track-a-quotation-request-enquiry-or-survey) for the corresponding customer actions.
+Use **Customer Management → Enquiries**, **Site Surveys**, and **Quotations** at their existing workspace routes. See the [complete customer–vendor lifecycle](customer-vendor-complete-journey.md) for the Enquiries permissions, tenant and assignment scope, status transitions, and customer handoffs.
 
 ## Cash sale, close, and after-sale flow
 

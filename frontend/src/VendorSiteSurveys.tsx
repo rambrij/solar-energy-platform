@@ -30,6 +30,7 @@ export default function VendorSiteSurveys(){
  const [error,setError]=useState('');
  const [notice,setNotice]=useState('');
  const [showScheduleForm,setShowScheduleForm]=useState(false);
+ const [reschedule,setReschedule]=useState<{id:number; scheduledAt:string; reason:string}>();
 
  const refresh=useCallback(async()=>{
   setBusy(true);setError('');
@@ -66,17 +67,21 @@ export default function VendorSiteSurveys(){
   finally{setSaving(false);}
  }
 
- async function update(survey:Survey,status:'COMPLETED'|'CANCELLED'){
-  if(!canEditSurvey(survey)||(status==='COMPLETED'&&!findings[survey.id]?.trim()))return;
+ async function update(survey:Survey,status:'SCHEDULED'|'COMPLETED'|'CANCELLED'){
+  if(!canEditSurvey(survey)||survey.status!=='SCHEDULED'||(status==='COMPLETED'&&!findings[survey.id]?.trim()))return;
+  const appointment=status==='SCHEDULED'&&reschedule?.id===survey.id?reschedule:undefined;
+  if(status==='SCHEDULED'&&(!appointment?.scheduledAt||!appointment.reason.trim()))return;
   setSaving(true);setError('');setNotice('');
   try{
    await vendorApi(`/site-surveys/${survey.id}`,'PATCH',{
     expectedVersion:survey.version,status,
     findings:status==='COMPLETED'?(findings[survey.id]||''):null,
     ...(status==='COMPLETED'&&summaries[survey.id]?.trim()?{customerSummary:summaries[survey.id].trim()}:{}),
-    reason:status==='COMPLETED'?'Site survey completed':'Site survey cancelled'
+    ...(appointment?{scheduledAt:new Date(appointment.scheduledAt).toISOString()}:{}),
+    reason:appointment?.reason.trim()??(status==='COMPLETED'?'Site survey completed':'Site survey cancelled')
    });
-   setNotice(status==='COMPLETED'?'Survey marked complete.':'Survey cancelled.');
+   setReschedule(undefined);
+   setNotice(status==='SCHEDULED'?'Survey rescheduled.':status==='COMPLETED'?'Survey marked complete.':'Survey cancelled.');
    await refresh();
   }catch(e){setError((e as Error).message||'Survey update failed. Reload and retry.');}
   finally{setSaving(false);}
@@ -142,6 +147,19 @@ export default function VendorSiteSurveys(){
     </label>
     <button disabled={saving||!findings[survey.id]?.trim()} onClick={()=>update(survey,'COMPLETED')}>Mark completed</button>
     <button type="button" className="secondary" disabled={saving} onClick={()=>update(survey,'CANCELLED')}>Cancel survey</button>
+    {reschedule?.id===survey.id?<form aria-label={`Reschedule survey #${survey.id}`} onSubmit={event=>{event.preventDefault();void update(survey,'SCHEDULED');}}>
+     <label>New appointment date and time
+      <input required type="datetime-local" value={reschedule.scheduledAt}
+       onChange={event=>setReschedule({...reschedule,scheduledAt:event.target.value})}/>
+     </label>
+     <label>Reschedule reason
+      <input required maxLength={500} value={reschedule.reason}
+       onChange={event=>setReschedule({...reschedule,reason:event.target.value})}/>
+     </label>
+     <button type="submit" disabled={saving||!reschedule.scheduledAt||!reschedule.reason.trim()}>Save new appointment</button>
+     <button type="button" className="secondary" disabled={saving} onClick={()=>setReschedule(undefined)}>Keep current appointment</button>
+    </form>:<button type="button" className="secondary" disabled={saving}
+     onClick={()=>setReschedule({id:survey.id,scheduledAt:'',reason:''})}>Reschedule survey</button>}
    </>}
    {survey.customerConfirmedAt&&<p>Customer confirmed the appointment.</p>}
    {survey.findings&&<p>{survey.findings}</p>}

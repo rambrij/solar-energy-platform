@@ -71,8 +71,7 @@ public class VendorSiteSurveyService {
         if(enquiryId<=0||request==null)
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Lead and survey details are required");
         String address=required(request.siteAddress(),500,"Site address");
-        if(request.scheduledAt()==null)
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Scheduled date and time are required");
+        requireFutureAppointment(request.scheduledAt());
         String reason=required(request.reason(),500,"Change reason");
         String roofType=optional(request.roofType(),40,"Roof type");
         String notes=optional(request.notes(),2000,"Survey notes");
@@ -125,6 +124,9 @@ public class VendorSiteSurveyService {
         if("CANCELLED".equals(status)&&request.scheduledAt()!=null)
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"A cancelled survey cannot be rescheduled");
 
+        if("SCHEDULED".equals(status)&&request.scheduledAt()!=null)
+            requireFutureAppointment(request.scheduledAt());
+
         survey.update(status,request.scheduledAt(),roofType,request.monthlyConsumptionKwh(),
             request.proposedCapacityKw(),findings,actor.username(),clock.instant());
         if(summary!=null)survey.shareSummary(summary);
@@ -134,6 +136,11 @@ public class VendorSiteSurveyService {
             .ifPresent(lead->notifySurvey(lead,"Your site survey status is "+status+"."
                 +("SCHEDULED".equals(status)?" Appointment: "+saved.scheduledAt()+".":"")));
         return view(saved);
+    }
+
+    private void requireFutureAppointment(Instant scheduledAt) {
+        if(scheduledAt==null||!scheduledAt.isAfter(clock.instant()))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Scheduled date and time must be in the future");
     }
 
     private void notifySurvey(MarketplaceEnquiry lead,String update) {

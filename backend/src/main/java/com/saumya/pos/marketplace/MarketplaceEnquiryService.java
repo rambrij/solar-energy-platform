@@ -1,6 +1,7 @@
 package com.saumya.pos.marketplace;
 
 import com.saumya.pos.catalog.CatalogService;
+import com.saumya.pos.catalog.SolarPackageService;
 import com.saumya.pos.customer.VendorCustomerService;
 import com.saumya.pos.customer.VendorAccessAuditService;
 import com.saumya.pos.identity.CustomerAccess;
@@ -37,6 +38,8 @@ public class MarketplaceEnquiryService {
     private com.saumya.pos.marketplace.internal.EnquiryStatusEventRepository statusEvents;
     @org.springframework.beans.factory.annotation.Autowired
     private com.saumya.pos.marketplace.internal.SiteSurveyRepository siteSurveys;
+    @org.springframework.beans.factory.annotation.Autowired
+    private SolarPackageService solarPackages;
     private static final int MAX_REQUESTS_PER_WINDOW=5;
     private static final Duration RATE_WINDOW=Duration.ofMinutes(10);
     private final CatalogService catalogue;
@@ -67,8 +70,19 @@ public class MarketplaceEnquiryService {
         this(catalogue,enquiries,customers,relationships,authorization,audit,tenants,jdbc,clock,null);
     }
 
+    public enum RequestType {
+        QUOTATION("Get a Quotation"), SITE_SURVEY("Request a Site Survey"), GENERAL_ENQUIRY("General Enquiry");
+        private final String label;
+        RequestType(String label){this.label=label;}
+        public String label(){return label;}
+    }
+
     public record Submission(String contactName,String contactEmail,String contactPhone,String message,
-                             Long productId,boolean consent,boolean linkToAccount) {}
+                             Long productId,boolean consent,boolean linkToAccount,Long packageId,RequestType requestType) {
+        public Submission(String name,String email,String phone,String message,Long productId,boolean consent,boolean link) {
+            this(name,email,phone,message,productId,consent,link,null,null);
+        }
+    }
     public record Receipt(Long id,Instant createdAt,String status) {}
     public record Lead(Long id,Long productId,String productName,String contactName,String contactEmail,String contactPhone,String message,Instant createdAt,String status,String assignedTo,Instant updatedAt,String updatedBy,long version) {}
     public record LeadChange(String status,String employeeUsername,long expectedVersion,String reason) {}
@@ -82,7 +96,10 @@ public class MarketplaceEnquiryService {
         if(!email.matches("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$"))
             throw new ResponseStatusException(BAD_REQUEST,"A valid email address is required");
         String phone=optional(request.contactPhone(),30);
-        String message=required(request.message(),2000,"Enquiry message");
+        if(request.productId()!=null&&request.packageId()!=null)
+            throw new ResponseStatusException(BAD_REQUEST,"Choose one product or solar package");
+        boolean contextual=request.requestType()!=null||request.packageId()!=null;
+        String message=required(request.message(),contextual?1500:2000,"Enquiry message");
         var vendor=catalogue.activeVendor(slug);
         String requesterHash=hashAddress(remoteAddress);
         if(!tenants.lockActive(vendor.id())) throw new ResponseStatusException(NOT_FOUND,"Vendor unavailable");
@@ -99,10 +116,25 @@ public class MarketplaceEnquiryService {
 
         Long productId=null;
         String productName=null;
+        String itemContext="";
         if(request.productId()!=null) {
             var product=catalogue.published(vendor.id(),request.productId());
             productId=product.id();
             productName=product.name();
+            itemContext="Product: "+oneLine(product.name(),160)+" | SKU: "+oneLine(product.sku(),80)
+                +" | "+oneLine(product.categoryName(),55)+" "+oneLine(product.brand(),45);
+        } else if(request.packageId()!=null) {
+            var solarPackage=solarPackages.publicPackage(slug,request.packageId(),1);
+            productName=solarPackage.name();
+            itemContext="Package: "+oneLine(solarPackage.name(),160)+" | SKU: "+oneLine(solarPackage.sku(),80)
+                +" | "+solarPackage.systemCapacityKw()+" kW "+solarPackage.systemType()
+                +" | "+oneLine(solarPackage.description(),100);
+        }
+        if(contextual) {
+            var requestType=request.requestType()==null?RequestType.QUOTATION:request.requestType();
+            String context="Request: "+requestType.label()+"\nVendor: "+oneLine(vendor.name(),160)
+                +(itemContext.isBlank()?"":"\n"+itemContext);
+            message=oneLinePrefix(context,498)+"\n\n"+message;
         }
 
         Long customerId=null;
@@ -118,8 +150,10 @@ public class MarketplaceEnquiryService {
 
         var saved=enquiries.saveAndFlush(new MarketplaceEnquiry(vendor.id(),customerId,productId,productName,
             name,email,phone,message,now,requesterHash,now));
-        CustomerRequestNotice.publish(noticeEvents,email,saved.id(),"We received your request.",
-            customerId==null?null:"/customer/dashboard");
+        CustomerRequestNotice.customer(noticeEvents,saved,vendor.name(),"NEW","We received your request.",
+            "Wait for the vendor to contact you. Keep this request reference for follow-up.",null);
+        CustomerRequestNotice.vendor(noticeEvents,saved,"NEW","A new request is ready for review.",
+            "Open the enquiry, confirm the customer's needs and assign it when appropriate.");
         return new Receipt(saved.id(),saved.createdAt(),saved.status());
     }
 
@@ -129,9 +163,10 @@ public class MarketplaceEnquiryService {
         Instant createdAt,List<CustomerSurvey> surveys,List<RequestStatus> history) {}
 
     @Transactional(readOnly=true)
-    public List<CustomerRequest> customerRequests(String username) {
+    public List<CustomerRequest> customerRequests(String username,Long request) {
         long customerId=customers.resolve(username);
-        var requests=enquiries.findTop100ByCustomerIdOrderByCreatedAtDescIdDesc(customerId);
+        var requests=request==null?enquiries.findTop100ByCustomerIdOrderByCreatedAtDescIdDesc(customerId)
+            :enquiries.findByCustomerIdAndId(customerId,request).stream().toList();
         if(requests.isEmpty())return List.of();
         var surveys=new java.util.HashMap<Long,List<CustomerSurvey>>();
         var requestIds=requests.stream().map(MarketplaceEnquiry::id).toList();
@@ -159,14 +194,28 @@ public class MarketplaceEnquiryService {
         if(!"SCHEDULED".equals(survey.status())||!survey.scheduledAt().isAfter(clock.instant())
             ||survey.version()!=expectedVersion)
             throw new ResponseStatusException(CONFLICT,"Survey appointment changed or is no longer available. Refresh your requests.");
-        if(survey.customerConfirmedAt()==null)survey.confirm(clock.instant());
+        if(survey.customerConfirmedAt()==null) {
+            survey.confirm(clock.instant());
+            enquiries.findByTenantIdAndIdForUpdate(survey.tenantId(),survey.enquiryId()).ifPresent(lead->
+                CustomerRequestNotice.vendor(noticeEvents,lead,"SCHEDULED","The customer confirmed the site survey.",
+                    "Review the appointment in Site Surveys and prepare for the visit."));
+        }
     }
 
     @Transactional
-    public List<Lead> leads() {
+    public List<Lead> leads() {return leads(null);}
+
+    @Transactional
+    public List<Lead> leads(Long request) {
         var actor=authorization.current();
         actor.requireVendorMembership();
         actor.requirePermission("LEAD_VIEW");
+        if(request!=null) {
+            audit.recordLeadInboxRead();
+            return enquiries.findByTenantIdAndIdForUpdate(actor.tenantId(),request).stream()
+                .filter(lead->actor.hasPermission("LEAD_ASSIGN")||Objects.equals(lead.assignedTo(),actor.username()))
+                .map(this::leadView).toList();
+        }
         var rows=actor.hasPermission("LEAD_ASSIGN")
             ?enquiries.findAllByTenantIdOrderByCreatedAtDescIdDesc(actor.tenantId(),PageRequest.of(0,100))
             :enquiries.findAllByTenantIdAndAssignedToOrderByCreatedAtDescIdDesc(
@@ -223,8 +272,12 @@ public class MarketplaceEnquiryService {
         audit.recordLeadMutation(saved.id(),saved.assignedTo(),"LEAD_STATUS_UPDATED",reason);
         if(statusEvents!=null)statusEvents.save(new com.saumya.pos.marketplace.internal.EnquiryStatusEvent(
             actor.tenantId(),saved.id(),status,saved.updatedAt()));
-        CustomerRequestNotice.publish(noticeEvents,saved.contactEmail(),saved.id(),"Your request status is "+status+".",
-            saved.customerId()==null?null:"/customer/dashboard");
+        CustomerRequestNotice.customer(noticeEvents,saved,catalogue.vendor(saved.tenantId()).name(),
+            status,"The vendor updated your request.",switch(status) {
+                case "LOST" -> "The vendor has closed follow-up. Contact the vendor with this reference if you still need help.";
+                case "CONTACTED" -> "Check for the vendor's email or phone call and reply with any requested details.";
+                default -> "Wait for the vendor's next update or contact them with this reference.";
+            },null);
         return leadView(saved);
     }
 
@@ -247,6 +300,9 @@ public class MarketplaceEnquiryService {
         lead.assignTo(target,actor.username(),clock.instant());
         var saved=enquiries.saveAndFlush(lead);
         audit.recordLeadMutation(saved.id(),target,target==null?"LEAD_UNASSIGNED":"LEAD_ASSIGNED",reason);
+        if(target!=null)
+            CustomerRequestNotice.vendor(noticeEvents,saved,saved.status(),"This request was assigned to you.",
+                "Review the enquiry and contact the customer using the details in the vendor workspace.");
         return leadView(saved);
     }
 
@@ -262,6 +318,15 @@ public class MarketplaceEnquiryService {
               ON p.tenant_id=r.tenant_id AND p.role_id=r.id AND p.permission='LEAD_VIEW'
             WHERE e.tenant_id=? AND e.username=? AND e.enabled=TRUE
             """,Boolean.class,tenant,username));
+    }
+
+    private static String oneLine(String value,int max) {
+        return value==null?"":oneLinePrefix(value.replaceAll("[\\p{Cntrl}]+"," ").strip(),max);
+    }
+
+    private static String oneLinePrefix(String value,int max) {
+        if(value.length()<=max)return value;
+        return value.substring(0,Character.isHighSurrogate(value.charAt(max-1))?max-1:max);
     }
 
     private void checkLeadVersion(MarketplaceEnquiry lead,long expectedVersion) {

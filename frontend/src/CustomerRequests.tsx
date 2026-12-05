@@ -1,4 +1,6 @@
-import {useState} from 'react';
+import {useCallback,useEffect,useState} from 'react';
+import {requestReference} from './navigation';
+import {useLocationSearch} from './RouteOutlet';
 import {marketplaceApi} from './marketplaceApi';
 
 type Request={
@@ -8,16 +10,18 @@ type Request={
 };
 
 export default function CustomerRequests(){
+ const reference=requestReference(useLocationSearch());
  const [requests,setRequests]=useState<Request[]>();
  const [busy,setBusy]=useState(false);
  const [error,setError]=useState('');
  const [confirming,setConfirming]=useState<number>();
- async function load(){
+ const load=useCallback(async()=>{
   setBusy(true);setError('');
-  try{setRequests(await marketplaceApi('/api/v1/customer/requests'));}
+  try{setRequests(await (reference?marketplaceApi(`/api/v1/customer/requests?request=${reference}`):marketplaceApi('/api/v1/customer/requests')));}
   catch{setRequests(undefined);setError('Your requests could not be loaded. Try again.');}
   finally{setBusy(false);}
- }
+ },[reference]);
+ useEffect(()=>{if(reference)void load();},[reference,load]);
  async function confirm(survey:Request['surveys'][number]){
   setConfirming(survey.id);setError('');
   try{
@@ -35,7 +39,8 @@ export default function CustomerRequests(){
   <button type="button" className="secondary" disabled={busy} onClick={()=>void load()}>{requests?'Refresh requests':'Load your requests'}</button>
   {busy&&<p role="status">Loading requests…</p>}
   {error&&<p role="alert">{error}</p>}
-  {!busy&&requests?.length===0&&<p>No requests have been linked to this account.</p>}
+  {!busy&&requests?.length===0&&<p>{reference?'This request is unavailable to your account.':'No requests have been linked to this account.'}</p>}
+  {reference&&<a href="/customer/dashboard">View all customer requests</a>}
   {requests&&<ul className="customer-dashboard-orders">{requests.map(request=><li key={request.id}>
    <h4>Request #{request.id} · {request.vendorName}</h4>
    <p>{request.productName&&request.productName+' · '}{request.status} · <time dateTime={request.createdAt}>{new Date(request.createdAt).toLocaleString()}</time></p>

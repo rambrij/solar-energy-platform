@@ -1,6 +1,7 @@
-import { customerReservationPath } from './navigation';
-import {useEffect,useState} from 'react';
+import { customerReservationPath, requestReference } from './navigation';
+import {useCallback,useEffect,useState} from 'react';
 import {marketplaceApi,downloadProtectedPdf} from './marketplaceApi';
+import {useLocationSearch} from './RouteOutlet';
 
 type QuoteLine={productId:number;name:string;quantity:number;listPrice:number|string;unitPrice:number|string;discountPercent:number|string;taxRate:number|string;tax:number|string;total:number|string};
 type Revision={id:number;revisionNumber:number;status:string;currency:string;validUntil:string;subtotal:number|string;taxTotal:number|string;total:number|string;terms:string|null;sentAt:string|null;items:QuoteLine[]};
@@ -11,6 +12,7 @@ const money=(value:number|string)=>Number(value).toFixed(2);
 const newest=(quote:Quote)=>quote.revisions.slice().sort((a,b)=>b.revisionNumber-a.revisionNumber)[0];
 
 export default function CustomerQuotations(){
+ const reference=requestReference(useLocationSearch(),'quotation');
  const [quotes,setQuotes]=useState<Quote[]>([]);
  const [reasons,setReasons]=useState<Record<number,string>>({});
  const [loading,setLoading]=useState(true);
@@ -19,13 +21,14 @@ export default function CustomerQuotations(){
  const [notice,setNotice]=useState('');
  const [orders,setOrders]=useState<Record<number,string>>({});
 
- async function refresh(){
+ const refresh=useCallback(async()=>{
   setLoading(true);setError('');
-  try{setQuotes(await marketplaceApi('/api/v1/customer/quotations') as Quote[]);}
-  catch(e){setError((e as Error).message||'Your quotations could not be loaded.');}
+  try{setQuotes(reference?[await marketplaceApi(`/api/v1/customer/quotations/${reference}`) as Quote]
+    :await marketplaceApi('/api/v1/customer/quotations') as Quote[]);}
+  catch{setQuotes([]);setError(reference?'This quotation is unavailable to your account.':'Your quotations could not be loaded.');}
   finally{setLoading(false);}
- }
- useEffect(()=>{void refresh();},[]);
+ },[reference]);
+ useEffect(()=>{void refresh();},[refresh]);
 
  async function downloadRevision(quoteId:number,revisionNumber:number) {
   setError('');
@@ -61,6 +64,7 @@ export default function CustomerQuotations(){
  }
 
  return <section className="customer-quotations">
+  {reference&&<a href="/customer/quotations">View all quotations</a>}
   {error&&<p role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}
   {loading&&<p role="status">Loading your quotations…</p>}
   {!loading&&!quotes.length&&!error&&<p className="empty-state">No quotations have been sent to your verified customer account yet.</p>}

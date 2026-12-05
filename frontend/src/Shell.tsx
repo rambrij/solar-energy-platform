@@ -10,9 +10,10 @@ import {
   navigateWorkspace,
   navigationPath,
   selectedNavigation,
+  requestNoticeDestination,
   type WorkspaceMode,
 } from './navigation';
-import { useWorkspaceRoute } from './RouteOutlet';
+import { useLocationSearch, usePathname, useWorkspaceRoute } from './RouteOutlet';
 import { usePermissions, hasNavigationPermission } from './usePermissions';
 
 export function SolarMark() {
@@ -52,6 +53,8 @@ export default function Shell({ mode, children, availableIds, marketplaceNavigat
   // /auth/me supplies the effective grants and active actor context. The
   // session snapshot is revalidated by usePermissions; all failures deny UI access.
   const { permissions, loading, error } = usePermissions();
+  const noticeDestination=requestNoticeDestination(usePathname(),useLocationSearch());
+  const customerRequestSignInRequired=mode==='online'&&!loading&&!permissions&&!error&&Boolean(noticeDestination);
   const vendorSignInRequired = mode === 'pos' && !loading && !permissions && !error;
   const allItems = navigationItems(mode);
   const featureFlaggedItems = availableNavigation(
@@ -240,11 +243,18 @@ export default function Shell({ mode, children, availableIds, marketplaceNavigat
           <main ref={mainContentRef} tabIndex={-1} id="main-content" className={`workspace ${mode === 'pos' ? 'pos-workspace' : 'marketplace-workspace'} workspace-page-${route}`}>
             {loading && !publicRoute
               ? <p role="status">Checking your workspace access…</p>
+              : customerRequestSignInRequired
+                ? <section className="workspace-error">
+                    <h1>Sign in to open your request</h1>
+                    <p>Use the customer account linked to this request. After signing in, this page will open the requested record.</p>
+                  </section>
               : vendorSignInRequired
                 ? <section className="workspace-error vendor-auth-prompt" aria-labelledby="vendor-sign-in-title">
-                    <h1 id="vendor-sign-in-title">Sign in to Store POS</h1>
-                    <p>Store POS is available to authorized Vendor Admins and Vendor Employees.</p>
-                    <p>Sign in using your named vendor staff account to open a cashier session, serve walk-in customers and perform the POS operations assigned to your role. New employee accounts must be created by your Vendor Admin.</p>
+                    <h1 id="vendor-sign-in-title">{noticeDestination?'Sign in to view the enquiry':'Sign in to Store POS'}</h1>
+                    {noticeDestination?<p>Use your named vendor staff account. The enquiry is available only to staff with access to it.</p>:<>
+                      <p>Store POS is available to authorized Vendor Admins and Vendor Employees.</p>
+                      <p>Sign in using your named vendor staff account to open a cashier session, serve walk-in customers and perform the POS operations assigned to your role. New employee accounts must be created by your Vendor Admin.</p>
+                    </>}
                     {children}
                   </section>
                 : vendorContextRequired

@@ -19,7 +19,8 @@ public class MarketplaceEnquiryController {
             @NotBlank @Email @Size(max=254) String contactEmail,
             @Size(max=30) @Pattern(regexp="[+0-9() .-]*") String contactPhone,
             @NotBlank @Size(max=2000) String message,
-            @Positive Long productId,@AssertTrue boolean consent,boolean linkToAccount) {}
+            @Positive Long productId,@AssertTrue boolean consent,boolean linkToAccount,
+            @Positive Long packageId,MarketplaceEnquiryService.RequestType requestType) {}
 
     @GetMapping("/api/v1/marketplace/csrf")
     @PreAuthorize("permitAll()")
@@ -27,9 +28,9 @@ public class MarketplaceEnquiryController {
 
     @GetMapping("/api/v1/customer/requests")
     @PreAuthorize("hasAuthority('CUSTOMER')")
-    public org.springframework.http.ResponseEntity<java.util.List<MarketplaceEnquiryService.CustomerRequest>> customerRequests(Principal actor) {
+    public org.springframework.http.ResponseEntity<java.util.List<MarketplaceEnquiryService.CustomerRequest>> customerRequests(Principal actor,@RequestParam(required=false) @Positive Long request) {
         return org.springframework.http.ResponseEntity.ok().cacheControl(org.springframework.http.CacheControl.noStore())
-            .body(service.customerRequests(actor.getName()));
+            .body(service.customerRequests(actor.getName(),request));
     }
 
     public record SurveyConfirmation(@NotNull @Min(0) Long expectedVersion) {}
@@ -48,7 +49,7 @@ public class MarketplaceEnquiryController {
             Principal actor,HttpServletRequest servletRequest) {
         return service.submit(slug,new MarketplaceEnquiryService.Submission(request.contactName(),
             request.contactEmail(),request.contactPhone(),request.message(),request.productId(),
-            request.consent(),request.linkToAccount()),servletRequest.getRemoteAddr(),
+            request.consent(),request.linkToAccount(),request.packageId(),request.requestType()),servletRequest.getRemoteAddr(),
             actor==null?null:actor.getName());
     }
 }

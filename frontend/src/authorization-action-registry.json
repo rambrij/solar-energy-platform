@@ -1324,6 +1324,16 @@
       "backendOperation": "GET /api/v1/customer/warranties"
     },
     {
+      "id": "customer-linked-quotation-read",
+      "component": "CustomerQuotations.tsx",
+      "trigger": "load",
+      "method": "GET",
+      "endpoint": "/api/v1/customer/quotations/{id}",
+      "permissions": ["CUSTOMER"],
+      "actor": "CUSTOMER",
+      "backendOperation": "GET /api/v1/customer/quotations/{id}"
+    },
+    {
       "id": "marketplace-enquiry-profile-prefill",
       "component": "MarketplaceEnquiryForm.tsx",
       "trigger": "load",
@@ -1356,6 +1366,26 @@
       ],
       "actor": "CUSTOMER",
       "backendOperation": "GET /api/v1/customer/profile"
+    },
+    {
+      "id": "marketplace-enquiry-package-detail",
+      "component": "MarketplaceInfoPage.tsx",
+      "trigger": "load",
+      "method": "GET",
+      "endpoint": "/api/v1/marketplace/vendors/{slug}/packages/{packageId}",
+      "permissions": [],
+      "actor": "PUBLIC",
+      "backendOperation": "GET /api/v1/marketplace/vendors/{slug}/packages/{packageId}"
+    },
+    {
+      "id": "marketplace-enquiry-legacy-package-list",
+      "component": "MarketplaceInfoPage.tsx",
+      "trigger": "load",
+      "method": "GET",
+      "endpoint": "/api/v1/marketplace/vendors/{slug}/packages",
+      "permissions": [],
+      "actor": "PUBLIC",
+      "backendOperation": "GET /api/v1/marketplace/vendors/{slug}/packages"
     },
     {
       "id": "marketplace-vendor-package-detail",
@@ -4921,7 +4951,7 @@
         "customer-installation-detail"
       ]
     },
-    "CustomerQuotations.tsx:51": {
+    "CustomerQuotations.tsx:54": {
       "fn": "marketplaceApi",
       "argument": "decisionPath",
       "methodArgument": "'POST'",

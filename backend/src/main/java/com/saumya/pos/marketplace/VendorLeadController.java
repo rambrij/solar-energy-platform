@@ -2,6 +2,7 @@ package com.saumya.pos.marketplace;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
@@ -26,7 +27,7 @@ public class VendorLeadController {
 
     @GetMapping("/api/v1/vendor/leads")
     @PreAuthorize("hasAuthority('LEAD_VIEW')")
-    public List<MarketplaceEnquiryService.Lead> list(){return service.leads();}
+    public List<MarketplaceEnquiryService.Lead> list(@RequestParam(required=false) @Positive Long request){return service.leads(request); }
 
     @GetMapping("/api/v1/vendor/leads/assignees")
     @PreAuthorize("hasAuthority('LEAD_ASSIGN')")

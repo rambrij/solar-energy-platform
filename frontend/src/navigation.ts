@@ -4,6 +4,25 @@ export const marketplaceGuides = [
   { route: 'mounting-structures', path: '/mounting-structures', label: 'Mounting Guide' },
 ] as const;
 
+export function requestReference(search: string, parameter = 'request') {
+  const value = new URLSearchParams(search).get(parameter);
+  return value && /^[1-9][0-9]*$/.test(value) && Number.isSafeInteger(Number(value)) ? value : undefined;
+}
+
+export const requestSignupReturnKey='customer-request-signup-return';
+
+export function requestNoticeDestination(path: string, search: string) {
+  if (path === '/customer/dashboard' || path === '/vendor/enquiries') {
+    const id = requestReference(search);
+    return id ? path+'?request='+id : undefined;
+  }
+  if (path === '/customer/quotations') {
+    const id = requestReference(search,'quotation');
+    return id ? path+'?quotation='+id : undefined;
+  }
+  return undefined;
+}
+
 export const marketplaceQuotePage = { route: 'request-quote', path: '/request-quote', label: 'Request a Quote / Survey' } as const;
 export const marketplaceAboutPage = { route: 'about', path: '/about', label: 'About' } as const;
 export const marketplaceInfoPages = [

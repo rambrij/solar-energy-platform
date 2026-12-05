@@ -1,4 +1,5 @@
 import {useState} from 'react';
+import {requestNoticeDestination,requestSignupReturnKey} from './navigation';
 import {resendCustomerEmailVerification,signIn,type ActorType,type AuthError} from './session';
 
 export default function LoginPanel({onSignedIn,audience='general'}:{onSignedIn?:()=>void;audience?:'vendor'|'customer'|'general'}){
@@ -14,7 +15,13 @@ export default function LoginPanel({onSignedIn,audience='general'}:{onSignedIn?:
    else if(totpCode)await signIn(username,password,register,totpCode);
    else await signIn(username,password,register);
    setPassword('');setTotpCode('');setContextRequired(false);
-   if(register){setRegister(false);setVerificationPending(true);setResendPrompt(false);setResendMessage('');return;}
+   if(register){
+    const destination=requestNoticeDestination(window.location.pathname,window.location.search);
+    try {
+     if(destination?.startsWith('/customer/'))sessionStorage.setItem(requestSignupReturnKey,destination);
+     else sessionStorage.removeItem(requestSignupReturnKey);
+    } catch { /* The original request page stays open even when browser storage is blocked. */ }
+    setRegister(false);setVerificationPending(true);setResendPrompt(false);setResendMessage('');return;}
    setVerificationPending(false);setResendPrompt(false);onSignedIn?.();
   }catch(e){
    const authError=e as AuthError;

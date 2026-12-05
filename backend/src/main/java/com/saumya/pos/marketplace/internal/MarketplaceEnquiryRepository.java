@@ -18,6 +18,7 @@ public interface MarketplaceEnquiryRepository extends JpaRepository<MarketplaceE
         long tenantId,String assignedTo,Pageable pageable);
 
     List<MarketplaceEnquiry> findTop100ByCustomerIdOrderByCreatedAtDescIdDesc(long customerId);
+    Optional<MarketplaceEnquiry> findByCustomerIdAndId(long customerId,long id);
 
     interface CustomerSurvey {
         Long getId();

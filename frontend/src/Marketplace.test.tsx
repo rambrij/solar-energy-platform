@@ -180,7 +180,7 @@ it('opens vendor packages and opens the vendor enquiry with prefilled customer d
   fireEvent.click(screen.getByLabelText(/I agree to share/));
   fireEvent.click(screen.getByRole('button', { name: 'Send enquiry' }));
   await waitFor(() => expect(marketplaceApi).toHaveBeenCalledWith('/api/v1/marketplace/vendors/vendor-1/enquiries', 'POST',
-    expect.objectContaining({ message: 'Package SKU: SOL-HOME-BUNDLE-3KW-ON\n\nRequest a Site Survey\n\nPlease call tomorrow.', consent: true, linkToAccount: false })));
+    expect.objectContaining({ message: 'Please call tomorrow.', requestType:'SITE_SURVEY', packageId:1, consent: true, linkToAccount: false })));
 });
 
 it('uses server cart totals and blocks payment completion at the provider gate', async () => {

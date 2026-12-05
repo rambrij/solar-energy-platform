@@ -105,7 +105,7 @@ export default function MarketplaceVendorActions({slug,vendorName,canShop=false,
                   <strong>Interested in this system?</strong>
                   <p>Sign in with a global customer account to add this package to your cart.</p>
                 </div>}
-                <a className="solar-package-quote-link" href={marketplaceQuotePage.path+'?packageSku='+encodeURIComponent(detail.sku)} onClick={followWorkspaceLink}>Ask this vendor about this package</a>
+                <a className="solar-package-quote-link" href={marketplaceQuotePage.path+'?packageSku='+encodeURIComponent(detail.sku)+'&packageId='+detail.id} onClick={followWorkspaceLink}>Ask this vendor about this package</a>
               </section>
             </div>
           </div>

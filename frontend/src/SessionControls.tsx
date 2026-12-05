@@ -2,7 +2,7 @@ import {useEffect,useState} from 'react';
 import {useSession,signOut,switchActorContext,type ActorType} from './session';
 import { marketplaceApi } from './marketplaceApi';
 import LoginPanel from './LoginPanel';
-import { navigationItems, navigateTo } from './navigation';
+import { navigationItems, navigateTo, requestNoticeDestination } from './navigation';
 import { usePathname } from './RouteOutlet';
 import { hasNavigationPermission } from './usePermissions';
 
@@ -16,7 +16,8 @@ function vendorWorkspacePath(permissions: string[]) {
 export default function SessionControls({ greetCustomer = false, loginAudience = 'customer', customerDisplayName }: { greetCustomer?: boolean; loginAudience?: 'vendor'|'customer'; customerDisplayName?: string | null }){
  const {account}=useSession();
  const path=usePathname();
- const [open,setOpen]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState('');
+ const noticeDestination=requestNoticeDestination(path,window.location.search);
+ const [open,setOpen]=useState(()=>Boolean(noticeDestination)),[busy,setBusy]=useState(false),[error,setError]=useState('');
  const customerUsername=greetCustomer&&account?.actorType==='CUSTOMER'&&account.permissions.includes('CUSTOMER')?account.username:undefined;
  const [customerName,setCustomerName]=useState<{username:string; name:string}>();
  useEffect(()=>{
@@ -48,7 +49,8 @@ export default function SessionControls({ greetCustomer = false, loginAudience =
     setBusy(true);setError('');
     try{
      const active=await switchActorContext(nextActor);
-     navigateTo(active.actorType==='CUSTOMER'?'/customer/dashboard':vendorWorkspacePath(active.permissions));
+     const destinationMatches=active.actorType==='CUSTOMER'?noticeDestination?.startsWith('/customer/'):noticeDestination?.startsWith('/vendor/');
+     navigateTo(destinationMatches&&noticeDestination?noticeDestination:active.actorType==='CUSTOMER'?'/customer/dashboard':vendorWorkspacePath(active.permissions));
     }catch(e){setError((e as Error).message||'Context switch was not completed.');}
     finally{setBusy(false);}
    }}>{busy?'Switching…':`Switch to ${nextLabel}`}</button>}

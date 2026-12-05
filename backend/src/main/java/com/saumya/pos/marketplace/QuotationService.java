@@ -114,7 +114,8 @@ public class QuotationService {
         audit.save(new QuotationAuditEvent(actor.tenantId(),quote.id(),revision.id(),"VENDOR",actorName,null,
             "QUOTATION_SENT",reason,now));
         vendorAudit.recordQuotationMutation(quote.id(),"QUOTATION_SENT",reason);
-        CustomerRequestNotice.publish(noticeEvents,lead.contactEmail(),lead.id(),"A quotation is ready to review.","/customer/quotations");
+        CustomerRequestNotice.customer(noticeEvents,lead,catalogue.vendor(lead.tenantId()).name(),"SENT",
+            "A quotation is ready to review.","Review the saved prices and validity, then accept or reject the offer.",quote.id());
         return view(quote);
     }
 
@@ -139,7 +140,8 @@ public class QuotationService {
         audit.save(new QuotationAuditEvent(actor.tenantId(),quote.id(),revision.id(),"VENDOR",actorName,null,
             "QUOTATION_REVISION_SENT",reason,now));
         vendorAudit.recordQuotationMutation(quote.id(),"QUOTATION_REVISION_SENT",reason);
-        CustomerRequestNotice.publish(noticeEvents,lead.contactEmail(),lead.id(),"A revised quotation is ready to review.","/customer/quotations");
+        CustomerRequestNotice.customer(noticeEvents,lead,catalogue.vendor(lead.tenantId()).name(),"SENT",
+            "A revised quotation is ready to review.","Compare the latest revision, then accept or reject it before it expires.",quote.id());
         return view(quote);
     }
 
@@ -256,6 +258,8 @@ public class QuotationService {
         if(!accept) {
             audit.save(new QuotationAuditEvent(tenant,quote.id(),revision.id(),"CUSTOMER",username,
                 customer,"QUOTATION_REJECTED",reason,now));
+            notifyVendorDecision(quote,"REJECTED","The customer rejected the quotation.",
+                "Review the decision in Quotations and contact the customer if a revised offer is appropriate.");
             return new CustomerDecision(view(quote),null);
         }
         quote.accept(revisionNumber,customer,now);
@@ -267,7 +271,14 @@ public class QuotationService {
         quote.converted(order.id(),now);
         audit.save(new QuotationAuditEvent(tenant,quote.id(),revision.id(),"CUSTOMER",username,
             customer,"QUOTATION_ACCEPTED_AND_CONVERTED", "Customer accepted the current quotation revision",now));
+        notifyVendorDecision(quote,"CONVERTED","The customer accepted the quotation and an unpaid reservation was created.",
+            "Wait for payment confirmation before starting fulfilment.");
         return new CustomerDecision(view(quote),order);
+    }
+
+    private void notifyVendorDecision(Quotation quote,String status,String update,String nextAction) {
+        enquiries.findByTenantIdAndIdForUpdate(quote.tenantId(),quote.enquiryId())
+            .ifPresent(lead->CustomerRequestNotice.vendor(noticeEvents,lead,status,update,nextAction));
     }
 
     @Transactional(readOnly=true)

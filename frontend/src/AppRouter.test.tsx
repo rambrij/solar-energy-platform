@@ -2,10 +2,10 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { afterEach, expect, it, vi } from 'vitest';
 import AppRouter from './AppRouter';
 import { marketplaceApi } from './marketplaceApi';
-import { navigateTo } from './navigation';
-import { useSession, type ActorType } from './session';
+import { navigateTo, requestSignupReturnKey } from './navigation';
+import { signIn, useSession, verifyCustomerEmail, type ActorType } from './session';
 
-vi.mock('./session', () => ({ useSession: vi.fn(), restoreSession: vi.fn() }));
+vi.mock('./session', () => ({ useSession: vi.fn(), restoreSession: vi.fn(), signIn:vi.fn(), verifyCustomerEmail:vi.fn() }));
 vi.mock('./marketplaceApi', () => ({ marketplaceApi: vi.fn() }));
 vi.mock('./App', () => ({ default: () => <p>Vendor POS surface</p> }));
 vi.mock('./PlatformApp', () => ({ default: () => <p>Platform administration surface</p> }));
@@ -26,6 +26,7 @@ function authenticate(actorType?: ActorType) {
 afterEach(() => {
   cleanup();
   vi.resetAllMocks();
+  sessionStorage.clear();
   window.history.replaceState({}, '', '/');
 });
 
@@ -173,7 +174,7 @@ it('opens About and the dedicated quote and survey page publicly and sends enqui
   expect(await screen.findByRole('heading', { level: 1, name: 'About' })).toBeTruthy();
   fireEvent.click(screen.getByRole('main').querySelector('a[href="/request-quote"]')!);
   expect(await screen.findByRole('heading', { level: 1, name: 'Request a Quote / Survey' })).toBeTruthy();
-  expect(await screen.findByRole('heading', { name: 'Send a message to Solar Vendor' })).toBeTruthy();
+  expect(await screen.findByText('Vendor: Solar Vendor')).toBeTruthy();
   expect((screen.getByLabelText('What do you need?') as HTMLSelectElement).value).toBe('Get a Quotation');
   expect(screen.queryByRole('link', { name: 'Contact Us' })).toBeNull();
   expect(screen.queryByRole('region', { name: 'Vendor products' })).toBeNull();
@@ -185,5 +186,67 @@ it('opens About and the dedicated quote and survey page publicly and sends enqui
   fireEvent.click(screen.getByRole('button', { name: 'Send enquiry' }));
   await screen.findByText('Your enquiry has been sent to this vendor.');
   expect(marketplaceApi).toHaveBeenCalledWith('/api/v1/marketplace/vendors/solar/enquiries', 'POST',
-    expect.objectContaining({ message: 'General Enquiry\n\nCan you help me choose a panel?', consent: true }));
+    expect.objectContaining({ message: 'Can you help me choose a panel?', requestType:'GENERAL_ENQUIRY', consent: true }));
+});
+
+
+it('opens Customer sign-in for a quotation email and loads only its authorized target after sign-in',async()=>{
+ authenticate();
+ window.history.replaceState({},'','/customer/quotations?quotation=42');
+ vi.mocked(marketplaceApi).mockImplementation(async path=>{
+  if(path==='/api/v1/customer/quotations/42')return {id:42,status:'OPEN',revisions:[]};
+  if(path==='/api/v1/marketplace/storefront')return {id:7,slug:'solar',name:'Solar Vendor',active:true};
+  return {};
+ });
+ const view=render(<AppRouter/>);
+ expect(screen.getByRole('form',{name:'Sign in'})).toBeTruthy();
+ expect(marketplaceApi).not.toHaveBeenCalledWith('/api/v1/customer/quotations/42');
+ fireEvent.change(screen.getByLabelText('Email or username'),{target:{value:'actor@example.test'}});
+ fireEvent.change(screen.getByLabelText('Password'),{target:{value:'test-password'}});
+ vi.mocked(signIn).mockImplementationOnce(async()=>{authenticate('CUSTOMER');view.rerender(<AppRouter/>);});
+ fireEvent.click(screen.getByRole('button',{name:'Sign in securely'}));
+ expect(await screen.findByRole('heading',{name:'Quotation #42'})).toBeTruthy();
+ expect(window.location.search).toBe('?quotation=42');
+ expect(marketplaceApi).toHaveBeenCalledWith('/api/v1/customer/quotations/42');
+ expect(marketplaceApi).not.toHaveBeenCalledWith('/api/v1/customer/quotations');
+});
+
+it('opens vendor sign-in for an enquiry email without mounting the vendor app',()=>{
+ authenticate();
+ window.history.replaceState({},'','/vendor/enquiries?request=42');
+ render(<AppRouter/>);
+ expect(screen.getByRole('form',{name:'Vendor sign in'})).toBeTruthy();
+ expect(screen.queryByText('Vendor POS surface')).toBeNull();
+ expect(window.location.search).toBe('?request=42');
+});
+
+
+it('keeps a safe customer request destination through registration and email verification',async()=>{
+ authenticate();
+ window.history.replaceState({},'','/customer/dashboard?request=42');
+ vi.mocked(signIn).mockResolvedValueOnce();
+ const view=render(<AppRouter/>);
+ fireEvent.click(screen.getByRole('button',{name:'Create a customer account'}));
+ fireEvent.change(screen.getByLabelText('Email address'),{target:{value:'buyer@example.test'}});
+ fireEvent.change(screen.getByLabelText('Password'),{target:{value:'registration-password'}});
+ fireEvent.click(screen.getByRole('button',{name:'Create account'}));
+ await screen.findByText(/We sent a verification link/);
+ expect(sessionStorage.getItem(requestSignupReturnKey)).toBe('/customer/dashboard?request=42');
+
+ view.unmount();
+ window.history.replaceState({},'','/verify-email?token=test-token');
+ vi.mocked(verifyCustomerEmail).mockResolvedValueOnce();
+ render(<AppRouter/>);
+ await screen.findByRole('heading',{name:'Email verified'});
+ expect(screen.getByRole('link',{name:'Return to sign in'}).getAttribute('href')).toBe('/customer/dashboard?request=42');
+});
+
+it('does not use an external URL as a verification return destination',async()=>{
+ authenticate();
+ sessionStorage.setItem(requestSignupReturnKey,'//external.example/customer/dashboard?request=42');
+ window.history.replaceState({},'','/verify-email?token=test-token');
+ vi.mocked(verifyCustomerEmail).mockResolvedValueOnce();
+ render(<AppRouter/>);
+ await screen.findByRole('heading',{name:'Email verified'});
+ expect(screen.getByRole('link',{name:'Return to sign in'}).getAttribute('href')).toBe('/');
 });

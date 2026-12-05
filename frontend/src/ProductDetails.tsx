@@ -37,7 +37,8 @@ export default function ProductDetails({ slug, productId, disabled, onClose, onA
           {onBuyNow && <button type="button" className="detail-buy-now" disabled={disabled || !product.inStock || !Number.isInteger(quantity) || quantity < 1 || quantity > 10000} onClick={() => onBuyNow(product.id, quantity)}>Buy Now</button>}
         </div>
       </>}
-      <MarketplaceEnquiryForm slug={slug} productId={product.id} productName={product.name}/>
+      <MarketplaceEnquiryForm slug={slug} vendorName={product.vendorName} collapsed
+        item={{kind:'product',id:product.id,name:product.name,sku:product.sku,overview:[product.categoryName,product.brand].filter(Boolean).join(' · ')}}/>
     </>}
   </dialog>;
 }

@@ -1063,7 +1063,7 @@ test('Selected storefront exposes all seeded solar packages with compatible part
   const packageEnquiry = waareeDetails.getByRole('link', {name:/Ask this vendor about/});
   await expect(packageEnquiry).toBeVisible();
   await packageEnquiry.click();
-  await expect(page.getByRole('heading', {name:'Ask about package SOL-WAAREE-3KW-ON'})).toBeVisible();
+  await expect(page.getByRole('heading', {name:'Ask about Waaree 3 kW ON-GRID Solar Package'})).toBeVisible();
   await expect(page.getByText(/Package reference: SOL-WAAREE-3KW-ON/)).toBeVisible();
 });
 

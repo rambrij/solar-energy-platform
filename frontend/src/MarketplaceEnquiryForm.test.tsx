@@ -9,7 +9,7 @@ afterEach(()=>{cleanup();vi.clearAllMocks();});
 it('requires explicit consent and sends a product enquiry to the selected vendor',async()=>{
  sessionMock.mockReturnValue({account:null});
  vi.mocked(marketplaceApi).mockResolvedValue({id:44,status:'NEW'});
- render(<MarketplaceEnquiryForm slug="vendor-a" productId={7} productName="Solar panel"/>);
+ render(<MarketplaceEnquiryForm slug="vendor-a" collapsed item={{kind:'product',id:7,name:'Solar panel'}}/>);
  fireEvent.click(screen.getByText('Send a product enquiry'));
  fireEvent.change(screen.getByLabelText('Your name'),{target:{value:'A Customer'}});
  fireEvent.change(screen.getByLabelText('Email address'),{target:{value:'customer@example.test'}});
@@ -20,14 +20,14 @@ it('requires explicit consent and sends a product enquiry to the selected vendor
  expect(submit.disabled).toBe(false);
  fireEvent.click(submit);
  await waitFor(()=>expect(marketplaceApi).toHaveBeenCalledWith('/api/v1/marketplace/vendors/vendor-a/enquiries','POST',{
-  contactName:'A Customer',contactEmail:'customer@example.test',contactPhone:'',message:'Please share installation details',productId:7,consent:true,linkToAccount:false
+  contactName:'A Customer',contactEmail:'customer@example.test',contactPhone:'',message:'Please share installation details',requestType:'GENERAL_ENQUIRY',productId:7,packageId:undefined,consent:true,linkToAccount:false
  }));
  expect(await screen.findByText('Your enquiry has been sent to this vendor. Reference #44.')).toBeTruthy();
 });
 it('uses the signed-in email for a linked product enquiry and preserves a separate contact email for unlinked enquiries',async()=>{
  sessionMock.mockReturnValue({account:{actorType:'CUSTOMER',username:'account@example.test'}});
  vi.mocked(marketplaceApi).mockResolvedValue({id:46,status:'NEW'});
- render(<MarketplaceEnquiryForm slug="vendor-a" productId={7} productName="Solar panel"/>);
+ render(<MarketplaceEnquiryForm slug="vendor-a" collapsed item={{kind:'product',id:7,name:'Solar panel'}}/>);
  fireEvent.click(screen.getByText('Send a product enquiry'));
  const email=screen.getByLabelText('Email address') as HTMLInputElement;
  const link=screen.getByLabelText(/Link this enquiry to my customer account/);
@@ -52,7 +52,7 @@ it('uses the signed-in email for a linked product enquiry and preserves a separa
 it('includes the selected solar package SKU in the vendor enquiry message',async()=>{
  sessionMock.mockReturnValue({account:null});
  vi.mocked(marketplaceApi).mockResolvedValue({id:45,status:'NEW'});
- render(<MarketplaceEnquiryForm slug="vendor-a" packageSku="SOL-WAAREE-3KW-ON"/>);
+ render(<MarketplaceEnquiryForm slug="vendor-a" item={{kind:'package',id:8,name:'Solar package',sku:'SOL-WAAREE-3KW-ON'}}/>);
  expect(screen.getByText('SOL-WAAREE-3KW-ON')).toBeTruthy();
  fireEvent.change(screen.getByLabelText('Your name'),{target:{value:'A Customer'}});
  fireEvent.change(screen.getByLabelText('Email address'),{target:{value:'customer@example.test'}});
@@ -60,8 +60,8 @@ it('includes the selected solar package SKU in the vendor enquiry message',async
  fireEvent.click(screen.getByLabelText(/I agree to share my contact details/));
  fireEvent.click(screen.getByText('Send enquiry'));
  await waitFor(()=>expect(marketplaceApi).toHaveBeenCalledWith('/api/v1/marketplace/vendors/vendor-a/enquiries','POST',expect.objectContaining({
-  message:'Package SKU: SOL-WAAREE-3KW-ON\n\nGet a Quotation\n\nPlease send the exact equipment datasheets',
-  productId:undefined,consent:true
+  message:'Please send the exact equipment datasheets',requestType:'QUOTATION',
+  productId:undefined,packageId:8,consent:true
  })));
 });
 
@@ -77,3 +77,31 @@ it('shows follow-up guidance for the selected request type',()=>{
  expect(screen.getByText(/can reply using the contact details/)).toBeTruthy();
  expect(screen.queryByText(/arrange a survey/)).toBeNull();
 });
+
+
+const requestKinds = [
+ ['Get a Quotation','QUOTATION'],['Request a Site Survey','SITE_SURVEY'],['General Enquiry','GENERAL_ENQUIRY'],
+] as const;
+const entryItems = [
+ undefined,{kind:'product',id:7,name:'Panel',sku:'P7',overview:'Mono panels'},
+ {kind:'package',id:8,name:'Package',sku:'PK8',overview:'3 kW on-grid system'},
+] as const;
+
+it.each(entryItems.flatMap(item=>requestKinds.map(([label,requestType])=>({item,label,requestType}))))(
+ 'sends $requestType through the same endpoint regardless of item context',async({item,label,requestType})=>{
+  sessionMock.mockReturnValue({account:null});
+  vi.mocked(marketplaceApi).mockResolvedValue({id:47,status:'NEW'});
+  render(<MarketplaceEnquiryForm slug="vendor-a" vendorName="Selected seller" item={item} collapsed={item?.kind==='product'}/>);
+  if(item?.kind==='product')fireEvent.click(screen.getByRole('button',{name:'Send a product enquiry'}));
+  expect(screen.getByText('Vendor: Selected seller')).toBeTruthy();
+  if(item)expect(screen.getByText(item.overview)).toBeTruthy();
+  fireEvent.change(screen.getByLabelText('What do you need?'),{target:{value:label}});
+  fireEvent.change(screen.getByLabelText('Your name'),{target:{value:'Buyer'}});
+  fireEvent.change(screen.getByLabelText('Email address'),{target:{value:'buyer@example.test'}});
+  fireEvent.change(screen.getByLabelText('Your question'),{target:{value:'Please call tomorrow.'}});
+  fireEvent.click(screen.getByLabelText(/I agree to share/));
+  fireEvent.click(screen.getByRole('button',{name:'Send enquiry'}));
+  await waitFor(()=>expect(marketplaceApi).toHaveBeenCalledWith('/api/v1/marketplace/vendors/vendor-a/enquiries','POST',
+   expect.objectContaining({requestType,productId:item?.kind==='product'?7:undefined,
+    packageId:item?.kind==='package'?8:undefined,message:'Please call tomorrow.'})));
+ });

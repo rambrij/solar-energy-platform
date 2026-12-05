@@ -90,7 +90,7 @@ public class VendorSiteSurveyService {
             request.scheduledAt(),"SCHEDULED",roofType,request.monthlyConsumptionKwh(),
             request.proposedCapacityKw(),notes,assignee,actor.username(),now));
         audit.recordSiteSurveyMutation(saved.id(),"SITE_SURVEY_CREATED",reason);
-        notifySurvey(lead,"Your site survey has been scheduled for "+saved.scheduledAt()+".");
+        notifySurvey(lead,saved.status(),"Your site survey has been scheduled for "+saved.scheduledAt()+".");
         return view(saved);
     }
 
@@ -133,7 +133,7 @@ public class VendorSiteSurveyService {
         SiteSurvey saved=surveys.saveAndFlush(survey);
         audit.recordSiteSurveyMutation(saved.id(),"SITE_SURVEY_UPDATED",reason);
         enquiries.findByTenantIdAndIdForUpdate(actor.tenantId(),survey.enquiryId())
-            .ifPresent(lead->notifySurvey(lead,"Your site survey status is "+status+"."
+            .ifPresent(lead->notifySurvey(lead,status,"Your site survey status is "+status+"."
                 +("SCHEDULED".equals(status)?" Appointment: "+saved.scheduledAt()+".":"")));
         return view(saved);
     }
@@ -143,9 +143,17 @@ public class VendorSiteSurveyService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Scheduled date and time must be in the future");
     }
 
-    private void notifySurvey(MarketplaceEnquiry lead,String update) {
-        CustomerRequestNotice.publish(noticeEvents,lead.contactEmail(),lead.id(),update,
-            lead.customerId()==null?null:"/customer/dashboard");
+    private void notifySurvey(MarketplaceEnquiry lead,String status,String update) {
+        String nextAction=switch(status) {
+            case "SCHEDULED" -> lead.customerId()==null
+                ?"Contact the vendor to confirm the appointment."
+                :"Open your request to confirm the current appointment, or contact the vendor to change it.";
+            case "COMPLETED" -> lead.customerId()==null
+                ?"Contact the vendor for the results and any next steps."
+                :"Open your request for any shared findings. Contact the vendor if you want to proceed.";
+            default -> "Contact the vendor if you need another visit.";
+        };
+        CustomerRequestNotice.customer(noticeEvents,lead,null,status,update,nextAction,null);
     }
 
     private void requireLeadScope(AuthorizationContext.Context actor,MarketplaceEnquiry lead) {

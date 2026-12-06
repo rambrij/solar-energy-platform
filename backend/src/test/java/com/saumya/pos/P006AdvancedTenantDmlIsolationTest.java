@@ -84,10 +84,10 @@ class P006AdvancedTenantDmlIsolationTest {
             "p006-return-a-key", "6".repeat(64), "Duplicate idempotency"));
         String itemSql = """
             INSERT INTO online_return_items(tenant_id,return_id,order_id,product_id,product_name,quantity)
-            VALUES(?,?,?,?, 'P006 item snapshot',1)
+            VALUES(?,?,?,?,?,1)
             """;
-        db.update(itemSql, VENDOR_A_TENANT, "p006-return-a", ORDER_A, VENDOR_A_PRODUCT_ID);
-        db.update(itemSql, VENDOR_B_TENANT, "p006-return-b", ORDER_B, VENDOR_B_PRODUCT_ID);
+        db.update(itemSql, VENDOR_A_TENANT, "p006-return-a", ORDER_A, VENDOR_A_PRODUCT_ID, "P006 item snapshot A");
+        db.update(itemSql, VENDOR_B_TENANT, "p006-return-b", ORDER_B, VENDOR_B_PRODUCT_ID, "P006 item snapshot B");
         rejects("online return aggregate cross-tenant update", () -> db.update("""
             UPDATE online_returns SET tenant_id=? WHERE tenant_id=? AND id=?
             """, VENDOR_B_TENANT, VENDOR_A_TENANT, "p006-return-a"));
@@ -435,6 +435,21 @@ class P006AdvancedTenantDmlIsolationTest {
     private static void rejects(String assertion, org.assertj.core.api.ThrowableAssert.ThrowingCallable operation) {
         assertThatThrownBy(operation)
             .as(assertion + " must fail at the database ownership boundary")
-            .isInstanceOf(DataIntegrityViolationException.class);
+            .isInstanceOf(org.springframework.dao.DataAccessException.class)
+            .satisfies(error -> {
+                Throwable cause = error.getCause();
+                while (cause != null && !(cause instanceof java.sql.SQLException)) cause = cause.getCause();
+                assertThat(cause).as("database rejection cause for " + assertion)
+                    .isInstanceOf(java.sql.SQLException.class);
+                var sql = (java.sql.SQLException) cause;
+                String state = sql.getSQLState();
+                boolean integrityState = state != null && state.startsWith("23");
+                boolean mysqlCheckConstraint = "HY000".equals(state) && sql.getErrorCode() == 3819;
+                boolean mysqlTriggerSignal = "45000".equals(state) && sql.getErrorCode() == 1644;
+                assertThat(integrityState || mysqlCheckConstraint || mysqlTriggerSignal)
+                    .as("expected database integrity/trigger rejection, got SQLState=%s errorCode=%s",
+                        state, sql.getErrorCode())
+                    .isTrue();
+            });
     }
 }

@@ -449,12 +449,12 @@ class JdbcTenantSqlAstAnalysisTest {
         String paymentReview=methodBody(source,"requireOpenForPaymentReview");
         String resourceSession=methodBody(source,"requireOpenResourceSession");
         String shared=methodBody(source,"requireOpenOwnedSession");
-        assertThat(paymentReview).contains("requireOpenOwnedSession(reviewer,ownerCashier,sessionId,\\"POS_TENDER_MANUAL_VERIFY\\")");
+        assertThat(paymentReview).contains("requireOpenOwnedSession(reviewer,ownerCashier,sessionId,\"POS_TENDER_MANUAL_VERIFY\")");
         assertThat(resourceSession).contains("requireOpenOwnedSession(actor,ownerCashier,sessionId,permissions)");
         int authorization=shared.indexOf("authorizeInternalScope(actor,permissions)");
         int location=shared.indexOf("catalogue.requirePosStockLocation(actor.tenant(),actor.branch())");
         int session=shared.indexOf("session(new Scope(actor.tenant(),actor.branch(),ownerCashier),sessionId)");
-        int registerLookup=shared.indexOf("one(\\"SELECT register_id FROM pos_sessions");
+        int registerLookup=shared.indexOf("one(\"SELECT register_id FROM pos_sessions");
         int assignment=shared.indexOf("requireAssignedRegister(actor,register)");
         assertThat(authorization).isGreaterThanOrEqualTo(0);
         assertThat(location).isGreaterThan(authorization);

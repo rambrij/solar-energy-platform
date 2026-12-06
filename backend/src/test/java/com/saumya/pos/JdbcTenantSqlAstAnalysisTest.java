@@ -454,10 +454,10 @@ class JdbcTenantSqlAstAnalysisTest {
             .doesNotContain("INSERT INTO pos_sessions");
         assertThat(reopen).contains("insertOpenSession(s,id,register,request.openingFloat())")
             .doesNotContain("INSERT INTO pos_sessions");
-        assertThat(insert).contains("db.update(\\"INSERT INTO pos_sessions(id,tenant_id,branch_id,cashier,register_id,state,opening_float) VALUES(?,?,?,?,?,'OPEN',?)\\"")
+        assertThat(insert).contains("db.update(\"INSERT INTO pos_sessions(id,tenant_id,branch_id,cashier,register_id,state,opening_float) VALUES(?,?,?,?,?,'OPEN',?)\")
             .contains("s.tenant(),s.branch(),s.cashier(),registerId,openingFloat");
         assertThat(open.indexOf("insertOpenSession(s,id,request.registerId,request.openingFloat)"))
-            .isLessThan(open.indexOf("audit(s,\\"SESSION_OPEN\\",id)"));
+            .isLessThan(open.indexOf("audit(s,\"SESSION_OPEN\",id)"));
         assertThat(reopen.indexOf("insertOpenSession(s,id,register,request.openingFloat())"))
             .isLessThan(reopen.indexOf("INSERT INTO vendor_access_audit_events"));
     }

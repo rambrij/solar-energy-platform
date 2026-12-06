@@ -1,3 +1,5 @@
+> **Historical audit evidence — not current branch acceptance.** The method inventory and CI run references below describe a 2026-11-22 review of `feature/develop-authorization-gap-analysis`. Keep the stated P0-02 limitations; do not treat its prior passing workflow runs or method counts as verification of the repository-cleanup branch. Re-run the service-boundary scanner and actor/resource acceptance matrix against the cleanup commit before changing any P0 status.
+
 # P0-02 — Service-Boundary Authorization Inventory
 
 **Branch:** feature/develop-authorization-gap-analysis  

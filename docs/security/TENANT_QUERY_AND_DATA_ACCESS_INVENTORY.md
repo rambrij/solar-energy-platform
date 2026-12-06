@@ -1,3 +1,5 @@
+> **Historical review snapshot — not a current query inventory.** This document records a 2026-11-17 source review against earlier branch commits. Repository counts, file/class names, migration references (including V41/V48), table/permission inventories, and CI run results are historical and must not be relied on as current branch facts. The cleanup base commit `da1dc544c6c04a2edee1614b3a01f74b7852abb8` has since evolved; the current source and MySQL 8.4 tests must be re-audited before using any finding as a release assertion.
+
 # P0-01 — Tenant Query and Data-Access Inventory
 
 **Repository:** `rambrij/solar-energy-platform`  

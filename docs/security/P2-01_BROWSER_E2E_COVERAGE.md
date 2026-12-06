@@ -1,13 +1,16 @@
 # P2-01 Browser E2E coverage and traceability
 
-**Status:** COMPLETE — VERIFIED 2026-11-22 on final tested branch head `9d239a6cf93f085657d88d3103c149507da76749`.  
-**Branch:** `feature/develop-authorization-gap-analysis`  
+**Status:** Historical verification snapshot — 2026-11-22 on branch commit `9d239a6cf93f085657d88d3103c149507da76749`.  
+**Branch at review time:** `feature/develop-authorization-gap-analysis`  
+
+> **Historical evidence only.** This report records browser-E2E coverage and CI from the 2026-11-22 source snapshot. It is not proof that the current repository head or the repository-cleanup branch has passed those checks. The current workflow and tests must be verified on the actual cleanup commit. Local demo data is supplied by the local-profile seed callback; this report's old migration-number references are not the current schema manifest.
+
 **Runtime:** Playwright Chromium against the disposable Docker Compose stack, local Spring profile, and MySQL 8.4.
 
 ## Test environment and safety boundary
 
 - The browser job starts a fresh Compose project and removes its volume after execution. It does not connect to a developer database.
-- `SPRING_PROFILES_ACTIVE=local` loads the existing V39/V51+ demo fixtures. Credentials are sourced from `docs/demo/README.md`; they are development-only and must never be used in production.
+- `SPRING_PROFILES_ACTIVE=local` runs the checked-in local-only Flyway seed callback after the production schema is installed. Credentials are sourced from `docs/demo/README.md`; they are development-only and must never be used in production.
 - Login, refresh-cookie issuance, access-token use, persisted role assignment, controller method security and tenant scope use the real application path. No test-only authentication bypass or production API is added.
 - A deterministic custom Sales role is created through the existing Vendor Role API and assigned to the seeded Sales Executive identity. It grants only `PRODUCT_VIEW`; product creation must return 403 without changing the product list.
 - The browser job depends on the existing backend H2/MySQL and frontend jobs. It uploads the HTML report and available test-result attachments. Failed tests produce screenshots, videos and traces; a clean passing run may have no failure-only attachments. P0-06 and P1-04 retain their own acceptance criteria.

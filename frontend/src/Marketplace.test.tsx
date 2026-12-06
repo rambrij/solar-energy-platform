@@ -359,9 +359,15 @@ it('requires saving quantity edits before starting checkout',async()=>{
  window.history.replaceState({},'','/customer/cart');
  render(<Marketplace/>);
  const proceed=await screen.findByRole('button',{name:'Continue to address'}) as HTMLButtonElement;
+ const customerCart=screen.getByRole('region',{name:'Customer cart'});
+ const quantity=within(customerCart).getByRole('spinbutton',{name:'Quantity'}) as HTMLInputElement;
  expect(proceed.disabled).toBe(false);
- fireEvent.change(screen.getByLabelText('Quantity'),{target:{value:'2'}});
- expect(proceed.disabled).toBe(true);
+ fireEvent.change(quantity,{target:{value:'2'}});
+ await waitFor(()=>{
+  expect(quantity.value).toBe('2');
+  expect(proceed.disabled).toBe(true);
+ });
+ expect(screen.getByText('Save your quantity changes before continuing.')).toBeTruthy();
  expect(marketplaceApi).not.toHaveBeenCalledWith('/api/v1/customer/cart/quote','POST',{});
 });
 

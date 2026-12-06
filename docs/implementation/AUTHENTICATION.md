@@ -15,7 +15,7 @@ The browser keeps access JWTs in memory and restores sessions through the refres
 
 Local/test may use an ephemeral signing key. Non-local environments must provide `AUTH_JWT_SECRET` with at least 32 random bytes encoded as base64. Supply production signing material through secret management, never source control. Local seed scripts must not run in production.
 
-The active schema is defined by the ordered SQL Flyway migrations under `backend/src/main/resources/db/migration/`. Do not attribute global identity to V28: V28 is the serial-aware warehouse-transfer migration in the current migration sequence. When schema ownership changes, update this document from the migration and entity sources rather than relying on historical migration numbers.
+The production schema is defined by the canonical consolidated Flyway baseline at `backend/src/main/resources/db/migration/V1__base_schema.sql`. Global identity, actor-session and related persistence structures are part of this schema baseline. Do not infer schema ownership from historical migration numbers; update this document from the current schema and entity sources when ownership changes.
 
 The current employee membership model supports one Vendor membership per username. A multi-membership selection UX is not implemented; no client-selected tenant override is accepted. Platform administration/MFA, verified email delivery and broader identity lifecycle remain separate foundation work; do not claim the whole SRS identity module is complete from this commercial-session slice.
 

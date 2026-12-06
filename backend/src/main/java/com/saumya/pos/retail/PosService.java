@@ -126,7 +126,7 @@ public class PosService {
             throw new ResponseStatusException(NOT_FOUND,"Register unavailable");
         if (!db.queryForList("SELECT id FROM pos_sessions WHERE tenant_id=? AND register_id=? AND state IN ('OPEN','CLOSING')",s.tenant,request.registerId).isEmpty()) fail("Register already occupied");
         String id=UUID.randomUUID().toString();
-        db.update("INSERT INTO pos_sessions(id,tenant_id,branch_id,cashier,register_id,state,opening_float) VALUES(?,?,?,?,?,'OPEN',?)",id,s.tenant,s.branch,s.cashier,request.registerId,request.openingFloat);
+        insertOpenSession(s,id,request.registerId,request.openingFloat);
         audit(s,"SESSION_OPEN",id);
         return Map.of("id",id);
     }
@@ -147,12 +147,16 @@ public class PosService {
         if(!db.queryForList("SELECT id FROM pos_sessions WHERE tenant_id=? AND register_id=? AND state IN ('OPEN','CLOSING')",
             s.tenant(),register).isEmpty())fail("Register already occupied");
         String id=UUID.randomUUID().toString();
-        db.update("INSERT INTO pos_sessions(id,tenant_id,branch_id,cashier,register_id,state,opening_float) VALUES(?,?,?,?,?,'OPEN',?)",
-            id,s.tenant(),s.branch(),s.cashier(),register,request.openingFloat());
+        insertOpenSession(s,id,register,request.openingFloat());
         db.update("INSERT INTO vendor_access_audit_events(tenant_id,actor_username,resource_type,resource_id,action,reason) VALUES(?,?,?,?,?,?)",
             s.tenant(),s.cashier(),"POS_SESSION",id,"SESSION_REOPENED",request.reason().strip());
         audit(s,"SESSION_REOPEN",id);
         return Map.of("id",id,"previousSessionId",previousSessionId);
+    }
+
+    private void insertOpenSession(Scope s,String id,long registerId,BigDecimal openingFloat) {
+        db.update("INSERT INTO pos_sessions(id,tenant_id,branch_id,cashier,register_id,state,opening_float) VALUES(?,?,?,?,?,'OPEN',?)",
+            id,s.tenant(),s.branch(),s.cashier(),registerId,openingFloat);
     }
 
     private void requireAssignedRegister(Scope s,long registerId) {
@@ -171,16 +175,22 @@ public class PosService {
         if(!context.hasAnyPermission(permissions))throw new ResponseStatusException(FORBIDDEN,"Missing required POS operation permission");
     }
     @Transactional(propagation=org.springframework.transaction.annotation.Propagation.MANDATORY)
-    public void requireOpen(Scope s,String id){authorizeInternalScope(s,"POS_SALE_CREATE","POS_RETURN_CREATE","POS_REFUND_CASH_RECORD");catalogue.requirePosStockLocation(s.tenant(),s.branch());session(s,id);}
+    public void requireOpen(Scope s,String id){
+        requireOpenAuthorizedSession(s,id,"POS_SALE_CREATE","POS_RETURN_CREATE","POS_REFUND_CASH_RECORD");
+    }
+
+    private void requireOpenAuthorizedSession(Scope s,String id,String... permissions){
+        authorizeInternalScope(s,permissions);
+        catalogue.requirePosStockLocation(s.tenant(),s.branch());
+        session(s,id);
+    }
 
     /** Cash tender state changes must be tied to the caller's assigned OPEN till session. */
     @Transactional(propagation=org.springframework.transaction.annotation.Propagation.MANDATORY)
     public void requireOpenForTender(Scope s,String id,String permission){
         if(!"POS_TENDER_EXTERNAL_RECORD".equals(permission)&&!"POS_TENDER_CASH_RECORD".equals(permission))
             throw new ResponseStatusException(FORBIDDEN,"A tender-record permission is required");
-        authorizeInternalScope(s,permission);
-        catalogue.requirePosStockLocation(s.tenant(),s.branch());
-        session(s,id);
+        requireOpenAuthorizedSession(s,id,permission);
     }
 
     /** Historical tender reads still require the cashier's persisted assignment to that exact register. */
@@ -207,15 +217,15 @@ public class PosService {
      */
     @Transactional(propagation=org.springframework.transaction.annotation.Propagation.MANDATORY)
     public void requireOpenForPaymentReview(Scope reviewer,String ownerCashier,String sessionId){
-        authorizeInternalScope(reviewer,"POS_TENDER_MANUAL_VERIFY");
-        catalogue.requirePosStockLocation(reviewer.tenant(),reviewer.branch());
-        session(new Scope(reviewer.tenant(),reviewer.branch(),ownerCashier),sessionId);
-        long register=((Number)one("SELECT register_id FROM pos_sessions WHERE tenant_id=? AND branch_id=? AND cashier=? AND id=?",reviewer.tenant(),reviewer.branch(),ownerCashier,sessionId).get("register_id")).longValue();
-        requireAssignedRegister(reviewer,register);
+        requireOpenOwnedSession(reviewer,ownerCashier,sessionId,"POS_TENDER_MANUAL_VERIFY");
     }
     /** Supervisor operation against the original cashier's persisted OPEN session and register. */
     @Transactional(propagation=org.springframework.transaction.annotation.Propagation.MANDATORY)
     public void requireOpenResourceSession(Scope actor,String ownerCashier,String sessionId,String... permissions){
+        requireOpenOwnedSession(actor,ownerCashier,sessionId,permissions);
+    }
+
+    private void requireOpenOwnedSession(Scope actor,String ownerCashier,String sessionId,String... permissions){
         authorizeInternalScope(actor,permissions);
         catalogue.requirePosStockLocation(actor.tenant(),actor.branch());
         session(new Scope(actor.tenant(),actor.branch(),ownerCashier),sessionId);

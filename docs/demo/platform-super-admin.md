@@ -27,7 +27,7 @@ Open **Platform overview** to return to the left navigation. **Tenant subscripti
 | Edit the MFA notification templates | **Configuration → Email templates**. Save a subject and plain-text body, or choose **Edit template** beside a saved template. |
 | Switch the local MFA mail adapter | **Configuration → Integration adapter settings → Configure MFA mail adapter**. Choose **Local Mailpit SMTP** or **Disabled**. The next committed MFA activity uses the saved setting. |
 | Issue or reset platform MFA and view activity notices | **Platform identities → Issue / reset MFA** on a different provisioned platform identity. Enter a reason and share the one-time token through the approved secure channel. Activity notices appear in [Mailpit](http://localhost:8025). |
-| Simulate a vendor payment locally | Set `PAYMENTS_MOCK_ENABLED=true` with the `local` profile, then sign out of Platform and follow the [Global Customer journey](customer-journey.md#6-check-payment-and-complete-the-local-demo-order). |
+| Simulate a vendor payment locally | Set `MOCK_PAYMENT_ENABLED=true` with the `local` profile, then sign out of Platform and follow the [Global Customer journey](customer-journey.md#6-check-payment-and-complete-the-local-demo-order). |
 
 **Sign out** returns Platform, Vendor POS, and Customer users to the public marketplace. The current browser session is revoked. Public product browsing remains available and opening a protected workspace requires a new sign-in.
 
@@ -175,7 +175,7 @@ Open **Support access → Grant controlled support window** with `PLATFORM_SUPPO
 
 ## Simulate a vendor payment
 
-Use a disposable local environment. Set `PAYMENTS_MOCK_ENABLED=true` with `SPRING_PROFILES_ACTIVE=local`, then run `docker compose up --build -d`.
+Use a disposable local environment. Set `MOCK_PAYMENT_ENABLED=true` with `SPRING_PROFILES_ACTIVE=local`, then run `docker compose up --build -d`.
 
 1. Sign out of the Platform account. Sign in as a demo customer with an available vendor cart and proceed to vendor checkout.
 2. Choose **Start test UPI payment** or **Start test card payment**. The checkout records a pending attempt scoped to the vendor and order.

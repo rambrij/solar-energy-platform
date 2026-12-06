@@ -24,94 +24,26 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 class P202MysqlPersistenceIntegrationTest {
 
     @Test
-    void cleanInstallAppliesAllVersionedMigrationsAndRepeatStartupIsANoOp() throws Exception {
+    void cleanInstallAppliesOneConsolidatedSchemaAndRepeatStartupIsANoOp() throws Exception {
         withSchema((url, user, password, schema) -> {
             Flyway flyway = flyway(url, user, password, schema);
             flyway.migrate();
             flyway.validate();
 
             var applied = Arrays.stream(flyway.info().applied()).toList();
-            assertThat(applied).hasSize(36);
+            assertThat(applied).hasSize(1);
             assertThat(applied.get(0).getScript()).isEqualTo("V1__base_schema.sql");
             assertThat(applied.get(0).getVersion().getVersion()).isEqualTo("1");
-            assertThat(applied.get(1).getScript()).isEqualTo("V2__vendor_private_crm_notes.sql");
-            assertThat(applied.get(1).getVersion().getVersion()).isEqualTo("2");
-            assertThat(applied.get(2).getScript()).isEqualTo("V3__customer_other_session_revocation_audit.sql");
-            assertThat(applied.get(2).getVersion().getVersion()).isEqualTo("3");
-            assertThat(applied.get(3).getScript()).isEqualTo("V4__shipment_tracking.sql");
-            assertThat(applied.get(3).getVersion().getVersion()).isEqualTo("4");
-            assertThat(applied.get(4).getScript()).isEqualTo("V5__marketplace_enquiry_intake.sql");
-            assertThat(applied.get(4).getVersion().getVersion()).isEqualTo("5");
-            assertThat(applied.get(5).getScript()).isEqualTo("V6__customer_email_verification.sql");
-            assertThat(applied.get(5).getVersion().getVersion()).isEqualTo("6");
-            assertThat(applied.get(6).getScript()).isEqualTo("V7__vendor_self_service_tenant_profile.sql");
-            assertThat(applied.get(6).getVersion().getVersion()).isEqualTo("7");
-            assertThat(applied.get(7).getScript()).isEqualTo("V8__solar_packages_and_product_media.sql");
-            assertThat(applied.get(7).getVersion().getVersion()).isEqualTo("8");
-            assertThat(applied.get(8).getScript()).isEqualTo("V9__tenant_scoped_lead_assignment_and_lifecycle.sql");
-            assertThat(applied.get(8).getVersion().getVersion()).isEqualTo("9");
-            assertThat(applied.get(9).getScript()).isEqualTo("V10__transactional_outbox_and_inbox.sql");
-            assertThat(applied.get(9).getVersion().getVersion()).isEqualTo("10");
-            assertThat(applied.get(10).getScript()).isEqualTo("V11__tenant_scoped_site_surveys.sql");
-            assertThat(applied.get(10).getVersion().getVersion()).isEqualTo("11");
-            assertThat(applied.get(11).getScript()).isEqualTo("V12__tenant_scoped_quotations.sql");
-            assertThat(applied.get(11).getVersion().getVersion()).isEqualTo("12");
-            assertThat(applied.get(12).getScript()).isEqualTo("V13__tenant_vendor_payment_account_onboarding.sql");
-            assertThat(applied.get(12).getVersion().getVersion()).isEqualTo("13");
-            assertThat(applied.get(13).getScript()).isEqualTo("V14__tenant_owned_installation_jobs.sql");
-            assertThat(applied.get(13).getVersion().getVersion()).isEqualTo("14");
-            assertThat(applied.get(14).getScript()).isEqualTo("V15__tenant_owned_service_requests.sql");
-            assertThat(applied.get(14).getVersion().getVersion()).isEqualTo("15");
-            assertThat(applied.get(15).getScript()).isEqualTo("V16__tenant_owned_warranty_coverage.sql");
-            assertThat(applied.get(16).getScript()).isEqualTo("V17__tenant_owned_warranty_claims.sql");
-            assertThat(applied.get(15).getVersion().getVersion()).isEqualTo("16");
-            assertThat(applied.get(16).getVersion().getVersion()).isEqualTo("17");
-            assertThat(applied.get(17).getScript()).isEqualTo("V18__tenant_owned_service_visits.sql");
-            assertThat(applied.get(17).getVersion().getVersion()).isEqualTo("18");
-            assertThat(applied.get(18).getScript()).isEqualTo("V19__tenant_service_sla_tracking.sql");
-            assertThat(applied.get(18).getVersion().getVersion()).isEqualTo("19");
-            assertThat(applied.get(19).getScript()).isEqualTo("V20__vendor_invoice_register_permission.sql");
-            assertThat(applied.get(19).getVersion().getVersion()).isEqualTo("20");
-            assertThat(applied.get(20).getScript()).isEqualTo("V21__tenant_warehouses_and_stock_transfers.sql");
-            assertThat(applied.get(20).getVersion().getVersion()).isEqualTo("21");
-            assertThat(applied.get(21).getScript()).isEqualTo("V22__vendor_inventory_transfer_permission.sql");
-            assertThat(applied.get(21).getVersion().getVersion()).isEqualTo("22");
-            assertThat(applied.get(22).getScript()).isEqualTo("V23__tenant_online_returns_and_vendor_review.sql");
-            assertThat(applied.get(22).getVersion().getVersion()).isEqualTo("23");
-            assertThat(applied.get(23).getScript()).isEqualTo("V24__tenant_service_sla_escalations.sql");
-            assertThat(applied.get(23).getVersion().getVersion()).isEqualTo("24");
-            assertThat(applied.get(24).getScript()).isEqualTo("V25__service_sla_escalation_policy_audit.sql");
-            assertThat(applied.get(24).getVersion().getVersion()).isEqualTo("25");
-            assertThat(applied.get(25).getScript()).isEqualTo("V26__shipment_serial_asset_traceability.sql");
-            assertThat(applied.get(25).getVersion().getVersion()).isEqualTo("26");
-            assertThat(applied.get(26).getScript()).isEqualTo("V27__inbound_serial_receiving.sql");
-            assertThat(applied.get(26).getVersion().getVersion()).isEqualTo("27");
-            assertThat(applied.get(27).getScript()).isEqualTo("V28__serial_aware_warehouse_transfers.sql");
-            assertThat(applied.get(27).getVersion().getVersion()).isEqualTo("28");
-            assertThat(applied.get(28).getScript()).isEqualTo("V29__installation_commissioning_checklist.sql");
-            assertThat(applied.get(28).getVersion().getVersion()).isEqualTo("29");
-            assertThat(applied.get(29).getScript()).isEqualTo("V30__payment_modes_and_cash_collection_audit.sql");
-            assertThat(applied.get(29).getVersion().getVersion()).isEqualTo("30");
-            assertThat(applied.get(30).getScript()).isEqualTo("V31__payment_provider_identity_and_order_total.sql");
-            assertThat(applied.get(30).getVersion().getVersion()).isEqualTo("31");
-            assertThat(applied.get(31).getScript()).isEqualTo("V32__solar_package_system_type_and_component_roles.sql");
-            assertThat(applied.get(31).getVersion().getVersion()).isEqualTo("32");
-            assertThat(applied.get(32).getScript()).isEqualTo("V33__solar_package_component_electrical_snapshots.sql");
-            assertThat(applied.get(32).getVersion().getVersion()).isEqualTo("33");
-            assertThat(applied.get(33).getScript()).isEqualTo("V34__solar_package_customer_cart_and_order_snapshots.sql");
-            assertThat(applied.get(33).getVersion().getVersion()).isEqualTo("34");
-            assertThat(applied.get(34).getScript()).isEqualTo("V35__default_subscription_plan_catalogue.sql");
 
             // A second application startup must be a no-op and validation must
-            // still pass with the exact same applied migration set.
+            // still pass with the exact same single applied migration.
             assertThat(flyway.migrate().migrationsExecuted).isZero();
             flyway.validate();
             assertThat(Arrays.stream(flyway.info().applied())
                     .map(migration -> migration.getVersion().getVersion()).toList())
-                    .containsExactly("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "30", "31", "32", "33", "34", "35", "36");
+                    .containsExactly("1");
         });
     }
-
 
     @Test
     void mysqlSchemaEnforcesCoreTenantOwnershipChecksGeneratedColumnsAndFinancialPrecision() throws Exception {
@@ -199,7 +131,7 @@ class P202MysqlPersistenceIntegrationTest {
             JdbcTemplate db = jdbc(url, user, password);
 
             // Explicit ownership classification for every table containing tenant_id
-            // in the V1-V34 schema. Platform audit and refresh-token rows are shared
+            // in the consolidated V1 schema. Platform audit and refresh-token rows are shared
             // actor-context tables; support-access rows are tenant-owned records.
             Set<String> expectedTenantTables = Set.of(
                     "branches", "employees", "registers", "pos_sessions", "products",
@@ -270,8 +202,8 @@ class P202MysqlPersistenceIntegrationTest {
                       HAVING child_tenant_columns=0 OR parent_tenant_columns=0
                     ) incomplete_tenant_edges
                     """, String.class, schema));
-            // V40's three single-column subscription FKs are retained for
-            // backward compatibility and strengthened by V41 composite owner
+            // The three single-column subscription FKs are retained for
+            // historical constraint compatibility and strengthened by composite owner
             // FKs. The composite equivalents are asserted below; no other
             // tenant-to-tenant relationship may omit tenant_id.
             assertThat(nonCompositeTenantEdges).containsExactlyInAnyOrder(
@@ -421,7 +353,7 @@ class P202MysqlPersistenceIntegrationTest {
     }
 
     @Test
-    void v40ThroughV47ChecksCompositeRelationshipsAndGeneratedColumnsArePresent() throws Exception {
+    void namedTenantAndPlatformConstraintsExposeExpectedMetadata() throws Exception {
         withSchema((url, user, password, schema) -> {
             flyway(url, user, password, schema).migrate();
             JdbcTemplate db = jdbc(url, user, password);
@@ -439,10 +371,10 @@ class P202MysqlPersistenceIntegrationTest {
                     "chk_vendor_role_permission_no_platform", "CHECK");
             assertConstraint(db, schema, "platform_user_permissions", "chk_platform_permissions_v47", "CHECK");
 
-            // Complete named-constraint inventory introduced or replaced by V40-V47.
-            // V44's permission CHECK is deliberately replaced by V47's expanded
-            // allow-list; both migrations are also verified by the final constraint.
-            Set<String> v40ToV47 = Set.of(
+            // Complete named-constraint inventory retained in the consolidated baseline.
+            // The earlier permission CHECK is represented by the final expanded
+            // allow-list; the final metadata is verified directly from information_schema.
+            Set<String> namedTenantAndPlatformConstraints = Set.of(
                     "chk_tenant_lifecycle", "fk_platform_audit_actor", "fk_platform_audit_tenant",
                     "chk_platform_audit_outcome", "fk_support_tenant", "fk_support_actor",
                     "fk_support_revoker", "chk_support_expiry", "fk_platform_config_actor",
@@ -469,7 +401,7 @@ class P202MysqlPersistenceIntegrationTest {
                     SELECT constraint_name FROM information_schema.table_constraints
                     WHERE table_schema=?
                     """, String.class, schema));
-            assertThat(installedConstraintNames).containsAll(v40ToV47);
+            assertThat(installedConstraintNames).containsAll(namedTenantAndPlatformConstraints);
             assertThat(db.queryForObject("""
                     SELECT COUNT(*) FROM information_schema.triggers
                     WHERE trigger_schema=? AND event_object_table='platform_audit_events'
@@ -787,7 +719,7 @@ class P202MysqlPersistenceIntegrationTest {
     }
 
     @Test
-    void v40ToV47CheckConstraintsRejectInvalidTenantPlatformBillingAndRoleRowsOnMysql() throws Exception {
+    void namedCheckConstraintsRejectInvalidTenantPlatformBillingAndRoleRowsOnMysql() throws Exception {
         withSchema((url, user, password, schema) -> {
             flyway(url, user, password, schema).migrate();
             JdbcTemplate db = jdbc(url, user, password);
@@ -972,7 +904,7 @@ class P202MysqlPersistenceIntegrationTest {
 
 
     @Test
-    void v45TenantRoleAndResourceCompositeForeignKeysRejectCrossTenantInsertAndUpdateOnMysql() throws Exception {
+    void tenantRoleAndResourceCompositeForeignKeysRejectCrossTenantInsertAndUpdateOnMysql() throws Exception {
         withSchema((url, user, password, schema) -> {
             flyway(url, user, password, schema).migrate();
             JdbcTemplate db = jdbc(url, user, password);
@@ -988,8 +920,8 @@ class P202MysqlPersistenceIntegrationTest {
                     VALUES(996001,996011,996011,'POS_DEFAULT','P2 composite stock A',TRUE),
                           (996002,996012,996012,'POS_DEFAULT','P2 composite stock B',TRUE)
                     """);
-            // V28 binds employee usernames to global user identities. Seed
-            // those parents first so this fixture reaches the V45 tenant/branch
+            // The employee table references global user identities. Seed
+            // those parents first so this fixture reaches the tenant/branch
             // composite relationships it is intended to exercise.
             db.update("""
                     INSERT INTO users(id,username,password_hash,enabled)
@@ -1173,7 +1105,7 @@ class P202MysqlPersistenceIntegrationTest {
     }
 
     @Test
-    void v40PlanLimitsCheckRejectsEveryInvalidLimitOnMysql() throws Exception {
+    void planLimitsCheckRejectsEveryInvalidLimitOnMysql() throws Exception {
         withSchema((url, user, password, schema) -> {
             flyway(url, user, password, schema).migrate();
             JdbcTemplate db = jdbc(url, user, password);

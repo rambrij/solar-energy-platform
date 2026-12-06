@@ -111,6 +111,27 @@ class P007CrmQuotationAndAuditTenantDmlIsolationTest {
         rejects("POS order UPDATE foreign cashier", () -> db.update(
             "UPDATE orders SET cashier=? WHERE tenant_id=? AND id=?",
             VENDOR_B, VENDOR_A_TENANT, POS_ORDER_A));
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM pos_sessions WHERE tenant_id=? AND id=?",
+            Integer.class, VENDOR_A_TENANT, SESSION_A)).isEqualTo(1);
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM pos_sessions WHERE tenant_id=? AND id=?",
+            Integer.class, VENDOR_B_TENANT, SESSION_B)).isEqualTo(1);
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM orders WHERE tenant_id=? AND id=?",
+            Integer.class, VENDOR_A_TENANT, POS_ORDER_A)).isEqualTo(1);
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM orders WHERE tenant_id=? AND id=?",
+            Integer.class, VENDOR_B_TENANT, POS_ORDER_B)).isEqualTo(1);
+
+        rejects("POS session UPDATE foreign branch stock-location and employee tuple", () -> db.update("""
+            UPDATE pos_sessions SET branch_id=?,cashier=?,register_id=?
+            WHERE tenant_id=? AND id=?
+            """, VENDOR_B_BRANCH, VENDOR_B, REGISTER_B, VENDOR_A_TENANT, SESSION_A));
+        rejects("POS order UPDATE foreign branch stock-location and session tuple", () -> db.update("""
+            UPDATE orders SET branch_id=?,stock_branch_id=?,cashier=?,session_id=?
+            WHERE tenant_id=? AND id=?
+            """, VENDOR_B_BRANCH, VENDOR_B_BRANCH, VENDOR_B, SESSION_B, VENDOR_A_TENANT, POS_ORDER_A));
     }
 
     @Test

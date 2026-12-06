@@ -6,6 +6,7 @@ import com.saumya.pos.identity.internal.CustomerProfile;
 import com.saumya.pos.identity.internal.CustomerRepository;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -43,4 +44,20 @@ class CustomerProfileServiceTest {
   assertThatThrownBy(()->new CustomerProfileService(access,repository).read("buyer@example.test"))
    .isInstanceOfSatisfying(ResponseStatusException.class,e->assertThat(e.getStatusCode().value()).isEqualTo(404));
  }
+ @Test void vendorCannotReadOrUpdateCustomerProfileBeforeRepositoryAccess(){
+  var access=mock(CustomerAccess.class);var repository=mock(CustomerRepository.class);
+  when(access.resolve("vendor@vendor.test")).thenThrow(
+   new ResponseStatusException(HttpStatus.FORBIDDEN,"Customer actor required"));
+  var service=new CustomerProfileService(access,repository);
+  assertThatThrownBy(()->service.read("vendor@vendor.test"))
+   .isInstanceOfSatisfying(ResponseStatusException.class,
+    e->assertThat(e.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN));
+  assertThatThrownBy(()->service.update("vendor@vendor.test",
+   new CustomerProfileService.Update("forged profile")))
+   .isInstanceOfSatisfying(ResponseStatusException.class,
+    e->assertThat(e.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN));
+  verify(access,times(2)).resolve("vendor@vendor.test");
+  verifyNoInteractions(repository);
+ }
+
 }

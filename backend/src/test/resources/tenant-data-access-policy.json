@@ -2344,6 +2344,13 @@
       "variable": "tenant",
       "initializer": "orderHistory.customerOrderTenant(username,orderId)",
       "authority": "OrderHistoryService.customerOrderTenant verifies the authenticated global customer owns the persisted order and derives tenant scope from that order; the customer request cannot provide a tenant identifier."
+    },
+    {
+      "class": "com.saumya.pos.checkout.VendorCustomerPurchaseHistoryService",
+      "method": "forRelationship",
+      "variable": "tenant",
+      "initializer": "owner.tenantId()",
+      "authority": "owner is the PurchaseHistoryOwner tuple returned by VendorCustomerCrmService.purchaseHistoryOwner after it resolves the existing relationship under the active authenticated vendor membership and requires CUSTOMER_RELATION_VIEW plus POS_REPORT_VIEW; the tenant argument is used only for tenant/order-qualified customer purchase-history reads."
     }
   ],
   "inheritedRepositoryCrudAccess": [

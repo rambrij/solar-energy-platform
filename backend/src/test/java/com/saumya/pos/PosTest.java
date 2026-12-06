@@ -826,7 +826,8 @@ class PosTest {
  @Test void onlineReceiptCannotExposeGuestPosSale(){configureOnline();String id=(String)as("alice",()->as("alice", () -> checkout.cashSale("alice","receipt-pos-private",sale(1,"120")))).get("id");assertThatThrownBy(()->onlineReceipts.read("customer",id)).isInstanceOf(org.springframework.web.server.ResponseStatusException.class);}
  @Test void onlinePaymentIsDurableVendorOwnedAndConfirmedExactlyOnce(){
   configureOnline();var draft=onlineDraft("online-payment");var started=asCustomer("customer", () -> payments.start("customer",draft.id(),"UPI"));
-  assertThat(started.merchantAccount()).isEqualTo("mock-vendor-1");assertThat(started.state()).isEqualTo("PENDING");
+  assertThat(started.merchantAccount()).isNull();assertThat(started.state()).isEqualTo("PENDING");
+  assertThat(db.queryForObject("SELECT merchant_account FROM vendor_payment_attempts WHERE id=?",String.class,started.attemptId())).isEqualTo("mock-vendor-1");
   assertThat(db.queryForObject("SELECT status FROM orders",String.class)).isEqualTo("DRAFT");assertThat(as("alice",()->stock.atBranch(1,1,1))).isZero();
   assertThat(asCustomer("customer", () -> payments.start("customer",draft.id(),"UPI")).attemptId()).isEqualTo(started.attemptId());assertThatThrownBy(()->asCustomer("customer", () -> payments.start("customer",draft.id(),"CARD")));
   assertThat(asCustomer("customer", () -> payments.confirm("customer",draft.id(),started.attemptId())).state()).isEqualTo("CONFIRMED");asCustomer("customer", () -> payments.confirm("customer",draft.id(),started.attemptId()));

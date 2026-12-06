@@ -86,6 +86,7 @@ class VendorCustomerPurchaseHistoryServiceAuthorizationBoundaryTest {
             new VendorCustomerCrmService.PurchaseHistoryOwner(71L,91L));
         var order=new DraftOrder("order-a",71,91L,null,null,null,"ONLINE","key","hash",
             new BigDecimal("110.00"),1,"owner",Instant.now(),false);
+        order.finish("PAID",Instant.parse("2026-12-06T10:02:00Z"));
         when(orders.findAll(any(org.springframework.data.jpa.domain.Specification.class),
             any(org.springframework.data.domain.Pageable.class))).thenReturn(new PageImpl<>(List.of(order)));
         var payment=new PaymentAttempt(71,"order-a","UPI",new BigDecimal("110.00"),Instant.parse("2026-12-06T10:00:00Z"));

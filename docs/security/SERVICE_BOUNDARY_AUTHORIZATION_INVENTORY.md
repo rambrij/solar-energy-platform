@@ -423,3 +423,12 @@ No authorization policy, tenant boundary, schema migration or production busines
 - `OnlineReceiptServiceAuthorizationBoundaryTest` invokes both public receipt methods (`read` and `copy`) directly under a persisted-shape vendor actor. Both calls must be denied by the customer-actor guard before CustomerAccess resolution or order, line and invoice repository access.
 - `VendorWorkspaceDisplayServiceTest` now includes the negative customer-actor path for its public `display` method. A customer actor is rejected before the branch repository or tenant display service is called; the existing positive test continues to prove that a vendor display reads the branch using the authenticated tenant and branch IDs.
 - These additions improve direct method evidence and verify the documented caller contract. They do not close INV-SVC-007/008: the full persisted role × tenant × branch × assigned-resource matrix and the method-by-method direct-denial or source-backed public/trusted caller classification still require exhaustive reconciliation.
+
+
+### 10.10 Mutable commerce, inventory, warehouse and transfer parent-update probes — 2026-12-07
+
+P004 now exercises foreign-parent UPDATE rejection for both tenant-owned parents of `cart_items` and `order_items`, for `vendor_payment_attempts` and `vendor_invoices` order ownership, and for `warehouse_inventory` warehouse/product ownership. The same fixture retains valid A/B rows and foreign-parent INSERT controls.
+
+P006 adds direct `inventory_transfers` header UPDATE probes for source branch, destination branch, product and creator. P008 adds mutable `warehouses` UPDATE probes for branch, creator and updater, and `service_sla_escalation_policies` UPDATE probes for creator/updater. These checks exercise the existing composite constraints without changing their definitions.
+
+This is incremental evidence, not closure: the 225-edge manifest still requires a named per-edge positive/negative reconciliation, including nullable and polymorphic references and immutable audit/event contracts.

@@ -147,6 +147,18 @@ class P006AdvancedTenantDmlIsolationTest {
     void transferSerialPositionMovementAndShipmentInstallationLinksRejectForeignParents() {
         seedTransfer(TRANSFER_A, VENDOR_A_TENANT, VENDOR_A_BRANCH, BRANCH_A2,
             VENDOR_A_PRODUCT_ID, VENDOR_A, "p006-transfer-a-key");
+        rejects("inventory transfer UPDATE foreign source branch", () -> db.update(
+            "UPDATE inventory_transfers SET source_branch_id=? WHERE tenant_id=? AND id=?",
+            VENDOR_B_BRANCH, VENDOR_A_TENANT, TRANSFER_A));
+        rejects("inventory transfer UPDATE foreign destination branch", () -> db.update(
+            "UPDATE inventory_transfers SET destination_branch_id=? WHERE tenant_id=? AND id=?",
+            VENDOR_B_BRANCH, VENDOR_A_TENANT, TRANSFER_A));
+        rejects("inventory transfer UPDATE foreign product", () -> db.update(
+            "UPDATE inventory_transfers SET product_id=? WHERE tenant_id=? AND id=?",
+            VENDOR_B_PRODUCT_ID, VENDOR_A_TENANT, TRANSFER_A));
+        rejects("inventory transfer UPDATE foreign creator", () -> db.update(
+            "UPDATE inventory_transfers SET created_by=? WHERE tenant_id=? AND id=?",
+            VENDOR_B, VENDOR_A_TENANT, TRANSFER_A));
         seedTransfer(TRANSFER_B, VENDOR_B_TENANT, VENDOR_B_BRANCH, BRANCH_B2,
             VENDOR_B_PRODUCT_ID, VENDOR_B, "p006-transfer-b-key");
 

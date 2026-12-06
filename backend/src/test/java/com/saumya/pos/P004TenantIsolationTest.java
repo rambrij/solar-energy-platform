@@ -294,6 +294,14 @@ class P004TenantIsolationTest {
             INSERT INTO cart_items(tenant_id,cart_id,product_id,quantity) VALUES(?,?,?,1)
             """, new Object[] {null, cartA, VENDOR_A_PRODUCT_ID}))
             .isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> db.update(
+            "UPDATE cart_items SET cart_id=? WHERE tenant_id=? AND product_id=?",
+            cartB, VENDOR_A_TENANT, VENDOR_A_PRODUCT_ID))
+            .isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> db.update(
+            "UPDATE cart_items SET product_id=? WHERE tenant_id=? AND cart_id=?",
+            VENDOR_B_PRODUCT_ID, VENDOR_A_TENANT, cartA))
+            .isInstanceOf(DataIntegrityViolationException.class);
         assertThatThrownBy(() -> db.update("""
             INSERT INTO cart_items(tenant_id,cart_id,product_id,quantity) VALUES(?,?,?,1)
             """, VENDOR_A_TENANT, cartA, VENDOR_A_PRODUCT_ID))
@@ -325,6 +333,10 @@ class P004TenantIsolationTest {
         assertThatThrownBy(() -> db.update(insertPaymentAttempt,"p004-payment-a-foreign",VENDOR_A_TENANT,orderB,
             "mock-vendor-"+VENDOR_A_TENANT,"p004-payment-a-foreign-key","f".repeat(64)))
             .isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> db.update(
+            "UPDATE vendor_payment_attempts SET order_id=? WHERE tenant_id=? AND id=?",
+            orderB, VENDOR_A_TENANT, "p004-payment-a"))
+            .isInstanceOf(DataIntegrityViolationException.class);
         assertThatThrownBy(() -> db.update(insertPaymentAttempt,"p004-payment-b-foreign",VENDOR_B_TENANT,orderA,
             "mock-vendor-"+VENDOR_B_TENANT,"p004-payment-b-foreign-key","g".repeat(64)))
             .isInstanceOf(DataIntegrityViolationException.class);
@@ -337,6 +349,10 @@ class P004TenantIsolationTest {
         db.update(insertVendorInvoice,VENDOR_B_TENANT,orderB,"P004-B-INVOICE","Vendor B","Outlet B");
         assertThatThrownBy(() -> db.update(insertVendorInvoice,VENDOR_A_TENANT,orderB,
             "P004-A-FOREIGN-INVOICE","Vendor A","Outlet A"))
+            .isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> db.update(
+            "UPDATE vendor_invoices SET order_id=? WHERE tenant_id=? AND invoice_number=?",
+            orderB, VENDOR_A_TENANT, "P004-A-INVOICE"))
             .isInstanceOf(DataIntegrityViolationException.class);
         assertThatThrownBy(() -> db.update(insertVendorInvoice,VENDOR_B_TENANT,orderA,
             "P004-B-FOREIGN-INVOICE","Vendor B","Outlet B"))
@@ -366,6 +382,14 @@ class P004TenantIsolationTest {
                  list_price,discount,discount_percent,manual_discount)
             VALUES(NULL,?,?,?,1,100.00,0.00,0.00,100.00,100.00,0.00,0.00,0.00)
             """, orderA, VENDOR_A_PRODUCT_ID, "Null tenant"))
+            .isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> db.update(
+            "UPDATE order_items SET order_id=? WHERE tenant_id=? AND order_id=? AND product_id=?",
+            orderB, VENDOR_A_TENANT, orderA, VENDOR_A_PRODUCT_ID))
+            .isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> db.update(
+            "UPDATE order_items SET product_id=? WHERE tenant_id=? AND order_id=? AND product_id=?",
+            VENDOR_B_PRODUCT_ID, VENDOR_A_TENANT, orderA, VENDOR_A_PRODUCT_ID))
             .isInstanceOf(DataIntegrityViolationException.class);
         assertThatThrownBy(() -> db.update(insertOrderItem,
             VENDOR_A_TENANT, orderA, VENDOR_A_PRODUCT_ID, "Duplicate order item"))
@@ -405,6 +429,14 @@ class P004TenantIsolationTest {
             INSERT INTO warehouse_inventory(tenant_id,warehouse_id,product_id,on_hand,reserved,damaged)
             VALUES(NULL,?,?,10,0,0)
             """, warehouseA, VENDOR_A_PRODUCT_ID))
+            .isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> db.update(
+            "UPDATE warehouse_inventory SET warehouse_id=? WHERE tenant_id=? AND warehouse_id=? AND product_id=?",
+            warehouseB, VENDOR_A_TENANT, warehouseA, VENDOR_A_PRODUCT_ID))
+            .isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> db.update(
+            "UPDATE warehouse_inventory SET product_id=? WHERE tenant_id=? AND warehouse_id=? AND product_id=?",
+            VENDOR_B_PRODUCT_ID, VENDOR_A_TENANT, warehouseA, VENDOR_A_PRODUCT_ID))
             .isInstanceOf(DataIntegrityViolationException.class);
         assertThatThrownBy(() -> db.update(insertWarehouseStock,
             VENDOR_A_TENANT, warehouseA, VENDOR_A_PRODUCT_ID))

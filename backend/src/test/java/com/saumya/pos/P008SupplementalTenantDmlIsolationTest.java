@@ -419,6 +419,15 @@ class P008SupplementalTenantDmlIsolationTest {
     @Test
     void warehouseOnlineReturnAndServiceSlaChildrenRejectForeignTenantParentsAndActors() {
         long warehouseA = createWarehouse(VENDOR_A_TENANT, VENDOR_A_BRANCH, VENDOR_A, "P008-WH-A");
+        rejects("warehouse UPDATE foreign branch", () -> db.update(
+            "UPDATE warehouses SET branch_id=? WHERE tenant_id=? AND id=?",
+            VENDOR_B_BRANCH, VENDOR_A_TENANT, warehouseA));
+        rejects("warehouse UPDATE foreign creator", () -> db.update(
+            "UPDATE warehouses SET created_by=? WHERE tenant_id=? AND id=?",
+            VENDOR_B, VENDOR_A_TENANT, warehouseA));
+        rejects("warehouse UPDATE foreign updater", () -> db.update(
+            "UPDATE warehouses SET updated_by=? WHERE tenant_id=? AND id=?",
+            VENDOR_B, VENDOR_A_TENANT, warehouseA));
         long warehouseB = createWarehouse(VENDOR_B_TENANT, VENDOR_B_BRANCH, VENDOR_B, "P008-WH-B");
         String warehouseEvent = """
             INSERT INTO warehouse_audit_events(id,tenant_id,warehouse_id,actor_username,action,reason,
@@ -465,6 +474,12 @@ class P008SupplementalTenantDmlIsolationTest {
         long slaA = createSla(VENDOR_A_TENANT, requestA);
         long slaB = createSla(VENDOR_B_TENANT, requestB);
         long policyA = createEscalationPolicy(VENDOR_A_TENANT, VENDOR_A);
+        rejects("SLA escalation policy UPDATE foreign creator", () -> db.update(
+            "UPDATE service_sla_escalation_policies SET created_by=? WHERE tenant_id=? AND id=?",
+            VENDOR_B, VENDOR_A_TENANT, policyA));
+        rejects("SLA escalation policy UPDATE foreign updater", () -> db.update(
+            "UPDATE service_sla_escalation_policies SET updated_by=? WHERE tenant_id=? AND id=?",
+            VENDOR_B, VENDOR_A_TENANT, policyA));
         long policyB = createEscalationPolicy(VENDOR_B_TENANT, VENDOR_B);
 
         String escalation = """

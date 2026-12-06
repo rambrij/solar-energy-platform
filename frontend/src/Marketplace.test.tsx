@@ -326,6 +326,7 @@ it('takes Buy Now straight to the existing reservation checkout after updating t
   });
   render(<Marketplace />);
   const dialog = await screen.findByRole('dialog');
+  await within(dialog).findByText('Solar Panel');
   fireEvent.change(within(dialog).getByLabelText('Quantity'), { target: { value: '2' } });
   fireEvent.click(within(dialog).getByRole('button', { name: 'Buy Now' }));
   expect(await screen.findByRole('heading', { name: 'Checkout', level: 1 })).toBeTruthy();

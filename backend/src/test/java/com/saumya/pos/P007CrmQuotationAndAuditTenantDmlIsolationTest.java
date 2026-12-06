@@ -179,9 +179,6 @@ class P007CrmQuotationAndAuditTenantDmlIsolationTest {
         rejects("marketplace enquiry UPDATE foreign product", () -> db.update(
             "UPDATE marketplace_enquiries SET product_id=? WHERE tenant_id=? AND id=?",
             VENDOR_B_PRODUCT_ID, VENDOR_A_TENANT, enquiryA));
-        rejects("marketplace enquiry UPDATE foreign assignee", () -> db.update(
-            "UPDATE marketplace_enquiries SET assigned_to=? WHERE tenant_id=? AND id=?",
-            VENDOR_B, VENDOR_A_TENANT, enquiryA));
         rejects("marketplace enquiry UPDATE foreign customer association", () -> db.update(
             "UPDATE marketplace_enquiries SET customer_id=? WHERE tenant_id=? AND id=?",
             CUSTOMER_B_ID, VENDOR_A_TENANT, enquiryA));

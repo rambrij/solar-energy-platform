@@ -23,7 +23,7 @@ function publicResult(path:string,source=products){
 }
 it.each([
   ['/customer/cart', 'Cart', 'Cart'],
-  ['/customer/reserved-cart', 'Reserve Vendor Cart', 'Reserve your vendor cart'],
+  ['/customer/reserved-cart', 'Checkout', 'Reserve your vendor cart'],
   ['/customer/saved-carts', 'Saved Vendor Carts', 'Saved vendor carts'],
   ['/customer/profile', 'My Profile', 'My customer profile'],
   ['/customer/purchases', 'Your Purchases', 'My orders'],
@@ -183,14 +183,37 @@ it('opens vendor packages and opens the vendor enquiry with prefilled customer d
     expect.objectContaining({ message: 'Please call tomorrow.', requestType:'SITE_SURVEY', packageId:1, consent: true, linkToAccount: false })));
 });
 
-it('uses server cart totals and blocks payment completion at the provider gate', async () => {
-  vi.mocked(marketplaceApi).mockImplementation(async path => path.startsWith('/api/v1/customer/') ? cart : publicResult(path));
-  render(<Marketplace />); fireEvent.click(await screen.findByRole('button', { name: 'Add to Cart' }));
-  visitMarketplace('/customer/cart');await screen.findByRole('complementary', { name: 'Order summary' });
-  fireEvent.click(screen.getByText('Preview checkout'));
-  await waitFor(() => expect(marketplaceApi).toHaveBeenCalledWith('/api/v1/customer/cart/quote', 'POST', {}));
-  expect(screen.getAllByText(gate).length).toBeGreaterThan(0);
-  expect(screen.queryByRole('button', { name: /^pay/i })).toBeNull();
+it('moves from cart to address, payment and confirmation using the existing APIs', async () => {
+  const order={id:'order-1',vendorName:'Vendor A',status:'DRAFT',expiresAt:'2099-01-01T00:00:00Z',
+    total:110,items:cart.items,message:'Do not display provider internals'};
+  let reserved=false;
+  let paid=false;
+  const payment={orderId:order.id,attemptId:'attempt-1',amount:110,paymentAvailable:true,checkoutUrl:null,
+    mockEnabled:true,merchantAccount:'mock-vendor-1',message:'Local test simulation'};
+  const base='/api/v1/customer/checkout/drafts';
+  vi.mocked(marketplaceApi).mockImplementation(async(path,method)=>{
+    if(path==='/api/v1/customer/cart')return paid?{...cart,items:[],id:null}:cart;
+    if(path==='/api/v1/customer/cart/quote')return cart;
+    if(path===base&&method==='POST'){reserved=true;return order;}
+    if(path===base)return reserved?[order]:[];
+    if(path===base+'/order-1/payment')return {...payment,state:method==='POST'?'PENDING':'NOT_STARTED'};
+    if(path===base+'/order-1/payment/confirm'){paid=true;return {...payment,state:'CONFIRMED'};}
+    return publicResult(path);
+  });
+  window.history.replaceState({},'','/customer/cart');
+  render(<Marketplace/>);
+  fireEvent.click(await screen.findByRole('button',{name:'Continue to address'}));
+  const address=await screen.findByLabelText('Delivery address');
+  expect(marketplaceApi).toHaveBeenCalledWith('/api/v1/customer/cart/quote','POST',{});
+  fireEvent.change(address,{target:{value:'12 Solar Park\n411001'}});
+  fireEvent.click(screen.getByRole('button',{name:'Continue to payment'}));
+  fireEvent.click(await screen.findByRole('button',{name:'Pay with UPI'}));
+  expect(marketplaceApi).toHaveBeenCalledWith(base,'POST',{expectedCartId:'cart-a',deliveryAddress:'12 Solar Park\n411001'},expect.any(String));
+  expect(screen.queryByText(/mock-vendor|local test simulation/i)).toBeNull();
+  expect(marketplaceApi).toHaveBeenCalledWith(base+'/order-1/payment','POST',{method:'UPI'});
+  expect(await screen.findByRole('heading',{name:'Order confirmed'})).toBeTruthy();
+  expect(screen.getByRole('link',{name:'View your purchases'}).getAttribute('href')).toBe('/customer/purchases');
+  expect(window.location.search).toBe('?reservation=order-1');
 });
 it('keeps unrelated product buttons enabled while one cart write is pending and confirms success', async () => {
   const catalogue = [...products, { id: 2, sku: 'INV', name: 'Solar Inverter', price: 250, taxRate: 10, inStock: true }];
@@ -237,8 +260,8 @@ it('explains customer authorization failures without clearing a cart', async () 
 });
 it('reports changed stock at preview rather than claiming an order was completed', async () => {
   vi.mocked(marketplaceApi).mockImplementation(async path => { if (path.endsWith('/quote')) throw new MarketplaceError(409); return path.startsWith('/api/v1/customer/') ? cart : publicResult(path); });
-  window.history.replaceState({},'','/customer/cart');render(<Marketplace />); await screen.findByText('Preview checkout');
-  fireEvent.click(screen.getByText('Preview checkout')); await screen.findByText(/A cart item is unavailable/);
+  window.history.replaceState({},'','/customer/cart');render(<Marketplace />); await screen.findByText('Continue to address');
+  fireEvent.click(screen.getByText('Continue to address')); await screen.findByText(/A cart item is unavailable/);
   expect(screen.getByRole('complementary', { name: 'Order summary' })).toBeTruthy();
 });
 it('loads own archived carts and requires confirmation before restoring', async () => {
@@ -297,6 +320,7 @@ it('takes Buy Now straight to the existing reservation checkout after updating t
   const detail = { id: 1, vendorSlug: 'vendor-1', vendorName: 'Vendor A', name: 'Solar Panel', sku: 'P1', unitPrice: 100, taxRate: 10, unitTax: 10, unitTotal: 110, inStock: true };
   vi.mocked(marketplaceApi).mockImplementation(async (path, method) => {
     if (path.endsWith('/products/1')) return detail;
+    if (path === '/api/v1/customer/cart') return cart;
     if (path === '/api/v1/customer/cart/items' && method === 'POST') return cart;
     return publicResult(path);
   });
@@ -304,10 +328,10 @@ it('takes Buy Now straight to the existing reservation checkout after updating t
   const dialog = await screen.findByRole('dialog');
   fireEvent.change(within(dialog).getByLabelText('Quantity'), { target: { value: '2' } });
   fireEvent.click(within(dialog).getByRole('button', { name: 'Buy Now' }));
-  expect(await screen.findByRole('heading', { name: 'Reserve Vendor Cart', level: 1 })).toBeTruthy();
+  expect(await screen.findByRole('heading', { name: 'Checkout', level: 1 })).toBeTruthy();
   expect(window.location.pathname).toBe('/customer/reserved-cart');
   expect(marketplaceApi).toHaveBeenCalledWith('/api/v1/customer/cart/items', 'POST', { productId: 1, quantity: 2 });
-  expect(screen.getByRole('button', { name: 'Reserve cart without payment' })).toBeTruthy();
+  expect(await screen.findByRole('button', { name: 'Continue to payment' })).toBeTruthy();
 });
 
 it('navigates tenant catalogue categories and shows approved offers without modifying the cart', async () => {
@@ -330,9 +354,15 @@ it('allows reducing an unavailable stock quantity and validates direct quantity 
  const unavailable={...cart,items:[{...cart.items[0],quantity:3,available:false}]};vi.mocked(marketplaceApi).mockImplementation(async path=>path==='/api/v1/customer/cart'?unavailable:path==='/api/v1/customer/cart/items'?cart:publicResult(path));window.history.replaceState({},'','/customer/cart');render(<Marketplace/>);await screen.findByLabelText('Decrease quantity');fireEvent.click(screen.getByLabelText('Decrease quantity'));await waitFor(()=>expect(marketplaceApi).toHaveBeenCalledWith('/api/v1/customer/cart/items','POST',{productId:1,quantity:2}));fireEvent.change(screen.getByLabelText('Quantity'),{target:{value:'0'}});expect((screen.getByRole('button', { name: 'Update quantity' }) as HTMLButtonElement).disabled).toBe(true);fireEvent.change(screen.getByLabelText('Quantity'),{target:{value:'5'}});fireEvent.click(screen.getByLabelText('Increase quantity'));await waitFor(()=>expect(marketplaceApi).toHaveBeenCalledWith('/api/v1/customer/cart/items','POST',{productId:1,quantity:6}));
 });
 
-it('shows server checkout review and invalidates it when quantities are edited',async()=>{
- vi.mocked(marketplaceApi).mockImplementation(async path=>path.startsWith('/api/v1/customer/')?cart:publicResult(path));render(<Marketplace/>);fireEvent.click(await screen.findByRole('button', { name: 'Add to Cart' }));visitMarketplace('/customer/cart');await screen.findByRole('complementary', { name: 'Order summary' });fireEvent.click(screen.getByText('Preview checkout'));
- const review=await screen.findByRole('region',{name:'Checkout review'});expect(within(review).getByText(/Seller: Vendor A/)).toBeTruthy();expect(within(review).getByText(/No payment has been taken/)).toBeTruthy();fireEvent.change(screen.getByLabelText('Quantity'),{target:{value:'2'}});expect(screen.queryByRole('region',{name:'Checkout review'})).toBeNull();
+it('requires saving quantity edits before starting checkout',async()=>{
+ vi.mocked(marketplaceApi).mockImplementation(async path=>path.startsWith('/api/v1/customer/')?cart:publicResult(path));
+ window.history.replaceState({},'','/customer/cart');
+ render(<Marketplace/>);
+ const proceed=await screen.findByRole('button',{name:'Continue to address'}) as HTMLButtonElement;
+ expect(proceed.disabled).toBe(false);
+ fireEvent.change(screen.getByLabelText('Quantity'),{target:{value:'2'}});
+ expect(proceed.disabled).toBe(true);
+ expect(marketplaceApi).not.toHaveBeenCalledWith('/api/v1/customer/cart/quote','POST',{});
 });
 
 it('pages a bounded server catalogue and resets to page zero for new search',async()=>{
@@ -366,7 +396,7 @@ it('tracks checkout progress from the cart through to review', async () => {
   expect(screen.queryByRole('list', { name: 'Shopping steps' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Add to Cart' }));visitMarketplace('/customer/cart');
   const current = () => screen.getByRole('list', { name: 'Shopping steps' }).querySelector('[aria-current="step"]')?.textContent ?? '';
-  await waitFor(() => expect(current()).toContain('Review one vendor cart'));
+  await waitFor(() => expect(current()).toContain('Cart'));
 });
 
 it('navigates from the sidebar cart to the solar home without remounting the storefront session', async () => {
@@ -551,7 +581,7 @@ it('uses the existing reserved checkout flow for solar package Buy Now', async (
   render(<Marketplace />);
   await screen.findByRole('heading', { name: pkg.name });
   fireEvent.click(screen.getByRole('button', { name: 'Buy Now' }));
-  expect(await screen.findByRole('heading', { name: 'Reserve Vendor Cart', level: 1 })).toBeTruthy();
+  expect(await screen.findByRole('heading', { name: 'Checkout', level: 1 })).toBeTruthy();
   expect(window.location.pathname).toBe('/customer/reserved-cart');
   expect(marketplaceApi).toHaveBeenCalledWith('/api/v1/customer/cart/packages', 'POST', { packageId: 961002, quantity: 1 });
 });

@@ -67,45 +67,30 @@ Open **Request a quote or survey** to contact the selected seller, **My Dashboar
 ## 4. Build and manage the single-vendor cart
 
 1. From one storefront, select a quantity and choose **Add or update … in cart**.
-2. Open **My Single-Vendor Cart**. Review product name, quantity, current estimate and availability.
-3. Change quantities, update a line, or remove a product. Use **Preview checkout** to recheck the current server-calculated amounts.
-4. Remember that preview is not a stock reservation. Adding a product or viewing the cart does not place an order or take payment.
+2. Open **Cart**. Review product name, quantity, current estimate and availability.
+3. Change quantities, update a line, or remove a product. Save quantity changes, then use **Continue to address** to recheck the current server-calculated amounts.
+4. Stock is reserved only when you continue from the address step. Adding a product or viewing the cart does not place an order or take payment.
 
 Only the selected active online seller accepts new online carts. Historical carts for POS-only vendors are retained in storage and cannot be restored or checked out.
 
 Use **Saved Vendor Carts** to load archived carts and restore one. A restored cart uses current prices and availability. Restoring it does not reserve stock or create an order.
 
-## 5. Reserve the cart and understand the unpaid draft
+## 5. Enter the delivery address
 
-1. Choose **Reserve Vendor Cart** / **Review checkout** after checking the cart.
-2. Select **Reserve your vendor cart without payment**. This sends the expected cart reference and an idempotency key; it does not send a payment.
-3. Review the saved draft, vendor, line snapshots, total and expiry. The default reservation TTL is 10 minutes unless the local deployment overrides the checkout reservation setting.
-4. The reservation holds stock until the displayed expiry. The status is still **DRAFT** and unpaid. It is not a confirmed purchase.
-5. To cancel an unpaid draft, provide a cancellation reason and use its cancel action. The application releases the stock reservation when cancellation succeeds.
-6. If the request outcome is uncertain, reload or recover the saved draft reference and inspect its server status before retrying. Do not create another draft merely because a request timed out. The same saved operation should be retried where the UI offers it.
+1. Open **Cart → Continue to address**. Checkout shows the seller and estimated total.
+2. Fill in **Delivery address** and put the postal code on the last line when delivery is needed. The vendor's existing shipping rules still apply.
+3. Choose **Continue to payment**. Checkout creates an unpaid reservation with an idempotency key and holds stock until the displayed expiry. The default reservation TTL is 10 minutes unless the deployment overrides it.
+4. Use **Cancel this order** with a reason to release an unpaid reservation. Use **Find an existing order** to recover by reference or refresh its status. If the reservation outcome is uncertain, retry the saved request and re-enter the original address if prompted.
 
-An expired or cancelled draft cannot be paid as though it were a live reservation. Return to the cart, refresh its availability and create a new reservation only after checking the previous draft outcome.
+## 6. Pay and confirm the order
 
-## 6. Check payment and complete the local demo order
+1. Checkout loads the available payment options. Choose **Pay with UPI** or **Pay with card**.
+2. If a payment provider page opens, finish payment there and return to **Check payment outcome**. If payment status could not be verified, use **Refresh payment status** before trying again.
+3. **Order confirmed** appears after the server confirms payment. Keep the order reference or use **View your purchases** to find the order and receipt.
 
-Online payment initiation is vendor-direct by design: customer purchase funds belong to the selected vendor's merchant context, not to the platform subscription account. **The local walkthrough below uses only the mock vendor payment adapter. It does not connect to a live gateway and does not move real money.**
+An expired or cancelled reservation cannot be paid. If the provider is unavailable, the order remains unpaid. Customer checkout and platform subscription billing use separate merchant contexts.
 
-For a disposable local demo, set both values in the repository root .env:
-
-- SPRING_PROFILES_ACTIVE=local
-- PAYMENTS_MOCK_ENABLED=true
-
-Restart the backend after changing the environment. Never enable the mock flag in production.
-
-1. In the reserved draft, choose **Check payment options / status**.
-2. When the mock adapter is enabled, choose **Start test UPI payment** or **Start test card payment**.
-3. The attempt is recorded as pending. Choose **Simulate successful UPI payment** or **Simulate successful CARD payment** for the selected test attempt.
-4. Confirm the result shows **CONFIRMED** and the order becomes paid. The UI labels this as a test payment and states that no funds were collected.
-5. Return to My Dashboard or Your Purchases and load the saved order. Use the vendor label and order reference to identify it.
-
-If the payment provider is not configured, the app may show that online vendor payment is unavailable. That is not a successful payment. If a request times out or the payment outcome is uncertain, check payment status before taking another action. Do not start a second attempt or assume the order is paid based only on a browser message.
-
-The real-provider settlement, merchant verification, webhook and reconciliation controls are deployment/provider work. Do not use this local mock sequence as evidence of production payment readiness. Vendor SaaS subscription billing is a separate platform-owned flow and is never the customer checkout payment.
+For the disposable local demo, set `SPRING_PROFILES_ACTIVE=local` and `MOCK_PAYMENT_ENABLED=true` in the backend environment. The same customer buttons work with the local adapter. The adapter does not process real funds. Keep mock payment disabled in production.
 
 ## 7. Review your purchases across vendors
 
@@ -171,7 +156,7 @@ The global customer identity is shared across vendors. Profile edits do not chan
 | Published catalogue and product details | /vendors/{vendor-slug}/products and /vendors/{vendor-slug}/products/{product-id} | Browse a vendor catalogue or open a product directly |
 | Product enquiry | Product details dialog | Submit vendor-directed enquiry with explicit contact-sharing consent |
 | My Single-Vendor Cart | /customer/cart | Add/update/remove items, view cart, preview current prices and stock |
-| Reserve Vendor Cart | /customer/reserved-cart | Create/reload/cancel unpaid online drafts and check payment |
+| Checkout | /customer/reserved-cart | Enter the address, pay, or recover an order reference |
 | Saved Vendor Carts | /customer/saved-carts | Archive history and restore a saved cart |
 | My Dashboard | /customer/dashboard | Profile summary, five recent orders, active cart and shipment feed |
 | Your Purchases | /customer/purchases | Cross-vendor order search, details, receipt, shipment and eligible in-store return status |

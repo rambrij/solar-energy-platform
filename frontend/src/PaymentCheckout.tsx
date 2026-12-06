@@ -1,38 +1,53 @@
 import {useEffect,useRef,useState} from 'react';
 import {marketplaceApi} from './marketplaceApi';
-type Payment={orderId:string;attemptId:string|null;method:string|null;state:string;amount:number;merchantAccount:string|null;mockEnabled:boolean;message:string;terminalEnabled?:boolean;orderStatus?:string;cashier?:string;reference?:string;paymentMode?:string;paymentAvailable:boolean;orderTotal:number;checkoutUrl:string|null};
+import {marketplaceMoney} from './marketplaceMoney';
+type Payment={orderId:string;attemptId:string|null;state:string;amount:number;orderTotal:number;paymentAvailable:boolean;checkoutUrl:string|null};
 type Props={orderId:string;disabled?:boolean;onComplete:()=>void;onBusyChange:(busy:boolean)=>void};
 export default function PaymentCheckout({orderId,disabled=false,onComplete,onBusyChange}:Props){
  const [payment,setPayment]=useState<Payment>(),[busy,setBusy]=useState(false),[error,setError]=useState(''),[uncertain,setUncertain]=useState(false);
- const alive=useRef(true);
- useEffect(()=>{alive.current=true;return()=>{alive.current=false;};},[]);
+ const generation=useRef(0);
+ useEffect(()=>{void request('status');return()=>{generation.current++;};},[orderId]);
  const base=`/drafts/${encodeURIComponent(orderId)}/payment`;
+ async function readPayment(suffix:string,body?:{method:string}|{attemptId:string}):Promise<Payment>{
+  const value:Payment=await marketplaceApi('/api/v1/customer/checkout'+base+suffix,body===undefined?'GET':'POST',body);
+  if(value.orderId!==orderId)throw Error('Payment order mismatch');
+  return value;
+ }
  async function request(action:'status'|'UPI'|'CARD'|'confirm'){
+  const current=++generation.current;
   setBusy(true);onBusyChange(true);setError('');
   try{
-   const suffix=action==='confirm'?'/confirm':'';
-   const body=action==='status'?undefined:action==='confirm'?{attemptId:payment?.attemptId}:{method:action};
-   const value:Payment=await marketplaceApi('/api/v1/customer/checkout'+base+suffix,body===undefined?'GET':'POST',body);
-   if(!alive.current)return;
-   if(value.orderId!==orderId)throw Error('Payment order mismatch');
+   const paying=action==='UPI'||action==='CARD';
+   const attemptId=payment?.attemptId;
+   if(action==='confirm'&&!attemptId)return;
+   const body=paying?{method:action}:attemptId&&action==='confirm'?{attemptId}:undefined;
+   let value=await readPayment(action==='confirm'?'/confirm':'',body);
+   if(current!==generation.current)return;
+   if(paying&&value.state==='PENDING'&&value.attemptId&&!value.checkoutUrl)
+    value=await readPayment('/confirm',{attemptId:value.attemptId});
+   if(current!==generation.current)return;
    setPayment(value);setUncertain(false);
-   if(value.state==='CONFIRMED')onComplete();
-  }catch{if(alive.current){setUncertain(true);setError('Payment outcome was not confirmed. Check payment status before another action. Do not collect payment again.');}}
-  finally{if(alive.current){setBusy(false);onBusyChange(false);}}
+   if(value.state==='CONFIRMED'){onBusyChange(false);onComplete();}
+  }catch{if(current===generation.current){setUncertain(true);setError('Payment status could not be verified. Check the status before trying again.');}}
+  finally{if(current===generation.current){setBusy(false);onBusyChange(false);}}
  }
  const canStart=!!payment?.paymentAvailable&&!uncertain&&['NOT_STARTED','FAILED'].includes(payment.state);
  return <section className="payment-checkout" aria-label={`Payment for ${orderId}`} aria-busy={busy}>
-  <h3>Pay your vendor</h3><p>Payment belongs to this reserved order and vendor. A reservation alone is unpaid.</p>
+  <h3>Payment</h3>
+  {busy&&!payment&&<p role="status">Loading payment options…</p>}
   {error&&<p role="alert">{error}</p>}
-  <button className="secondary" disabled={busy} onClick={()=>void request('status')}>Check payment options / status</button>
-  {payment&&<><p role="status">{payment.state} · {Number(payment.amount).toFixed(2)}</p><p>{payment.message}</p>
-   {payment.paymentMode==='MOCK'&&<p className="simulation-notice"><strong>MOCK PAYMENT — no real money moves.</strong> This is a local/test simulation only.</p>}
-   {payment.merchantAccount&&<p>Vendor account: {payment.merchantAccount} · Payment reference: {payment.attemptId}</p>}
-   {payment.checkoutUrl&&<p><a href={payment.checkoutUrl} target="_blank" rel="noopener noreferrer">Continue to secure payment provider</a></p>}
-   {canStart&&<div className="payment-actions"><button disabled={busy||disabled} onClick={()=>void request('UPI')}>{payment.state==='FAILED'?'Retry':'Start'} {payment.mockEnabled?'test ':''}UPI payment</button><button disabled={busy||disabled} onClick={()=>void request('CARD')}>{payment.state==='FAILED'?'Retry':'Start'} {payment.mockEnabled?'test ':''}card payment</button></div>}
-   {payment.state==='PENDING'&&!uncertain&&<button disabled={busy||disabled} onClick={()=>void request('confirm')}>{payment.mockEnabled?'Resolve mock payment outcome':'Check payment outcome'}</button>}
-   {payment.state==='FAILED'&&<p role="status">Payment was declined. The order remains unpaid. You can retry after checking the result; no receipt was issued.</p>}
-   {payment.state==='CONFIRMED'&&<p>{payment.mockEnabled?'Mock order completed. No funds were collected.':'Payment confirmed by the live provider.'} View the saved order or receipt.</p>}
+  {payment&&!payment.paymentAvailable&&payment.state!=='PENDING'&&payment.state!=='CONFIRMED'&&<p>Payment is currently unavailable for this order.</p>}
+  {canStart&&<div className="payment-actions">
+    <button disabled={busy||disabled} onClick={()=>void request('UPI')}>{payment.state==='FAILED'?'Retry with':'Pay with'} UPI</button>
+    <button disabled={busy||disabled} onClick={()=>void request('CARD')}>{payment.state==='FAILED'?'Retry with':'Pay with'} card</button>
+  </div>}
+  {!uncertain&&payment?.state==='PENDING'&&<>
+    <p role="status">Payment pending · {marketplaceMoney(payment.amount)}</p>
+    {payment.checkoutUrl&&!disabled&&<p><a href={payment.checkoutUrl} target="_blank" rel="noopener noreferrer">Continue to payment provider</a></p>}
+    <button disabled={busy||disabled||!payment.attemptId} onClick={()=>void request('confirm')}>Check payment outcome</button>
   </>}
+  {payment?.state==='FAILED'&&<p role="status">Payment was declined. Your order is still unpaid.</p>}
+  {(uncertain||(payment&&(!payment.paymentAvailable||disabled)))&&
+    <button type="button" className="secondary" disabled={busy} onClick={()=>void request('status')}>Refresh payment status</button>}
  </section>;
 }

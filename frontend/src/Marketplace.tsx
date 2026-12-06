@@ -93,7 +93,6 @@ function MarketplaceContent({ canShop }: { canShop: boolean }) {
     document.getElementById('marketplace-product-search')?.focus();
   }, [slug, path, activeRoute]);
   const [products, setProducts] = useState<Product[]>([]);
-  const [review, setReview] = useState<Cart>(), [reservedHeld, setReservedHeld] = useState(false), [paid, setPaid] = useState(false);
   const [cart, setCart] = useState<Cart>(), [quantities, setQuantities] = useState<Record<number, number>>({});
   const [pendingProductIds, setPendingProductIds] = useState<Set<number>>(() => new Set());
   const pendingProductIdsRef = useRef<Set<number>>(new Set());
@@ -197,7 +196,7 @@ function MarketplaceContent({ canShop }: { canShop: boolean }) {
   const cartQuantity=(line:Line)=>Number(cartEdits[line.productId]??line.quantity);
   const validCartQuantity=(line:Line)=>Number.isInteger(cartQuantity(line))&&cartQuantity(line)>=1&&cartQuantity(line)<=10000;
   async function loadCart() {
-    setReview(undefined); setCartLoading(true); setError(''); setNotice(''); setCartActionNotice(false);
+    setCartLoading(true); setError(''); setNotice(''); setCartActionNotice(false);
     try { setCart(await marketplaceApi('/api/v1/customer/cart')); setCartEdits({}); }
     catch (e) { failure(e); }
     finally { setCartLoading(false); }
@@ -206,7 +205,7 @@ function MarketplaceContent({ canShop }: { canShop: boolean }) {
   // The customer route is protected by the CUSTOMER actor boundary; load the
   // signed-in customer's own cart when that route becomes active.
   useEffect(() => {
-    if (activeRoute !== 'customer-cart' || !canShop) return;
+    if (!['customer-cart','online-checkout'].includes(activeRoute) || !canShop) return;
     let active = true;
     setCartLoading(true);
     setError('');
@@ -221,7 +220,7 @@ function MarketplaceContent({ canShop }: { canShop: boolean }) {
     if (!canShop || pendingProductIdsRef.current.has(product.id)) return undefined;
     const target = { productId: product.id, quantity: selectedQuantity ?? quantities[product.id] ?? 1 };
     markProductPending(product.id, true);
-    setReview(undefined); setError(''); setNotice(''); setCartActionNotice(false);
+    setError(''); setNotice(''); setCartActionNotice(false);
 
     // Keep customer cart writes in order so a slower response cannot replace a newer cart snapshot.
     const previousWrite = cartWriteQueue.current;
@@ -261,7 +260,7 @@ function MarketplaceContent({ canShop }: { canShop: boolean }) {
   async function putPackage(item:SolarPackage,selectedQuantity=1):Promise<Cart|undefined>{
     if(!canShop||pendingPackageIdsRef.current.has(item.id)||!Number.isInteger(selectedQuantity)||selectedQuantity<1||selectedQuantity>10000)return undefined;
     const target={packageId:item.id,quantity:selectedQuantity};
-    markPackagePending(item.id,true);setReview(undefined);setError('');setNotice('');setCartActionNotice(false);
+    markPackagePending(item.id,true);setError('');setNotice('');setCartActionNotice(false);
     const previousWrite=cartWriteQueue.current;
     let releaseWrite!:()=>void;
     cartWriteQueue.current=new Promise<void>(resolve=>{releaseWrite=resolve;});
@@ -286,34 +285,34 @@ function MarketplaceContent({ canShop }: { canShop: boolean }) {
   }
   async function updateCartQuantity(productId:number,quantity:number) {
     if(!cart?.vendorSlug||!Number.isInteger(quantity)||quantity<1||quantity>10000)return;
-    setReview(undefined); setBusy(true);setError('');setNotice('');
+    setBusy(true);setError('');setNotice('');
     try{setCart(await marketplaceApi('/api/v1/customer/cart/items','POST',{productId,quantity}));setCartEdits(value=>{const next={...value};delete next[productId];return next;});}
     catch(e){failure(e);}finally{setBusy(false);}
   }
   async function updatePackageCartQuantity(packageId:number,quantity:number){
     if(!cart?.vendorSlug||!Number.isInteger(quantity)||quantity<1||quantity>10000)return;
-    setReview(undefined);setBusy(true);setError('');setNotice('');
+    setBusy(true);setError('');setNotice('');
     try{setCart(await marketplaceApi('/api/v1/customer/cart/packages','POST',{packageId,quantity}) as Cart);
       setPackageCartEdits(value=>{const next={...value};delete next[packageId];return next;});}
     catch(e){failure(e);}finally{setBusy(false);}
   }
   async function removePackage(packageId:number){
-    setReview(undefined);setBusy(true);setError('');setNotice('');
+    setBusy(true);setError('');setNotice('');
     try{setCart(await marketplaceApi(`/api/v1/customer/cart/packages/${packageId}`,'DELETE') as Cart);}
     catch(e){failure(e);}finally{setBusy(false);}
   }
   async function remove(id: number) {
-    setReview(undefined); setBusy(true); setError(''); setNotice('');
+    setBusy(true); setError(''); setNotice('');
     try { setCart(await marketplaceApi(`/api/v1/customer/cart/items/${id}`, 'DELETE')); } catch (e) { failure(e); } finally { setBusy(false); }
   }
-  async function preview() {
-    setReview(undefined); setBusy(true); setError(''); setNotice('');
-    try { const quote: Cart = await marketplaceApi('/api/v1/customer/cart/quote', 'POST', {}); setCart(quote); setReview(quote); setCartEdits({}); setNotice(quote.message); }
+  async function proceedToCheckout() {
+    setBusy(true); setError(''); setNotice('');
+    try { const quote: Cart = await marketplaceApi('/api/v1/customer/cart/quote', 'POST', {}); setCart(quote); setCartEdits({}); setPackageCartEdits({}); navigateWorkspace('online', 'online-checkout'); }
     catch (e) { if (e instanceof MarketplaceError && e.status === 409) setError('A cart item is unavailable or the cart is empty. Reload it to check stock and prices.'); else failure(e); }
     finally { setBusy(false); }
   }
   async function loadHistory() {
-    setReview(undefined); setBusy(true); setError(''); setNotice('');
+    setBusy(true); setError(''); setNotice('');
     try {
       const [current, archived] = await Promise.all([marketplaceApi('/api/v1/customer/cart'), marketplaceApi('/api/v1/customer/cart/history')]);
       setCart(current); setHistory(archived);
@@ -321,7 +320,7 @@ function MarketplaceContent({ canShop }: { canShop: boolean }) {
   }
   async function restore() {
     if (!restoreTarget?.id) return;
-    setReview(undefined); setBusy(true); setError(''); setNotice('');
+    setBusy(true); setError(''); setNotice('');
     try {
       setCart(await marketplaceApi('/api/v1/customer/cart/restore', 'POST', { archivedCartId: restoreTarget.id, expectedCartId: cart?.id ?? null }));
       setHistory(undefined); setRestoreTarget(undefined); setNotice('Archived cart restored with current prices. Stock is not reserved.');
@@ -390,7 +389,7 @@ function MarketplaceContent({ canShop }: { canShop: boolean }) {
         onBuyNow={(item,quantity)=>void buyNowPackage(item,quantity)}/>} 
     </RouteOutlet>
     <RouteOutlet id="customer-cart" mode="online"><>
-      <CheckoutSteps cartItems={cartItemCount} reviewing={!!review&&review===cart} reserved={reservedHeld} paid={paid}/>
+      <CheckoutSteps stage="Cart"/>
       <section className="customer-cart" aria-label="Customer cart" aria-busy={cartLoading || busy}>
         <header className="customer-cart-heading">
           <p>{cart?.vendorName && `Sold by ${cart.vendorName} · `}{cartItemCount} {cartItemCount === 1 ? 'item' : 'items'}</p>
@@ -450,29 +449,20 @@ function MarketplaceContent({ canShop }: { canShop: boolean }) {
               <div className="cart-estimated-total"><dt>Estimated total</dt><dd>{money(cart.total)}</dd></div>
             </dl>
             <p>Prices and stock are rechecked at checkout. Cart items do not reserve stock.</p>
-            <button type="button" disabled={busy || cartLoading || confirming || (!cart.items.length&&!packageCartLines.length)
-              ||cart.items.some(line=>!line.available)||packageCartLines.some(line=>!line.available||line.priceChanged)} onClick={preview}>Preview checkout</button>
-            <a className="checkout-link" href="/customer/reserved-cart" onClick={event=>{event.preventDefault();navigateWorkspace('online','online-checkout');}}>Continue to checkout →</a>
-            {cart.message && <p className="cart-message">{cart.message}</p>}
-            {review===cart&&Object.keys(cartEdits).length===0&&<section aria-label="Checkout review" className="checkout-review">
-              <h2>Review your solar order</h2><p>Seller: {review.vendorName} · One vendor, one order</p>
-              <ul>{review.items.map(line=><li key={`product-${line.productId}`}>{line.name} × {line.quantity} · {money(line.total)}{!line.available&&' · Unavailable'}</li>)}
-                {(review.packages??[]).map(line=><li key={`package-${line.packageId}`}>Solar Package: {line.name} × {line.quantity} · {money(line.total)}{!line.available&&' · Unavailable'}{line.priceChanged&&' · Changed'}</li>)}</ul>
-              <dl>
-                <dt>Items before tax</dt><dd>{money(review.items.reduce((sum,line)=>sum+Number(line.unitPrice??0)*line.quantity,0)+(review.packages??[]).reduce((sum,line)=>sum+Number(line.unitPrice??0)*line.quantity,0))}</dd>
-                <dt>Promotion savings included</dt><dd>{money(review.items.reduce((sum,line)=>sum+Number(line.discount??0),0))}</dd>
-                <dt>Tax</dt><dd>{money(review.items.reduce((sum,line)=>sum+Number(line.tax??0),0)+(review.packages??[]).reduce((sum,line)=>sum+Number(line.tax??0),0))}</dd>
-                <dt>Server total</dt><dd>{money(review.total)}</dd>
-              </dl>
-              <p>No payment has been taken. This quote does not reserve stock. Choose payment options after reserving. Test payments require explicit pre-production configuration; a reservation is an unpaid draft.</p>
-            </section>}
+            <button type="button" disabled={busy || cartLoading || confirming || Object.keys(cartEdits).length>0 || Object.keys(packageCartEdits).length>0
+              ||cart.items.some(line=>!line.available)||packageCartLines.some(line=>!line.available||line.priceChanged)}
+              onClick={proceedToCheckout}>{busy?'Checking cart…':'Continue to address'}</button>
+            {(Object.keys(cartEdits).length>0||Object.keys(packageCartEdits).length>0)&&<p>Save your quantity changes before continuing.</p>}
           </aside>
         </div>}
       </section>
     </></RouteOutlet>
     <RouteOutlet id="online-checkout" mode="online"><>
-      <CheckoutSteps cartItems={cart?.items.length??0} reviewing={!!review&&review===cart} reserved={reservedHeld} paid={paid}/>
-      <ReservedDrafts mode="online" onBlocked={setReservedHeld} onPaymentComplete={()=>{setPaid(true);setReview(undefined);setNotice("Test payment completed. No funds were collected. View the saved order in order history.");void marketplaceApi("/api/v1/customer/cart").then(value=>{setCart(value);setCartEdits({});}).catch(()=>setNotice("Check order history and reload your cart before another payment."));}} cartId={cart?.id} disabled={busy||confirming} onStockChange={()=>setStockRevision(value=>value+1)}/>
+      <ReservedDrafts mode="online" cartId={cartItemCount>0?cart?.id:null} cartLoading={cartLoading} cartSummary={cart?.vendorName?{vendorName:cart.vendorName,total:cart.total}:undefined}
+        disabled={busy||confirming} onStockChange={()=>setStockRevision(value=>value+1)}
+        onPaymentComplete={()=>{void marketplaceApi("/api/v1/customer/cart").then(value=>{
+          setCart(value);setCartEdits({});setPackageCartEdits({});
+        }).catch(()=>setNotice("Refresh your cart to see its latest contents."));}}/>
     </></RouteOutlet>
     <RouteOutlet id="saved-vendor-carts" mode="online"><section aria-label="Archived carts">
       <button disabled={busy || confirming} onClick={loadHistory}>Load archived carts</button>

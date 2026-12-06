@@ -90,7 +90,7 @@ export const publicMarketplaceNavigation: NavigationItem = {
 
 const online: NavigationItem[] = [
   { id: 'customer-cart', label: 'Cart', group: 'Cart', description: 'Review your items, quantities and order estimate.', path: '/customer/cart' },
-  { id: 'online-checkout', label: 'Reserve Vendor Cart', group: 'Cart', description: 'Review existing reservation and checkout steps for your vendor cart.', path: '/customer/reserved-cart' },
+  { id: 'online-checkout', label: 'Checkout', group: 'Cart', description: 'Choose a delivery address, pay, and confirm your order.', path: '/customer/reserved-cart' },
   { id: 'saved-vendor-carts', label: 'Saved Vendor Carts', group: 'Cart', description: 'Load and restore your archived vendor carts.', path: '/customer/saved-carts' },
   { id: 'customer-dashboard', label: 'My Dashboard', group: 'Account', description: 'See a private overview of your global account, vendor orders and current cart.', path: '/customer/dashboard' },
   { id: 'customer-purchases', label: 'Your Purchases', group: 'Purchases', description: 'Track your online and verified in-store purchases across vendors. Unpaid drafts are not confirmed purchases.', path: '/customer/purchases' },

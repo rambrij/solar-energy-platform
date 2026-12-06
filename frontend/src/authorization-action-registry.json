@@ -4973,7 +4973,7 @@
         "customer-claim-detail"
       ]
     },
-    "PaymentCheckout.tsx:15": {
+    "PaymentCheckout.tsx:12": {
       "fn": "marketplaceApi",
       "argument": "'/api/v1/customer/checkout'+base+suffix",
       "methodArgument": "body===undefined?'GET':'POST'",

@@ -1141,10 +1141,10 @@ test('Customer: buys On-Grid and Off-Grid solar packages through details, cart a
   await expect(page).toHaveURL(/\/customer\/reserved-cart$/);
 
   const draftsRegion=page.getByRole('region',{name:'Reserved online drafts'});
-  await expect(page.getByRole('heading',{name:'Reserve Vendor Cart',level:1})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Checkout',level:1})).toBeVisible();
   const createDraftPromise=page.waitForResponse(response =>
     response.url().endsWith('/api/v1/customer/checkout/drafts')&&response.request().method()==='POST');
-  await draftsRegion.getByRole('button',{name:'Reserve cart without payment'}).click();
+  await draftsRegion.getByRole('button',{name:'Continue to payment'}).click();
   const draftResponse=await createDraftPromise;
   expect(draftResponse.status()).toBe(200);
   const draft=await draftResponse.json() as {id:string;packages:Array<{packageId:number;name:string;quantity:number;systemType:string}>};
@@ -1154,10 +1154,11 @@ test('Customer: buys On-Grid and Off-Grid solar packages through details, cart a
   await expect(draftRegion.getByText(new RegExp(onGrid!.name))).toBeVisible();
   await expect(draftRegion.getByText(new RegExp(offGrid!.name))).toBeVisible();
 
+  await draftRegion.getByText('Cancel this order',{exact:true}).click();
   await draftRegion.getByLabel('Cancellation reason').fill('E2E release of package reservation');
   const cancelDraftPromise=page.waitForResponse(response =>
     response.url().endsWith(`/api/v1/customer/checkout/drafts/${draft.id}/cancel`)&&response.request().method()==='POST');
-  await draftRegion.getByRole('button',{name:`Cancel draft ${draft.id}`}).click();
+  await draftRegion.getByRole('button',{name:'Cancel order'}).click();
   expect((await cancelDraftPromise).status()).toBe(200);
 
   const freshCart=await apiAs(page,token,'/api/v1/customer/cart');
@@ -1214,6 +1215,10 @@ test('Customer: product details Add to Cart and Buy Now use the shared product c
   await expect(cart.getByRole('heading',{name})).toBeVisible();
   expect(await page.evaluate(()=>performance.timeOrigin)).toBe(navigationOrigin);
 
+  await cart.getByRole('button',{name:'Continue to address'}).click();
+  await expect(page.getByLabel('Delivery address')).toBeVisible();
+  await expect(page).toHaveURL(/\/customer\/reserved-cart$/);
+
   await page.goto('/vendors/saumya-rooftops/products');
   const buyCard=page.locator('ul.product-grid > li.product-card').filter({hasText:name});
   await expect(buyCard).toBeVisible();
@@ -1228,17 +1233,20 @@ test('Customer: product details Add to Cart and Buy Now use the shared product c
   const drafts=page.getByRole('region',{name:'Reserved online drafts'});
   const createDraft=page.waitForResponse(response =>
     response.url().endsWith('/api/v1/customer/checkout/drafts')&&response.request().method()==='POST');
-  await drafts.getByRole('button',{name:'Reserve cart without payment'}).click();
+  await drafts.getByRole('button',{name:'Continue to payment'}).click();
   const draftResponse=await createDraft;
   expect(draftResponse.status()).toBe(200);
   const draft=await draftResponse.json() as {id:string;items:Array<{name:string;quantity:number}>};
   expect(draft.items.some(line=>line.name===name&&line.quantity===1)).toBe(true);
-  const region=drafts.getByRole('region',{name:`Draft ${draft.id}`});
-  await region.getByLabel('Cancellation reason').fill('E2E release of product reservation');
-  const cancelDraft=page.waitForResponse(response =>
-    response.url().endsWith(`/api/v1/customer/checkout/drafts/${draft.id}/cancel`)&&response.request().method()==='POST');
-  await region.getByRole('button',{name:`Cancel draft ${draft.id}`}).click();
-  expect((await cancelDraft).status()).toBe(200);
+  const payment=page.getByRole('button',{name:'Pay with UPI'});
+  await expect(payment).toBeVisible();
+  await expect(drafts).not.toContainText(/simulation|mock payment|test UPI/i);
+  await payment.click();
+  const confirmation=page.getByRole('region',{name:'Order confirmation'});
+  await expect(confirmation.getByRole('heading',{name:'Order confirmed'})).toBeVisible();
+  await expect(confirmation).toContainText(draft.id);
+  await page.reload();
+  await expect(confirmation.getByRole('heading',{name:'Order confirmed'})).toBeVisible();
 
   const freshCart=await apiAs(page,token,'/api/v1/customer/cart');
   for(const line of freshCart.body.items??[]){

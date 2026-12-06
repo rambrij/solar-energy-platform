@@ -902,7 +902,22 @@ class P005OperationalTenantDmlIsolationTest {
     private static void rejects(String assertion, org.assertj.core.api.ThrowableAssert.ThrowingCallable operation) {
         assertThatThrownBy(operation)
             .as(assertion + " must fail at the database ownership boundary")
-            .isInstanceOf(DataIntegrityViolationException.class);
+            .isInstanceOf(org.springframework.dao.DataAccessException.class)
+            .satisfies(error -> {
+                Throwable cause = error.getCause();
+                while (cause != null && !(cause instanceof java.sql.SQLException)) cause = cause.getCause();
+                assertThat(cause).as("database rejection cause for " + assertion)
+                    .isInstanceOf(java.sql.SQLException.class);
+                var sql = (java.sql.SQLException) cause;
+                String state = sql.getSQLState();
+                boolean integrityState = state != null && state.startsWith("23");
+                boolean mysqlCheckConstraint = "HY000".equals(state) && sql.getErrorCode() == 3819;
+                boolean mysqlTriggerSignal = "45000".equals(state) && sql.getErrorCode() == 1644;
+                assertThat(integrityState || mysqlCheckConstraint || mysqlTriggerSignal)
+                    .as("expected database integrity/trigger rejection, got SQLState=%s errorCode=%s",
+                        state, sql.getErrorCode())
+                    .isTrue();
+            });
     }
 
     private static void rejectsDatabaseConstraintOrImmutableTrigger(String assertion,

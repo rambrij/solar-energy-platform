@@ -251,6 +251,43 @@ class P004TenantIsolationTest {
     @Test
     @DisplayName("Critical tenant-owned child tables reject cross-tenant, orphan, null-scope and duplicate writes")
     void criticalTenantChildFamiliesEnforceDatabaseOwnershipInBothDirections() {
+        // A branch and stock location are separate tenant-owned parents.
+        // Keep a real same-tenant branch without a POS stock location so the
+        // inventory/register probes distinguish the two composite relationships.
+        long stocklessBranch = 9_881_120L;
+        long foreignBranch = 9_881_119L;
+        db.update("INSERT INTO branches(id,tenant_id,name) VALUES(?,?,?)",
+            stocklessBranch, VENDOR_A_TENANT, "P004 stockless branch");
+        db.update("INSERT INTO branches(id,tenant_id,name) VALUES(?,?,?)",
+            foreignBranch, VENDOR_B_TENANT, "P004 foreign branch");
+
+        assertThatThrownBy(() -> db.update(
+            "UPDATE employees SET branch_id=? WHERE tenant_id=? AND username=?",
+            foreignBranch, VENDOR_A_TENANT, VENDOR_A))
+            .isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> db.update("""
+            UPDATE pos_stock_locations SET branch_id=?,stock_location_id=?
+            WHERE tenant_id=? AND branch_id=?
+            """, foreignBranch, foreignBranch, VENDOR_A_TENANT, VENDOR_A_BRANCH))
+            .isInstanceOf(DataIntegrityViolationException.class);
+
+        assertThatThrownBy(() -> db.update(
+            "UPDATE inventory SET branch_id=? WHERE tenant_id=? AND branch_id=? AND product_id=?",
+            stocklessBranch, VENDOR_A_TENANT, VENDOR_A_BRANCH, VENDOR_A_PRODUCT_ID))
+            .isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> db.update(
+            "UPDATE inventory SET product_id=? WHERE tenant_id=? AND branch_id=? AND product_id=?",
+            VENDOR_B_PRODUCT_ID, VENDOR_A_TENANT, VENDOR_A_BRANCH, VENDOR_A_PRODUCT_ID))
+            .isInstanceOf(DataIntegrityViolationException.class);
+
+        long registerWithoutStockLocation = 9_881_121L;
+        db.update("INSERT INTO registers(id,tenant_id,branch_id) VALUES(?,?,?)",
+            registerWithoutStockLocation, VENDOR_A_TENANT, VENDOR_A_BRANCH);
+        assertThatThrownBy(() -> db.update(
+            "UPDATE registers SET branch_id=? WHERE tenant_id=? AND id=?",
+            stocklessBranch, VENDOR_A_TENANT, registerWithoutStockLocation))
+            .isInstanceOf(DataIntegrityViolationException.class);
+
         // Product SKU uniqueness is tenant-scoped: the same SKU may exist in
         // another vendor, but a duplicate inside the owning tenant is rejected.
         db.update("""

@@ -95,6 +95,25 @@ class P007CrmQuotationAndAuditTenantDmlIsolationTest {
     }
 
     @Test
+    void posSessionAndOrderChildrenRejectForeignCashierReviewerRegisterAndSessionTuples() {
+        rejects("POS session UPDATE foreign cashier", () -> db.update(
+            "UPDATE pos_sessions SET cashier=? WHERE tenant_id=? AND id=?",
+            VENDOR_B, VENDOR_A_TENANT, SESSION_A));
+        rejects("POS session UPDATE foreign reviewer", () -> db.update(
+            "UPDATE pos_sessions SET reviewed_by=? WHERE tenant_id=? AND id=?",
+            VENDOR_B, VENDOR_A_TENANT, SESSION_A));
+        rejects("POS session UPDATE foreign register", () -> db.update(
+            "UPDATE pos_sessions SET register_id=? WHERE tenant_id=? AND id=?",
+            REGISTER_B, VENDOR_A_TENANT, SESSION_A));
+        rejects("POS order UPDATE foreign session", () -> db.update(
+            "UPDATE orders SET session_id=? WHERE tenant_id=? AND id=?",
+            SESSION_B, VENDOR_A_TENANT, POS_ORDER_A));
+        rejects("POS order UPDATE foreign cashier", () -> db.update(
+            "UPDATE orders SET cashier=? WHERE tenant_id=? AND id=?",
+            VENDOR_B, VENDOR_A_TENANT, POS_ORDER_A));
+    }
+
+    @Test
     void crmNotesEnquiriesAndSiteSurveysRejectForeignRelationshipAndActorRows() {
         String crmNote = """
             INSERT INTO vendor_customer_crm_notes(tenant_id,tenant_customer_id,note_text,created_by,updated_by)

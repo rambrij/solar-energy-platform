@@ -617,6 +617,11 @@ class P005OperationalTenantDmlIsolationTest {
             """;
         db.update(checklist, VENDOR_A_TENANT, installationA);
         db.update(checklist, VENDOR_B_TENANT, installationB);
+        rejects("checklist foreign completed-by employee", () -> db.update("""
+            INSERT INTO installation_checklist_items(tenant_id,installation_id,item_key,label,sort_order,
+                required,completed,completed_by,completed_at,evidence_note)
+            VALUES(?,?,'P005-FOREIGN-ACTOR','P005 actor probe',90,TRUE,TRUE,?,CURRENT_TIMESTAMP(6),'P005 evidence')
+            """, VENDOR_A_TENANT, installationA, VENDOR_B));
         rejects("checklist foreign installation", () -> db.update(checklist, VENDOR_A_TENANT, installationB));
         rejects("checklist orphan installation", () -> db.update(checklist, VENDOR_A_TENANT, 9_879_997L));
         rejects("checklist UPDATE foreign installation", () -> db.update(
@@ -628,6 +633,8 @@ class P005OperationalTenantDmlIsolationTest {
             """;
         db.update(checklistEvent, VENDOR_A_TENANT, installationA, VENDOR_A);
         db.update(checklistEvent, VENDOR_B_TENANT, installationB, VENDOR_B);
+        rejects("checklist event foreign actor", () -> db.update(checklistEvent,
+            VENDOR_A_TENANT, installationA, VENDOR_B));
         rejects("checklist event foreign installation", () -> db.update(checklistEvent,
             VENDOR_A_TENANT, installationB, VENDOR_A));
         rejects("checklist event UPDATE foreign item parent", () -> db.update(

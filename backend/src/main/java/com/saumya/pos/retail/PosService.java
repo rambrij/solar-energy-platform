@@ -171,16 +171,22 @@ public class PosService {
         if(!context.hasAnyPermission(permissions))throw new ResponseStatusException(FORBIDDEN,"Missing required POS operation permission");
     }
     @Transactional(propagation=org.springframework.transaction.annotation.Propagation.MANDATORY)
-    public void requireOpen(Scope s,String id){authorizeInternalScope(s,"POS_SALE_CREATE","POS_RETURN_CREATE","POS_REFUND_CASH_RECORD");catalogue.requirePosStockLocation(s.tenant(),s.branch());session(s,id);}
+    public void requireOpen(Scope s,String id){
+        requireOpenAuthorizedSession(s,id,"POS_SALE_CREATE","POS_RETURN_CREATE","POS_REFUND_CASH_RECORD");
+    }
+
+    private void requireOpenAuthorizedSession(Scope s,String id,String... permissions){
+        authorizeInternalScope(s,permissions);
+        catalogue.requirePosStockLocation(s.tenant(),s.branch());
+        session(s,id);
+    }
 
     /** Cash tender state changes must be tied to the caller's assigned OPEN till session. */
     @Transactional(propagation=org.springframework.transaction.annotation.Propagation.MANDATORY)
     public void requireOpenForTender(Scope s,String id,String permission){
         if(!"POS_TENDER_EXTERNAL_RECORD".equals(permission)&&!"POS_TENDER_CASH_RECORD".equals(permission))
             throw new ResponseStatusException(FORBIDDEN,"A tender-record permission is required");
-        authorizeInternalScope(s,permission);
-        catalogue.requirePosStockLocation(s.tenant(),s.branch());
-        session(s,id);
+        requireOpenAuthorizedSession(s,id,permission);
     }
 
     /** Historical tender reads still require the cashier's persisted assignment to that exact register. */

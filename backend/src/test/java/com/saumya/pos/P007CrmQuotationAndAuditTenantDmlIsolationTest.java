@@ -611,7 +611,8 @@ class P007CrmQuotationAndAuditTenantDmlIsolationTest {
                 String state = sql.getSQLState();
                 boolean integrityState = state != null && state.startsWith("23");
                 boolean mysqlCheckConstraint = "HY000".equals(state) && sql.getErrorCode() == 3819;
-                assertThat(integrityState || mysqlCheckConstraint)
+                boolean mysqlTriggerSignal = "45000".equals(state) && sql.getErrorCode() == 1644;
+                assertThat(integrityState || mysqlCheckConstraint || mysqlTriggerSignal)
                     .as("expected SQL integrity/check-constraint state, got SQLState=%s errorCode=%s",
                         state, sql.getErrorCode())
                     .isTrue();

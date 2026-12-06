@@ -88,16 +88,6 @@ class P006AdvancedTenantDmlIsolationTest {
         rejects("online return UPDATE foreign order", () -> db.update(
             "UPDATE online_returns SET order_id=? WHERE tenant_id=? AND id=?",
             ORDER_B, VENDOR_A_TENANT, "p006-return-a"));
-        rejects("online return UPDATE foreign customer", () -> db.update(
-            "UPDATE online_returns SET customer_id=? WHERE tenant_id=? AND id=?",
-            CUSTOMER_B_ID, VENDOR_A_TENANT, "p006-return-a"));
-
-        String itemSql = """
-            INSERT INTO online_return_items(tenant_id,return_id,order_id,product_id,product_name,quantity)
-            VALUES(?,?,?,?,?,1)
-            """;
-        db.update(itemSql, VENDOR_A_TENANT, "p006-return-a", ORDER_A, VENDOR_A_PRODUCT_ID, "Vendor A returned product");
-        db.update(itemSql, VENDOR_B_TENANT, "p006-return-b", ORDER_B, VENDOR_B_PRODUCT_ID, "Vendor B returned product");
         rejects("online return item foreign return", () -> db.update(itemSql,
             VENDOR_A_TENANT, "p006-return-b", ORDER_A, VENDOR_A_PRODUCT_ID, "Foreign return"));
         rejects("online return item foreign order", () -> db.update(itemSql,

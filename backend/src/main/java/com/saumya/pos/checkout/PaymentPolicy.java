@@ -18,17 +18,14 @@ public class PaymentPolicy {
 
  @Autowired
  public PaymentPolicy(@Value("${payments.mock-payment-enabled:false}") boolean enabled,
-        Environment environment,@Value("${payments.mock-outcome:SUCCESS}") String outcome,
-        @Value("${payments.mock.allow-non-test-profiles:false}") boolean allowNonTestProfiles){
-  this(enabled,outcome,environment,allowNonTestProfiles);
+        Environment environment,@Value("${payments.mock-outcome:SUCCESS}") String outcome){
+  this(enabled,outcome,environment);
  }
- public PaymentPolicy(boolean enabled,Environment environment){this(enabled,"SUCCESS",environment,false);}
- public PaymentPolicy(boolean enabled,String outcome,Environment environment){this(enabled,outcome,environment,false);}
- public PaymentPolicy(boolean enabled,String outcome,Environment environment,boolean allowNonTestProfiles){
+ public PaymentPolicy(boolean enabled,Environment environment){this(enabled,"SUCCESS",environment);}
+ public PaymentPolicy(boolean enabled,String outcome,Environment environment){
   Set<String> profiles=Set.of(environment.getActiveProfiles());
-  boolean localOrTestOnly=!profiles.isEmpty()&&ALLOWED_PROFILES.containsAll(profiles);
-  if(enabled&&(profiles.isEmpty()||(!localOrTestOnly&&!allowNonTestProfiles))){
-   throw new IllegalStateException("MOCK_PAYMENT_ENABLED outside local/test requires MOCK_PAYMENT_ALLOW_NON_TEST_PROFILES=true; simulated transactions never collect real funds");
+  if(enabled&&(profiles.isEmpty()||!ALLOWED_PROFILES.containsAll(profiles))){
+   throw new IllegalStateException("MOCK_PAYMENT_ENABLED=true is permitted only with local or test profiles; staging and production must never start with mock payments enabled");
   }
   try{
    mockOutcome=VendorPaymentAdapter.Outcome.valueOf(

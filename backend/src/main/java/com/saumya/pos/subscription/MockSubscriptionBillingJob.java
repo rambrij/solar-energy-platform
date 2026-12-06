@@ -34,6 +34,15 @@ class MockSubscriptionBillingJob {
     private final int maxAttempts;
     private final long retrySeconds;
 
+    /** Backwards-compatible constructor for local/test callers; non-test opt-in defaults off. */
+    MockSubscriptionBillingJob(TenantSubscriptionRepository subscriptions, SubscriptionInvoiceRepository invoices,
+        SubscriptionPaymentRepository payments, SubscriptionPlanVersionRepository versions,
+        SubscriptionEventRepository events, TenantLifecycleService tenants, MockSubscriptionBillingReminder reminder,
+        Clock clock, Environment environment, boolean enabled, String outcome, int maxAttempts, long retrySeconds) {
+        this(subscriptions,invoices,payments,versions,events,tenants,reminder,clock,environment,
+            enabled,outcome,maxAttempts,retrySeconds,false);
+    }
+
     MockSubscriptionBillingJob(TenantSubscriptionRepository subscriptions, SubscriptionInvoiceRepository invoices,
         SubscriptionPaymentRepository payments, SubscriptionPlanVersionRepository versions,
         SubscriptionEventRepository events, TenantLifecycleService tenants, MockSubscriptionBillingReminder reminder,

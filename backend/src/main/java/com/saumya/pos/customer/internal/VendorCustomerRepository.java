@@ -7,6 +7,10 @@ import org.springframework.data.repository.query.Param;
 
 public interface VendorCustomerRepository extends JpaRepository<VendorCustomer,String> {
     boolean existsByTenantAndCustomer(long tenant,long customer);
+
+    @Query("select tc.customer from VendorCustomer tc where tc.tenant=:tenant and tc.id=:relationshipId")
+    java.util.Optional<Long> findCustomerIdForTenantAndId(
+        @Param("tenant") long tenant, @Param("relationshipId") String relationshipId);
     boolean existsByTenantAndId(long tenant,String relationshipId);
 
     @Query("""

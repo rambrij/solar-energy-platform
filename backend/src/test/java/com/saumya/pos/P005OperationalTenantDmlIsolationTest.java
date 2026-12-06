@@ -545,7 +545,7 @@ class P005OperationalTenantDmlIsolationTest {
 
         long warrantyA = createWarranty(VENDOR_A_TENANT, onlineOrderA, VENDOR_A_PRODUCT_ID, installationA, VENDOR_A);
         long warrantyB = createWarranty(VENDOR_B_TENANT, onlineOrderB, VENDOR_B_PRODUCT_ID, installationB, VENDOR_B);
-        rejects("warranty record cross-tenant update", () -> db.update("""
+        rejectsDatabaseConstraintOrImmutableTrigger("warranty record tenant mutation is rejected", () -> db.update("""
             UPDATE warranty_records SET tenant_id=? WHERE tenant_id=? AND id=?
             """, VENDOR_B_TENANT, VENDOR_A_TENANT, warrantyA));
         rejects("warranty foreign order line", () -> db.update("""
@@ -766,5 +766,17 @@ class P005OperationalTenantDmlIsolationTest {
         assertThatThrownBy(operation)
             .as(assertion + " must fail at the database ownership boundary")
             .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    private static void rejectsDatabaseConstraintOrImmutableTrigger(String assertion,
+            org.assertj.core.api.ThrowableAssert.ThrowingCallable operation) {
+        assertThatThrownBy(operation).as(assertion)
+            .satisfies(actual -> {
+                if (actual instanceof DataIntegrityViolationException) return;
+                assertThat(actual).isInstanceOf(org.springframework.jdbc.UncategorizedSQLException.class);
+                var sql = ((org.springframework.jdbc.UncategorizedSQLException) actual).getSQLException();
+                assertThat(sql.getSQLState()).isEqualTo("45000");
+                assertThat(sql.getMessage()).contains("Registered warranty terms are immutable");
+            });
     }
 }

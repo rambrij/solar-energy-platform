@@ -125,15 +125,21 @@ public class PaymentCheckoutService {
         :!available?"The vendor's merchant account is not verified for the selected provider."
         :"A verified live payment-provider account is ready.")
       :"Prepare before collecting payment on the vendor's separate terminal. Only a different authorized supervisor can confirm external evidence. Unknown outcomes must be reconciled; do not charge again.";
-  return attempt.map(a->new View(order.id(),a.id(),a.method(),a.state(),a.amount(),a.merchant(),
-      online&&"MOCK".equals(a.paymentMode())&&policy.enabled(),message,enabled,order.status(),order.cashier(),
-      a.reference(),a.reviewer(),a.reviewedAt(),a.evidence(),a.paymentMode(),a.collectedBy(),a.collectedAt(),
+  // Customer payment endpoints use this view. Vendor merchant references and
+  // POS cashier/supervisor evidence remain in vendor-only tender review APIs.
+  return attempt.map(a->new View(order.id(),a.id(),a.method(),a.state(),a.amount(),null,
+      online&&"MOCK".equals(a.paymentMode())&&policy.enabled(),message,enabled,order.status(),null,
+      a.reference(),null,null,null,a.paymentMode(),null,null,
       a.orderTotal(),a.checkoutUrl(),available))
       .orElseGet(()->new View(order.id(),null,null,"NOT_STARTED",order.total(),null,
-          online&&"MOCK".equals(mode)&&policy.enabled(),message,enabled,order.status(),order.cashier(),
+          online&&"MOCK".equals(mode)&&policy.enabled(),message,enabled,order.status(),null,
           null,null,null,null,online?mode:"TERMINAL",null,null,order.total(),null,available));
+ } public View status(String username,String id){
+  var order=owned(username,id,true);
+  if(!"ONLINE".equals(order.channel()))throw missing();
+  requireOnlineEntitlement(order,false);
+  return view(order);
  }
- public View status(String username,String id){var order=owned(username,id,true);if("ONLINE".equals(order.channel()))requireOnlineEntitlement(order,false);return view(order);}
  private void payable(DraftOrder order){payable(order,false);}
  private void payable(DraftOrder order,boolean reconcilingFunds){
   payable(order,reconcilingFunds,null);

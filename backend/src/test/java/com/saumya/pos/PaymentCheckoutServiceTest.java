@@ -75,6 +75,45 @@ class PaymentCheckoutServiceTest {
      ReflectionTestUtils.setField(service,"entitlements",mock(TenantEntitlementPolicy.class));
   assertThat(service.start("buyer","sale","UPI").attemptId()).isEqualTo(attempt.id());assertThatThrownBy(()->service.start("buyer","sale","CARD")).isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
  }
+ @Test void customerPaymentStatusDoesNotExposeVendorMerchantOrPosReviewFields(){
+  var customer=new CustomerAccess(null,null){public long resolve(String name){return 7;}public void lock(long id){}};
+  var order=new DraftOrder("sale",1,7L,null,null,null,"ONLINE","key","hash",BigDecimal.TEN,1,"owner",
+      Instant.now().plusSeconds(600),false);
+  var attempt=PaymentAttempt.online(1,"sale","UPI",BigDecimal.TEN,BigDecimal.TEN,
+      "LIVE","RAZORPAY","merchant-account-private",Instant.parse("2026-12-06T10:00:00Z"));
+  attempt.confirm(Instant.parse("2026-12-06T10:01:00Z"),"provider-reference-1");
+  var attempts=(PaymentAttemptRepository)Proxy.newProxyInstance(PaymentAttemptRepository.class.getClassLoader(),
+      new Class<?>[]{PaymentAttemptRepository.class},(proxy,method,args)->{
+       if(method.getName().equals("findByTenantAndOrder"))return Optional.of(attempt);
+       throw new AssertionError("Unexpected payment repository call: "+method.getName());
+      });
+  var retail=new PosService(null,null,null){@Override public void authorizeCustomer(String actor){}};
+  var service=new PaymentCheckoutService(orders(order),null,attempts,policy(),customer,null,null,retail,Clock.systemUTC());
+  ReflectionTestUtils.setField(service,"entitlements",mock(TenantEntitlementPolicy.class));
+  var result=service.status("buyer","sale");
+  assertThat(result.state()).isEqualTo("CONFIRMED");
+  assertThat(result.reference()).isEqualTo("provider-reference-1");
+  assertThat(result.paymentMode()).isEqualTo("LIVE");
+  assertThat(result.merchantAccount()).isNull();
+  assertThat(result.cashier()).isNull();
+  assertThat(result.reviewedBy()).isNull();
+  assertThat(result.evidenceReference()).isNull();
+  assertThat(result.collectedBy()).isNull();
+ }
+
+ @Test void customerPaymentStatusRejectsInStoreOrdersBeforeReadingTenderDetails(){
+  var customer=new CustomerAccess(null,null){public long resolve(String name){return 7;}public void lock(long id){}};
+  var order=new DraftOrder("store-sale",1,7L,10L,"cashier","session","IN_STORE","key","hash",BigDecimal.TEN,
+      1,"owner",Instant.now(),false);
+  var attempts=mock(PaymentAttemptRepository.class);
+  var retail=new PosService(null,null,null){@Override public void authorizeCustomer(String actor){}};
+  var service=new PaymentCheckoutService(orders(order),null,attempts,policy(),customer,null,null,retail,Clock.systemUTC());
+  assertThatThrownBy(()->service.status("buyer","store-sale"))
+      .isInstanceOf(org.springframework.web.server.ResponseStatusException.class)
+      .hasFieldOrPropertyWithValue("status",org.springframework.http.HttpStatus.NOT_FOUND);
+  verifyNoInteractions(attempts);
+ }
+
  @Test void orderStatusTimeNeverRoundsIntoFuture(){
   var order=new DraftOrder("sale",1,null,1L,"cashier","session","IN_STORE","key","hash",BigDecimal.TEN,1,"owner",Instant.now(),false);var now=Instant.parse("2026-11-14T00:00:00.123456789Z");order.finish("PAID",now);assertThat(order.changed()).isEqualTo(Instant.parse("2026-11-14T00:00:00.123456Z"));assertThat(order.changed()).isBefore(now);
  }

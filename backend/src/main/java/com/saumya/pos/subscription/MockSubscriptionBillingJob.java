@@ -43,6 +43,7 @@ class MockSubscriptionBillingJob {
             enabled,outcome,maxAttempts,retrySeconds,false);
     }
 
+    @org.springframework.beans.factory.annotation.Autowired
     MockSubscriptionBillingJob(TenantSubscriptionRepository subscriptions, SubscriptionInvoiceRepository invoices,
         SubscriptionPaymentRepository payments, SubscriptionPlanVersionRepository versions,
         SubscriptionEventRepository events, TenantLifecycleService tenants, MockSubscriptionBillingReminder reminder,

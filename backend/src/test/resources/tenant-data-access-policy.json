@@ -928,6 +928,25 @@
         "order.orderId()"
       ],
       "trustedTenantParameters": {}
+    },
+    {
+      "source": "com.saumya.pos.checkout.VendorCustomerPurchaseHistoryService",
+      "methods": [
+        "purchase"
+      ],
+      "authority": "purchase is a private helper reachable only after forRelationship obtains PurchaseHistoryOwner from VendorCustomerCrmService.purchaseHistoryOwner. That public CRM method enforces active vendor membership, CUSTOMER_RELATION_VIEW and POS_REPORT_VIEW, and resolves the existing relationship using context.tenantId(); forRelationship first queries orders with both that tenant and linked global customer ID, then passes the tenant only alongside one of those already tenant/customer-scoped order rows.",
+      "evidence": [
+        "customerCrm.purchaseHistoryOwner(relationshipId)",
+        "owner.tenantId()",
+        "owner.customerId()",
+        "orders.findAll(ownerScope",
+        "purchase(tenant,order)"
+      ],
+      "trustedTenantParameters": {
+        "purchase": [
+          "tenant"
+        ]
+      }
     }
   ],
   "inheritedIdLookups": [
@@ -2344,13 +2363,6 @@
       "variable": "tenant",
       "initializer": "orderHistory.customerOrderTenant(username,orderId)",
       "authority": "OrderHistoryService.customerOrderTenant verifies the authenticated global customer owns the persisted order and derives tenant scope from that order; the customer request cannot provide a tenant identifier."
-    },
-    {
-      "class": "com.saumya.pos.checkout.VendorCustomerPurchaseHistoryService",
-      "method": "forRelationship",
-      "variable": "tenant",
-      "initializer": "owner.tenantId()",
-      "authority": "owner is the PurchaseHistoryOwner tuple returned by VendorCustomerCrmService.purchaseHistoryOwner after it resolves the existing relationship under the active authenticated vendor membership and requires CUSTOMER_RELATION_VIEW plus POS_REPORT_VIEW; the tenant argument is used only for tenant/order-qualified customer purchase-history reads."
     }
   ],
   "inheritedRepositoryCrudAccess": [

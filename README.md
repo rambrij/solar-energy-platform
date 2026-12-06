@@ -22,19 +22,19 @@ The approved sales-channel policy is platform-selected: the Platform Super Admin
 
 Authentication and authorization are enforced by the backend. Platform, Vendor and Customer actor contexts are separate; permissions are never merged across contexts. Vendor tenant and branch scope come from authenticated server-side membership, not request-supplied identifiers. Frontend route and action checks are for usability and are not an authorization boundary.
 
-**Database baseline:** the production schema is installed by the single consolidated versioned migration, \`V1__base_schema.sql\`. Local demo data is kept separately in \`db/local-migration/afterMigrateApplied__local_demo.sql\` and is available only when the \`local\` Spring profile is active. The local seed is not part of the production schema migration.
+**Database baseline:** the production schema is installed by the single consolidated versioned migration, `V1__base_schema.sql`. Local demo data is kept separately in `db/local-migration/afterMigrateApplied__local_demo.sql` and is available only when the `local` Spring profile is active. The local seed is not part of the production schema migration.
 
 ## Repository layout
 
-- \`backend/src/main/java/com/saumya/pos\` — Spring Boot domain modules and application boundaries.
-- \`backend/src/main/resources/db/migration\` — canonical production Flyway schema (\`V1__base_schema.sql\`).
-- \`backend/src/main/resources/db/local-migration\` — local-only demo seed callback.
-- \`backend/src/test/java\` — unit, integration, architecture, authorization and MySQL persistence-contract tests.
-- \`frontend/src\` — React workspaces, navigation, session state and API clients.
-- \`frontend/e2e\` — Playwright browser journeys.
-- \`.github/workflows/pos-tests.yml\` — backend H2/MySQL, frontend and browser E2E validation.
-- \`docs/demo/README.md\` — local demo identities, roles and walkthroughs.
-- \`docs/implementation\` and \`docs/security\` — implementation guidance and verification evidence.
+- `backend/src/main/java/com/saumya/pos` — Spring Boot domain modules and application boundaries.
+- `backend/src/main/resources/db/migration` — canonical production Flyway schema (`V1__base_schema.sql`).
+- `backend/src/main/resources/db/local-migration` — local-only demo seed callback.
+- `backend/src/test/java` — unit, integration, architecture, authorization and MySQL persistence-contract tests.
+- `frontend/src` — React workspaces, navigation, session state and API clients.
+- `frontend/e2e` — Playwright browser journeys.
+- `.github/workflows/pos-tests.yml` — backend H2/MySQL, frontend and browser E2E validation.
+- `docs/demo/README.md` — local demo identities, roles and walkthroughs.
+- `docs/implementation` and `docs/security` — implementation guidance and verification evidence.
 
 ## Prerequisites
 
@@ -48,13 +48,13 @@ For the Docker route, install Git and Docker Desktop with Linux containers enabl
 | MySQL | 8.4 |
 | Docker Compose | v2 |
 
-Use \`npm ci\` with the checked-in lockfile for repeatable frontend dependencies.
+Use `npm ci` with the checked-in lockfile for repeatable frontend dependencies.
 
 ## Start the local application
 
 From the repository root:
 
-\`\`\`powershell
+```powershell
 Copy-Item .env.example .env
 # Edit .env and replace DB_PASSWORD and MYSQL_ROOT_PASSWORD with local-only values.
 # Keep SPRING_PROFILES_ACTIVE=local only for local development.
@@ -62,7 +62,7 @@ docker compose up --build -d
 docker compose ps
 docker compose logs --tail 200 mysql
 docker compose logs -f backend
-\`\`\`
+```
 
 Wait for MySQL health and successful Spring Boot startup, then open:
 
@@ -73,20 +73,20 @@ Wait for MySQL health and successful Spring Boot startup, then open:
 | http://localhost:9001 | Local S3-compatible storage console |
 | http://localhost:5173 | Vite dev server, when running frontend directly |
 
-The Compose stack includes MySQL, Redis, S3-compatible object storage, Mailpit, backend and frontend. The local override publishes MySQL on \`127.0.0.1:3307\`; the application container connects internally to \`mysql:3306\`.
+The Compose stack includes MySQL, Redis, S3-compatible object storage, Mailpit, backend and frontend. The local override publishes MySQL on `127.0.0.1:3307`; the application container connects internally to `mysql:3306`.
 
-Copying \`.env.example\` creates local demo configuration. It enables the mock payment adapter for local work. Do not use the local profile, demo credentials or mock providers in production. Non-local deployments must provide \`AUTH_JWT_SECRET\` through secret management; never commit real secrets.
+Copying `.env.example` creates local demo configuration. It enables the mock payment adapter for local work. Do not use the local profile, demo credentials or mock providers in production. Non-local deployments must provide `AUTH_JWT_SECRET` through secret management; never commit real secrets.
 
 ### Resetting a local database
 
-A clean local install applies \`V1__base_schema.sql\` once, then runs the local-only seed callback when \`SPRING_PROFILES_ACTIVE=local\`. A second startup validates the same one-entry Flyway history and does not rerun the seed.
+A clean local install applies `V1__base_schema.sql` once, then runs the local-only seed callback when `SPRING_PROFILES_ACTIVE=local`. A second startup validates the same one-entry Flyway history and does not rerun the seed.
 
-\`\`\`powershell
+```powershell
 docker compose down -v
 docker compose up --build -d
-\`\`\`
+```
 
-**Destructive warning:** \`docker compose down -v\` deletes the Compose project's MySQL, Redis and MinIO named volumes, including their stored data. Run it only when the selected Compose project is disposable local development. Never run it against production, staging, shared or valuable data. Existing development databases using the earlier multi-file migration history require a disposable reset because this development baseline intentionally does not preserve that old Flyway history.
+**Destructive warning:** `docker compose down -v` deletes the Compose project's MySQL, Redis and MinIO named volumes, including their stored data. Run it only when the selected Compose project is disposable local development. Never run it against production, staging, shared or valuable data. Existing development databases using the earlier multi-file migration history require a disposable reset because this development baseline intentionally does not preserve that old Flyway history.
 
 See [Clean Development Database Setup](docs/implementation/CLEAN_DEVELOPMENT_DATABASE.md) for verification and recovery guidance.
 
@@ -94,28 +94,28 @@ See [Clean Development Database Setup](docs/implementation/CLEAN_DEVELOPMENT_DAT
 
 Start the local MySQL service:
 
-\`\`\`powershell
+```powershell
 docker compose up -d mysql
-\`\`\`
+```
 
-Then export the database and local profile settings in the backend terminal (use the password from your local \`.env\`):
+Then export the database and local profile settings in the backend terminal (use the password from your local `.env`):
 
-\`\`\`powershell
+```powershell
 $env:DB_URL = 'jdbc:mysql://127.0.0.1:3307/solar'
 $env:DB_USER = 'solar'
 $env:DB_PASSWORD = '<local DB_PASSWORD>'
 $env:SPRING_PROFILES_ACTIVE = 'local'
 cd backend
 mvn spring-boot:run
-\`\`\`
+```
 
 In another terminal:
 
-\`\`\`powershell
+```powershell
 cd frontend
 npm ci
 npm run dev
-\`\`\`
+```
 
 Vite normally serves http://localhost:5173 and proxies API requests to the backend. When running the backend directly, stop the Compose frontend/backend first if their ports conflict.
 
@@ -125,9 +125,9 @@ Run commands from the repository root unless noted.
 
 **Backend regression suite (H2):**
 
-\`\`\`bash
+```bash
 mvn -B -f backend/pom.xml clean test
-\`\`\`
+```
 
 The default integration-test setup uses an isolated H2 database in MySQL compatibility mode. H2 is a fast regression lane, not evidence for MySQL-only triggers, DDL, constraints or persistence behavior.
 
@@ -135,43 +135,43 @@ The default integration-test setup uses an isolated H2 database in MySQL compati
 
 Start MySQL and create an isolated test schema:
 
-\`\`\`powershell
+```powershell
 docker compose up -d mysql
 docker compose exec mysql mysql -uroot -p -e "CREATE DATABASE IF NOT EXISTS solar_test"
-\`\`\`
+```
 
 Then run the suite with a test-only account that can create/drop disposable schemas:
 
-\`\`\`powershell
+```powershell
 $env:TEST_DB_URL = 'jdbc:mysql://127.0.0.1:3307/solar_test'
 $env:TEST_DB_USER = 'root'
 $env:TEST_DB_PASSWORD = '<local MYSQL_ROOT_PASSWORD>'
 mvn -B -f backend/pom.xml clean test
 Remove-Item Env:TEST_DB_URL, Env:TEST_DB_USER, Env:TEST_DB_PASSWORD
-\`\`\`
+```
 
 **Frontend tests and production build:**
 
-\`\`\`bash
+```bash
 cd frontend
 npm ci
 npm test
 npm run build
-\`\`\`
+```
 
-\`npm test\` runs Vitest and the authorization-registry checker. \`npm run build\` runs TypeScript type-checking and the Vite production build.
+`npm test` runs Vitest and the authorization-registry checker. `npm run build` runs TypeScript type-checking and the Vite production build.
 
 **Playwright browser tests:** CI installs pinned Playwright and axe-core packages and runs Chromium against a clean local-profile MySQL stack. To mirror the browser tooling locally:
 
-\`\`\`bash
+```bash
 cd frontend
 npm ci
 npm install --no-save --package-lock=false @playwright/test@1.52.0 @axe-core/playwright@4.14.0
 npx playwright install --with-deps chromium
 npm run test:e2e
-\`\`\`
+```
 
-The browser tests require the local application, a disposable MySQL database, and the local seed actors. Use \`MOCK_PAYMENT_ENABLED\` only in local/test environments.
+The browser tests require the local application, a disposable MySQL database, and the local seed actors. Use `MOCK_PAYMENT_ENABLED` only in local/test environments.
 
 GitHub Actions is defined in [pos-tests.yml](.github/workflows/pos-tests.yml). The workflow runs backend tests on H2 and MySQL 8.4, Platform Support authorization acceptance, frontend tests/build, and Playwright browser E2E. A green workflow does not automatically close separately tracked security or production-readiness acceptance gates.
 
@@ -181,7 +181,7 @@ GitHub Actions is defined in [pos-tests.yml](.github/workflows/pos-tests.yml). T
 - Keep Platform, Vendor and Customer actor authority separate.
 - Keep financial, inventory, identity and audit invariants on backend and database paths; do not rely on frontend visibility.
 - Keep the local demo seed and mock integrations out of production.
-- Never bypass migration validation with \`flyway repair\`, manual history-row edits or checksum changes.
+- Never bypass migration validation with `flyway repair`, manual history-row edits or checksum changes.
 - Do not reset or delete database volumes unless the entire Compose project is a disposable local environment.
 
 ## Useful documentation

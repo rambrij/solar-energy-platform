@@ -1,8 +1,8 @@
 # Repository cleanup inventory and execution notes
 
-**Repository:** \`rambrij/solar-energy-platform\`  
-**Working branch:** \`refactor/repository-cleanup-baseline-2026-12-06\`  
-**Inventory base commit:** \`da1dc544c6c04a2edee1614b3a01f74b7852abb8\`  
+**Repository:** `rambrij/solar-energy-platform`  
+**Working branch:** `refactor/repository-cleanup-baseline-2026-12-06`  
+**Inventory base commit:** `da1dc544c6c04a2edee1614b3a01f74b7852abb8`  
 **Inventory date:** 2026-12-06  
 **Scope:** recursive tracked Git tree at the inventory base, with the 35-file Flyway consolidation described below applied to the cleanup branch. Counts are repository-tree facts, not a claim that every production source file received a line-by-line semantic audit.
 
@@ -26,14 +26,14 @@ The recursive Git tree at the base commit contained 1,099 entries (998 tracked f
 | Docker Compose files | 3 | 3 |
 | Nginx configuration files | 1 | 1 |
 
-The backend is a single Spring Boot modular monolith rooted at \`com.saumya.pos\`. The frontend is a React/TypeScript application built with Vite. The sole workflow is \`.github/workflows/pos-tests.yml\`.
+The backend is a single Spring Boot modular monolith rooted at `com.saumya.pos`. The frontend is a React/TypeScript application built with Vite. The sole workflow is `.github/workflows/pos-tests.yml`.
 
 ## 2. Binding product and architecture boundaries
 
 The Version 2.0 Product Requirements and production SRS/HLD remain the source of truth:
 
-- \`saumya-solar-energy-solution-requirements.md\`
-- \`saumya-solar-production-ready-srs-hld.md\`
+- `saumya-solar-energy-solution-requirements.md`
+- `saumya-solar-production-ready-srs-hld.md`
 
 The approved online-sales policy requires the Platform Super Admin to select one active vendor as the online seller. All unselected vendors are POS-only. The server must enforce this policy for public catalogue, enquiry, new cart, checkout and online quotation-conversion paths. Platform, Vendor and Customer actor contexts remain separate; permissions must never be merged across actor contexts.
 
@@ -52,13 +52,13 @@ Do not infer authorization from frontend navigation. Tenant/branch IDs supplied 
 
 ## 3. Database baseline
 
-The original SQL migration files \`V1\` through \`V36\` were concatenated into \`backend/src/main/resources/db/migration/V1__base_schema.sql\` in their original version order. The original SQL statements are retained in order; section comments identify the source migration file. This packages the current development schema as a single versioned production migration.
+The original SQL migration files `V1` through `V36` were concatenated into `backend/src/main/resources/db/migration/V1__base_schema.sql` in their original version order. The original SQL statements are retained in order; section comments identify the source migration file. This packages the current development schema as a single versioned production migration.
 
 The local demo seed remains outside the production schema at:
 
-\`backend/src/main/resources/db/local-migration/afterMigrateApplied__local_demo.sql\`
+`backend/src/main/resources/db/local-migration/afterMigrateApplied__local_demo.sql`
 
-The local callback is still restricted to the \`local\` Spring profile. It is not moved into the production V1 file and is not a substitute for schema creation.
+The local callback is still restricted to the `local` Spring profile. It is not moved into the production V1 file and is not a substitute for schema creation.
 
 **Compatibility boundary:** the repository's clean-development guidance explicitly states that backward compatibility with earlier development database histories is not supported. A local database with the old V1–V36 Flyway history must be reset only when it is disposable local data. This consolidation must not be represented as an in-place production upgrade path. No production database should be reset or migrated based solely on this development cleanup.
 
@@ -77,26 +77,26 @@ No production Java or TypeScript source was removed as part of this baseline cle
 
 ## 5. CI, Docker and local operations
 
-The existing workflow \`.github/workflows/pos-tests.yml\` already provides the important regression layers:
+The existing workflow `.github/workflows/pos-tests.yml` already provides the important regression layers:
 
 | Job | Gate |
 |---|---|
 | Backend H2 | Platform Support grant/revoke acceptance plus the full Maven suite |
 | Backend MySQL | Same focused authorization acceptance plus the full Maven suite against MySQL 8.4 |
-| Frontend | \`npm test\` (Vitest and authorization registry) and production build |
+| Frontend | `npm test` (Vitest and authorization registry) and production build |
 | Browser E2E | Playwright against a clean local-profile MySQL 8.4 Compose stack |
 
 The workflow already uses Maven/npm/browser caching and uploads authorization evidence. It is intentionally retained rather than changed without a measured bottleneck or a failing gate. The base commit's latest observed workflow run #3142 passed all four jobs; this is baseline evidence only, not a pass for a future cleanup commit.
 
-The Compose stack has MySQL, Redis, S3-compatible object storage (Silo), Mailpit, backend and frontend services. \`docker compose down -v\` deletes the Compose project's named data volumes for MySQL, Redis and object storage; use it only for a disposable local project. It must never be run against shared, staging or production data.
+The Compose stack has MySQL, Redis, S3-compatible object storage (Silo), Mailpit, backend and frontend services. `docker compose down -v` deletes the Compose project's named data volumes for MySQL, Redis and object storage; use it only for a disposable local project. It must never be run against shared, staging or production data.
 
 ## 6. Documentation dispositions
 
-- Root \`README.md\`: rewritten around the current source-of-truth docs, supported services, environment names, one-V1 schema and current test commands.
-- \`docs/implementation/CLEAN_DEVELOPMENT_DATABASE.md\`: updated for a clean one-V1 install and the complete local-volume reset warning.
-- \`docs/demo/README.md\`: updated to describe the single production schema migration and separate local seed callback.
-- \`docs/implementation/AUTHENTICATION.md\`: current schema reference updated to the canonical V1 baseline.
-- \`docs/security/P2-01_BROWSER_E2E_COVERAGE.md\`, \`P2-02_MYSQL_MIGRATION_PERSISTENCE_EVIDENCE.md\`, the tenant resource/query inventories and service-boundary inventory: explicitly labeled as historical evidence where their branch, table counts, migration numbers or CI run IDs describe earlier snapshots. Their old claims must not be treated as current verification.
+- Root `README.md`: rewritten around the current source-of-truth docs, supported services, environment names, one-V1 schema and current test commands.
+- `docs/implementation/CLEAN_DEVELOPMENT_DATABASE.md`: updated for a clean one-V1 install and the complete local-volume reset warning.
+- `docs/demo/README.md`: updated to describe the single production schema migration and separate local seed callback.
+- `docs/implementation/AUTHENTICATION.md`: current schema reference updated to the canonical V1 baseline.
+- `docs/security/P2-01_BROWSER_E2E_COVERAGE.md`, `P2-02_MYSQL_MIGRATION_PERSISTENCE_EVIDENCE.md`, the tenant resource/query inventories and service-boundary inventory: explicitly labeled as historical evidence where their branch, table counts, migration numbers or CI run IDs describe earlier snapshots. Their old claims must not be treated as current verification.
 - Product Requirements and SRS/HLD remain authoritative and unchanged.
 - The workflow remains unchanged because its existing job topology and cache setup already match the required test gates.
 

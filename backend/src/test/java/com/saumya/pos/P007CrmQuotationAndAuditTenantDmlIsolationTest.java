@@ -182,6 +182,12 @@ class P007CrmQuotationAndAuditTenantDmlIsolationTest {
         rejects("marketplace enquiry UPDATE foreign customer association", () -> db.update(
             "UPDATE marketplace_enquiries SET customer_id=? WHERE tenant_id=? AND id=?",
             CUSTOMER_B_ID, VENDOR_A_TENANT, enquiryA));
+        rejects("marketplace enquiry UPDATE foreign assignee", () -> db.update(
+            "UPDATE marketplace_enquiries SET assigned_to=? WHERE tenant_id=? AND id=?",
+            VENDOR_B, VENDOR_A_TENANT, enquiryA));
+        rejects("marketplace enquiry UPDATE foreign updater", () -> db.update(
+            "UPDATE marketplace_enquiries SET updated_by=? WHERE tenant_id=? AND id=?",
+            VENDOR_B, VENDOR_A_TENANT, enquiryA));
         rejects("marketplace enquiry UPDATE tenant substitution", () -> db.update(
             "UPDATE marketplace_enquiries SET tenant_id=? WHERE tenant_id=? AND id=?",
             VENDOR_B_TENANT, VENDOR_A_TENANT, enquiryA));
@@ -213,6 +219,10 @@ class P007CrmQuotationAndAuditTenantDmlIsolationTest {
             "UPDATE site_surveys SET enquiry_id=? WHERE tenant_id=? AND id=?", enquiryB, VENDOR_A_TENANT, surveyA));
         rejects("site survey UPDATE foreign assignee", () -> db.update(
             "UPDATE site_surveys SET assigned_to=? WHERE tenant_id=? AND id=?", VENDOR_B, VENDOR_A_TENANT, surveyA));
+        rejects("site survey UPDATE foreign creator", () -> db.update(
+            "UPDATE site_surveys SET created_by=? WHERE tenant_id=? AND id=?", VENDOR_B, VENDOR_A_TENANT, surveyA));
+        rejects("site survey UPDATE foreign updater", () -> db.update(
+            "UPDATE site_surveys SET updated_by=? WHERE tenant_id=? AND id=?", VENDOR_B, VENDOR_A_TENANT, surveyA));
         rejects("site survey UPDATE tenant substitution", () -> db.update(
             "UPDATE site_surveys SET tenant_id=? WHERE tenant_id=? AND id=?", VENDOR_B_TENANT, VENDOR_A_TENANT, surveyA));
         rejects("site survey orphan enquiry", () -> db.update(survey,
@@ -237,6 +247,19 @@ class P007CrmQuotationAndAuditTenantDmlIsolationTest {
     void quotationsRevisionsLinesAndAuditEventsRejectForeignTenantParents() {
         quotationA = createQuotation(VENDOR_A_TENANT, enquiryA, CUSTOMER_A_ID, VENDOR_A);
         quotationB = createQuotation(VENDOR_B_TENANT, enquiryB, CUSTOMER_B_ID, VENDOR_B);
+        String quotationInsert = """
+            INSERT INTO quotations(tenant_id,enquiry_id,customer_id,latest_revision_number,status,
+                created_by,updated_by,created_at,updated_at)
+            VALUES(?,?,?,1,'OPEN',?,?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)
+            """;
+        rejects("quotation foreign enquiry INSERT", () -> db.update(quotationInsert,
+            VENDOR_A_TENANT, enquiryB, CUSTOMER_A_ID, VENDOR_A, VENDOR_A));
+        rejects("quotation foreign customer INSERT", () -> db.update(quotationInsert,
+            VENDOR_A_TENANT, enquiryA, CUSTOMER_B_ID, VENDOR_A, VENDOR_A));
+        rejects("quotation foreign creator INSERT", () -> db.update(quotationInsert,
+            VENDOR_A_TENANT, enquiryA, CUSTOMER_A_ID, VENDOR_B, VENDOR_A));
+        rejects("quotation foreign updater INSERT", () -> db.update(quotationInsert,
+            VENDOR_A_TENANT, enquiryA, CUSTOMER_A_ID, VENDOR_A, VENDOR_B));
         rejects("quotation cross-tenant update", () -> db.update("""
             UPDATE quotations SET tenant_id=? WHERE tenant_id=? AND id=?
             """, VENDOR_B_TENANT, VENDOR_A_TENANT, quotationA));
@@ -292,9 +315,27 @@ class P007CrmQuotationAndAuditTenantDmlIsolationTest {
         rejects("quotation revision UPDATE tenant substitution", () -> db.update(
             "UPDATE quotation_revisions SET tenant_id=? WHERE tenant_id=? AND id=?",
             VENDOR_B_TENANT, VENDOR_A_TENANT, revisionA));
+        rejects("quotation UPDATE foreign enquiry", () -> db.update(
+            "UPDATE quotations SET enquiry_id=? WHERE tenant_id=? AND id=?",
+            enquiryB, VENDOR_A_TENANT, quotationA));
+        rejects("quotation UPDATE foreign customer", () -> db.update(
+            "UPDATE quotations SET customer_id=? WHERE tenant_id=? AND id=?",
+            CUSTOMER_B_ID, VENDOR_A_TENANT, quotationA));
+        rejects("quotation UPDATE foreign converted order", () -> db.update(
+            "UPDATE quotations SET converted_order_id=? WHERE tenant_id=? AND id=?",
+            onlineOrderB, VENDOR_A_TENANT, quotationA));
+        rejects("quotation UPDATE foreign creator", () -> db.update(
+            "UPDATE quotations SET created_by=? WHERE tenant_id=? AND id=?",
+            VENDOR_B, VENDOR_A_TENANT, quotationA));
+        rejects("quotation UPDATE foreign updater", () -> db.update(
+            "UPDATE quotations SET updated_by=? WHERE tenant_id=? AND id=?",
+            VENDOR_B, VENDOR_A_TENANT, quotationA));
         rejects("quotation line UPDATE foreign revision", () -> db.update(
             "UPDATE quotation_lines SET quotation_revision_id=? WHERE tenant_id=? AND quotation_id=?",
             revisionB, VENDOR_A_TENANT, quotationA));
+        rejects("quotation line UPDATE foreign quotation root", () -> db.update(
+            "UPDATE quotation_lines SET quotation_id=? WHERE tenant_id=? AND quotation_id=?",
+            quotationB, VENDOR_A_TENANT, quotationA));
         rejects("quotation line UPDATE foreign product", () -> db.update(
             "UPDATE quotation_lines SET product_id=? WHERE tenant_id=? AND quotation_id=?",
             VENDOR_B_PRODUCT_ID, VENDOR_A_TENANT, quotationA));

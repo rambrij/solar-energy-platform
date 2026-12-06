@@ -443,16 +443,25 @@ class JdbcTenantSqlAstAnalysisTest {
         return files;
     }
     @Test
-    void paymentReviewTenantScopeIsAuthorizedBeforeTheOriginalCashierLookup() throws Exception {
+    void supervisorSessionGuardsDelegateToSharedAuthorizedTenantScopedLookup() throws Exception {
         Path service=sourceRoot().resolve("com/saumya/pos/retail/PosService.java");
         String source=Files.readString(service);
-        String method=methodBody(source,"requireOpenForPaymentReview");
-        int authorization=method.indexOf("authorizeInternalScope(reviewer");
-        int lookup=method.indexOf("one(");
+        String paymentReview=methodBody(source,"requireOpenForPaymentReview");
+        String resourceSession=methodBody(source,"requireOpenResourceSession");
+        String shared=methodBody(source,"requireOpenOwnedSession");
+        assertThat(paymentReview).contains("requireOpenOwnedSession(reviewer,ownerCashier,sessionId,\\"POS_TENDER_MANUAL_VERIFY\\")");
+        assertThat(resourceSession).contains("requireOpenOwnedSession(actor,ownerCashier,sessionId,permissions)");
+        int authorization=shared.indexOf("authorizeInternalScope(actor,permissions)");
+        int location=shared.indexOf("catalogue.requirePosStockLocation(actor.tenant(),actor.branch())");
+        int session=shared.indexOf("session(new Scope(actor.tenant(),actor.branch(),ownerCashier),sessionId)");
+        int registerLookup=shared.indexOf("one(\\"SELECT register_id FROM pos_sessions");
+        int assignment=shared.indexOf("requireAssignedRegister(actor,register)");
         assertThat(authorization).isGreaterThanOrEqualTo(0);
-        assertThat(lookup).isGreaterThan(authorization);
-        assertThat(method).contains("catalogue.requirePosStockLocation(reviewer.tenant(),reviewer.branch())")
-            .contains("reviewer.tenant(),reviewer.branch(),ownerCashier,sessionId");
+        assertThat(location).isGreaterThan(authorization);
+        assertThat(session).isGreaterThan(location);
+        assertThat(registerLookup).isGreaterThan(session);
+        assertThat(assignment).isGreaterThan(registerLookup);
+        assertThat(shared).contains("actor.tenant(),actor.branch(),ownerCashier,sessionId");
     }
 
     @Test

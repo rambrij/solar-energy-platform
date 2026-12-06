@@ -928,25 +928,6 @@
         "order.orderId()"
       ],
       "trustedTenantParameters": {}
-    },
-    {
-      "source": "com.saumya.pos.checkout.VendorCustomerPurchaseHistoryService",
-      "methods": [
-        "purchase"
-      ],
-      "authority": "purchase is a private helper reachable only after forRelationship obtains PurchaseHistoryOwner from VendorCustomerCrmService.purchaseHistoryOwner. That public CRM method enforces active vendor membership, CUSTOMER_RELATION_VIEW and POS_REPORT_VIEW, and resolves the existing relationship using context.tenantId(); forRelationship first queries orders with both that tenant and linked global customer ID, then passes the tenant only alongside one of those already tenant/customer-scoped order rows.",
-      "evidence": [
-        "customerCrm.purchaseHistoryOwner(relationshipId)",
-        "owner.tenantId()",
-        "owner.customerId()",
-        "orders.findAll(ownerScope",
-        "purchase(tenant,order)"
-      ],
-      "trustedTenantParameters": {
-        "purchase": [
-          "tenant"
-        ]
-      }
     }
   ],
   "inheritedIdLookups": [
@@ -2254,6 +2235,18 @@
           "expectedCallCount": 1
         }
       ]
+    },
+    {
+      "callee": "com.saumya.pos.checkout.VendorCustomerPurchaseHistoryService#purchase",
+      "parameter": "tenant",
+      "callers": [
+        {
+          "caller": "com.saumya.pos.checkout.VendorCustomerPurchaseHistoryService#forRelationship",
+          "expression": "tenant",
+          "argumentIndex": 0,
+          "expectedCallCount": 1
+        }
+      ]
     }
   ],
   "trustedServiceTenantParameters": {
@@ -2281,6 +2274,13 @@
     "com.saumya.pos.checkout.CheckoutService": {
       "trustedTenantParameters": {
         "fromAcceptedQuotation": [
+          "tenant"
+        ]
+      }
+    },
+    "com.saumya.pos.checkout.VendorCustomerPurchaseHistoryService": {
+      "trustedTenantParameters": {
+        "purchase": [
           "tenant"
         ]
       }

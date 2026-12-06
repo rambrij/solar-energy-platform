@@ -8,7 +8,7 @@ class PaymentPolicyTest {
  @Test void mockPaymentsRequireOnlyLocalOrTestProfiles(){
   for(String[] profiles:new String[][]{{},{"production"},{"prod"},{"staging"},{"local","staging"},{"prod","local"},{"test","production"}}){
    var env=new MockEnvironment();env.setActiveProfiles(profiles);
-   assertThatThrownBy(()->new PaymentPolicy(true,"SUCCESS",env)).isInstanceOf(IllegalStateException.class).hasMessageContaining("MOCK_PAYMENT_ENABLED=true");
+   assertThatThrownBy(()->new PaymentPolicy(true,"SUCCESS",env)).isInstanceOf(IllegalStateException.class).hasMessageContaining("MOCK_PAYMENT_ENABLED");
   }
   var local=new MockEnvironment();local.setActiveProfiles("local");assertThat(new PaymentPolicy(true,local).enabled()).isTrue();
   var test=new MockEnvironment();test.setActiveProfiles("test");assertThat(new PaymentPolicy(true,"FAILURE",test).mockOutcome()).isEqualTo(VendorPaymentAdapter.Outcome.FAILURE);

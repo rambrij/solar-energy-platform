@@ -73,6 +73,9 @@ class P007CrmQuotationAndAuditTenantDmlIsolationTest {
             "Customer B", ENQUIRY_B, "P007 enquiry B", "b".repeat(64));
         enquiryA = db.queryForObject("SELECT id FROM marketplace_enquiries WHERE tenant_id=? AND contact_email=?",
             Long.class, VENDOR_A_TENANT, ENQUIRY_A);
+        rejects("marketplace enquiry cross-tenant update", () -> db.update("""
+            UPDATE marketplace_enquiries SET tenant_id=? WHERE tenant_id=? AND id=?
+            """, VENDOR_B_TENANT, VENDOR_A_TENANT, enquiryA));
         enquiryB = db.queryForObject("SELECT id FROM marketplace_enquiries WHERE tenant_id=? AND contact_email=?",
             Long.class, VENDOR_B_TENANT, ENQUIRY_B);
 
@@ -99,6 +102,12 @@ class P007CrmQuotationAndAuditTenantDmlIsolationTest {
             """;
         db.update(crmNote, VENDOR_A_TENANT, "p004-a-customer-a", "Vendor A private note", VENDOR_A, VENDOR_A);
         db.update(crmNote, VENDOR_B_TENANT, "p004-b-customer-b", "Vendor B private note", VENDOR_B, VENDOR_B);
+        Long crmNoteA = db.queryForObject("""
+            SELECT id FROM vendor_customer_crm_notes WHERE tenant_id=? AND note_text=?
+            """, Long.class, VENDOR_A_TENANT, "Vendor A private note");
+        rejects("CRM note cross-tenant update", () -> db.update("""
+            UPDATE vendor_customer_crm_notes SET tenant_id=? WHERE tenant_id=? AND id=?
+            """, VENDOR_B_TENANT, VENDOR_A_TENANT, crmNoteA));
         rejects("CRM note foreign customer relationship", () -> db.update(crmNote,
             VENDOR_A_TENANT, "p004-b-customer-b", "must not attach to Vendor B relationship", VENDOR_A, VENDOR_A));
         rejects("CRM note foreign created-by employee", () -> db.update(crmNote,
@@ -162,6 +171,9 @@ class P007CrmQuotationAndAuditTenantDmlIsolationTest {
             Long.class, VENDOR_A_TENANT, enquiryA);
         surveyB = db.queryForObject("SELECT id FROM site_surveys WHERE tenant_id=? AND enquiry_id=?",
             Long.class, VENDOR_B_TENANT, enquiryB);
+        rejects("site survey cross-tenant update", () -> db.update("""
+            UPDATE site_surveys SET tenant_id=? WHERE tenant_id=? AND id=?
+            """, VENDOR_B_TENANT, VENDOR_A_TENANT, surveyA));
         rejects("site survey foreign enquiry", () -> db.update(survey,
             VENDOR_A_TENANT, enquiryB, "foreign enquiry site", futureTimestamp(), VENDOR_A, VENDOR_A, VENDOR_A));
         rejects("site survey foreign assigned employee", () -> db.update(survey,
@@ -192,8 +204,14 @@ class P007CrmQuotationAndAuditTenantDmlIsolationTest {
     void quotationsRevisionsLinesAndAuditEventsRejectForeignTenantParents() {
         quotationA = createQuotation(VENDOR_A_TENANT, enquiryA, CUSTOMER_A_ID, VENDOR_A);
         quotationB = createQuotation(VENDOR_B_TENANT, enquiryB, CUSTOMER_B_ID, VENDOR_B);
+        rejects("quotation cross-tenant update", () -> db.update("""
+            UPDATE quotations SET tenant_id=? WHERE tenant_id=? AND id=?
+            """, VENDOR_B_TENANT, VENDOR_A_TENANT, quotationA));
         revisionA = createRevision(VENDOR_A_TENANT, quotationA, VENDOR_A);
         revisionB = createRevision(VENDOR_B_TENANT, quotationB, VENDOR_B);
+        rejects("quotation revision cross-tenant update", () -> db.update("""
+            UPDATE quotation_revisions SET tenant_id=? WHERE tenant_id=? AND id=?
+            """, VENDOR_B_TENANT, VENDOR_A_TENANT, revisionA));
         createQuotationLine(VENDOR_A_TENANT, quotationA, revisionA, VENDOR_A_PRODUCT_ID);
         createQuotationLine(VENDOR_B_TENANT, quotationB, revisionB, VENDOR_B_PRODUCT_ID);
 
@@ -265,6 +283,9 @@ class P007CrmQuotationAndAuditTenantDmlIsolationTest {
             Long.class, VENDOR_A_TENANT, "P007_PROVIDER");
         paymentAccountB = db.queryForObject("SELECT id FROM vendor_payment_accounts WHERE tenant_id=? AND provider_key=?",
             Long.class, VENDOR_B_TENANT, "P007_PROVIDER");
+        rejects("vendor payment account cross-tenant update", () -> db.update("""
+            UPDATE vendor_payment_accounts SET tenant_id=? WHERE tenant_id=? AND id=?
+            """, VENDOR_B_TENANT, VENDOR_A_TENANT, paymentAccountA));
         rejects("payment account foreign submitter", () -> db.update(account,
             VENDOR_A_TENANT, "P007_FOREIGN_SUBMITTER", "p007-a-foreign-submit", VENDOR_B, VENDOR_A));
         rejects("payment account foreign updater", () -> db.update(account,
@@ -294,6 +315,9 @@ class P007CrmQuotationAndAuditTenantDmlIsolationTest {
             "p007/vendor-a/image.png", "image/png", "2".repeat(64), "Vendor A product", VENDOR_A);
         db.update(image, "p007-image-b", VENDOR_B_TENANT, VENDOR_B_PRODUCT_ID,
             "p007/vendor-b/image.png", "image/png", "3".repeat(64), "Vendor B product", VENDOR_B);
+        rejects("product image metadata cross-tenant update", () -> db.update("""
+            UPDATE product_image_metadata SET tenant_id=? WHERE tenant_id=? AND id=?
+            """, VENDOR_B_TENANT, VENDOR_A_TENANT, "p007-image-a"));
         rejects("product image foreign product", () -> db.update(image,
             "p007-image-a-foreign-product", VENDOR_A_TENANT, VENDOR_B_PRODUCT_ID,
             "p007/vendor-a/foreign-product.png", "image/png", "4".repeat(64), "foreign product", VENDOR_A));

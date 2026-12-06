@@ -76,15 +76,15 @@ class P007CrmQuotationAndAuditTenantDmlIsolationTest {
         enquiryB = db.queryForObject("SELECT id FROM marketplace_enquiries WHERE tenant_id=? AND contact_email=?",
             Long.class, VENDOR_B_TENANT, ENQUIRY_B);
 
+        db.update("INSERT INTO registers(id,tenant_id,branch_id) VALUES(?,?,?),(?,?,?)",
+            REGISTER_A, VENDOR_A_TENANT, VENDOR_A_BRANCH,
+            REGISTER_B, VENDOR_B_TENANT, VENDOR_B_BRANCH);
         db.update("""
             INSERT INTO pos_sessions(id,tenant_id,branch_id,cashier,register_id,state,opening_float)
             VALUES(?,?,?,? ,?,'OPEN',0),(?,?,?,? ,?,'OPEN',0)
             """,
             SESSION_A, VENDOR_A_TENANT, VENDOR_A_BRANCH, VENDOR_A, REGISTER_A,
             SESSION_B, VENDOR_B_TENANT, VENDOR_B_BRANCH, VENDOR_B, REGISTER_B);
-        db.update("INSERT INTO registers(id,tenant_id,branch_id) VALUES(?,?,?),(?,?,?)",
-            REGISTER_A, VENDOR_A_TENANT, VENDOR_A_BRANCH,
-            REGISTER_B, VENDOR_B_TENANT, VENDOR_B_BRANCH);
         seedPosOrder(POS_ORDER_A, VENDOR_A_TENANT, VENDOR_A_BRANCH, VENDOR_A,
             SESSION_A, "p007-pos-order-a-key", "c".repeat(64), 5701L);
         seedPosOrder(POS_ORDER_B, VENDOR_B_TENANT, VENDOR_B_BRANCH, VENDOR_B,
@@ -306,9 +306,9 @@ class P007CrmQuotationAndAuditTenantDmlIsolationTest {
         rejects("product image null tenant", () -> db.update("""
             INSERT INTO product_image_metadata(id,tenant_id,product_id,object_key,content_type,byte_size,
                 sha256,alt_text,created_by,created_at)
-            VALUES(NULL,?,?,?,?,20,?,?,?,CURRENT_TIMESTAMP)
-            """, VENDOR_A_PRODUCT_ID, "p007/vendor-a/null-tenant.png", "image/png",
-            "7".repeat(64), "null tenant", VENDOR_A));
+            VALUES(?,NULL,?,?,?,20,?,?,?,CURRENT_TIMESTAMP)
+            """, "p007-image-null-tenant", VENDOR_A_PRODUCT_ID,
+            "p007/vendor-a/null-tenant.png", "image/png", "7".repeat(64), "null tenant", VENDOR_A));
         rejects("product image oversized content", () -> db.update(image,
             "p007-image-a-too-large", VENDOR_A_TENANT, VENDOR_A_PRODUCT_ID,
             "p007/vendor-a/too-large.png", "image/png", "8".repeat(64), "oversized", VENDOR_A));

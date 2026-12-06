@@ -1,0 +1,486 @@
+package com.saumya.pos;
+
+import com.saumya.pos.isolation.TenantIsolationFixture;
+import com.saumya.pos.isolation.TenantIsolationFixture.Seed;
+import java.math.BigDecimal;
+import java.sql.Timestamp;
+import java.time.Instant;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.transaction.annotation.Transactional;
+
+import static com.saumya.pos.isolation.TenantIsolationFixture.*;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+/**
+ * Database-backed ownership probes for the remaining CRM, enquiry, quotation,
+ * vendor payment-account, image metadata, export/receipt and audit families.
+ * Global customer-profile IDs remain global; tenant/customer relationships
+ * and all tenant-owned parents are checked through the actual composite FKs.
+ */
+@SpringBootTest(properties = {
+    "spring.datasource.url=${TEST_DB_URL:jdbc:h2:mem:p007-crm-quotation-audit;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1}",
+    "spring.datasource.username=${TEST_DB_USER:sa}",
+    "spring.datasource.password=${TEST_DB_PASSWORD:}",
+    "checkout.cleanup-enabled=false"
+})
+@ActiveProfiles("test")
+@Transactional
+class P007CrmQuotationAndAuditTenantDmlIsolationTest {
+    @Autowired JdbcTemplate db;
+    @Autowired PasswordEncoder passwords;
+
+    private Seed seed;
+    private static final String ENQUIRY_A = "p007-vendor-a-enquiry@example.test";
+    private static final String ENQUIRY_B = "p007-vendor-b-enquiry@example.test";
+    private static final String POS_ORDER_A = "p007-pos-order-a";
+    private static final String POS_ORDER_B = "p007-pos-order-b";
+    private static final String SESSION_A = "p007-session-a";
+    private static final String SESSION_B = "p007-session-b";
+    private static final long REGISTER_A = 9_877_101L;
+    private static final long REGISTER_B = 9_877_102L;
+
+    private long enquiryA;
+    private long enquiryB;
+    private long surveyA;
+    private long surveyB;
+    private long quotationA;
+    private long quotationB;
+    private long revisionA;
+    private long revisionB;
+    private long paymentAccountA;
+    private long paymentAccountB;
+
+    @BeforeEach
+    void seedTwoVendorCrmAndSalesContext() {
+        seed = new TenantIsolationFixture(db, passwords).seed();
+        db.update("""
+            INSERT INTO marketplace_enquiries(tenant_id,customer_id,product_id,product_name_snapshot,
+                contact_name,contact_email,contact_phone,message,consent_at,status,requester_hash)
+            VALUES(?,?,?,?,? ,?,NULL,?,CURRENT_TIMESTAMP,'NEW',?),
+                  (?,?,?,?,? ,?,NULL,?,CURRENT_TIMESTAMP,'NEW',?)
+            """,
+            VENDOR_A_TENANT, CUSTOMER_A_ID, VENDOR_A_PRODUCT_ID, "Vendor A product",
+            "Customer A", ENQUIRY_A, "P007 enquiry A", "a".repeat(64),
+            VENDOR_B_TENANT, CUSTOMER_B_ID, VENDOR_B_PRODUCT_ID, "Vendor B product",
+            "Customer B", ENQUIRY_B, "P007 enquiry B", "b".repeat(64));
+        enquiryA = db.queryForObject("SELECT id FROM marketplace_enquiries WHERE tenant_id=? AND contact_email=?",
+            Long.class, VENDOR_A_TENANT, ENQUIRY_A);
+        enquiryB = db.queryForObject("SELECT id FROM marketplace_enquiries WHERE tenant_id=? AND contact_email=?",
+            Long.class, VENDOR_B_TENANT, ENQUIRY_B);
+
+        db.update("""
+            INSERT INTO pos_sessions(id,tenant_id,branch_id,cashier,register_id,state,opening_float)
+            VALUES(?,?,?,? ,?,'OPEN',0),(?,?,?,? ,?,'OPEN',0)
+            """,
+            SESSION_A, VENDOR_A_TENANT, VENDOR_A_BRANCH, VENDOR_A, REGISTER_A,
+            SESSION_B, VENDOR_B_TENANT, VENDOR_B_BRANCH, VENDOR_B, REGISTER_B);
+        db.update("INSERT INTO registers(id,tenant_id,branch_id) VALUES(?,?,?),(?,?,?)",
+            REGISTER_A, VENDOR_A_TENANT, VENDOR_A_BRANCH,
+            REGISTER_B, VENDOR_B_TENANT, VENDOR_B_BRANCH);
+        seedPosOrder(POS_ORDER_A, VENDOR_A_TENANT, VENDOR_A_BRANCH, VENDOR_A,
+            SESSION_A, "p007-pos-order-a-key", "c".repeat(64), 5701L);
+        seedPosOrder(POS_ORDER_B, VENDOR_B_TENANT, VENDOR_B_BRANCH, VENDOR_B,
+            SESSION_B, "p007-pos-order-b-key", "d".repeat(64), 5702L);
+    }
+
+    @Test
+    void crmNotesEnquiriesAndSiteSurveysRejectForeignRelationshipAndActorRows() {
+        String crmNote = """
+            INSERT INTO vendor_customer_crm_notes(tenant_id,tenant_customer_id,note_text,created_by,updated_by)
+            VALUES(?,?,?, ?,?)
+            """;
+        db.update(crmNote, VENDOR_A_TENANT, "p004-a-customer-a", "Vendor A private note", VENDOR_A, VENDOR_A);
+        db.update(crmNote, VENDOR_B_TENANT, "p004-b-customer-b", "Vendor B private note", VENDOR_B, VENDOR_B);
+        rejects("CRM note foreign customer relationship", () -> db.update(crmNote,
+            VENDOR_A_TENANT, "p004-b-customer-b", "must not attach to Vendor B relationship", VENDOR_A, VENDOR_A));
+        rejects("CRM note foreign created-by employee", () -> db.update(crmNote,
+            VENDOR_A_TENANT, "p004-a-customer-a", "must not use Vendor B actor", VENDOR_B, VENDOR_A));
+        rejects("CRM note foreign updated-by employee", () -> db.update(crmNote,
+            VENDOR_A_TENANT, "p004-a-customer-a", "must not be updated by Vendor B", VENDOR_A, VENDOR_B));
+        rejects("CRM note null tenant", () -> db.update("""
+            INSERT INTO vendor_customer_crm_notes(tenant_id,tenant_customer_id,note_text,created_by,updated_by)
+            VALUES(NULL,?,?,?,?)
+            """, "p004-a-customer-a", "null tenant note", VENDOR_A, VENDOR_A));
+        rejects("CRM note blank text", () -> db.update(crmNote,
+            VENDOR_A_TENANT, "p004-a-customer-a", "   ", VENDOR_A, VENDOR_A));
+
+        String enquiryEvent = """
+            INSERT INTO marketplace_enquiry_status_events(tenant_id,enquiry_id,status,occurred_at)
+            VALUES(?,?, 'NEW',CURRENT_TIMESTAMP)
+            """;
+        db.update(enquiryEvent, VENDOR_A_TENANT, enquiryA);
+        db.update(enquiryEvent, VENDOR_B_TENANT, enquiryB);
+        rejects("enquiry event foreign enquiry", () -> db.update(enquiryEvent, VENDOR_A_TENANT, enquiryB));
+        rejects("enquiry event orphan enquiry", () -> db.update(enquiryEvent, VENDOR_A_TENANT, 9_879_901L));
+        rejects("enquiry event null tenant", () -> db.update("""
+            INSERT INTO marketplace_enquiry_status_events(tenant_id,enquiry_id,status,occurred_at)
+            VALUES(NULL,?,'NEW',CURRENT_TIMESTAMP)
+            """, enquiryA));
+
+        rejects("marketplace enquiry foreign product", () -> db.update("""
+            INSERT INTO marketplace_enquiries(tenant_id,customer_id,product_id,product_name_snapshot,
+                contact_name,contact_email,message,consent_at,status,requester_hash)
+            VALUES(?,?,?,?,? ,?,? ,CURRENT_TIMESTAMP,'NEW',?)
+            """, VENDOR_A_TENANT, CUSTOMER_A_ID, VENDOR_B_PRODUCT_ID, "foreign product",
+            "Customer A", "p007-foreign-product@example.test", "foreign product", "e".repeat(64)));
+        rejects("marketplace enquiry foreign customer relationship", () -> db.update("""
+            INSERT INTO marketplace_enquiries(tenant_id,customer_id,product_id,product_name_snapshot,
+                contact_name,contact_email,message,consent_at,status,requester_hash)
+            VALUES(?,?,?,?,? ,?,? ,CURRENT_TIMESTAMP,'NEW',?)
+            """, VENDOR_A_TENANT, CUSTOMER_B_ID, VENDOR_A_PRODUCT_ID, "Vendor A product",
+            "Customer B", "p007-foreign-customer@example.test", "foreign relationship", "f".repeat(64)));
+        rejects("marketplace enquiry orphan product", () -> db.update("""
+            INSERT INTO marketplace_enquiries(tenant_id,customer_id,product_id,product_name_snapshot,
+                contact_name,contact_email,message,consent_at,status,requester_hash)
+            VALUES(?,?,?,?,? ,?,? ,CURRENT_TIMESTAMP,'NEW',?)
+            """, VENDOR_A_TENANT, CUSTOMER_A_ID, 9_879_902L, "orphan product",
+            "Customer A", "p007-orphan-product@example.test", "orphan product", "0".repeat(64)));
+        rejects("marketplace enquiry null tenant", () -> db.update("""
+            INSERT INTO marketplace_enquiries(tenant_id,customer_id,product_id,contact_name,contact_email,
+                message,consent_at,status,requester_hash)
+            VALUES(NULL,?,?,?,? ,?,CURRENT_TIMESTAMP,'NEW',?)
+            """, CUSTOMER_A_ID, VENDOR_A_PRODUCT_ID, "Customer A",
+            "p007-null-tenant@example.test", "null tenant", "1".repeat(64)));
+
+        String survey = """
+            INSERT INTO site_surveys(tenant_id,enquiry_id,site_address,scheduled_at,status,roof_type,
+                monthly_consumption_kwh,proposed_capacity_kw,notes,findings,assigned_to,created_by,
+                updated_by,created_at,updated_at)
+            VALUES(?,?,?, ?, 'SCHEDULED',NULL,NULL,NULL,NULL,NULL,?,?,?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)
+            """;
+        db.update(survey, VENDOR_A_TENANT, enquiryA, "Vendor A site", futureTimestamp(), VENDOR_A, VENDOR_A, VENDOR_A);
+        db.update(survey, VENDOR_B_TENANT, enquiryB, "Vendor B site", futureTimestamp(), VENDOR_B, VENDOR_B, VENDOR_B);
+        surveyA = db.queryForObject("SELECT id FROM site_surveys WHERE tenant_id=? AND enquiry_id=?",
+            Long.class, VENDOR_A_TENANT, enquiryA);
+        surveyB = db.queryForObject("SELECT id FROM site_surveys WHERE tenant_id=? AND enquiry_id=?",
+            Long.class, VENDOR_B_TENANT, enquiryB);
+        rejects("site survey foreign enquiry", () -> db.update(survey,
+            VENDOR_A_TENANT, enquiryB, "foreign enquiry site", futureTimestamp(), VENDOR_A, VENDOR_A, VENDOR_A));
+        rejects("site survey foreign assigned employee", () -> db.update(survey,
+            VENDOR_A_TENANT, enquiryA, "foreign assignee site", futureTimestamp(), VENDOR_B, VENDOR_A, VENDOR_A));
+        rejects("site survey foreign creator", () -> db.update(survey,
+            VENDOR_A_TENANT, enquiryA, "foreign creator site", futureTimestamp(), VENDOR_A, VENDOR_B, VENDOR_A));
+        rejects("site survey foreign updater", () -> db.update(survey,
+            VENDOR_A_TENANT, enquiryA, "foreign updater site", futureTimestamp(), VENDOR_A, VENDOR_A, VENDOR_B));
+        rejects("site survey orphan enquiry", () -> db.update(survey,
+            VENDOR_A_TENANT, 9_879_903L, "orphan enquiry site", futureTimestamp(), VENDOR_A, VENDOR_A, VENDOR_A));
+        rejects("site survey null tenant", () -> db.update("""
+            INSERT INTO site_surveys(tenant_id,enquiry_id,site_address,scheduled_at,status,
+                assigned_to,created_by,updated_by,created_at,updated_at)
+            VALUES(NULL,?,?,?,'SCHEDULED',?,?,?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)
+            """, enquiryA, "null tenant site", futureTimestamp(), VENDOR_A, VENDOR_A, VENDOR_A));
+
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM site_surveys WHERE tenant_id IN (?,?)",
+            Integer.class, VENDOR_A_TENANT, VENDOR_B_TENANT)).isEqualTo(2);
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM marketplace_enquiries WHERE tenant_id IN (?,?)",
+            Integer.class, VENDOR_A_TENANT, VENDOR_B_TENANT)).isEqualTo(2);
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM vendor_customer_crm_notes WHERE tenant_id IN (?,?)",
+            Integer.class, VENDOR_A_TENANT, VENDOR_B_TENANT)).isEqualTo(2);
+        assertThat(surveyA).isPositive();
+        assertThat(surveyB).isPositive();
+    }
+
+    @Test
+    void quotationsRevisionsLinesAndAuditEventsRejectForeignTenantParents() {
+        quotationA = createQuotation(VENDOR_A_TENANT, enquiryA, CUSTOMER_A_ID, VENDOR_A);
+        quotationB = createQuotation(VENDOR_B_TENANT, enquiryB, CUSTOMER_B_ID, VENDOR_B);
+        revisionA = createRevision(VENDOR_A_TENANT, quotationA, VENDOR_A);
+        revisionB = createRevision(VENDOR_B_TENANT, quotationB, VENDOR_B);
+        createQuotationLine(VENDOR_A_TENANT, quotationA, revisionA, VENDOR_A_PRODUCT_ID);
+        createQuotationLine(VENDOR_B_TENANT, quotationB, revisionB, VENDOR_B_PRODUCT_ID);
+
+        String revision = """
+            INSERT INTO quotation_revisions(tenant_id,quotation_id,revision_number,status,currency,valid_until,
+                subtotal,tax_total,total,terms,created_by,created_at)
+            VALUES(?,?,2,'DRAFT','INR',?,100.00,0.00,100.00,'P007 revision',?,CURRENT_TIMESTAMP)
+            """;
+        rejects("quotation revision foreign quotation", () -> db.update(revision,
+            VENDOR_A_TENANT, quotationB, futureTimestamp(), VENDOR_A));
+        rejects("quotation revision foreign creator", () -> db.update(revision,
+            VENDOR_A_TENANT, quotationA, futureTimestamp(), VENDOR_B));
+        rejects("quotation revision orphan quotation", () -> db.update(revision,
+            VENDOR_A_TENANT, 9_879_904L, futureTimestamp(), VENDOR_A));
+        rejects("quotation revision null tenant", () -> db.update("""
+            INSERT INTO quotation_revisions(tenant_id,quotation_id,revision_number,status,currency,valid_until,
+                subtotal,tax_total,total,terms,created_by,created_at)
+            VALUES(NULL,?,2,'DRAFT','INR',?,100.00,0.00,100.00,'P007 null tenant',?,CURRENT_TIMESTAMP)
+            """, quotationA, futureTimestamp(), VENDOR_A));
+
+        String line = """
+            INSERT INTO quotation_lines(tenant_id,quotation_revision_id,quotation_id,revision_number,line_number,
+                product_id,product_name_snapshot,quantity,list_price,unit_price,discount_percent,tax_rate,tax_amount,line_total)
+            VALUES(?,?,?,?,2,?,?,1,100.00,100.00,0.00,0.00,0.00,100.00)
+            """;
+        rejects("quotation line foreign quotation", () -> db.update(line,
+            VENDOR_A_TENANT, revisionA, quotationB, 1, VENDOR_A_PRODUCT_ID, "foreign quotation"));
+        rejects("quotation line foreign revision", () -> db.update(line,
+            VENDOR_A_TENANT, revisionB, quotationA, 1, VENDOR_A_PRODUCT_ID, "foreign revision"));
+        rejects("quotation line foreign product", () -> db.update(line,
+            VENDOR_A_TENANT, revisionA, quotationA, 1, VENDOR_B_PRODUCT_ID, "foreign product"));
+        rejects("quotation line orphan revision", () -> db.update(line,
+            VENDOR_A_TENANT, 9_879_905L, quotationA, 1, VENDOR_A_PRODUCT_ID, "orphan revision"));
+        rejects("quotation line null tenant", () -> db.update("""
+            INSERT INTO quotation_lines(tenant_id,quotation_revision_id,quotation_id,revision_number,line_number,
+                product_id,product_name_snapshot,quantity,list_price,unit_price,discount_percent,tax_rate,tax_amount,line_total)
+            VALUES(NULL,?,?,?,?,?, ?,1,100.00,100.00,0.00,0.00,0.00,100.00)
+            """, revisionA, quotationA, 1, 2, VENDOR_A_PRODUCT_ID, "null tenant"));
+
+        String quotationAudit = """
+            INSERT INTO quotation_audit_events(tenant_id,quotation_id,revision_id,actor_type,actor_username,
+                customer_id,action,reason,occurred_at)
+            VALUES(?,?,?,'VENDOR',?,NULL,'QUOTATION_SENT','P007 audit',CURRENT_TIMESTAMP)
+            """;
+        db.update(quotationAudit, VENDOR_A_TENANT, quotationA, revisionA, VENDOR_A);
+        db.update(quotationAudit, VENDOR_B_TENANT, quotationB, revisionB, VENDOR_B);
+        rejects("quotation audit foreign quotation", () -> db.update(quotationAudit,
+            VENDOR_A_TENANT, quotationB, revisionA, VENDOR_A));
+        rejects("quotation audit foreign revision", () -> db.update(quotationAudit,
+            VENDOR_A_TENANT, quotationA, revisionB, VENDOR_A));
+        rejects("quotation audit orphan quotation", () -> db.update(quotationAudit,
+            VENDOR_A_TENANT, 9_879_906L, revisionA, VENDOR_A));
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM quotation_lines WHERE tenant_id IN (?,?)",
+            Integer.class, VENDOR_A_TENANT, VENDOR_B_TENANT)).isEqualTo(2);
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM quotation_audit_events WHERE tenant_id IN (?,?)",
+            Integer.class, VENDOR_A_TENANT, VENDOR_B_TENANT)).isEqualTo(2);
+    }
+
+    @Test
+    void vendorPaymentAccountsAndProductImageMetadataRejectForeignTenantParentsAndActors() {
+        String account = """
+            INSERT INTO vendor_payment_accounts(tenant_id,provider_key,merchant_account_reference,status,
+                verification_reference,verified_at,rejection_reason,submitted_by,updated_by,submitted_at,updated_at)
+            VALUES(?,?,?,'PENDING_VERIFICATION',NULL,NULL,NULL,?,?,CURRENT_TIMESTAMP(6),CURRENT_TIMESTAMP(6))
+            """;
+        db.update(account, VENDOR_A_TENANT, "P007_PROVIDER", "p007-vendor-a-merchant", VENDOR_A, VENDOR_A);
+        db.update(account, VENDOR_B_TENANT, "P007_PROVIDER", "p007-vendor-b-merchant", VENDOR_B, VENDOR_B);
+        paymentAccountA = db.queryForObject("SELECT id FROM vendor_payment_accounts WHERE tenant_id=? AND provider_key=?",
+            Long.class, VENDOR_A_TENANT, "P007_PROVIDER");
+        paymentAccountB = db.queryForObject("SELECT id FROM vendor_payment_accounts WHERE tenant_id=? AND provider_key=?",
+            Long.class, VENDOR_B_TENANT, "P007_PROVIDER");
+        rejects("payment account foreign submitter", () -> db.update(account,
+            VENDOR_A_TENANT, "P007_FOREIGN_SUBMITTER", "p007-a-foreign-submit", VENDOR_B, VENDOR_A));
+        rejects("payment account foreign updater", () -> db.update(account,
+            VENDOR_A_TENANT, "P007_FOREIGN_UPDATER", "p007-a-foreign-update", VENDOR_A, VENDOR_B));
+        rejects("payment account duplicate tenant provider", () -> db.update(account,
+            VENDOR_A_TENANT, "P007_PROVIDER", "p007-a-duplicate", VENDOR_A, VENDOR_A));
+
+        String accountEvent = """
+            INSERT INTO vendor_payment_account_events(tenant_id,account_id,actor_username,action,reason,occurred_at)
+            VALUES(?,?,?,'SUBMITTED','P007 account event',CURRENT_TIMESTAMP(6))
+            """;
+        db.update(accountEvent, VENDOR_A_TENANT, paymentAccountA, VENDOR_A);
+        db.update(accountEvent, VENDOR_B_TENANT, paymentAccountB, VENDOR_B);
+        rejects("payment account event foreign account", () -> db.update(accountEvent,
+            VENDOR_A_TENANT, paymentAccountB, VENDOR_A));
+        rejects("payment account event foreign actor", () -> db.update(accountEvent,
+            VENDOR_A_TENANT, paymentAccountA, VENDOR_B));
+        rejects("payment account event orphan account", () -> db.update(accountEvent,
+            VENDOR_A_TENANT, 9_879_907L, VENDOR_A));
+
+        String image = """
+            INSERT INTO product_image_metadata(id,tenant_id,product_id,object_key,content_type,byte_size,
+                sha256,alt_text,created_by,created_at)
+            VALUES(?,?,?,?,?,20,?,?,?,CURRENT_TIMESTAMP)
+            """;
+        db.update(image, "p007-image-a", VENDOR_A_TENANT, VENDOR_A_PRODUCT_ID,
+            "p007/vendor-a/image.png", "image/png", "2".repeat(64), "Vendor A product", VENDOR_A);
+        db.update(image, "p007-image-b", VENDOR_B_TENANT, VENDOR_B_PRODUCT_ID,
+            "p007/vendor-b/image.png", "image/png", "3".repeat(64), "Vendor B product", VENDOR_B);
+        rejects("product image foreign product", () -> db.update(image,
+            "p007-image-a-foreign-product", VENDOR_A_TENANT, VENDOR_B_PRODUCT_ID,
+            "p007/vendor-a/foreign-product.png", "image/png", "4".repeat(64), "foreign product", VENDOR_A));
+        rejects("product image foreign actor", () -> db.update(image,
+            "p007-image-a-foreign-actor", VENDOR_A_TENANT, VENDOR_A_PRODUCT_ID,
+            "p007/vendor-a/foreign-actor.png", "image/png", "5".repeat(64), "foreign actor", VENDOR_B));
+        rejects("product image orphan product", () -> db.update(image,
+            "p007-image-a-orphan", VENDOR_A_TENANT, 9_879_908L,
+            "p007/vendor-a/orphan.png", "image/png", "6".repeat(64), "orphan product", VENDOR_A));
+        rejects("product image null tenant", () -> db.update("""
+            INSERT INTO product_image_metadata(id,tenant_id,product_id,object_key,content_type,byte_size,
+                sha256,alt_text,created_by,created_at)
+            VALUES(NULL,?,?,?,?,20,?,?,?,CURRENT_TIMESTAMP)
+            """, VENDOR_A_PRODUCT_ID, "p007/vendor-a/null-tenant.png", "image/png",
+            "7".repeat(64), "null tenant", VENDOR_A));
+        rejects("product image oversized content", () -> db.update(image,
+            "p007-image-a-too-large", VENDOR_A_TENANT, VENDOR_A_PRODUCT_ID,
+            "p007/vendor-a/too-large.png", "image/png", "8".repeat(64), "oversized", VENDOR_A));
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM product_image_metadata WHERE tenant_id IN (?,?)",
+            Integer.class, VENDOR_A_TENANT, VENDOR_B_TENANT)).isEqualTo(2);
+    }
+
+    @Test
+    void reportReceiptAndActorAuditRowsRejectCrossTenantBranchOrderAndEmployeeReferences() {
+        String report = """
+            INSERT INTO report_export_audit(id,tenant_id,branch_id,actor,report_kind,from_date,to_date,
+                channel,row_count,content_sha256,reason,created_at)
+            VALUES(?,?,?,?, 'SALES',DATE '2026-01-01',DATE '2026-12-31','ALL',1,?,?,CURRENT_TIMESTAMP)
+            """;
+        db.update(report, "p007-report-a", VENDOR_A_TENANT, VENDOR_A_BRANCH, VENDOR_A,
+            "9".repeat(64), "P007 export");
+        db.update(report, "p007-report-b", VENDOR_B_TENANT, VENDOR_B_BRANCH, VENDOR_B,
+            "a".repeat(64), "P007 export");
+        rejects("report audit foreign branch", () -> db.update(report,
+            "p007-report-a-foreign-branch", VENDOR_A_TENANT, VENDOR_B_BRANCH, VENDOR_A,
+            "b".repeat(64), "foreign branch"));
+        rejects("report audit foreign actor", () -> db.update(report,
+            "p007-report-a-foreign-actor", VENDOR_A_TENANT, VENDOR_A_BRANCH, VENDOR_B,
+            "c".repeat(64), "foreign actor"));
+        rejects("report audit null tenant", () -> db.update("""
+            INSERT INTO report_export_audit(id,tenant_id,branch_id,actor,report_kind,from_date,to_date,
+                channel,row_count,content_sha256,reason,created_at)
+            VALUES(?,NULL,?,?,'SALES',DATE '2026-01-01',DATE '2026-12-31','ALL',1,?,?,CURRENT_TIMESTAMP)
+            """, "p007-report-null", VENDOR_A_BRANCH, VENDOR_A,
+            "d".repeat(64), "null tenant"));
+
+        String receipt = """
+            INSERT INTO receipt_document_audit(id,tenant_id,branch_id,order_id,actor,reason,
+                content_sha256,content_length,created_at)
+            VALUES(?,?,?,?,?,?,?,100,CURRENT_TIMESTAMP(6))
+            """;
+        db.update(receipt, "p007-receipt-a", VENDOR_A_TENANT, VENDOR_A_BRANCH, POS_ORDER_A,
+            VENDOR_A, "P007 receipt", "e".repeat(64));
+        db.update(receipt, "p007-receipt-b", VENDOR_B_TENANT, VENDOR_B_BRANCH, POS_ORDER_B,
+            VENDOR_B, "P007 receipt", "f".repeat(64));
+        rejects("receipt document foreign order", () -> db.update(receipt,
+            "p007-receipt-a-foreign-order", VENDOR_A_TENANT, VENDOR_A_BRANCH, POS_ORDER_B,
+            VENDOR_A, "foreign order", "0".repeat(64)));
+        rejects("receipt document foreign actor", () -> db.update(receipt,
+            "p007-receipt-a-foreign-actor", VENDOR_A_TENANT, VENDOR_A_BRANCH, POS_ORDER_A,
+            VENDOR_B, "foreign actor", "1".repeat(64)));
+        rejects("receipt document foreign branch", () -> db.update(receipt,
+            "p007-receipt-a-foreign-branch", VENDOR_A_TENANT, VENDOR_B_BRANCH, POS_ORDER_A,
+            VENDOR_A, "foreign branch", "2".repeat(64)));
+
+        String accessAudit = """
+            INSERT INTO vendor_access_audit_events(tenant_id,actor_username,subject_username,resource_type,
+                resource_id,action,reason,correlation_id,occurred_at)
+            VALUES(?,?,?,?,?,'LEAD_VIEW','P007 audit',?,CURRENT_TIMESTAMP)
+            """;
+        db.update(accessAudit, VENDOR_A_TENANT, VENDOR_A, VENDOR_A, "LEAD", "p007-lead-a", "p007-a");
+        db.update(accessAudit, VENDOR_B_TENANT, VENDOR_B, VENDOR_B, "LEAD", "p007-lead-b", "p007-b");
+        rejects("vendor access audit foreign actor", () -> db.update(accessAudit,
+            VENDOR_A_TENANT, VENDOR_B, VENDOR_A, "LEAD", "p007-foreign-actor", "p007-a-foreign"));
+        rejects("vendor access audit foreign subject", () -> db.update(accessAudit,
+            VENDOR_A_TENANT, VENDOR_A, VENDOR_B, "LEAD", "p007-foreign-subject", "p007-a-subject"));
+
+        String profileAudit = """
+            INSERT INTO tenant_profile_audit_events(tenant_id,actor_username,action,changed_fields,
+                before_version,after_version,occurred_at)
+            VALUES(?,?, 'PROFILE_UPDATED','name',0,1,CURRENT_TIMESTAMP(6))
+            """;
+        db.update(profileAudit, VENDOR_A_TENANT, VENDOR_A);
+        db.update(profileAudit, VENDOR_B_TENANT, VENDOR_B);
+        rejects("tenant profile audit foreign employee", () -> db.update(profileAudit,
+            VENDOR_A_TENANT, VENDOR_B));
+        rejects("tenant profile audit invalid version", () -> db.update("""
+            INSERT INTO tenant_profile_audit_events(tenant_id,actor_username,action,changed_fields,
+                before_version,after_version,occurred_at)
+            VALUES(?,?,'PROFILE_UPDATED','name',2,1,CURRENT_TIMESTAMP(6))
+            """, VENDOR_A_TENANT, VENDOR_A));
+
+        String branchEvent = """
+            INSERT INTO branch_settings_events(id,tenant_id,branch_id,actor,reason,before_state,after_state,created_at)
+            VALUES(?,?,?,?,'P007 branch change','{}','{}',CURRENT_TIMESTAMP)
+            """;
+        db.update(branchEvent, "p007-branch-a", VENDOR_A_TENANT, VENDOR_A_BRANCH, VENDOR_A);
+        db.update(branchEvent, "p007-branch-b", VENDOR_B_TENANT, VENDOR_B_BRANCH, VENDOR_B);
+        rejects("branch settings event foreign branch", () -> db.update(branchEvent,
+            "p007-branch-a-foreign", VENDOR_A_TENANT, VENDOR_B_BRANCH, VENDOR_A));
+
+        String promotionAudit = """
+            INSERT INTO catalog_promotion_audit(id,tenant_id,product_id,previous_percent,new_percent,
+                actor,reason,created_at)
+            VALUES(?,?,?,0.00,10.00,?,'P007 promotion',CURRENT_TIMESTAMP)
+            """;
+        db.update(promotionAudit, "p007-promotion-a", VENDOR_A_TENANT, VENDOR_A_PRODUCT_ID, VENDOR_A);
+        db.update(promotionAudit, "p007-promotion-b", VENDOR_B_TENANT, VENDOR_B_PRODUCT_ID, VENDOR_B);
+        rejects("promotion audit foreign product", () -> db.update(promotionAudit,
+            "p007-promotion-a-foreign", VENDOR_A_TENANT, VENDOR_B_PRODUCT_ID, VENDOR_A));
+        rejects("promotion audit orphan product", () -> db.update(promotionAudit,
+            "p007-promotion-a-orphan", VENDOR_A_TENANT, 9_879_909L, VENDOR_A));
+
+        String slaPolicy = """
+            INSERT INTO service_sla_policies(tenant_id,case_type,priority,response_target_minutes,
+                resolution_target_minutes,updated_by,updated_reason,created_at,updated_at)
+            VALUES(?,'SERVICE_REQUEST','NORMAL',60,240,?,'P007 policy',CURRENT_TIMESTAMP(6),CURRENT_TIMESTAMP(6))
+            """;
+        db.update(slaPolicy, VENDOR_A_TENANT, VENDOR_A);
+        db.update(slaPolicy, VENDOR_B_TENANT, VENDOR_B);
+        String slaPolicyAudit = """
+            INSERT INTO service_sla_policy_audit(tenant_id,case_type,priority,change_type,
+                previous_response_target_minutes,previous_resolution_target_minutes,response_target_minutes,
+                resolution_target_minutes,actor_username,reason,occurred_at)
+            VALUES(?,'SERVICE_REQUEST','NORMAL','UPDATED',60,240,60,240,?,'P007 audit',CURRENT_TIMESTAMP(6))
+            """;
+        db.update(slaPolicyAudit, VENDOR_A_TENANT, VENDOR_A);
+        db.update(slaPolicyAudit, VENDOR_B_TENANT, VENDOR_B);
+        rejects("SLA policy audit foreign policy", () -> db.update("""
+            INSERT INTO service_sla_policy_audit(tenant_id,case_type,priority,change_type,
+                previous_response_target_minutes,previous_resolution_target_minutes,response_target_minutes,
+                resolution_target_minutes,actor_username,reason,occurred_at)
+            VALUES(?,'SERVICE_REQUEST','HIGH','UPDATED',60,240,60,240,?,'P007 foreign policy',CURRENT_TIMESTAMP(6))
+            """, VENDOR_A_TENANT, VENDOR_A));
+        rejects("SLA policy audit foreign actor", () -> db.update(slaPolicyAudit, VENDOR_A_TENANT, VENDOR_B));
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM report_export_audit WHERE tenant_id IN (?,?)",
+            Integer.class, VENDOR_A_TENANT, VENDOR_B_TENANT)).isEqualTo(2);
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM receipt_document_audit WHERE tenant_id IN (?,?)",
+            Integer.class, VENDOR_A_TENANT, VENDOR_B_TENANT)).isEqualTo(2);
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM vendor_access_audit_events WHERE tenant_id IN (?,?)",
+            Integer.class, VENDOR_A_TENANT, VENDOR_B_TENANT)).isEqualTo(2);
+    }
+
+    private long createQuotation(long tenant, long enquiry, long customer, String actor) {
+        db.update("""
+            INSERT INTO quotations(tenant_id,enquiry_id,customer_id,latest_revision_number,status,
+                created_by,updated_by,created_at,updated_at)
+            VALUES(?,?,?,1,'OPEN',?,?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)
+            """, tenant, enquiry, customer, actor, actor);
+        return db.queryForObject("SELECT id FROM quotations WHERE tenant_id=? AND enquiry_id=?",
+            Long.class, tenant, enquiry);
+    }
+
+    private long createRevision(long tenant, long quotation, String actor) {
+        db.update("""
+            INSERT INTO quotation_revisions(tenant_id,quotation_id,revision_number,status,currency,valid_until,
+                subtotal,tax_total,total,terms,created_by,created_at)
+            VALUES(?, ?,1,'DRAFT','INR',?,100.00,0.00,100.00,'P007 terms',?,CURRENT_TIMESTAMP)
+            """, tenant, quotation, futureTimestamp(), actor);
+        return db.queryForObject("SELECT id FROM quotation_revisions WHERE tenant_id=? AND quotation_id=?",
+            Long.class, tenant, quotation);
+    }
+
+    private void createQuotationLine(long tenant, long quotation, long revision, long product) {
+        db.update("""
+            INSERT INTO quotation_lines(tenant_id,quotation_revision_id,quotation_id,revision_number,line_number,
+                product_id,product_name_snapshot,quantity,list_price,unit_price,discount_percent,tax_rate,tax_amount,line_total)
+            VALUES(?,?,?,?,1,?,'P007 product',1,100.00,100.00,0.00,0.00,0.00,100.00)
+            """, tenant, revision, quotation, 1, product);
+    }
+
+    private void seedPosOrder(String id, long tenant, long branch, String cashier, String session,
+            String key, String hash, long receiptNumber) {
+        db.update("""
+            INSERT INTO orders(id,tenant_id,branch_id,cashier,session_id,sales_channel,idempotency_key,
+                request_hash,total,cash_received,change_given,receipt_number,tax_invoice,status,stock_branch_id,payment_method)
+            VALUES(?,?,?,?,?,'IN_STORE',?,?,100.00,100.00,0.00,?,FALSE,'PAID',?,'CASH')
+            """, id, tenant, branch, cashier, session, key, hash, receiptNumber, branch);
+    }
+
+    private static Timestamp futureTimestamp() {
+        return Timestamp.from(Instant.now().plusSeconds(86_400));
+    }
+
+    private static void rejects(String assertion, org.assertj.core.api.ThrowableAssert.ThrowingCallable operation) {
+        assertThatThrownBy(operation)
+            .as(assertion + " must be rejected by the tenant-owned schema")
+            .isInstanceOf(DataIntegrityViolationException.class);
+    }
+}

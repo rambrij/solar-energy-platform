@@ -1,0 +1,291 @@
+# Implementation Gap Analysis — Saumya Solar Energy Platform
+
+**Review date:** 2026-12-06  
+**Repository:** https://github.com/rambrij/solar-energy-platform  
+**Base branch:** develop  
+**Reviewed base commit:** e1b68521baef29d4f8d8fb5907e77ff9fcb141b3  
+**Feature branch:** feature/phase1-implementation-gap-analysis  
+**Business authority:** saumya-solar-energy-solution-requirements.md — Version 2.0  
+**Technical authority:** saumya-solar-production-ready-srs-hld.md — Version 2.0  
+**Phase:** 1 — Analyze, validate, document and propose  
+**Implementation status:** NOT STARTED — explicit approval required
+
+---
+
+## 1. Executive summary
+
+The current develop branch contains a substantial implementation of the Version 2.0 solar marketplace and vendor POS platform. This is not a greenfield application. The repository is a Spring Boot modular monolith with a React 19 / TypeScript / Vite frontend, a consolidated MySQL 8.4 Flyway schema, and established automated coverage across backend, frontend and browser journeys.
+
+The inspected source tree contains 963 tracked files, including 426 backend production Java files, 184 backend Java test files, 207 frontend TypeScript/TSX files, 91 frontend unit/component test files, and two Playwright E2E support/spec files. The consolidated V1 schema defines 129 tables. The code is organized into existing domain areas for identity, platform, tenant, membership, catalog, cart, checkout, inventory, retail/POS, returns, subscriptions, marketplace, installation, service, warranty, reporting, documents and integration events.
+
+**The principal finding is that the product's core commercial and operational vertical slices are already represented in code.** The repository already contains explicit Customer/Vendor/Platform actor contexts, vendor role assignments, subscription entitlement filtering, platform-selected seller resolution, single-vendor carts, individual product and solar package purchasing, cashier/register/shift flows, POS tenders and reconciliation, stock reservation, CRM/quotations, shipping, installation, service and warranty workflows. The customer product/package flow already includes Add to Cart and Buy Now interactions. The report therefore does not recommend replacing these capabilities or duplicating their business logic.
+
+The principal outstanding items are assurance and production-readiness gates rather than evidence that the entire application is missing:
+
+1. The maintained security inventory still classifies the exhaustive service-boundary direct-denial/no-side-effect matrix as incomplete. A passing controller/runtime authorization suite is valuable evidence, but it is not the same as complete method-by-method proof for every public application-service entry point.
+2. Tenant-owned table discovery and composite ownership metadata are checked by a MySQL-specific schema test. However, the current tenant persistence review still identifies resource-family DML probes that have not been completed for every tenant-owned child family.
+3. Live vendor-direct payment is not ready for production: the repository has an adapter interface/SPI but no concrete live PSP connector, no implemented provider-backed merchant-account verification path, and no inbound provider webhook controller. Mock payment is correctly restricted to local/test profiles.
+4. Live platform subscription payment and real SMS/WhatsApp delivery are also not implemented as production integrations. The current mock subscription billing and mock messaging paths are not production substitutes.
+5. The develop branch is currently unprotected in GitHub (protected=false), so successful checks are not enforced as required branch-protection checks.
+6. Full WCAG 2.2 AA evidence is limited to the automated workspace-navigation scan; the SRS target applies to core transactional screens as well.
+7. The specified load, latency, availability and recovery targets have not been demonstrated by an automated load/restore test suite in the current workflow.
+
+No confirmed cross-tenant exploit was established by this review. The security findings below are framed as incomplete assurance evidence and release risks, not as proven vulnerabilities. No application code, database migration, API, configuration or business behavior has been changed.
+
+## 2. Repository and branch baseline
+
+### 2.1 Branch setup
+
+The feature branch was created from the exact develop head:
+
+| Item | Value |
+|---|---|
+| Base branch | develop |
+| Base commit | e1b68521baef29d4f8d8fb5907e77ff9fcb141b3 |
+| Feature branch | feature/phase1-implementation-gap-analysis |
+| Initial comparison | Identical to develop; 0 commits ahead and 0 behind |
+| Application code changes | None |
+
+The repository default branch is main, but the requested baseline is develop. The branch was explicitly based on develop, not on the repository default branch.
+
+### 2.2 Source tree inventory
+
+| Area | Observed inventory |
+|---|---:|
+| Tracked Git files | 963 |
+| Backend production Java files | 426 |
+| Backend Java test files | 184 |
+| Frontend TypeScript/TSX files | 207 |
+| Frontend unit/component test files | 91 |
+| Playwright E2E/spec support files | 2 |
+| Production Flyway migrations | 1 consolidated migration |
+| Tables in consolidated V1 schema | 129 |
+| GitHub Actions workflows | 1 |
+
+The root workflow is .github/workflows/pos-tests.yml. The backend is rooted at com.saumya.pos and follows an existing modular monolith structure. The frontend uses existing workspaces, route/navigation configuration, shared session/permission state, API clients and CSS design tokens.
+
+### 2.3 Technology baseline
+
+| Layer | Existing implementation observed | Version 2.0 baseline |
+|---|---|---|
+| Backend | Java / Spring Boot / Spring Security / JDBC / JPA | Java 21, Spring Boot 3.5 |
+| Frontend | React / TypeScript / Vite | React 19, TypeScript, Vite |
+| Persistence | MySQL, JPA/JDBC, Flyway | MySQL 8.4, shared database/schema, Flyway |
+| API | REST controllers and request validation | REST, OpenAPI 3 conventions, RFC 9457 Problem Details |
+| Local services | Docker Compose, MySQL, Redis, S3-compatible object storage, Mailpit | Docker Compose local stack |
+| Test stack | JUnit 5, H2, MySQL integration, Vitest, Playwright | JUnit 5, Testcontainers/MySQL 8.4, Vitest, Playwright |
+| Observability | Actuator, Micrometer/Prometheus configuration | Actuator, Micrometer, Prometheus |
+
+The existing technology stack is consistent with the documents. No microservice decomposition or replacement technology is recommended.
+
+## 3. Source-of-truth review and requirement interpretation
+
+Both Version 2.0 documents were retrieved from develop and reviewed in full.
+
+- Product Requirements SHA: 65aaa1ef3a6a2c8ea5de88e33879d38966db472d
+- SRS/HLD SHA: c8c6556748edf0799e5547c090af0e1675ba8db9
+
+The source documents state that the Product Requirements document is the business authority for actors, business rules and MVP scope. The SRS/HLD is the technical authority for ownership constraints, API contracts, security controls, persistence and workflows. Both must be updated together if a foundational product decision changes.
+
+### 3.1 Binding marketplace policy
+
+The Platform Super Admin explicitly selects one ACTIVE vendor tenant as the single online seller. Other vendors remain POS-only. The customer must not select or switch the online seller. Public catalogue, enquiry, cart, checkout and online quotation conversion must be restricted to the selected seller. When seller selection changes, old carts are preserved as historical records but cannot be restored or checked out for the previous seller.
+
+This approved policy takes precedence over earlier examples that describe multiple public storefronts or customer-side vendor switching. The reviewed implementation uses PlatformMarketplaceSelection, server-side selected-vendor configuration, selected-seller catalogue resolution and cart eligibility checks. CartService.history filters to eligible carts, and restore validates that the archived cart remains eligible for online sales. The customer-facing archived-cart action therefore does not establish a customer-controlled seller switch.
+
+### 3.2 Binding identity and tenant policy
+
+The product uses one global customer identity, vendor-owned customer relationships, one shared MySQL schema and tenant_id ownership on tenant-owned records. Vendor A must not access Vendor B's CRM, pricing, catalogue, inventory, orders, payments or operational records. Customer access is by the authenticated global customer identity and may include that customer's historical transactions across vendors.
+
+RC-01 defines one active actor context per request/session: PLATFORM, VENDOR or CUSTOMER. A dual Customer/Vendor identity must explicitly select the desired context. Platform identity remains separate from commercial identity. Tenant, membership, branch and permission authority must be resolved from persisted server-side state.
+
+### 3.3 Cross-document clarification items
+
+No foundational Version 2.0 business rule was found to justify a redesign or silent assumption. Two wording/scope items should nevertheless be clarified before future expansion:
+
+- SRS/HLD §§7.2 and 10.1 describe a general membership model that can link a user to one or more vendor tenants. The RC-01 implementation note states that the current employees table is keyed by username and supports one vendor membership per username; multiple concurrent vendor memberships require a separate persisted membership model and are not part of RC-01. This is a current implementation boundary, not a reason to add an unapproved membership model during Phase 1.
+- SRS/HLD §23 uses the phrase “cart-switch confirmation”, while the binding seller policy prohibits customer-side vendor switching and makes former-seller carts ineligible. The term should be clarified as restoring/replacing an eligible cart for the currently selected seller, or removed if that is not intended. The current code checks seller eligibility on history and restore.
+
+## 4. Existing implementation — validated coverage
+
+The following is evidence that functionality exists in the current tree. Presence of a controller or screen alone is not considered proof of completion; end-to-end acceptance still depends on service, persistence, authorization and tests.
+
+### 4.1 Identity, authentication and sessions
+
+Observed implementation includes AuthenticationService, JwtService, identity controllers, global user/customer profile persistence, refresh-session persistence, platform grants, MFA enrollment/TOTP support, email verification and invitation workflows.
+
+AuthenticationService supports PLATFORM, VENDOR and CUSTOMER actor resolution. AuthorizationContext requires exactly one recognized actor marker. Customer authority is restricted to CUSTOMER only; Platform context is restricted to PLATFORM_* authorities; Vendor context is checked against the server-resolved active membership and current permissions. Actor session details are checked against the persisted actor, tenant and membership scope.
+
+Authentication documentation and code indicate short-lived access JWTs, rotated refresh credentials, hashed refresh-token storage, HttpOnly cookie handling and CSRF support. The existing actor-context tests cover dual Customer/Vendor selection, context switching, refresh preservation, revoked membership and Platform separation.
+
+### 4.2 RBAC, permissions and subscription entitlements
+
+Observed implementation includes:
+
+- A canonical backend permission catalogue and a frontend authorization action registry.
+- Tenant-owned role definitions, permission assignments and standard role templates.
+- Vendor membership resolution from enabled employee membership and active tenant.
+- Service/controller permission guards and platform-only permission guards.
+- Resource and branch assignment checks in POS, inventory and vendor operations.
+- TenantEntitlementPolicy, which filters the effective vendor permissions using the current subscription state, plan features and allowed-permission ceiling.
+- Frontend session and permission state used to filter navigation and actions; backend enforcement remains authoritative.
+
+The source includes tests for permission registry parity, permission catalogue database/SRS parity, authorization policy matrices, service boundary inventories, role lifecycle, actor separation and subscription entitlement filtering.
+
+### 4.3 Marketplace, catalog and solar packages
+
+Observed backend and frontend areas include product/category administration, catalog search/detail, publication state, product images, pricing, discount policies/promotions, solar packages and package components. Public marketplace routes resolve the selected seller and query published records for that tenant.
+
+The customer marketplace already displays individual products and solar packages. Product cards and product details provide Add to Cart and Buy Now actions. MarketplaceVendorActions supplies package purchase actions. The customer cart renders both product and package lines, quantity controls, current price/tax totals, saved-cart history and checkout progression.
+
+The Playwright suite includes selected seller/public catalogue checks, product details Add to Cart and Buy Now, and On-Grid and Off-Grid package purchase through details, cart and reserved checkout.
+
+### 4.4 Cart, checkout, orders and customer portal
+
+CartService checks the authenticated customer identity, selected seller, tenant eligibility and subscription entitlements. It owns product/package cart mutations, cart history and eligible archived-cart restore. CheckoutService includes online and POS draft flows, idempotency-key handling, price/tax snapshots, stock reservation, draft expiry/recovery and cash finalization paths.
+
+PaymentCheckoutService owns payment attempts, provider result correlation, tender validation, finalization and reconciliation operations. Order history and receipt services distinguish customer-owned and POS-owned records. Customer portal components exist for order history, receipts, quotations, installations, online returns, service, warranty and profile.
+
+### 4.5 Physical store POS and retail operations
+
+The repository includes POS catalogue/search, cashier sales, register directory, branch settings/provisioning, POS sessions, shift history, cash drawer projections, tender review, cash movement, shift close/variance approval, receipt issuance/reprint and return/refund flows.
+
+Observed controls include individually authenticated cashiers, assigned branch/register checks, an active session requirement, idempotent sale drafts, stock reservations, cash tender accounting, external tender verification states, different-supervisor manual evidence review, drawer reconciliation and POS-originated return/refund flows. The POS uses the existing order/inventory domain rather than a separate POS order ledger.
+
+### 4.6 Inventory, CRM, quotations and operations
+
+Observed modules include branch stock, stock receiving, inventory reservations/issues, warehouses and warehouse transfers, serialized assets, CRM enquiries/leads/customer relationships/private notes, site surveys, quotations/revisions, shipments/serial tracking, installation/checklists, warranty/claims/evidence, service requests/visits and service SLA/escalation.
+
+The current source therefore contains substantial Operations functionality. It should not be classified as missing merely because some later-stage operational functions appear in the SRS Release D rollout.
+
+### 4.7 Subscription and platform administration
+
+Observed implementation includes vendor onboarding/lifecycle, Platform Super Admin APIs, Platform configuration and audit, platform support grants, subscription plans and versioned terms, tenant subscriptions, invoices/payment records/events, grace expiry and entitlement checks.
+
+Subscription state transitions and feature/permission gating are represented. The production payment-provider activation and subscription collection gates remain separate from plan management and entitlement enforcement.
+
+### 4.8 Integrations, configuration and observability
+
+Observed integration boundaries include Spring Mail, Mailpit local configuration, MockMessagingProvider, MockVendorPaymentAdapter, MinIOObjectStorage through ObjectStoragePort, Redis configuration, integration inbox/outbox services, Actuator and Prometheus metrics.
+
+Mock payment and messaging are feature/profile guarded. PaymentPolicy permits mock payment only with local or test profiles and the general application configuration defaults mock payment off. The local profile enables mock payments for local work. This is an appropriate development/test boundary and must be preserved.
+
+## 5. Prioritized implementation gap register
+
+Priority definitions:
+- **Critical:** demonstrated authorization bypass, tenant data disclosure or financial integrity failure. No such exploit was confirmed by this review.
+- **High:** release-blocking security/persistence assurance gap or production integration prerequisite.
+- **Medium:** material quality, operational readiness or scope-clarification gap.
+- **Low:** maintainability or documentation refinement with limited immediate business impact.
+
+| ID | Requirement reference | Expected vs. existing functionality | Gap / conflict description | Priority | Impacted components | Recommended approach | Dependencies / regression risks |
+|---|---|---|---|---|---|---|---|
+| GAP-01 | PRD §11, SRS §§5, 8, 11, 20, 24, 25, 26; P0-02 / INV-SVC-007 / INV-SVC-008 | Expected: every public application-service method must have a source-backed trust classification and a direct authorization/ownership check before business reads, writes or adapter side effects. Existing: controller policy matrix, persisted actor checks, service guard tests, method inventory scanner, JDBC/JPA source analysis and many direct no-side-effect tests are present. | The current service-boundary inventory explicitly remains IN PROGRESS. It states that the full database-backed role × tenant × branch × resource negative cross-product is not complete and INV-SVC-008 remains open until every public business method has direct denial/no-side-effect evidence or an explicit public-read/trusted-internal classification with caller evidence. A green controller/runtime endpoint matrix does not close this service-method criterion. This is an assurance gap; no exploit was demonstrated here. | High | Backend service methods, authorization context, membership, POS, checkout, inventory, returns/refunds, platform and scheduled/event entry points; test inventory | Re-run the service method inventory against this base commit. Reconcile every discovered public method with its policy/caller classification. Add direct deny-before-repository/adapter/audit tests for methods still missing evidence. Complete targeted role × tenant × branch × assigned-resource tests for the uncovered combinations. | Requires a refreshed method inventory and stable actor/resource fixtures. Regression risk: false-positive scanners or overly broad guards could break trusted internal flows, customer order access, cashier/supervisor separation or approved system jobs. Preserve documented public reads and trusted caller chains. |
+| GAP-02 | PRD §§1, 11, 12; SRS §§8, 14, 19, 20.3, 25.7, 26; INV-DB-005 | Expected: every tenant-owned child relationship must be protected by tenant-qualified keys/constraints and representative invalid INSERT/UPDATE attempts must be proven against MySQL 8.4. Existing: the consolidated V1 schema contains 129 tables; the MySQL P202 persistence test discovers tenant_id-bearing tables, checks the ownership classification, NOT NULL status for classified tenant tables, composite FK edges and unique parent-key tuples. P004 covers product SKU, cart item, order item and warehouse inventory positive/negative DML cases. | The current INV-DB-005 record remains IN PROGRESS and explicitly says its data-backed DML matrix is not exhaustive. It identifies remaining resource families for expanded probes: stock reservations, receipts, returns/refunds, POS projections, shipment/serial children, service/warranty children and other operational resources. Schema metadata checks alone do not prove every runtime DML relationship rejects cross-tenant parent substitution. | High | Flyway V1 schema, JPA/JDBC repositories, inventory, checkout/POS projections, documents, returns/refunds, shipment/serial, service and warranty persistence tests | Build a schema-derived table-family matrix with valid parent fixtures and positive/negative INSERT and UPDATE tests. Add null-tenant, orphan, cross-tenant-parent and same-tenant-positive cases as appropriate. Keep the P202 inventory synchronized as tables and composite keys change. | MySQL 8.4 is mandatory for MySQL-specific behavior; H2 is supplemental. Regression risk: incorrect test fixtures or an overzealous constraint may reject legitimate global/customer references, optional actor-context rows or valid tenant-owned operations. Do not add migrations until a reproducible ownership defect and intended relationship are confirmed. |
+| GAP-03 | PRD §7; SRS PAY-001–PAY-011, §§16, 18, 26, Release E | Expected: vendor payment accounts become verified through an approved provider workflow; live payment intent, status, merchant identity, amount/currency, refund and reconciliation operations are provider-backed and verified. Existing: VendorPaymentAccountService accepts a provider key/reference and creates a PENDING_VERIFICATION account; a provider-neutral VendorPaymentAdapter and LiveVendorPaymentGateway SPI exist; LiveVendorPaymentAdapter fails closed when no matching connector is available. MockVendorPaymentAdapter is guarded for local/test. | No concrete LiveVendorPaymentGateway implementation or provider callback/webhook controller was found. VendorPaymentAccountController currently exposes list and submit operations only. VendorPaymentAccount.providerVerified/providerRejected are reserved state transitions, not a callable provider verification workflow. Live checkout therefore cannot be treated as production-ready; the code correctly remains unavailable without a verified merchant account and connector. | High — production activation gate | VendorPaymentAccountService/controller/entity, LiveVendorPaymentAdapter/Gateway, PaymentCheckoutService, payment configuration and reconciliation | Keep live payments disabled. First obtain written provider/commercial/legal approval for the vendor-direct model in the target market. Then implement a specific connector, provider-backed onboarding/verification and authenticated signed event/status processing, including replay protection, idempotency, amount/currency/merchant/order matching, refund and reconciliation evidence. | Depends on PSP selection, merchant account capabilities, target-country approval, credentials/secret management and refund/chargeback/tax policy. Regression risk: never route purchase funds through a platform account or mix vendor payments with subscription payments. Never allow mocks to simulate production evidence. |
+| GAP-04 | PRD §§4.2–4.3; SRS SUBPAY-001–SUBPAY-005, §§16–17, 26, Release E | Expected: vendor subscription invoices are collected through a separate platform-owned merchant account and separate provider configuration, payment records, webhook/idempotency namespace and reconciliation path. Existing: versioned plans, tenant subscriptions, invoices, payment records/events, grace expiry and a local/test MockSubscriptionBillingJob exist. | No concrete live platform subscription payment adapter/provider was found. The existing billing job is explicitly a mock simulator and only runs when enabled under local/test profiles. Subscription plan/lifecycle management exists, but this alone does not establish live subscription collection. | High — production activation gate | Subscription module, subscription invoice/payment records, platform payment configuration, scheduler and finance reporting | Keep mock subscription billing local/test only. After finance/product approval, add a distinct platform billing adapter, merchant configuration, verified webhook/status handling and reconciliation using separate credentials, records and idempotency scope from customer purchases. | Depends on subscription PSP, renewal/retry/grace policy, tax invoice/legal approval and secret management. Regression risk: do not reuse vendor order payments, merchant IDs, credentials, invoice tables or provider event namespaces. |
+| GAP-05 | SRS NTF-001–NTF-003, §22 and Release E | Expected: approved real messaging provider adapters for SMS/WhatsApp, with mock adapters restricted to local/test. Existing: Spring Mail/Mailpit and a feature-flagged MockMessagingProvider are present. | No concrete production SMS or WhatsApp provider implementation was found. This is consistent with the documented future-provider approach, but those delivery channels are not production capabilities today. | Medium — production integration gate | Notification configuration, MessagingProvider adapter and notification workflows | Keep the mock adapter explicitly non-production. Select an approved provider, define delivery/status/error semantics and implement a provider adapter only after product/privacy approval. | Provider contract, consent, template approval, data protection and cost policy. Regression risk: never display simulated delivery as a real sent/received message. |
+| GAP-06 | PRD §14; SRS §§26, 28 | Expected: protected integration branch should require successful backend H2, backend MySQL 8.4, frontend and browser E2E checks before merge. Existing: one workflow runs all four gates and the reviewed base commit passed them. | The GitHub branch endpoint reports develop as protected=false. Required-check enforcement is therefore not enabled on the reviewed base branch. A passing Actions run is not a guarantee that future changes cannot be merged without checks. | High — repository governance | GitHub repository settings, develop and feature-branch merge policy | Repository administrator should enable branch protection or a ruleset requiring the appropriate four check jobs, prevent direct pushes where intended, and review bypass permissions. Keep the feature-branch review/approval workflow explicit. | Requires repository administrator action. Regression risk: set required check names to the actual workflow job names and ensure legitimate maintainers/emergency procedures are defined. |
+| GAP-07 | SRS §21.4, §23 and §26 | Expected: core transactional screens meet WCAG 2.2 AA and responsive desktop/tablet/mobile behavior. Existing: solar-themed design tokens and responsive styles exist; Playwright checks the solar home, customer navigation, workspace layout overflow, mobile navigation focus behavior and an axe scan of the workspace navigation region. Product/package purchase, customer cart and POS cash-sale browser journeys exist. | The automated WCAG scan is scoped to workspace navigation; it is not an application-wide accessibility certification for forms, checkout, POS tender flows, dialogs, reports, receipts, error states and all role-specific screens. Responsive checks cover several important viewport journeys, but not every screen/role combination. | Medium | Frontend workspaces, customer checkout, POS, platform admin, vendor forms/dialogs, shared CSS and component patterns | Extend route-based axe checks to the agreed core transactional routes and critical states. Add keyboard/focus/label/error-state tests for forms and modal/drawer flows. Add responsive overflow checks for representative customer checkout, POS, employees/roles, catalog/package forms and platform screens. | Depends on the product owner defining the core screen acceptance set. Regression risk: accessibility fixes must preserve existing route state, permissions, keyboard flows and responsive workspace navigation. |
+| GAP-08 | SRS §§21.1–21.3, §26 | Expected: demonstrate p95 normal read/write latency, initial capacity, availability, RPO/RTO, backup and restore expectations with measurable evidence. Existing: Actuator/Micrometer/Prometheus, Docker Compose local services and operational health endpoints are present. | The reviewed CI workflow is functional/unit/integration/browser oriented. No load-test job or repeatable capacity benchmark was found to demonstrate the SRS targets (p95 read ≤500 ms, p95 write ≤1 s under the agreed baseline; initial 100 tenants, 1,000 concurrent sessions and 100 requests/s). The local Compose setup is not evidence of production 99.9% availability, RPO 15 minutes, RTO 4 hours or successful recurring restore tests. | Medium — before production scale/release | API, SQL/indexes, MySQL, Redis, reporting/export paths, deployment/operations configuration and CI | Agree a representative dataset and workload; add repeatable load/performance tests and capture p50/p95/p99, errors, DB pool and cache metrics. Separately document production backup/restore, failover, alerting and tested RPO/RTO evidence. | Requires deployment topology, target hardware/service tier and workload assumptions. Regression risk: do not optimize or add dependencies before profiling; do not infer production SLOs from local test results. |
+| GAP-09 | SRS §§7.2, 10.1 and approved RC-01 clarification | Expected: define whether one employee identity may have several simultaneous vendor memberships. Existing: current employees table is keyed by username and the membership resolver returns one tenant/branch membership for a username; RC-01 explicitly documents that multi-vendor membership is not included in the present implementation. | The general identity design discusses users linked to one or more tenants, but the RC-01 implementation note sets a narrower current model. This is a scope clarification for future multi-vendor employee identity, not an unapproved defect in the current RC-01 baseline. | Medium — clarification / future architecture | Global user, employees membership schema, MembershipService, AuthenticationService and context selection | Confirm whether multi-vendor employee membership is intentionally deferred. If approved later, design a persisted membership identifier and explicit tenant selection/context token model before modifying authentication or data ownership. | Product owner decision required. Regression risk: do not weaken one-context-per-request, cross-tenant isolation or Platform identity separation to support multiple memberships. |
+| GAP-10 | PRD §§7, 9, 14; SRS §§16.3, 21, 29 | Expected: provider-direct settlement, KYC, subscription billing, tax treatment, refund windows, data retention and support access follow explicit approved commercial/legal policy. Existing: the documents identify these as approval gates; adapters/configuration boundaries are present and fail closed. | These decisions cannot be inferred from application code. The current repository does not constitute legal/provider approval for a vendor-direct provider, statutory invoice triggers, retention/erasure policy, tax settings or platform break-glass support policy. | High — external approval gate | Payment configuration, subscription policy, invoices/receipts, vendor onboarding, support access, privacy and operations | Obtain documented Product/Finance/Legal decisions for the target jurisdictions and convert them into configuration, adapter contracts and acceptance tests before enabling production. | Requires provider and qualified legal/tax/accounting review. Regression risk: no implementation should invent fee, tax, settlement, refund, retention or access policy. |
+
+## 6. Additional observations and non-gaps
+
+The following were specifically checked to avoid unnecessary refactoring or reimplementation:
+
+1. **Single online seller:** selected-vendor configuration and server-side checks already exist. Do not reintroduce a public vendor directory, customer-side seller picker or multi-vendor checkout.
+2. **Single-vendor cart:** product and package cart lines share the customer's active cart and server-selected seller. Old seller carts are not eligible for current online restore/checkout.
+3. **Product and package purchasing:** both product and solar package browse/details/cart/reserved checkout flows exist, with browser tests for Add to Cart, Buy Now, On-Grid and Off-Grid packages.
+4. **POS is not a separate order domain:** cashier sales use shared order/inventory services and POS-specific branch/cashier/session context.
+5. **Tenant isolation is layered:** application authorization, scoped repositories/queries, composite database keys, schema tests and cross-tenant tests are present. The open item is full coverage evidence, not proof that no controls exist.
+6. **Mock integrations are not live integrations:** current payment/messaging mock paths are explicitly non-production. Preserve their startup/profile guards.
+7. **Existing responsive navigation is implemented:** do not replace Shell/navigation/usePermissions or discard existing route identifiers without a separately approved reason.
+8. **Historical security inventories are not current source manifests:** several docs under docs/security are explicitly marked historical snapshots after the consolidated migration cleanup. Use current source and schema-derived tests for new assertions.
+
+## 7. Prioritized implementation proposal — after approval only
+
+This is a proposed order of work. None of the following implementation actions is authorized by this Phase 1 report.
+
+### Priority 1 — Close security and tenant-persistence acceptance
+
+1. Refresh the public service-method and trusted-caller inventory on the approved implementation base.
+2. Complete GAP-01 direct-denial/no-side-effect and actor/resource matrix evidence.
+3. Complete GAP-02 tenant-owned child-family DML probes on MySQL 8.4 and keep the schema-derived inventory in sync.
+4. Run the full H2/MySQL, authorization-registry, service inventory, MySQL persistence and Playwright gates on the exact resulting commit.
+5. Resolve each confirmed finding with the smallest existing service/repository/migration extension. Do not create duplicate authorization frameworks or duplicate domain logic.
+
+### Priority 2 — Establish production provider decisions and integrations
+
+1. Obtain approval for a vendor-direct PSP and target-market merchant-account arrangement.
+2. Implement provider-backed vendor merchant verification and concrete live payment connector only after provider documentation and credentials are available.
+3. Keep customer purchase and platform subscription payment adapters, credentials, webhooks, idempotency scopes and records separate.
+4. Select and approve production subscription billing and real messaging providers.
+5. Add provider signature/replay/amount/merchant/ownership/refund/reconciliation tests before enabling a live mode.
+
+### Priority 3 — Repository governance and production quality evidence
+
+1. Enable required CI checks on develop and define merge/bypass policy.
+2. Add a repeatable performance/capacity test plan aligned with the Version 2.0 NFR targets.
+3. Document and test production backup/restore, availability, monitoring, incident and recovery procedures.
+
+### Priority 4 — Accessibility and responsive quality expansion
+
+1. Agree the core transactional screen inventory with Product/QA.
+2. Extend axe and keyboard/focus tests beyond the existing navigation region.
+3. Test role-specific screens, modal/drawer forms and key purchase/POS flows at mobile, tablet and desktop widths.
+4. Preserve the existing solar design tokens, route structure, permissions and working workflows; consolidate only where duplicated behavior is demonstrated.
+
+### Clarification before any related implementation
+
+Obtain Product Owner confirmation on future multi-vendor employee memberships and the intended meaning of “cart-switch confirmation”. Keep existing RC-01 behavior unchanged until that decision exists.
+
+## 8. Regression and implementation constraints
+
+Any approved follow-up must retain these invariants:
+
+- Do not modify develop directly.
+- Do not weaken AuthenticationService, Spring Security method security, AuthorizationContext, actor markers, role permission ceilings, branch/resource assignments or tenant-owned query scoping.
+- Never accept client tenant_id, actor type, role, permission, cashier, branch, warehouse or session as proof of authority.
+- Keep Platform, Vendor and Customer contexts disjoint.
+- Keep subscription entitlements additive restrictions only; they cannot grant RBAC permissions or expand tenant scope.
+- Keep exactly one platform-selected online seller and reject unselected vendor online cart/checkout paths.
+- Keep vendor customer purchase funds direct to the vendor merchant account; never introduce platform custody, pooling, split settlement or payouts.
+- Keep subscription billing separate from vendor purchase records and accounts.
+- Keep mocks local/test only and fail closed in production.
+- Keep POS and online sales on the shared order/inventory domain, with atomicity/idempotency/reconciliation preserved.
+- Do not edit an applied production migration or reset shared/staging/production data. The current repository has one consolidated V1 schema; local database cleanup is documented as destructive and only valid for disposable local Compose volumes.
+- Reuse existing modules, controllers, services, repositories, permissions, API contracts and frontend components. No unnecessary dependencies or architecture replacement.
+- Every approved change must add/update tests and documentation and must be verified on its exact commit through the full workflow.
+
+## 9. Validation evidence on reviewed base commit
+
+The feature branch initially pointed to develop commit e1b68521baef29d4f8d8fb5907e77ff9fcb141b3. GitHub Actions run **#47662876372** (POS tests, push event, 2026-12-06) completed successfully on that exact commit.
+
+| Gate | Exact result |
+|---|---|
+| Backend H2 | PASS — 1,044 tests; 0 failures; 0 errors; 12 skipped (MySQL/local-only tests) |
+| Backend MySQL 8.4 | PASS — 1,044 tests; 0 failures; 0 errors; 0 skipped |
+| Frontend tests / authorization registry | PASS — 91 test files |
+| TypeScript and Vite production build | PASS |
+| Browser E2E / Playwright on MySQL 8.4 | PASS — 33/33 browser journeys |
+| Overall workflow | SUCCESS — all four jobs completed |
+
+The E2E run includes selected storefront routing, role/actor boundaries, customer orders/cart, product details Add to Cart/Buy Now, solar package browsing and On-Grid/Off-Grid package purchase, POS cashier sale/receipt, permission revocation, responsive layouts and an axe scan for workspace navigation.
+
+These results validate the reviewed base commit. They do not certify external provider activation, legal/tax approval, production SLOs, production disaster recovery or the open exhaustive service/persistence acceptance items.
+
+GitHub branch metadata at review time reported develop as **unprotected**. The existence of a successful workflow run must not be treated as evidence that branch protection requires those checks.
+
+## 10. Review limitations and approval request
+
+This report is based on complete retrieval of both Version 2.0 source documents; recursive repository-tree inventory; inspection of the current Flyway schema and MySQL persistence contract tests; focused source review across authentication, actor context, role/entitlement resolution, platform seller selection, subscription handling, payment adapters, checkout/cart, inventory, POS, operations, frontend navigation/session/permissions, marketplace product/package flows, configuration and CI; and verification of the exact-base GitHub Actions results.
+
+It is **not represented as a line-by-line manual semantic audit of every one of the 426 backend production Java files and every frontend component**. The source tree and current tests are broad, but the explicit outstanding inventories in GAP-01 and GAP-02 identify where exhaustive evidence is not yet complete. Those limits are intentionally visible rather than converted into unsupported claims.
+
+### Approval requested
+
+Please review the gap register and proposed priorities. In particular, decide whether to approve the security/persistence acceptance work as the first post-Phase-1 increment, and confirm the future employee-membership/cart wording where relevant.
+
+**No application implementation is authorized by this document.** Phase 1 ends here. Wait for explicit Product Owner approval before any Phase 2 code, migration, API, configuration or UI changes.

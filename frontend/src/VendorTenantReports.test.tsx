@@ -27,7 +27,7 @@ const overview={
  days:[{date:'2026-11-28',totals:{paidOrders:3,sales:1500,tax:250,beforeTax:1250,cashReceived:300,changeGiven:0,cashApplied:300,units:5,invoices:3,distinctCustomers:0,unpaidOrders:0,unpaidAmount:0,cancelledOrders:0,expiredOrders:0,discounts:20}}],
  outlets:[{outlet:'Outlet A',channel:'IN_STORE',orders:1,paidOrders:1,paidSales:300,unpaidOrders:0,unpaidAmount:0}],
  topProducts:[{productId:7,productName:'Solar Panel',units:5,sales:1500,discounts:20}],
- confirmedTenders:[{channel:'ONLINE',method:'UPI',origin:'ONLINE_MOCK',tenders:2,confirmedAmount:1200}]
+ confirmedTenders:[{channel:'ONLINE',method:'UPI',paymentMode:'MOCK',tenders:2,confirmedAmount:1200}]
 };
 const refunds={from:'2026-11-28',to:'2026-11-28',generatedAt:'2026-11-28T01:00:00Z',totals:{refunds:1,units:1,cash:50,beforeTax:45,tax:5},days:[{date:'2026-11-28',totals:{refunds:1,units:1,cash:50,beforeTax:45,tax:5}}]};
 function setDates(){fireEvent.change(screen.getByLabelText('Activity from (UTC)'),{target:{value:'2026-11-28'}});fireEvent.change(screen.getByLabelText('Activity to (UTC)'),{target:{value:'2026-11-28'}});}
@@ -39,6 +39,7 @@ it('loads tenant-wide metrics and separate refund data for users with refund per
  expect(vendorApi).toHaveBeenNthCalledWith(1,'/reports/overview?from=2026-11-28&to=2026-11-28');
  expect(vendorApi).toHaveBeenNthCalledWith(2,'/reports/refunds?from=2026-11-28&to=2026-11-28');
  expect(await screen.findByText('Solar Panel')).toBeTruthy();
+ expect(screen.getByText('System simulation — no funds collected')).toBeTruthy();
  expect(screen.getByText('Outlet A')).toBeTruthy();
  expect(screen.getByText(/Paid POS cash refunds/)).toBeTruthy();
 });

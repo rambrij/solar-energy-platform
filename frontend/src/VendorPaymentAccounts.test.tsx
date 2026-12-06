@@ -19,7 +19,7 @@ it('shows only masked provider account reference and verification status',async(
  expect(await screen.findByText('RAZORPAY')).toBeTruthy();
  expect(screen.getByText('Account reference: ••••7890')).toBeTruthy();
  expect(screen.getByText('Status: Pending Verification')).toBeTruthy();
- expect(screen.getByText(/Online payments remain unavailable until a real provider verifies/)).toBeTruthy();
+ expect(screen.getByText(/system mock payment flow does not require a vendor merchant account/i)).toBeTruthy();
  expect(screen.queryByRole('button',{name:/mark verified/i})).toBeNull();
 });
 it('keeps the payment account form closed until Add payment account is selected',async()=>{

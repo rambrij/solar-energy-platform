@@ -68,6 +68,8 @@ describe('PlatformSubscriptions permission boundaries',()=>{
   fireEvent.click(await screen.findByRole('button',{name:'Billing and events'}));
   const table=await screen.findByRole('table',{name:'Subscription payment attempts'});
   expect(within(table).getAllByRole('row')).toHaveLength(4);
+  expect(screen.getByText(/No real charge or funds settlement occurs/)).toBeTruthy();
+  expect(within(table).getAllByText('System simulation — no real funds collected')).toHaveLength(3);
   expect(within(table).getByText('attempt-paid').closest('tr')?.textContent).toContain('MOCK-SUB-4-2026-11-01');
   const filter=screen.getByLabelText('Filter payment attempts by invoice');
   fireEvent.change(filter,{target:{value:'9'}});

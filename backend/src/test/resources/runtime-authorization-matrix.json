@@ -31,7 +31,8 @@
     "ANONYMOUS": "No bearer token.",
     "WRONG_ASSIGNMENT": "Persisted active vendor employee with required operation permissions, assigned to a different register in the same branch; forged target register/session identifiers must not grant access.",
     "CUSTOMER_VENDOR_DUAL_IDENTITY": "One persisted global user with both customer_profiles and an active employee membership. Ambiguous login must return 409; a selected Customer context has CUSTOMER only and no tenant; a selected Vendor context has only persisted vendor-role grants and a server-resolved tenant plus composite membership key.",
-    "PLATFORM_VENDOR_OVERLAP": "Rejected identity configuration: a platform_user_permissions identity must not have a customer profile or employee membership. Vendor commercial work must use a separate global authentication identity; no Platform/Vendor context switch."
+    "PLATFORM_VENDOR_OVERLAP": "Rejected identity configuration: a platform_user_permissions identity must not have a customer profile or employee membership. Vendor commercial work must use a separate global authentication identity; no Platform/Vendor context switch.",
+    "SAME_TENANT_OTHER_BRANCH": "Persisted vendor employee with INVENTORY_VIEW in a second branch of the same tenant; branch-qualified warehouse selectors must not expose resources owned by the first branch."
   },
   "runtimeScenarios": [
     {
@@ -542,6 +543,16 @@
       "expected": 404,
       "test": "PosTest#p006CashierHttpChecksSameBranchUnassignedRegisterAndForeignSession",
       "sideEffect": "branch B cashier cannot read branch A session in the same tenant"
+    },
+    {
+      "id": "P006-INVENTORY-SAME-TENANT-OTHER-BRANCH-WAREHOUSE",
+      "actor": "SAME_TENANT_OTHER_BRANCH",
+      "endpoint": "GET /api/v1/vendor/inventory/warehouses/{id}/stock",
+      "permission": "INVENTORY_VIEW",
+      "scope": "AUTHENTICATED_TENANT_AND_ACTIVE_BRANCH_RESOURCE_OWNERSHIP",
+      "expected": 404,
+      "test": "PosTest#p006CashierHttpChecksSameBranchUnassignedRegisterAndForeignSession",
+      "sideEffect": "warehouse and inventory rows remain unchanged; same actor can read branch B warehouse"
     }
   ],
   "notApplicableResources": [

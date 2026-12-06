@@ -4012,6 +4012,19 @@ class PosTest {
   employee(siblingCashierName,930001,siblingBranch);
   String siblingCashier=demoToken(siblingCashierName,"StaffPasswordForTests");
 
+  // Warehouses are branch-owned resources inside the same tenant. The
+  // branch-B actor has INVENTORY_VIEW but must not discover branch A's stock.
+  long branchAWarehouse=db.queryForObject("SELECT COALESCE(MAX(id),0)+1000 FROM warehouses",Long.class);
+  long branchBWarehouse=branchAWarehouse+1;
+  String warehouseInsert="""
+      INSERT INTO warehouses(id,tenant_id,branch_id,code,name,active,created_by,updated_by,created_at,updated_at)
+      VALUES(?,?,?,?,?,TRUE,?,?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)
+      """;
+  update(warehouseInsert,branchAWarehouse,930001L,930001L,"BRANCH-A","Branch A Warehouse",
+      "admin@lumina.demo.test","admin@lumina.demo.test");
+  update(warehouseInsert,branchBWarehouse,930001L,siblingBranch,"BRANCH-B","Branch B Warehouse",
+      siblingCashierName,siblingCashierName);
+
   String cashierOne=demoToken("cashier@lumina.demo.test","LuminaTill2026!");
   String cashierTwo=demoToken("cashier2@lumina.demo.test","StaffPasswordForTests");
   String sessionBody="{\"registerId\":930011,\"openingFloat\":0}";
@@ -4019,6 +4032,17 @@ class PosTest {
       .contentType("application/json").content(sessionBody))
     .andExpect(status().isOk()).andReturn();
   String sessionId=new com.fasterxml.jackson.databind.ObjectMapper().readTree(opened.getResponse().getContentAsString()).get("id").asText();
+
+  int warehousesBefore=db.queryForObject("SELECT COUNT(*) FROM warehouses WHERE tenant_id=930001",Integer.class);
+  mvc.perform(get("/api/v1/vendor/inventory/warehouses/"+branchBWarehouse+"/stock")
+      .header("Authorization","Bearer "+siblingCashier))
+    .andExpect(status().isOk());
+  mvc.perform(get("/api/v1/vendor/inventory/warehouses/"+branchAWarehouse+"/stock")
+      .header("Authorization","Bearer "+siblingCashier))
+    .andExpect(status().isNotFound());
+  assertThat(db.queryForObject("SELECT COUNT(*) FROM warehouses WHERE tenant_id=930001",Integer.class))
+    .as("branch-scoped warehouse reads must not mutate warehouse ownership rows")
+    .isEqualTo(warehousesBefore);
 
   int sessionsBefore=db.queryForObject("SELECT COUNT(*) FROM pos_sessions WHERE tenant_id=930001",Integer.class);
   mvc.perform(post("/api/v1/vendor/pos/sessions").header("Authorization","Bearer "+cashierTwo).with(csrf())

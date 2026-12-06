@@ -190,14 +190,19 @@ class P202MysqlPersistenceIntegrationTest {
                              SUM(k.column_name='tenant_id') AS child_tenant_columns,
                              SUM(k.referenced_column_name='tenant_id') AS parent_tenant_columns
                         FROM information_schema.key_column_usage k
-                        JOIN information_schema.columns child
-                          ON child.table_schema=k.table_schema AND child.table_name=k.table_name
-                         AND child.column_name='tenant_id'
-                        JOIN information_schema.columns parent
-                          ON parent.table_schema=k.referenced_table_schema
-                         AND parent.table_name=k.referenced_table_name
-                         AND parent.column_name='tenant_id'
                        WHERE k.table_schema=? AND k.referenced_table_name IS NOT NULL
+                         AND EXISTS (
+                           SELECT 1 FROM information_schema.columns child
+                            WHERE child.table_schema=k.table_schema
+                              AND child.table_name=k.table_name
+                              AND child.column_name='tenant_id'
+                         )
+                         AND EXISTS (
+                           SELECT 1 FROM information_schema.columns parent
+                            WHERE parent.table_schema=k.referenced_table_schema
+                              AND parent.table_name=k.referenced_table_name
+                              AND parent.column_name='tenant_id'
+                         )
                        GROUP BY k.constraint_name,k.table_name,k.referenced_table_name
                       HAVING child_tenant_columns=0 OR parent_tenant_columns=0
                     ) incomplete_tenant_edges
@@ -209,6 +214,148 @@ class P202MysqlPersistenceIntegrationTest {
             assertThat(nonCompositeTenantEdges).containsExactlyInAnyOrder(
                     "fk_sub_invoice_subscription", "fk_sub_payment_invoice",
                     "fk_sub_event_subscription");
+
+            // Pin every tenant-owned composite FK declared by V1. Comparing the
+            // complete ordered tuple (child table + constraint + child columns +
+            // parent table + referenced columns) prevents a migration from silently
+            // dropping, weakening, or reordering a tenant key while leaving unrelated
+            // tenant_id indexes in place.
+            Set<String> expectedCompositeTenantEdges = Set.of(
+                    "branch_settings_events|branch_settings_events_ibfk_1|tenant_id,branch_id|branches|tenant_id,id",
+                    "catalog_promotion_audit|catalog_promotion_audit_ibfk_1|tenant_id,product_id|products|tenant_id,id",
+                    "catalog_promotions|catalog_promotions_ibfk_1|tenant_id,product_id|products|tenant_id,id",
+                    "employees|employees_ibfk_1|tenant_id,branch_id|branches|tenant_id,id",
+                    "pos_stock_locations|fk_pos_stock_location_branch|tenant_id,branch_id|branches|tenant_id,id",
+                    "product_categories|product_categories_ibfk_1|tenant_id,product_id|products|tenant_id,id",
+                    "product_categories|product_categories_ibfk_2|tenant_id,category_id|catalog_categories|tenant_id,id",
+                    "cart_items|cart_items_ibfk_1|tenant_id,cart_id|carts|tenant_id,id",
+                    "cart_items|cart_items_ibfk_2|tenant_id,product_id|products|tenant_id,id",
+                    "catalog_stock|catalog_stock_ibfk_1|tenant_id,product_id|products|tenant_id,id",
+                    "catalog_stock|catalog_stock_ibfk_2|tenant_id,branch_id|branches|tenant_id,id",
+                    "catalog_stock|fk_catalog_stock_pos_stock_location|tenant_id,branch_id|pos_stock_locations|tenant_id,branch_id",
+                    "inventory|fk_inventory_pos_stock_location|tenant_id,branch_id|pos_stock_locations|tenant_id,branch_id",
+                    "inventory|inventory_ibfk_1|tenant_id,branch_id|branches|tenant_id,id",
+                    "inventory|inventory_ibfk_2|tenant_id,product_id|products|tenant_id,id",
+                    "inventory_receipts|fk_inventory_receipts_pos_stock_location|tenant_id,branch_id|pos_stock_locations|tenant_id,branch_id",
+                    "inventory_receipts|inventory_receipts_ibfk_1|tenant_id,branch_id|branches|tenant_id,id",
+                    "inventory_receipts|inventory_receipts_ibfk_2|tenant_id,product_id|products|tenant_id,id",
+                    "registers|fk_registers_pos_stock_location|tenant_id,branch_id|pos_stock_locations|tenant_id,branch_id",
+                    "registers|registers_ibfk_1|tenant_id,branch_id|branches|tenant_id,id",
+                    "report_export_audit|report_export_audit_ibfk_1|tenant_id,branch_id,actor|employees|tenant_id,branch_id,username",
+                    "subscription_events|fk_sub_event_subscription_owner|tenant_id,subscription_id|tenant_subscriptions|tenant_id,id",
+                    "subscription_invoices|fk_sub_invoice_subscription_owner|tenant_id,subscription_id|tenant_subscriptions|tenant_id,id",
+                    "vendor_access_audit_events|fk_vendor_access_audit_actor|tenant_id,actor_username|employees|tenant_id,username",
+                    "vendor_access_audit_events|fk_vendor_access_audit_subject|tenant_id,subject_username|employees|tenant_id,username",
+                    "vendor_roles|fk_vendor_role_created_by|tenant_id,created_by|employees|tenant_id,username",
+                    "vendor_roles|fk_vendor_role_updated_by|tenant_id,updated_by|employees|tenant_id,username",
+                    "employee_register_assignments|fk_employee_register_assigned_by|tenant_id,assigned_by|employees|tenant_id,username",
+                    "employee_register_assignments|fk_employee_register_employee|tenant_id,branch_id,username|employees|tenant_id,branch_id,username",
+                    "employee_register_assignments|fk_employee_register_register|tenant_id,branch_id,register_id|registers|tenant_id,branch_id,id",
+                    "employee_register_assignments|fk_employee_register_revoked_by|tenant_id,revoked_by|employees|tenant_id,username",
+                    "employee_role_assignments|fk_employee_role_assigned_by|tenant_id,assigned_by|employees|tenant_id,username",
+                    "employee_role_assignments|fk_employee_role_employee|tenant_id,branch_id,username|employees|tenant_id,branch_id,username",
+                    "employee_role_assignments|fk_employee_role_revoked_by|tenant_id,revoked_by|employees|tenant_id,username",
+                    "employee_role_assignments|fk_employee_role_role|tenant_id,role_id|vendor_roles|tenant_id,id",
+                    "pos_sessions|fk_pos_sessions_stock_location|tenant_id,branch_id|pos_stock_locations|tenant_id,branch_id",
+                    "pos_sessions|fk_session_reviewer|tenant_id,branch_id,reviewed_by|employees|tenant_id,branch_id,username",
+                    "pos_sessions|pos_sessions_ibfk_1|tenant_id,branch_id,cashier|employees|tenant_id,branch_id,username",
+                    "pos_sessions|pos_sessions_ibfk_2|tenant_id,branch_id,register_id|registers|tenant_id,branch_id,id",
+                    "subscription_payments|fk_sub_payment_invoice_owner|tenant_id,subscription_invoice_id|subscription_invoices|tenant_id,id",
+                    "vendor_role_permissions|fk_vendor_role_permission_actor|tenant_id,created_by|employees|tenant_id,username",
+                    "vendor_role_permissions|fk_vendor_role_permission_role|tenant_id,role_id|vendor_roles|tenant_id,id",
+                    "orders|fk_order_stock_branch|tenant_id,stock_branch_id|branches|tenant_id,id",
+                    "orders|fk_orders_inventory_stock_location|tenant_id,stock_branch_id|pos_stock_locations|tenant_id,branch_id",
+                    "orders|fk_orders_pos_branch_stock_location|tenant_id,branch_id|pos_stock_locations|tenant_id,branch_id",
+                    "orders|orders_ibfk_1|tenant_id,branch_id,cashier,session_id|pos_sessions|tenant_id,branch_id,cashier,id",
+                    "pos_cash_movements|fk_cash_movement_session|tenant_id,branch_id,cashier,session_id|pos_sessions|tenant_id,branch_id,cashier,id",
+                    "pos_shift_reviews|pos_shift_reviews_ibfk_1|tenant_id,branch_id,cashier,session_id|pos_sessions|tenant_id,branch_id,cashier,id",
+                    "pos_shift_reviews|pos_shift_reviews_ibfk_2|tenant_id,branch_id,reviewer|employees|tenant_id,branch_id,username",
+                    "inventory_ledger|fk_inventory_ledger_order_stock_branch|tenant_id,branch_id,order_id|orders|tenant_id,stock_branch_id,id",
+                    "inventory_ledger|fk_inventory_ledger_pos_stock_location|tenant_id,branch_id|pos_stock_locations|tenant_id,branch_id",
+                    "inventory_ledger|inventory_ledger_ibfk_1|tenant_id,order_id|orders|tenant_id,id",
+                    "inventory_ledger|inventory_ledger_ibfk_2|tenant_id,branch_id,product_id|inventory|tenant_id,branch_id,product_id",
+                    "order_buyer_snapshots|order_buyer_snapshots_ibfk_1|tenant_id,order_id|orders|tenant_id,id",
+                    "order_items|order_items_ibfk_1|tenant_id,order_id|orders|tenant_id,id",
+                    "order_items|order_items_ibfk_2|tenant_id,product_id|products|tenant_id,id",
+                    "pos_active_drafts|fk_pos_active_draft_order|tenant_id,branch_id,cashier,session_id,order_reference|orders|tenant_id,branch_id,cashier,session_id,id",
+                    "pos_active_drafts|pos_active_drafts_ibfk_1|tenant_id,branch_id,cashier,session_id|pos_sessions|tenant_id,branch_id,cashier,id",
+                    "pos_customer_challenges|pos_customer_challenges_ibfk_1|tenant_id,order_id|orders|tenant_id,id",
+                    "pos_drawer_tenders|fk_pos_drawer_tender_branch|tenant_id,branch_id|branches|tenant_id,id",
+                    "pos_drawer_tenders|fk_pos_drawer_tender_order|tenant_id,branch_id,session_id,order_reference|orders|tenant_id,branch_id,session_id,id",
+                    "pos_drawer_tenders|fk_pos_drawer_tender_session|tenant_id,branch_id,session_id|pos_sessions|tenant_id,branch_id,id",
+                    "pos_returns|pos_returns_ibfk_1|tenant_id,branch_id,order_id|orders|tenant_id,branch_id,id",
+                    "pos_returns|pos_returns_ibfk_2|tenant_id,branch_id,requester,session_id|pos_sessions|tenant_id,branch_id,cashier,id",
+                    "receipt_document_audit|receipt_document_audit_ibfk_1|tenant_id,branch_id,order_id|orders|tenant_id,branch_id,id",
+                    "receipt_document_audit|receipt_document_audit_ibfk_2|tenant_id,branch_id,actor|employees|tenant_id,branch_id,username",
+                    "stock_reservations|fk_stock_reservations_order_stock_branch|tenant_id,branch_id,order_id|orders|tenant_id,stock_branch_id,id",
+                    "stock_reservations|fk_stock_reservations_pos_stock_location|tenant_id,branch_id|pos_stock_locations|tenant_id,branch_id",
+                    "stock_reservations|stock_reservations_ibfk_1|tenant_id,order_id|orders|tenant_id,id",
+                    "stock_reservations|stock_reservations_ibfk_2|tenant_id,branch_id,product_id|inventory|tenant_id,branch_id,product_id",
+                    "vendor_invoices|vendor_invoices_ibfk_1|tenant_id,order_id|orders|tenant_id,id",
+                    "vendor_payment_attempts|vendor_payment_attempts_ibfk_1|tenant_id,order_id|orders|tenant_id,id",
+                    "pos_cash_refunds|pos_cash_refunds_ibfk_1|tenant_id,branch_id,return_id|pos_returns|tenant_id,branch_id,id",
+                    "pos_cash_refunds|pos_cash_refunds_ibfk_2|tenant_id,branch_id,order_id|orders|tenant_id,branch_id,id",
+                    "pos_cash_refunds|pos_cash_refunds_ibfk_3|tenant_id,branch_id,cashier,session_id|pos_sessions|tenant_id,branch_id,cashier,id",
+                    "pos_return_events|pos_return_events_ibfk_1|tenant_id,return_id|pos_returns|tenant_id,id",
+                    "pos_return_items|pos_return_items_ibfk_1|tenant_id,return_id,order_id|pos_returns|tenant_id,id,order_id",
+                    "pos_return_items|pos_return_items_ibfk_2|tenant_id,order_id,product_id|order_items|tenant_id,order_id,product_id",
+                    "inventory_return_dispositions|fk_return_dispositions_pos_stock_location|tenant_id,branch_id|pos_stock_locations|tenant_id,branch_id",
+                    "inventory_return_dispositions|inventory_return_dispositions_ibfk_1|tenant_id,branch_id,return_id|pos_returns|tenant_id,branch_id,id",
+                    "inventory_return_dispositions|inventory_return_dispositions_ibfk_2|tenant_id,return_id,product_id|pos_return_items|tenant_id,return_id,product_id",
+                    "inventory_return_dispositions|inventory_return_dispositions_ibfk_3|tenant_id,branch_id,product_id|inventory|tenant_id,branch_id,product_id",
+                    "pos_cash_refund_items|pos_cash_refund_items_ibfk_1|tenant_id,refund_id,order_id|pos_cash_refunds|tenant_id,id,order_id",
+                    "pos_cash_refund_items|pos_cash_refund_items_ibfk_2|tenant_id,return_id,product_id|pos_return_items|tenant_id,return_id,product_id",
+                    "pos_cash_refund_items|pos_cash_refund_items_ibfk_3|tenant_id,order_id,product_id|order_items|tenant_id,order_id,product_id",
+                    "shipments|fk_shipments_order|tenant_id,order_id|orders|tenant_id,id",
+                    "shipments|fk_shipments_actor|tenant_id,created_by|employees|tenant_id,username",
+                    "shipment_events|fk_shipment_events_shipment|tenant_id,shipment_id|shipments|tenant_id,id",
+                    "shipment_events|fk_shipment_events_actor|tenant_id,actor_username|employees|tenant_id,username",
+                    "tenant_profile_audit_events|fk_tenant_profile_audit_actor|tenant_id,actor_username|employees|tenant_id,username",
+                    "online_return_policies|fk_online_return_policy_actor|tenant_id,updated_by|employees|tenant_id,username",
+                    "online_return_policy_events|fk_online_return_policy_event_actor|tenant_id,actor_username|employees|tenant_id,username",
+                    "online_returns|fk_online_return_order|tenant_id,order_id|orders|tenant_id,id",
+                    "online_returns|fk_online_return_reviewer|tenant_id,reviewed_by|employees|tenant_id,username",
+                    "online_return_items|fk_online_return_item_return|tenant_id,return_id|online_returns|tenant_id,id",
+                    "online_return_items|fk_online_return_item_order_line|tenant_id,order_id,product_id|order_items|tenant_id,order_id,product_id",
+                    "online_return_events|fk_online_return_event_return|tenant_id,return_id|online_returns|tenant_id,id",
+                    "service_sla_escalation_policies|fk_service_sla_escalation_policy_creator|tenant_id,created_by|employees|tenant_id,username",
+                    "service_sla_escalation_policies|fk_service_sla_escalation_policy_updater|tenant_id,updated_by|employees|tenant_id,username",
+                    "shipment_serial_assets|fk_shipment_serial_asset_shipment|tenant_id,shipment_id|shipments|tenant_id,id",
+                    "shipment_serial_assets|fk_shipment_serial_asset_order|tenant_id,order_id|orders|tenant_id,id",
+                    "shipment_serial_assets|fk_shipment_serial_asset_order_item|tenant_id,order_id,product_id|order_items|tenant_id,order_id,product_id",
+                    "shipment_serial_assets|fk_shipment_serial_asset_product|tenant_id,product_id|products|tenant_id,id",
+                    "shipment_serial_assets|fk_shipment_serial_asset_actor|tenant_id,recorded_by|employees|tenant_id,username",
+                    "installation_serial_asset_links|fk_installation_serial_asset_actor|tenant_id,linked_by|employees|tenant_id,username",
+                    "shipment_serial_asset_events|fk_shipment_serial_asset_event_asset|tenant_id,serial_asset_id|shipment_serial_assets|tenant_id,id",
+                    "shipment_serial_asset_events|fk_shipment_serial_asset_event_actor|tenant_id,actor_username|employees|tenant_id,username"
+            );
+            Set<String> discoveredCompositeTenantEdges = new HashSet<>(db.queryForList("""
+                    SELECT CONCAT(k.table_name,'|',k.constraint_name,'|',
+                                  GROUP_CONCAT(k.column_name ORDER BY k.ordinal_position SEPARATOR ','),
+                                  '|',k.referenced_table_name,'|',
+                                  GROUP_CONCAT(k.referenced_column_name
+                                    ORDER BY k.position_in_unique_constraint SEPARATOR ','))
+                      FROM information_schema.key_column_usage k
+                     WHERE k.table_schema=? AND k.referenced_table_name IS NOT NULL
+                       AND EXISTS (
+                         SELECT 1 FROM information_schema.columns child
+                          WHERE child.table_schema=k.table_schema
+                            AND child.table_name=k.table_name
+                            AND child.column_name='tenant_id'
+                       )
+                       AND EXISTS (
+                         SELECT 1 FROM information_schema.columns parent
+                          WHERE parent.table_schema=k.referenced_table_schema
+                            AND parent.table_name=k.referenced_table_name
+                            AND parent.column_name='tenant_id'
+                       )
+                     GROUP BY k.table_name,k.constraint_name,k.referenced_table_name
+                    HAVING SUM(k.column_name='tenant_id')>0
+                       AND SUM(k.referenced_column_name='tenant_id')>0
+                    """, String.class, schema));
+            assertThat(discoveredCompositeTenantEdges)
+                    .as("all 107 tenant-owned composite FK definitions and their ordered columns")
+                    .containsExactlyInAnyOrderElementsOf(expectedCompositeTenantEdges);
 
             // Every discovered tenant-owned table must be represented by exactly
             // one ownership classification; all of its tenant-scoped foreign keys

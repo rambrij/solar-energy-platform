@@ -374,3 +374,24 @@ The current increment adds a concrete missing branch/resource dimension to both 
 
 
 MySQL follow-up for commit a23d7e9: the first full MySQL suite run exposed two scalar snapshot assertions that became non-unique after the new valid branch-B assignment was added. Both snapshot queries are now scoped to the original tenant-A / branch-A / role tuple. This is a fixture assertion correction only; it does not relax or change any FK or authorization constraint.
+
+
+## 14. GAP-01 service-method denial increment — WarehouseInventoryService
+
+WarehouseInventoryService direct-denial coverage now calls every public service method signature with an authenticated vendor context that lacks the corresponding operation grant. This includes all four read methods and all nine mutation signatures, counting both createTransfer overloads and both receive overloads. Each call must return 403 before JDBC or event-publisher interaction. A separate authorized-actor branch-scope test verifies the tenant + active-branch predicate and 404 for a warehouse outside the active branch.
+
+This closes this service's method-level slice only. The source inventory remains 89 service implementations / 402 public methods, and INV-SVC-008 remains open until every remaining method has direct-denial or source-backed trusted/public caller evidence.
+
+## 15. GAP-02 composite-FK metadata reconciliation increment
+
+The MySQL metadata audit now correctly scans every key-column row for tenant-owned parent/child tables; it no longer filters the key rows to tenant_id before counting, so it detects an FK that omits tenant_id on either side. A static manifest pins all 107 composite tenant-owned FK definitions in V1 by child table, constraint name, and ordered child/parent column tuples. The live MySQL information_schema inventory must match the full manifest exactly. The three historic single-column subscription relationships remain explicitly classified as compatibility exceptions.
+
+P004–P008/P202 contain valid insert fixtures across all 52 child tables represented in the 107-edge inventory. This is not proof that all 107 FK edges have individually asserted positive exact-parent DML and negative foreign-parent / tenant-substitution INSERT and UPDATE probes. That per-edge DML reconciliation remains an explicit GAP-02 acceptance item.
+
+## 16. Persisted same-tenant branch-owned warehouse selector
+
+The P006 persisted-actor scenario provisions warehouses in two branches of the same tenant and an employee in branch B with persisted INVENTORY_VIEW. That actor receives 200 for its own warehouse-stock selector and non-disclosing 404 for the branch-A warehouse selector; warehouse ownership row count is unchanged. The runtime authorization matrix now records the scenario under SAME_TENANT_OTHER_BRANCH, alongside same-tenant cross-branch POS register/session cases.
+
+## 17. Validation checkpoint
+
+Commit 9b81bbfd3fc6bba11d1a3ba3f2a87ad7f4ec11cd passed the complete POS CI workflow: H2, MySQL 8.4, frontend tests/build and Browser E2E (Playwright / MySQL 8.4). This validates that commit only; the additional tests and metadata contract in the next increment require their own exact-commit run.

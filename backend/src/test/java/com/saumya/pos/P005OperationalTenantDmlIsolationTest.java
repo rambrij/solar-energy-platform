@@ -108,6 +108,9 @@ class P005OperationalTenantDmlIsolationTest {
 
         long installationA = createInstallation(VENDOR_A_TENANT, onlineOrderA, VENDOR_A);
         long installationB = createInstallation(VENDOR_B_TENANT, onlineOrderB, VENDOR_B);
+        rejects("installation job cross-tenant update", () -> db.update("""
+            UPDATE installation_jobs SET tenant_id=? WHERE tenant_id=? AND id=?
+            """, VENDOR_B_TENANT, VENDOR_A_TENANT, installationA));
         long requestA = createServiceRequest(VENDOR_A_TENANT, onlineOrderA, installationA, VENDOR_A,
             "p005-boundary-request-a");
         long requestB = createServiceRequest(VENDOR_B_TENANT, onlineOrderB, installationB, VENDOR_B,
@@ -133,6 +136,9 @@ class P005OperationalTenantDmlIsolationTest {
             installationB, VENDOR_B);
         long claimA = createWarrantyClaim(VENDOR_A_TENANT, warrantyA, VENDOR_A);
         long claimB = createWarrantyClaim(VENDOR_B_TENANT, warrantyB, VENDOR_B);
+        rejects("warranty claim cross-tenant update", () -> db.update("""
+            UPDATE warranty_claims SET tenant_id=? WHERE tenant_id=? AND id=?
+            """, VENDOR_B_TENANT, VENDOR_A_TENANT, claimA));
 
         asVendor(VENDOR_A, VENDOR_A_TENANT, VENDOR_A_BRANCH, () -> {
             assertThat(shipments.shipments()).extracting(ShipmentService.Shipment::orderId)
@@ -233,6 +239,9 @@ class P005OperationalTenantDmlIsolationTest {
             VENDOR_A_PRODUCT_ID, VENDOR_A, "P005 tenant receipt", "p005-receipt-a-key");
         db.update(receipt, "p005-receipt-b", VENDOR_B_TENANT, VENDOR_B_BRANCH,
             VENDOR_B_PRODUCT_ID, VENDOR_B, "P005 tenant receipt", "p005-receipt-b-key");
+        rejects("receipt cross-tenant update", () -> db.update("""
+            UPDATE inventory_receipts SET tenant_id=? WHERE tenant_id=? AND id=?
+            """, VENDOR_B_TENANT, VENDOR_A_TENANT, "p005-receipt-a"));
         rejects("receipt cross-tenant product", () -> db.update(receipt,
             "p005-receipt-a-foreign", VENDOR_A_TENANT, VENDOR_A_BRANCH,
             VENDOR_B_PRODUCT_ID, VENDOR_A, "P005 foreign receipt", "p005-receipt-a-foreign-key"));
@@ -290,6 +299,9 @@ class P005OperationalTenantDmlIsolationTest {
             """;
         db.update(activeDraft, VENDOR_A_TENANT, VENDOR_A_BRANCH, VENDOR_A, SESSION_A, posDraftA);
         db.update(activeDraft, VENDOR_B_TENANT, VENDOR_B_BRANCH, VENDOR_B, SESSION_B, posDraftB);
+        rejects("active draft cross-tenant update", () -> db.update("""
+            UPDATE pos_active_drafts SET tenant_id=? WHERE tenant_id=? AND order_reference=?
+            """, VENDOR_B_TENANT, VENDOR_A_TENANT, posDraftA));
         rejects("active draft foreign order/session", () -> db.update(activeDraft,
             VENDOR_A_TENANT, VENDOR_A_BRANCH, VENDOR_A, SESSION_A, posDraftB));
         rejects("active draft orphan order", () -> db.update(activeDraft,
@@ -307,6 +319,9 @@ class P005OperationalTenantDmlIsolationTest {
             """;
         db.update(drawer, "p005-drawer-a", VENDOR_A_TENANT, VENDOR_A_BRANCH, SESSION_A, posDraftA);
         db.update(drawer, "p005-drawer-b", VENDOR_B_TENANT, VENDOR_B_BRANCH, SESSION_B, posDraftB);
+        rejects("drawer tender cross-tenant update", () -> db.update("""
+            UPDATE pos_drawer_tenders SET tenant_id=? WHERE tenant_id=? AND id=?
+            """, VENDOR_B_TENANT, VENDOR_A_TENANT, "p005-drawer-a"));
         rejects("drawer tender foreign session/order", () -> db.update(drawer,
             "p005-drawer-a-foreign", VENDOR_A_TENANT, VENDOR_A_BRANCH, SESSION_A, posDraftB));
         rejects("drawer tender orphan order", () -> db.update(drawer,
@@ -327,6 +342,9 @@ class P005OperationalTenantDmlIsolationTest {
             VENDOR_A, SESSION_A, "p005-return-a-key", "1".repeat(64));
         db.update(posReturn, "p005-return-b", VENDOR_B_TENANT, VENDOR_B_BRANCH, posPaidB,
             VENDOR_B, SESSION_B, "p005-return-b-key", "2".repeat(64));
+        rejects("POS return cross-tenant update", () -> db.update("""
+            UPDATE pos_returns SET tenant_id=? WHERE tenant_id=? AND id=?
+            """, VENDOR_B_TENANT, VENDOR_A_TENANT, "p005-return-a"));
         rejects("return foreign order", () -> db.update(posReturn,
             "p005-return-a-foreign", VENDOR_A_TENANT, VENDOR_A_BRANCH, posPaidB,
             VENDOR_A, SESSION_A, "p005-return-a-foreign-key", "3".repeat(64)));
@@ -378,6 +396,9 @@ class P005OperationalTenantDmlIsolationTest {
         db.update(refund, "p005-refund-b", VENDOR_B_TENANT, VENDOR_B_BRANCH, "p005-return-b",
             posPaidB, 5002L, VENDOR_B, CUSTOMER_B, SESSION_B,
             "p005-refund-b-key", "9".repeat(64), "a".repeat(64));
+        rejects("POS cash refund cross-tenant update", () -> db.update("""
+            UPDATE pos_cash_refunds SET tenant_id=? WHERE tenant_id=? AND id=?
+            """, VENDOR_B_TENANT, VENDOR_A_TENANT, "p005-refund-a"));
         rejects("refund foreign return/order", () -> db.update(refund,
             "p005-refund-a-foreign", VENDOR_A_TENANT, VENDOR_A_BRANCH, "p005-return-b",
             posPaidA, 5001L, VENDOR_A, CUSTOMER_A, SESSION_A,
@@ -428,6 +449,9 @@ class P005OperationalTenantDmlIsolationTest {
             Long.class, VENDOR_A_TENANT, "P005-TRACK-A");
         Long shipmentB = db.queryForObject("SELECT id FROM shipments WHERE tenant_id=? AND tracking_reference=?",
             Long.class, VENDOR_B_TENANT, "P005-TRACK-B");
+        rejects("shipment cross-tenant update", () -> db.update("""
+            UPDATE shipments SET tenant_id=? WHERE tenant_id=? AND id=?
+            """, VENDOR_B_TENANT, VENDOR_A_TENANT, shipmentA));
         rejects("shipment foreign order", () -> db.update(shipment,
             VENDOR_A_TENANT, onlineOrderB, "P005-TRACK-A-FOREIGN", VENDOR_A));
         rejects("shipment foreign actor", () -> db.update(shipment,
@@ -496,6 +520,9 @@ class P005OperationalTenantDmlIsolationTest {
 
         long requestA = createServiceRequest(VENDOR_A_TENANT, onlineOrderA, installationA, VENDOR_A, "p005-request-a");
         long requestB = createServiceRequest(VENDOR_B_TENANT, onlineOrderB, installationB, VENDOR_B, "p005-request-b");
+        rejects("service request cross-tenant update", () -> db.update("""
+            UPDATE service_requests SET tenant_id=? WHERE tenant_id=? AND id=?
+            """, VENDOR_B_TENANT, VENDOR_A_TENANT, requestA));
         String requestEvent = """
             INSERT INTO service_request_events(tenant_id,service_request_id,actor_type,actor_id,event_type,
                 to_status,note,customer_visible,occurred_at)
@@ -518,6 +545,9 @@ class P005OperationalTenantDmlIsolationTest {
 
         long warrantyA = createWarranty(VENDOR_A_TENANT, onlineOrderA, VENDOR_A_PRODUCT_ID, installationA, VENDOR_A);
         long warrantyB = createWarranty(VENDOR_B_TENANT, onlineOrderB, VENDOR_B_PRODUCT_ID, installationB, VENDOR_B);
+        rejects("warranty record cross-tenant update", () -> db.update("""
+            UPDATE warranty_records SET tenant_id=? WHERE tenant_id=? AND id=?
+            """, VENDOR_B_TENANT, VENDOR_A_TENANT, warrantyA));
         rejects("warranty foreign order line", () -> db.update("""
             INSERT INTO warranty_records(tenant_id,order_id,product_id,coverage_start_date,coverage_end_date,
                 terms_summary,registration_reason,registered_by,registered_at)

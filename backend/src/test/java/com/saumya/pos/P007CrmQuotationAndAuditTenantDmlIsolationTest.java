@@ -508,6 +508,23 @@ class P007CrmQuotationAndAuditTenantDmlIsolationTest {
     private static void rejects(String assertion, org.assertj.core.api.ThrowableAssert.ThrowingCallable operation) {
         assertThatThrownBy(operation)
             .as(assertion + " must be rejected by the tenant-owned schema")
-            .isInstanceOf(DataIntegrityViolationException.class);
+            .isInstanceOf(org.springframework.dao.DataAccessException.class)
+            .satisfies(error -> {
+                Throwable cause = error.getCause();
+                while (cause != null && !(cause instanceof java.sql.SQLException)) {
+                    cause = cause.getCause();
+                }
+                assertThat(cause)
+                    .as("database constraint violation cause for " + assertion)
+                    .isInstanceOf(java.sql.SQLException.class);
+                var sql = (java.sql.SQLException) cause;
+                String state = sql.getSQLState();
+                boolean integrityState = state != null && state.startsWith("23");
+                boolean mysqlCheckConstraint = "HY000".equals(state) && sql.getErrorCode() == 3819;
+                assertThat(integrityState || mysqlCheckConstraint)
+                    .as("expected SQL integrity/check-constraint state, got SQLState=%s errorCode=%s",
+                        state, sql.getErrorCode())
+                    .isTrue();
+            });
     }
 }

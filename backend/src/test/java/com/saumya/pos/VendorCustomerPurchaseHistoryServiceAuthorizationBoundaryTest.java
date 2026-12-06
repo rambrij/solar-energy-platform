@@ -98,7 +98,8 @@ class VendorCustomerPurchaseHistoryServiceAuthorizationBoundaryTest {
             assertThat(row.providerReference()).isEqualTo("MOCK-SUCCESS-attempt");
         });
         verify(orders).findAll(any(org.springframework.data.jpa.domain.Specification.class),
-            argThat(pageable->pageable.getPageSize()==100));
+            org.mockito.ArgumentMatchers.<org.springframework.data.domain.Pageable>argThat(
+                pageable->pageable.getPageSize()==100));
         verify(attempts).findAllForHistoryByTenantAndOrder(71L,"order-a");
         verify(invoices).findByTenantAndOrder(71L,"order-a");
     }

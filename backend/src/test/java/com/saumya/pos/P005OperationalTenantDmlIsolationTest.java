@@ -703,7 +703,7 @@ class P005OperationalTenantDmlIsolationTest {
                 request_hash,total,cash_received,change_given,receipt_number,tax_invoice,status,stock_branch_id,payment_method)
             VALUES(?,?,?,?,?,'IN_STORE',?,?,100.00,?,?,?,FALSE,?,?,?)
             """, id, tenant, branch, cashier, session, key, hash, cashReceived,
-            cashReceived == null ? null : java.math.BigDecimal.ZERO, receiptNumber, status,
+            cashReceived == null ? null : cashReceived.subtract(new java.math.BigDecimal("100.00")), receiptNumber, status,
             tenant == VENDOR_A_TENANT ? VENDOR_A_BRANCH : VENDOR_B_BRANCH,
             paymentMethod == null ? "CASH" : paymentMethod);
     }

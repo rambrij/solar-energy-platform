@@ -54,4 +54,22 @@ class VendorWorkspaceDisplayServiceTest {
         verifyNoMoreInteractions(authorization, branches);
         verifyNoInteractions(tenants);
     }
+    @Test
+    void deniesCustomerActorBeforeBranchOrTenantDisplayLookups() {
+        var authorization = mock(AuthorizationContext.class);
+        var branches = mock(BranchConfigurationRepository.class);
+        var tenants = mock(TenantLifecycleService.class);
+        when(authorization.current()).thenReturn(new AuthorizationContext.Context(
+                "customer@example.test", null, null, null,
+                java.util.Set.of("CUSTOMER"), false, true, false));
+
+        var service = new VendorWorkspaceDisplayService(authorization, branches, tenants);
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(service::display)
+                .isInstanceOfSatisfying(org.springframework.web.server.ResponseStatusException.class,
+                        error -> assertThat(error.getStatusCode().value()).isEqualTo(403));
+        verify(authorization).current();
+        verifyNoInteractions(branches, tenants);
+    }
+
 }

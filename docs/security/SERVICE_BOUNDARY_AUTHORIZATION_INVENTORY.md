@@ -416,3 +416,10 @@ GAP-02 follow-up:
 - These are additional relationship-level DML checks against the existing composite constraints; they do not change migrations or relax any FK. The 225-edge P202 manifest remains the schema inventory, not a claim that every one of the 225 edges now has an independent positive and negative DML assertion. GAP-02 remains IN PROGRESS pending the explicit edge-by-edge reconciliation and proof for every FK in that manifest.
 
 No authorization policy, tenant boundary, schema migration or production business rule was weakened or changed in this increment. CI must pass on the exact final branch head before the new tests are treated as accepted evidence.
+
+
+### 10.9 Receipt and authenticated-workspace direct-denial increment — 2026-12-07
+
+- `OnlineReceiptServiceAuthorizationBoundaryTest` invokes both public receipt methods (`read` and `copy`) directly under a persisted-shape vendor actor. Both calls must be denied by the customer-actor guard before CustomerAccess resolution or order, line and invoice repository access.
+- `VendorWorkspaceDisplayServiceTest` now includes the negative customer-actor path for its public `display` method. A customer actor is rejected before the branch repository or tenant display service is called; the existing positive test continues to prove that a vendor display reads the branch using the authenticated tenant and branch IDs.
+- These additions improve direct method evidence and verify the documented caller contract. They do not close INV-SVC-007/008: the full persisted role × tenant × branch × assigned-resource matrix and the method-by-method direct-denial or source-backed public/trusted caller classification still require exhaustive reconciliation.

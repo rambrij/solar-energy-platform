@@ -115,7 +115,7 @@ class WarehouseInventoryServiceAuthorizationTest {
         verifyNoInteractions(events);
     }
 
-    private static void assertForbidden(Runnable operation) {
+    private static void assertForbidden(org.assertj.core.api.ThrowableAssert.ThrowingCallable operation) {
         assertThatThrownBy(operation)
             .isInstanceOf(org.springframework.web.server.ResponseStatusException.class)
             .satisfies(error->assertThat(((org.springframework.web.server.ResponseStatusException)error)

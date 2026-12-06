@@ -574,6 +574,15 @@ class P005OperationalTenantDmlIsolationTest {
             VENDOR_A_TENANT, installationB, VENDOR_A));
         rejects("installation event foreign actor", () -> db.update(installationEvent,
             VENDOR_A_TENANT, installationA, VENDOR_B));
+        Long installationEventA = db.queryForObject(
+            "SELECT id FROM installation_events WHERE tenant_id=? AND installation_id=? ORDER BY id LIMIT 1",
+            Long.class, VENDOR_A_TENANT, installationA);
+        rejects("installation event UPDATE foreign installation", () -> db.update(
+            "UPDATE installation_events SET installation_id=? WHERE tenant_id=? AND id=?",
+            installationB, VENDOR_A_TENANT, installationEventA));
+        rejects("installation event UPDATE foreign actor", () -> db.update(
+            "UPDATE installation_events SET actor_username=? WHERE tenant_id=? AND id=?",
+            VENDOR_B, VENDOR_A_TENANT, installationEventA));
 
         String checklist = """
             INSERT INTO installation_checklist_items(tenant_id,installation_id,item_key,label,sort_order,required,completed)
@@ -583,6 +592,9 @@ class P005OperationalTenantDmlIsolationTest {
         db.update(checklist, VENDOR_B_TENANT, installationB);
         rejects("checklist foreign installation", () -> db.update(checklist, VENDOR_A_TENANT, installationB));
         rejects("checklist orphan installation", () -> db.update(checklist, VENDOR_A_TENANT, 9_879_997L));
+        rejects("checklist UPDATE foreign installation", () -> db.update(
+            "UPDATE installation_checklist_items SET installation_id=? WHERE tenant_id=? AND installation_id=?",
+            installationB, VENDOR_A_TENANT, installationA));
         String checklistEvent = """
             INSERT INTO installation_checklist_events(tenant_id,installation_id,item_key,actor_username,event_type,evidence_note,occurred_at)
             VALUES(?,?, 'P005-SAFETY',?,'ITEM_COMPLETED','P005 evidence',CURRENT_TIMESTAMP)
@@ -591,6 +603,12 @@ class P005OperationalTenantDmlIsolationTest {
         db.update(checklistEvent, VENDOR_B_TENANT, installationB, VENDOR_B);
         rejects("checklist event foreign installation", () -> db.update(checklistEvent,
             VENDOR_A_TENANT, installationB, VENDOR_A));
+        rejects("checklist event UPDATE foreign item parent", () -> db.update(
+            "UPDATE installation_checklist_events SET installation_id=? WHERE tenant_id=? AND installation_id=?",
+            installationB, VENDOR_A_TENANT, installationA));
+        rejects("checklist event UPDATE tenant substitution", () -> db.update(
+            "UPDATE installation_checklist_events SET tenant_id=? WHERE tenant_id=? AND installation_id=?",
+            VENDOR_B_TENANT, VENDOR_A_TENANT, installationA));
 
         long requestA = createServiceRequest(VENDOR_A_TENANT, onlineOrderA, installationA, VENDOR_A, "p005-request-a");
         long requestB = createServiceRequest(VENDOR_B_TENANT, onlineOrderB, installationB, VENDOR_B, "p005-request-b");
@@ -606,6 +624,12 @@ class P005OperationalTenantDmlIsolationTest {
         db.update(requestEvent, VENDOR_B_TENANT, requestB, VENDOR_B);
         rejects("service request event foreign parent", () -> db.update(requestEvent,
             VENDOR_A_TENANT, requestB, VENDOR_A));
+        Long requestEventA = db.queryForObject(
+            "SELECT id FROM service_request_events WHERE tenant_id=? AND service_request_id=? ORDER BY id LIMIT 1",
+            Long.class, VENDOR_A_TENANT, requestA);
+        rejects("service request event UPDATE foreign parent", () -> db.update(
+            "UPDATE service_request_events SET service_request_id=? WHERE tenant_id=? AND id=?",
+            requestB, VENDOR_A_TENANT, requestEventA));
 
         long slaA = createSla(VENDOR_A_TENANT, requestA);
         long slaB = createSla(VENDOR_B_TENANT, requestB);
@@ -616,6 +640,12 @@ class P005OperationalTenantDmlIsolationTest {
         db.update(slaEvent, VENDOR_A_TENANT, slaA);
         db.update(slaEvent, VENDOR_B_TENANT, slaB);
         rejects("SLA event foreign parent", () -> db.update(slaEvent, VENDOR_A_TENANT, slaB));
+        Long slaEventA = db.queryForObject(
+            "SELECT id FROM service_sla_events WHERE tenant_id=? AND service_case_sla_id=? ORDER BY id LIMIT 1",
+            Long.class, VENDOR_A_TENANT, slaA);
+        rejects("SLA event UPDATE foreign parent", () -> db.update(
+            "UPDATE service_sla_events SET service_case_sla_id=? WHERE tenant_id=? AND id=?",
+            slaB, VENDOR_A_TENANT, slaEventA));
 
         long warrantyA = createWarranty(VENDOR_A_TENANT, onlineOrderA, VENDOR_A_PRODUCT_ID, installationA, VENDOR_A);
         long warrantyB = createWarranty(VENDOR_B_TENANT, onlineOrderB, VENDOR_B_PRODUCT_ID, installationB, VENDOR_B);
@@ -645,6 +675,12 @@ class P005OperationalTenantDmlIsolationTest {
         db.update(warrantyEvent, VENDOR_B_TENANT, warrantyB, VENDOR_B);
         rejects("warranty event foreign record", () -> db.update(warrantyEvent,
             VENDOR_A_TENANT, warrantyB, VENDOR_A));
+        Long warrantyEventA = db.queryForObject(
+            "SELECT id FROM warranty_events WHERE tenant_id=? AND warranty_id=? ORDER BY id LIMIT 1",
+            Long.class, VENDOR_A_TENANT, warrantyA);
+        rejects("warranty event UPDATE foreign record", () -> db.update(
+            "UPDATE warranty_events SET warranty_id=? WHERE tenant_id=? AND id=?",
+            warrantyB, VENDOR_A_TENANT, warrantyEventA));
 
         long claimA = createWarrantyClaim(VENDOR_A_TENANT, warrantyA, VENDOR_A);
         long claimB = createWarrantyClaim(VENDOR_B_TENANT, warrantyB, VENDOR_B);
@@ -656,6 +692,12 @@ class P005OperationalTenantDmlIsolationTest {
         db.update(claimEvent, VENDOR_B_TENANT, claimB, VENDOR_B);
         rejects("claim event foreign parent", () -> db.update(claimEvent,
             VENDOR_A_TENANT, claimB, VENDOR_A));
+        Long claimEventA = db.queryForObject(
+            "SELECT id FROM warranty_claim_events WHERE tenant_id=? AND claim_id=? ORDER BY id LIMIT 1",
+            Long.class, VENDOR_A_TENANT, claimA);
+        rejects("claim event UPDATE foreign parent", () -> db.update(
+            "UPDATE warranty_claim_events SET claim_id=? WHERE tenant_id=? AND id=?",
+            claimB, VENDOR_A_TENANT, claimEventA));
 
         String evidence = """
             INSERT INTO warranty_claim_evidence(id,tenant_id,claim_id,object_key,original_file_name,
@@ -669,6 +711,12 @@ class P005OperationalTenantDmlIsolationTest {
         rejects("claim evidence foreign claim", () -> db.update(evidence,
             "p005-evidence-a-foreign", VENDOR_A_TENANT, claimB, "p005/a-foreign.pdf",
             "p005-a-foreign.pdf", "3".repeat(64), VENDOR_A));
+        rejects("claim evidence UPDATE foreign claim", () -> db.update(
+            "UPDATE warranty_claim_evidence SET claim_id=? WHERE tenant_id=? AND id=?",
+            claimB, VENDOR_A_TENANT, "p005-evidence-a"));
+        rejects("claim evidence UPDATE foreign uploader", () -> db.update(
+            "UPDATE warranty_claim_evidence SET uploaded_by=? WHERE tenant_id=? AND id=?",
+            VENDOR_B, VENDOR_A_TENANT, "p005-evidence-a"));
 
         String visit = """
             INSERT INTO service_visits(visit_key,tenant_id,case_type,warranty_claim_id,service_request_id,
@@ -692,6 +740,24 @@ class P005OperationalTenantDmlIsolationTest {
         db.update(visitEvent, VENDOR_B_TENANT, visitB, VENDOR_B);
         rejects("service visit event foreign parent", () -> db.update(visitEvent,
             VENDOR_A_TENANT, visitB, VENDOR_A));
+        rejects("service visit UPDATE foreign request", () -> db.update(
+            "UPDATE service_visits SET service_request_id=? WHERE tenant_id=? AND id=?",
+            requestB, VENDOR_A_TENANT, visitA));
+        rejects("service visit UPDATE foreign assignee", () -> db.update(
+            "UPDATE service_visits SET assigned_to=? WHERE tenant_id=? AND id=?",
+            VENDOR_B, VENDOR_A_TENANT, visitA));
+        rejects("service visit UPDATE tenant substitution", () -> db.update(
+            "UPDATE service_visits SET tenant_id=? WHERE tenant_id=? AND id=?",
+            VENDOR_B_TENANT, VENDOR_A_TENANT, visitA));
+        Long visitEventA = db.queryForObject(
+            "SELECT id FROM service_visit_events WHERE tenant_id=? AND service_visit_id=? ORDER BY id LIMIT 1",
+            Long.class, VENDOR_A_TENANT, visitA);
+        rejects("service visit event UPDATE foreign visit", () -> db.update(
+            "UPDATE service_visit_events SET service_visit_id=? WHERE tenant_id=? AND id=?",
+            visitB, VENDOR_A_TENANT, visitEventA));
+        rejects("service visit event UPDATE foreign actor", () -> db.update(
+            "UPDATE service_visit_events SET actor_username=? WHERE tenant_id=? AND id=?",
+            VENDOR_B, VENDOR_A_TENANT, visitEventA));
 
         assertThat(db.queryForObject("SELECT COUNT(*) FROM shipments WHERE tenant_id IN (?,?)",
             Integer.class, VENDOR_A_TENANT, VENDOR_B_TENANT)).isEqualTo(2);

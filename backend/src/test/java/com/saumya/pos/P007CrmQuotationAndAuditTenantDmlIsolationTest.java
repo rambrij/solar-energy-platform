@@ -323,7 +323,7 @@ class P007CrmQuotationAndAuditTenantDmlIsolationTest {
             CUSTOMER_B_ID, VENDOR_A_TENANT, quotationA));
         rejects("quotation UPDATE foreign converted order", () -> db.update(
             "UPDATE quotations SET converted_order_id=? WHERE tenant_id=? AND id=?",
-            onlineOrderB, VENDOR_A_TENANT, quotationA));
+            POS_ORDER_B, VENDOR_A_TENANT, quotationA));
         rejects("quotation UPDATE foreign creator", () -> db.update(
             "UPDATE quotations SET created_by=? WHERE tenant_id=? AND id=?",
             VENDOR_B, VENDOR_A_TENANT, quotationA));

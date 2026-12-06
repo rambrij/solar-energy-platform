@@ -29,7 +29,7 @@ class SolarPackageServiceAuthorizationBoundaryTest {
 
         when(authorization.current()).thenReturn(new AuthorizationContext.Context(
             "employee@vendor.test", 7L, 11L, "7:employee@vendor.test",
-            Set.of("PRODUCT_VIEW"), false, false, true
+            Set.of("INVENTORY_VIEW"), false, false, true
         ));
 
         var service = new SolarPackageService(packages, items, products, sequences, events,

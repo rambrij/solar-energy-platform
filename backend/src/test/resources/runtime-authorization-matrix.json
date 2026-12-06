@@ -2381,6 +2381,12 @@
       "scope": "PUBLISHED_TENANT_SOLAR_PACKAGE_AND_COMPONENTS",
       "assignment": "Only the platform-selected active vendor slug is eligible; package and every component must remain published and tenant-owned",
       "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; SolarPackageControllerAuthorizationTest#publicPackageDetailIsAnonymous"
+    },
+    "VendorCustomerPurchaseHistoryController#history": {
+      "actor": "VENDOR",
+      "scope": "ACTIVE_TENANT_CONSENTED_CUSTOMER_PURCHASE_HISTORY",
+      "assignment": "Requires CUSTOMER_RELATION_VIEW and POS_REPORT_VIEW. CRM service resolves only a relationship owned by active vendor membership. Orders are bounded and constrained by that tenant and linked global customer ID; payment attempts use tenant/order scope; invoice uses a tenant/order query. No merchant secret or other vendor data is exposed.",
+      "runtimeTest": "VendorCustomerPurchaseHistoryServiceAuthorizationBoundaryTest; VendorCustomerCrmServiceAuthorizationBoundaryTest; RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
     }
   },
   "operationPolicyKey": "ControllerSimpleName#JavaMethodName"

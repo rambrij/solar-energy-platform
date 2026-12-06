@@ -1,4 +1,4 @@
-package com.saumya.pos.customer;
+package com.saumya.pos.checkout;
 
 import com.saumya.pos.checkout.internal.DraftOrder;
 import com.saumya.pos.checkout.internal.DraftRepository;
@@ -6,8 +6,7 @@ import com.saumya.pos.checkout.internal.InvoiceSnapshot;
 import com.saumya.pos.checkout.internal.InvoiceSnapshotRepository;
 import com.saumya.pos.checkout.internal.PaymentAttempt;
 import com.saumya.pos.checkout.internal.PaymentAttemptRepository;
-import com.saumya.pos.customer.internal.VendorCustomerRepository;
-import com.saumya.pos.security.AuthorizationContext;
+import com.saumya.pos.customer.VendorCustomerCrmService;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
@@ -29,20 +28,18 @@ public class VendorCustomerPurchaseHistoryService {
     private static final int MAX_PURCHASES = 100;
     private static final String CURRENCY = "INR";
 
-    private final VendorCustomerRepository relationships;
+    private final VendorCustomerCrmService customerCrm;
     private final DraftRepository orders;
     private final PaymentAttemptRepository attempts;
     private final InvoiceSnapshotRepository invoices;
-    private final AuthorizationContext authorization;
 
-    public VendorCustomerPurchaseHistoryService(VendorCustomerRepository relationships,
+    public VendorCustomerPurchaseHistoryService(VendorCustomerCrmService customerCrm,
             DraftRepository orders, PaymentAttemptRepository attempts,
-            InvoiceSnapshotRepository invoices, AuthorizationContext authorization) {
-        this.relationships = relationships;
+            InvoiceSnapshotRepository invoices) {
+        this.customerCrm = customerCrm;
         this.orders = orders;
         this.attempts = attempts;
         this.invoices = invoices;
-        this.authorization = authorization;
     }
 
     public record Payment(String attemptId, String method, String state, BigDecimal amount,
@@ -57,17 +54,13 @@ public class VendorCustomerPurchaseHistoryService {
     }
 
     public List<Purchase> forRelationship(String relationshipId) {
-        var actor = authorization.current();
-        actor.requireVendorMembership();
-        actor.requirePermissions("CUSTOMER_RELATION_VIEW", "POS_REPORT_VIEW");
-
         if (relationshipId == null || !relationshipId.matches("[A-Za-z0-9-]{1,36}")) {
             throw unavailable();
         }
 
-        long tenant = actor.tenantId();
-        long customer = relationships.findCustomerIdForTenantAndId(tenant, relationshipId)
-            .orElseThrow(this::unavailable);
+        var owner = customerCrm.purchaseHistoryOwner(relationshipId);
+        long tenant = owner.tenantId();
+        long customer = owner.customerId();
 
         Specification<DraftOrder> ownerScope = (root, query, builder) -> builder.and(
             builder.equal(root.get("tenantId"), tenant),
@@ -86,7 +79,7 @@ public class VendorCustomerPurchaseHistoryService {
             .stream().map(this::payment).toList();
 
         String invoiceNumber = order.status().equals("PAID")
-            ? invoices.findById(new InvoiceSnapshot.Key(tenant, order.id()))
+            ? invoices.findByTenantAndOrder(tenant, order.id())
                 .map(InvoiceSnapshot::number).orElse(null)
             : null;
 

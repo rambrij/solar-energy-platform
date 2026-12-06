@@ -60,4 +60,32 @@ class VendorCustomerCrmServiceAuthorizationBoundaryTest {
         verify(relationships).existsByTenantAndId(7L,"foreign-relationship");
         verifyNoInteractions(notes,audit);
     }
+    @Test void purchaseHistoryOwnerRequiresBothViewPermissionsBeforeRelationshipLookup() {
+        var relationships=mock(VendorCustomerRepository.class);
+        var notes=mock(VendorCustomerCrmNoteRepository.class);
+        var audit=mock(VendorAccessAuditRepository.class);
+        var auth=mock(AuthorizationContext.class);
+        when(auth.current()).thenReturn(new AuthorizationContext.Context("employee@vendor.test",7L,11L,
+            "7:employee@vendor.test",Set.of("CUSTOMER_RELATION_VIEW"),false,false,true));
+        var service=new VendorCustomerCrmService(relationships,notes,audit,auth);
+        assertThatThrownBy(()->service.purchaseHistoryOwner("relationship-a"))
+            .isInstanceOfSatisfying(ResponseStatusException.class,
+                e->assertThat(e.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN));
+        verifyNoInteractions(relationships,notes,audit);
+    }
+
+    @Test void purchaseHistoryOwnerReturnsOnlyAuthenticatedTenantsLinkedCustomer() {
+        var relationships=mock(VendorCustomerRepository.class);
+        var notes=mock(VendorCustomerCrmNoteRepository.class);
+        var audit=mock(VendorAccessAuditRepository.class);
+        var auth=mock(AuthorizationContext.class);
+        when(auth.current()).thenReturn(new AuthorizationContext.Context("employee@vendor-a.test",7L,11L,
+            "7:employee@vendor-a.test",Set.of("CUSTOMER_RELATION_VIEW","POS_REPORT_VIEW"),false,false,true));
+        when(relationships.findCustomerIdForTenantAndId(7L,"relationship-a")).thenReturn(java.util.Optional.of(91L));
+        var service=new VendorCustomerCrmService(relationships,notes,audit,auth);
+        assertThat(service.purchaseHistoryOwner("relationship-a"))
+            .isEqualTo(new VendorCustomerCrmService.PurchaseHistoryOwner(7L,91L));
+        verify(relationships).findCustomerIdForTenantAndId(7L,"relationship-a");
+        verifyNoInteractions(notes,audit);
+    }
 }

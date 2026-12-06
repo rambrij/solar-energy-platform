@@ -440,7 +440,8 @@
     "VendorTenantRefundAnalyticsController": "VENDOR_MEMBERSHIP_DERIVED_TENANT_WIDE_POS_REFUND_REPORTING",
     "WarehouseInventoryController": "VENDOR_INVENTORY_TRANSFER_AND_VIEW",
     "OnlineOrderController": "Customer-owned delivered paid online orders; authenticated tenant-scoped vendor review and return-window configuration; no refunds or inventory mutations",
-    "ServiceSlaEscalationController": "VENDOR_TENANT_SERVICE_SLA_ESCALATION_POLICY_AND_ACKNOWLEDGEMENT_SCOPE"
+    "ServiceSlaEscalationController": "VENDOR_TENANT_SERVICE_SLA_ESCALATION_POLICY_AND_ACKNOWLEDGEMENT_SCOPE",
+    "VendorCustomerPurchaseHistoryController": "VENDOR_CUSTOMER_PURCHASE_HISTORY_SCOPE; existing consented relationship under active tenant; CUSTOMER_RELATION_VIEW and POS_REPORT_VIEW"
   },
   "customerPermissions": [
     "CUSTOMER"

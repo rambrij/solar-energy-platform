@@ -1,4 +1,4 @@
-package com.saumya.pos.customer;
+package com.saumya.pos.checkout;
 
 import java.util.List;
 import org.springframework.security.access.prepost.PreAuthorize;

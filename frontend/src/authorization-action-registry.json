@@ -541,7 +541,9 @@
       "trigger": "button",
       "method": "POST",
       "endpoint": "/api/v1/customer/site-surveys/{id}/confirmation",
-      "permissions": ["CUSTOMER"],
+      "permissions": [
+        "CUSTOMER"
+      ],
       "actor": "CUSTOMER",
       "backendOperation": "POST /api/v1/customer/site-surveys/{id}/confirmation"
     },
@@ -551,7 +553,9 @@
       "trigger": "button",
       "method": "GET",
       "endpoint": "/api/v1/customer/requests",
-      "permissions": ["CUSTOMER"],
+      "permissions": [
+        "CUSTOMER"
+      ],
       "actor": "CUSTOMER",
       "backendOperation": "GET /api/v1/customer/requests"
     },
@@ -1329,7 +1333,9 @@
       "trigger": "load",
       "method": "GET",
       "endpoint": "/api/v1/customer/quotations/{id}",
-      "permissions": ["CUSTOMER"],
+      "permissions": [
+        "CUSTOMER"
+      ],
       "actor": "CUSTOMER",
       "backendOperation": "GET /api/v1/customer/quotations/{id}"
     },
@@ -4059,6 +4065,19 @@
       ],
       "actor": "VENDOR",
       "backendOperation": "PATCH /api/v1/vendor/inventory/warehouses/{id}"
+    },
+    {
+      "id": "vendor-crm-purchase-history",
+      "component": "VendorCustomerCrm.tsx",
+      "trigger": "load",
+      "method": "GET",
+      "endpoint": "/api/v1/vendor/customers/{customerId}/purchase-history",
+      "permissions": [
+        "CUSTOMER_RELATION_VIEW",
+        "POS_REPORT_VIEW"
+      ],
+      "actor": "VENDOR",
+      "backendOperation": "GET /api/v1/vendor/customers/{customerId}/purchase-history"
     }
   ],
   "buttons": [
@@ -5000,29 +5019,6 @@
         "pos-tender-review-awaiting-read"
       ]
     },
-    "VendorCustomerCrm.tsx:32": {
-      "fn": "vendorApi",
-      "argument": "path+'/'+editing.id",
-      "methodArgument": "'PUT'",
-      "actions": [
-        "vendor-crm-note-update"
-      ]
-    },
-    "VendorCustomerCrm.tsx:33": {
-      "fn": "vendorApi",
-      "argument": "path",
-      "methodArgument": "'POST'",
-      "actions": [
-        "vendor-crm-note-create"
-      ]
-    },
-    "VendorCustomerCrm.tsx:34": {
-      "fn": "vendorApi",
-      "argument": "path",
-      "actions": [
-        "vendor-crm-note-list"
-      ]
-    },
     "VendorInvoiceRegister.tsx:28": {
       "fn": "vendorApi",
       "argument": "'/invoices?'+params.toString()",
@@ -5140,6 +5136,43 @@
       "actions": [
         "marketplace-vendor-package-detail",
         "marketplace-vendor-package-list"
+      ]
+    },
+    "VendorCustomerCrm.tsx:27": {
+      "fn": "vendorApi",
+      "argument": "'/customers/'+encodeURIComponent(selected)+'/crm-notes'",
+      "actions": [
+        "vendor-crm-note-list"
+      ]
+    },
+    "VendorCustomerCrm.tsx:34": {
+      "fn": "vendorApi",
+      "argument": "'/customers/'+encodeURIComponent(selected)+'/purchase-history'",
+      "actions": [
+        "vendor-crm-purchase-history"
+      ]
+    },
+    "VendorCustomerCrm.tsx:42": {
+      "fn": "vendorApi",
+      "argument": "path+'/'+editing.id",
+      "methodArgument": "'PUT'",
+      "actions": [
+        "vendor-crm-note-update"
+      ]
+    },
+    "VendorCustomerCrm.tsx:43": {
+      "fn": "vendorApi",
+      "argument": "path",
+      "methodArgument": "'POST'",
+      "actions": [
+        "vendor-crm-note-create"
+      ]
+    },
+    "VendorCustomerCrm.tsx:44": {
+      "fn": "vendorApi",
+      "argument": "path",
+      "actions": [
+        "vendor-crm-note-list"
       ]
     }
   },

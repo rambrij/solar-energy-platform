@@ -3,7 +3,7 @@ import { marketplaceApi } from './marketplaceApi';
 import type { SolarPackage } from './MarketplaceVendorActions';
 import { useLocationSearch } from './RouteOutlet';
 import MarketplaceEnquiryForm from './MarketplaceEnquiryForm';
-import { followWorkspaceLink, marketplaceInfoPages, marketplaceQuotePage, solarPackagesPath } from './navigation';
+import { followWorkspaceLink, marketplaceGuides, marketplaceInfoPages, marketplaceQuotePage, solarPackagesPath } from './navigation';
 
 export default function MarketplaceInfoPage({ page, seller, sellerLoading }: {
   page: typeof marketplaceInfoPages[number];
@@ -37,14 +37,58 @@ export default function MarketplaceInfoPage({ page, seller, sellerLoading }: {
     return () => { document.title = previous; };
   }, [page.label]);
 
+  if (!enquiry) return <article className="solar-guide solar-about">
+    <header className="solar-guide-hero solar-about-hero">
+      <div>
+        <h1>{page.label}</h1>
+        <p className="solar-about-lead">Plan solar around the way you use energy.</p>
+        <p>Saumya Solar helps homes and businesses explore solar equipment, compare system options, and bring a clear brief to a vendor before buying.</p>
+        <div className="solar-guide-actions">
+          <a href={marketplaceQuotePage.path} onClick={followWorkspaceLink}>{marketplaceQuotePage.label}</a>
+          <a href="/shop" onClick={followWorkspaceLink}>Browse products</a>
+          {seller && <a href={solarPackagesPath(seller.slug)} onClick={followWorkspaceLink}>Browse solar packages</a>}
+        </div>
+      </div>
+      <img src="/solar-rooftop.jpg" alt="Solar panels installed on a rooftop" />
+    </header>
+
+    <section aria-labelledby="about-system-heading">
+      <h2 id="about-system-heading">What goes into a solar system?</h2>
+      <ul className="solar-guide-options">
+        <li><h3>Solar panels</h3><p>Panels turn sunlight into electricity. Available roof area, shade, and orientation help determine how much generation to expect.</p></li>
+        <li><h3>Inverter and storage</h3><p>The inverter converts panel output into usable power. If backup matters, list the appliances you need to run and for how long before comparing batteries.</p></li>
+        <li><h3>Mounting and installation</h3><p>The mounting system depends on your roof or ground surface. A site survey can check structure, access, shading, and cable routes before equipment is selected.</p></li>
+      </ul>
+    </section>
+
+    <section className="solar-about-planning" aria-label="Plan your solar purchase">
+      <div className="solar-guide-checklist">
+        <h2>Before requesting a quote</h2>
+        <ul>
+          <li>Gather recent electricity bills and note when you use the most power.</li>
+          <li>Identify possible panel locations and any obvious shade or access constraints.</li>
+          <li>Decide whether your priority is reducing grid use, backup during outages, or both.</li>
+          <li>Ask the vendor to itemize equipment, installation, warranties, and ongoing maintenance.</li>
+        </ul>
+      </div>
+      <div className="solar-guide-checklist">
+        <h2>Explore your options</h2>
+        <p>Compare panel technologies and mounting choices before discussing system size and expected performance with your vendor.</p>
+        <ul>
+          {marketplaceGuides.map(guide => <li key={guide.route}>
+            <a href={guide.path} onClick={followWorkspaceLink}>{guide.label}</a>
+          </li>)}
+        </ul>
+      </div>
+    </section>
+  </article>;
+
   return <article className="solar-guide">
     <header className="solar-guide-hero">
       <h1>{page.label}</h1>
-      <p>{enquiry
-        ? 'Ask about products, request a quotation, or arrange a site survey.'
-        : 'Saumya Solar helps you explore solar equipment and plan a system for your home or business.'}</p>
+      <p>Ask about products, request a quotation, or arrange a site survey.</p>
     </header>
-    {enquiry ? <div className="solar-guide-checklist marketplace-enquiry">
+    <div className="solar-guide-checklist marketplace-enquiry">
       {seller
         ? lookupKey&&!currentPackage?.item
           ? currentPackage||(packageReference!==null&&!packageId)?<p role="alert">This package is unavailable. <a href={marketplaceQuotePage.path}>Send a general request instead</a>.</p>:<p role="status">Loading package details…</p>
@@ -53,16 +97,6 @@ export default function MarketplaceInfoPage({ page, seller, sellerLoading }: {
                 sku:currentPackage.item.sku,overview:currentPackage.item.description??`${currentPackage.item.systemCapacityKw} kW solar system`}}/>
         : sellerLoading ? <p role="status">Loading enquiry form…</p>
         : <p>Online enquiries are available when an online seller is configured. Please try again later.</p>}
-    </div> : <>
-      <section className="solar-guide-checklist">
-        <h2>Plan your solar purchase</h2>
-        <p>Compare solar equipment and complete packages. Use the Solar Technology and Mounting Guide pages to narrow down your options before requesting a quote or site survey.</p>
-      </section>
-      <div className="solar-guide-actions">
-        <a href="/shop" onClick={followWorkspaceLink}>Browse products</a>
-        {seller && <a href={solarPackagesPath(seller.slug)} onClick={followWorkspaceLink}>Browse solar packages</a>}
-        <a href={marketplaceQuotePage.path} onClick={followWorkspaceLink}>{marketplaceQuotePage.label}</a>
-      </div>
-    </>}
+    </div>
   </article>;
 }

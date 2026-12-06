@@ -552,6 +552,40 @@
 .solar-guide-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1.25rem; }
 .solar-guide-actions a:first-child { padding: .55rem .85rem; border-radius: .5rem; background: var(--solar-leaf); color: white; font-weight: 700; }
 
+.solar-about-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(1.25rem, 4vw, 3rem);
+  background: #133f37;
+}
+.solar-about-hero .solar-about-lead {
+  margin-bottom: .65rem;
+  font-size: clamp(1.15rem, 2vw, 1.5rem);
+  font-weight: 700;
+}
+.solar-about-hero img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: .75rem;
+}
+.solar-about-hero .solar-guide-actions { margin-top: 1.25rem; }
+.solar-about-hero .solar-guide-actions a { color: white; }
+.solar-about-hero .solar-guide-actions a:first-child { background: #f6d474; color: #183b34; }
+.solar-about-planning {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+  gap: .85rem;
+}
+.solar-about-planning ul { padding-inline-start: 1.25rem; }
+
+@media (max-width: 700px) {
+  .solar-about-hero { grid-template-columns: minmax(0, 1fr); }
+  .solar-about-hero img { aspect-ratio: 16 / 9; }
+}
+
 .marketplace-workspace :is(.product-art, .detail-visual):has(img) { background: white; overflow: hidden; }
 .marketplace-workspace :is(.product-art, .detail-visual) img { width: 100%; height: 100%; object-fit: contain; }
 

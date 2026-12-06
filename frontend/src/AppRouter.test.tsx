@@ -172,6 +172,12 @@ it('opens About and the dedicated quote and survey page publicly and sends enqui
   window.history.replaceState({}, '', '/about');
   render(<AppRouter />);
   expect(await screen.findByRole('heading', { level: 1, name: 'About' })).toBeTruthy();
+  expect(screen.getByRole('heading', { name: 'What goes into a solar system?' })).toBeTruthy();
+  expect(screen.getByRole('heading', { name: 'Before requesting a quote' })).toBeTruthy();
+  const about = screen.getByRole('main');
+  expect(about.querySelector('a[href="/solar-technology"]')).toBeTruthy();
+  expect(about.querySelector('a[href="/mounting-structures"]')).toBeTruthy();
+  expect(vi.mocked(marketplaceApi).mock.calls.some(([path]) => path.startsWith('/api/v1/customer/'))).toBe(false);
   fireEvent.click(screen.getByRole('main').querySelector('a[href="/request-quote"]')!);
   expect(await screen.findByRole('heading', { level: 1, name: 'Request a Quote / Survey' })).toBeTruthy();
   expect(await screen.findByText('Vendor: Solar Vendor')).toBeTruthy();

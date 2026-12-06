@@ -496,6 +496,11 @@ class P008SupplementalTenantDmlIsolationTest {
             SELECT id FROM service_sla_escalations WHERE tenant_id=? AND service_case_sla_id=?
             """, Long.class, VENDOR_B_TENANT, slaB);
         rejects("SLA escalation foreign service clock", () -> db.update(escalation, VENDOR_A_TENANT, slaB));
+        rejects("SLA escalation UPDATE foreign acknowledgement actor", () -> db.update("""
+            UPDATE service_sla_escalations SET status='ACKNOWLEDGED',acknowledged_by=?,
+                acknowledged_at=CURRENT_TIMESTAMP(6),acknowledgement_note='P008 foreign actor'
+            WHERE tenant_id=? AND id=?
+            """, VENDOR_B, VENDOR_A_TENANT, escalationA));
         rejects("SLA escalation UPDATE foreign service clock", () -> db.update(
             "UPDATE service_sla_escalations SET service_case_sla_id=? WHERE tenant_id=? AND id=?",
             slaB, VENDOR_A_TENANT, escalationA));

@@ -531,13 +531,14 @@ class P005OperationalTenantDmlIsolationTest {
     }
 
     private long createSla(long tenant, long request) {
+        java.sql.Timestamp openedAt = java.sql.Timestamp.from(java.time.Instant.now());
+        java.sql.Timestamp responseDueAt = java.sql.Timestamp.from(java.time.Instant.now().plusSeconds(60L * 60L));
+        java.sql.Timestamp resolutionDueAt = java.sql.Timestamp.from(java.time.Instant.now().plusSeconds(240L * 60L));
         db.update("""
             INSERT INTO service_case_sla(tenant_id,case_type,service_request_id,priority,response_target_minutes,
                 resolution_target_minutes,opened_at,response_due_at,resolution_due_at,created_at,updated_at)
-            VALUES(?,'SERVICE_REQUEST',?,'NORMAL',60,240,CURRENT_TIMESTAMP,
-                DATE_ADD(CURRENT_TIMESTAMP, INTERVAL 60 MINUTE),
-                DATE_ADD(CURRENT_TIMESTAMP, INTERVAL 240 MINUTE),CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)
-            """, tenant, request);
+            VALUES(?,'SERVICE_REQUEST',?,'NORMAL',60,240,?,?,?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)
+            """, tenant, request, openedAt, responseDueAt, resolutionDueAt);
         return db.queryForObject("SELECT id FROM service_case_sla WHERE tenant_id=? AND service_request_id=?",
             Long.class, tenant, request);
     }

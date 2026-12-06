@@ -2,6 +2,19 @@ package com.saumya.pos;
 
 import com.saumya.pos.isolation.TenantIsolationFixture;
 import com.saumya.pos.isolation.TenantIsolationFixture.Seed;
+import com.saumya.pos.fulfillment.ShipmentService;
+import com.saumya.pos.installation.InstallationService;
+import com.saumya.pos.service.ServiceRequestService;
+import com.saumya.pos.service.ServiceVisitService;
+import com.saumya.pos.warranty.WarrantyService;
+import com.saumya.pos.warranty.WarrantyClaimService;
+import com.saumya.pos.identity.AuthenticationService;
+import com.saumya.pos.security.ActorSessionDetails;
+import com.saumya.pos.security.AuthorizationContext;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import java.util.function.Supplier;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -35,6 +48,12 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class P005OperationalTenantDmlIsolationTest {
     @Autowired JdbcTemplate db;
     @Autowired PasswordEncoder passwords;
+    @Autowired ShipmentService shipments;
+    @Autowired InstallationService installations;
+    @Autowired ServiceRequestService serviceRequests;
+    @Autowired ServiceVisitService serviceVisits;
+    @Autowired WarrantyService warranties;
+    @Autowired WarrantyClaimService warrantyClaims;
 
     private Seed seed;
     private String onlineOrderA = "p005-online-order-a";
@@ -51,6 +70,7 @@ class P005OperationalTenantDmlIsolationTest {
     @BeforeEach
     void seedTwoVendorOwnershipGraph() {
         seed = new TenantIsolationFixture(db, passwords).seed();
+        seedOperationalPermissions();
         seedOnlineOrder(onlineOrderA, VENDOR_A_TENANT, CUSTOMER_A_ID, VENDOR_A_BRANCH,
             "p005-online-a-key", "a".repeat(64));
         seedOnlineOrder(onlineOrderB, VENDOR_B_TENANT, CUSTOMER_B_ID, VENDOR_B_BRANCH,
@@ -70,6 +90,113 @@ class P005OperationalTenantDmlIsolationTest {
             "p005-pos-paid-b-key", "f".repeat(64), "PAID", new java.math.BigDecimal("200.00"), 5002L, "CASH");
         seedOrderItem(posPaidA, VENDOR_A_TENANT, VENDOR_A_PRODUCT_ID, "Vendor A POS product");
         seedOrderItem(posPaidB, VENDOR_B_TENANT, VENDOR_B_PRODUCT_ID, "Vendor B POS product");
+    }
+
+    @Test
+    void operationalServiceMethodsRemainTenantScopedForPersistedVendorContexts() {
+        String shipmentSql = """
+            INSERT INTO shipments(tenant_id,order_id,carrier,tracking_reference,created_by)
+            VALUES(?,?, 'P005 Service Boundary Carrier', ?,?)
+            """;
+        db.update(shipmentSql, VENDOR_A_TENANT, onlineOrderA, "P005-SERVICE-TRACK-A", VENDOR_A);
+        db.update(shipmentSql, VENDOR_B_TENANT, onlineOrderB, "P005-SERVICE-TRACK-B", VENDOR_B);
+        Long shipmentA = db.queryForObject("SELECT id FROM shipments WHERE tenant_id=? AND order_id=?",
+            Long.class, VENDOR_A_TENANT, onlineOrderA);
+        Long shipmentB = db.queryForObject("SELECT id FROM shipments WHERE tenant_id=? AND order_id=?",
+            Long.class, VENDOR_B_TENANT, onlineOrderB);
+
+        long installationA = createInstallation(VENDOR_A_TENANT, onlineOrderA, VENDOR_A);
+        long installationB = createInstallation(VENDOR_B_TENANT, onlineOrderB, VENDOR_B);
+        long requestA = createServiceRequest(VENDOR_A_TENANT, onlineOrderA, installationA, VENDOR_A,
+            "p005-boundary-request-a");
+        long requestB = createServiceRequest(VENDOR_B_TENANT, onlineOrderB, installationB, VENDOR_B,
+            "p005-boundary-request-b");
+
+        String visitSql = """
+            INSERT INTO service_visits(visit_key,tenant_id,case_type,warranty_claim_id,service_request_id,
+                site_address,scheduled_at,status,assigned_to,created_by,updated_by,created_at,updated_at)
+            VALUES(?,?,'SERVICE_REQUEST',NULL,?,'P005 service site',CURRENT_TIMESTAMP,'SCHEDULED',?,?,?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)
+            """;
+        db.update(visitSql, "p005-boundary-visit-a", VENDOR_A_TENANT, requestA,
+            VENDOR_A, VENDOR_A, VENDOR_A);
+        db.update(visitSql, "p005-boundary-visit-b", VENDOR_B_TENANT, requestB,
+            VENDOR_B, VENDOR_B, VENDOR_B);
+        Long visitA = db.queryForObject("SELECT id FROM service_visits WHERE tenant_id=? AND visit_key=?",
+            Long.class, VENDOR_A_TENANT, "p005-boundary-visit-a");
+        Long visitB = db.queryForObject("SELECT id FROM service_visits WHERE tenant_id=? AND visit_key=?",
+            Long.class, VENDOR_B_TENANT, "p005-boundary-visit-b");
+
+        long warrantyA = createWarranty(VENDOR_A_TENANT, onlineOrderA, VENDOR_A_PRODUCT_ID,
+            installationA, VENDOR_A);
+        long warrantyB = createWarranty(VENDOR_B_TENANT, onlineOrderB, VENDOR_B_PRODUCT_ID,
+            installationB, VENDOR_B);
+        long claimA = createWarrantyClaim(VENDOR_A_TENANT, warrantyA, VENDOR_A);
+        long claimB = createWarrantyClaim(VENDOR_B_TENANT, warrantyB, VENDOR_B);
+
+        asVendor(VENDOR_A, VENDOR_A_TENANT, VENDOR_A_BRANCH, () -> {
+            assertThat(shipments.shipments()).extracting(ShipmentService.Shipment::orderId)
+                .containsExactly(onlineOrderA);
+            assertThat(installations.vendorList()).extracting(InstallationService.Job::orderId)
+                .containsExactly(onlineOrderA);
+            assertThat(serviceRequests.vendorList()).extracting(ServiceRequestService.VendorRequest::orderId)
+                .containsExactly(onlineOrderA);
+            assertThat(serviceVisits.vendorList()).extracting(ServiceVisitService.VendorVisit::orderId)
+                .containsExactly(onlineOrderA);
+            assertThat(warranties.vendorList()).extracting(WarrantyService.Warranty::orderId)
+                .containsExactly(onlineOrderA);
+            assertThat(warrantyClaims.vendorList()).extracting(WarrantyClaimService.Claim::orderId)
+                .containsExactly(onlineOrderA);
+
+            assertThatThrownBy(() -> shipments.vendorSerialAssets(shipmentB))
+                .isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
+            assertThatThrownBy(() -> installations.vendorGet(installationB))
+                .isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
+            assertThatThrownBy(() -> serviceRequests.vendorGet(requestB))
+                .isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
+            assertThatThrownBy(() -> serviceVisits.vendorGet(visitB))
+                .isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
+            assertThatThrownBy(() -> warranties.eligibleItems(onlineOrderB))
+                .isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
+            assertThatThrownBy(() -> warrantyClaims.vendorGet(claimB))
+                .isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
+            return null;
+        });
+
+        asVendor(VENDOR_B, VENDOR_B_TENANT, VENDOR_B_BRANCH, () -> {
+            assertThat(shipments.shipments()).extracting(ShipmentService.Shipment::orderId)
+                .containsExactly(onlineOrderB);
+            assertThat(installations.vendorList()).extracting(InstallationService.Job::orderId)
+                .containsExactly(onlineOrderB);
+            assertThat(serviceRequests.vendorList()).extracting(ServiceRequestService.VendorRequest::orderId)
+                .containsExactly(onlineOrderB);
+            assertThat(serviceVisits.vendorList()).extracting(ServiceVisitService.VendorVisit::orderId)
+                .containsExactly(onlineOrderB);
+            assertThat(warranties.vendorList()).extracting(WarrantyService.Warranty::orderId)
+                .containsExactly(onlineOrderB);
+            assertThat(warrantyClaims.vendorList()).extracting(WarrantyClaimService.Claim::orderId)
+                .containsExactly(onlineOrderB);
+
+            assertThatThrownBy(() -> shipments.vendorSerialAssets(shipmentA))
+                .isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
+            assertThatThrownBy(() -> installations.vendorGet(installationA))
+                .isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
+            assertThatThrownBy(() -> serviceRequests.vendorGet(requestA))
+                .isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
+            assertThatThrownBy(() -> serviceVisits.vendorGet(visitA))
+                .isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
+            assertThatThrownBy(() -> warranties.eligibleItems(onlineOrderA))
+                .isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
+            assertThatThrownBy(() -> warrantyClaims.vendorGet(claimA))
+                .isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
+            return null;
+        });
+
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM shipments WHERE tenant_id IN (?,?)",
+            Integer.class, VENDOR_A_TENANT, VENDOR_B_TENANT)).isEqualTo(2);
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM service_requests WHERE tenant_id IN (?,?)",
+            Integer.class, VENDOR_A_TENANT, VENDOR_B_TENANT)).isEqualTo(2);
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM warranty_claims WHERE tenant_id IN (?,?)",
+            Integer.class, VENDOR_A_TENANT, VENDOR_B_TENANT)).isEqualTo(2);
     }
 
     @Test
@@ -471,6 +598,46 @@ class P005OperationalTenantDmlIsolationTest {
             Integer.class, VENDOR_A_TENANT, VENDOR_B_TENANT)).isEqualTo(2);
         assertThat(db.queryForObject("SELECT COUNT(*) FROM warranty_claims WHERE tenant_id IN (?,?)",
             Integer.class, VENDOR_A_TENANT, VENDOR_B_TENANT)).isEqualTo(2);
+    }
+
+    private void seedOperationalPermissions() {
+        List<String> permissions = List.of(
+            "SHIPMENT_VIEW", "SHIPMENT_UPDATE",
+            "INSTALLATION_VIEW", "INSTALLATION_ASSIGN", "INSTALLATION_UPDATE", "INSTALLATION_COMMISSION",
+            "SERVICE_VIEW", "SERVICE_CREATE", "SERVICE_ASSIGN", "SERVICE_UPDATE", "SERVICE_RESOLVE"
+        );
+        for (String permission : permissions) {
+            db.update("""
+                INSERT INTO vendor_role_permissions(tenant_id,role_id,permission,created_by)
+                VALUES(?,?,?,?)
+                """, VENDOR_A_TENANT, seed.vendorARoleId(), permission, VENDOR_A);
+            db.update("""
+                INSERT INTO vendor_role_permissions(tenant_id,role_id,permission,created_by)
+                VALUES(?,?,?,?)
+                """, VENDOR_B_TENANT, seed.vendorBRoleId(), permission, VENDOR_B);
+        }
+    }
+
+    private <T> T asVendor(String username, long tenant, long branch, Supplier<T> operation) {
+        var previous = SecurityContextHolder.getContext();
+        var current = SecurityContextHolder.createEmptyContext();
+        List<String> permissions = List.of(
+            "SHIPMENT_VIEW", "SHIPMENT_UPDATE",
+            "INSTALLATION_VIEW", "INSTALLATION_ASSIGN", "INSTALLATION_UPDATE", "INSTALLATION_COMMISSION",
+            "SERVICE_VIEW", "SERVICE_CREATE", "SERVICE_ASSIGN", "SERVICE_UPDATE", "SERVICE_RESOLVE"
+        );
+        var authorities = java.util.stream.Stream.concat(
+            permissions.stream(), java.util.stream.Stream.of(AuthorizationContext.ACTOR_CONTEXT_VENDOR))
+            .map(SimpleGrantedAuthority::new).toList();
+        var authentication = UsernamePasswordAuthenticationToken.authenticated(username, "P005", authorities);
+        authentication.setDetails(new ActorSessionDetails("VENDOR", tenant, tenant + ":" + username, "p005-test-family"));
+        current.setAuthentication(authentication);
+        SecurityContextHolder.setContext(current);
+        try {
+            return operation.get();
+        } finally {
+            SecurityContextHolder.setContext(previous);
+        }
     }
 
     private void seedOnlineOrder(String id, long tenant, long customer, long stockBranch,

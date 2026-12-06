@@ -159,6 +159,15 @@ class P006AdvancedTenantDmlIsolationTest {
         rejects("inventory transfer UPDATE foreign creator", () -> db.update(
             "UPDATE inventory_transfers SET created_by=? WHERE tenant_id=? AND id=?",
             VENDOR_B, VENDOR_A_TENANT, TRANSFER_A));
+        rejects("inventory transfer UPDATE foreign approver", () -> db.update(
+            "UPDATE inventory_transfers SET approved_by=? WHERE tenant_id=? AND id=?",
+            VENDOR_B, VENDOR_A_TENANT, TRANSFER_A));
+        rejects("inventory transfer UPDATE foreign dispatcher", () -> db.update(
+            "UPDATE inventory_transfers SET dispatched_by=? WHERE tenant_id=? AND id=?",
+            VENDOR_B, VENDOR_A_TENANT, TRANSFER_A));
+        rejects("inventory transfer UPDATE foreign completer", () -> db.update(
+            "UPDATE inventory_transfers SET completed_by=? WHERE tenant_id=? AND id=?",
+            VENDOR_B, VENDOR_A_TENANT, TRANSFER_A));
         seedTransfer(TRANSFER_B, VENDOR_B_TENANT, VENDOR_B_BRANCH, BRANCH_B2,
             VENDOR_B_PRODUCT_ID, VENDOR_B, "p006-transfer-b-key");
 

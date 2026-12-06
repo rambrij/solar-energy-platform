@@ -31,10 +31,13 @@ class VendorCustomerPurchaseHistoryServiceAuthorizationBoundaryTest {
         var auth=mock(AuthorizationContext.class);
         when(auth.current()).thenReturn(new AuthorizationContext.Context("buyer@example.test",null,null,null,
             Set.of("CUSTOMER"),false,true,false));
+        when(crm.purchaseHistoryOwner("relationship-1")).thenThrow(
+            new ResponseStatusException(HttpStatus.FORBIDDEN, "Customer actor denied"));
         var service=new VendorCustomerPurchaseHistoryService(crm,orders,attempts,invoices);
         assertThatThrownBy(()->service.forRelationship("relationship-1"))
             .isInstanceOfSatisfying(ResponseStatusException.class,e->assertThat(e.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN));
-        verifyNoInteractions(crm,orders,attempts,invoices);
+        verify(crm).purchaseHistoryOwner("relationship-1");
+        verifyNoInteractions(orders,attempts,invoices);
     }
 
     @Test void vendorNeedsBothRelationshipAndReportingPermissionsBeforeReads() {
@@ -45,10 +48,13 @@ class VendorCustomerPurchaseHistoryServiceAuthorizationBoundaryTest {
         var auth=mock(AuthorizationContext.class);
         when(auth.current()).thenReturn(new AuthorizationContext.Context("sales@vendor.test",71L,9L,
             "71:sales@vendor.test",Set.of("CUSTOMER_RELATION_VIEW"),false,false,true));
+        when(crm.purchaseHistoryOwner("relationship-1")).thenThrow(
+            new ResponseStatusException(HttpStatus.FORBIDDEN, "Permission denied"));
         var service=new VendorCustomerPurchaseHistoryService(crm,orders,attempts,invoices);
         assertThatThrownBy(()->service.forRelationship("relationship-1"))
             .isInstanceOfSatisfying(ResponseStatusException.class,e->assertThat(e.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN));
-        verifyNoInteractions(crm,orders,attempts,invoices);
+        verify(crm).purchaseHistoryOwner("relationship-1");
+        verifyNoInteractions(orders,attempts,invoices);
     }
 
     @Test void missingOrForeignRelationshipStopsBeforeOrderAndPaymentQueries() {

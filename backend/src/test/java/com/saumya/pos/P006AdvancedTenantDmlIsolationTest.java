@@ -1,0 +1,351 @@
+package com.saumya.pos;
+
+import com.saumya.pos.isolation.TenantIsolationFixture;
+import com.saumya.pos.isolation.TenantIsolationFixture.Seed;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.transaction.annotation.Transactional;
+
+import static com.saumya.pos.isolation.TenantIsolationFixture.*;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+/**
+ * Adversarial database ownership tests for the later online-return and
+ * serialized-inventory lifecycle tables. Both vendors have positive controls
+ * before foreign-parent, orphan, null-tenant and tenant-substitution probes.
+ */
+@SpringBootTest(properties = {
+    "spring.datasource.url=${TEST_DB_URL:jdbc:h2:mem:p006-advanced-tenant-dml;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1}",
+    "spring.datasource.username=${TEST_DB_USER:sa}",
+    "spring.datasource.password=${TEST_DB_PASSWORD:}",
+    "checkout.cleanup-enabled=false"
+})
+@ActiveProfiles("test")
+@Transactional
+class P006AdvancedTenantDmlIsolationTest {
+    @Autowired JdbcTemplate db;
+    @Autowired PasswordEncoder passwords;
+
+    private Seed seed;
+    private static final String ORDER_A = "p006-online-order-a";
+    private static final String ORDER_B = "p006-online-order-b";
+    private static final long BRANCH_A2 = 9_876_101L;
+    private static final long BRANCH_B2 = 9_876_102L;
+    private static final String RECEIPT_A = "p006-receipt-a";
+    private static final String RECEIPT_B = "p006-receipt-b";
+    private static final String TRANSFER_A = "p006-transfer-a";
+    private static final String TRANSFER_B = "p006-transfer-b";
+
+    @BeforeEach
+    void seedDistinctVendorOrdersAndSecondBranches() {
+        seed = new TenantIsolationFixture(db, passwords).seed();
+        seedOrder(ORDER_A, VENDOR_A_TENANT, CUSTOMER_A_ID, "p006-order-a-key", "a".repeat(64));
+        seedOrder(ORDER_B, VENDOR_B_TENANT, CUSTOMER_B_ID, "p006-order-b-key", "b".repeat(64));
+        seedOrderItem(ORDER_A, VENDOR_A_TENANT, VENDOR_A_PRODUCT_ID);
+        seedOrderItem(ORDER_B, VENDOR_B_TENANT, VENDOR_B_PRODUCT_ID);
+        db.update("INSERT INTO branches(id,tenant_id,name) VALUES(?,?,?),(?,?,?)",
+            BRANCH_A2, VENDOR_A_TENANT, "P006 Vendor A Transfer Branch",
+            BRANCH_B2, VENDOR_B_TENANT, "P006 Vendor B Transfer Branch");
+        seedReceipt(RECEIPT_A, VENDOR_A_TENANT, VENDOR_A_BRANCH, VENDOR_A_PRODUCT_ID, VENDOR_A, "p006-receipt-a-key");
+        seedReceipt(RECEIPT_B, VENDOR_B_TENANT, VENDOR_B_BRANCH, VENDOR_B_PRODUCT_ID, VENDOR_B, "p006-receipt-b-key");
+    }
+
+    @Test
+    void onlineReturnAggregateItemsAndEventsRejectForeignOrdersAndReturns() {
+        String returnSql = """
+            INSERT INTO online_returns(id,tenant_id,customer_id,order_id,idempotency_key,request_hash,reason,created_at)
+            VALUES(?,?,?,?,?,?,?,CURRENT_TIMESTAMP)
+            """;
+        db.update(returnSql, "p006-return-a", VENDOR_A_TENANT, CUSTOMER_A_ID, ORDER_A,
+            "p006-return-a-key", "1".repeat(64), "P006 same-tenant return A");
+        db.update(returnSql, "p006-return-b", VENDOR_B_TENANT, CUSTOMER_B_ID, ORDER_B,
+            "p006-return-b-key", "2".repeat(64), "P006 same-tenant return B");
+
+        rejects("online return aggregate foreign order", () -> db.update(returnSql,
+            "p006-return-a-foreign-order", VENDOR_A_TENANT, CUSTOMER_A_ID, ORDER_B,
+            "p006-return-a-foreign-order-key", "3".repeat(64), "Foreign order"));
+        rejects("online return aggregate orphan order", () -> db.update(returnSql,
+            "p006-return-a-orphan", VENDOR_A_TENANT, CUSTOMER_A_ID, "p006-missing-order",
+            "p006-return-a-orphan-key", "4".repeat(64), "Orphan order"));
+        rejects("online return aggregate null tenant", () -> db.update("""
+            INSERT INTO online_returns(id,tenant_id,customer_id,order_id,idempotency_key,request_hash,reason,created_at)
+            VALUES(?,NULL,?,?,?,?,?,CURRENT_TIMESTAMP)
+            """, "p006-return-null-tenant", CUSTOMER_A_ID, ORDER_A,
+            "p006-return-null-key", "5".repeat(64), "Null tenant"));
+        rejects("online return aggregate duplicate tenant idempotency", () -> db.update(returnSql,
+            "p006-return-a-duplicate", VENDOR_A_TENANT, CUSTOMER_A_ID, ORDER_A,
+            "p006-return-a-key", "6".repeat(64), "Duplicate idempotency"));
+        rejects("online return aggregate cross-tenant update", () -> db.update("""
+            UPDATE online_returns SET tenant_id=? WHERE tenant_id=? AND id=?
+            """, VENDOR_B_TENANT, VENDOR_A_TENANT, "p006-return-a"));
+
+        String itemSql = """
+            INSERT INTO online_return_items(tenant_id,return_id,order_id,product_id,product_name,quantity)
+            VALUES(?,?,?,?,?,1)
+            """;
+        db.update(itemSql, VENDOR_A_TENANT, "p006-return-a", ORDER_A, VENDOR_A_PRODUCT_ID, "Vendor A returned product");
+        db.update(itemSql, VENDOR_B_TENANT, "p006-return-b", ORDER_B, VENDOR_B_PRODUCT_ID, "Vendor B returned product");
+        rejects("online return item foreign return", () -> db.update(itemSql,
+            VENDOR_A_TENANT, "p006-return-b", ORDER_A, VENDOR_A_PRODUCT_ID, "Foreign return"));
+        rejects("online return item foreign order", () -> db.update(itemSql,
+            VENDOR_A_TENANT, "p006-return-a", ORDER_B, VENDOR_A_PRODUCT_ID, "Foreign order"));
+        rejects("online return item foreign product/order line", () -> db.update(itemSql,
+            VENDOR_A_TENANT, "p006-return-a", ORDER_A, VENDOR_B_PRODUCT_ID, "Foreign product"));
+        rejects("online return item orphan return", () -> db.update(itemSql,
+            VENDOR_A_TENANT, "p006-missing-return", ORDER_A, VENDOR_A_PRODUCT_ID, "Orphan return"));
+        rejects("online return item cross-tenant update", () -> db.update("""
+            UPDATE online_return_items SET tenant_id=? WHERE tenant_id=? AND return_id=? AND product_id=?
+            """, VENDOR_B_TENANT, VENDOR_A_TENANT, "p006-return-a", VENDOR_A_PRODUCT_ID));
+
+        String eventSql = """
+            INSERT INTO online_return_events(tenant_id,return_id,actor_type,actor_id,event_type,customer_message,occurred_at)
+            VALUES(?,?,'CUSTOMER',?,'REQUESTED','P006 event',CURRENT_TIMESTAMP)
+            """;
+        db.update(eventSql, VENDOR_A_TENANT, "p006-return-a", CUSTOMER_A);
+        db.update(eventSql, VENDOR_B_TENANT, "p006-return-b", CUSTOMER_B);
+        rejects("online return event foreign parent", () -> db.update(eventSql,
+            VENDOR_A_TENANT, "p006-return-b", CUSTOMER_A));
+        rejects("online return event orphan parent", () -> db.update(eventSql,
+            VENDOR_A_TENANT, "p006-missing-return", CUSTOMER_A));
+
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM online_returns WHERE tenant_id IN (?,?)",
+            Integer.class, VENDOR_A_TENANT, VENDOR_B_TENANT)).isEqualTo(2);
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM online_return_items WHERE tenant_id IN (?,?)",
+            Integer.class, VENDOR_A_TENANT, VENDOR_B_TENANT)).isEqualTo(2);
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM online_return_events WHERE tenant_id IN (?,?)",
+            Integer.class, VENDOR_A_TENANT, VENDOR_B_TENANT)).isEqualTo(2);
+    }
+
+    @Test
+    void transferSerialPositionMovementAndShipmentInstallationLinksRejectForeignParents() {
+        seedTransfer(TRANSFER_A, VENDOR_A_TENANT, VENDOR_A_BRANCH, BRANCH_A2,
+            VENDOR_A_PRODUCT_ID, VENDOR_A, "p006-transfer-a-key");
+        seedTransfer(TRANSFER_B, VENDOR_B_TENANT, VENDOR_B_BRANCH, BRANCH_B2,
+            VENDOR_B_PRODUCT_ID, VENDOR_B, "p006-transfer-b-key");
+
+        Long serialA = serialAssetId(VENDOR_A_TENANT, "P006-RECEIVED-A-001");
+        Long serialB = serialAssetId(VENDOR_B_TENANT, "P006-RECEIVED-B-001");
+
+        String positionSql = """
+            INSERT INTO inventory_serial_asset_positions(tenant_id,serial_asset_id,product_id,location_type,
+                branch_id,warehouse_id,status,reserved_transfer_id,in_transit_transfer_id,updated_at)
+            VALUES(?,?,?,'BRANCH',?,NULL,'AVAILABLE',NULL,NULL,CURRENT_TIMESTAMP)
+            """;
+        db.update(positionSql, VENDOR_A_TENANT, serialA, VENDOR_A_PRODUCT_ID, VENDOR_A_BRANCH);
+        db.update(positionSql, VENDOR_B_TENANT, serialB, VENDOR_B_PRODUCT_ID, VENDOR_B_BRANCH);
+        rejects("serial position foreign source asset", () -> db.update(positionSql,
+            VENDOR_A_TENANT, serialB, VENDOR_A_PRODUCT_ID, VENDOR_A_BRANCH));
+        rejects("serial position foreign branch", () -> db.update(positionSql,
+            VENDOR_A_TENANT, serialA, VENDOR_A_PRODUCT_ID, VENDOR_B_BRANCH));
+        rejects("serial position foreign product", () -> db.update(positionSql,
+            VENDOR_A_TENANT, serialA, VENDOR_B_PRODUCT_ID, VENDOR_A_BRANCH));
+        rejects("serial position null tenant", () -> db.update("""
+            INSERT INTO inventory_serial_asset_positions(tenant_id,serial_asset_id,product_id,location_type,
+                branch_id,warehouse_id,status,reserved_transfer_id,in_transit_transfer_id,updated_at)
+            VALUES(NULL,?,?, 'BRANCH',?,NULL,'AVAILABLE',NULL,NULL,CURRENT_TIMESTAMP)
+            """, serialA, VENDOR_A_PRODUCT_ID, VENDOR_A_BRANCH));
+        rejects("serial position cross-tenant update", () -> db.update("""
+            UPDATE inventory_serial_asset_positions SET tenant_id=? WHERE tenant_id=? AND serial_asset_id=?
+            """, VENDOR_B_TENANT, VENDOR_A_TENANT, serialA));
+
+        String transferEventSql = """
+            INSERT INTO inventory_transfer_events(id,tenant_id,transfer_id,event_type,actor_username,
+                quantity,is_final,command_key,detail,occurred_at)
+            VALUES(?,?,?,'CREATED',?,1,FALSE,?,'P006 transfer event',CURRENT_TIMESTAMP)
+            """;
+        db.update(transferEventSql, "p006-transfer-event-a", VENDOR_A_TENANT, TRANSFER_A, VENDOR_A, "p006-event-a");
+        db.update(transferEventSql, "p006-transfer-event-b", VENDOR_B_TENANT, TRANSFER_B, VENDOR_B, "p006-event-b");
+        rejects("transfer event foreign aggregate", () -> db.update(transferEventSql,
+            "p006-transfer-event-a-foreign", VENDOR_A_TENANT, TRANSFER_B, VENDOR_A, "p006-event-a-foreign"));
+        rejects("transfer event foreign actor", () -> db.update(transferEventSql,
+            "p006-transfer-event-a-actor", VENDOR_A_TENANT, TRANSFER_A, VENDOR_B, "p006-event-a-actor"));
+
+        String movementSql = """
+            INSERT INTO inventory_transfer_movements(id,tenant_id,transfer_id,location_type,warehouse_id,
+                branch_id,product_id,movement_type,quantity_delta,movement_key,actor_username,occurred_at)
+            VALUES(?,?,?,'BRANCH',NULL,? ,?,'DISPATCH_OUT',-1,?,?,CURRENT_TIMESTAMP)
+            """;
+        db.update(movementSql, "p006-transfer-movement-a", VENDOR_A_TENANT, TRANSFER_A,
+            VENDOR_A_BRANCH, VENDOR_A_PRODUCT_ID, "p006-movement-a", VENDOR_A);
+        db.update(movementSql, "p006-transfer-movement-b", VENDOR_B_TENANT, TRANSFER_B,
+            VENDOR_B_BRANCH, VENDOR_B_PRODUCT_ID, "p006-movement-b", VENDOR_B);
+        rejects("transfer movement foreign aggregate", () -> db.update(movementSql,
+            "p006-transfer-movement-a-foreign", VENDOR_A_TENANT, TRANSFER_B,
+            VENDOR_A_BRANCH, VENDOR_A_PRODUCT_ID, "p006-movement-a-foreign", VENDOR_A));
+        rejects("transfer movement foreign branch/product", () -> db.update(movementSql,
+            "p006-transfer-movement-a-location", VENDOR_A_TENANT, TRANSFER_A,
+            VENDOR_B_BRANCH, VENDOR_A_PRODUCT_ID, "p006-movement-a-location", VENDOR_A));
+        rejects("transfer movement foreign actor", () -> db.update(movementSql,
+            "p006-transfer-movement-a-actor", VENDOR_A_TENANT, TRANSFER_A,
+            VENDOR_A_BRANCH, VENDOR_A_PRODUCT_ID, "p006-movement-a-actor", VENDOR_B));
+
+        String transferSerialSql = """
+            INSERT INTO inventory_transfer_serial_assets(tenant_id,transfer_id,receipt_serial_asset_id,
+                product_id,serial_number,state,receipt_command_key)
+            VALUES(?,?,?,?,?,'RESERVED',?)
+            """;
+        db.update(transferSerialSql, VENDOR_A_TENANT, TRANSFER_A, serialA,
+            VENDOR_A_PRODUCT_ID, "P006-RECEIVED-A-001", "p006-receipt-a-key");
+        db.update(transferSerialSql, VENDOR_B_TENANT, TRANSFER_B, serialB,
+            VENDOR_B_PRODUCT_ID, "P006-RECEIVED-B-001", "p006-receipt-b-key");
+        rejects("transfer serial foreign transfer", () -> db.update(transferSerialSql,
+            VENDOR_A_TENANT, TRANSFER_B, serialA, VENDOR_A_PRODUCT_ID, "P006-TRANSFER-A-FOREIGN", "p006-receipt-a-key"));
+        rejects("transfer serial foreign inbound identity", () -> db.update(transferSerialSql,
+            VENDOR_A_TENANT, TRANSFER_A, serialB, VENDOR_A_PRODUCT_ID, "P006-TRANSFER-A-FOREIGN-SERIAL", "p006-receipt-a-key"));
+        rejects("transfer serial foreign product", () -> db.update(transferSerialSql,
+            VENDOR_A_TENANT, TRANSFER_A, serialA, VENDOR_B_PRODUCT_ID, "P006-TRANSFER-A-FOREIGN-PRODUCT", "p006-receipt-a-key"));
+        rejects("transfer serial duplicate tenant serial on transfer", () -> db.update(transferSerialSql,
+            VENDOR_A_TENANT, TRANSFER_A, serialA, VENDOR_A_PRODUCT_ID, "P006-RECEIVED-A-001", "p006-receipt-a-key"));
+
+        String serialMovementSql = """
+            INSERT INTO inventory_serial_asset_movements(id,tenant_id,serial_asset_id,product_id,transfer_id,
+                from_location_type,from_branch_id,from_warehouse_id,to_location_type,to_branch_id,to_warehouse_id,
+                movement_type,movement_key,actor_username,detail,occurred_at)
+            VALUES(?,?,?,?,?,'BRANCH',?,NULL,'BRANCH',?,NULL,'TRANSFER_RESERVED',?,?, 'P006 serial movement',CURRENT_TIMESTAMP)
+            """;
+        db.update(serialMovementSql, "p006-serial-movement-a", VENDOR_A_TENANT, serialA,
+            VENDOR_A_PRODUCT_ID, TRANSFER_A, VENDOR_A_BRANCH, BRANCH_A2, "p006-serial-move-a", VENDOR_A);
+        db.update(serialMovementSql, "p006-serial-movement-b", VENDOR_B_TENANT, serialB,
+            VENDOR_B_PRODUCT_ID, TRANSFER_B, VENDOR_B_BRANCH, BRANCH_B2, "p006-serial-move-b", VENDOR_B);
+        rejects("serial movement foreign asset", () -> db.update(serialMovementSql,
+            "p006-serial-movement-a-foreign", VENDOR_A_TENANT, serialB,
+            VENDOR_A_PRODUCT_ID, TRANSFER_A, VENDOR_A_BRANCH, BRANCH_A2, "p006-serial-move-a-foreign", VENDOR_A));
+        rejects("serial movement foreign transfer", () -> db.update(serialMovementSql,
+            "p006-serial-movement-a-transfer", VENDOR_A_TENANT, serialA,
+            VENDOR_A_PRODUCT_ID, TRANSFER_B, VENDOR_A_BRANCH, BRANCH_A2, "p006-serial-move-a-transfer", VENDOR_A));
+        rejects("serial movement foreign actor", () -> db.update(serialMovementSql,
+            "p006-serial-movement-a-actor", VENDOR_A_TENANT, serialA,
+            VENDOR_A_PRODUCT_ID, TRANSFER_A, VENDOR_A_BRANCH, BRANCH_A2, "p006-serial-move-a-actor", VENDOR_B));
+
+        seedShipmentAndInstallation(VENDOR_A_TENANT, ORDER_A, VENDOR_A_BRANCH, VENDOR_A,
+            "P006-SHIP-A-001", "p006-shipment-a", "p006-installation-a");
+        seedShipmentAndInstallation(VENDOR_B_TENANT, ORDER_B, VENDOR_B_BRANCH, VENDOR_B,
+            "P006-SHIP-B-001", "p006-shipment-b", "p006-installation-b");
+        Long shipmentSerialA = db.queryForObject("""
+            SELECT id FROM shipment_serial_assets WHERE tenant_id=? AND serial_number=?
+            """, Long.class, VENDOR_A_TENANT, "P006-SHIP-A-001");
+        Long shipmentSerialB = db.queryForObject("""
+            SELECT id FROM shipment_serial_assets WHERE tenant_id=? AND serial_number=?
+            """, Long.class, VENDOR_B_TENANT, "P006-SHIP-B-001");
+        Long installationA = db.queryForObject("""
+            SELECT id FROM installation_jobs WHERE tenant_id=? AND order_id=?
+            """, Long.class, VENDOR_A_TENANT, ORDER_A);
+        Long installationB = db.queryForObject("""
+            SELECT id FROM installation_jobs WHERE tenant_id=? AND order_id=?
+            """, Long.class, VENDOR_B_TENANT, ORDER_B);
+
+        String linkSql = """
+            INSERT INTO installation_serial_asset_links(tenant_id,serial_asset_id,order_id,installation_id,linked_by)
+            VALUES(?,?,?,?,?)
+            """;
+        db.update(linkSql, VENDOR_A_TENANT, shipmentSerialA, ORDER_A, installationA, VENDOR_A);
+        db.update(linkSql, VENDOR_B_TENANT, shipmentSerialB, ORDER_B, installationB, VENDOR_B);
+        rejects("installation serial link foreign shipped asset", () -> db.update(linkSql,
+            VENDOR_A_TENANT, shipmentSerialB, ORDER_A, installationA, VENDOR_A));
+        rejects("installation serial link foreign installation", () -> db.update(linkSql,
+            VENDOR_A_TENANT, shipmentSerialA, ORDER_A, installationB, VENDOR_A));
+        rejects("installation serial link foreign actor", () -> db.update(linkSql,
+            VENDOR_A_TENANT, shipmentSerialA, ORDER_A, installationA, VENDOR_B));
+        rejects("installation serial link null tenant", () -> db.update("""
+            INSERT INTO installation_serial_asset_links(tenant_id,serial_asset_id,order_id,installation_id,linked_by)
+            VALUES(NULL,?,?,?,?)
+            """, shipmentSerialA, ORDER_A, installationA, VENDOR_A));
+
+        String shipmentEventSql = """
+            INSERT INTO shipment_serial_asset_events(tenant_id,serial_asset_id,actor_username,event_type,detail,occurred_at)
+            VALUES(?,?,?,'INSTALLATION_LINKED','P006 event',CURRENT_TIMESTAMP)
+            """;
+        db.update(shipmentEventSql, VENDOR_A_TENANT, shipmentSerialA, VENDOR_A);
+        db.update(shipmentEventSql, VENDOR_B_TENANT, shipmentSerialB, VENDOR_B);
+        rejects("shipment serial event foreign asset", () -> db.update(shipmentEventSql,
+            VENDOR_A_TENANT, shipmentSerialB, VENDOR_A));
+        rejects("shipment serial event foreign actor", () -> db.update(shipmentEventSql,
+            VENDOR_A_TENANT, shipmentSerialA, VENDOR_B));
+
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM inventory_transfers WHERE tenant_id IN (?,?)",
+            Integer.class, VENDOR_A_TENANT, VENDOR_B_TENANT)).isEqualTo(2);
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM inventory_transfer_serial_assets WHERE tenant_id IN (?,?)",
+            Integer.class, VENDOR_A_TENANT, VENDOR_B_TENANT)).isEqualTo(2);
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM inventory_serial_asset_movements WHERE tenant_id IN (?,?)",
+            Integer.class, VENDOR_A_TENANT, VENDOR_B_TENANT)).isEqualTo(2);
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM installation_serial_asset_links WHERE tenant_id IN (?,?)",
+            Integer.class, VENDOR_A_TENANT, VENDOR_B_TENANT)).isEqualTo(2);
+    }
+
+    private void seedOrder(String orderId, long tenant, long customer, String key, String hash) {
+        db.update("""
+            INSERT INTO orders(id,tenant_id,customer_id,sales_channel,idempotency_key,request_hash,total,tax_invoice)
+            VALUES(?,?,?,'ONLINE',?,?,100.00,FALSE)
+            """, orderId, tenant, customer, key, hash);
+    }
+
+    private void seedOrderItem(String orderId, long tenant, long product) {
+        db.update("""
+            INSERT INTO order_items(tenant_id,order_id,product_id,name,quantity,price,tax_rate,tax,total,
+                list_price,discount,discount_percent,manual_discount)
+            VALUES(?,?,?,'P006 product',1,100.00,0.00,0.00,100.00,100.00,0.00,0.00,0.00)
+            """, tenant, orderId, product);
+    }
+
+    private void seedReceipt(String id, long tenant, long branch, long product, String actor, String key) {
+        db.update("""
+            INSERT INTO inventory_receipts(id,tenant_id,branch_id,product_id,quantity,actor,reason,
+                command_key,available_after,created_at)
+            VALUES(?,?,?,?,1,?,'P006 serialized receipt',?,1,CURRENT_TIMESTAMP)
+            """, id, tenant, branch, product, actor, key);
+        db.update("""
+            INSERT INTO inventory_receipt_serial_assets(tenant_id,branch_id,receipt_id,product_id,serial_number,recorded_by)
+            VALUES(?,?,?,?,?,?)
+            """, tenant, branch, id, product,
+            tenant == VENDOR_A_TENANT ? "P006-RECEIVED-A-001" : "P006-RECEIVED-B-001", actor);
+    }
+
+    private Long serialAssetId(long tenant, String serial) {
+        return db.queryForObject("""
+            SELECT id FROM inventory_receipt_serial_assets WHERE tenant_id=? AND serial_number=?
+            """, Long.class, tenant, serial);
+    }
+
+    private void seedTransfer(String id, long tenant, long sourceBranch, long destinationBranch,
+            long product, String actor, String commandKey) {
+        db.update("""
+            INSERT INTO inventory_transfers(id,tenant_id,command_key,source_type,source_warehouse_id,
+                source_branch_id,destination_type,destination_warehouse_id,destination_branch_id,product_id,
+                quantity,received_quantity,status,reason,created_by,created_at)
+            VALUES(?,? ,?,'BRANCH',NULL,?,'BRANCH',NULL,?,?,1,0,'DRAFT','P006 tenant transfer',?,CURRENT_TIMESTAMP)
+            """, id, tenant, commandKey, sourceBranch, destinationBranch, product, actor);
+    }
+
+    private void seedShipmentAndInstallation(long tenant, String order, long branch, String actor,
+            String serial, String tracking, String installationKey) {
+        db.update("""
+            INSERT INTO shipments(tenant_id,order_id,carrier,tracking_reference,created_by)
+            VALUES(?,?, 'P006 carrier', ?,?)
+            """, tenant, order, tracking, actor);
+        Long shipment = db.queryForObject("SELECT id FROM shipments WHERE tenant_id=? AND order_id=?",
+            Long.class, tenant, order);
+        db.update("""
+            INSERT INTO shipment_serial_assets(tenant_id,shipment_id,order_id,product_id,serial_number,recorded_by,reason)
+            VALUES(?,?,?,?,?,?, 'P006 shipment serial')
+            """, tenant, shipment, order,
+            tenant == VENDOR_A_TENANT ? VENDOR_A_PRODUCT_ID : VENDOR_B_PRODUCT_ID, serial, actor);
+        db.update("""
+            INSERT INTO installation_jobs(tenant_id,order_id,site_address,scheduled_at,status,assigned_to,
+                created_by,updated_by,created_at,updated_at)
+            VALUES(?,?, 'P006 installation site',CURRENT_TIMESTAMP,'ASSIGNED',?,?,?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)
+            """, tenant, order, actor, actor, actor);
+    }
+
+    private static void rejects(String assertion, org.assertj.core.api.ThrowableAssert.ThrowingCallable operation) {
+        assertThatThrownBy(operation)
+            .as(assertion + " must fail at the database ownership boundary")
+            .isInstanceOf(DataIntegrityViolationException.class);
+    }
+}

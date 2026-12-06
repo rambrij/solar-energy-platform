@@ -258,7 +258,7 @@ public class QuotationService {
         if(!accept) {
             audit.save(new QuotationAuditEvent(tenant,quote.id(),revision.id(),"CUSTOMER",username,
                 customer,"QUOTATION_REJECTED",reason,now));
-            notifyVendorDecision(quote,"REJECTED","The customer rejected the quotation.",
+            notifyVendorDecision(customer,quote,"REJECTED","The customer rejected the quotation.",
                 "Review the decision in Quotations and contact the customer if a revised offer is appropriate.");
             return new CustomerDecision(view(quote),null);
         }
@@ -271,13 +271,14 @@ public class QuotationService {
         quote.converted(order.id(),now);
         audit.save(new QuotationAuditEvent(tenant,quote.id(),revision.id(),"CUSTOMER",username,
             customer,"QUOTATION_ACCEPTED_AND_CONVERTED", "Customer accepted the current quotation revision",now));
-        notifyVendorDecision(quote,"CONVERTED","The customer accepted the quotation and an unpaid reservation was created.",
+        notifyVendorDecision(customer,quote,"CONVERTED","The customer accepted the quotation and an unpaid reservation was created.",
             "Wait for payment confirmation before starting fulfilment.");
         return new CustomerDecision(view(quote),order);
     }
 
-    private void notifyVendorDecision(Quotation quote,String status,String update,String nextAction) {
-        enquiries.findByTenantIdAndIdForUpdate(quote.tenantId(),quote.enquiryId())
+    private void notifyVendorDecision(long customer,Quotation quote,String status,String update,String nextAction) {
+        enquiries.findByCustomerIdAndId(customer,quote.enquiryId())
+            .filter(lead->lead.tenantId()==quote.tenantId())
             .ifPresent(lead->CustomerRequestNotice.vendor(noticeEvents,lead,status,update,nextAction));
     }
 

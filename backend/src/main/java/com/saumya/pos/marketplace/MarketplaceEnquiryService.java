@@ -196,7 +196,8 @@ public class MarketplaceEnquiryService {
             throw new ResponseStatusException(CONFLICT,"Survey appointment changed or is no longer available. Refresh your requests.");
         if(survey.customerConfirmedAt()==null) {
             survey.confirm(clock.instant());
-            enquiries.findByTenantIdAndIdForUpdate(survey.tenantId(),survey.enquiryId()).ifPresent(lead->
+            enquiries.findByCustomerIdAndId(customerId,survey.enquiryId())
+                .filter(lead->lead.tenantId()==survey.tenantId()).ifPresent(lead->
                 CustomerRequestNotice.vendor(noticeEvents,lead,"SCHEDULED","The customer confirmed the site survey.",
                     "Review the appointment in Site Surveys and prepare for the visit."));
         }

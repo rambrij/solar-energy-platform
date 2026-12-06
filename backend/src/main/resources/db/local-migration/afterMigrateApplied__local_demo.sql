@@ -295,9 +295,13 @@ SELECT 'local-v51-rahul-920001',920001,949012,CURRENT_TIMESTAMP,'DEMO_EXPLICIT_C
 WHERE NOT EXISTS(SELECT 1 FROM tenant_customers c WHERE c.tenant_id=920001 AND c.customer_id=949012);
 
 DROP TEMPORARY TABLE demo_local_standard_permissions;
-UPDATE tenants t JOIN demo_local_accounts a ON a.tenant_id=t.id AND a.role_name='VENDOR_ADMIN'
-SET t.initial_vendor_admin_username=a.username
-WHERE t.initial_vendor_admin_username IS NULL;
+UPDATE tenants
+SET initial_vendor_admin_username=(
+    SELECT a.username FROM demo_local_accounts a
+    WHERE a.tenant_id=tenants.id AND a.role_name='VENDOR_ADMIN'
+)
+WHERE initial_vendor_admin_username IS NULL
+AND id IN (910001,920001,930001);
 
 DROP TEMPORARY TABLE demo_local_accounts;
 

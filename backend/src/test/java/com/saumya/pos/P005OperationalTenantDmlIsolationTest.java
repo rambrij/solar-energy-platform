@@ -564,7 +564,7 @@ class P005OperationalTenantDmlIsolationTest {
             Long.class, tenant, warranty);
     }
 
-    private static void rejects(String assertion, Runnable operation) {
+    private static void rejects(String assertion, org.assertj.core.api.ThrowableAssert.ThrowingCallable operation) {
         assertThatThrownBy(operation)
             .as(assertion + " must fail at the database ownership boundary")
             .isInstanceOf(DataIntegrityViolationException.class);

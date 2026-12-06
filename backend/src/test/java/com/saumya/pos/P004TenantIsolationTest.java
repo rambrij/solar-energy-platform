@@ -310,6 +310,38 @@ class P004TenantIsolationTest {
             VALUES(?,?,?,'ONLINE',?,?,200.00,FALSE)
             """, orderB, VENDOR_B_TENANT, CUSTOMER_B_ID, "p004-order-b-key", "b".repeat(64));
 
+        // Financial records must remain attached to the vendor-owned order in both tenants.
+        String insertPaymentAttempt = """
+            INSERT INTO vendor_payment_attempts
+                (id,tenant_id,order_id,method,merchant_account,state,amount,created_at,confirmed_at,
+                 origin,idempotency_key,request_hash,payment_mode,provider_key,order_total)
+            VALUES(?,?,?,'UPI',?,'CONFIRMED',100.00,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,
+                   'ONLINE_MOCK',?,?,'MOCK','MOCK',100.00)
+            """;
+        db.update(insertPaymentAttempt,"p004-payment-a",VENDOR_A_TENANT,orderA,
+            "mock-vendor-"+VENDOR_A_TENANT,"p004-payment-a-key","d".repeat(64));
+        db.update(insertPaymentAttempt,"p004-payment-b",VENDOR_B_TENANT,orderB,
+            "mock-vendor-"+VENDOR_B_TENANT,"p004-payment-b-key","e".repeat(64));
+        assertThatThrownBy(() -> db.update(insertPaymentAttempt,"p004-payment-a-foreign",VENDOR_A_TENANT,orderB,
+            "mock-vendor-"+VENDOR_A_TENANT,"p004-payment-a-foreign-key","f".repeat(64)))
+            .isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> db.update(insertPaymentAttempt,"p004-payment-b-foreign",VENDOR_B_TENANT,orderA,
+            "mock-vendor-"+VENDOR_B_TENANT,"p004-payment-b-foreign-key","g".repeat(64)))
+            .isInstanceOf(DataIntegrityViolationException.class);
+
+        String insertVendorInvoice = """
+            INSERT INTO vendor_invoices(tenant_id,order_id,invoice_number,seller_name,outlet_name,total)
+            VALUES(?,?,?,?,?,100.00)
+            """;
+        db.update(insertVendorInvoice,VENDOR_A_TENANT,orderA,"P004-A-INVOICE","Vendor A","Outlet A");
+        db.update(insertVendorInvoice,VENDOR_B_TENANT,orderB,"P004-B-INVOICE","Vendor B","Outlet B");
+        assertThatThrownBy(() -> db.update(insertVendorInvoice,VENDOR_A_TENANT,orderB,
+            "P004-A-FOREIGN-INVOICE","Vendor A","Outlet A"))
+            .isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> db.update(insertVendorInvoice,VENDOR_B_TENANT,orderA,
+            "P004-B-FOREIGN-INVOICE","Vendor B","Outlet B"))
+            .isInstanceOf(DataIntegrityViolationException.class);
+
         String insertOrderItem = """
             INSERT INTO order_items
                 (tenant_id,order_id,product_id,name,quantity,price,tax_rate,tax,total,
@@ -386,6 +418,12 @@ class P004TenantIsolationTest {
         assertThat(db.queryForObject(
             "SELECT COUNT(*) FROM order_items WHERE (tenant_id=? AND order_id=?) OR (tenant_id=? AND order_id=?)",
             Integer.class, VENDOR_A_TENANT, orderA, VENDOR_B_TENANT, orderB)).isEqualTo(2);
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM vendor_payment_attempts WHERE id IN ('p004-payment-a','p004-payment-b')",
+            Integer.class)).isEqualTo(2);
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM vendor_invoices WHERE invoice_number IN ('P004-A-INVOICE','P004-B-INVOICE')",
+            Integer.class)).isEqualTo(2);
         assertThat(db.queryForObject(
             "SELECT COUNT(*) FROM warehouse_inventory WHERE (tenant_id=? AND warehouse_id=?) OR (tenant_id=? AND warehouse_id=?)",
             Integer.class, VENDOR_A_TENANT, warehouseA, VENDOR_B_TENANT, warehouseB)).isEqualTo(2);

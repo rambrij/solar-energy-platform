@@ -80,13 +80,13 @@ public interface VendorTenantAnalyticsRepository extends Repository<DraftOrder, 
 
     @Query("""
         select new com.saumya.pos.checkout.internal.VendorTenantTenderAggregate(
-          o.channel,a.method,a.origin,count(a),sum(a.amount))
+          o.channel,a.method,a.paymentMode,count(a),sum(a.amount))
         from PaymentAttempt a join DraftOrder o on o.id=a.order and o.tenantId=a.tenant
         where a.tenant=:tenant
           and a.state='CONFIRMED'
           and a.confirmed>=:fromAt and a.confirmed<:untilAt
-        group by o.channel,a.method,a.origin
-        order by o.channel,a.method,a.origin
+        group by o.channel,a.method,a.paymentMode
+        order by o.channel,a.method,a.paymentMode
         """)
     List<VendorTenantTenderAggregate> confirmedTendersForTenant(
         @Param("tenant") long tenant, @Param("fromAt") Instant fromAt, @Param("untilAt") Instant untilAt);

@@ -96,6 +96,7 @@ public class PaymentAttempt {
  public String paymentMode(){return paymentMode;} public String providerKey(){return providerKey;}
  public String checkoutUrl(){return checkoutUrl;}
  public String collectedBy(){return collectedBy;} public Instant collectedAt(){return collectedAt;}
+ public Instant createdAt(){return created;} public Instant confirmedAt(){return confirmed;}
  public void useAdapter(String mode,String providerKey,String merchant){
   if(!"PENDING".equals(state)||(!"MOCK".equals(mode)&&!"LIVE".equals(mode))
        ||providerKey==null||providerKey.isBlank()||merchant==null||merchant.isBlank())

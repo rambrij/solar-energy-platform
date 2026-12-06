@@ -49,7 +49,7 @@ public class VendorTenantReportService {
     public record Outlet(String outlet, String channel, long orders, long paidOrders,
             BigDecimal paidSales, long unpaidOrders, BigDecimal unpaidAmount) { }
     public record Product(long productId, String productName, long units, BigDecimal sales, BigDecimal discounts) { }
-    public record Tender(String channel, String method, String origin, long tenders, BigDecimal confirmedAmount) { }
+    public record Tender(String channel, String method, String paymentMode, long tenders, BigDecimal confirmedAmount) { }
     public record Report(LocalDate from, LocalDate to, Instant generatedAt, Totals totals,
             List<Channel> channels, List<Day> days, List<Outlet> outlets,
             List<Product> topProducts, List<Tender> confirmedTenders) { }
@@ -178,7 +178,7 @@ public class VendorTenantReportService {
     }
 
     private static Tender tender(VendorTenantTenderAggregate row) {
-        return new Tender(row.channel(), row.method(), row.origin(), row.tenders(), zero(row.confirmedAmount()));
+        return new Tender(row.channel(), row.method(), row.paymentMode(), row.tenders(), zero(row.confirmedAmount()));
     }
 
     private static BigDecimal zero(BigDecimal value) { return value == null ? BigDecimal.ZERO : value; }

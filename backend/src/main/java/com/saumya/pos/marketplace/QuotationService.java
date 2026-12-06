@@ -173,6 +173,9 @@ public class QuotationService {
 
     @Transactional(readOnly=true)
     public List<CatalogService.ProductInfo> vendorCatalogue() {
+        var actor=authorization.current();
+        actor.requireVendorMembership();
+        actor.requirePermission("LEAD_VIEW");
         return catalogue.quotationCatalogue();
     }
 

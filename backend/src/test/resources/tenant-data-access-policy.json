@@ -394,7 +394,7 @@
         "context.tenantId()",
         "context.branchId()",
         "SELECT id FROM tenants WHERE id=? FOR UPDATE",
-        "SELECT id FROM branches WHERE tenant_id=? FOR UPDATE",
+        "SELECT id FROM branches WHERE tenant_id=? AND id=? FOR UPDATE",
         "SELECT quantity,reserved FROM inventory WHERE tenant_id=? AND branch_id=? AND product_id=? FOR UPDATE",
         "SELECT id FROM warehouses WHERE tenant_id=? AND id=? AND active=TRUE FOR UPDATE"
       ],

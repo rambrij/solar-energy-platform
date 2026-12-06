@@ -546,6 +546,12 @@ class P005OperationalTenantDmlIsolationTest {
         rejects("shipment serial foreign product", () -> db.update(shipmentSerial,
             VENDOR_A_TENANT, shipmentA, onlineOrderA, VENDOR_B_PRODUCT_ID,
             "P005-SHIP-A-FOREIGN-PRODUCT", VENDOR_A, "P005 foreign product"));
+        rejects("shipment serial foreign order parent INSERT", () -> db.update(shipmentSerial,
+            VENDOR_A_TENANT, shipmentA, onlineOrderB, VENDOR_B_PRODUCT_ID,
+            "P005-SHIP-A-FOREIGN-ORDER", VENDOR_A, "P005 foreign order"));
+        rejects("shipment serial foreign actor INSERT", () -> db.update(shipmentSerial,
+            VENDOR_A_TENANT, shipmentA, onlineOrderA, VENDOR_A_PRODUCT_ID,
+            "P005-SHIP-A-FOREIGN-ACTOR", VENDOR_B, "P005 foreign actor"));
         rejects("shipment serial orphan parent", () -> db.update(shipmentSerial,
             VENDOR_A_TENANT, 9_879_998L, onlineOrderA, VENDOR_A_PRODUCT_ID,
             "P005-SHIP-A-ORPHAN", VENDOR_A, "P005 orphan shipment"));
@@ -558,12 +564,33 @@ class P005OperationalTenantDmlIsolationTest {
         rejects("shipment serial UPDATE foreign product", () -> db.update(
             "UPDATE shipment_serial_assets SET product_id=? WHERE tenant_id=? AND serial_number=?",
             VENDOR_B_PRODUCT_ID, VENDOR_A_TENANT, "P005-SHIP-A-001"));
+        rejects("shipment serial UPDATE foreign actor", () -> db.update(
+            "UPDATE shipment_serial_assets SET recorded_by=? WHERE tenant_id=? AND serial_number=?",
+            VENDOR_B, VENDOR_A_TENANT, "P005-SHIP-A-001"));
         rejects("shipment serial UPDATE tenant substitution", () -> db.update(
             "UPDATE shipment_serial_assets SET tenant_id=? WHERE tenant_id=? AND serial_number=?",
             VENDOR_B_TENANT, VENDOR_A_TENANT, "P005-SHIP-A-001"));
 
         long installationA = createInstallation(VENDOR_A_TENANT, onlineOrderA, VENDOR_A);
         long installationB = createInstallation(VENDOR_B_TENANT, onlineOrderB, VENDOR_B);
+        rejects("installation job UPDATE foreign order", () -> db.update(
+            "UPDATE installation_jobs SET order_id=? WHERE tenant_id=? AND id=?",
+            onlineOrderB, VENDOR_A_TENANT, installationA));
+        rejects("installation job UPDATE foreign assignee", () -> db.update(
+            "UPDATE installation_jobs SET assigned_to=? WHERE tenant_id=? AND id=?",
+            VENDOR_B, VENDOR_A_TENANT, installationA));
+        rejects("installation job UPDATE foreign creator", () -> db.update(
+            "UPDATE installation_jobs SET created_by=? WHERE tenant_id=? AND id=?",
+            VENDOR_B, VENDOR_A_TENANT, installationA));
+        rejects("installation job UPDATE foreign updater", () -> db.update(
+            "UPDATE installation_jobs SET updated_by=? WHERE tenant_id=? AND id=?",
+            VENDOR_B, VENDOR_A_TENANT, installationA));
+        rejects("installation job foreign order INSERT", () -> db.update("""
+            INSERT INTO installation_jobs(tenant_id,order_id,site_address,scheduled_at,status,assigned_to,
+                created_by,updated_by,created_at,updated_at)
+            VALUES(?,?,'P005 foreign order',CURRENT_TIMESTAMP,'ASSIGNED',?,?,?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)
+            """, VENDOR_A_TENANT, onlineOrderB, VENDOR_A, VENDOR_A, VENDOR_A));
+
         String installationEvent = """
             INSERT INTO installation_events(tenant_id,installation_id,actor_username,event_type,status,note,reason,occurred_at)
             VALUES(?,?,?,'CREATED','ASSIGNED','P005 event','P005 tenant probe',CURRENT_TIMESTAMP)
@@ -612,6 +639,29 @@ class P005OperationalTenantDmlIsolationTest {
 
         long requestA = createServiceRequest(VENDOR_A_TENANT, onlineOrderA, installationA, VENDOR_A, "p005-request-a");
         long requestB = createServiceRequest(VENDOR_B_TENANT, onlineOrderB, installationB, VENDOR_B, "p005-request-b");
+        String serviceRequestInsert = """
+            INSERT INTO service_requests(request_key,tenant_id,order_id,installation_id,subject,description,
+                priority,status,assigned_to,created_by,created_by_actor,updated_by,updated_by_actor,created_at,updated_at)
+            VALUES(?,?,?,?,'P005 FK probe','P005 FK probe','NORMAL','OPEN',?,?,'VENDOR',?,'VENDOR',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)
+            """;
+        rejects("service request foreign order INSERT", () -> db.update(serviceRequestInsert,
+            "p005-fk-request-order", VENDOR_A_TENANT, onlineOrderB, installationA,
+            VENDOR_A, VENDOR_A, VENDOR_A));
+        rejects("service request foreign installation INSERT", () -> db.update(serviceRequestInsert,
+            "p005-fk-request-install", VENDOR_A_TENANT, onlineOrderA, installationB,
+            VENDOR_A, VENDOR_A, VENDOR_A));
+        rejects("service request foreign assignee INSERT", () -> db.update(serviceRequestInsert,
+            "p005-fk-request-assignee", VENDOR_A_TENANT, onlineOrderA, installationA,
+            VENDOR_B, VENDOR_A, VENDOR_A));
+        rejects("service request UPDATE foreign order", () -> db.update(
+            "UPDATE service_requests SET order_id=? WHERE tenant_id=? AND id=?",
+            onlineOrderB, VENDOR_A_TENANT, requestA));
+        rejects("service request UPDATE foreign installation", () -> db.update(
+            "UPDATE service_requests SET installation_id=? WHERE tenant_id=? AND id=?",
+            installationB, VENDOR_A_TENANT, requestA));
+        rejects("service request UPDATE foreign assignee", () -> db.update(
+            "UPDATE service_requests SET assigned_to=? WHERE tenant_id=? AND id=?",
+            VENDOR_B, VENDOR_A_TENANT, requestA));
         rejects("service request cross-tenant update", () -> db.update("""
             UPDATE service_requests SET tenant_id=? WHERE tenant_id=? AND id=?
             """, VENDOR_B_TENANT, VENDOR_A_TENANT, requestA));
@@ -633,6 +683,20 @@ class P005OperationalTenantDmlIsolationTest {
 
         long slaA = createSla(VENDOR_A_TENANT, requestA);
         long slaB = createSla(VENDOR_B_TENANT, requestB);
+        java.sql.Timestamp slaOpened = java.sql.Timestamp.from(java.time.Instant.now());
+        java.sql.Timestamp slaResponseDue = java.sql.Timestamp.from(java.time.Instant.now().plusSeconds(3600));
+        java.sql.Timestamp slaResolutionDue = java.sql.Timestamp.from(java.time.Instant.now().plusSeconds(14400));
+        String slaRequestInsert = """
+            INSERT INTO service_case_sla(tenant_id,case_type,service_request_id,warranty_claim_id,priority,
+                response_target_minutes,resolution_target_minutes,opened_at,response_due_at,resolution_due_at,
+                created_at,updated_at)
+            VALUES(?,'SERVICE_REQUEST',?,NULL,'NORMAL',60,240,?,?,?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)
+            """;
+        rejects("service case SLA foreign request INSERT", () -> db.update(slaRequestInsert,
+            VENDOR_A_TENANT, requestB, slaOpened, slaResponseDue, slaResolutionDue));
+        rejects("service case SLA UPDATE foreign request", () -> db.update(
+            "UPDATE service_case_sla SET service_request_id=? WHERE tenant_id=? AND id=?",
+            requestB, VENDOR_A_TENANT, slaA));
         String slaEvent = """
             INSERT INTO service_sla_events(tenant_id,service_case_sla_id,event_type,actor_type,actor_id,detail,occurred_at)
             VALUES(?,?,'SLA_STARTED','SYSTEM','p005-test-worker','P005 SLA event',CURRENT_TIMESTAMP)
@@ -667,6 +731,14 @@ class P005OperationalTenantDmlIsolationTest {
             java.sql.Date.valueOf("2026-01-01"), java.sql.Date.valueOf("2027-01-01"),
             "P005 warranty", "P005 foreign actor", VENDOR_B));
 
+        rejects("warranty foreign installation INSERT", () -> db.update("""
+            INSERT INTO warranty_records(tenant_id,order_id,product_id,installation_id,coverage_start_date,
+                coverage_end_date,terms_summary,registration_reason,registered_by,registered_at)
+            VALUES(?,?,?,?,DATE '2026-01-01',DATE '2027-01-01','P005 terms','P005 foreign installation',?,CURRENT_TIMESTAMP)
+            """, VENDOR_A_TENANT, onlineOrderA, VENDOR_A_PRODUCT_ID, installationB, VENDOR_A));
+        rejects("warranty UPDATE foreign installation", () -> db.update(
+            "UPDATE warranty_records SET installation_id=? WHERE tenant_id=? AND id=?",
+            installationB, VENDOR_A_TENANT, warrantyA));
         String warrantyEvent = """
             INSERT INTO warranty_events(tenant_id,warranty_id,event_type,actor_type,actor_id,note,occurred_at)
             VALUES(?,?,'REGISTERED','VENDOR',?,'P005 warranty event',CURRENT_TIMESTAMP)
@@ -684,6 +756,21 @@ class P005OperationalTenantDmlIsolationTest {
 
         long claimA = createWarrantyClaim(VENDOR_A_TENANT, warrantyA, VENDOR_A);
         long claimB = createWarrantyClaim(VENDOR_B_TENANT, warrantyB, VENDOR_B);
+        String claimInsert = """
+            INSERT INTO warranty_claims(tenant_id,warranty_id,submitted_by,claim_key,subject,description,
+                assigned_to,submitted_at,updated_at)
+            VALUES(?,?,'p005-customer@example.test',?,'P005 FK claim','P005 FK claim',?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)
+            """;
+        rejects("warranty claim foreign coverage INSERT", () -> db.update(claimInsert,
+            VENDOR_A_TENANT, warrantyB, "p005-fk-claim-coverage", VENDOR_A));
+        rejects("warranty claim foreign assignee INSERT", () -> db.update(claimInsert,
+            VENDOR_A_TENANT, warrantyA, "p005-fk-claim-assignee", VENDOR_B));
+        rejects("warranty claim UPDATE foreign coverage", () -> db.update(
+            "UPDATE warranty_claims SET warranty_id=? WHERE tenant_id=? AND id=?",
+            warrantyB, VENDOR_A_TENANT, claimA));
+        rejects("warranty claim UPDATE foreign assignee", () -> db.update(
+            "UPDATE warranty_claims SET assigned_to=? WHERE tenant_id=? AND id=?",
+            VENDOR_B, VENDOR_A_TENANT, claimA));
         String claimEvent = """
             INSERT INTO warranty_claim_events(tenant_id,claim_id,actor_type,actor_id,event_type,to_status,note,customer_visible,occurred_at)
             VALUES(?,?,'VENDOR',?,'ASSIGNED','ASSIGNED','P005 claim event',TRUE,CURRENT_TIMESTAMP)
@@ -698,6 +785,23 @@ class P005OperationalTenantDmlIsolationTest {
         rejects("claim event UPDATE foreign parent", () -> db.update(
             "UPDATE warranty_claim_events SET claim_id=? WHERE tenant_id=? AND id=?",
             claimB, VENDOR_A_TENANT, claimEventA));
+
+        Long claimSlaA = createClaimSla(VENDOR_A_TENANT, claimA);
+        Long claimSlaB = createClaimSla(VENDOR_B_TENANT, claimB);
+        java.sql.Timestamp claimSlaOpened = java.sql.Timestamp.from(java.time.Instant.now());
+        java.sql.Timestamp claimSlaResponseDue = java.sql.Timestamp.from(java.time.Instant.now().plusSeconds(3600));
+        java.sql.Timestamp claimSlaResolutionDue = java.sql.Timestamp.from(java.time.Instant.now().plusSeconds(14400));
+        String claimSlaInsert = """
+            INSERT INTO service_case_sla(tenant_id,case_type,service_request_id,warranty_claim_id,priority,
+                response_target_minutes,resolution_target_minutes,opened_at,response_due_at,resolution_due_at,
+                created_at,updated_at)
+            VALUES(?,'WARRANTY_CLAIM',NULL,?,'NORMAL',60,240,?,?,?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)
+            """;
+        rejects("service case SLA foreign claim INSERT", () -> db.update(claimSlaInsert,
+            VENDOR_A_TENANT, claimB, claimSlaOpened, claimSlaResponseDue, claimSlaResolutionDue));
+        rejects("service case SLA UPDATE foreign claim", () -> db.update(
+            "UPDATE service_case_sla SET warranty_claim_id=? WHERE tenant_id=? AND id=?",
+            claimB, VENDOR_A_TENANT, claimSlaA));
 
         String evidence = """
             INSERT INTO warranty_claim_evidence(id,tenant_id,claim_id,object_key,original_file_name,
@@ -726,6 +830,34 @@ class P005OperationalTenantDmlIsolationTest {
             Long.class, VENDOR_A_TENANT, "p005-dml-visit-a");
         Long visitB = db.queryForObject("SELECT id FROM service_visits WHERE tenant_id=? AND visit_key=?",
             Long.class, VENDOR_B_TENANT, "p005-dml-visit-b");
+        String claimVisit = """
+            INSERT INTO service_visits(visit_key,tenant_id,case_type,warranty_claim_id,service_request_id,
+                site_address,scheduled_at,status,assigned_to,created_by,updated_by,created_at,updated_at)
+            VALUES(?,?,'WARRANTY_CLAIM',?,NULL,'P005 warranty visit',CURRENT_TIMESTAMP,'SCHEDULED',?,?,?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)
+            """;
+        db.update(claimVisit, "p005-claim-visit-a", VENDOR_A_TENANT, claimA, VENDOR_A, VENDOR_A, VENDOR_A);
+        db.update(claimVisit, "p005-claim-visit-b", VENDOR_B_TENANT, claimB, VENDOR_B, VENDOR_B, VENDOR_B);
+        rejects("service visit foreign warranty claim INSERT", () -> db.update(claimVisit,
+            "p005-claim-visit-foreign-claim", VENDOR_A_TENANT, claimB, VENDOR_A, VENDOR_A, VENDOR_A));
+        rejects("service visit foreign assignee INSERT", () -> db.update(claimVisit,
+            "p005-claim-visit-foreign-assignee", VENDOR_A_TENANT, claimA, VENDOR_B, VENDOR_A, VENDOR_A));
+        rejects("service visit foreign creator INSERT", () -> db.update(claimVisit,
+            "p005-claim-visit-foreign-creator", VENDOR_A_TENANT, claimA, VENDOR_A, VENDOR_B, VENDOR_A));
+        rejects("service visit foreign updater INSERT", () -> db.update(claimVisit,
+            "p005-claim-visit-foreign-updater", VENDOR_A_TENANT, claimA, VENDOR_A, VENDOR_A, VENDOR_B));
+        Long claimVisitA = db.queryForObject(
+            "SELECT id FROM service_visits WHERE tenant_id=? AND visit_key=?",
+            Long.class, VENDOR_A_TENANT, "p005-claim-visit-a");
+        rejects("service visit UPDATE foreign warranty claim", () -> db.update(
+            "UPDATE service_visits SET warranty_claim_id=? WHERE tenant_id=? AND id=?",
+            claimB, VENDOR_A_TENANT, claimVisitA));
+        rejects("service visit UPDATE foreign creator", () -> db.update(
+            "UPDATE service_visits SET created_by=? WHERE tenant_id=? AND id=?",
+            VENDOR_B, VENDOR_A_TENANT, claimVisitA));
+        rejects("service visit UPDATE foreign updater", () -> db.update(
+            "UPDATE service_visits SET updated_by=? WHERE tenant_id=? AND id=?",
+            VENDOR_B, VENDOR_A_TENANT, claimVisitA));
+
         rejects("service visit foreign request", () -> db.update(visit,
             "p005-visit-a-foreign", VENDOR_A_TENANT, requestB, VENDOR_A, VENDOR_A, VENDOR_A));
 
@@ -877,6 +1009,20 @@ class P005OperationalTenantDmlIsolationTest {
             """, tenant, request, openedAt, responseDueAt, resolutionDueAt);
         return db.queryForObject("SELECT id FROM service_case_sla WHERE tenant_id=? AND service_request_id=?",
             Long.class, tenant, request);
+    }
+
+    private long createClaimSla(long tenant, long claim) {
+        java.sql.Timestamp openedAt = java.sql.Timestamp.from(java.time.Instant.now());
+        java.sql.Timestamp responseDueAt = java.sql.Timestamp.from(java.time.Instant.now().plusSeconds(60L * 60L));
+        java.sql.Timestamp resolutionDueAt = java.sql.Timestamp.from(java.time.Instant.now().plusSeconds(240L * 60L));
+        db.update("""
+            INSERT INTO service_case_sla(tenant_id,case_type,service_request_id,warranty_claim_id,priority,
+                response_target_minutes,resolution_target_minutes,opened_at,response_due_at,resolution_due_at,
+                created_at,updated_at)
+            VALUES(?,'WARRANTY_CLAIM',NULL,?,'NORMAL',60,240,?,?,?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)
+            """, tenant, claim, openedAt, responseDueAt, resolutionDueAt);
+        return db.queryForObject("SELECT id FROM service_case_sla WHERE tenant_id=? AND warranty_claim_id=?",
+            Long.class, tenant, claim);
     }
 
     private long createWarranty(long tenant, String order, long product, long installation, String actor) {

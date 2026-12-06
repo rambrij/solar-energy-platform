@@ -180,6 +180,37 @@ class WarehouseInventoryServiceLifecycleTest {
     }
 
     @Test
+    void warehouseToBranchReceiptCreditsExistingPosInventory() {
+        var warehouse=tx.execute(status->service.createWarehouse("outbound","Outbound Warehouse","Stock transfer source"));
+        jdbc.update("""
+            INSERT INTO warehouse_inventory(tenant_id,warehouse_id,product_id,on_hand,reserved,damaged,version)
+            VALUES(1,?,7,5,0,0,0)
+            """,warehouse.id());
+
+        var draft=tx.execute(status->service.createTransfer("warehouse-to-branch-0001",
+            "WAREHOUSE",warehouse.id(),"BRANCH",null,10,7,2,"Branch replenishment"));
+        assertThat(draft.status()).isEqualTo("DRAFT");
+
+        currentActor.set(actor("bob"));
+        var approved=tx.execute(status->service.approve(draft.id(),draft.version(),"Independent approval"));
+        var dispatched=tx.execute(status->service.dispatch(draft.id(),approved.version(),"Warehouse dispatch"));
+        assertThat(jdbc.queryForObject(
+            "SELECT on_hand FROM warehouse_inventory WHERE tenant_id=1 AND warehouse_id=? AND product_id=7",
+            Integer.class,warehouse.id())).isEqualTo(3);
+        assertThat(jdbc.queryForObject(
+            "SELECT quantity FROM inventory WHERE tenant_id=1 AND branch_id=10 AND product_id=7",
+            Integer.class)).isEqualTo(10);
+
+        var received=tx.execute(status->service.receive(draft.id(),dispatched.version(),2,true,
+            "warehouse-to-branch-receipt-01","Branch stock received"));
+        assertThat(received.status()).isEqualTo("RECEIVED");
+        assertThat(received.receivedQuantity()).isEqualTo(2);
+        assertThat(jdbc.queryForObject(
+            "SELECT quantity FROM inventory WHERE tenant_id=1 AND branch_id=10 AND product_id=7",
+            Integer.class)).isEqualTo(12);
+    }
+
+    @Test
     void rejectsCrossTenantDestinationBeforeCreatingATransfer() {
         jdbc.update("INSERT INTO tenants(id) VALUES(2)");
         jdbc.update("INSERT INTO branches(id,tenant_id) VALUES(90,2)");

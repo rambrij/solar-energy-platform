@@ -590,17 +590,14 @@ public class WarehouseInventoryService {
     }
 
     private void debitBranch(AuthorizationContext.Context context,long branch,long product,int quantity) {
-        jdbc.queryForObject("SELECT id FROM branches WHERE tenant_id=? AND id=? FOR UPDATE",Long.class,context.tenantId(),branch);
-        requirePosLocation(context,branch);
-        var rows=jdbc.query("SELECT quantity,reserved FROM inventory WHERE tenant_id=? AND branch_id=? AND product_id=? FOR UPDATE",
-            (rs,n)->new int[]{rs.getInt(1),rs.getInt(2)},context.tenantId(),branch,product);
+        var rows=lockBranchInventory(context,branch,product);
         if(rows.isEmpty()||rows.getFirst()[0]-rows.getFirst()[1]<quantity)conflict("Insufficient available branch stock");
         jdbc.update("UPDATE inventory SET quantity=quantity-? WHERE tenant_id=? AND branch_id=? AND product_id=?",
             quantity,context.tenantId(),branch,product);
         events.publishEvent(new StockAvailabilityChanged(context.tenantId(),branch,product,rows.getFirst()[0]-rows.getFirst()[1]-quantity));
     }
     private void debitWarehouse(AuthorizationContext.Context context,long warehouse,long product,int quantity) {
-        jdbc.queryForObject("SELECT id FROM warehouses WHERE tenant_id=? AND id=? AND active=TRUE FOR UPDATE",Long.class,context.tenantId(),warehouse);
+        lockActiveWarehouse(context,warehouse);
         var rows=jdbc.query("SELECT on_hand,reserved,damaged FROM warehouse_inventory WHERE tenant_id=? AND warehouse_id=? AND product_id=? FOR UPDATE",
             (rs,n)->new int[]{rs.getInt(1),rs.getInt(2),rs.getInt(3)},context.tenantId(),warehouse,product);
         if(rows.isEmpty()||rows.getFirst()[0]-rows.getFirst()[1]-rows.getFirst()[2]<quantity)conflict("Insufficient available warehouse stock");
@@ -608,15 +605,11 @@ public class WarehouseInventoryService {
             quantity,context.tenantId(),warehouse,product);
     }
     private void creditBranch(AuthorizationContext.Context context,long branch,long product,int quantity) {
-        jdbc.queryForObject("SELECT id FROM branches WHERE tenant_id=? AND id=? FOR UPDATE",Long.class,context.tenantId(),branch);
-        requirePosLocation(context,branch);
-        var rows=jdbc.query("SELECT quantity,reserved FROM inventory WHERE tenant_id=? AND branch_id=? AND product_id=? FOR UPDATE",
-            (rs,n)->new int[]{rs.getInt(1),rs.getInt(2)},context.tenantId(),branch,product);
+        var rows=lockBranchInventory(context,branch,product);
         if(rows.isEmpty()) {
             jdbc.update("INSERT INTO inventory(tenant_id,branch_id,product_id,quantity,reserved) VALUES(?,?,?,0,0)",
                 context.tenantId(),branch,product);
-            rows=jdbc.query("SELECT quantity,reserved FROM inventory WHERE tenant_id=? AND branch_id=? AND product_id=? FOR UPDATE",
-                (rs,n)->new int[]{rs.getInt(1),rs.getInt(2)},context.tenantId(),branch,product);
+            rows=branchInventoryRows(context,branch,product);
         }
         if(rows.isEmpty()||rows.getFirst()[0]>Integer.MAX_VALUE-quantity)conflict("Branch stock capacity exceeded");
         jdbc.update("UPDATE inventory SET quantity=quantity+? WHERE tenant_id=? AND branch_id=? AND product_id=?",
@@ -624,7 +617,7 @@ public class WarehouseInventoryService {
         events.publishEvent(new StockAvailabilityChanged(context.tenantId(),branch,product,rows.getFirst()[0]-rows.getFirst()[1]+quantity));
     }
     private void creditWarehouse(AuthorizationContext.Context context,long warehouse,long product,int quantity) {
-        jdbc.queryForObject("SELECT id FROM warehouses WHERE tenant_id=? AND id=? AND active=TRUE FOR UPDATE",Long.class,context.tenantId(),warehouse);
+        lockActiveWarehouse(context,warehouse);
         var rows=jdbc.query("SELECT on_hand FROM warehouse_inventory WHERE tenant_id=? AND warehouse_id=? AND product_id=? FOR UPDATE",
             (rs,n)->rs.getInt(1),context.tenantId(),warehouse,product);
         if(rows.isEmpty()) {
@@ -637,6 +630,26 @@ public class WarehouseInventoryService {
         jdbc.update("UPDATE warehouse_inventory SET on_hand=on_hand+?,version=version+1 WHERE tenant_id=? AND warehouse_id=? AND product_id=?",
             quantity,context.tenantId(),warehouse,product);
     }
+
+    private List<int[]> lockBranchInventory(AuthorizationContext.Context context,long branch,long product) {
+        jdbc.queryForObject("SELECT id FROM branches WHERE tenant_id=? AND id=? FOR UPDATE",
+            Long.class,context.tenantId(),branch);
+        requirePosLocation(context,branch);
+        return branchInventoryRows(context,branch,product);
+    }
+
+    private List<int[]> branchInventoryRows(AuthorizationContext.Context context,long branch,long product) {
+        return jdbc.query("SELECT quantity,reserved FROM inventory WHERE tenant_id=? AND branch_id=? AND product_id=? FOR UPDATE",
+            (rs,n)->new int[]{rs.getInt(1),rs.getInt(2)},context.tenantId(),branch,product);
+    }
+
+    private void lockActiveWarehouse(AuthorizationContext.Context context,long warehouse) {
+        jdbc.queryForObject("SELECT id FROM warehouses WHERE tenant_id=? AND id=? AND active=TRUE FOR UPDATE",
+            Long.class,context.tenantId(),warehouse);
+    }
+
+
+
 
     private void lockTenant(AuthorizationContext.Context context) {
         jdbc.queryForObject("SELECT id FROM tenants WHERE id=? FOR UPDATE",Long.class,context.tenantId());

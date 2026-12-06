@@ -213,7 +213,7 @@ class P005OperationalTenantDmlIsolationTest {
                 request_hash,reason,proof,proof_note,state,created_at)
             VALUES(?,NULL,?,?,?,?,?,?, 'P005 return','ORDER_AND_ITEM_VERIFIED','P005 verified item','REQUESTED',CURRENT_TIMESTAMP)
             """, "p005-return-null", VENDOR_A_BRANCH, posPaidA, VENDOR_A, SESSION_A,
-            "p005-return-null-key", "6".repeat(64));
+            "p005-return-null-key", "6".repeat(64)));
 
         String returnItem = """
             INSERT INTO pos_return_items(tenant_id,return_id,order_id,product_id,name,quantity)
@@ -261,7 +261,7 @@ class P005OperationalTenantDmlIsolationTest {
         rejects("refund orphan return", () -> db.update(refund,
             "p005-refund-a-orphan", VENDOR_A_TENANT, VENDOR_A_BRANCH, "p005-missing-return",
             posPaidA, 5001L, VENDOR_A, CUSTOMER_A, SESSION_A,
-            "p005-refund-a-orphan-key", "f".repeat(64), "0".repeat(64));
+            "p005-refund-a-orphan-key", "f".repeat(64), "0".repeat(64)));
 
         String refundItem = """
             INSERT INTO pos_cash_refund_items(tenant_id,refund_id,return_id,order_id,product_id,name,

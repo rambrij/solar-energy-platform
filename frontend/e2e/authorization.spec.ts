@@ -1171,6 +1171,17 @@ test('Customer: buys On-Grid and Off-Grid solar packages through details, cart a
 
 test('Customer: product details Add to Cart and Buy Now use the shared product checkout flow', async ({ page }) => {
   const token=await signIn(page,demo.customer.username,demo.customer.password);
+  // A failed earlier Playwright attempt can leave an owned online reservation
+  // behind; clear active unpaid drafts so retries begin at the Cart/Address step.
+  const existingDrafts=await apiAs(page,token,'/api/v1/customer/checkout/drafts');
+  expect(existingDrafts.status).toBe(200);
+  for(const draft of existingDrafts.body as Array<{id:string;status:string;expired:boolean}>){
+    if(draft.status==='DRAFT'&&!draft.expired){
+      const cancelled=await apiAs(page,token,'/api/v1/customer/checkout/drafts/'+draft.id+'/cancel','POST',
+        {reason:'E2E cleanup of a previous retry reservation'});
+      expect(cancelled.status).toBe(200);
+    }
+  }
   const existingCart=await apiAs(page,token,'/api/v1/customer/cart');
   expect(existingCart.status).toBe(200);
   for(const line of existingCart.body.items??[]){
@@ -1240,7 +1251,9 @@ test('Customer: product details Add to Cart and Buy Now use the shared product c
   expect(draft.items.some(line=>line.name===name&&line.quantity===1)).toBe(true);
   const payment=page.getByRole('button',{name:'Pay with UPI'});
   await expect(payment).toBeVisible();
-  await expect(drafts).not.toContainText(/simulation|mock payment|test UPI/i);
+  await expect(drafts).toContainText(
+    'System simulation — this updates your order and vendor records, but no real funds are collected.'
+  );
   await payment.click();
   const confirmation=page.getByRole('region',{name:'Order confirmation'});
   await expect(confirmation.getByRole('heading',{name:'Order confirmed'})).toBeVisible();

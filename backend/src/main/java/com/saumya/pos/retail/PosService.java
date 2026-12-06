@@ -126,7 +126,7 @@ public class PosService {
             throw new ResponseStatusException(NOT_FOUND,"Register unavailable");
         if (!db.queryForList("SELECT id FROM pos_sessions WHERE tenant_id=? AND register_id=? AND state IN ('OPEN','CLOSING')",s.tenant,request.registerId).isEmpty()) fail("Register already occupied");
         String id=UUID.randomUUID().toString();
-        db.update("INSERT INTO pos_sessions(id,tenant_id,branch_id,cashier,register_id,state,opening_float) VALUES(?,?,?,?,?,'OPEN',?)",id,s.tenant,s.branch,s.cashier,request.registerId,request.openingFloat);
+        insertOpenSession(s,id,request.registerId,request.openingFloat);
         audit(s,"SESSION_OPEN",id);
         return Map.of("id",id);
     }
@@ -147,12 +147,16 @@ public class PosService {
         if(!db.queryForList("SELECT id FROM pos_sessions WHERE tenant_id=? AND register_id=? AND state IN ('OPEN','CLOSING')",
             s.tenant(),register).isEmpty())fail("Register already occupied");
         String id=UUID.randomUUID().toString();
-        db.update("INSERT INTO pos_sessions(id,tenant_id,branch_id,cashier,register_id,state,opening_float) VALUES(?,?,?,?,?,'OPEN',?)",
-            id,s.tenant(),s.branch(),s.cashier(),register,request.openingFloat());
+        insertOpenSession(s,id,register,request.openingFloat());
         db.update("INSERT INTO vendor_access_audit_events(tenant_id,actor_username,resource_type,resource_id,action,reason) VALUES(?,?,?,?,?,?)",
             s.tenant(),s.cashier(),"POS_SESSION",id,"SESSION_REOPENED",request.reason().strip());
         audit(s,"SESSION_REOPEN",id);
         return Map.of("id",id,"previousSessionId",previousSessionId);
+    }
+
+    private void insertOpenSession(Scope s,String id,long registerId,BigDecimal openingFloat) {
+        db.update("INSERT INTO pos_sessions(id,tenant_id,branch_id,cashier,register_id,state,opening_float) VALUES(?,?,?,?,?,'OPEN',?)",
+            id,s.tenant(),s.branch(),s.cashier(),registerId,openingFloat);
     }
 
     private void requireAssignedRegister(Scope s,long registerId) {

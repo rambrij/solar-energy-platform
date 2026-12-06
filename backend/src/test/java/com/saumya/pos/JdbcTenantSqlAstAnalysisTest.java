@@ -443,6 +443,26 @@ class JdbcTenantSqlAstAnalysisTest {
         return files;
     }
     @Test
+    void openAndReopenShareOneTenantScopedSessionInsertWithoutCombiningTheirAuditFlows() throws Exception {
+        Path service=sourceRoot().resolve("com/saumya/pos/retail/PosService.java");
+        String source=Files.readString(service);
+        String open=methodBody(source,"open");
+        String reopen=methodBody(source,"reopen");
+        String insert=methodBody(source,"insertOpenSession");
+
+        assertThat(open).contains("insertOpenSession(s,id,request.registerId,request.openingFloat)")
+            .doesNotContain("INSERT INTO pos_sessions");
+        assertThat(reopen).contains("insertOpenSession(s,id,register,request.openingFloat())")
+            .doesNotContain("INSERT INTO pos_sessions");
+        assertThat(insert).contains("db.update(\\"INSERT INTO pos_sessions(id,tenant_id,branch_id,cashier,register_id,state,opening_float) VALUES(?,?,?,?,?,'OPEN',?)\\"")
+            .contains("s.tenant(),s.branch(),s.cashier(),registerId,openingFloat");
+        assertThat(open.indexOf("insertOpenSession(s,id,request.registerId,request.openingFloat)"))
+            .isLessThan(open.indexOf("audit(s,\\"SESSION_OPEN\\",id)"));
+        assertThat(reopen.indexOf("insertOpenSession(s,id,register,request.openingFloat())"))
+            .isLessThan(reopen.indexOf("INSERT INTO vendor_access_audit_events"));
+    }
+
+    @Test
     void supervisorSessionGuardsDelegateToSharedAuthorizedTenantScopedLookup() throws Exception {
         Path service=sourceRoot().resolve("com/saumya/pos/retail/PosService.java");
         String source=Files.readString(service);

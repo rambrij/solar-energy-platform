@@ -714,6 +714,18 @@ class P005OperationalTenantDmlIsolationTest {
         rejects("claim evidence UPDATE foreign claim", () -> db.update(
             "UPDATE warranty_claim_evidence SET claim_id=? WHERE tenant_id=? AND id=?",
             claimB, VENDOR_A_TENANT, "p005-evidence-a"));
+
+        String visit = """
+            INSERT INTO service_visits(visit_key,tenant_id,case_type,warranty_claim_id,service_request_id,
+                site_address,scheduled_at,status,assigned_to,created_by,updated_by,created_at,updated_at)
+            VALUES(?,?,'SERVICE_REQUEST',NULL,?,'P005 DML visit',CURRENT_TIMESTAMP,'SCHEDULED',?,?,?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)
+            """;
+        db.update(visit, "p005-dml-visit-a", VENDOR_A_TENANT, requestA, VENDOR_A, VENDOR_A, VENDOR_A);
+        db.update(visit, "p005-dml-visit-b", VENDOR_B_TENANT, requestB, VENDOR_B, VENDOR_B, VENDOR_B);
+        Long visitA = db.queryForObject("SELECT id FROM service_visits WHERE tenant_id=? AND visit_key=?",
+            Long.class, VENDOR_A_TENANT, "p005-dml-visit-a");
+        Long visitB = db.queryForObject("SELECT id FROM service_visits WHERE tenant_id=? AND visit_key=?",
+            Long.class, VENDOR_B_TENANT, "p005-dml-visit-b");
         rejects("service visit foreign request", () -> db.update(visit,
             "p005-visit-a-foreign", VENDOR_A_TENANT, requestB, VENDOR_A, VENDOR_A, VENDOR_A));
 

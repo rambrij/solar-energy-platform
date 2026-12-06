@@ -504,6 +504,93 @@ class P004TenantIsolationTest {
             Integer.class, VENDOR_B_TENANT, VENDOR_B_BRANCH, VENDOR_B_PRODUCT_ID)).isEqualTo(7);
     }
 
+
+    @Test
+    @DisplayName("Mutable role and branch/register assignment references reject foreign tenant parents on update")
+    void mutableIdentityRoleAndRegisterCompositeForeignKeysRejectUpdates() {
+        long roleA = seed.vendorARoleId();
+        long roleB = seed.vendorBRoleId();
+
+        assertThatThrownBy(() -> db.update(
+            "UPDATE vendor_roles SET created_by=? WHERE tenant_id=? AND id=?",
+            VENDOR_B, VENDOR_A_TENANT, roleA))
+            .isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> db.update(
+            "UPDATE vendor_roles SET updated_by=? WHERE tenant_id=? AND id=?",
+            VENDOR_B, VENDOR_A_TENANT, roleA))
+            .isInstanceOf(DataIntegrityViolationException.class);
+
+        assertThatThrownBy(() -> db.update(
+            "UPDATE employee_role_assignments SET username=? WHERE tenant_id=? AND username=? AND role_id=?",
+            VENDOR_B, VENDOR_A_TENANT, VENDOR_A, roleA))
+            .isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> db.update(
+            "UPDATE employee_role_assignments SET branch_id=? WHERE tenant_id=? AND username=? AND role_id=?",
+            VENDOR_B_BRANCH, VENDOR_A_TENANT, VENDOR_A, roleA))
+            .isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> db.update(
+            "UPDATE employee_role_assignments SET role_id=? WHERE tenant_id=? AND username=? AND role_id=?",
+            roleB, VENDOR_A_TENANT, VENDOR_A, roleA))
+            .isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> db.update(
+            "UPDATE employee_role_assignments SET assigned_by=? WHERE tenant_id=? AND username=? AND role_id=?",
+            VENDOR_B, VENDOR_A_TENANT, VENDOR_A, roleA))
+            .isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> db.update(
+            "UPDATE employee_role_assignments SET revoked_by=? WHERE tenant_id=? AND username=? AND role_id=?",
+            VENDOR_B, VENDOR_A_TENANT, VENDOR_A, roleA))
+            .isInstanceOf(DataIntegrityViolationException.class);
+
+        assertThatThrownBy(() -> db.update(
+            "UPDATE vendor_role_permissions SET role_id=? WHERE tenant_id=? AND role_id=? AND permission='ROLE_VIEW'",
+            roleB, VENDOR_A_TENANT, roleA))
+            .isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> db.update(
+            "UPDATE vendor_role_permissions SET created_by=? WHERE tenant_id=? AND role_id=? AND permission='ROLE_VIEW'",
+            VENDOR_B, VENDOR_A_TENANT, roleA))
+            .isInstanceOf(DataIntegrityViolationException.class);
+
+        long registerA = 9_882_101L;
+        long registerB = 9_882_102L;
+        db.update("INSERT INTO registers(id,tenant_id,branch_id) VALUES(?,?,?),(?,?,?)",
+            registerA, VENDOR_A_TENANT, VENDOR_A_BRANCH,
+            registerB, VENDOR_B_TENANT, VENDOR_B_BRANCH);
+        String registerAssignment = """
+            INSERT INTO employee_register_assignments(tenant_id,branch_id,username,register_id,active,assigned_by)
+            VALUES(?,?,?, ?,TRUE,?)
+            """;
+        db.update(registerAssignment, VENDOR_A_TENANT, VENDOR_A_BRANCH, VENDOR_A, registerA, VENDOR_A);
+        db.update(registerAssignment, VENDOR_B_TENANT, VENDOR_B_BRANCH, VENDOR_B, registerB, VENDOR_B);
+
+        assertThatThrownBy(() -> db.update(
+            "UPDATE employee_register_assignments SET username=? WHERE tenant_id=? AND username=? AND register_id=?",
+            VENDOR_B, VENDOR_A_TENANT, VENDOR_A, registerA))
+            .isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> db.update(
+            "UPDATE employee_register_assignments SET branch_id=? WHERE tenant_id=? AND username=? AND register_id=?",
+            VENDOR_B_BRANCH, VENDOR_A_TENANT, VENDOR_A, registerA))
+            .isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> db.update(
+            "UPDATE employee_register_assignments SET register_id=? WHERE tenant_id=? AND username=? AND register_id=?",
+            registerB, VENDOR_A_TENANT, VENDOR_A, registerA))
+            .isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> db.update(
+            "UPDATE employee_register_assignments SET assigned_by=? WHERE tenant_id=? AND username=? AND register_id=?",
+            VENDOR_B, VENDOR_A_TENANT, VENDOR_A, registerA))
+            .isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> db.update(
+            "UPDATE employee_register_assignments SET revoked_by=? WHERE tenant_id=? AND username=? AND register_id=?",
+            VENDOR_B, VENDOR_A_TENANT, VENDOR_A, registerA))
+            .isInstanceOf(DataIntegrityViolationException.class);
+
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM employee_role_assignments WHERE tenant_id=? AND username=? AND role_id=?",
+            Integer.class, VENDOR_A_TENANT, VENDOR_A, roleA)).isEqualTo(1);
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM employee_register_assignments WHERE tenant_id=? AND username=? AND register_id=?",
+            Integer.class, VENDOR_A_TENANT, VENDOR_A, registerA)).isEqualTo(1);
+    }
+
     private static final List<String> VENDOR_A_GRANTS = List.of(
         "ROLE_VIEW", "ROLE_UPDATE", "USER_VIEW", "ROLE_ASSIGN", "USER_UPDATE",
         "USER_DISABLE", "INVENTORY_VIEW");

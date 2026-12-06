@@ -460,6 +460,16 @@ class P202MysqlPersistenceIntegrationTest {
                     "subscription_invoices", "tenant_id,id");
             assertForeignKey(db, schema, "subscription_events", "tenant_id,subscription_id",
                     "tenant_subscriptions", "tenant_id,id");
+            assertForeignKey(db, schema, "employees", "tenant_id,branch_id",
+                    "branches", "tenant_id,id");
+            assertForeignKey(db, schema, "registers", "tenant_id,branch_id",
+                    "branches", "tenant_id,id");
+            assertForeignKey(db, schema, "employee_role_assignments", "tenant_id,branch_id,username",
+                    "employees", "tenant_id,branch_id,username");
+            assertForeignKey(db, schema, "employee_register_assignments", "tenant_id,branch_id,username",
+                    "employees", "tenant_id,branch_id,username");
+            assertForeignKey(db, schema, "employee_register_assignments", "tenant_id,branch_id,register_id",
+                    "registers", "tenant_id,branch_id,id");
             assertForeignKey(db, schema, "pos_drawer_tenders", "tenant_id,branch_id,session_id",
                     "pos_sessions", "tenant_id,branch_id,id");
             assertForeignKey(db, schema, "pos_drawer_tenders", "tenant_id,branch_id,session_id,order_reference",
@@ -912,13 +922,16 @@ class P202MysqlPersistenceIntegrationTest {
             db.update("INSERT INTO tenants(id,name) VALUES(996001,'P2 composite tenant A'),(996002,'P2 composite tenant B')");
             db.update("""
                     INSERT INTO branches(id,tenant_id,name)
-                    VALUES(996011,996001,'P2 composite branch A'),(996012,996002,'P2 composite branch B')
+                    VALUES(996011,996001,'P2 composite branch A'),
+                          (996012,996002,'P2 composite branch B'),
+                          (996013,996001,'P2 composite branch A2')
                     """);
             db.update("""
                     INSERT INTO pos_stock_locations
                     (tenant_id,branch_id,stock_location_id,location_code,display_name,active)
                     VALUES(996001,996011,996011,'POS_DEFAULT','P2 composite stock A',TRUE),
-                          (996002,996012,996012,'POS_DEFAULT','P2 composite stock B',TRUE)
+                          (996002,996012,996012,'POS_DEFAULT','P2 composite stock B',TRUE),
+                          (996001,996013,996013,'POS_DEFAULT','P2 composite stock A2',TRUE)
                     """);
             // The employee table references global user identities. Seed
             // those parents first so this fixture reaches the tenant/branch
@@ -926,17 +939,20 @@ class P202MysqlPersistenceIntegrationTest {
             db.update("""
                     INSERT INTO users(id,username,password_hash,enabled)
                     VALUES(996001,'p2-composite-a','not-a-login-secret',TRUE),
-                          (996002,'p2-composite-b','not-a-login-secret',TRUE)
+                          (996002,'p2-composite-b','not-a-login-secret',TRUE),
+                          (996003,'p2-composite-branch','not-a-login-secret',TRUE)
                     """);
             db.update("""
                     INSERT INTO employees(username,tenant_id,branch_id,enabled)
                     VALUES('p2-composite-a',996001,996011,TRUE),
-                          ('p2-composite-b',996002,996012,TRUE)
+                          ('p2-composite-b',996002,996012,TRUE),
+                          ('p2-composite-branch',996001,996013,TRUE)
                     """);
             db.update("""
                     INSERT INTO registers(id,tenant_id,branch_id)
                     VALUES(996021,996001,996011),(996022,996002,996012),
-                          (996023,996001,996011),(996024,996001,996011)
+                          (996023,996001,996011),(996024,996001,996011),
+                          (996025,996001,996013)
                     """);
             db.update("""
                     INSERT INTO vendor_roles(id,tenant_id,role_key,display_name,created_by,updated_by)
@@ -951,12 +967,14 @@ class P202MysqlPersistenceIntegrationTest {
             db.update("""
                     INSERT INTO employee_role_assignments
                     (tenant_id,branch_id,username,role_id,active,assigned_by)
-                    VALUES(996001,996011,'p2-composite-a',996031,TRUE,'p2-composite-a')
+                    VALUES(996001,996011,'p2-composite-a',996031,TRUE,'p2-composite-a'),
+                          (996001,996013,'p2-composite-branch',996031,TRUE,'p2-composite-a')
                     """);
             db.update("""
                     INSERT INTO employee_register_assignments
                     (tenant_id,branch_id,username,register_id,active,assigned_by)
-                    VALUES(996001,996011,'p2-composite-a',996021,TRUE,'p2-composite-a')
+                    VALUES(996001,996011,'p2-composite-a',996021,TRUE,'p2-composite-a'),
+                          (996001,996013,'p2-composite-branch',996025,TRUE,'p2-composite-a')
                     """);
             db.update("""
                     INSERT INTO vendor_access_audit_events
@@ -971,9 +989,9 @@ class P202MysqlPersistenceIntegrationTest {
             assertThat(db.queryForObject("SELECT COUNT(*) FROM vendor_role_permissions WHERE tenant_id=996001", Integer.class))
                     .isEqualTo(1);
             assertThat(db.queryForObject("SELECT COUNT(*) FROM employee_role_assignments WHERE tenant_id=996001", Integer.class))
-                    .isEqualTo(1);
+                    .isEqualTo(2);
             assertThat(db.queryForObject("SELECT COUNT(*) FROM employee_register_assignments WHERE tenant_id=996001", Integer.class))
-                    .isEqualTo(1);
+                    .isEqualTo(2);
             assertThat(db.queryForObject("SELECT COUNT(*) FROM vendor_access_audit_events WHERE tenant_id=996001", Integer.class))
                     .isEqualTo(1);
 
@@ -1032,6 +1050,18 @@ class P202MysqlPersistenceIntegrationTest {
                     () -> db.update("UPDATE employee_role_assignments SET assigned_by='p2-composite-b' WHERE tenant_id=996001 AND role_id=996031"));
             assertForeignKeyRejected("employee_role_assignments.revoked_by UPDATE",
                     () -> db.update("UPDATE employee_role_assignments SET revoked_by='p2-composite-b',revoked_at=CURRENT_TIMESTAMP WHERE tenant_id=996001 AND role_id=996031"));
+            // Branch is part of the persisted resource tuple, even when both
+            // branches belong to the same tenant. Tenant-only joins would
+            // incorrectly accept these employee-to-role substitutions.
+            assertForeignKeyRejected("employee_role_assignments same-tenant foreign branch INSERT", () -> db.update("""
+                    INSERT INTO employee_role_assignments
+                    (tenant_id,branch_id,username,role_id,active,assigned_by)
+                    VALUES(996001,996011,'p2-composite-branch',996031,TRUE,'p2-composite-a')
+                    """));
+            assertForeignKeyRejected("employee_role_assignments same-tenant branch UPDATE",
+                    () -> db.update("UPDATE employee_role_assignments SET branch_id=996011 WHERE tenant_id=996001 AND username='p2-composite-branch' AND role_id=996031"));
+            assertForeignKeyRejected("employee_role_assignments tenant substitution UPDATE",
+                    () -> db.update("UPDATE employee_role_assignments SET tenant_id=996002 WHERE tenant_id=996001 AND username='p2-composite-branch' AND role_id=996031"));
 
             // Employee-register assignment covers employee, register,
             // assigned_by and revoked_by ownership independently.
@@ -1060,6 +1090,24 @@ class P202MysqlPersistenceIntegrationTest {
                     () -> db.update("UPDATE employee_register_assignments SET assigned_by='p2-composite-b' WHERE tenant_id=996001 AND register_id=996021"));
             assertForeignKeyRejected("employee_register_assignments.revoked_by UPDATE",
                     () -> db.update("UPDATE employee_register_assignments SET revoked_by='p2-composite-b',revoked_at=CURRENT_TIMESTAMP WHERE tenant_id=996001 AND register_id=996021"));
+            // A same-tenant register in another branch is still a foreign
+            // resource for both the employee and the assignment tuple.
+            assertForeignKeyRejected("employee_register_assignments same-tenant foreign register INSERT", () -> db.update("""
+                    INSERT INTO employee_register_assignments
+                    (tenant_id,branch_id,username,register_id,active,assigned_by)
+                    VALUES(996001,996011,'p2-composite-a',996025,TRUE,'p2-composite-a')
+                    """));
+            assertForeignKeyRejected("employee_register_assignments same-tenant foreign branch INSERT", () -> db.update("""
+                    INSERT INTO employee_register_assignments
+                    (tenant_id,branch_id,username,register_id,active,assigned_by)
+                    VALUES(996001,996013,'p2-composite-branch',996021,TRUE,'p2-composite-a')
+                    """));
+            assertForeignKeyRejected("employee_register_assignments same-tenant foreign register UPDATE",
+                    () -> db.update("UPDATE employee_register_assignments SET register_id=996021 WHERE tenant_id=996001 AND username='p2-composite-branch' AND register_id=996025"));
+            assertForeignKeyRejected("employee_register_assignments same-tenant branch UPDATE",
+                    () -> db.update("UPDATE employee_register_assignments SET branch_id=996011 WHERE tenant_id=996001 AND username='p2-composite-branch' AND register_id=996025"));
+            assertForeignKeyRejected("employee_register_assignments tenant substitution UPDATE",
+                    () -> db.update("UPDATE employee_register_assignments SET tenant_id=996002 WHERE tenant_id=996001 AND username='p2-composite-branch' AND register_id=996025"));
 
             // Vendor-access audit actors and subjects cannot be borrowed from
             // another tenant, on either INSERT or UPDATE.
@@ -1170,7 +1218,7 @@ class P202MysqlPersistenceIntegrationTest {
 
     private static void assertForeignKeyRejected(String relationship, Runnable operation) {
         assertThatThrownBy(operation::run)
-                .as("%s must reject a cross-tenant INSERT or UPDATE", relationship)
+                .as("%s must reject a foreign-parent or tenant/branch-substitution INSERT or UPDATE", relationship)
                 .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
     }
 

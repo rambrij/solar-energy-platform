@@ -522,6 +522,26 @@
       "scope": "AUTHENTICATED_VENDOR_TENANT_AND_ASSIGNED_EMPLOYEE",
       "expected": 404,
       "test": "WarrantyClaimServiceAuthorizationBoundaryTest#vendorMustHaveServiceViewBeforeClaimQueries"
+    },
+    {
+      "id": "P006-CASHIER-SAME-TENANT-OTHER-BRANCH-REGISTER",
+      "actor": "POS_CASHIER",
+      "endpoint": "POST /api/v1/vendor/pos/sessions",
+      "permission": "POS_SESSION_OPEN",
+      "scope": "AUTHENTICATED_TENANT_AND_BRANCH_BOUND_REGISTER_ASSIGNMENT",
+      "expected": 404,
+      "test": "PosTest#p006CashierHttpChecksSameBranchUnassignedRegisterAndForeignSession",
+      "sideEffect": "opening a register in another branch of the same tenant creates no session"
+    },
+    {
+      "id": "P006-CASHIER-SAME-TENANT-OTHER-BRANCH-SESSION",
+      "actor": "WRONG_ASSIGNMENT",
+      "endpoint": "GET /api/v1/vendor/pos/sessions/{id}",
+      "permission": "POS_VIEW",
+      "scope": "AUTHENTICATED_TENANT_BRANCH_AND_SESSION_OWNER",
+      "expected": 404,
+      "test": "PosTest#p006CashierHttpChecksSameBranchUnassignedRegisterAndForeignSession",
+      "sideEffect": "branch B cashier cannot read branch A session in the same tenant"
     }
   ],
   "notApplicableResources": [

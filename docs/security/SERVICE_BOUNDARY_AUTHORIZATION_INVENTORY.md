@@ -356,3 +356,10 @@ Added direct service-boundary evidence:
 - Direct no-side-effect tests now cover `SolarPackageService`, `ProductImageService`, `CategoryAdminService`, `ProductAdminService`, `PlatformIdentityQueryService`, `QuotationService.vendorCatalogue`, every public `VendorAccessAuditService` operation, `VendorPaymentAccountService`, `VendorTenantProfileService` and `ServiceSlaEscalationService`.
 
 **Disposition:** INV-SVC-008 has materially expanded source-backed classifications and direct service-denial coverage, but remains **IN PROGRESS** until all public application-service methods meet the defined direct-denial or explicit trusted/public caller-evidence criterion. INV-SVC-007 also remains **IN PROGRESS** until the exhaustive persisted role × tenant × branch × assigned-resource cross-product is recorded for every relevant protected resource family and selector. The current branch CI run must pass on the exact final commit; previous historical run references above do not certify this branch head.
+
+
+### 10.1 Same-tenant branch/resource runtime evidence — 2026-12-07
+
+PosTest#p006CashierHttpChecksSameBranchUnassignedRegisterAndForeignSession now includes a second persisted employee and register in a second branch under the same tenant. It verifies denial/no-session-persistence for (1) branch A cashier → branch B register and (2) branch B cashier → branch A session, while proving each cashier can still open its own assigned register. The runtime matrix records both cases independently. This is a concrete branch-dimension addition, not certification of every branch-bound resource family or every role combination.
+
+P202MysqlPersistenceIntegrationTest#tenantRoleAndResourceCompositeForeignKeysRejectCrossTenantInsertAndUpdateOnMysql now also exercises employee-role and employee-register assignments across two branches of the same tenant, including positive exact-branch tuples and negative INSERT/UPDATE tenant or branch substitutions.

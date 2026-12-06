@@ -359,3 +359,15 @@ Working branch: `feature/phase1-implementation-gap-analysis`. All changes are co
 ### Acceptance disposition
 
 The implementation materially expands both evidence sets. Neither item is labelled acceptance-complete: GAP-01 remains open until INV-SVC-007's persisted role × tenant × branch × assigned-resource matrix and INV-SVC-008's direct-denial or explicit source-backed public/trusted caller evidence are complete for every inventoried public service method. GAP-02 remains open until every tenant-owned composite FK relationship is reconciled against its fixture and invalid DML probes on MySQL 8.4; the 111/112 table-name census is supporting coverage evidence, not a substitute for edge-level proof. The final documentation commit must pass H2, MySQL 8.4, frontend build/tests and browser E2E; record that exact run and its result before claiming acceptance.
+
+
+## 13. GAP-01 / GAP-02 implementation increment — same-tenant branch boundary
+
+The current increment adds a concrete missing branch/resource dimension to both the persisted runtime matrix and the MySQL DML contract:
+
+- PosTest#p006CashierHttpChecksSameBranchUnassignedRegisterAndForeignSession now provisions a second branch inside the same vendor tenant, creates a persisted cashier membership and assigned register for that branch, then verifies that a cashier from branch A cannot open branch B's register and a branch B cashier cannot read branch A's session. Both attempts must return non-disclosing 404 responses and leave the session count unchanged; each cashier can still open a session on their own assigned register.
+- runtime-authorization-matrix.json now records these same-tenant/different-branch scenarios as explicit negative persisted-actor cases.
+- P202MysqlPersistenceIntegrationTest#tenantRoleAndResourceCompositeForeignKeysRejectCrossTenantInsertAndUpdateOnMysql now seeds a second branch within tenant A and positive employee-role/register assignments for that branch. It adds negative INSERT and UPDATE probes for a same-tenant foreign branch, wrong-branch register, and tenant substitution, plus explicit MySQL metadata assertions for the branch-qualified employee and register foreign keys.
+- No production authorization policy, repository scope, business rule or migration was changed.
+
+**Acceptance remains open.** This closes only the newly identified same-tenant cross-branch POS register/session slice. It does not constitute the full persisted role × tenant × branch × assigned-resource cross-product for every protected family, nor does it reconcile all tenant-owned FK edges against direct positive/negative DML fixtures. INV-SVC-008's remaining public service-method denial/caller evidence also remains outstanding. These changes must be executed by the exact-commit H2/MySQL 8.4 and full CI workflow before relying on their runtime result.

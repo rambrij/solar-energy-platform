@@ -4001,6 +4001,17 @@ class PosTest {
   update("UPDATE employee_register_assignments SET active=FALSE,revoked_by='admin@lumina.demo.test',revoked_at=CURRENT_TIMESTAMP WHERE tenant_id=930001 AND username='cashier2@lumina.demo.test'");
   assignRegister("cashier2@lumina.demo.test",930001,930001,secondRegister);
 
+  // Add a second branch under the SAME tenant. A vendor employee's
+  // persisted tenant role must not widen their branch or assigned-register
+  // resource scope merely because the target resource shares the tenant.
+  long siblingBranch=db.queryForObject("SELECT COALESCE(MAX(id),0)+1000 FROM branches",Long.class);
+  long siblingRegister=db.queryForObject("SELECT COALESCE(MAX(id),0)+1000 FROM registers",Long.class);
+  update("INSERT INTO branches(id,tenant_id,name) VALUES(?,?,?)",siblingBranch,930001L,"Lumina secondary branch");
+  update("INSERT INTO registers(id,tenant_id,branch_id) VALUES(?,?,?)",siblingRegister,930001L,siblingBranch);
+  String siblingCashierName="cashier-branch-b@lumina.demo.test";
+  employee(siblingCashierName,930001,siblingBranch);
+  String siblingCashier=demoToken(siblingCashierName,"StaffPasswordForTests");
+
   String cashierOne=demoToken("cashier@lumina.demo.test","LuminaTill2026!");
   String cashierTwo=demoToken("cashier2@lumina.demo.test","StaffPasswordForTests");
   String sessionBody="{\"registerId\":930011,\"openingFloat\":0}";
@@ -4018,11 +4029,23 @@ class PosTest {
   mvc.perform(post("/api/v1/vendor/pos/sessions").header("Authorization","Bearer "+cashierOne).with(csrf())
       .contentType("application/json").content("{\"registerId\":920011,\"openingFloat\":0}"))
     .andExpect(status().isNotFound());
+  // Same-tenant branch substitution is denied just like cross-tenant
+  // substitution. An actor with a valid role in branch A cannot open a
+  // branch B register, and a branch B cashier cannot read branch A's session.
+  mvc.perform(post("/api/v1/vendor/pos/sessions").header("Authorization","Bearer "+cashierOne).with(csrf())
+      .contentType("application/json").content("{\"registerId\":"+siblingRegister+",\"openingFloat\":0}"))
+    .andExpect(status().isNotFound());
+  mvc.perform(get("/api/v1/vendor/pos/sessions/"+sessionId).header("Authorization","Bearer "+siblingCashier))
+    .andExpect(status().isNotFound());
   assertThat(db.queryForObject("SELECT COUNT(*) FROM pos_sessions WHERE tenant_id=930001",Integer.class))
-    .as("wrong-register and wrong-branch session opens must not create a session").isEqualTo(sessionsBefore);
+    .as("same-branch unassigned, cross-tenant, and same-tenant cross-branch attempts must not create a session")
+    .isEqualTo(sessionsBefore);
 
   mvc.perform(post("/api/v1/vendor/pos/sessions").header("Authorization","Bearer "+cashierTwo).with(csrf())
       .contentType("application/json").content("{\"registerId\":"+secondRegister+",\"openingFloat\":0}"))
+    .andExpect(status().isOk());
+  mvc.perform(post("/api/v1/vendor/pos/sessions").header("Authorization","Bearer "+siblingCashier).with(csrf())
+      .contentType("application/json").content("{\"registerId\":"+siblingRegister+",\"openingFloat\":0}"))
     .andExpect(status().isOk());
  }
 

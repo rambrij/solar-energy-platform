@@ -4580,6 +4580,8 @@ class PosTest {
   List<String> endpointFailures=new ArrayList<>();
   int negativeActorChecks=0,negativeActorFailures=0;
   List<String> negativeActorFailureDetails=new ArrayList<>();
+  int persistedRoleChecks=0,persistedRoleFailures=0;
+  List<String> persistedRoleFailureDetails=new ArrayList<>();
   int foreignResourceChecks=0,foreignResourceFailures=0;
   List<String> foreignResourceFailureDetails=new ArrayList<>();
   for(var entry:requestMappings.getHandlerMethods().entrySet()){
@@ -4709,6 +4711,33 @@ class PosTest {
       System.out.println("P002_ENDPOINT_WRONG_ACTOR|"+httpMethod.name()+"|"+route+"|"
           +actor+"->"+wrongActor+"|"+wrongStatus+"|"+(wrongStatus==403||wrongStatus==404?"PASS":"FAIL"));
      }
+     // Exercise the same protected endpoint with every persisted same-tenant
+     // vendor role that lacks the declared grants. These accounts are real
+     // employees and their role assignments are loaded from the database;
+     // they are not synthetic SecurityContext authorities. Keep each request
+     // isolated so a denial cannot leave business writes behind.
+     if(permissionGated&&!actor.startsWith("PLATFORM")&&!actor.equals("CUSTOMER")){
+      for(String roleActor:List.of("VENDOR_ADMIN","VENDOR_ADMIN_SUPERVISOR","SALES_MANAGER",
+          "INVENTORY_MANAGER","POS_CASHIER","ACCOUNTANT")){
+       if(roleActor.equals(actor)||matrixActorSatisfies(grants.getOrDefault(roleActor,Set.of()),policy.value()))continue;
+       request.with(servletRequest->{
+        servletRequest.removeHeader("Authorization");
+        servletRequest.addHeader("Authorization","Bearer "+tokens.get(roleActor));
+        return servletRequest;
+       });
+       var roleResponse=performInRollbackTransaction(request);
+       int roleStatus=roleResponse.getResponse().getStatus();
+       persistedRoleChecks++;
+       if(roleStatus!=403&&roleStatus!=404){
+        persistedRoleFailures++;
+        persistedRoleFailureDetails.add(roleActor+" "+httpMethod.name()+" "+route
+            +" policy="+policy.value()+" expected 403/404 but got "+roleStatus+" body="
+            +roleResponse.getResponse().getContentAsString());
+       }
+       System.out.println("P006_ENDPOINT_PERSISTED_ROLE|"+httpMethod.name()+"|"+route+"|"
+           +roleActor+"|"+roleStatus+"|"+(roleStatus==403||roleStatus==404?"PASS":"FAIL"));
+      }
+     }
      // Cross-tenant/customer resource probes use a real second persisted
      // identity with the same actor class and sufficient broad grants. Only
      // resource-selector routes are probed: collection endpoints are allowed
@@ -4802,6 +4831,10 @@ class PosTest {
   negativeActorFailureDetails.forEach(failure->System.out.println("P002_ENDPOINT_WRONG_ACTOR_FAILURE|"+failure));
   assertThat(negativeActorFailures).as("wrong persisted actor must be denied before endpoint business execution").isZero();
   System.out.println("P002_ENDPOINT_WRONG_ACTOR_SUMMARY|checks="+negativeActorChecks+"|failures="+negativeActorFailures+"|database=ROLLBACK_PER_PROBE");
+  assertThat(persistedRoleChecks).as("all underprivileged persisted vendor-role combinations must be exercised").isGreaterThan(100);
+  persistedRoleFailureDetails.forEach(failure->System.out.println("P006_ENDPOINT_PERSISTED_ROLE_FAILURE|"+failure));
+  assertThat(persistedRoleFailures).as("same-tenant persisted vendor roles without required grants must be denied").isZero();
+  System.out.println("P006_ENDPOINT_PERSISTED_ROLE_SUMMARY|checks="+persistedRoleChecks+"|failures="+persistedRoleFailures+"|database=ROLLBACK_PER_PROBE");
   assertThat(foreignResourceChecks).as("all resource-selector routes must be probed with a second persisted tenant/customer identity").isGreaterThan(10);
   foreignResourceFailureDetails.forEach(failure->System.out.println("P002_ENDPOINT_FOREIGN_RESOURCE_FAILURE|"+failure));
   assertThat(foreignResourceFailures).as("foreign tenant/customer resource selectors must return non-disclosing 403/404").isZero();

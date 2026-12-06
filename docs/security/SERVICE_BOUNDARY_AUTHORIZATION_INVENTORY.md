@@ -363,3 +363,6 @@ Added direct service-boundary evidence:
 PosTest#p006CashierHttpChecksSameBranchUnassignedRegisterAndForeignSession now includes a second persisted employee and register in a second branch under the same tenant. It verifies denial/no-session-persistence for (1) branch A cashier → branch B register and (2) branch B cashier → branch A session, while proving each cashier can still open its own assigned register. The runtime matrix records both cases independently. This is a concrete branch-dimension addition, not certification of every branch-bound resource family or every role combination.
 
 P202MysqlPersistenceIntegrationTest#tenantRoleAndResourceCompositeForeignKeysRejectCrossTenantInsertAndUpdateOnMysql now also exercises employee-role and employee-register assignments across two branches of the same tenant, including positive exact-branch tuples and negative INSERT/UPDATE tenant or branch substitutions.
+
+
+MySQL follow-up for commit a23d7e9: the first full MySQL suite run exposed two scalar snapshot assertions that became non-unique after the new valid branch-B assignment was added. Both snapshot queries are now scoped to the original tenant-A / branch-A / role tuple. This is a fixture assertion correction only; it does not relax or change any FK or authorization constraint.

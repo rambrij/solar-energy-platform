@@ -371,3 +371,6 @@ The current increment adds a concrete missing branch/resource dimension to both 
 - No production authorization policy, repository scope, business rule or migration was changed.
 
 **Acceptance remains open.** This closes only the newly identified same-tenant cross-branch POS register/session slice. It does not constitute the full persisted role × tenant × branch × assigned-resource cross-product for every protected family, nor does it reconcile all tenant-owned FK edges against direct positive/negative DML fixtures. INV-SVC-008's remaining public service-method denial/caller evidence also remains outstanding. These changes must be executed by the exact-commit H2/MySQL 8.4 and full CI workflow before relying on their runtime result.
+
+
+MySQL follow-up for commit a23d7e9: the first full MySQL suite run exposed two scalar snapshot assertions that became non-unique after the new valid branch-B assignment was added. Both snapshot queries are now scoped to the original tenant-A / branch-A / role tuple. This is a fixture assertion correction only; it does not relax or change any FK or authorization constraint.

@@ -1139,9 +1139,9 @@ class P202MysqlPersistenceIntegrationTest {
                     .isEqualTo(996031L);
             assertThat(db.queryForObject("SELECT created_by FROM vendor_role_permissions WHERE tenant_id=996001 AND permission='INVENTORY_VIEW'", String.class))
                     .isEqualTo("p2-composite-a");
-            assertThat(db.queryForObject("SELECT username FROM employee_role_assignments WHERE tenant_id=996001 AND role_id=996031", String.class))
+            assertThat(db.queryForObject("SELECT username FROM employee_role_assignments WHERE tenant_id=996001 AND branch_id=996011 AND role_id=996031", String.class))
                     .isEqualTo("p2-composite-a");
-            assertThat(db.queryForObject("SELECT assigned_by FROM employee_role_assignments WHERE tenant_id=996001 AND role_id=996031", String.class))
+            assertThat(db.queryForObject("SELECT assigned_by FROM employee_role_assignments WHERE tenant_id=996001 AND branch_id=996011 AND role_id=996031", String.class))
                     .isEqualTo("p2-composite-a");
             assertThat(db.queryForObject("SELECT register_id FROM employee_register_assignments WHERE tenant_id=996001 AND username='p2-composite-a'", Long.class))
                     .isEqualTo(996021L);

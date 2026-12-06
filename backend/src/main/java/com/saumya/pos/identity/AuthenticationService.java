@@ -37,10 +37,15 @@ public class AuthenticationService {
  @Autowired private IdentitySecurityEventRepository securityEvents;
 
  public enum ActorType { PLATFORM, VENDOR, CUSTOMER }
- public record Account(String username,Long tenantId,Long branchId,List<String> permissions,ActorType actorType,String membershipId,List<ActorType> availableActorTypes) {}
+ public record Account(String username,Long tenantId,Long branchId,List<String> permissions,ActorType actorType,String membershipId,List<ActorType> availableActorTypes,String vendorName,String branchName) {
+  public Account(String username,Long tenantId,Long branchId,List<String> permissions,ActorType actorType,String membershipId,List<ActorType> availableActorTypes) {
+   this(username,tenantId,branchId,permissions,actorType,membershipId,availableActorTypes,null,null);
+  }
+ }
  public record Session(String accessToken,int expiresIn,Account account,String refreshToken) {}
  public record RegistrationResult(boolean emailVerificationRequired) {}
  @Autowired private CustomerEmailVerificationService emailVerification;
+ @Autowired(required=false) private com.saumya.pos.security.VendorWorkspaceDisplay workspaceDisplay;
 
  @Autowired
  public AuthenticationService(GlobalUserRepository users,CustomerRepository customers,IdentitySequenceRepository sequence,
@@ -286,6 +291,10 @@ public class AuthenticationService {
   Account current=account(username,true,ActorType.valueOf(details.actorType()),details.tenantId());
   if(!Objects.equals(current.membershipId(),details.membershipId()))
    throw new ResponseStatusException(FORBIDDEN,"Actor membership context changed");
-  return current;
+  if(current.actorType()!=ActorType.VENDOR||workspaceDisplay==null||current.tenantId()==null||current.branchId()==null)return current;
+  return workspaceDisplay.display()
+   .map(display->new Account(current.username(),current.tenantId(),current.branchId(),current.permissions(),
+    current.actorType(),current.membershipId(),current.availableActorTypes(),display.vendorName(),display.branchName()))
+   .orElse(current);
  }
 }

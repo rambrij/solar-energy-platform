@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { apiAs, demo, ensureCustomSalesRole, signIn } from './helpers';
 
-test('Public marketplace: platform-selected store and catalogue are available without login', async ({ page, request }) => {
+test('Solar home and the selected catalogue are available without login', async ({ page, request }) => {
   const storefrontResponse = await request.get('/api/v1/marketplace/storefront');
   expect(storefrontResponse.status()).toBe(200);
   const selectedSeller = await storefrontResponse.json() as { slug: string; name: string };
@@ -10,20 +10,28 @@ test('Public marketplace: platform-selected store and catalogue are available wi
   expect(selectedSeller.name).toBeTruthy();
 
   await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Make more of every sunrise.' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Vendor products' })).toHaveCount(0);
+  await expect(page.getByText(selectedSeller.name, { exact: true })).toHaveCount(0);
+  const header = page.getByRole('navigation', { name: 'Main navigation' });
+  await expect(header.getByRole('link', { name: 'Solar Technology', exact: true })).toHaveCount(0);
+  await expect(header.getByRole('link', { name: 'Mounting Guide', exact: true })).toHaveCount(0);
+  const productsLink = header.getByRole('link', { name: 'Products', exact: true });
+  await productsLink.click();
   const selectedStoreUrl = new RegExp('/vendors/' + selectedSeller.slug + '/products');
   await expect(page).toHaveURL(selectedStoreUrl);
-  await expect(page.getByRole('heading', { name: 'Online Store', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Solar Products', level: 1 })).toBeVisible();
   const catalogue = page.getByRole('region', { name: 'Vendor products' });
   await expect(catalogue).toBeVisible();
-  await expect(catalogue.getByRole('heading', { name: selectedSeller.name, level: 2 })).toBeVisible();
-  const header = page.getByRole('navigation', { name: 'Main navigation' });
-  const productsLink = header.getByRole('link', { name: 'Products', exact: true });
+  await expect(catalogue.getByRole('heading', { name: selectedSeller.name })).toHaveCount(0);
+  await expect(catalogue.getByText('Sign in with a customer account to add products to your cart.')).toHaveCount(0);
   await expect(productsLink).toHaveAttribute('href', `/vendors/${selectedSeller.slug}/products`);
+  await page.getByRole('heading', { name: 'Solar Products', level: 1 }).hover();
   await productsLink.hover();
   await expect(header.getByRole('button', { name: 'Product categories' })).toHaveAttribute('aria-expanded', 'true');
   await expect(header.getByRole('link', { name: 'All products' })).toBeVisible();
   await expect(catalogue.getByRole('navigation', { name: 'Product categories' })).toBeHidden();
-  await catalogue.locator('summary').filter({ hasText: 'Shop by category' }).click();
+  await catalogue.locator('summary').filter({ hasText: 'Browse by category' }).click();
   await expect(catalogue.getByRole('navigation', { name: 'Product categories' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Vendors', exact: true })).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Helio Rural Energy', exact: true })).toHaveCount(0);
@@ -31,9 +39,15 @@ test('Public marketplace: platform-selected store and catalogue are available wi
   await expect(page.getByRole('link', { name: 'Store POS' })).toHaveCount(0);
 
   await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Solar Packages' }).click();
-  await expect(page).toHaveURL(/\/shop\/solar-packages$/);
+  await expect(page).toHaveURL(new RegExp(`/vendors/${selectedSeller.slug}/solar-packages$`));
   await expect(page.getByRole('heading', { name: 'Solar packages', level: 1 })).toBeVisible();
   await expect(catalogue).toHaveCount(0);
+
+  for (const removedPath of ['/shop/solar-packages', '/shop/solar-packages/961007']) {
+    await page.goto(removedPath);
+    expect(new URL(page.url()).pathname).toBe(removedPath);
+    await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible();
+  }
 
   // A public slug is not permission to select an unselected tenant. The
   // canonical application route must not redirect or expose another seller.
@@ -46,6 +60,84 @@ test('Public marketplace: platform-selected store and catalogue are available wi
   expect((await request.get('/api/v1/vendor/pos/sessions/active')).status()).toBe(401);
   expect((await request.get('/api/v1/marketplace/vendors/helio-rural/catalogue')).status()).toBe(404);
   expect((await request.get('/api/v1/marketplace/vendors/helio-rural/packages')).status()).toBe(404);
+});
+
+test('Landing resource links open Products and both solar guides from the homepage', async ({ page }) => {
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 720 });
+    for (const destination of [
+      { link: 'Browse solar products', pathname: /\/vendors\/[^/]+\/products$/, title: 'Solar Products' },
+      { link: 'Read the Technology Guide', pathname: /\/solar-technology$/, title: 'Solar Technology' },
+      { link: 'Mounting Structures', pathname: /\/mounting-structures$/, title: 'Mounting Guide' },
+    ]) {
+      await page.goto('/');
+      const link = page.getByRole('link', { name: destination.link, exact: true });
+      await expect.poll(async () => {
+        // The public storefront bootstrap can replace a link while resolving the seller.
+        try {
+          await link.scrollIntoViewIfNeeded({ timeout: 750 });
+          return await page.evaluate(() => window.scrollY);
+        } catch {
+          return 0;
+        }
+      }).toBeGreaterThan(0);
+      await link.click();
+      await expect(page).toHaveURL(destination.pathname);
+      await expect(page.getByRole('heading', { name: destination.title, level: 1 })).toBeInViewport();
+      await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+      await expect(page.getByRole('main')).toBeFocused();
+    }
+  }
+});
+
+test('Customer homepage Cart and My Dashboard shortcuts remain responsive and keep their routes', async ({ page }) => {
+  await signIn(page, demo.customer.username, demo.customer.password);
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto('/');
+    const shortcuts = page.getByRole('navigation', { name: 'Customer shortcuts' });
+    await expect(shortcuts.getByRole('link', { name: 'Cart' })).toHaveAttribute('href', '/customer/cart');
+    await expect(shortcuts.getByRole('link', { name: 'My Dashboard' })).toHaveAttribute('href', '/customer/dashboard');
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
+    expect(overflow, `customer homepage horizontal overflow at ${width}px`).toBe(false);
+  }
+});
+
+test('Solar home fits mobile and tablet widths and links to the quote form from the page', async ({ page }) => {
+  for (const width of [320, 390, 768, 1050, 1440]) {
+    await page.setViewportSize({ width, height: 850 });
+    await page.goto('/');
+    await expect(page.getByRole('heading', { level: 1, name: 'Make more of every sunrise.' })).toBeVisible();
+    await expect.poll(() => page.getByRole('img', { name: 'Solar panels installed on a rooftop' }).evaluate(
+      (image: HTMLImageElement) => image.naturalWidth,
+    )).toBeGreaterThan(0);
+    const layout = await page.evaluate(() => ({ content: document.documentElement.scrollWidth, viewport: window.innerWidth }));
+    expect(layout.content, `Unexpected horizontal overflow at ${width}px`).toBeLessThanOrEqual(layout.viewport);
+  }
+  await page.setViewportSize({ width: 320, height: 850 });
+  await page.getByText('☰ Menu', { exact: true }).click();
+  const nav = page.getByRole('navigation', { name: 'Main navigation' });
+  await expect(nav.getByRole('link', { name: 'About' })).toBeVisible();
+  await expect(nav.getByRole('link', { name: 'Request a Quote / Survey' })).toHaveCount(0);
+  const menuBounds = await nav.boundingBox();
+  expect(menuBounds?.x).toBeGreaterThanOrEqual(0);
+  expect(menuBounds!.x + menuBounds!.width).toBeLessThanOrEqual(320);
+  await page.getByText('☰ Menu', { exact: true }).click();
+  await page.getByRole('main').getByRole('link', { name: 'Request a Quote / Survey' }).click();
+  await expect(page).toHaveURL(/\/request-quote$/);
+  await expect(page.getByLabel('What do you need?')).toBeVisible();
+  await expect(nav).toBeHidden();
+});
+
+test('Anonymous visitor: Vendor POS explains the required staff sign-in and hides customer registration', async ({ page }) => {
+  await page.goto('/vendor/pos');
+  await expect(page.getByRole('heading', { name: 'Sign in to Store POS' })).toBeVisible();
+  await expect(page.getByText(/authorized Vendor Admins and Vendor Employees/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible();
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page.getByRole('form', { name: 'Vendor sign in' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Create a customer account' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Open cashier session' })).toHaveCount(0);
 });
 
 test('Vendor Admin: route refresh, browser history, mobile navigation and cross-tenant resistance', async ({ page, browser }) => {
@@ -87,6 +179,7 @@ test('Vendor Admin: route refresh, browser history, mobile navigation and cross-
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Manage Products', level: 1 })).toBeVisible();
+  await navigation.getByRole('button', { name: /^POS/ }).click();
   await page.getByRole('link', { name: 'Sales History' }).click();
   await expect(page).toHaveURL(/sales-history/);
   await page.goBack();
@@ -172,7 +265,9 @@ test('Platform Super Admin: platform workspace works and vendor POS context is r
   expect((await request.get('http://127.0.0.1:8025/api/v1/messages')).ok()).toBeTruthy();
   await expect(page.getByRole('button', { name: /^Platform identities/ })).toBeVisible();
   await page.goto('/vendor/pos');
-  await expect(page.getByRole('alert')).toContainText('Access denied');
+  await expect(page.getByRole('heading', { name: 'Vendor workspace sign-in required' })).toBeVisible();
+  await expect(page.getByText(/Platform identity/)).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Open cashier session' })).toHaveCount(0);
   expect((await apiAs(page, token, '/api/v1/vendor/pos/sessions/active')).status).toBe(403);
   await page.goto('/customer/cart');
   await expect(page.getByRole('alert')).toContainText('Access denied');
@@ -209,18 +304,109 @@ test('Platform subscription assignment uses the selected plan version and calend
 test('Customer: purchase history opens only in the customer marketplace context', async ({ page }) => {
   await signIn(page, demo.customer.username, demo.customer.password);
   await page.goto('/customer/purchases');
-  await expect(page.getByRole('heading', { name: 'My orders' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Your Purchases', level: 1 })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Your Purchases' })).toBeVisible();
   await page.goto('/vendors/saumya-rooftops/products');
   await expect(page.getByLabel('Active actor context')).toContainText('Customer');
-  await expect(page.getByRole('navigation', { name: 'Workspace sections' }).getByRole('link', { name: 'Your Purchases' })).toHaveAttribute('href', '/customer/purchases');
+  const customerNavigation = page.getByRole('navigation', { name: 'Workspace sections' });
+  await customerNavigation.getByRole('button', { name: /^Purchases/ }).click();
+  await expect(customerNavigation.getByRole('link', { name: 'Your Purchases' })).toHaveAttribute('href', '/customer/purchases');
   const documentStart = await page.evaluate(() => performance.timeOrigin);
   await expect(page.locator('.marketplace-header-links').getByRole('link', { name: /^Cart/ })).toHaveCount(0);
-  await page.getByRole('navigation', { name: 'Workspace sections' }).getByRole('link', { name: 'My Single-Vendor Cart' }).click();
+  await customerNavigation.getByRole('button', { name: /^Cart/ }).click();
+  await customerNavigation.getByRole('link', { name: 'Cart', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Customer cart' })).toBeVisible();
   await page.getByRole('link', { name: 'Saumya Solar home' }).click();
-  await expect(page.getByRole('region', { name: 'Vendor products' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Make more of every sunrise.' })).toBeVisible();
+  await expect(page.locator('.marketplace-header-links').getByRole('link', { name: 'Products' }))
+    .toHaveAttribute('href', '/vendors/saumya-rooftops/products');
   expect(await page.evaluate(() => performance.timeOrigin)).toBe(documentStart);
+});
+
+test('Customer: adds a catalogue product to the server cart without disabling other products', async ({ page }) => {
+  const token = await signIn(page, demo.customer.username, demo.customer.password);
+  const existingCart = await apiAs(page, token, '/api/v1/customer/cart');
+  expect(existingCart.status).toBe(200);
+  for (const line of existingCart.body.items ?? []) {
+    const removed = await apiAs(page, token, `/api/v1/customer/cart/items/${line.productId}`, 'DELETE');
+    expect(removed.status).toBe(200);
+  }
+  for (const line of existingCart.body.packages ?? []) {
+    const removed = await apiAs(page, token, `/api/v1/customer/cart/packages/${line.packageId}`, 'DELETE');
+    expect(removed.status).toBe(200);
+  }
+
+  await page.goto('/vendors/saumya-rooftops/products');
+  const catalogue = page.getByRole('region', { name: 'Vendor products' });
+  await expect(catalogue).toBeVisible();
+  // The region is rendered before the catalogue request completes. Wait for the real
+  // server result and product controls before searching for an in-stock product.
+  await expect(catalogue.getByText(/^\d+ products found$/)).toBeVisible();
+  const cards = catalogue.locator('ul.product-grid > li.product-card');
+  await expect.poll(async () => {
+    let enabledActions = 0;
+    const cardCount = await cards.count();
+    for (let index = 0; index < cardCount; index += 1) {
+      const addAction = cards.nth(index).getByRole('button', { name: 'Add to Cart' });
+      if (await addAction.count() > 0 && await addAction.isEnabled()) enabledActions += 1;
+    }
+    return enabledActions;
+  }, { timeout: 10000 }).toBeGreaterThanOrEqual(2);
+  let targetIndex = -1;
+  let otherIndex = -1;
+  for (let index = 0; index < await cards.count(); index += 1) {
+    const button = cards.nth(index).getByRole('button', { name: 'Add to Cart' });
+    if (await button.count() && await button.isEnabled()) {
+      if (targetIndex < 0) targetIndex = index;
+      else { otherIndex = index; break; }
+    }
+  }
+  expect(targetIndex, 'the selected seller should expose an in-stock product').toBeGreaterThanOrEqual(0);
+  expect(otherIndex, 'at least two in-stock products should be available for the interaction check').toBeGreaterThanOrEqual(0);
+
+  const targetCard = cards.nth(targetIndex);
+  const otherCard = cards.nth(otherIndex);
+  const productName = (await targetCard.getByRole('heading', { level: 3 }).textContent())?.trim() ?? '';
+  const addButton = targetCard.getByRole('button', { name: 'Add to Cart' });
+  const otherAddButton = otherCard.getByRole('button', { name: 'Add to Cart' });
+
+  await page.route('**/api/v1/customer/cart/items', async route => {
+    await new Promise(resolve => setTimeout(resolve, 400));
+    await route.continue();
+  });
+  const writeResponse = page.waitForResponse(response =>
+    response.url().endsWith('/api/v1/customer/cart/items') && response.request().method() === 'POST');
+  await addButton.click();
+  await expect(addButton).toHaveAttribute('aria-busy', 'true');
+  await expect(addButton).toBeDisabled();
+  await expect(otherAddButton).toBeEnabled();
+
+  const response = await writeResponse;
+  expect(response.status(), 'customer cart write must be accepted by the backend').toBe(200);
+  const requestBody = response.request().postDataJSON() as { productId: number; quantity: number };
+  const savedCart = await response.json() as { items: Array<{ productId: number; name: string; quantity: number }> };
+  expect(requestBody.quantity).toBe(1);
+  expect(savedCart.items.some(line => line.productId === requestBody.productId && line.quantity === 1)).toBe(true);
+  await expect(page.getByRole('status').filter({ hasText: 'Cart updated:' })).toContainText(productName);
+
+  // Reload from the customer workspace to prove the item was persisted, not just rendered optimistically.
+  await page.goto('/customer/cart');
+  const cartRegion = page.getByRole('region', { name: 'Customer cart' });
+  await expect(cartRegion.getByRole('heading', { name: productName })).toBeVisible();
+  await expect(cartRegion.getByRole('spinbutton', { name: 'Quantity' })).toHaveValue('1');
+
+  const updateResponsePromise = page.waitForResponse(response =>
+    response.url().endsWith('/api/v1/customer/cart/items') && response.request().method() === 'POST');
+  await cartRegion.getByRole('button', { name: 'Increase quantity' }).click();
+  const updateResponse = await updateResponsePromise;
+  expect(updateResponse.status(), 'customer cart quantity update must be accepted by the backend').toBe(200);
+  const updatedCart = await updateResponse.json() as { items: Array<{ productId: number; quantity: number }> };
+  expect(updatedCart.items.some(line => line.productId === requestBody.productId && line.quantity === 2)).toBe(true);
+
+  await page.goto('/customer/cart');
+  const reloadedCart = page.getByRole('region', { name: 'Customer cart' });
+  await expect(reloadedCart.getByRole('heading', { name: productName })).toBeVisible();
+  await expect(reloadedCart.getByRole('spinbutton', { name: 'Quantity' })).toHaveValue('2');
 });
 
 test('Expired refresh session: protected POS route returns to the sign-in boundary', async ({ page }) => {
@@ -228,10 +414,11 @@ test('Expired refresh session: protected POS route returns to the sign-in bounda
   await page.goto('/vendor/pos/products');
   await page.route('**/api/v1/auth/refresh', route => route.fulfill({ status: 401, contentType: 'application/json', body: '{}' }));
   await page.reload();
-  const signInButton = page.getByRole('button', { name: 'Sign in / Register' });
-  await expect(signInButton).toBeVisible();
-  await signInButton.click();
-  await expect(page.getByRole('form', { name: 'Sign in' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Sign in to Store POS' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible();
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page.getByRole('form', { name: 'Vendor sign in' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Create a customer account' })).toHaveCount(0);
 });
 test('Cashier: resume assigned register, complete a cash sale and receive its receipt', async ({ page }) => {
   const token = await signIn(page, demo.cashier.username, demo.cashier.password);
@@ -303,10 +490,12 @@ test('Revoked custom Sales role loses existing bearer access and protected route
   }
 });
 
-test('Customer: direct vendor POS deep link is denied outside the customer workspace', async ({ page }) => {
-  await signIn(page, demo.customer.username, demo.customer.password);
+test('Customer: direct vendor POS deep link explains the separate Vendor workspace boundary', async ({ page }) => {
+  const token = await signIn(page, demo.customer.username, demo.customer.password);
   await page.goto('/vendor/pos');
-  await expect(page.getByRole('alert')).toContainText('Access denied');
+  await expect(page.getByRole('heading', { name: 'Vendor workspace sign-in required' })).toBeVisible();
+  await expect(page.getByText(/Global Customer identity/)).toBeVisible();
+  expect((await apiAs(page, token, '/api/v1/vendor/pos/sessions/active')).status).toBe(403);
   await expect(page.getByRole('heading', { name: 'Open cashier session' })).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Manage Products' })).toHaveCount(0);
 });
@@ -339,9 +528,9 @@ test('P3-01: mobile navigation supports keyboard dismissal, focus restoration an
   await expect(active).toHaveAttribute('aria-current', 'page');
   await expect(active.locator('.navigation-current-text')).toHaveText('Current page');
   await page.keyboard.press('Shift+Tab');
-  // The final permitted item can change as new workspace capabilities are added.
-  // Assert the focus trap against the last link actually rendered for this actor.
-  await expect(navigation.locator('a[href]').last()).toBeFocused();
+  // The final permitted control can be a group toggle or a link, depending on grants.
+  // Assert against the last focusable control actually rendered for this actor.
+  await expect(navigation.locator('a[href]:visible, button:not([disabled]):visible').last()).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(close).toBeFocused();
   await page.keyboard.press('Escape');
@@ -350,6 +539,7 @@ test('P3-01: mobile navigation supports keyboard dismissal, focus restoration an
 
   await toggle.click();
   await expect(close).toBeFocused();
+  await navigation.getByRole('button', { name: /^POS/ }).click();
   await page.getByRole('link', { name: 'Sales History' }).click();
   await expect(page).toHaveURL(/sales-history/);
   await expect(page.getByRole('button', { name: 'Open workspace menu' })).toHaveAttribute('aria-expanded', 'false');
@@ -395,7 +585,7 @@ test('P3-01: marketplace customer navigation remains responsive and has no horiz
   ]) {
     await page.setViewportSize(viewport);
     await page.goto('/customer/purchases');
-    await expect(page.getByRole('heading', { name: 'My orders' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Your Purchases', level: 1 })).toBeVisible();
     const toggle = page.getByRole('button', { name: 'Open workspace menu' });
     const navigation = page.locator('.workspace-navigation');
     if (viewport.width <= 760) {
@@ -588,7 +778,8 @@ test('P3-02: dual Customer/Vendor browser context switching replaces the complet
   await expect(page).toHaveURL(/\/customer\/dashboard$/);
   await expect(page.getByRole('heading', { name: 'My Dashboard', exact: true })).toBeVisible();
   await page.goto('/vendor/pos');
-  await expect(page.getByRole('alert')).toContainText('effective permission required for this page');
+  await expect(page.getByRole('heading', { name: 'Vendor workspace sign-in required' })).toBeVisible();
+  await expect(page.getByText(/Global Customer identity/)).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Open cashier session' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Switch to Vendor workspace' })).toBeVisible();
 
@@ -630,7 +821,7 @@ test('Customer: signing out other devices revokes the other browser session and 
     expect(otherProfile.body.id).toBe(currentProfile.body.id);
 
     await page.goto('/customer/profile');
-    await expect(page.getByRole('heading', { name: 'My customer profile' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'My Profile', level: 1 })).toBeVisible();
     await page.getByRole('button', { name: 'Sign out other devices' }).click();
     const confirmation = page.getByRole('dialog', { name: 'Sign out other sessions?' });
     await expect(confirmation).toBeVisible();
@@ -643,7 +834,7 @@ test('Customer: signing out other devices revokes the other browser session and 
 
     // The initiating browser's refresh family is deliberately preserved.
     await page.reload();
-    await expect(page.getByRole('heading', { name: 'My customer profile' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'My Profile', level: 1 })).toBeVisible();
     const stillAuthenticated = await apiAs(page, currentToken, '/api/v1/customer/profile');
     expect(stillAuthenticated.status).toBe(200);
   } finally {
@@ -688,27 +879,52 @@ test('Vendor Admin and Accountant: invoice register is tenant-scoped and loads t
   expect(accountantResponse.status).toBe(200);
 });
 
-test('Public solar guides support direct entry and navigation at mobile and desktop widths', async ({ page }) => {
+test('Public solar guides are directly accessible and linked from the homepage, not the header', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/solar-technology');
   await expect(page.getByRole('heading', { level: 1, name: 'Solar Technology' })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 
   await page.getByText('☰ Menu', { exact: true }).click();
-  await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Mounting Guide' }).click();
+  const mobileNavigation = page.getByRole('navigation', { name: 'Main navigation' });
+  await expect(mobileNavigation.getByRole('link', { name: 'Solar Technology' })).toHaveCount(0);
+  await expect(mobileNavigation.getByRole('link', { name: 'Mounting Guide' })).toHaveCount(0);
+  await page.getByText('☰ Menu', { exact: true }).click();
+
+  await page.goto('/');
+  const mountingLink = page.getByRole('link', { name: 'Mounting Structures', exact: true });
+  await mountingLink.scrollIntoViewIfNeeded();
+  await mountingLink.click();
   await expect(page).toHaveURL(/\/mounting-structures$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Mounting Guide' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Ground-mounted arrays' })).toBeVisible();
 
   await page.setViewportSize({ width: 1280, height: 800 });
-  const nav = page.getByRole('navigation', { name: 'Main navigation' });
-  await expect(nav.getByRole('link', { name: 'Mounting Guide' })).toHaveAttribute('aria-current', 'page');
-  await nav.getByRole('link', { name: 'Solar Technology' }).click();
+  await page.goto('/');
+  const desktopNavigation = page.getByRole('navigation', { name: 'Main navigation' });
+  await expect(desktopNavigation.getByRole('link', { name: 'Solar Technology' })).toHaveCount(0);
+  await expect(desktopNavigation.getByRole('link', { name: 'Mounting Guide' })).toHaveCount(0);
+  const technologyLink = page.getByRole('link', { name: 'Read the Technology Guide', exact: true });
+  await technologyLink.scrollIntoViewIfNeeded();
+  await technologyLink.click();
+  await expect(page).toHaveURL(/\/solar-technology$/);
   await expect(page).toHaveTitle('Solar Technology | Saumya Solar');
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(1280);
 });
 
-test('About stays in the mobile menu and the quote button opens its own public page', async ({ page }) => {
+test('Customer dashboard contains no public multi-vendor discovery option', async ({ page }) => {
+  await signIn(page, demo.customer.username, demo.customer.password);
+  await page.goto('/customer/dashboard');
+  await expect(page.getByRole('heading', { name: /Welcome back,/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: /Explore .*vendors?/i })).toHaveCount(0);
+  await expect(page.locator('a[href="/vendors"]')).toHaveCount(0);
+
+  await page.goto('/vendors');
+  await expect(page).toHaveURL(/\/vendors$/);
+  await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible();
+});
+
+test('About keeps its quote link in the page content on mobile', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/about');
   await expect(page.getByRole('heading', { level: 1, name: 'About' })).toBeVisible();
@@ -716,11 +932,326 @@ test('About stays in the mobile menu and the quote button opens its own public p
   const navigation = page.getByRole('navigation', { name: 'Main navigation' });
   await expect(navigation.getByRole('link', { name: 'About' })).toHaveAttribute('aria-current', 'page');
   await expect(navigation.getByRole('link', { name: 'Contact Us' })).toHaveCount(0);
+  await expect(navigation.getByRole('link', { name: 'Request a Quote / Survey' })).toHaveCount(0);
   await page.getByText('☰ Menu', { exact: true }).click();
-  await page.getByRole('banner').getByRole('link', { name: 'Request a quote or survey' }).click();
+  await page.getByRole('main').getByRole('link', { name: 'Request a Quote / Survey' }).click();
   await expect(page).toHaveURL(/\/request-quote$/);
-  await expect(page.getByRole('heading', { level: 1, name: 'Request a quote or survey' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Request a Quote / Survey' })).toBeVisible();
   await expect(page.getByLabel('What do you need?')).toHaveValue('Get a Quotation');
   await expect(page.getByRole('region', { name: 'Vendor products' })).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
+
+test('Saumya Rooftops demo products show their matching stored photos', async ({ page, request }) => {
+  const storefront = '/api/v1/marketplace/vendors/saumya-rooftops';
+  const products = [
+    [910310, 'SS-MC4-PAIR'], [910313, 'SS-CABLE-4SQMM-100M'], [910314, 'SS-DCDB-ACDB-BOARD'],
+    [910315, 'SS-GROWATT-INV-5K'], [910316, 'SS-PANEL-580-TOPCON'], [910317, 'SS-ROOF-MOUNTING-STRUCTURE'],
+    [910318, 'SS-SOLAR-COMBINER-BOX'],
+  ] as const;
+  for (const [id, sku] of products) {
+    const response = await request.get(storefront + '/products/' + id);
+    expect(response.ok()).toBe(true);
+    const detail = await response.json();
+    expect(detail).toMatchObject({ id, sku, inStock: true, image: { altText: expect.any(String) } });
+    expect(detail.image.url).toMatch(new RegExp(storefront + '/products/' + id + '/images/'));
+    const photo = await request.get(detail.image.url);
+    expect(photo.ok()).toBe(true);
+    expect(photo.headers()['content-type']).toContain('image/jpeg');
+    expect((await photo.body()).subarray(0, 3)).toEqual(Buffer.from([0xff, 0xd8, 0xff]));
+  }
+
+  await page.goto('/vendors/saumya-rooftops/products');
+  await page.getByRole('textbox', { name: 'Search products' }).fill('SS-PANEL-580-TOPCON');
+  const card = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: '580 W N-Type TOPCon Monocrystalline Solar Panel' }) });
+  await expect(card.getByRole('img', { name: 'Framed monocrystalline solar panel' })).toBeVisible();
+  await card.getByRole('button', { name: /View details/ }).click();
+  const photo = page.getByRole('dialog').getByRole('img', { name: 'Framed monocrystalline solar panel' });
+  await expect.poll(async () => photo.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+});
+
+test('Selected storefront exposes all seeded solar packages with compatible parts and live images', async ({ page, request }) => {
+  const packageResponse = await request.get('/api/v1/marketplace/vendors/saumya-rooftops/packages');
+  expect(packageResponse.status()).toBe(200);
+  const packages = await packageResponse.json() as Array<{
+    id:number; sku:string; name:string; brand:string; systemType:'ON_GRID'|'OFF_GRID'|'HYBRID';
+    batteryIncluded:boolean; systemCapacityKw:number; packagePrice:number; taxRate:number;
+    inStock:boolean; image:{url:string;altText:string}|null;
+    items:Array<{productId:number;name:string;quantity:number;componentRole:string;
+      ratedPowerWatts:number|null;maxPvArrayWatts:number|null;batteryBusVoltageV:number|null;
+      nominalCapacityWh:number|null;datasheetUrl:string|null}>;
+  }>;
+  expect(packages).toHaveLength(30);
+
+  const brands = ['Tata Power Solar','Adani Solar','Waaree','Livguard Solar','Microtek Solar'];
+  for (const brand of brands) expect(packages.filter(item => item.brand === brand)).toHaveLength(6);
+
+  const commonRoles = ['PANEL','ACDB','DCDB','DC_CABLE','AC_CABLE','MC4_CONNECTOR',
+    'EARTHING_KIT','LIGHTNING_ARRESTER','MOUNTING_STRUCTURE','INSTALLATION_ACCESSORY'];
+  const imageUrls = new Set<string>();
+  for (const item of packages) {
+    expect(item.packagePrice).toBeGreaterThan(0);
+    expect(item.taxRate).toBeGreaterThanOrEqual(0);
+    expect(item.inStock).toBe(true);
+    expect(item.image?.url).toBeTruthy();
+    expect(item.image?.altText).toMatch(/solar|module|panel/i);
+
+    const roles = new Set(item.items.map(component => component.componentRole));
+    for (const role of commonRoles) expect(roles.has(role), item.sku + ' missing ' + role).toBe(true);
+    const panel = item.items.find(component => component.componentRole === 'PANEL');
+    expect(panel).toBeTruthy();
+    expect(panel!.ratedPowerWatts, item.sku + ' panel wattage is structured').toBeGreaterThan(0);
+    expect(panel!.datasheetUrl, item.sku + ' panel manufacturer reference is present').toMatch(/^https:\/\//i);
+    const arrayWatts = panel!.ratedPowerWatts! * panel!.quantity;
+    expect(arrayWatts).toBeGreaterThanOrEqual(item.systemCapacityKw * 900);
+    expect(arrayWatts).toBeLessThanOrEqual(item.systemCapacityKw * 1150);
+
+    const inverterRole = item.systemType === 'ON_GRID' ? 'ON_GRID_INVERTER'
+      : item.systemType === 'OFF_GRID' ? 'OFF_GRID_PCU' : 'HYBRID_INVERTER';
+    const inverter = item.items.find(component => component.componentRole === inverterRole);
+    expect(inverter, item.sku + ' must use its matching inverter type').toBeTruthy();
+    expect(inverter!.ratedPowerWatts, item.sku + ' inverter AC rating is structured').toBeGreaterThan(0);
+    expect(inverter!.maxPvArrayWatts, item.sku + ' inverter PV ceiling is structured').toBeGreaterThanOrEqual(arrayWatts);
+    expect(inverter!.datasheetUrl, item.sku + ' inverter manufacturer reference is present').toMatch(/^https:\/\//i);
+    expect(inverter!.ratedPowerWatts!).toBeGreaterThanOrEqual(item.systemCapacityKw * 900);
+    expect(inverter!.ratedPowerWatts!).toBeLessThanOrEqual(item.systemCapacityKw * 1200);
+
+    const battery = item.items.find(component => component.componentRole === 'BATTERY');
+    if (item.systemType === 'ON_GRID') {
+      expect(item.batteryIncluded).toBe(false);
+      expect(battery).toBeUndefined();
+    } else {
+      expect(item.batteryIncluded).toBe(true);
+      expect(battery).toBeTruthy();
+      expect(battery!.batteryBusVoltageV).toBe(inverter!.batteryBusVoltageV);
+      expect(battery!.nominalCapacityWh).toBeGreaterThan(0);
+      expect(battery!.datasheetUrl).toMatch(/^https:\/\//i);
+      expect(inverter!.batteryBusVoltageV).toBe(48);
+      expect(battery!.quantity).toBe(item.systemCapacityKw <= 3.5 ? 2 : 3);
+    }
+
+    const url = item.image!.url;
+    if (!imageUrls.has(url)) {
+      imageUrls.add(url);
+      const imageResponse = await request.get(url);
+      expect(imageResponse.status(), item.sku + ' image should be served').toBe(200);
+      expect(imageResponse.headers()['content-type']).toContain('image/jpeg');
+      expect((await imageResponse.body()).subarray(0,3)).toEqual(Buffer.from([0xff,0xd8,0xff]));
+    }
+  }
+  expect(imageUrls.size).toBe(5);
+
+  await page.goto('/vendors/saumya-rooftops/solar-packages');
+  await expect(page.getByRole('heading', {name:'Solar packages',level:1})).toBeVisible();
+  const cards = page.locator('li.solar-package-card');
+  await expect(cards).toHaveCount(30);
+  const waareePackage = cards.filter({hasText:'Waaree 3 kW ON-GRID Solar Package'});
+  await expect(waareePackage).toHaveCount(1);
+  await expect(waareePackage.getByRole('img')).toBeVisible();
+  await expect(waareePackage.getByRole('heading', {name:'Waaree 3 kW ON-GRID Solar Package'})).toBeVisible();
+  await expect(waareePackage.getByRole('link', {name:'View details'})).toBeVisible();
+  await expect(waareePackage.locator('details, summary, .solar-package-specs')).toHaveCount(0);
+  await expect(waareePackage.getByRole('link', {name:/Ask this vendor about/})).toHaveCount(0);
+
+  await waareePackage.getByRole('link', {name:'View details'}).click();
+  await expect(page).toHaveURL(/\/vendors\/saumya-rooftops\/solar-packages\/[0-9]+$/);
+  const waareeDetails = page.getByRole('region', {name:'Solar package details'});
+  await expect(waareeDetails.getByRole('heading', {name:'Waaree 3 kW ON-GRID Solar Package'})).toBeVisible();
+  await waareeDetails.getByRole('tab', { name: 'Engineering details' }).click();
+  await expect(waareeDetails.getByRole('tabpanel')).toContainText('PV array');
+  await expect(waareeDetails.getByRole('img')).toBeVisible();
+  const packageEnquiry = waareeDetails.getByRole('link', {name:/Ask this vendor about/});
+  await expect(packageEnquiry).toBeVisible();
+  await packageEnquiry.click();
+  await expect(page.getByRole('heading', {name:'Ask about Waaree 3 kW ON-GRID Solar Package'})).toBeVisible();
+  await expect(page.getByText(/Package reference: SOL-WAAREE-3KW-ON/)).toBeVisible();
+});
+
+
+
+test('Customer: buys On-Grid and Off-Grid solar packages through details, cart and reserved checkout', async ({ page, request }) => {
+  const token = await signIn(page, demo.customer.username, demo.customer.password);
+  const existingCart = await apiAs(page, token, '/api/v1/customer/cart');
+  expect(existingCart.status).toBe(200);
+  for (const line of existingCart.body.items ?? []) {
+    const removed = await apiAs(page, token, `/api/v1/customer/cart/items/${line.productId}`, 'DELETE');
+    expect(removed.status).toBe(200);
+  }
+  for (const line of existingCart.body.packages ?? []) {
+    const removed = await apiAs(page, token, `/api/v1/customer/cart/packages/${line.packageId}`, 'DELETE');
+    expect(removed.status).toBe(200);
+  }
+
+  const packageResponse = await request.get('/api/v1/marketplace/vendors/saumya-rooftops/packages');
+  expect(packageResponse.status()).toBe(200);
+  const packages = await packageResponse.json() as Array<{id:number;name:string;sku:string;systemType:string;inStock:boolean}>;
+  const onGrid = packages.find(item => item.systemType === 'ON_GRID' && item.inStock);
+  const offGrid = packages.find(item => item.systemType === 'OFF_GRID' && item.inStock);
+  expect(onGrid, 'selected vendor publishes an available On-Grid package').toBeTruthy();
+  expect(offGrid, 'selected vendor publishes an available Off-Grid package').toBeTruthy();
+
+  await page.goto('/vendors/saumya-rooftops/solar-packages');
+  const navigationOrigin = await page.evaluate(() => performance.timeOrigin);
+  const onGridCard = page.locator('li.solar-package-card').filter({hasText:onGrid!.name});
+  await expect(onGridCard).toBeVisible();
+  await onGridCard.getByRole('link',{name:'View details'}).click();
+  await expect(page).toHaveURL(new RegExp(`/vendors/saumya-rooftops/solar-packages/${onGrid!.id}$`));
+  expect(await page.evaluate(() => performance.timeOrigin)).toBe(navigationOrigin);
+  const onGridDetails = page.getByRole('region',{name:'Solar package details'});
+  await expect(onGridDetails.getByRole('heading',{name:onGrid!.name})).toBeVisible();
+  await expect(onGridDetails.getByText('On-Grid', { exact: true })).toBeVisible();
+
+  const addOnGridPromise=page.waitForResponse(response =>
+    response.url().endsWith('/api/v1/customer/cart/packages')&&response.request().method()==='POST');
+  await onGridDetails.getByRole('button',{name:'Add to Cart'}).click();
+  const addOnGrid=await addOnGridPromise;
+  expect(addOnGrid.status()).toBe(200);
+  const onGridCart=await addOnGrid.json() as {packages:Array<{packageId:number;quantity:number;systemType:string}>};
+  expect(onGridCart.packages.some(line=>line.packageId===onGrid!.id&&line.quantity===1&&line.systemType==='ON_GRID')).toBe(true);
+
+  await page.getByRole('link',{name:'View Cart'}).click();
+  expect(await page.evaluate(() => performance.timeOrigin)).toBe(navigationOrigin);
+  const cart=page.getByRole('region',{name:'Customer cart'});
+  await expect(cart.getByText('Solar Package · ON_GRID')).toBeVisible();
+  await expect(cart.getByRole('heading',{name:onGrid!.name})).toBeVisible();
+
+  const updatePackagePromise=page.waitForResponse(response =>
+    response.url().endsWith('/api/v1/customer/cart/packages')&&response.request().method()==='POST');
+  await cart.getByRole('button',{name:'Increase package quantity'}).click();
+  const updatePackage=await updatePackagePromise;
+  expect(updatePackage.status()).toBe(200);
+  const updatedCart=await updatePackage.json() as {packages:Array<{packageId:number;quantity:number}>};
+  expect(updatedCart.packages.find(line=>line.packageId===onGrid!.id)?.quantity).toBe(2);
+  await expect(cart.getByRole('spinbutton',{name:'Package quantity'})).toHaveValue('2');
+  await expect(cart.getByText(/2 items/)).toBeVisible();
+
+  await page.goto('/vendors/saumya-rooftops/solar-packages');
+  const offGridCard=page.locator('li.solar-package-card').filter({hasText:offGrid!.name});
+  await expect(offGridCard).toBeVisible();
+  await offGridCard.getByRole('link',{name:'View details'}).click();
+  await expect(page).toHaveURL(new RegExp(`/vendors/saumya-rooftops/solar-packages/${offGrid!.id}$`));
+  const offGridDetails=page.getByRole('region',{name:'Solar package details'});
+  await expect(offGridDetails.getByRole('heading',{name:offGrid!.name})).toBeVisible();
+  await expect(offGridDetails.getByText('Off-Grid', { exact: true })).toBeVisible();
+
+  const buyOffGridPromise=page.waitForResponse(response =>
+    response.url().endsWith('/api/v1/customer/cart/packages')&&response.request().method()==='POST');
+  await offGridDetails.getByRole('button',{name:'Buy Now'}).click();
+  expect((await buyOffGridPromise).status()).toBe(200);
+  await expect(page).toHaveURL(/\/customer\/reserved-cart$/);
+
+  const draftsRegion=page.getByRole('region',{name:'Reserved online drafts'});
+  await expect(page.getByRole('heading',{name:'Checkout',level:1})).toBeVisible();
+  const createDraftPromise=page.waitForResponse(response =>
+    response.url().endsWith('/api/v1/customer/checkout/drafts')&&response.request().method()==='POST');
+  await draftsRegion.getByRole('button',{name:'Continue to payment'}).click();
+  const draftResponse=await createDraftPromise;
+  expect(draftResponse.status()).toBe(200);
+  const draft=await draftResponse.json() as {id:string;packages:Array<{packageId:number;name:string;quantity:number;systemType:string}>};
+  expect(draft.packages.some(line=>line.packageId===onGrid!.id&&line.quantity===2&&line.systemType==='ON_GRID')).toBe(true);
+  expect(draft.packages.some(line=>line.packageId===offGrid!.id&&line.quantity===1&&line.systemType==='OFF_GRID')).toBe(true);
+  const draftRegion=draftsRegion.getByRole('region',{name:`Draft ${draft.id}`});
+  await expect(draftRegion.getByText(new RegExp(onGrid!.name))).toBeVisible();
+  await expect(draftRegion.getByText(new RegExp(offGrid!.name))).toBeVisible();
+
+  await draftRegion.getByText('Cancel this order',{exact:true}).click();
+  await draftRegion.getByLabel('Cancellation reason').fill('E2E release of package reservation');
+  const cancelDraftPromise=page.waitForResponse(response =>
+    response.url().endsWith(`/api/v1/customer/checkout/drafts/${draft.id}/cancel`)&&response.request().method()==='POST');
+  await draftRegion.getByRole('button',{name:'Cancel order'}).click();
+  expect((await cancelDraftPromise).status()).toBe(200);
+
+  const freshCart=await apiAs(page,token,'/api/v1/customer/cart');
+  for(const line of freshCart.body.packages??[]){
+    const removed=await apiAs(page,token,`/api/v1/customer/cart/packages/${line.packageId}`,'DELETE');
+    expect(removed.status).toBe(200);
+  }
+});
+
+
+test('Customer: product details Add to Cart and Buy Now use the shared product checkout flow', async ({ page }) => {
+  const token=await signIn(page,demo.customer.username,demo.customer.password);
+  const existingCart=await apiAs(page,token,'/api/v1/customer/cart');
+  expect(existingCart.status).toBe(200);
+  for(const line of existingCart.body.items??[]){
+    const removed=await apiAs(page,token,`/api/v1/customer/cart/items/${line.productId}`,'DELETE');
+    expect(removed.status).toBe(200);
+  }
+  for(const line of existingCart.body.packages??[]){
+    const removed=await apiAs(page,token,`/api/v1/customer/cart/packages/${line.packageId}`,'DELETE');
+    expect(removed.status).toBe(200);
+  }
+
+  await page.goto('/vendors/saumya-rooftops/products');
+  const catalogue=page.getByRole('region',{name:'Vendor products'});
+  await expect(catalogue.getByText(/products found/)).toBeVisible();
+  const cards=catalogue.locator('ul.product-grid > li.product-card');
+  // The result-count status can become visible just before React commits the
+  // returned product array to the grid. Wait for a rendered card before
+  // inspecting stock or selecting the detail flow target.
+  await expect(cards.first(), 'catalogue product cards should render after loading completes').toBeVisible();
+  let chosen=-1;
+  for(let index=0;index<await cards.count();index++){
+    const card=cards.nth(index), status=await card.innerText();
+    if(/In stock/.test(status)&&!/Out of stock/.test(status)&&await card.getByRole('button',{name:'View details'}).count()){
+      chosen=index;break;
+    }
+  }
+  expect(chosen).toBeGreaterThanOrEqual(0);
+  const card=cards.nth(chosen);
+  const name=(await card.getByRole('heading',{level:3}).textContent())?.trim()??'';
+  const navigationOrigin=await page.evaluate(()=>performance.timeOrigin);
+  await card.getByRole('button',{name:'View details'}).click();
+  const details=page.getByRole('dialog');
+  await expect(details.getByRole('heading',{name}).first()).toBeVisible();
+  expect(await page.evaluate(()=>performance.timeOrigin)).toBe(navigationOrigin);
+
+  const addProductPromise=page.waitForResponse(response =>
+    response.url().endsWith('/api/v1/customer/cart/items')&&response.request().method()==='POST');
+  await details.getByRole('button',{name:'Add to Cart'}).click();
+  expect((await addProductPromise).status()).toBe(200);
+  await page.getByRole('link',{name:'View Cart'}).click();
+  const cart=page.getByRole('region',{name:'Customer cart'});
+  await expect(cart.getByRole('heading',{name})).toBeVisible();
+  expect(await page.evaluate(()=>performance.timeOrigin)).toBe(navigationOrigin);
+
+  await cart.getByRole('button',{name:'Continue to address'}).click();
+  await expect(page.getByLabel('Delivery address')).toBeVisible();
+  await expect(page).toHaveURL(/\/customer\/reserved-cart$/);
+
+  await page.goto('/vendors/saumya-rooftops/products');
+  const buyCard=page.locator('ul.product-grid > li.product-card').filter({hasText:name});
+  await expect(buyCard).toBeVisible();
+  await buyCard.getByRole('button',{name:'View details'}).click();
+  const buyDetails=page.getByRole('dialog');
+  const buyNowPromise=page.waitForResponse(response =>
+    response.url().endsWith('/api/v1/customer/cart/items')&&response.request().method()==='POST');
+  await buyDetails.getByRole('button',{name:'Buy Now'}).click();
+  expect((await buyNowPromise).status()).toBe(200);
+  await expect(page).toHaveURL(/\/customer\/reserved-cart$/);
+
+  const drafts=page.getByRole('region',{name:'Reserved online drafts'});
+  const createDraft=page.waitForResponse(response =>
+    response.url().endsWith('/api/v1/customer/checkout/drafts')&&response.request().method()==='POST');
+  await drafts.getByRole('button',{name:'Continue to payment'}).click();
+  const draftResponse=await createDraft;
+  expect(draftResponse.status()).toBe(200);
+  const draft=await draftResponse.json() as {id:string;items:Array<{name:string;quantity:number}>};
+  expect(draft.items.some(line=>line.name===name&&line.quantity===1)).toBe(true);
+  const payment=page.getByRole('button',{name:'Pay with UPI'});
+  await expect(payment).toBeVisible();
+  await expect(drafts).not.toContainText(/simulation|mock payment|test UPI/i);
+  await payment.click();
+  const confirmation=page.getByRole('region',{name:'Order confirmation'});
+  await expect(confirmation.getByRole('heading',{name:'Order confirmed'})).toBeVisible();
+  await expect(confirmation).toContainText(draft.id);
+  await page.reload();
+  await expect(confirmation.getByRole('heading',{name:'Order confirmed'})).toBeVisible();
+
+  const freshCart=await apiAs(page,token,'/api/v1/customer/cart');
+  for(const line of freshCart.body.items??[]){
+    const removed=await apiAs(page,token,`/api/v1/customer/cart/items/${line.productId}`,'DELETE');
+    expect(removed.status).toBe(200);
+  }
+});
+

@@ -493,7 +493,7 @@
     {
       "source": "com.saumya.pos.membership.TenantEntitlementPolicy",
       "methods": [
-        "permissions"
+        "evaluatePermissions"
       ],
       "authority": "Called by MembershipService with the tenant from the persisted active EmployeeMembership; no request DTO is accepted.",
       "evidence": [
@@ -501,6 +501,9 @@
         "requireFeature(long tenant"
       ],
       "trustedTenantParameters": {
+        "evaluatePermissions": [
+          "tenant"
+        ],
         "permissions": [
           "tenant"
         ],
@@ -1438,6 +1441,18 @@
           "expression": "m.tenant()",
           "argumentIndex": 0,
           "expectedCallCount": 1
+        }
+      ]
+    },
+    {
+      "callee": "com.saumya.pos.membership.TenantEntitlementPolicy#evaluatePermissions",
+      "parameter": "tenant",
+      "callers": [
+        {
+          "caller": "com.saumya.pos.membership.TenantEntitlementPolicy#permissions",
+          "expression": "tenant",
+          "argumentIndex": 0,
+          "expectedCallCount": 1
         },
         {
           "caller": "com.saumya.pos.membership.TenantEntitlementPolicy#requireFeature",
@@ -2200,6 +2215,18 @@
           "expression": "archived.tenantId()",
           "argumentIndex": 0,
           "expectedCallCount": 2
+        },
+        {
+          "caller": "com.saumya.pos.cart.CartService#putPackage",
+          "expression": "vendor.id()",
+          "argumentIndex": 0,
+          "expectedCallCount": 2
+        },
+        {
+          "caller": "com.saumya.pos.cart.CartService#removePackage",
+          "expression": "current.tenantId()",
+          "argumentIndex": 0,
+          "expectedCallCount": 1
         }
       ]
     }
@@ -2235,6 +2262,13 @@
     }
   },
   "trustedTenantLocalVariables": [
+    {
+      "class": "com.saumya.pos.catalog.LocalDemoSolarCatalogSeed",
+      "method": "seedPhoto",
+      "variable": "tenantId",
+      "initializer": "SAUMYA_TENANT",
+      "authority": "The local-profile startup seed uses the fixed Saumya demo tenant and bundled product IDs, with no request input. The image lookup includes the same tenant and product as the SKU-checked catalogue record."
+    },
     {
       "class": "com.saumya.pos.fulfillment.ShipmentService",
       "method": "customerShipments",
@@ -2310,16 +2344,19 @@
     {
       "source": "com/saumya/pos/cart/CartService.java",
       "scope": "CUSTOMER_CART_AND_PRODUCT_TENANT_KEYS",
-      "trustedSource": "Cart and item saves use the authenticated customer and published vendor selection; child key contains tenant, cart and product.",
+      "trustedSource": "Cart and package-item saves use the authenticated customer and platform-selected online vendor; child keys contain tenant, cart and product/package identity. Package checkout exposes a customer-checked purchase snapshot DTO rather than internal cart entities.",
       "evidence": [
         "customers.resolve(context.username())",
         "new CartItem.Key(vendor.id(),current.id(),request.productId())",
-        "items.item(current.tenantId(),current.id(),product).ifPresent(items::delete)"
+        "items.item(current.tenantId(),current.id(),product).ifPresent(items::delete)",
+        "new CartPackageItem.Key(vendor.id(),current.id(),request.packageId())",
+        "packageItems.item(current.tenantId(),current.id(),packageId).ifPresent(packageItems::delete)",
+        "packageItems.items(current.tenantId(),current.id())"
       ],
       "calls": [
         {
           "call": "carts.saveAndFlush",
-          "expectedCallCount": 1
+          "expectedCallCount": 2
         },
         {
           "call": "items.saveAndFlush",
@@ -2327,6 +2364,14 @@
         },
         {
           "call": "items::delete",
+          "expectedCallCount": 1
+        },
+        {
+          "call": "packageItems.saveAndFlush",
+          "expectedCallCount": 1
+        },
+        {
+          "call": "packageItems::delete",
           "expectedCallCount": 1
         }
       ]
@@ -2395,6 +2440,23 @@
         },
         {
           "call": "events.saveAndFlush",
+          "expectedCallCount": 1
+        }
+      ]
+    },
+    {
+      "source": "com/saumya/pos/catalog/LocalDemoSolarCatalogSeed.java",
+      "scope": "LOCAL_DEMO_PRODUCT_IMAGE",
+      "trustedSource": "The local-profile startup seed verifies the bundled photo SKU against a product loaded from the hard-coded Saumya demo tenant. The scoped image lookup and metadata write use the same fixed tenant, product and deterministic image ID.",
+      "evidence": [
+        "@Profile(\"local\")",
+        "long tenantId = SAUMYA_TENANT",
+        "products.findByTenantIdAndId(tenantId, photo.productId())",
+        "new ProductImage(id, tenantId, photo.productId()"
+      ],
+      "calls": [
+        {
+          "call": "images.saveAndFlush",
           "expectedCallCount": 1
         }
       ]
@@ -2485,7 +2547,11 @@
       "trustedSource": "Orders, order lines and payment attempts are created inside the authorized checkout transaction using server-resolved tenant, branch, customer and order ownership.",
       "evidence": [
         "new DraftOrder(id,tenant,customer",
-        "stock.reserve(tenant,branch"
+        "stock.reserve(tenant,branch",
+        "packageOrderLines.saveAllAndFlush(packageHeaders)",
+        "packageOrderComponents.saveAllAndFlush(packageComponents)",
+        "new com.saumya.pos.checkout.internal.OrderPackageLine(tenant,id,current.id(),current.version(),",
+        "new com.saumya.pos.checkout.internal.OrderPackageComponent(tenant,id,current.id(),"
       ],
       "calls": [
         {
@@ -2498,6 +2564,14 @@
         },
         {
           "call": "paymentAttempts.saveAndFlush",
+          "expectedCallCount": 1
+        },
+        {
+          "call": "packageOrderLines.saveAllAndFlush",
+          "expectedCallCount": 1
+        },
+        {
+          "call": "packageOrderComponents.saveAllAndFlush",
           "expectedCallCount": 1
         }
       ]
@@ -2523,7 +2597,8 @@
       "trustedSource": "Payment attempts are constructed from the already-authorized order; mutations reuse the persisted order tenant and idempotency contract.",
       "evidence": [
         "payable(order)",
-        "new PaymentAttempt(order.tenant(),id"
+        "PaymentAttempt.online(order.tenant(),id",
+        "PaymentAttempt.cash(order.tenant(),id"
       ],
       "calls": [
         {
@@ -2813,12 +2888,17 @@
       "trustedSource": "Enquiry creation uses the resolved vendor tenant; status/assignment updates start from a tenant-scoped locked lead and are audited with the same tenant.",
       "evidence": [
         "new MarketplaceEnquiry(vendor.id()",
-        "lead.changeLeadStatus(status,actor.username()"
+        "lead.changeLeadStatus(status,actor.username()",
+        "actor.tenantId(),saved.id(),status,saved.updatedAt()"
       ],
       "calls": [
         {
           "call": "enquiries.saveAndFlush",
           "expectedCallCount": 3
+        },
+        {
+          "call": "statusEvents.save",
+          "expectedCallCount": 1
         }
       ]
     },

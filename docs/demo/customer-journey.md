@@ -16,24 +16,24 @@ The customer identity is not a vendor employee membership. A customer can see th
 
 | Stage | Customer action | Expected result |
 | --- | --- | --- |
-| Discover | Search the public vendor directory | Active vendors are listed; vendor search does not change the cart |
+| Discover | Browse the public marketplace | The platform-selected active online seller is shown |
 | Evaluate | Open one vendor storefront and browse published products | Product details show the vendor, availability and displayed price/tax |
 | Ask | Submit a product enquiry with explicit consent | The selected vendor receives the enquiry; account linking is optional |
 | Select | Add products from one vendor to the cart | The cart is bound to that vendor |
-| Online seller | Open the public vendor directory | Only the selected active seller is listed (Saumya Solar Rooftops in the initial demo) |
+| Online seller | Open the public catalogue | Only the selected active seller’s published catalogue is shown (Saumya Solar Rooftops in the initial demo) |
 | Review | Preview the cart, then reserve it | Current prices and stock are rechecked; a time-limited unpaid draft and stock reservation are created |
 | Pay | Check payment status and complete the available payment flow | In local demo mode, the mock provider can mark the order paid without collecting money |
 | Keep records | Open My Orders, receipt and any issued invoice | The customer sees only their own order and saved transaction documents, labelled by vendor |
 | Follow fulfilment | Open My Dashboard or an order detail | Customer-safe shipment details and tracking events appear after the vendor registers them |
 | Manage account | Update display name or revoke other sessions | The sign-in email stays read-only in the current profile screen |
 
-The marketplace shell and vendor discovery are public. Cart, checkout, dashboard, profile, purchase history, receipts and customer-owned tracking require the authenticated CUSTOMER actor.
+The marketplace shell and selected seller’s catalogue are public. Cart, checkout, dashboard, profile, purchase history, receipts and customer-owned tracking require the authenticated CUSTOMER actor.
 
 ## 2. Prepare the local customer workspace
 
 1. In the repository root .env, set SPRING_PROFILES_ACTIVE=local. Follow [Clean Development Database Setup](../implementation/CLEAN_DEVELOPMENT_DATABASE.md) only when the existing database volume is disposable or needs the documented reset.
 2. Start the local stack with docker compose up --build -d.
-3. Open the [Marketplace](http://localhost:8080/) or [vendor directory](http://localhost:8080/vendors). When using Vite directly, open http://localhost:5173/vendors.
+3. Open the [Marketplace](http://localhost:8080/). When using Vite directly, open http://localhost:5173/.
 4. Use **Sign in / Register** in the header. Create a customer account with a unique email and a password of at least 12 characters, or use one of the seeded CUSTOMER accounts in the [local demo account matrix](README.md).
 5. After signing in, confirm the header identifies the active actor as **Customer**. The customer workspace menu should show My Dashboard, Your Purchases, My Profile, cart and marketplace destinations.
 
@@ -52,62 +52,45 @@ If an identity also has a vendor employee membership, select **Customer marketpl
 
 ## 3. Discover a vendor and evaluate products
 
-1. Open **Find Energy Partners** or visit /vendors.
-2. Search by vendor name or storefront address. Clear the search or use the directory paging controls to explore the active vendor directory.
-3. Open a vendor storefront. Its route is /vendors/{vendor-slug}; the slug selects the public storefront, but it is not authorization evidence.
+1. Open the marketplace home page.
+2. Use the catalogue link for the platform-selected online seller.
+3. The storefront route is /vendors/{vendor-slug}. The server checks that the requested slug matches the active online seller.
 4. Search the vendor's published catalogue. Select a category and a brand, switch on **In stock only** if needed, and sort the matching products. Select **All brands** to clear the brand filter. Open **View details** for a product.
 5. Review the vendor name, SKU, availability, unit price before tax, displayed tax and unit total. Availability is for the vendor's designated online stock location. Checkout rechecks availability, price and tax later.
 
 Only active vendors and published catalogue records are listed publicly. A vendor's unpublished products, internal pricing discussion and private CRM data are not exposed through the storefront.
 
-### Optional: send a product enquiry
+### Quotations, site surveys, and enquiries
 
-From product details, choose **Send a product enquiry**. Enter a name, email, optional phone and question. The consent checkbox is required before submission; contact details and the message are shared with the selected vendor so it can respond.
-
-A signed-in CUSTOMER can separately choose **Link this enquiry to my customer account**. That option is not required to send the enquiry. The form expects the enquiry email to match the signed-in account email before linking. A public enquiry does not give the vendor access to the customer's cross-vendor order history or other vendors' records.
+Open **Request a quote or survey** to contact the selected seller, **My Dashboard → Your requests** to track linked requests, and **Purchases → My Quotations** to review offers. See the [complete customer–vendor lifecycle](customer-vendor-complete-journey.md) for submission, follow-up, survey confirmation, and quotation decisions.
 
 ## 4. Build and manage the single-vendor cart
 
 1. From one storefront, select a quantity and choose **Add or update … in cart**.
-2. Open **My Single-Vendor Cart**. Review product name, quantity, current estimate and availability.
-3. Change quantities, update a line, or remove a product. Use **Preview checkout** to recheck the current server-calculated amounts.
-4. Remember that preview is not a stock reservation. Adding a product or viewing the cart does not place an order or take payment.
+2. Open **Cart**. Review product name, quantity, current estimate and availability.
+3. Change quantities, update a line, or remove a product. Save quantity changes, then use **Continue to address** to recheck the current server-calculated amounts.
+4. Stock is reserved only when you continue from the address step. Adding a product or viewing the cart does not place an order or take payment.
 
 Only the selected active online seller accepts new online carts. Historical carts for POS-only vendors are retained in storage and cannot be restored or checked out.
 
 Use **Saved Vendor Carts** to load archived carts and restore one. A restored cart uses current prices and availability. Restoring it does not reserve stock or create an order.
 
-## 5. Reserve the cart and understand the unpaid draft
+## 5. Enter the delivery address
 
-1. Choose **Reserve Vendor Cart** / **Review checkout** after checking the cart.
-2. Select **Reserve your vendor cart without payment**. This sends the expected cart reference and an idempotency key; it does not send a payment.
-3. Review the saved draft, vendor, line snapshots, total and expiry. The default reservation TTL is 10 minutes unless the local deployment overrides the checkout reservation setting.
-4. The reservation holds stock until the displayed expiry. The status is still **DRAFT** and unpaid. It is not a confirmed purchase.
-5. To cancel an unpaid draft, provide a cancellation reason and use its cancel action. The application releases the stock reservation when cancellation succeeds.
-6. If the request outcome is uncertain, reload or recover the saved draft reference and inspect its server status before retrying. Do not create another draft merely because a request timed out. The same saved operation should be retried where the UI offers it.
+1. Open **Cart → Continue to address**. Checkout shows the seller and estimated total.
+2. Fill in **Delivery address** and put the postal code on the last line when delivery is needed. The vendor's existing shipping rules still apply.
+3. Choose **Continue to payment**. Checkout creates an unpaid reservation with an idempotency key and holds stock until the displayed expiry. The default reservation TTL is 10 minutes unless the deployment overrides it.
+4. Use **Cancel this order** with a reason to release an unpaid reservation. Use **Find an existing order** to recover by reference or refresh its status. If the reservation outcome is uncertain, retry the saved request and re-enter the original address if prompted.
 
-An expired or cancelled draft cannot be paid as though it were a live reservation. Return to the cart, refresh its availability and create a new reservation only after checking the previous draft outcome.
+## 6. Pay and confirm the order
 
-## 6. Check payment and complete the local demo order
+1. Checkout loads the available payment options. Choose **Pay with UPI** or **Pay with card**.
+2. If a payment provider page opens, finish payment there and return to **Check payment outcome**. If payment status could not be verified, use **Refresh payment status** before trying again.
+3. **Order confirmed** appears after the server confirms payment. Keep the order reference or use **View your purchases** to find the order and receipt.
 
-Online payment initiation is vendor-direct by design: customer purchase funds belong to the selected vendor's merchant context, not to the platform subscription account. **The local walkthrough below uses only the mock vendor payment adapter. It does not connect to a live gateway and does not move real money.**
+An expired or cancelled reservation cannot be paid. If the provider is unavailable, the order remains unpaid. Customer checkout and platform subscription billing use separate merchant contexts.
 
-For a disposable local demo, set both values in the repository root .env:
-
-- SPRING_PROFILES_ACTIVE=local
-- PAYMENTS_MOCK_ENABLED=true
-
-Restart the backend after changing the environment. Never enable the mock flag in production.
-
-1. In the reserved draft, choose **Check payment options / status**.
-2. When the mock adapter is enabled, choose **Start test UPI payment** or **Start test card payment**.
-3. The attempt is recorded as pending. Choose **Simulate successful UPI payment** or **Simulate successful CARD payment** for the selected test attempt.
-4. Confirm the result shows **CONFIRMED** and the order becomes paid. The UI labels this as a test payment and states that no funds were collected.
-5. Return to My Dashboard or Your Purchases and load the saved order. Use the vendor label and order reference to identify it.
-
-If the payment provider is not configured, the app may show that online vendor payment is unavailable. That is not a successful payment. If a request times out or the payment outcome is uncertain, check payment status before taking another action. Do not start a second attempt or assume the order is paid based only on a browser message.
-
-The real-provider settlement, merchant verification, webhook and reconciliation controls are deployment/provider work. Do not use this local mock sequence as evidence of production payment readiness. Vendor SaaS subscription billing is a separate platform-owned flow and is never the customer checkout payment.
+For the disposable local demo, set `SPRING_PROFILES_ACTIVE=local` and `MOCK_PAYMENT_ENABLED=true` in the backend environment. The same customer buttons work with the local adapter. The adapter does not process real funds. Keep mock payment disabled in production.
 
 ## 7. Review your purchases across vendors
 
@@ -169,12 +152,11 @@ The global customer identity is shared across vendors. Profile edits do not chan
 | Customer page | Route | Main current behavior |
 | --- | --- | --- |
 | Public marketplace home | / | Start browsing without an account |
-| Public vendor directory | /vendors | Search and page active vendor listings |
 | Vendor storefront | /vendors/{vendor-slug} | Browse published catalogue and open product details |
 | Published catalogue and product details | /vendors/{vendor-slug}/products and /vendors/{vendor-slug}/products/{product-id} | Browse a vendor catalogue or open a product directly |
 | Product enquiry | Product details dialog | Submit vendor-directed enquiry with explicit contact-sharing consent |
 | My Single-Vendor Cart | /customer/cart | Add/update/remove items, view cart, preview current prices and stock |
-| Reserve Vendor Cart | /customer/reserved-cart | Create/reload/cancel unpaid online drafts and check payment |
+| Checkout | /customer/reserved-cart | Enter the address, pay, or recover an order reference |
 | Saved Vendor Carts | /customer/saved-carts | Archive history and restore a saved cart |
 | My Dashboard | /customer/dashboard | Profile summary, five recent orders, active cart and shipment feed |
 | Your Purchases | /customer/purchases | Cross-vendor order search, details, receipt, shipment and eligible in-store return status |
@@ -185,6 +167,7 @@ Customer APIs currently used by these screens include:
 
 | Purpose | API |
 | --- | --- |
+| Linked enquiries and survey appointments | GET /api/v1/customer/requests |
 | Customer profile | GET and PUT /api/v1/customer/profile |
 | Customer cart | GET /api/v1/customer/cart; POST /api/v1/customer/cart/items; DELETE /api/v1/customer/cart/items/{productId}; POST /api/v1/customer/cart/quote; POST /api/v1/customer/cart/switch; GET /api/v1/customer/cart/history; POST /api/v1/customer/cart/restore |
 | Online draft | POST and GET /api/v1/customer/checkout/drafts; GET /api/v1/customer/checkout/drafts/{id}; POST /api/v1/customer/checkout/drafts/{id}/cancel |
@@ -196,7 +179,7 @@ Customer APIs currently used by these screens include:
 | POS purchase association | POST /api/v1/customer/pos-association/preview; POST /api/v1/customer/pos-association/approve |
 | Other-session revocation | POST /api/v1/auth/sessions/revoke-others |
 
-Public vendor-directory, catalogue, product-detail and enquiry APIs are separate from the customer-owned APIs above. The vendor slug selects public content; it does not let the browser choose a customer ID or tenant authorization context.
+Public storefront, catalogue, product-detail and enquiry APIs are separate from the customer-owned APIs above. The vendor slug selects public content; it does not let the browser choose a customer ID or tenant authorization context.
 
 ## 12. Privacy and authorization checkpoints
 
@@ -211,12 +194,12 @@ Public vendor-directory, catalogue, product-detail and enquiry APIs are separate
 
 ## 13. Follow-up purchases and account limits
 
-1. For an offer sent by a vendor against your verified enquiry, open **Purchases / My Quotations**. Review the revision and its valid-until date, then accept or reject the current offer. Use the revision PDF action to keep a copy. Acceptance creates an unpaid reservation. Follow **Open checkout to recover this reservation**, then select **Recover reservation by reference** to check its current status and payment options. You can also use **Recover online reservation** from the unpaid online order details in **Your Purchases**.
+1. Open **Purchases → My Quotations** for offers and **Your Purchases** for order recovery. See [quotation decisions and checkout](customer-vendor-complete-journey.md#get-a-quotation) for the complete flow.
 2. For a paid eligible order, open **Purchases / My Installations** to see vendor-shared progress, or **Service & Support** to open a case and review updates. Open **Engineer Visits** after the vendor schedules a visit.
 3. Open **My Warranties** after the vendor registers coverage. Open **Warranty Claims** to submit an eligible claim and follow the outcome.
 4. Open **Online Returns** for a delivered order eligible under that vendor's return policy. Select the order and items and provide a reason, then use the same page to follow the vendor decision.
 
-These pages require the `CUSTOMER` actor and show records tied to the signed-in customer's own transactions. Cart checkout accepts an optional delivery address for that reservation. If the outcome is uncertain and you reload the page, re-enter the original address before retrying. Put the postal code on the final address line. If a vendor has a configured postal-code allowlist, checkout checks that code before reservation and again before payment. Development operators can set `CHECKOUT_SHIPPING_POSTAL_ALLOWLISTS` with entries like `vendor-slug=411001,411002`, separated by semicolons. An unconfigured vendor retains its existing checkout behavior. A quotation reservation without an address cannot proceed to payment for an allowlisted vendor. The customer profile has no saved address book, email change, or password recovery. Live provider checkout requires separate approval and configuration.
+These pages require the `CUSTOMER` actor and show records tied to the signed-in customer's own transactions. Cart checkout accepts an optional delivery address for that reservation. If the outcome is uncertain and you reload the page, re-enter the original address before retrying. Put the postal code on the final address line. If a vendor has a configured postal-code allowlist, checkout checks that code before reservation and again before payment. Development operators can set `CHECKOUT_SHIPPING_POSTAL_ALLOWLISTS` with entries like `vendor-slug=411001,411002`, separated by semicolons. An unconfigured vendor retains its existing checkout behavior. For a quotation, supply the delivery address before choosing **Accept quotation** when the vendor checks postal codes. The customer profile has no saved address book, email change, or password recovery. Live provider checkout requires separate approval and configuration.
 
 ## 14. Acceptance checklist for a customer demo
 

@@ -24,6 +24,8 @@ public class SiteSurvey {
     @Column(name = "updated_by", nullable = false, length = 100) private String updatedBy;
     @Column(name = "created_at", nullable = false, updatable = false) private Instant createdAt;
     @Column(name = "updated_at", nullable = false) private Instant updatedAt;
+    @Column(name="customer_confirmed_at") private Instant customerConfirmedAt;
+    @Column(name="customer_summary",length=2000) private String customerSummary;
     @Version @Column(nullable = false) private long version;
 
     protected SiteSurvey() {}
@@ -52,7 +54,10 @@ public class SiteSurvey {
             BigDecimal monthlyConsumptionKwh, BigDecimal proposedCapacityKw,
             String findings, String actor, Instant now) {
         this.status=status;
-        if(scheduledAt!=null)this.scheduledAt=scheduledAt;
+        if(scheduledAt!=null&&!scheduledAt.equals(this.scheduledAt)){
+            this.scheduledAt=scheduledAt;
+            customerConfirmedAt=null;
+        }
         if(roofType!=null)this.roofType=roofType;
         if(monthlyConsumptionKwh!=null)this.monthlyConsumptionKwh=monthlyConsumptionKwh;
         if(proposedCapacityKw!=null)this.proposedCapacityKw=proposedCapacityKw;
@@ -60,6 +65,11 @@ public class SiteSurvey {
         this.updatedBy=actor;
         this.updatedAt=now;
     }
+
+    public void confirm(Instant at){this.customerConfirmedAt=at;}
+    public void shareSummary(String summary){this.customerSummary=summary;}
+    public Instant customerConfirmedAt(){return customerConfirmedAt;}
+    public String customerSummary(){return customerSummary;}
 
     public Long id(){return id;}
     public long tenantId(){return tenantId;}

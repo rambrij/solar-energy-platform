@@ -45,7 +45,8 @@ class WarehouseInventoryServiceLifecycleTest {
 
     @Test
     void warehouseCapacityDenialUsesThePlanLimitProblemCode() {
-        jdbc.update("UPDATE subscription_plan_versions SET max_warehouses=0 WHERE plan_id=1 AND version=1");
+        jdbc.update("INSERT INTO subscription_plan_versions(plan_id,version,max_warehouses) VALUES(1,2,0)");
+        jdbc.update("UPDATE subscription_plans SET current_version=2 WHERE id=1");
         assertThatThrownBy(() -> tx.execute(status -> service.createWarehouse("blocked", "Blocked", "Plan limit")))
             .isInstanceOfSatisfying(com.saumya.pos.shared.DomainProblem.class, error -> {
                 assertThat(error.getStatusCode().value()).isEqualTo(403);
@@ -202,6 +203,7 @@ class WarehouseInventoryServiceLifecycleTest {
         jdbc.execute("CREATE TABLE branches(id BIGINT PRIMARY KEY,tenant_id BIGINT NOT NULL,UNIQUE(tenant_id,id))");
         jdbc.execute("CREATE TABLE pos_stock_locations(tenant_id BIGINT NOT NULL,branch_id BIGINT NOT NULL,active BOOLEAN NOT NULL,PRIMARY KEY(tenant_id,branch_id))");
         jdbc.execute("CREATE TABLE products(tenant_id BIGINT NOT NULL,id BIGINT NOT NULL,sku VARCHAR(80),name VARCHAR(160),serial_tracking_required BOOLEAN NOT NULL DEFAULT FALSE,PRIMARY KEY(tenant_id,id))");
+        jdbc.execute("CREATE TABLE subscription_plans(id BIGINT PRIMARY KEY,active BOOLEAN NOT NULL,current_version INT NOT NULL)");
         jdbc.execute("CREATE TABLE subscription_plan_versions(plan_id BIGINT NOT NULL,version INT NOT NULL,max_warehouses INT NOT NULL,PRIMARY KEY(plan_id,version))");
         jdbc.execute("CREATE TABLE tenant_subscriptions(id BIGINT PRIMARY KEY,tenant_id BIGINT NOT NULL,plan_id BIGINT NOT NULL,plan_version INT NOT NULL,created_at TIMESTAMP NOT NULL)");
         jdbc.execute("""
@@ -263,6 +265,7 @@ class WarehouseInventoryServiceLifecycleTest {
         jdbc.update("INSERT INTO pos_stock_locations(tenant_id,branch_id,active) VALUES(1,10,TRUE)");
         jdbc.update("INSERT INTO products(tenant_id,id,sku,name,serial_tracking_required) VALUES(1,7,'PANEL-7','Solar Panel',FALSE)");
         jdbc.update("INSERT INTO inventory(tenant_id,branch_id,product_id,quantity,reserved) VALUES(1,10,7,10,0)");
+        jdbc.update("INSERT INTO subscription_plans(id,active,current_version) VALUES(1,TRUE,1)");
         jdbc.update("INSERT INTO subscription_plan_versions(plan_id,version,max_warehouses) VALUES(1,1,3)");
         jdbc.update("INSERT INTO tenant_subscriptions(id,tenant_id,plan_id,plan_version,created_at) VALUES(1,1,1,1,CURRENT_TIMESTAMP)");
     }

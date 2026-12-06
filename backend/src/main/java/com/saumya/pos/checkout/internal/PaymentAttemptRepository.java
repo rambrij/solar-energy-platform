@@ -7,7 +7,7 @@ public interface PaymentAttemptRepository extends JpaRepository<PaymentAttempt,S
     // A current read is required after the order/outlet lock under MySQL REPEATABLE READ.
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     java.util.List<PaymentAttempt> findAllByTenantAndOrderOrderByCreatedAscIdAsc(long tenant,String order);
-    default Optional<PaymentAttempt> findByTenantAndOrder(long tenant,String order){return findAllByTenantAndOrderOrderByCreatedAscIdAsc(tenant,order).stream().findFirst();}
+    default Optional<PaymentAttempt> findByTenantAndOrder(long tenant,String order){var rows=findAllByTenantAndOrderOrderByCreatedAscIdAsc(tenant,order);return rows.isEmpty()?Optional.empty():Optional.of(rows.getLast());}
     @org.springframework.data.jpa.repository.Query("""
         select pa from PaymentAttempt pa
         where pa.tenant = :tenant and pa.order = :order

@@ -6,8 +6,16 @@ import {useSession} from './session';
 
 vi.mock('./session',()=>({useSession:vi.fn(),restoreSession:vi.fn()}));
 const session=(account:any,status:'loading'|'authenticated'|'anonymous'|'error'='authenticated',error:Error|null=null)=>({status,loading:status==='loading',refreshing:false,account,error});
-vi.mock('./Shell',()=>({default:({children}:{children:import('react').ReactNode})=><div>{children}</div>}));
+vi.mock('./Shell',()=>({default:({children,mode}:{children:import('react').ReactNode;mode:'online'|'pos'})=><div data-testid="workspace-shell" data-mode={mode}>{children}</div>}));
 afterEach(()=>{cleanup();vi.resetAllMocks();});
+
+it('routes anonymous Vendor POS visitors to the single contextual sign-in action',()=>{
+ vi.mocked(useSession).mockReturnValue(session(null,'anonymous'));
+ render(<AuthenticationBoundary permission="POS_VIEW" mode="pos"><p>Billing workflow</p></AuthenticationBoundary>);
+ expect(screen.getByTestId('workspace-shell').getAttribute('data-mode')).toBe('pos');
+ expect(screen.queryByRole('form',{name:'Vendor sign in'})).toBeNull();
+ expect(screen.queryByText('Billing workflow')).toBeNull();
+});
 
 it('does not mount protected work before a secure session is restored',()=>{
  vi.mocked(useSession).mockReturnValue(session(null,'loading'));
@@ -15,12 +23,13 @@ it('does not mount protected work before a secure session is restored',()=>{
  expect(screen.queryByText('Billing workflow')).toBeNull();
 });
 
-it('denies a Customer context access to the Vendor POS workspace',()=>{
+it('delegates a non-Vendor POS actor to workspace guidance without mounting protected POS content',()=>{
  vi.mocked(useSession).mockReturnValue(session({
   username:'buyer',tenantId:null,branchId:null,membershipId:null,permissions:['CUSTOMER'],actorType:'CUSTOMER',availableActorTypes:['CUSTOMER','VENDOR']
  }));
  render(<AuthenticationBoundary permission="POS_VIEW" mode="pos"><p>Billing workflow</p></AuthenticationBoundary>);
- expect(screen.getByRole('alert').textContent).toContain('does not have access');
+ expect(screen.getByTestId('workspace-shell').getAttribute('data-mode')).toBe('pos');
+ expect(screen.queryByRole('alert')).toBeNull();
  expect(screen.queryByText('Billing workflow')).toBeNull();
 });
 

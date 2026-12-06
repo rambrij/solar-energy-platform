@@ -24,21 +24,19 @@ export default function CustomerServiceVisits(){
    .catch(e=>{if(active)setError((e as Error).message||'Visit report could not be loaded.');});
   return()=>{active=false;};
  },[selected]);
- return <section className="customer-service-visits" aria-labelledby="customer-service-visits-title" aria-busy={loading}>
-  <header><span className="eyebrow">My purchases</span><h2 id="customer-service-visits-title">My engineer visits</h2>
-   <p>Follow scheduled engineer visits and customer-shared reports for your warranty claims and service requests.</p></header>
+ return <section className="customer-service-visits" aria-busy={loading}>
   {error&&<p role="alert">{error}</p>}{loading&&<p role="status">Loading engineer visits…</p>}
   {!loading&&visits.length===0&&!error&&<p>No engineer visits have been scheduled for your warranty claims or service requests.</p>}
   {visits.length>0&&<div className="customer-installation-layout">
-   <section aria-label="Your engineer visits"><h3>Your visits</h3>{visits.map(visit=><article key={visit.id}>
-    <h4>{visit.caseType==='WARRANTY_CLAIM'?'Warranty claim':'Service request'} #{visit.caseId}</h4>
+   <section aria-label="Your engineer visits"><h2>Your visits</h2>{visits.map(visit=><article key={visit.id}>
+    <h3>{visit.caseType==='WARRANTY_CLAIM'?'Warranty claim':'Service request'} #{visit.caseId}</h3>
     <p><strong>{visit.status.replaceAll('_',' ')}</strong> · {visit.caseSubject}</p>
     <p>Order {visit.orderId} · {dateTime(visit.scheduledAt)}</p>
     <button type="button" className="secondary" aria-pressed={selected===visit.id} onClick={()=>setSelected(visit.id)}>View visit report</button>
    </article>)}</section>
    {detail&&<section aria-label="Selected engineer visit report">
-    <h3>Visit #{detail.visit.id}</h3><p><strong>{detail.visit.status.replaceAll('_',' ')}</strong> · {detail.visit.siteAddress}</p>
-    <p>Scheduled: {dateTime(detail.visit.scheduledAt)}</p><h4>Customer-shared report</h4>
+    <h2>Visit #{detail.visit.id}</h2><p><strong>{detail.visit.status.replaceAll('_',' ')}</strong> · {detail.visit.siteAddress}</p>
+    <p>Scheduled: {dateTime(detail.visit.scheduledAt)}</p><h3>Customer-shared report</h3>
     {detail.events.length===0?<p>No customer-visible report notes have been shared yet.</p>:<ol>{detail.events.map(ev=><li key={ev.id}><strong>{ev.eventType.replaceAll('_',' ')}</strong> · {ev.note}<small> {dateTime(ev.occurredAt)}</small></li>)}</ol>}
    </section>}
   </div>}

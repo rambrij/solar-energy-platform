@@ -20,6 +20,8 @@ import org.springframework.web.server.ResponseStatusException;
 @Service
 @Transactional
 public class VendorSiteSurveyService {
+    @org.springframework.beans.factory.annotation.Autowired
+    private org.springframework.context.ApplicationEventPublisher noticeEvents;
     private final SiteSurveyRepository surveys;
     private final MarketplaceEnquiryRepository enquiries;
     private final AuthorizationContext authorization;
@@ -39,11 +41,16 @@ public class VendorSiteSurveyService {
     public record Create(String siteAddress,Instant scheduledAt,String roofType,
             BigDecimal monthlyConsumptionKwh,BigDecimal proposedCapacityKw,String notes,String reason) {}
     public record Update(long expectedVersion,String status,Instant scheduledAt,String roofType,
-            BigDecimal monthlyConsumptionKwh,BigDecimal proposedCapacityKw,String findings,String reason) {}
+            BigDecimal monthlyConsumptionKwh,BigDecimal proposedCapacityKw,String findings,String reason,String customerSummary) {
+        public Update(long expectedVersion,String status,Instant scheduledAt,String roofType,
+                BigDecimal monthlyConsumptionKwh,BigDecimal proposedCapacityKw,String findings,String reason) {
+            this(expectedVersion,status,scheduledAt,roofType,monthlyConsumptionKwh,proposedCapacityKw,findings,reason,null);
+        }
+    }
     public record View(Long id,long enquiryId,String siteAddress,Instant scheduledAt,String status,
             String roofType,BigDecimal monthlyConsumptionKwh,BigDecimal proposedCapacityKw,
             String notes,String findings,String assignedTo,String createdBy,String updatedBy,
-            Instant createdAt,Instant updatedAt,long version) {}
+            Instant createdAt,Instant updatedAt,long version,Instant customerConfirmedAt,String customerSummary) {}
 
     public List<View> list() {
         var actor=authorization.current();
@@ -64,8 +71,7 @@ public class VendorSiteSurveyService {
         if(enquiryId<=0||request==null)
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Lead and survey details are required");
         String address=required(request.siteAddress(),500,"Site address");
-        if(request.scheduledAt()==null)
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Scheduled date and time are required");
+        requireFutureAppointment(request.scheduledAt());
         String reason=required(request.reason(),500,"Change reason");
         String roofType=optional(request.roofType(),40,"Roof type");
         String notes=optional(request.notes(),2000,"Survey notes");
@@ -84,6 +90,7 @@ public class VendorSiteSurveyService {
             request.scheduledAt(),"SCHEDULED",roofType,request.monthlyConsumptionKwh(),
             request.proposedCapacityKw(),notes,assignee,actor.username(),now));
         audit.recordSiteSurveyMutation(saved.id(),"SITE_SURVEY_CREATED",reason);
+        notifySurvey(lead,saved.status(),"Your site survey has been scheduled for "+saved.scheduledAt()+".");
         return view(saved);
     }
 
@@ -99,6 +106,9 @@ public class VendorSiteSurveyService {
         String reason=required(request.reason(),500,"Change reason");
         String roofType=optional(request.roofType(),40,"Roof type");
         String findings=optional(request.findings(),4000,"Survey findings");
+        String summary=optional(request.customerSummary(),2000,"Customer summary");
+        if(summary!=null&&!"COMPLETED".equals(status))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"A customer summary can be shared on completion only");
         validateMeasurement(request.monthlyConsumptionKwh(),10,"Monthly consumption");
         validateMeasurement(request.proposedCapacityKw(),8,"Proposed capacity");
         if("COMPLETED".equals(status)&&(findings==null||findings.isBlank()))
@@ -114,11 +124,36 @@ public class VendorSiteSurveyService {
         if("CANCELLED".equals(status)&&request.scheduledAt()!=null)
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"A cancelled survey cannot be rescheduled");
 
+        if("SCHEDULED".equals(status)&&request.scheduledAt()!=null)
+            requireFutureAppointment(request.scheduledAt());
+
         survey.update(status,request.scheduledAt(),roofType,request.monthlyConsumptionKwh(),
             request.proposedCapacityKw(),findings,actor.username(),clock.instant());
+        if(summary!=null)survey.shareSummary(summary);
         SiteSurvey saved=surveys.saveAndFlush(survey);
         audit.recordSiteSurveyMutation(saved.id(),"SITE_SURVEY_UPDATED",reason);
+        enquiries.findByTenantIdAndIdForUpdate(actor.tenantId(),survey.enquiryId())
+            .ifPresent(lead->notifySurvey(lead,status,"Your site survey status is "+status+"."
+                +("SCHEDULED".equals(status)?" Appointment: "+saved.scheduledAt()+".":"")));
         return view(saved);
+    }
+
+    private void requireFutureAppointment(Instant scheduledAt) {
+        if(scheduledAt==null||!scheduledAt.isAfter(clock.instant()))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Scheduled date and time must be in the future");
+    }
+
+    private void notifySurvey(MarketplaceEnquiry lead,String status,String update) {
+        String nextAction=switch(status) {
+            case "SCHEDULED" -> lead.customerId()==null
+                ?"Contact the vendor to confirm the appointment."
+                :"Open your request to confirm the current appointment, or contact the vendor to change it.";
+            case "COMPLETED" -> lead.customerId()==null
+                ?"Contact the vendor for the results and any next steps."
+                :"Open your request for any shared findings. Contact the vendor if you want to proceed.";
+            default -> "Contact the vendor if you need another visit.";
+        };
+        CustomerRequestNotice.customer(noticeEvents,lead,null,status,update,nextAction,null);
     }
 
     private void requireLeadScope(AuthorizationContext.Context actor,MarketplaceEnquiry lead) {
@@ -154,6 +189,6 @@ public class VendorSiteSurveyService {
         return new View(row.id(),row.enquiryId(),row.siteAddress(),row.scheduledAt(),row.status(),
             row.roofType(),row.monthlyConsumptionKwh(),row.proposedCapacityKw(),row.notes(),
             row.findings(),row.assignedTo(),row.createdBy(),row.updatedBy(),row.createdAt(),
-            row.updatedAt(),row.version());
+            row.updatedAt(),row.version(),row.customerConfirmedAt(),row.customerSummary());
     }
 }

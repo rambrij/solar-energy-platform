@@ -31,7 +31,7 @@ class P202MysqlPersistenceIntegrationTest {
             flyway.validate();
 
             var applied = Arrays.stream(flyway.info().applied()).toList();
-            assertThat(applied).hasSize(29);
+            assertThat(applied).hasSize(36);
             assertThat(applied.get(0).getScript()).isEqualTo("V1__base_schema.sql");
             assertThat(applied.get(0).getVersion().getVersion()).isEqualTo("1");
             assertThat(applied.get(1).getScript()).isEqualTo("V2__vendor_private_crm_notes.sql");
@@ -90,6 +90,17 @@ class P202MysqlPersistenceIntegrationTest {
             assertThat(applied.get(27).getVersion().getVersion()).isEqualTo("28");
             assertThat(applied.get(28).getScript()).isEqualTo("V29__installation_commissioning_checklist.sql");
             assertThat(applied.get(28).getVersion().getVersion()).isEqualTo("29");
+            assertThat(applied.get(29).getScript()).isEqualTo("V30__payment_modes_and_cash_collection_audit.sql");
+            assertThat(applied.get(29).getVersion().getVersion()).isEqualTo("30");
+            assertThat(applied.get(30).getScript()).isEqualTo("V31__payment_provider_identity_and_order_total.sql");
+            assertThat(applied.get(30).getVersion().getVersion()).isEqualTo("31");
+            assertThat(applied.get(31).getScript()).isEqualTo("V32__solar_package_system_type_and_component_roles.sql");
+            assertThat(applied.get(31).getVersion().getVersion()).isEqualTo("32");
+            assertThat(applied.get(32).getScript()).isEqualTo("V33__solar_package_component_electrical_snapshots.sql");
+            assertThat(applied.get(32).getVersion().getVersion()).isEqualTo("33");
+            assertThat(applied.get(33).getScript()).isEqualTo("V34__solar_package_customer_cart_and_order_snapshots.sql");
+            assertThat(applied.get(33).getVersion().getVersion()).isEqualTo("34");
+            assertThat(applied.get(34).getScript()).isEqualTo("V35__default_subscription_plan_catalogue.sql");
 
             // A second application startup must be a no-op and validation must
             // still pass with the exact same applied migration set.
@@ -97,7 +108,7 @@ class P202MysqlPersistenceIntegrationTest {
             flyway.validate();
             assertThat(Arrays.stream(flyway.info().applied())
                     .map(migration -> migration.getVersion().getVersion()).toList())
-                    .containsExactly("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29");
+                    .containsExactly("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17", "18", "19", "20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "30", "31", "32", "33", "34", "35", "36");
         });
     }
 
@@ -188,7 +199,7 @@ class P202MysqlPersistenceIntegrationTest {
             JdbcTemplate db = jdbc(url, user, password);
 
             // Explicit ownership classification for every table containing tenant_id
-            // in the V1-V26 schema. Platform audit and refresh-token rows are shared
+            // in the V1-V34 schema. Platform audit and refresh-token rows are shared
             // actor-context tables; support-access rows are tenant-owned records.
             Set<String> expectedTenantTables = Set.of(
                     "branches", "employees", "registers", "pos_sessions", "products",
@@ -207,7 +218,7 @@ class P202MysqlPersistenceIntegrationTest {
                     "employee_register_assignments", "vendor_access_audit_events",
                     "pos_stock_locations", "catalog_discount_policy", "pos_shift_reviews",
                     "platform_support_access", "stock_reservations", "vendor_customer_crm_notes",
-                    "shipments", "shipment_events", "marketplace_enquiries", "tenant_profile_audit_events", "solar_packages", "solar_package_items", "product_image_metadata", "site_surveys", "quotations", "quotation_revisions", "quotation_lines", "quotation_audit_events", "vendor_payment_accounts", "vendor_payment_account_events",
+                    "shipments", "shipment_events", "marketplace_enquiries", "marketplace_enquiry_status_events", "tenant_profile_audit_events", "solar_packages", "solar_package_items", "cart_package_items", "order_package_lines", "order_package_components", "product_image_metadata", "site_surveys", "quotations", "quotation_revisions", "quotation_lines", "quotation_audit_events", "vendor_payment_accounts", "vendor_payment_account_events",
                     "installation_jobs", "installation_events", "installation_checklist_items", "installation_checklist_events", "service_requests", "service_request_events", "warranty_records", "warranty_events", "warranty_claims", "warranty_claim_events", "warranty_claim_evidence", "service_visits", "service_visit_events", "service_sla_policies", "service_case_sla", "service_sla_events", "service_sla_policy_audit",
                     "service_sla_escalation_policies", "service_sla_escalations", "service_sla_escalation_events", "service_sla_escalation_policy_audit",
                     "warehouses", "warehouse_inventory", "inventory_transfers",
@@ -290,6 +301,8 @@ class P202MysqlPersistenceIntegrationTest {
             assertUniqueKey(db, schema, "orders", "tenant_id,branch_id,session_id,id");
             assertUniqueKey(db, schema, "orders", "tenant_id,branch_id,cashier,session_id,id");
             assertUniqueKey(db, schema, "carts", "tenant_id,id");
+            assertUniqueKey(db, schema, "solar_packages", "tenant_id,id");
+            assertUniqueKey(db, schema, "order_package_lines", "tenant_id,order_id,package_id");
             assertUniqueKey(db, schema, "tenant_customers", "tenant_id,id");
             assertUniqueKey(db, schema, "pos_returns", "tenant_id,id");
             assertUniqueKey(db, schema, "pos_cash_refunds", "tenant_id,id");
@@ -321,6 +334,7 @@ class P202MysqlPersistenceIntegrationTest {
             assertForeignKey(db, schema, "marketplace_enquiries", "tenant_id,customer_id", "tenant_customers", "tenant_id,customer_id");
             assertForeignKey(db, schema, "marketplace_enquiries", "tenant_id,product_id", "products", "tenant_id,id");
             assertForeignKey(db, schema, "site_surveys", "tenant_id,enquiry_id", "marketplace_enquiries", "tenant_id,id");
+            assertForeignKey(db, schema, "marketplace_enquiry_status_events", "tenant_id,enquiry_id", "marketplace_enquiries", "tenant_id,id");
             assertForeignKey(db, schema, "site_surveys", "tenant_id,assigned_to", "employees", "tenant_id,username");
             assertForeignKey(db, schema, "site_surveys", "tenant_id,created_by", "employees", "tenant_id,username");
             assertForeignKey(db, schema, "site_surveys", "tenant_id,updated_by", "employees", "tenant_id,username");

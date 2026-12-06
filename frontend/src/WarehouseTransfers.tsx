@@ -20,6 +20,7 @@ export default function WarehouseTransfers(){
  const [stock,setStock]=useState<{warehouseId:number;items:WarehouseStock[]}>();
  const [editing,setEditing]=useState<Warehouse>(),[editName,setEditName]=useState(''),[editActive,setEditActive]=useState(true),[editReason,setEditReason]=useState('');
  const [receiveQuantity,setReceiveQuantity]=useState('1'),[finalReceipt,setFinalReceipt]=useState(true),[receiptReason,setReceiptReason]=useState('');
+ const [showWarehouseForm,setShowWarehouseForm]=useState(false),[showTransferForm,setShowTransferForm]=useState(false);
  const canView=!!account?.permissions.includes('INVENTORY_VIEW'),canTransfer=!!account?.permissions.includes('INVENTORY_TRANSFER');
 
  const load=useCallback(async()=>{
@@ -34,7 +35,7 @@ export default function WarehouseTransfers(){
 
  async function createWarehouse(event:FormEvent){
   event.preventDefault();setBusy(true);setError('');setNotice('');
-  try{await vendorApi('/inventory/warehouses','POST',{code:code.trim(),name:name.trim(),reason:warehouseReason.trim()});setCode('');setName('');setWarehouseReason('');setNotice('Warehouse created.');await load();}
+  try{await vendorApi('/inventory/warehouses','POST',{code:code.trim(),name:name.trim(),reason:warehouseReason.trim()});setCode('');setName('');setWarehouseReason('');setShowWarehouseForm(false);setNotice('Warehouse created.');await load();}
   catch(e){setError(e instanceof ApiError?e.message:'Warehouse could not be created.');}
   finally{setBusy(false);}
  }
@@ -62,7 +63,7 @@ export default function WarehouseTransfers(){
     destinationBranchId:Number(destinationBranchId),productId:Number(productId),quantity:Number(quantity),reason:reason.trim(),
     serialNumbers:serialNumbersText.split(/[\n,]/).map(value=>value.trim()).filter(Boolean)
    },crypto.randomUUID());
-   setNotice('Transfer created in DRAFT. A different authorized employee must approve it before dispatch.');setProductId('');setQuantity('1');setReason('');setSerialNumbersText('');await load();
+   setNotice('Transfer created in DRAFT. A different authorized employee must approve it before dispatch.');setProductId('');setQuantity('1');setReason('');setSerialNumbersText('');setShowTransferForm(false);await load();
   }catch(e){setError(e instanceof ApiError?e.message:'Transfer could not be created.');}
   finally{setBusy(false);}
  }
@@ -88,15 +89,17 @@ export default function WarehouseTransfers(){
  return <section aria-label="Warehouse and transfer management" aria-busy={busy}>
   <header><h2>Warehouses &amp; stock transfers</h2><p>Manage tenant-owned warehouses and move stock through an auditable approval, dispatch and receipt workflow. Branch stock continues to use the existing POS inventory location.</p></header>
   {error&&<p role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}
-  {canTransfer&&<form onSubmit={createWarehouse}>
+  {canTransfer&&!showWarehouseForm&&<button type="button" disabled={busy} onClick={()=>setShowWarehouseForm(true)}>Add warehouse</button>}
+  {canTransfer&&showWarehouseForm&&<form onSubmit={createWarehouse}>
    <h3>Create warehouse for this branch</h3>
    <label>Warehouse code<input required maxLength={40} value={code} onChange={e=>setCode(e.target.value.toUpperCase())}/></label>
    <label>Warehouse name<input required maxLength={160} value={name} onChange={e=>setName(e.target.value)}/></label>
    <label>Reason<input required maxLength={500} value={warehouseReason} onChange={e=>setWarehouseReason(e.target.value)}/></label>
    <button disabled={busy||!code.trim()||!name.trim()||!warehouseReason.trim()}>Create warehouse</button>
+   <button type="button" className="secondary" disabled={busy} onClick={()=>setShowWarehouseForm(false)}>Cancel</button>
   </form>}
   <h3>Warehouses in your assigned branch</h3>
-  {warehouses.length===0?<p>No warehouses found for this branch.</p>:<ul>{warehouses.map(w=><li key={w.id}>{w.code} — {w.name} ({w.active?'Active':'Inactive'}) <button type="button" disabled={busy||!canView} onClick={()=>void openWarehouseStock(w.id)}>View stock</button> {canTransfer&&<button type="button" disabled={busy} onClick={()=>beginEdit(w)}>Edit warehouse</button>}</li>)}</ul>}
+  {warehouses.length===0?<p>No warehouses found for this branch.</p>:<ul>{warehouses.map(w=><li key={w.id}>{w.code} — {w.name} ({w.active?'Active':'Inactive'}) {canView&&<button type="button" disabled={busy} onClick={()=>void openWarehouseStock(w.id)}>View stock</button>} {canTransfer&&<button type="button" disabled={busy} onClick={()=>beginEdit(w)}>Edit warehouse</button>}</li>)}</ul>}
   {editing&&canTransfer&&<form onSubmit={saveWarehouse} aria-label="Edit warehouse">
    <h3>Edit {editing.code}</h3>
    <label>Warehouse name<input required maxLength={160} value={editName} onChange={e=>setEditName(e.target.value)}/></label>
@@ -106,7 +109,8 @@ export default function WarehouseTransfers(){
    <button type="button" disabled={busy} onClick={()=>setEditing(undefined)}>Cancel edit</button>
   </form>}
   {stock&&<section aria-label="Warehouse stock balances"><h3>Stock in warehouse #{stock.warehouseId}</h3>{stock.items.length===0?<p>No stock recorded in this warehouse.</p>:<table><thead><tr><th>Product</th><th>SKU</th><th>On hand</th><th>Reserved</th><th>Damaged</th><th>Available</th></tr></thead><tbody>{stock.items.map(item=><tr key={item.productId}><td>{item.productName}</td><td>{item.sku}</td><td>{item.onHand}</td><td>{item.reserved}</td><td>{item.damaged}</td><td>{item.available}</td></tr>)}</tbody></table>}</section>}
-  {canTransfer&&<form onSubmit={createTransfer}>
+  {canTransfer&&!showTransferForm&&<button type="button" disabled={busy} onClick={()=>setShowTransferForm(true)}>Create stock transfer</button>}
+  {canTransfer&&showTransferForm&&<form onSubmit={createTransfer}>
    <h3>Create stock transfer</h3>
    <label>Source location<select value={sourceType} onChange={e=>setSourceType(e.target.value as 'BRANCH'|'WAREHOUSE')}><option value="BRANCH">Assigned branch POS stock</option><option value="WAREHOUSE">Warehouse</option></select></label>
    {sourceType==='WAREHOUSE'&&<label>Source warehouse<select required value={sourceWarehouseId} onChange={e=>setSourceWarehouseId(e.target.value)}><option value="">Choose source warehouse</option>{warehouses.filter(w=>w.active).map(w=><option key={w.id} value={w.id}>{w.code} — {w.name}</option>)}</select></label>}
@@ -119,6 +123,7 @@ export default function WarehouseTransfers(){
    <label>Serial numbers (one per unit for tracked products)<textarea rows={4} maxLength={13000} value={serialNumbersText} onChange={e=>setSerialNumbersText(e.target.value)} placeholder={'SN-001\nSN-002'}/></label>
    <small>Leave blank for quantity-only products. Serial-tracked transfers accept at most 100 units.</small>
    <button disabled={busy||!destinationBranchId||!productId||Number(quantity)<1||!reason.trim()||(sourceType==='WAREHOUSE'&&!sourceWarehouseId)||(destinationType==='WAREHOUSE'&&!destinationWarehouseId)}>Create draft transfer</button>
+   <button type="button" className="secondary" disabled={busy} onClick={()=>setShowTransferForm(false)}>Cancel</button>
   </form>}
   <h3>Transfers involving your assigned branch</h3>
   {transfers.length===0?<p>No transfers found.</p>:<ul>{transfers.map(t=><li key={t.id}>

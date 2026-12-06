@@ -10,6 +10,10 @@ export function usePathname() {
   return useSyncExternalStore(subscribeToLocation, () => window.location.pathname);
 }
 
+export function useLocationSearch() {
+  return useSyncExternalStore(subscribeToLocation, () => window.location.search);
+}
+
 export function useWorkspaceRoute(mode: WorkspaceMode) {
   return useSyncExternalStore(subscribeToLocation, () => resolveWorkspaceRoute(mode));
 }

@@ -2,7 +2,7 @@ import {useEffect,useState} from 'react';
 import {useSession,signOut,switchActorContext,type ActorType} from './session';
 import { marketplaceApi } from './marketplaceApi';
 import LoginPanel from './LoginPanel';
-import { navigationItems, navigateTo } from './navigation';
+import { navigationItems, navigateTo, requestNoticeDestination } from './navigation';
 import { usePathname } from './RouteOutlet';
 import { hasNavigationPermission } from './usePermissions';
 
@@ -13,10 +13,11 @@ function vendorWorkspacePath(permissions: string[]) {
  return navigationItems('pos').find(item => hasNavigationPermission(item.id, permissions))?.path ?? '/vendor/pos';
 }
 
-export default function SessionControls({ greetCustomer = false, customerDisplayName }: { greetCustomer?: boolean; customerDisplayName?: string | null }){
+export default function SessionControls({ greetCustomer = false, loginAudience = 'customer', customerDisplayName }: { greetCustomer?: boolean; loginAudience?: 'vendor'|'customer'; customerDisplayName?: string | null }){
  const {account}=useSession();
  const path=usePathname();
- const [open,setOpen]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState('');
+ const noticeDestination=requestNoticeDestination(path,window.location.search);
+ const [open,setOpen]=useState(()=>Boolean(noticeDestination)),[busy,setBusy]=useState(false),[error,setError]=useState('');
  const customerUsername=greetCustomer&&account?.actorType==='CUSTOMER'&&account.permissions.includes('CUSTOMER')?account.username:undefined;
  const [customerName,setCustomerName]=useState<{username:string; name:string}>();
  useEffect(()=>{
@@ -48,14 +49,15 @@ export default function SessionControls({ greetCustomer = false, customerDisplay
     setBusy(true);setError('');
     try{
      const active=await switchActorContext(nextActor);
-     navigateTo(active.actorType==='CUSTOMER'?'/customer/dashboard':vendorWorkspacePath(active.permissions));
+     const destinationMatches=active.actorType==='CUSTOMER'?noticeDestination?.startsWith('/customer/'):noticeDestination?.startsWith('/vendor/');
+     navigateTo(destinationMatches&&noticeDestination?noticeDestination:active.actorType==='CUSTOMER'?'/customer/dashboard':vendorWorkspacePath(active.permissions));
     }catch(e){setError((e as Error).message||'Context switch was not completed.');}
     finally{setBusy(false);}
    }}>{busy?'Switching…':`Switch to ${nextLabel}`}</button>}
-   <button disabled={busy} onClick={async()=>{setBusy(true);setError('');try{await signOut();}catch{setError('Sign-out was not confirmed. Retry before leaving this device.');}finally{setBusy(false);}}}>Sign out</button>
+   <button disabled={busy} onClick={()=>void signOut()}>Sign out</button>
   </>:<>
-   <button aria-expanded={open} onClick={()=>setOpen(value=>!value)}>Sign in / Register</button>
-   {open&&<LoginPanel onSignedIn={()=>setOpen(false)}/>}
+   <button aria-expanded={open} onClick={()=>setOpen(value=>!value)}>{loginAudience==='vendor'?'Sign in':'Sign in / Register'}</button>
+   {open&&<LoginPanel audience={loginAudience} onSignedIn={()=>setOpen(false)}/>}
   </>}
   {error&&<p role="alert">{error}</p>}
  </div>;

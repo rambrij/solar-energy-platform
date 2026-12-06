@@ -31,30 +31,28 @@ export default function CustomerInstallations(){
   return()=>{active=false;};
  },[selected]);
 
- return <section className="customer-installations" aria-labelledby="customer-installations-title" aria-busy={loading}>
-  <header><span className="eyebrow">My purchases</span><h2 id="customer-installations-title">My solar installations</h2>
-   <p>See the installation schedule and progress shared by your solar vendor.</p></header>
+ return <section className="customer-installations" aria-busy={loading}>
   {error&&<p role="alert">{error}</p>}
   {loading&&<p role="status">Loading installation updates…</p>}
   {!loading&&jobs.length===0&&!error&&<p>No installation jobs are currently registered for your paid online orders.</p>}
   {jobs.length>0&&<div className="customer-installation-layout">
    <section aria-label="Your installation jobs">
-    <h3>Your installations</h3>
+    <h2>Your installations</h2>
     {jobs.map(job=><article key={job.id}>
-     <h4>Order {job.orderId}</h4><p>{job.status.replaceAll('_',' ')}</p>
+     <h3>Order {job.orderId}</h3><p>{job.status.replaceAll('_',' ')}</p>
      <p>{new Date(job.scheduledAt).toLocaleString()}</p>
      <button type="button" className="secondary" aria-pressed={selected===job.id}
       onClick={()=>setSelected(job.id)}>View updates</button>
     </article>)}
    </section>
    {detail&&<section aria-label="Selected installation progress">
-    <h3>Installation #{detail.job.id}</h3>
+    <h2>Installation #{detail.job.id}</h2>
     <p><strong>{detail.job.status.replaceAll('_',' ')}</strong></p>
     <p>Site: {detail.job.siteAddress}</p>
     <p>Scheduled: {new Date(detail.job.scheduledAt).toLocaleString()}</p>
-    <h4>Serialized products installed</h4>
+    <h3>Serialized products installed</h3>
     {detail.serialAssets.length===0?<p>No serialized product units have been linked to this installation yet.</p>:<ul>{detail.serialAssets.map(asset=><li key={asset.id}>{asset.productName} — Serial number {asset.serialNumber}</li>)}</ul>}
-    <h4>Progress history</h4>
+    <h3>Progress history</h3>
     {detail.events.length===0?<p>No progress updates have been shared yet.</p>:<ol>{detail.events.map(event=><li key={event.id}>
      <strong>{event.status.replaceAll('_',' ')}</strong> · {event.note}
      <small> {new Date(event.occurredAt).toLocaleString()}</small>

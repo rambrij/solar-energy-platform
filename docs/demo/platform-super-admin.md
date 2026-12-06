@@ -13,7 +13,7 @@ Open **Platform overview** to return to the left navigation. **Tenant subscripti
 
 | What you want to do | Where to find it |
 | --- | --- |
-| Create a tenant and its first Vendor Admin | **Tenants → Onboard a vendor tenant**. Enter the initial Vendor Admin email. A new identity receives a one-time invitation token. |
+| Create a tenant and its first Vendor Admin | **Tenants → Onboard vendor tenant**. Enter the initial Vendor Admin email. A new identity receives a one-time invitation token. |
 | Review, activate, suspend, reactivate, or close a tenant | **Tenants → Tenant directory**. Enter a lifecycle reason and select an action on the tenant row. A new tenant moves from **Pending** to **Under review**, then to **Active**. Other actions depend on its current status. |
 | Manage plans, prices, billing periods, and entitlements | **Subscription plans → Create subscription plan** for a new plan, or **Revise plan** on an existing plan. Saving a revision creates a new version and preserves the previous terms. |
 | Assign Trial, Basic, Premium, or Enterprise | **Tenant subscriptions → Assign a plan to a tenant**. Enter the vendor's numeric Tenant ID, select the offer, and choose **Create pending subscription**. See [Assign a plan](#assign-a-plan-to-a-vendor). |
@@ -29,13 +29,15 @@ Open **Platform overview** to return to the left navigation. **Tenant subscripti
 | Issue or reset platform MFA and view activity notices | **Platform identities → Issue / reset MFA** on a different provisioned platform identity. Enter a reason and share the one-time token through the approved secure channel. Activity notices appear in [Mailpit](http://localhost:8025). |
 | Simulate a vendor payment locally | Set `PAYMENTS_MOCK_ENABLED=true` with the `local` profile, then sign out of Platform and follow the [Global Customer journey](customer-journey.md#6-check-payment-and-complete-the-local-demo-order). |
 
+**Sign out** returns Platform, Vendor POS, and Customer users to the public marketplace. The current browser session is revoked. Public product browsing remains available and opening a protected workspace requires a new sign-in.
+
 ## Vendor tenant onboarding and lifecycle
 
-Open **Tenants → Onboard a vendor tenant**. Enter a unique storefront slug, display name, legal name, and the initial Vendor Admin's email. Submission creates a pending tenant, initial branch, and Vendor Admin membership. Share a newly issued invitation token once through the approved secure channel so the nominated admin can accept the invitation. If the nominated identity is already active, use its existing credentials.
+Open **Tenants → Onboard vendor tenant**. Enter a unique storefront slug, display name, legal name, and the initial Vendor Admin's email. Submission creates a pending tenant, initial branch, and Vendor Admin membership. Share a newly issued invitation token once through the approved secure channel so the nominated admin can accept the invitation. If the nominated identity is already active, use its existing credentials.
 
 1. Sign in as `PLATFORM_SUPER_ADMIN` with `PLATFORM_TENANT_CREATE` and the applicable lifecycle grants. Create the tenant using the form above. Creating the vendor means onboarding this ordinary commercial tenant.
 2. Create or choose a subscription plan and assign it using the steps below. Complete the local payment simulation if your tenant needs an active subscription to exercise the intended features.
-3. In **Tenant directory**, enter an audit reason for each lifecycle change and select the available action.
+3. In **Tenant directory**, choose **Start review** on a pending tenant. Enter an audit reason and choose **Confirm status change**. When review is complete, choose **Approve and activate**, enter the approval reason, and confirm.
 4. In the same directory, use **Set as online seller** on one ACTIVE tenant to control the single public storefront. Only Platform Super Admin users with configuration permission can change this selection; every other tenant remains POS-only.
 5. The initial Vendor Admin opens **Vendor Invitation** at `/vendor/invitation`, pastes the token and chooses their initial password. The onboarding flow assigns `VENDOR_ADMIN`. A previously activated identity signs in with its existing password. The Platform workspace does not reset an active Vendor Admin password.
 6. In a separate browser session, sign in as the invited admin, select the Vendor actor if prompted and open **Administration / Vendor Profile**. Verify that the slug and tenant name match the new tenant. Use the Vendor Admin walkthrough to test catalogue access.
@@ -57,11 +59,11 @@ Tenant activation and subscription activation are separate. The Platform actor h
 
 Required permission to add, revise, retire, or restore offers is `PLATFORM_PLAN_MANAGE`. The Plan catalogue also supports read access with `PLATFORM_SUBSCRIPTION_VIEW`.
 
-1. Open **Subscription plans → Plan catalogue → Add default plans** to create missing offers. This adds **Trial** plus **Basic**, **Premium**, and **Enterprise** in **Monthly**, **Quarterly**, and **Yearly** variants. Existing plan keys and retired offers are preserved. If an offer is inactive, choose **Restore plan** on its card.
-2. To create a custom offer, open **Subscription plans → Create subscription plan**. Enter a unique **Plan key**, a **Display name**, the full period **Price**, **Currency**, and **Billing interval**. Set **Included users**, **Storage (MB)**, **Branches**, **Warehouses**, **Eligible for trial**, **Grace days**, and **Included features**. Supply **Tax metadata JSON** and an **Invoice description**, then choose **Add plan**. Use a different key for each billing interval.
+1. Open **Subscription plans → Plan catalogue** to find the database-seeded **Trial**, **Basic**, **Premium**, and **Enterprise** offers. Basic, Premium, and Enterprise have monthly, quarterly, and yearly variants. The migration preserves existing plan keys and their versions. If an offer is inactive, choose **Restore plan** on its card.
+2. To create a custom offer, open **Subscription plans → Create subscription plan**. Enter a unique **Plan key**, a **Display name**, the full period **Price**, **Currency**, and **Billing interval**. Set **Included users**, **Storage (MB)**, **Branches**, **Warehouses**, **Eligible for trial**, **Grace days**, and **Included features**. Use **Vendor permission ceiling** to limit vendor access to explicit permission identifiers, one per line. Supply **Tax metadata JSON** and an **Invoice description**, then choose **Add plan**. Use a different key for each billing interval.
 3. To view the saved terms, expand the version on the offer's card in **Plan catalogue**. Review the interval, price, limits, and features before assigning it.
-4. To change an offer, choose **Revise plan**, edit its terms, and choose **Save plan version**. New assignments use the current version. Existing subscriptions and invoices keep their saved terms.
-5. To remove an offer from the assignment list, choose **Delete plan → Confirm delete**. This retires the offer. **Restore plan** makes it available for new assignments again.
+4. To change an offer, choose **Edit plan**, edit its terms, and choose **Update plan**. New assignments use the current version. Vendors on the plan use its current feature flags, permission ceiling, and enforced capacity limits. Existing subscriptions and invoices retain their saved billing terms.
+5. To remove an offer from the assignment list, choose **Disable plan** or **Delete plan → Confirm delete**. Both actions retire the offer and revoke its vendor access. Existing subscriptions and invoices are preserved. **Restore plan** makes the offer available again and restores access where the subscription and role still allow it.
 
 ## Assign a plan to a vendor
 
@@ -70,16 +72,16 @@ Use the `PLATFORM` actor with `PLATFORM_TENANT_VIEW` to look up the vendor and `
 ### Find the tenant ID
 
 - **Existing vendor**. Open **Tenants → Tenant directory**. Search by display name, legal name, or storefront slug. Confirm the correct row and copy the number shown after `#` under the vendor name. Check **Tenant subscriptions → Subscription history** for this tenant ID before assigning a plan.
-- **New vendor**. Open **Tenants → Onboard a vendor tenant**, fill **Store slug**, **Display name**, **Legal name**, and **Initial Vendor Admin email**, then choose **Create vendor tenant**. In **Tenant directory**, copy the ID from the new **Pending** row. You can assign its plan while onboarding. Before testing vendor operations, enter a lifecycle reason and use **UNDER REVIEW**, then **ACTIVE**, and have the invited Vendor Admin complete account activation.
+- **New vendor**. Open **Tenants → Onboard vendor tenant**, fill **Store slug**, **Display name**, **Legal name**, and **Initial Vendor Admin email**, then choose **Create vendor tenant**. In **Tenant directory**, copy the ID from the new **Pending** row. You can assign its plan while onboarding. Before testing vendor operations, enter a lifecycle reason and use **UNDER REVIEW**, then **ACTIVE**, and have the invited Vendor Admin complete account activation.
 
 ### Select the offer and create the subscription
 
 1. In the top bar, open **Tenant subscriptions → Assign a plan to a tenant**.
-2. Enter the numeric **Tenant ID**. From **Plan**, choose **Trial** or the approved paid offer, such as **Basic · Monthly**, **Premium · Quarterly**, or **Enterprise · Yearly**. Check the displayed version number. If the list is empty or the offer is missing, return to **Subscription plans → Plan catalogue** to add defaults or restore the offer, then refresh **Tenant subscriptions**.
+2. Enter the numeric **Tenant ID**. From **Plan**, choose **Trial** or the approved paid offer, such as **Basic · Monthly**, **Premium · Quarterly**, or **Enterprise · Yearly**. Check the displayed version number. If the list is empty or the offer is missing, return to **Subscription plans → Plan catalogue** to review or restore the offer, then refresh **Tenant subscriptions**.
 3. Enter **Billing period start**. For a paid offer, leave **Billing period** on **Use plan interval** to calculate the end from the saved monthly, quarterly, or yearly interval. If the start day does not exist in the target month, the calculation uses the last day of that month. To set an explicit initial period, choose **Enter end date** and enter an end after the start.
-4. For **Trial**, the preset costs ₹0, has a monthly interval, and is marked **Eligible for trial**. If the approved initial period is 14 days, choose **Enter end date**. For example, a start of 1 December and an end of 15 December are 14 days apart. Trial assignment uses the same pending workflow as paid plans. The trial flag does not activate the subscription, schedule a conversion, or change the renewal interval.
-5. Enter a **Reason** of up to 500 characters, then choose **Create pending subscription**. In **Subscription history**, verify the tenant ID, plan, version, dates, and **PENDING** status. Open **Billing and events → Saved subscription terms → Saved feature entitlements** to check exactly what was assigned.
-6. Subscription activation requires a verified platform payment outcome, including for a ₹0 offer. For a local-only walkthrough, see [Simulate subscription invoicing, retries, and reactivation](#simulate-subscription-invoicing-retries-and-reactivation). Once the tenant and subscription are active, sign in separately as its Vendor Admin and confirm access matches both the assigned features and the vendor role.
+4. For **Trial**, the preset costs ₹0, has a monthly interval, and is marked **Eligible for trial**. If the approved initial period is 14 days, choose **Enter end date**. For example, a start of 1 December and an end of 15 December are 14 days apart. A current no-charge trial becomes active when assigned. It does not schedule a paid conversion.
+5. Enter a **Reason** of up to 500 characters, then choose **Assign subscription**. In **Subscription history**, verify the tenant ID, plan, version, dates, and status. Paid subscriptions are pending until verified payment. Open **Billing and events → Saved subscription terms → Saved feature entitlements** to check exactly what was assigned.
+6. Paid subscription activation requires a verified platform payment outcome. Vendor workspace access also requires an approved active tenant and an activated employee account. For a local-only walkthrough, see [Simulate subscription invoicing, retries, and reactivation](#simulate-subscription-invoicing-retries-and-reactivation). Once the tenant and subscription are active, sign in separately as its Vendor Admin and confirm access matches both the assigned features and the vendor role.
 
 ### Existing subscriptions and assignment errors
 
@@ -109,13 +111,13 @@ Each saved plan version has one billing interval, one price, and its own entitle
 | Premium | ₹2,999 | ₹8,367 | ₹28,790 |
 | Enterprise | From ₹9,999 | From ₹26,997 | From ₹89,991 |
 
-**Add default plans** uses the INR amounts above before tax and leaves tax metadata empty for review. Enterprise starts at the listed minimums. Review and revise the saved prices and taxes before assigning plans. The Trial preset is ₹0 with a monthly billing interval and the **Eligible for trial** flag. Use an explicit initial end date if a shorter period is approved.
+The seeded plan catalogue uses the INR amounts above before tax and leaves tax metadata empty for review. Enterprise starts at the listed minimums. Review and revise the saved prices and taxes before assigning plans. The Trial preset is ₹0 with a monthly billing interval and the **Eligible for trial** flag. Use an explicit initial end date if a shorter period is approved.
 
 | Default preset | Included users | Storage (MB) | Branches | Warehouses | Included features | Grace days |
 | --- | --- | --- | --- | --- | --- | --- |
-| Trial | 1 | 512 | 1 | 0 | Point of sale and Catalogue | 0 |
-| Basic | 2 | 1,024 | 1 | 0 | Trial features plus Inventory, Staff and roles, Leads, Quotations, Orders, and Reporting | 7 |
-| Premium | 6 | 10,240 | 3 | 2 | All supported features in the matrix below | 7 |
+| Trial | 1 | 512 | 1 | 0 | Core cash POS, catalogue, and profile viewing | 0 |
+| Basic | 3 | 2,048 | 1 | 0 | Trial features plus Inventory, Staff and roles, Leads, Quotations, Orders, and Reporting | 7 |
+| Premium | 12 | 10,240 | 3 | 2 | Basic plus CRM, Returns, Finance, Shipments, and additional POS permissions | 7 |
 | Enterprise | 50 | 51,200 | 10 | 10 | All supported features in the matrix below | 7 |
 
 The included user count includes the Vendor Admin. These starter limits apply to each interval within a tier. Review them before assignment and adjust them through a new version.

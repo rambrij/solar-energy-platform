@@ -28,7 +28,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest(properties={"spring.datasource.url=${TEST_DB_URL:jdbc:h2:mem:pos;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1}","spring.datasource.username=${TEST_DB_USER:sa}","spring.datasource.password=${TEST_DB_PASSWORD:}","checkout.cleanup-enabled=false","marketplace.multi-vendor-test-fixtures=true"})
 @AutoConfigureMockMvc
 @org.springframework.test.context.ActiveProfiles("test")
-@org.springframework.test.context.TestPropertySource(properties={"payments.mock-enabled=true","management.health.mail.enabled=false"})
+@org.springframework.test.context.TestPropertySource(properties={"payments.mock-payment-enabled=true","management.health.mail.enabled=false"})
 @org.springframework.test.context.TestExecutionListeners(listeners=org.springframework.test.context.support.DependencyInjectionTestExecutionListener.class,inheritListeners=false)
 class PosTest {
  @org.springframework.beans.factory.annotation.Autowired org.springframework.mail.javamail.JavaMailSender mailSender;
@@ -76,7 +76,15 @@ class PosTest {
   update("DELETE FROM order_buyer_snapshots");
   update("DELETE FROM vendor_payment_attempts");
   update("UPDATE tenants SET online_branch_id=NULL");
-  for(String table:List.of("subscription_events","subscription_payments","subscription_invoices","tenant_subscriptions","subscription_plan_versions","subscription_plans","catalog_change_events","branch_settings_events","identity_security_events","identity_refresh_tokens","platform_mfa_enrollment_tokens","platform_support_access","vendor_access_audit_events","employee_register_assignments","employee_role_assignments","vendor_role_permissions","vendor_roles","pos_customer_challenges","tenant_customers","catalog_discount_policy","receipt_document_audit","report_export_audit","pos_cash_refund_items","pos_cash_refunds","inventory_return_dispositions","pos_return_events","pos_return_items","pos_returns","catalog_promotion_audit","catalog_promotions","product_categories","catalog_categories","stock_reservations","vendor_invoices","installation_events","installation_jobs","inventory_ledger","order_items","orders","cart_items","carts","customer_profiles","platform_user_permissions","pos_shift_reviews","pos_cash_movements","pos_audit","pos_sessions","registers","inventory","pos_stock_locations","products","employees","branches","tenants")) update("DELETE FROM "+table);
+  for(String table:List.of("quotation_audit_events","quotation_lines","quotation_revisions",
+      "quotations","site_surveys","marketplace_enquiry_status_events","marketplace_enquiries"))
+   update("DELETE FROM "+table);
+  for(String table:List.of("subscription_events","subscription_payments","subscription_invoices","tenant_subscriptions"))
+   update("DELETE FROM "+table);
+  // MySQL suites share a migrated schema. Keep the catalogue created by Flyway for later test classes.
+  update("DELETE FROM subscription_plan_versions WHERE created_by<>'system:default-plan-catalogue'");
+  update("DELETE FROM subscription_plans WHERE NOT EXISTS (SELECT 1 FROM subscription_plan_versions v WHERE v.plan_id=subscription_plans.id)");
+  for(String table:List.of("catalog_change_events","branch_settings_events","identity_security_events","identity_refresh_tokens","platform_mfa_enrollment_tokens","platform_support_access","vendor_access_audit_events","employee_register_assignments","employee_role_assignments","vendor_role_permissions","vendor_roles","pos_customer_challenges","tenant_customers","catalog_discount_policy","receipt_document_audit","report_export_audit","pos_cash_refund_items","pos_cash_refunds","inventory_return_dispositions","pos_return_events","pos_return_items","pos_returns","catalog_promotion_audit","catalog_promotions","product_categories","catalog_categories","stock_reservations","vendor_invoices","installation_events","installation_jobs","inventory_ledger","order_items","orders","cart_items","carts","customer_profiles","platform_user_permissions","pos_shift_reviews","pos_cash_movements","pos_audit","pos_sessions","registers","inventory","pos_stock_locations","products","employees","branches","tenants")) update("DELETE FROM "+table);
   update("DELETE FROM users WHERE id>0");
   update("INSERT INTO tenants(id,name,slug,legal_name,lifecycle_status) VALUES(1,'Vendor A','vendor-1','Vendor A','ACTIVE'),(2,'Vendor B','vendor-2','Vendor B','ACTIVE')");
   update("INSERT INTO branches(id,tenant_id,name) VALUES(1,1,'A'),(2,2,'B')");
@@ -1511,6 +1519,168 @@ class PosTest {
   org.springframework.security.core.context.SecurityContextHolder.setContext(context);
   try{return action.get();}finally{org.springframework.security.core.context.SecurityContextHolder.setContext(previous);}
  }
+ @Test
+ @org.springframework.transaction.annotation.Transactional
+ void customerTracksOnlyExplicitlyLinkedRequestsAndTheirSurveySchedules() throws Exception {
+  customers();
+  update("UPDATE users SET username='request-owner@example.test' WHERE id=100");
+  var owner=bearer("request-owner@example.test","CustomerPassword");
+  var submitPath="/api/v1/marketplace/vendors/vendor-1/enquiries";
+  String request="{\"contactName\":\"Buyer\",\"contactEmail\":\"request-owner@example.test\",\"message\":\"Request a Site Survey\",\"productId\":1,\"consent\":true";
+  mvc.perform(post(submitPath).with(csrf()).contentType("application/json").content(request+"}"))
+   .andExpect(status().isCreated());
+  var linked=mvc.perform(post(submitPath).with(owner).with(csrf()).contentType("application/json")
+      .content(request+",\"linkToAccount\":true}"))
+   .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+  long id=new com.fasterxml.jackson.databind.ObjectMapper().readTree(linked).path("id").asLong();
+  update("""
+      INSERT INTO site_surveys(tenant_id,enquiry_id,site_address,scheduled_at,status,assigned_to,
+        created_by,updated_by,created_at,updated_at,notes)
+      VALUES(1,?,'Private site address',?,'SCHEDULED','alice','alice','alice',
+        CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,'Internal note')
+      """,id,java.sql.Timestamp.from(java.time.Instant.now().plusSeconds(3600)));
+  mvc.perform(get("/api/v1/customer/requests").with(owner))
+   .andExpect(status().isOk())
+   .andExpect(jsonPath("$.length()").value(1))
+   .andExpect(jsonPath("$[0].id").value(id))
+   .andExpect(jsonPath("$[0].history[0].status").value("NEW"))
+   .andExpect(jsonPath("$[0].surveys[0].status").value("SCHEDULED"))
+   .andExpect(jsonPath("$[0].surveys[0].notes").doesNotExist())
+   .andExpect(jsonPath("$[0].surveys[0].siteAddress").doesNotExist());
+  long surveyId=db.queryForObject("SELECT id FROM site_surveys WHERE tenant_id=1 AND enquiry_id=?",Long.class,id);
+  String confirmationPath="/api/v1/customer/site-surveys/"+surveyId+"/confirmation";
+  mvc.perform(post(confirmationPath).with(bearer("other-customer","OtherPassword")).with(csrf())
+      .contentType("application/json").content("{\"expectedVersion\":0}"))
+   .andExpect(status().isNotFound());
+  mvc.perform(post(confirmationPath).with(owner).with(csrf())
+      .contentType("application/json").content("{\"expectedVersion\":0}"))
+   .andExpect(status().isOk()).andExpect(jsonPath("$.confirmed").value(true));
+  mvc.perform(get("/api/v1/customer/requests").with(owner))
+   .andExpect(status().isOk()).andExpect(jsonPath("$[0].surveys[0].confirmedAt").isNotEmpty());
+  var vendor=bearer("alice","StaffPasswordForTests");
+  String updatePath="/api/v1/vendor/site-surveys/"+surveyId;
+  long confirmedVersion=db.queryForObject("SELECT version FROM site_surveys WHERE id=?",Long.class,surveyId);
+  java.time.Instant newDate=java.time.Instant.now().plusSeconds(7200);
+  String rescheduleBody="""
+    {"status":"SCHEDULED","expectedVersion":%d,"scheduledAt":"%s","reason":"Customer requested a different time"}
+    """.formatted(confirmedVersion,newDate);
+  mvc.perform(patch(updatePath).with(bearer("bob","StaffPasswordForTests"))
+      .contentType("application/json").content(rescheduleBody))
+   .andExpect(status().isNotFound());
+  mvc.perform(patch(updatePath).with(vendor).contentType("application/json")
+      .content(rescheduleBody.replace(newDate.toString(),java.time.Instant.now().minusSeconds(60).toString())))
+   .andExpect(status().isBadRequest());
+  mvc.perform(patch(updatePath).with(vendor).contentType("application/json").content(rescheduleBody))
+   .andExpect(status().isOk()).andExpect(jsonPath("$.customerConfirmedAt").doesNotExist());
+  mvc.perform(post(confirmationPath).with(owner).with(csrf()).contentType("application/json")
+      .content("{\"expectedVersion\":"+confirmedVersion+"}"))
+   .andExpect(status().isConflict());
+  mvc.perform(get("/api/v1/customer/requests").with(owner))
+   .andExpect(status().isOk()).andExpect(jsonPath("$[0].surveys[0].confirmedAt").doesNotExist())
+   .andExpect(jsonPath("$[0].surveys[0].status").value("SCHEDULED"));
+  long newVersion=db.queryForObject("SELECT version FROM site_surveys WHERE id=?",Long.class,surveyId);
+  mvc.perform(post(confirmationPath).with(owner).with(csrf()).contentType("application/json")
+      .content("{\"expectedVersion\":"+newVersion+"}")).andExpect(status().isOk());
+  long completionVersion=db.queryForObject("SELECT version FROM site_surveys WHERE id=?",Long.class,surveyId);
+  mvc.perform(patch(updatePath).with(vendor).contentType("application/json").content("""
+    {"status":"COMPLETED","expectedVersion":%d,"reason":"Visit complete",
+     "findings":"Private roof measurements","customerSummary":"Roof can support the proposed array"}
+    """.formatted(completionVersion))).andExpect(status().isOk());
+  mvc.perform(get("/api/v1/customer/requests").with(owner)).andExpect(status().isOk())
+   .andExpect(jsonPath("$[0].surveys[0].status").value("COMPLETED"))
+   .andExpect(jsonPath("$[0].surveys[0].summary").value("Roof can support the proposed array"))
+   .andExpect(jsonPath("$[0].surveys[0].findings").doesNotExist());
+  mvc.perform(get("/api/v1/customer/requests").with(bearer("other-customer","OtherPassword")))
+   .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+  mvc.perform(get("/api/v1/customer/requests").with(bearer("alice","StaffPasswordForTests")))
+   .andExpect(status().isForbidden());
+  mvc.perform(get("/api/v1/customer/requests").with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.anonymous()))
+   .andExpect(status().isUnauthorized());
+ }
+ @Test void generalEnquiryStatusIsSharedOnlyWithItsOwnerAndVendor() throws Exception {
+  customers();
+  update("UPDATE users SET username='enquiry-owner@example.test' WHERE id=100");
+  var customer=bearer("enquiry-owner@example.test","CustomerPassword");
+  var vendor=bearer("alice","StaffPasswordForTests");
+  String leads="/api/v1/vendor/leads";
+  var receipt=mvc.perform(post("/api/v1/marketplace/vendors/vendor-1/enquiries").with(customer).with(csrf())
+      .contentType("application/json").content("""
+       {"contactName":"Buyer","contactEmail":"enquiry-owner@example.test","message":"General Enquiry",
+        "consent":true,"linkToAccount":true}
+       """)).andExpect(status().isCreated()).andReturn().getResponse();
+  long id=new com.fasterxml.jackson.databind.ObjectMapper().readTree(receipt.getContentAsString()).path("id").asLong();
+  mvc.perform(get(leads).with(vendor)).andExpect(status().isOk()).andExpect(jsonPath("$[0].id").value(id));
+  mvc.perform(get(leads).with(bearer("bob","StaffPasswordForTests")))
+   .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+  String contacted="{\"status\":\"CONTACTED\",\"reason\":\"Replied to question\",\"expectedVersion\":0}";
+  mvc.perform(patch(leads+"/"+id).with(vendor).contentType("application/json")
+      .content(contacted.replace("CONTACTED","QUALIFIED"))).andExpect(status().isConflict());
+  mvc.perform(patch(leads+"/"+id).with(vendor).contentType("application/json").content(contacted))
+   .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("CONTACTED"));
+  mvc.perform(get("/api/v1/customer/requests").with(customer)).andExpect(status().isOk())
+   .andExpect(jsonPath("$[0].history[0].status").value("NEW"))
+   .andExpect(jsonPath("$[0].history[1].status").value("CONTACTED"))
+   .andExpect(jsonPath("$[0].history[1].reason").doesNotExist());
+  mvc.perform(get("/api/v1/customer/requests").with(bearer("other-customer","OtherPassword")))
+   .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+ }
+
+ @Test void customerQuotationDecisionCreatesOnlyOneDraftAndCannotBeReversed() throws Exception {
+  customers();
+  update("UPDATE users SET username='quote-owner@example.test' WHERE id=100");
+  var customer=bearer("quote-owner@example.test","CustomerPassword");
+  var vendor=bearer("alice","StaffPasswordForTests");
+  var json=new com.fasterxml.jackson.databind.ObjectMapper();
+  var receipt=mvc.perform(post("/api/v1/marketplace/vendors/vendor-1/enquiries").with(customer).with(csrf())
+      .contentType("application/json").content("""
+       {"contactName":"Buyer","contactEmail":"quote-owner@example.test","productId":1,
+        "message":"Get a Quotation","consent":true,"linkToAccount":true}
+       """)).andExpect(status().isCreated()).andReturn().getResponse();
+  long leadId=json.readTree(receipt.getContentAsString()).path("id").asLong();
+  var offer=mvc.perform(post("/api/v1/vendor/quotations").with(vendor).contentType("application/json")
+      .content("""
+       {"enquiryId":%d,"items":[{"productId":1,"quantity":1}],"validityDays":10,"reason":"Customer request"}
+       """.formatted(leadId))).andExpect(status().isOk()).andReturn().getResponse();
+  long quoteId=json.readTree(offer.getContentAsString()).path("id").asLong();
+  String decisions="/api/v1/customer/quotations/"+quoteId+"/revisions/1/decision";
+  mvc.perform(post(decisions).with(bearer("other-customer","OtherPassword")).contentType("application/json")
+      .content("{\"accept\":true}")).andExpect(status().isNotFound());
+  mvc.perform(post(decisions).with(customer).contentType("application/json")
+      .content("{\"accept\":false,\"reason\":\"Please revise the terms\"}"))
+   .andExpect(status().isOk()).andExpect(jsonPath("$.quotation.revisions[0].status").value("REJECTED"));
+  mvc.perform(post("/api/v1/vendor/quotations/"+quoteId+"/revisions").with(vendor).contentType("application/json")
+      .content("""
+       {"items":[{"productId":1,"quantity":1}],"validityDays":10,"reason":"Revised terms"}
+       """)).andExpect(status().isOk()).andExpect(jsonPath("$.revisions[1].status").value("SENT"));
+  mvc.perform(post(decisions).with(customer).contentType("application/json").content("{\"accept\":true}"))
+   .andExpect(status().isConflict());
+  decisions="/api/v1/customer/quotations/"+quoteId+"/revisions/2/decision";
+  var converted=mvc.perform(post(decisions).with(customer).contentType("application/json").content("""
+   {"accept":true,"deliveryAddress":"12 Solar Park\\n411001"}
+   """))
+   .andExpect(status().isOk()).andExpect(jsonPath("$.quotation.status").value("CONVERTED"))
+   .andExpect(jsonPath("$.order.status").value("DRAFT")).andReturn().getResponse();
+  String orderId=json.readTree(converted.getContentAsString()).path("order").path("id").asText();
+  mvc.perform(post(decisions).with(customer).contentType("application/json").content("{\"accept\":true}"))
+   .andExpect(status().isOk()).andExpect(jsonPath("$.order.id").value(orderId));
+  mvc.perform(post(decisions).with(customer).contentType("application/json")
+      .content("{\"accept\":false,\"reason\":\"Changed my mind\"}")).andExpect(status().isConflict());
+  mvc.perform(get("/api/v1/vendor/quotations").with(vendor)).andExpect(status().isOk())
+   .andExpect(jsonPath("$[0].convertedOrderId").value(orderId))
+   .andExpect(jsonPath("$[0].revisions[1].status").value("ACCEPTED"));
+  assertThat(db.queryForObject("SELECT address FROM order_buyer_snapshots WHERE tenant_id=1 AND order_id=?",
+      String.class,orderId)).isEqualTo("12 Solar Park\n411001");
+  String payment="/api/v1/customer/checkout/drafts/"+orderId+"/payment";
+  var started=mvc.perform(post(payment).with(customer).contentType("application/json")
+      .content("{\"method\":\"UPI\"}")).andExpect(status().isOk()).andReturn().getResponse();
+  String attemptId=json.readTree(started.getContentAsString()).path("attemptId").asText();
+  mvc.perform(post(payment+"/mock-confirm").with(customer).contentType("application/json")
+      .content("{\"attemptId\":\""+attemptId+"\"}")).andExpect(status().isOk())
+   .andExpect(jsonPath("$.state").value("CONFIRMED"));
+  mvc.perform(get("/api/v1/customer/orders/"+orderId).with(customer)).andExpect(status().isOk())
+   .andExpect(jsonPath("$.order.status").value("PAID"));
+ }
+
  @Test void onlineMarketplaceExposesOnlyThePlatformSelectedSellerWhileOtherVendorsRetainPosAccess() throws Exception {
   customers();update("DELETE FROM platform_configuration WHERE config_key='MARKETPLACE.ONLINE_VENDOR'");update("UPDATE tenants SET slug='saumya-rooftops' WHERE id=1");
   mvc.perform(get("/api/v1/marketplace/storefront")).andExpect(status().isNotFound());
@@ -2923,14 +3093,15 @@ class PosTest {
   db.update("INSERT INTO pos_return_events(id,tenant_id,return_id,actor,action,note,created_at) VALUES('p2-cross-event-b',2,?,'bob','REQUESTED','B event',CURRENT_TIMESTAMP)",returnB);
 
   BigDecimal totalA=db.queryForObject("SELECT total FROM orders WHERE tenant_id=1 AND id=?",BigDecimal.class,orderA);
+  BigDecimal paymentOrderTotalB=db.queryForObject("SELECT total FROM orders WHERE tenant_id=2 AND id=?",BigDecimal.class,orderB);
   BigDecimal netA=db.queryForObject("SELECT price*quantity FROM order_items WHERE tenant_id=1 AND order_id=? AND product_id=1",BigDecimal.class,orderA);
   BigDecimal taxA=db.queryForObject("SELECT tax FROM order_items WHERE tenant_id=1 AND order_id=? AND product_id=1",BigDecimal.class,orderA);
   Long receiptA=db.queryForObject("SELECT receipt_number FROM orders WHERE tenant_id=1 AND id=?",Long.class,orderA);
   db.update("INSERT INTO vendor_invoices(tenant_id,order_id,invoice_number,seller_name,outlet_name,total) VALUES(1,?,'P2-CROSS-INVOICE-A','Vendor A','A',?)",orderA,totalA);
   db.update("""
-    INSERT INTO vendor_payment_attempts(id,tenant_id,order_id,method,merchant_account,state,amount,created_at,idempotency_key,request_hash)
-    VALUES('p2-cross-payment-a',1,?,'UPI','merchant-a','PENDING',?,CURRENT_TIMESTAMP,'p2-cross-payment-key-a',REPEAT('a',64))
-    """,orderA,totalA);
+    INSERT INTO vendor_payment_attempts(id,tenant_id,order_id,method,merchant_account,state,amount,order_total,provider_key,created_at,idempotency_key,request_hash)
+    VALUES('p2-cross-payment-a',1,?,'UPI','merchant-a','PENDING',?,?,'MOCK',CURRENT_TIMESTAMP,'p2-cross-payment-key-a',REPEAT('a',64))
+    """,orderA,totalA,totalA);
   db.update("""
     INSERT INTO receipt_document_audit(id,tenant_id,branch_id,order_id,actor,reason,content_sha256,content_length,created_at)
     VALUES('p2-cross-receipt-a',1,1,?,'alice','Copy requested',REPEAT('a',64),128,CURRENT_TIMESTAMP)
@@ -2994,9 +3165,9 @@ class PosTest {
     VALUES(1,?,'P2-CROSS-INVOICE-B','Vendor A','A',100)
     """,orderB)).isInstanceOf(org.springframework.dao.DataAccessException.class);
   assertThatThrownBy(()->db.update("""
-    INSERT INTO vendor_payment_attempts(id,tenant_id,order_id,method,merchant_account,state,amount,created_at,idempotency_key,request_hash)
-    VALUES('p2-cross-payment-bad',1,?,'UPI','merchant-a','PENDING',100,CURRENT_TIMESTAMP,'p2-cross-payment-key-bad',REPEAT('b',64))
-    """,orderB)).isInstanceOf(org.springframework.dao.DataAccessException.class);
+    INSERT INTO vendor_payment_attempts(id,tenant_id,order_id,method,merchant_account,state,amount,order_total,provider_key,created_at,idempotency_key,request_hash)
+    VALUES('p2-cross-payment-bad',1,?,'UPI','merchant-a','PENDING',?,?,'MOCK',CURRENT_TIMESTAMP,'p2-cross-payment-key-bad',REPEAT('b',64))
+    """,orderB,paymentOrderTotalB,paymentOrderTotalB)).isInstanceOf(org.springframework.dao.DataAccessException.class);
   assertThatThrownBy(()->db.update("""
     INSERT INTO receipt_document_audit(id,tenant_id,branch_id,order_id,actor,reason,content_sha256,content_length,created_at)
     VALUES('p2-cross-receipt-bad',1,1,?,'alice','Cross tenant copy',REPEAT('b',64),128,CURRENT_TIMESTAMP)
@@ -3041,9 +3212,9 @@ class PosTest {
   Long receiptB=db.queryForObject("SELECT receipt_number FROM orders WHERE tenant_id=2 AND id=?",Long.class,orderB);
   db.update("INSERT INTO vendor_invoices(tenant_id,order_id,invoice_number,seller_name,outlet_name,total) VALUES(2,?,'P2-CROSS-INVOICE-B','Vendor B','B',?)",orderB,totalB);
   db.update("""
-    INSERT INTO vendor_payment_attempts(id,tenant_id,order_id,method,merchant_account,state,amount,created_at,idempotency_key,request_hash)
-    VALUES('p2-cross-payment-b',2,?,'UPI','merchant-b','PENDING',?,CURRENT_TIMESTAMP,'p2-cross-payment-key-b',REPEAT('b',64))
-    """,orderB,totalB);
+    INSERT INTO vendor_payment_attempts(id,tenant_id,order_id,method,merchant_account,state,amount,order_total,provider_key,created_at,idempotency_key,request_hash)
+    VALUES('p2-cross-payment-b',2,?,'UPI','merchant-b','PENDING',?,?,'MOCK',CURRENT_TIMESTAMP,'p2-cross-payment-key-b',REPEAT('b',64))
+    """,orderB,totalB,totalB);
   db.update("""
     INSERT INTO receipt_document_audit(id,tenant_id,branch_id,order_id,actor,reason,content_sha256,content_length,created_at)
     VALUES('p2-cross-receipt-b',2,2,?,'bob','Copy requested',REPEAT('b',64),128,CURRENT_TIMESTAMP)
@@ -3069,9 +3240,9 @@ class PosTest {
 
   assertThatThrownBy(()->db.update("INSERT INTO vendor_invoices(tenant_id,order_id,invoice_number,seller_name,outlet_name,total) VALUES(2,?,'P2-CROSS-INVOICE-REVERSE','Vendor B','B',100)",orderA)).isInstanceOf(org.springframework.dao.DataAccessException.class);
   assertThatThrownBy(()->db.update("""
-    INSERT INTO vendor_payment_attempts(id,tenant_id,order_id,method,merchant_account,state,amount,created_at,idempotency_key,request_hash)
-    VALUES('p2-cross-payment-reverse',2,?,'UPI','merchant-b','PENDING',100,CURRENT_TIMESTAMP,'p2-cross-payment-key-reverse',REPEAT('b',64))
-    """,orderA)).isInstanceOf(org.springframework.dao.DataAccessException.class);
+    INSERT INTO vendor_payment_attempts(id,tenant_id,order_id,method,merchant_account,state,amount,order_total,provider_key,created_at,idempotency_key,request_hash)
+    VALUES('p2-cross-payment-reverse',2,?,'UPI','merchant-b','PENDING',?,?,'MOCK',CURRENT_TIMESTAMP,'p2-cross-payment-key-reverse',REPEAT('b',64))
+    """,orderA,totalA,totalA)).isInstanceOf(org.springframework.dao.DataAccessException.class);
   assertThatThrownBy(()->db.update("""
     INSERT INTO receipt_document_audit(id,tenant_id,branch_id,order_id,actor,reason,content_sha256,content_length,created_at)
     VALUES('p2-cross-receipt-reverse',2,2,?,'bob','Cross tenant copy',REPEAT('b',64),128,CURRENT_TIMESTAMP)
@@ -3909,6 +4080,7 @@ class PosTest {
  }
 
  private String matrixPatternValue(String regex,String field){
+  if(regex.contains("ON_GRID")&&regex.contains("OFF_GRID")&&regex.contains("HYBRID"))return "ON_GRID";
   if(regex.contains("BRANCH")&&regex.contains("WAREHOUSE"))return "BRANCH";
   if(regex.contains("CONTACTED")&&regex.contains("QUALIFIED")&&regex.contains("LOST"))return "CONTACTED";
   if(regex.contains("{64}")||regex.contains("64}"))return "0".repeat(64);
@@ -3987,7 +4159,7 @@ class PosTest {
    if(n.contains("expectedversion"))return 0L;
    if(n.contains("role")){Long role=db.queryForObject("SELECT MIN(id) FROM vendor_roles WHERE tenant_id=910001",Long.class);return role==null?1L:role;}
    if(n.contains("category")){Long category=db.queryForObject("SELECT MIN(id) FROM catalog_categories WHERE tenant_id=910001",Long.class);return category==null?1L:category;}
-   if(n.contains("plan")){Long plan=db.queryForObject("SELECT MIN(id) FROM subscription_plans",Long.class);return plan==null?1L:plan;}
+   if(n.contains("plan")){return db.queryForObject("SELECT id FROM subscription_plans WHERE plan_key='p006-matrix-fixture-plan'",Long.class);}
    return 1L;
   }
   if(type==Integer.class||type==int.class){
@@ -4455,6 +4627,12 @@ class PosTest {
         {"expectedVersion":0,"returnWindowDays":14,"reason":"P006 authorization probe"}
         """);
       }
+     }
+     // The generic DTO probe cannot infer a valid HTTPS datasheet URL.
+     // Supply valid input so the persisted actor reaches authorization/service logic.
+     if(controllerType.getSimpleName().equals("SolarPackageController")
+         &&(handler.getMethod().getName().equals("create")||handler.getMethod().getName().equals("update"))){
+      request.contentType("application/json").content("{\"sku\":\"SOL-WAAREE-3KW-ON\",\"name\":\"Waaree 3 kW On-Grid\",\"brand\":\"Waaree\",\"systemType\":\"ON_GRID\",\"batteryIncluded\":false,\"warrantySummary\":\"Model-specific warranty cards apply.\",\"technicalSpecifications\":\"6 x 550Wp panels and a 3kW grid inverter.\",\"description\":\"Runtime authorization probe package.\",\"systemCapacityKw\":3.000,\"packagePrice\":189500.00,\"taxRate\":5.00,\"published\":true,\"expectedVersion\":0,\"reason\":\"Runtime authorization probe\",\"items\":[{\"productId\":951003,\"quantity\":6,\"componentRole\":\"PANEL\",\"ratedPowerWatts\":550,\"datasheetUrl\":\"https://shop.waaree.com/waaree-550wp-144cells-44-volts-framed-dual-glass-mono-perc-bifacial-solar-module/\"}]}");
      }
      var response=performInRollbackTransaction(request);
      // P0-02 negative persisted-actor matrix: execute the same live request

@@ -20,6 +20,8 @@ it('creates and assigns a tenant service request and records status progress',as
  });
  render(<VendorServiceRequests/>);
  await screen.findByText('Case #12 · Panel inspection');
+ expect(screen.queryByLabelText('Customer order')).toBeNull();
+ fireEvent.click(screen.getByRole('button',{name:'Open service request'}));
  fireEvent.change(screen.getByLabelText('Customer order'),{target:{value:'order-12'}});
  fireEvent.change(screen.getByLabelText('Subject'),{target:{value:'Panel inspection'}});
  fireEvent.change(screen.getByLabelText('Issue details'),{target:{value:'Customer reports reduced output'}});

@@ -69,7 +69,8 @@ public class AuthenticationController {
  @PostMapping("/logout") @PreAuthorize("permitAll()")
  public Object logout(@CookieValue(name="solar-refresh",required=false) String token) {
   service.logout(token);
-  return ResponseEntity.ok().header(HttpHeaders.SET_COOKIE,cookie("",Duration.ZERO).toString()).body(Map.of("loggedOut",true));
+  return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+    .header(HttpHeaders.SET_COOKIE,cookie("",Duration.ZERO).toString()).body(Map.of("loggedOut",true));
  }
  @PostMapping("/sessions/revoke-others") @PreAuthorize("hasAuthority('CUSTOMER')")
  public Object revokeCustomerOtherSessions(java.security.Principal actor) {

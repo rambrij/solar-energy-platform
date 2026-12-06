@@ -37,11 +37,9 @@ export default function CustomerServiceRequests(){
   try{const result=await marketplaceApi('/api/v1/customer/service-requests/'+id) as Detail;setDetails(v=>({...v,[id]:result}));}
   catch(e){setError((e as Error).message||'Service request history could not be loaded.');}
  }
- return <section className="customer-service-requests" aria-labelledby="customer-service-requests-title" aria-busy={busy}>
-  <header><span className="eyebrow">My purchases</span><h2 id="customer-service-requests-title">Service & support</h2>
-   <p>Request help with an eligible paid order and follow customer-visible updates from your vendor.</p></header>
+ return <section className="customer-service-requests" aria-busy={busy}>
   {error&&<p role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}
-  <section aria-label="Create customer service request"><h3>Request support</h3>
+  <section aria-label="Create customer service request"><h2>Request support</h2>
    {orders.length===0?<p>No eligible paid online orders are available for a new service request.</p>:<form onSubmit={create}>
     <label>Order<select required value={orderId} onChange={e=>setOrderId(e.target.value)}><option value="">Select your order</option>{orders.map(o=><option key={o.orderId} value={o.orderId}>{o.orderId} · {o.sellerName}</option>)}</select></label>
     <label>Subject<input required maxLength={160} value={subject} onChange={e=>setSubject(e.target.value)}/></label>
@@ -50,9 +48,9 @@ export default function CustomerServiceRequests(){
     <button disabled={busy||!orderId||!subject.trim()||!description.trim()}>Submit support request</button>
    </form>}
   </section>
-  <section aria-label="My service requests"><h3>Your service requests</h3>
+  <section aria-label="My service requests"><h2>Your service requests</h2>
    {rows.length===0?<p>You have not submitted any service requests for your eligible paid orders.</p>:rows.map(row=><article key={row.id}>
-    <h4>Case #{row.id} · {row.subject}</h4><p><strong>{row.status.replaceAll('_',' ')}</strong> · {row.priority} · Order {row.orderId}</p>
+    <h3>Case #{row.id} · {row.subject}</h3><p><strong>{row.status.replaceAll('_',' ')}</strong> · {row.priority} · Order {row.orderId}</p>
     <p>{row.description}</p>{row.installationId&&<p>Installation #{row.installationId}</p>}
     <button type="button" className="secondary" disabled={busy} onClick={()=>void detail(row.id)}>View updates</button>
     {details[row.id]&&<ol>{details[row.id].events.map(event=><li key={event.id}><strong>{event.toStatus.replaceAll('_',' ')}</strong> · {event.note}<small> {new Date(event.occurredAt).toLocaleString()}</small></li>)}</ol>}

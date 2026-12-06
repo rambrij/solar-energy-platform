@@ -5,6 +5,8 @@ export interface UserPermissions {
  tenantId:number|null;
  branchId:number|null;
  membershipId:string|null;
+ vendorName?:string|null;
+ branchName?:string|null;
  permissions:string[];
  actorType:ActorType;
 }
@@ -23,7 +25,10 @@ export function usePermissions():{
  const session=useSession();
  const permissions:UserPermissions|null=session.account?{
   username:session.account.username,tenantId:session.account.tenantId,branchId:session.account.branchId,
-  membershipId:session.account.membershipId,permissions:session.account.permissions,actorType:session.account.actorType
+  membershipId:session.account.membershipId,
+  ...(typeof session.account.vendorName==='string'?{vendorName:session.account.vendorName}:{}),
+  ...(typeof session.account.branchName==='string'?{branchName:session.account.branchName}:{}),
+  permissions:session.account.permissions,actorType:session.account.actorType
  }:null;
  const hasPermission=(permission:string)=>permissions?.permissions.includes(permission)??false;
  const hasAnyPermission=(...perms:string[])=>!!permissions&&perms.some(p=>permissions.permissions.includes(p));
@@ -83,7 +88,8 @@ export const NAVIGATION_PERMISSIONS:Record<string,PermissionRequirement>={
  'role-management':{anyOf:['ROLE_VIEW','ROLE_CREATE','ROLE_UPDATE','ROLE_ASSIGN']},
  'employee-management':{anyOf:['USER_VIEW','USER_CREATE','USER_UPDATE','USER_DISABLE']},
  'vendor-profile':{allOf:['TENANT_PROFILE_VIEW']},
- 'vendor-customer-crm':{anyOf:['CUSTOMER_RELATION_VIEW','LEAD_VIEW']},
+ 'vendor-customer-crm':{allOf:['CUSTOMER_RELATION_VIEW']},
+ 'vendor-enquiries':{allOf:['LEAD_VIEW']},
  'vendor-site-surveys':{allOf:['LEAD_VIEW']},
  'vendor-quotations':{allOf:['LEAD_VIEW']},
  'shipment-management':{anyOf:['SHIPMENT_VIEW','SHIPMENT_UPDATE']},

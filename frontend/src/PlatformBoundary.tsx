@@ -1,7 +1,7 @@
 import './platform.css';
 import './platform-overrides.css';
 import LoginPanel from './LoginPanel';
-import {useSession} from './session';
+import {signOut,useSession} from './session';
 import PlatformApp from './PlatformApp';
 import PlatformHealthWidget from './PlatformHealthWidget';
 import PlatformSubscriptions from './PlatformSubscriptions';
@@ -20,5 +20,5 @@ export default function PlatformBoundary(){
  const canViewSubscriptions=hasPlatformPagePermission('platform-subscriptions',session.account.permissions);
  const canViewDashboard=hasPlatformPagePermission('dashboard',session.account.permissions);
  if(isSubscriptions&&!canViewSubscriptions)return <main className="platform-login"><section role="alert"><h1>Platform access denied</h1><p>Your platform identity does not have permission to view tenant subscriptions.</p></section></main>;
- return <div className="platform-workspace"><nav className="platform-global-nav" aria-label="Platform section shortcuts">{canViewDashboard&&<a href="/platform" aria-current={!isSubscriptions?'page':undefined}>Platform overview</a>}{canViewSubscriptions&&<a href="/platform/subscriptions" aria-current={isSubscriptions?'page':undefined}>Tenant subscriptions</a>}{canViewDashboard&&<PlatformHealthWidget/>}</nav>{isSubscriptions?<PlatformSubscriptions/>:<PlatformApp/>}</div>;
+ return <div className="platform-workspace"><nav className="platform-global-nav" aria-label="Platform section shortcuts">{canViewDashboard&&<a href="/platform" aria-current={!isSubscriptions?'page':undefined}>Platform overview</a>}{canViewSubscriptions&&<a href="/platform/subscriptions" aria-current={isSubscriptions?'page':undefined}>Tenant subscriptions</a>}{canViewDashboard&&<PlatformHealthWidget/>}{isSubscriptions&&<button type="button" className="secondary" onClick={()=>void signOut()}>Sign out</button>}</nav>{isSubscriptions?<PlatformSubscriptions/>:<PlatformApp/>}</div>;
 }

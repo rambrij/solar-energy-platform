@@ -74,12 +74,21 @@ public class SubscriptionPlanServiceImpl implements SubscriptionPlanService {
             if(!features.isObject())throw new IllegalArgumentException("features object required");
             Set<String> known=Set.of("POS","CATALOG","INVENTORY","ADMINISTRATION","CRM","LEADS","QUOTATIONS",
                 "ORDERS","RETURNS","FINANCE","SHIPMENTS","SERVICE","REPORTING");
+            var allowed=root.get("allowedPermissions");
+            if(allowed!=null){
+                if(!allowed.isArray())throw new IllegalArgumentException();
+                var seen=new HashSet<String>();
+                for(var permission:allowed){
+                    if(!permission.isTextual()||!com.saumya.pos.security.PermissionCatalogue.vendorPermissions().contains(permission.textValue())
+                        ||!seen.add(permission.textValue()))throw new IllegalArgumentException();
+                }
+            }
             var names=features.fieldNames();
             while(names.hasNext()){
                 String key=names.next();
                 if(!known.contains(key)||!features.path(key).isBoolean())throw new IllegalArgumentException("Unknown or non-boolean feature: "+key);
             }
-        }catch(Exception e){throw new ResponseStatusException(BAD_REQUEST,"Entitlements must contain a features object with supported boolean flags");}
+        }catch(Exception e){throw new ResponseStatusException(BAD_REQUEST,"Entitlements require supported boolean feature flags and an optional array of unique vendor permissions");}
     }
     private String normalizeJson(String value){
         try{var node=json.readTree(value);if(node==null||!node.isObject())throw new IllegalArgumentException();return json.writeValueAsString(node);}

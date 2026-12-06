@@ -55,7 +55,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
     "spring.datasource.url=${TEST_DB_URL:jdbc:h2:mem:runtime-authorization-persisted;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1}",
     "spring.datasource.username=${TEST_DB_USER:sa}",
     "spring.datasource.password=${TEST_DB_PASSWORD:}",
-    "payments.mock-enabled=true"
+    "payments.mock-payment-enabled=true"
 })
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
@@ -124,6 +124,51 @@ class RuntimeAuthorizationPersistedRoleTest {
             .andReturn().getResponse().getContentAsString();
         JsonNode parsed = json.readTree(response);
         return parsed.path("accessToken").asText();
+    }
+
+    @Test
+    void logoutWithRefreshCookieRevokesRefreshAndBearerButLeavesPublicApiAvailable() throws Exception {
+        String body=json.writeValueAsString(Map.of("username",USER,"password",PASSWORD));
+        var login=mvc.perform(post("/api/v1/auth/login").with(csrf()).contentType(APPLICATION_JSON).content(body))
+            .andExpect(status().isOk()).andReturn().getResponse();
+        var refresh=login.getCookie("solar-refresh");
+        assertThat(refresh).isNotNull();
+        String bearer="Bearer "+json.readTree(login.getContentAsString()).path("accessToken").asText();
+        mvc.perform(get("/api/v1/vendor/products").header("Authorization",bearer)).andExpect(status().isOk());
+
+        var logout=mvc.perform(post("/api/v1/auth/logout").with(csrf()).cookie(refresh))
+            .andExpect(status().isOk()).andReturn().getResponse();
+        assertThat(logout.getCookie("solar-refresh").getMaxAge()).isZero();
+        mvc.perform(get("/api/v1/auth/me").header("Authorization",bearer)).andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/v1/auth/refresh").with(csrf()).cookie(refresh)).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/v1/auth/csrf")).andExpect(status().isOk());
+    }
+
+    @Test
+    void sameBearerLosesAndRegainsAccessWhenItsPlanIsDisabledAndRestored() throws Exception {
+        assertThat(db.queryForList("""
+            SELECT plan_key FROM subscription_plans
+            WHERE plan_key IN ('trial','basic-monthly','premium-monthly','enterprise-monthly')
+            """,String.class)).containsExactlyInAnyOrder("trial","basic-monthly","premium-monthly","enterprise-monthly");
+        long trial=db.queryForObject("SELECT id FROM subscription_plans WHERE plan_key='trial'",Long.class);
+        db.update("UPDATE tenant_subscriptions SET plan_id=?,plan_version=1 WHERE tenant_id=91001",trial);
+        String token=bearerToken();
+        mvc.perform(get("/api/v1/vendor/products").header("Authorization","Bearer "+token))
+            .andExpect(status().isOk());
+        mvc.perform(get("/api/v1/vendor/roles").header("Authorization","Bearer "+token))
+            .andExpect(status().isForbidden());
+        try {
+            db.update("UPDATE subscription_plans SET active=FALSE WHERE id=?",trial);
+            mvc.perform(get("/api/v1/vendor/products").header("Authorization","Bearer "+token))
+                .andExpect(status().isForbidden());
+            var denied=mvc.perform(get("/api/v1/auth/me").header("Authorization","Bearer "+token))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+            assertThat(json.readTree(denied).path("permissions").size()).isZero();
+        } finally {
+            db.update("UPDATE subscription_plans SET active=TRUE WHERE id=?",trial);
+        }
+        mvc.perform(get("/api/v1/vendor/products").header("Authorization","Bearer "+token))
+            .andExpect(status().isOk());
     }
 
     @Test
@@ -644,6 +689,14 @@ class RuntimeAuthorizationPersistedRoleTest {
                         }
                     }
 
+                    // Bean Validation runs before method security. Keep this probe valid
+                    // so a malformed datasheet URL cannot mask the expected authorization denial.
+                    if (controllerType.getSimpleName().equals("SolarPackageController")
+                        && (handler.getMethod().getName().equals("create")
+                            || handler.getMethod().getName().equals("update"))) {
+                        request.contentType(APPLICATION_JSON).content("{\"sku\":\"SOL-WAAREE-3KW-ON\",\"name\":\"Waaree 3 kW On-Grid\",\"brand\":\"Waaree\",\"systemType\":\"ON_GRID\",\"batteryIncluded\":false,\"warrantySummary\":\"Model-specific warranty cards apply.\",\"technicalSpecifications\":\"6 x 550Wp panels and a 3kW grid inverter.\",\"description\":\"Runtime authorization probe package.\",\"systemCapacityKw\":3.000,\"packagePrice\":189500.00,\"taxRate\":5.00,\"published\":true,\"expectedVersion\":0,\"reason\":\"Runtime authorization probe\",\"items\":[{\"productId\":951003,\"quantity\":6,\"componentRole\":\"PANEL\",\"ratedPowerWatts\":550,\"datasheetUrl\":\"https://shop.waaree.com/waaree-550wp-144cells-44-volts-framed-dual-glass-mono-perc-bifacial-solar-module/\"}]}");
+                    }
+
                     int expected = authenticatedIdentityOnly ? 200 : 403;
                     int actual = mvc.perform(request).andReturn().getResponse().getStatus();
                     assertThat(actual).as("persisted no-effective-permission actor %s on %s %s (%s)",
@@ -782,6 +835,7 @@ class RuntimeAuthorizationPersistedRoleTest {
     }
 
     private String sampleForPattern(String regex) {
+        if (regex.contains("ON_GRID") && regex.contains("OFF_GRID") && regex.contains("HYBRID")) return "ON_GRID";
         if (regex.contains("BRANCH") && regex.contains("WAREHOUSE")) return "BRANCH";
         if (regex.contains("SCHEDULED") && regex.contains("COMPLETED") && regex.contains("CANCELLED"))
             return "COMPLETED";

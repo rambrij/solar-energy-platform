@@ -26,7 +26,7 @@ public class QuotationController {
     public record ReviseRequest(@NotEmpty @Size(max=100) java.util.List<@Valid LineRequest> items,
             @Min(1) @Max(90) int validityDays, @Size(max=4000) String terms, @NotBlank @Size(max=500) String reason) {}
     public record LineRequest(@Positive long productId, @Min(1) @Max(10000) int quantity) {}
-    public record DecisionRequest(@NotNull Boolean accept, @Size(max=500) String reason) {}
+    public record DecisionRequest(@NotNull Boolean accept, @Size(max=500) String reason, @Size(max=1000) String deliveryAddress) {}
 
     @GetMapping("/api/v1/vendor/quotation-catalogue")
     @PreAuthorize("hasAuthority('LEAD_VIEW')")
@@ -66,7 +66,7 @@ public class QuotationController {
     @PreAuthorize("hasAuthority('CUSTOMER')")
     Object decide(Principal principal,@PathVariable long id,@PathVariable int revision,
             @Valid @RequestBody DecisionRequest request) {
-        return quotations.decide(principal.getName(),id,revision,request.accept(),request.reason());
+        return quotations.decide(principal.getName(),id,revision,request.accept(),request.reason(),request.deliveryAddress());
     }
 
     @GetMapping("/api/v1/vendor/quotations/{id}/revisions/{revision}/document")

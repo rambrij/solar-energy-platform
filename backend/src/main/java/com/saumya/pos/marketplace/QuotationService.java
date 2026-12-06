@@ -22,6 +22,8 @@ import org.springframework.web.server.ResponseStatusException;
 @Service
 @Transactional
 public class QuotationService {
+    @org.springframework.beans.factory.annotation.Autowired
+    private org.springframework.context.ApplicationEventPublisher noticeEvents;
     private final QuotationRepository quotations;
     private final QuotationRevisionRepository revisions;
     private final QuotationLineRepository lines;
@@ -112,6 +114,8 @@ public class QuotationService {
         audit.save(new QuotationAuditEvent(actor.tenantId(),quote.id(),revision.id(),"VENDOR",actorName,null,
             "QUOTATION_SENT",reason,now));
         vendorAudit.recordQuotationMutation(quote.id(),"QUOTATION_SENT",reason);
+        CustomerRequestNotice.customer(noticeEvents,lead,catalogue.vendor(lead.tenantId()).name(),"SENT",
+            "A quotation is ready to review.","Review the saved prices and validity, then accept or reject the offer.",quote.id());
         return view(quote);
     }
 
@@ -136,6 +140,8 @@ public class QuotationService {
         audit.save(new QuotationAuditEvent(actor.tenantId(),quote.id(),revision.id(),"VENDOR",actorName,null,
             "QUOTATION_REVISION_SENT",reason,now));
         vendorAudit.recordQuotationMutation(quote.id(),"QUOTATION_REVISION_SENT",reason);
+        CustomerRequestNotice.customer(noticeEvents,lead,catalogue.vendor(lead.tenantId()).name(),"SENT",
+            "A revised quotation is ready to review.","Compare the latest revision, then accept or reject it before it expires.",quote.id());
         return view(quote);
     }
 
@@ -222,14 +228,14 @@ public class QuotationService {
     }
 
     public CustomerDecision decide(String username,long quotationId,int revisionNumber,
-            boolean accept,String requestedReason) {
+            boolean accept,String requestedReason,String deliveryAddress) {
         long customer=customers.resolve(username);
         customers.lock(customer);
         Quotation quote=quotations.lockByCustomerIdAndId(customer,quotationId).orElseThrow(this::missing);
         long tenant=quote.tenantId();
         QuotationRevision revision=revisions.lockRevision(tenant,quote.id(),revisionNumber).orElseThrow(this::missing);
         Instant now=clock.instant();
-        if("CONVERTED".equals(quote.status())
+        if(accept&&"CONVERTED".equals(quote.status())
                 &&Objects.equals(quote.acceptedRevisionNumber(),revisionNumber)
                 &&Objects.equals(quote.acceptedByCustomerId(),customer)
                 &&"ACCEPTED".equals(revision.status())) {
@@ -237,7 +243,7 @@ public class QuotationService {
                 lines.findAllByTenantIdAndRevisionIdOrderByLineNumber(tenant,revision.id()).stream()
                 .map(line->new CheckoutService.QuotationLineSnapshot(line.productId(),line.productNameSnapshot(),
                     line.quantity(),line.listPrice(),line.unitPrice(),line.discountPercent(),line.taxRate(),
-                    line.taxAmount(),line.lineTotal())).toList());
+                    line.taxAmount(),line.lineTotal())).toList(),null);
             if(!Objects.equals(existingOrder.id(),quote.convertedOrderId()))
                 throw new IllegalStateException("Quotation conversion idempotency key returned a different order");
             return new CustomerDecision(view(quote),existingOrder);
@@ -252,6 +258,8 @@ public class QuotationService {
         if(!accept) {
             audit.save(new QuotationAuditEvent(tenant,quote.id(),revision.id(),"CUSTOMER",username,
                 customer,"QUOTATION_REJECTED",reason,now));
+            notifyVendorDecision(customer,quote,"REJECTED","The customer rejected the quotation.",
+                "Review the decision in Quotations and contact the customer if a revised offer is appropriate.");
             return new CustomerDecision(view(quote),null);
         }
         quote.accept(revisionNumber,customer,now);
@@ -259,11 +267,19 @@ public class QuotationService {
             lines.findAllByTenantIdAndRevisionIdOrderByLineNumber(tenant,revision.id()).stream()
                 .map(line->new CheckoutService.QuotationLineSnapshot(line.productId(),line.productNameSnapshot(),
                     line.quantity(),line.listPrice(),line.unitPrice(),line.discountPercent(),line.taxRate(),
-                    line.taxAmount(),line.lineTotal())).toList());
+                    line.taxAmount(),line.lineTotal())).toList(),deliveryAddress);
         quote.converted(order.id(),now);
         audit.save(new QuotationAuditEvent(tenant,quote.id(),revision.id(),"CUSTOMER",username,
             customer,"QUOTATION_ACCEPTED_AND_CONVERTED", "Customer accepted the current quotation revision",now));
+        notifyVendorDecision(customer,quote,"CONVERTED","The customer accepted the quotation and an unpaid reservation was created.",
+            "Wait for payment confirmation before starting fulfilment.");
         return new CustomerDecision(view(quote),order);
+    }
+
+    private void notifyVendorDecision(long customer,Quotation quote,String status,String update,String nextAction) {
+        enquiries.findByCustomerIdAndId(customer,quote.enquiryId())
+            .filter(lead->lead.tenantId()==quote.tenantId())
+            .ifPresent(lead->CustomerRequestNotice.vendor(noticeEvents,lead,status,update,nextAction));
     }
 
     @Transactional(readOnly=true)

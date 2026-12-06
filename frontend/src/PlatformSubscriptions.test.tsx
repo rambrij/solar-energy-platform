@@ -135,7 +135,7 @@ describe('PlatformSubscriptions permission boundaries',()=>{
   fireEvent.change(screen.getByLabelText('Billing period start'),{target:{value:'2028-01-31'}});
   expect(screen.getByRole('option',{name:'Use plan interval (quarterly)'})).toBeTruthy();
   expect(screen.queryByLabelText('Billing period end')).toBeNull();
-  fireEvent.click(screen.getByRole('button',{name:'Create pending subscription'}));
+  fireEvent.click(screen.getByRole('button',{name:'Assign subscription'}));
   await waitFor(()=>expect(platformApi).toHaveBeenCalledWith('/tenants/12/subscription','POST',{
    planId:2,expectedPlanVersion:3,periodStart:'2028-01-31',usePlanInterval:true,reason:'Initial plan assignment',
   }));

@@ -1,14 +1,14 @@
 import {act,renderHook,waitFor} from '@testing-library/react';
 import {afterEach,beforeEach,describe,expect,it,vi} from 'vitest';
-import {authenticatedFetch,restoreSession,resendCustomerEmailVerification,signIn,signOut,switchActorContext,useSession,verifyCustomerEmail,type ActorType} from './session';
+import {authenticatedFetch,refreshVendorEntitlements,restoreSession,resendCustomerEmailVerification,signIn,signOut,switchActorContext,useSession,verifyCustomerEmail,type ActorType} from './session';
 
 function response(body:unknown,status=200){
  return {ok:status>=200&&status<300,status,json:vi.fn().mockResolvedValue(body)} as unknown as Response;
 }
-const account=(actorType:'PLATFORM'|'VENDOR'|'CUSTOMER'='VENDOR',permissions=['POS_VIEW'],tenantId:number|null=actorType==='VENDOR'?8:null)=>({
+const account=(actorType:'PLATFORM'|'VENDOR'|'CUSTOMER'='VENDOR',permissions=['POS_VIEW'],tenantId:number|null=actorType==='VENDOR'?8:null,display:Record<string,string>={})=>({
  username:'actor@example.test',tenantId,branchId:actorType==='VENDOR'?80:null,
  membershipId:actorType==='VENDOR'?`${tenantId}:actor@example.test`:null,
- permissions,actorType,
+ ...display,permissions,actorType,
  availableActorTypes:[actorType]
 });
 function authMe(value=account()){
@@ -22,8 +22,17 @@ function loginSequence(fetchMock:ReturnType<typeof vi.fn>,active=account()){
 
 describe('canonical authenticated session snapshot',()=>{
  beforeEach(()=>{vi.stubGlobal('fetch',vi.fn());});
- afterEach(()=>{vi.unstubAllGlobals();vi.restoreAllMocks();});
+ afterEach(()=>{vi.unstubAllGlobals();vi.restoreAllMocks();window.history.replaceState({},'','/');});
 
+ it('accepts authenticated vendor and assigned branch labels from /auth/me',async()=>{
+  const fetchMock=vi.mocked(fetch);
+  const enriched=account('VENDOR',['POS_VIEW'],8,{vendorName:'Helio Rural Energy',branchName:'North Depot'});
+  loginSequence(fetchMock,enriched);
+  await signIn('actor@example.test','safe-test-password');
+  const {result}=renderHook(()=>useSession());
+  expect(result.current.account?.vendorName).toBe('Helio Rural Energy');
+  expect(result.current.account?.branchName).toBe('North Depot');
+ });
  it('uses the exact backend Account record from /auth/me, not the login payload, and loads it once',async()=>{
   const fetchMock=vi.mocked(fetch);
   const loginAccount=account('VENDOR',['POS_VIEW']);
@@ -67,6 +76,19 @@ describe('canonical authenticated session snapshot',()=>{
   expect(fetchMock.mock.calls.filter(([url])=>url==='/api/v1/auth/me')).toHaveLength(1);
  });
 
+ it('revalidates vendor grants through /auth/me without a new sign-in',async()=>{
+  const fetchMock=vi.mocked(fetch);
+  loginSequence(fetchMock,account('VENDOR',['POS_VIEW','PRODUCT_VIEW']));
+  await signIn('actor@example.test','safe-test-password');
+  const {result}=renderHook(()=>useSession());
+  fetchMock.mockResolvedValueOnce(authMe(account('VENDOR',['PRODUCT_VIEW'])));
+  await act(async()=>{refreshVendorEntitlements();});
+  await waitFor(()=>expect(result.current.account?.permissions).toEqual(['PRODUCT_VIEW']));
+  expect(result.current.status).toBe('authenticated');
+  expect(fetchMock.mock.calls.map(([url])=>url)).toEqual([
+   '/api/v1/auth/csrf','/api/v1/auth/login','/api/v1/auth/me','/api/v1/auth/me'
+  ]);
+ });
  it('fails closed while initial restore is pending and on a failed refresh',async()=>{
   const fetchMock=vi.mocked(fetch);
   let release:(value:Response)=>void=()=>{};
@@ -225,7 +247,7 @@ describe('canonical authenticated session snapshot',()=>{
  it('clears the canonical snapshot on logout before a different actor signs in',async()=>{
   const fetchMock=vi.mocked(fetch);loginSequence(fetchMock);
   fetchMock.mockResolvedValueOnce(response({token:'csrf-logout'}))
-   .mockResolvedValueOnce(response({}));
+   .mockResolvedValueOnce(response({loggedOut:true}));
   await signIn('actor@example.test','safe-test-password');
   await signOut();
   expect(useSessionSnapshot()).toBeNull();
@@ -239,6 +261,46 @@ describe('canonical authenticated session snapshot',()=>{
   expect(active?.username).toBe('next-customer@example.test');
   expect(active?.actorType).toBe('CUSTOMER');
   expect(active?.permissions).toEqual(['CUSTOMER']);
+ });
+
+ it.each([
+  ['CUSTOMER','/customer/dashboard?tab=orders'],
+  ['VENDOR','/vendor/pos'],
+  ['PLATFORM','/platform/subscriptions#history']
+ ] as const)('returns %s to the public portal with no bearer',async(actor,path)=>{
+  const fetchMock=vi.mocked(fetch);
+  loginSequence(fetchMock,account(actor,actor==='PLATFORM'?['PLATFORM_ANALYTICS_VIEW']:actor==='CUSTOMER'?['CUSTOMER']:['POS_VIEW']));
+  await signIn('actor@example.test','safe-test-password');
+  window.history.replaceState({},'',path);
+  fetchMock.mockResolvedValueOnce(response({token:'csrf-logout'}))
+   .mockResolvedValueOnce(response({loggedOut:true}));
+  await signOut();
+  expect(window.location.pathname+window.location.search+window.location.hash).toBe('/');
+  expect(useSessionSnapshot()).toBeNull();
+  expect(fetchMock.mock.calls.at(-1)?.[1]?.headers).not.toHaveProperty('Authorization');
+  fetchMock.mockResolvedValueOnce(response({},401));
+  await authenticatedFetch('/api/v1/auth/me');
+  expect(fetchMock.mock.calls.at(-1)?.[1]?.headers).not.toHaveProperty('Authorization');
+  expect(fetchMock.mock.calls.at(-1)?.[0]).toBe('/api/v1/auth/me');
+ });
+
+ it('clears local access when revoke fails and returns to the public portal after retry',async()=>{
+  const fetchMock=vi.mocked(fetch);
+  loginSequence(fetchMock);
+  await signIn('actor@example.test','safe-test-password');
+  window.history.replaceState({},'','/vendor/pos');
+  fetchMock.mockResolvedValueOnce(response({token:'csrf-logout'}))
+   .mockResolvedValueOnce(response({},503));
+  await signOut();
+  expect(useSessionSnapshot()).toBeNull();
+  expect(window.location.pathname).toBe('/vendor/pos');
+  const {result}=renderHook(()=>useSession());
+  expect(result.current.error?.message).toContain('Sign-out was not confirmed');
+  fetchMock.mockResolvedValueOnce(response({token:'csrf-retry'}))
+   .mockResolvedValueOnce(response({loggedOut:true}));
+  await act(async()=>{await signOut();});
+  expect(result.current.error).toBeNull();
+  expect(window.location.pathname).toBe('/');
  });
 
  it('waits for pending refresh cookie rotation before logout',async()=>{

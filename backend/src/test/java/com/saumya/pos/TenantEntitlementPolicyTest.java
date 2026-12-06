@@ -18,7 +18,7 @@ class TenantEntitlementPolicyTest {
         return new TenantEntitlementPolicy(db,new ObjectMapper(),CLOCK);
     }
     private Map<String,Object> subscription(String state,LocalDate end,Instant grace,Object entitlements){
-        Map<String,Object> row=new HashMap<>();row.put("status",state);row.put("billing_period_end",Date.valueOf(end));
+        Map<String,Object> row=new HashMap<>();row.put("status",state);row.put("plan_active",true);row.put("billing_period_end",Date.valueOf(end));
         row.put("grace_until",grace==null?null:Timestamp.from(grace));row.put("entitlements",entitlements);return row;
     }
     private void rows(JdbcTemplate db,Map<String,Object> row){
@@ -58,6 +58,20 @@ class TenantEntitlementPolicyTest {
         JdbcTemplate db=mock(JdbcTemplate.class);
         rows(db,subscription("ACTIVE",LocalDate.parse("2026-12-01"),null,"{}"));
         assertThat(policy(db).permissions(10,List.of("POS_VIEW","POS_SALE_CREATE"))).isEmpty();
+    }
+    @Test void livePlanCanRestrictRoleGrantsAndDisableAccess(){
+        JdbcTemplate db=mock(JdbcTemplate.class);
+        var current=subscription("ACTIVE",LocalDate.parse("2026-12-01"),null,
+            "{\"features\":{\"POS\":true,\"ORDERS\":true},\"allowedPermissions\":[\"POS_VIEW\"]}");
+        rows(db,current);
+        var policy=policy(db);
+        assertThat(policy.permissions(10,List.of("POS_VIEW","POS_SALE_CREATE","ORDER_VIEW"))).containsExactly("POS_VIEW");
+        assertThatCode(()->policy.requireFeature(10,"ORDERS",true)).doesNotThrowAnyException();
+        current.put("plan_active",false);
+        assertThat(policy.permissions(10,List.of("POS_VIEW"))).isEmpty();
+        assertThatThrownBy(()->policy.requireFeature(10,"ORDERS",true))
+            .isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
+        verify(db,atLeastOnce()).queryForList(contains("v.version=p.current_version"),eq(10L));
     }
     @Test void gracePeriodAllowsWritesOnlyUntilTheConfiguredGraceInstant(){
         JdbcTemplate db=mock(JdbcTemplate.class);

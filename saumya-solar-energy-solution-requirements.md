@@ -95,11 +95,11 @@ A customer's global account does not make any vendor's private CRM data globally
 
 All customers and vendors use one common platform domain, for example:
 
-- Marketplace: https://marketplace.example.com/ (redirects to the platform-selected storefront)
+- Solar landing page: https://marketplace.example.com/ (links to the selected seller's catalogue and the quote/survey page)
 - Public shop: https://marketplace.example.com/shop
 - Selected vendor storefront: https://marketplace.example.com/vendors/{selectedVendorSlug}/products
 
-Only the selected seller's canonical `/vendors/{selectedVendorSlug}/products` route is valid. Bare `/vendors/{slug}` paths, unselected slugs and obsolete route aliases return not found; they are not redirected or treated as discovery aliases.
+The selected seller's canonical public routes are `/vendors/{selectedVendorSlug}/products` and `/vendors/{selectedVendorSlug}/solar-packages`, including their numeric detail routes. Bare `/vendors/{slug}` paths, unselected slugs and obsolete route aliases return not found.
 
 Do not create per-vendor subdomains or custom vendor domains for the Commercial MVP.
 

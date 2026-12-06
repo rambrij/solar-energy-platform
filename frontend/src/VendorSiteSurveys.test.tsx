@@ -23,6 +23,7 @@ it('loads tenant leads and surveys and schedules a survey against the selected l
   throw new Error('Unexpected request '+path);
  });
  render(<VendorSiteSurveys/>);
+ fireEvent.click(await screen.findByRole('button',{name:'Schedule a site survey'}));
  await screen.findByRole('option',{name:/Customer A/});
  fireEvent.change(screen.getByLabelText('Lead'),{target:{value:'21'}});
  fireEvent.change(screen.getByLabelText('Site address'),{target:{value:'12 Solar Park'}});
@@ -55,7 +56,7 @@ it('shows scheduled surveys without loading write options or rendering mutation 
  }]);
  render(<VendorSiteSurveys/>);
  await screen.findByText('12 Solar Park');
- for(const label of ['Schedule survey','Mark completed','Cancel survey']){
+ for(const label of ['Schedule a site survey','Mark completed','Cancel survey','Reschedule survey']){
   expect(screen.queryByText(label)).toBeNull();
  }
  expect(vendorApi).toHaveBeenCalledTimes(1);
@@ -81,4 +82,35 @@ it('requires completion findings and submits the current survey version',async()
  expect(vendorApi).toHaveBeenCalledWith('/site-surveys/9','PATCH',{
   status:'COMPLETED',expectedVersion:2,findings:'Roof suitable',reason:'Site survey completed'
  });
+});
+
+
+it('reschedules a survey with its version and refreshes the old confirmation',async()=>{
+ const survey={
+  id:9,enquiryId:21,siteAddress:'12 Solar Park',scheduledAt:'2026-12-01T10:30:00Z',
+  status:'SCHEDULED',assignedTo:'sales@vendor.test',version:2,customerConfirmedAt:'2026-11-30T12:00:00Z',
+ };
+ let current=survey;
+ const scheduledAt=new Date('2090-12-02T11:30').toISOString();
+ vi.mocked(vendorApi).mockImplementation(async path=>{
+  if(path==='/leads')return [];
+  if(path==='/site-surveys')return [current];
+  if(path==='/site-surveys/9'){
+   current={...survey,scheduledAt,version:3,customerConfirmedAt:''};
+   return current;
+  }
+  throw new Error('Unexpected request '+path);
+ });
+ render(<VendorSiteSurveys/>);
+ fireEvent.click(await screen.findByRole('button',{name:'Reschedule survey'}));
+ const save=screen.getByRole('button',{name:'Save new appointment'}) as HTMLButtonElement;
+ expect(save.disabled).toBe(true);
+ fireEvent.change(screen.getByLabelText('New appointment date and time'),{target:{value:'2090-12-02T11:30'}});
+ fireEvent.change(screen.getByLabelText('Reschedule reason'),{target:{value:'Customer requested a new time'}});
+ fireEvent.click(save);
+ await screen.findByText('Survey rescheduled.');
+ expect(vendorApi).toHaveBeenCalledWith('/site-surveys/9','PATCH',{
+  status:'SCHEDULED',expectedVersion:2,findings:null,scheduledAt,reason:'Customer requested a new time'
+ });
+ await waitFor(()=>expect(screen.queryByText('Customer confirmed the appointment.')).toBeNull());
 });

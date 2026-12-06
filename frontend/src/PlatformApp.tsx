@@ -1,5 +1,4 @@
 import {useCallback,useEffect,useRef,useState,type FormEvent} from 'react';
-import {defaultSubscriptionPlans} from './subscriptionPlanPresets';
 import {platformApi,ApiError} from './api';
 import PlatformIdentityAdmin from './PlatformIdentityAdmin';
 import {signOut,useSession} from './session';
@@ -31,7 +30,7 @@ const mailAdapters=[
 type SupportGrant={id:number;tenantId:number;actor:string;purpose:string;ticketReference:string;grantedAt:string;expiresAt:string;active:boolean;revokedAt:string|null;revokedBy:string|null};
 const emptyPlanForm={planKey:'',displayName:'',price:'',currency:'INR',billingInterval:'MONTHLY',maxUsers:'5',maxStorageMb:'1024',maxBranches:'1',maxWarehouses:'0',entitlements:'{"features":{}}',trialEligible:false,graceDays:'7',taxMetadata:'{}',invoiceDescription:'SaaS subscription'};
 
-function readPlanEntitlements(value:string):{features?:Record<string,boolean>} {
+function readPlanEntitlements(value:string):{features?:Record<string,boolean>;allowedPermissions?:string[]} {
  try{return JSON.parse(value)??{};}catch{return {};}
 }
 
@@ -53,9 +52,13 @@ export default function PlatformApp(){
  const initialPage=pages.find(item=>item.id===window.location.hash.slice(1)&&canPage(item.id))?.id??pages.find(item=>canPage(item.id))?.id??'dashboard';
  const [page,setPage]=useState<Page>(initialPage);
  const contentRef=useRef<HTMLElement>(null);
+ const tenantFormRef=useRef<HTMLElement>(null);
+ const planFormRef=useRef<HTMLElement>(null);
+ const tenantRequest=useRef(0);
  const permissionKey=permissions.join('|');
  function selectPage(target:Page){
   if(!canPage(target))return;
+  if(page!==target){cancelTenantEdit();cancelPlanEdit();setLifecycle(null);}
   setPage(target);
   const nextUrl=`${window.location.pathname}${window.location.search}#${target}`;
   if(window.location.hash!==`#${target}`)window.history.pushState({platformPage:target},'',nextUrl);
@@ -64,6 +67,7 @@ export default function PlatformApp(){
  const visiblePages=pages.filter(item=>canPage(item.id));
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
  const [tenantPage,setTenantPage]=useState<TenantPage>({items:[],totalElements:0,totalPages:0,page:0});
+ const [tenantPageIndex,setTenantPageIndex]=useState(0);
  const [tenantSearch,setTenantSearch]=useState(''),[tenantStatus,setTenantStatus]=useState('');
  const [dashboard,setDashboard]=useState<Dashboard|null>(null);
  const [plans,setPlans]=useState<Plan[]>([]);
@@ -72,9 +76,14 @@ export default function PlatformApp(){
  const [settings,setSettings]=useState<PlatformSetting[]>([]);
  const onlineVendorSlug=settings.find(setting=>setting.key===onlineVendorSettingKey)?.value;
  const [reason,setReason]=useState(''),[invite,setInvite]=useState(''),[inviteRecipient,setInviteRecipient]=useState('');
+ const [showTenantForm,setShowTenantForm]=useState(false);
+ const [showPlanForm,setShowPlanForm]=useState(false);
+ const [loadingTenants,setLoadingTenants]=useState(false);
+ const [lifecycle,setLifecycle]=useState<{tenantId:number;target:string}|null>(null);
  const [tenantForm,setTenantForm]=useState(emptyTenantForm);
  const [editingTenant,setEditingTenant]=useState<Tenant|null>(null);
  const [planForm,setPlanForm]=useState(emptyPlanForm);
+ const [planPermissionDraft,setPlanPermissionDraft]=useState('');
  const planEntitlements=readPlanEntitlements(planForm.entitlements);
  const [editingPlan,setEditingPlan]=useState<number|null>(null);
  const [revokingGrant,setRevokingGrant]=useState<SupportGrant|null>(null);
@@ -87,20 +96,32 @@ export default function PlatformApp(){
  const load=useCallback(async(target:Page)=>{
   setError('');
   if(!canPage(target))return;
+  const request=target==='tenants'&&can('PLATFORM_TENANT_VIEW')?++tenantRequest.current:null;
+  if(request!==null)setLoadingTenants(true);
   try{
    if(target==='dashboard'&&can('PLATFORM_ANALYTICS_VIEW'))setDashboard(await platformApi('/dashboard'));
-   if(target==='tenants'&&can('PLATFORM_TENANT_VIEW')){
-    setTenantPage(await platformApi(`/tenants?page=0&size=50${tenantStatus?'&status='+tenantStatus:''}${tenantSearch?'&q='+encodeURIComponent(tenantSearch):''}`));
+   if(request!==null){
+    const directory=await platformApi(`/tenants?page=${tenantPageIndex}&size=50${tenantStatus?'&status='+tenantStatus:''}${tenantSearch?'&q='+encodeURIComponent(tenantSearch):''}`);
+    if(request!==tenantRequest.current)return;
+    if(tenantPageIndex>0&&tenantPageIndex>=directory.totalPages){
+     setTenantPageIndex(Math.max(0,directory.totalPages-1));
+     return;
+    }
+    setTenantPage(directory);
     if(can('PLATFORM_CONFIG_MANAGE')){
      const configuration=await platformApi('/configuration');
-     if(Array.isArray(configuration))setSettings(configuration);
+     if(request===tenantRequest.current&&Array.isArray(configuration))setSettings(configuration);
     }
    }
    if(target==='plans'&&(can('PLATFORM_PLAN_MANAGE')||can('PLATFORM_SUBSCRIPTION_VIEW')))setPlans(await platformApi('/subscription-plans'));
    if(target==='support'&&can('PLATFORM_SUPPORT_ACCESS'))setSupport(await platformApi('/support-access'));
    if(target==='configuration'&&can('PLATFORM_CONFIG_MANAGE'))setSettings(await platformApi('/configuration'));
-  }catch(e){setError((e as Error).message);}
- },[tenantSearch,tenantStatus,account?.permissions.join('|')]);
+  }catch(e){
+   if(request===null||request===tenantRequest.current)setError((e as Error).message);
+  }finally{
+   if(request!==null&&request===tenantRequest.current)setLoadingTenants(false);
+  }
+ },[tenantPageIndex,tenantSearch,tenantStatus,account?.permissions.join('|')]);
  useEffect(()=>{
   function syncLocation(){
    const requested=pages.find(item=>item.id===window.location.hash.slice(1)&&canPage(item.id))?.id;
@@ -126,6 +147,17 @@ export default function PlatformApp(){
   }
   void load(page);
  },[page,load,permissionKey]);
+ useEffect(()=>{
+  if(page!=='dashboard'||!can('PLATFORM_ANALYTICS_VIEW'))return;
+  const timer=window.setInterval(()=>{
+   if(document.visibilityState==='visible')void load('dashboard');
+  },30_000);
+  return ()=>window.clearInterval(timer);
+ },[page,load,permissionKey]);
+ useEffect(()=>{
+  if(page==='tenants'&&showTenantForm)tenantFormRef.current?.focus();
+  if(page==='plans'&&showPlanForm)planFormRef.current?.focus();
+ },[page,showTenantForm,showPlanForm,editingTenant,editingPlan]);
 
  async function run(action:()=>Promise<unknown>,success:string){
   setBusy(true);setError('');setNotice('');
@@ -134,6 +166,7 @@ export default function PlatformApp(){
   finally{setBusy(false);}
  }
  function editTenant(tenant:Tenant){
+  setShowTenantForm(true);
   setEditingTenant(tenant);
   setInvite('');
   setInviteRecipient('');
@@ -152,6 +185,7 @@ export default function PlatformApp(){
   },`${tenant.name} is now the online seller.`);
  }
  function cancelTenantEdit(){
+  setShowTenantForm(false);
   setEditingTenant(null);
   setTenantForm(emptyTenantForm);
  }
@@ -182,13 +216,18 @@ export default function PlatformApp(){
  }
  async function changeLifecycle(tenant:Tenant,target:string){
   const why=reason.trim();if(!why){setError('Enter a reason before changing tenant lifecycle.');return;}
-  await run(()=>platformApi(`/tenants/${tenant.id}/lifecycle`,'POST',{status:target,reason:why}),`Tenant ${tenant.slug} moved to ${target}.`);
-  setReason('');
+  await run(async()=>{
+   await platformApi(`/tenants/${tenant.id}/lifecycle`,'POST',{status:target,reason:why});
+   setLifecycle(null);
+   setReason('');
+  },`Tenant ${tenant.slug} moved to ${target.replaceAll('_',' ').toLowerCase()}.`);
  }
  function editPlan(plan:Plan){
   const version=plan.versions.find(item=>item.version===plan.currentVersion);
   if(!version)return;
+  setShowPlanForm(true);
   setEditingPlan(plan.id);
+  setPlanPermissionDraft(readPlanEntitlements(version.entitlements).allowedPermissions?.join('\n')??'');
   setPlanForm({
    planKey:plan.planKey,displayName:plan.displayName,price:String(version.price),
    currency:version.currency,billingInterval:version.billingInterval,maxUsers:String(version.maxUsers),
@@ -198,42 +237,30 @@ export default function PlatformApp(){
   });
  }
  function cancelPlanEdit(){
+  setShowPlanForm(false);
   setEditingPlan(null);
   setPlanForm(emptyPlanForm);
+  setPlanPermissionDraft('');
  }
  async function savePlan(event:FormEvent){
   event.preventDefault();
   if(!can('PLATFORM_PLAN_MANAGE'))return;
-  const body={...planForm,price:Number(planForm.price),maxUsers:Number(planForm.maxUsers),maxStorageMb:Number(planForm.maxStorageMb),maxBranches:Number(planForm.maxBranches),maxWarehouses:Number(planForm.maxWarehouses),graceDays:Number(planForm.graceDays)};
+  const entitlements=Array.isArray(planEntitlements.allowedPermissions)
+   ?JSON.stringify({...planEntitlements,allowedPermissions:planPermissionDraft.split(/[\s,]+/).filter(Boolean)})
+   :planForm.entitlements;
+  const body={...planForm,entitlements,price:Number(planForm.price),maxUsers:Number(planForm.maxUsers),maxStorageMb:Number(planForm.maxStorageMb),maxBranches:Number(planForm.maxBranches),maxWarehouses:Number(planForm.maxWarehouses),graceDays:Number(planForm.graceDays)};
   await run(async()=>{
    if(editingPlan===null)await platformApi('/subscription-plans','POST',body);
    else await platformApi(`/subscription-plans/${editingPlan}/versions`,'PUT',body);
    cancelPlanEdit();
   },'A new plan version has been saved.');
  }
- async function addDefaultPlans(){
-  if(!can('PLATFORM_PLAN_MANAGE'))return;
-  await run(async()=>{
-   const existing:Plan[]=await platformApi('/subscription-plans');
-   const keys=new Set(existing.map(plan=>plan.planKey));
-   for(const preset of defaultSubscriptionPlans){
-    if(keys.has(preset.planKey))continue;
-    try{
-     await platformApi('/subscription-plans','POST',preset);
-    }catch(error){
-     if(!(error instanceof ApiError)||error.status!==409)throw error;
-     const refreshed:Plan[]=await platformApi('/subscription-plans');
-     if(!refreshed.some(plan=>plan.planKey===preset.planKey))throw error;
-    }
-   }
-  },'Default plans are available. Existing plans were kept.');
- }
  async function changePlanAvailability(plan:Plan,active:boolean){
   if(!can('PLATFORM_PLAN_MANAGE'))return;
   await run(async()=>{
    await platformApi(`/subscription-plans/${plan.id}/active`,'PATCH',{active});
    setPlanToDelete(null);
-  },active?'Plan restored.':'Plan removed from new subscriptions.');
+  },active?'Plan restored.':'Plan disabled and vendor access revoked.');
  }
  async function createSupport(event:FormEvent){
   event.preventDefault();
@@ -290,7 +317,7 @@ export default function PlatformApp(){
  return <div className="platform-app">
   <header className="platform-header">
    <a className="platform-brand" href="/platform"><span className="platform-brand-mark">SS</span><span>Saumya Solar<small>PLATFORM OPERATIONS</small></span></a>
-   <div className="platform-identity"><span>{account?.username}</span><span className="platform-role">Platform Super Admin</span><button type="button" className="secondary" onClick={()=>void signOut()}>Sign out</button></div>
+   <div className="platform-identity"><span className="platform-role">Platform Super Admin</span><button type="button" className="secondary" onClick={()=>void signOut()}>Sign out</button></div>
   </header>
   <div className="platform-frame">
    <aside className="platform-sidebar"><span className="platform-kicker">SAAS CONTROL PLANE</span>
@@ -302,7 +329,7 @@ export default function PlatformApp(){
     <div className="platform-page-heading"><div><span className="platform-kicker">PLATFORM / {page.toUpperCase()}</span><h1>{visiblePages.find(p=>p.id===page)?.label}</h1><p>{visiblePages.find(p=>p.id===page)?.description}</p></div><span className="platform-scope">Platform scope only</span></div>
     {error&&<p className="platform-alert" role="alert">{error}</p>}{notice&&<p className="platform-notice" role="status">{notice}</p>}{busy&&<p role="status">Saving platform changes…</p>}
     {page==='dashboard'&&<section className="platform-panel"><div className="platform-panel-heading"><div><h2>Tenant lifecycle</h2><p>Aggregated platform-owned counts; no tenant-private CRM or transaction detail.</p></div><button className="secondary" onClick={()=>void load('dashboard')}>Refresh</button></div>
-     <div className="platform-stat-grid">{(dashboard?.tenantStatuses??[]).map(item=><article key={item.status}><span>{item.status.replaceAll('_',' ')}</span><strong>{item.count}</strong></article>)}</div>
+     {dashboard?<TenantLifecycleChart counts={dashboard.tenantStatuses}/>:!error&&<p role="status">Loading tenant lifecycle…</p>}
      {dashboard&&<section aria-labelledby="platform-subscription-metrics">
       <h3 id="platform-subscription-metrics">Subscriptions by status</h3>
       {dashboard.subscriptionStatuses?.length?<div className="platform-stat-grid">
@@ -312,7 +339,8 @@ export default function PlatformApp(){
      <div className="platform-boundary-grid"><article><h3>Commercial catalogue</h3><strong>Vendor-owned only</strong><p>There is no platform seller or platform catalogue.</p></article><article><h3>Customer purchase funds</h3><strong>Direct to vendor</strong><p>Customer order payments must use the vendor merchant context.</p></article><article><h3>SaaS subscriptions</h3><strong>Platform merchant</strong><p>Subscription billing uses independent records and credentials.</p></article><article><h3>Support access</h3><strong>Purpose-bound and time-limited</strong><p>A grant alone does not provide unrestricted tenant access.</p></article></div>
     </section>}
     {page==='tenants'&&<>
-     {(editingTenant?can('PLATFORM_TENANT_UPDATE'):can('PLATFORM_TENANT_CREATE'))&&<section className="platform-panel"><h2>{editingTenant?'Edit vendor profile':'Onboard a vendor tenant'}</h2>{!editingTenant&&<p>Create the tenant, initial branch and initial Vendor Admin membership. On the local profile, a one-time activation email is sent to Contact email when supplied, otherwise to Initial Vendor Admin email, and captured by Mailpit.</p>}
+     {can('PLATFORM_TENANT_CREATE')&&!showTenantForm&&<div className="platform-form-actions"><button type="button" onClick={()=>{setInvite('');setInviteRecipient('');setShowTenantForm(true);}}>Onboard vendor tenant</button></div>}
+     {showTenantForm&&(editingTenant?can('PLATFORM_TENANT_UPDATE'):can('PLATFORM_TENANT_CREATE'))&&<section ref={tenantFormRef} tabIndex={-1} className="platform-panel"><h2>{editingTenant?'Edit vendor profile':'Onboard a vendor tenant'}</h2>{!editingTenant&&<p>Create the tenant, initial branch and initial Vendor Admin membership. On the local profile, a one-time activation email is sent to Contact email when supplied, otherwise to Initial Vendor Admin email, and captured by Mailpit.</p>}
       <form className="platform-form-grid" onSubmit={saveTenant}>
        <label>Store slug<input required readOnly={!!editingTenant} pattern="[a-z0-9]+(-[a-z0-9]+)*" value={tenantForm.slug} onChange={e=>setTenantForm({...tenantForm,slug:e.target.value})}/></label>
        <label>Display name<input required value={tenantForm.name} onChange={e=>setTenantForm({...tenantForm,name:e.target.value})}/></label>
@@ -323,7 +351,7 @@ export default function PlatformApp(){
        <label>Tax identifier<input value={tenantForm.taxIdentifier} onChange={e=>setTenantForm({...tenantForm,taxIdentifier:e.target.value})}/></label>
        <label>Address<input value={tenantForm.address} onChange={e=>setTenantForm({...tenantForm,address:e.target.value})}/></label>
        {!editingTenant?.termsAcceptedAt&&<label className="platform-wide"><input type="checkbox" checked={tenantForm.termsAccepted} onChange={e=>setTenantForm({...tenantForm,termsAccepted:e.target.checked})}/> Record confirmed vendor terms acceptance</label>}
-       <div className="platform-form-actions"><button disabled={busy}>{editingTenant?'Save vendor profile':'Create vendor tenant'}</button>{editingTenant&&<button type="button" className="secondary" onClick={cancelTenantEdit}>Cancel profile edit</button>}</div>
+       <div className="platform-form-actions"><button disabled={busy}>{editingTenant?'Save vendor profile':'Create vendor tenant'}</button><button type="button" className="secondary" disabled={busy} onClick={cancelTenantEdit}>{editingTenant?'Cancel profile edit':'Close onboarding form'}</button></div>
       </form>
       {invite&&<div className="platform-invitation">
        {inviteRecipient&&<p>Invitation email destination: <strong>{inviteRecipient}</strong></p>}
@@ -332,16 +360,25 @@ export default function PlatformApp(){
       </div>}
      </section>}
      {can('PLATFORM_TENANT_VIEW')&&<section className="platform-panel"><div className="platform-panel-heading"><h2>Tenant directory</h2><button className="secondary" onClick={()=>void load('tenants')}>Refresh</button></div>
-      <div className="platform-toolbar"><input aria-label="Search tenants" placeholder="Search name, legal name or slug" value={tenantSearch} onChange={e=>setTenantSearch(e.target.value)}/><select aria-label="Filter lifecycle status" value={tenantStatus} onChange={e=>setTenantStatus(e.target.value)}><option value="">All statuses</option>{['PENDING','UNDER_REVIEW','ACTIVE','SUSPENDED','CLOSED'].map(s=><option key={s}>{s}</option>)}</select><button className="secondary" onClick={()=>void load('tenants')}>Search</button></div>
-      {(can('PLATFORM_TENANT_UPDATE')||can('PLATFORM_TENANT_SUSPEND')||can('PLATFORM_TENANT_CLOSE')||can('PLATFORM_TENANT_REACTIVATE'))&&<label>Lifecycle reason for the next action<input value={reason} onChange={e=>setReason(e.target.value)} placeholder="Required for every lifecycle change"/></label>}
+      <div className="platform-toolbar"><input aria-label="Search tenants" placeholder="Search name, legal name or slug" value={tenantSearch} onChange={e=>{setTenantPageIndex(0);setTenantSearch(e.target.value);}}/><select aria-label="Filter lifecycle status" value={tenantStatus} onChange={e=>{setTenantPageIndex(0);setTenantStatus(e.target.value);}}><option value="">All statuses</option>{['PENDING','UNDER_REVIEW','ACTIVE','SUSPENDED','CLOSED'].map(s=><option key={s}>{s}</option>)}</select><button className="secondary" onClick={()=>void load('tenants')}>Search</button></div>
+
       <p className="platform-help">Public shopping supports exactly one seller at a time. Select an ACTIVE tenant with <strong>Set as online seller</strong>; every other tenant remains POS-only. Seller changes are platform-audited.</p>
-      <div className="platform-table-wrap"><table><thead><tr><th>Vendor tenant</th><th>Status</th><th>Initial Vendor Admin</th><th>Storefront</th><th>Terms acceptance</th><th>Actions</th></tr></thead><tbody>{tenantPage.items.map(t=><tr key={t.id}><td><strong>{t.name}</strong><small>{t.legalName} · #{t.id}</small></td><td><span className="platform-status">{t.lifecycleStatus}</span></td><td>{t.initialVendorAdminUsername??'—'}</td><td>{t.slug}</td><td>{t.termsAcceptedAt?new Date(t.termsAcceptedAt).toLocaleString():'Unrecorded'}</td><td><div className="platform-row-actions">{can('PLATFORM_TENANT_UPDATE')&&t.lifecycleStatus!=='CLOSED'&&<button type="button" className="secondary" disabled={busy} onClick={()=>editTenant(t)}>Edit profile</button>}{can('PLATFORM_CONFIG_MANAGE')&&(t.slug===onlineVendorSlug?<span>{t.lifecycleStatus==='ACTIVE'?'Online seller':'Selected for online sales · inactive'}</span>:t.lifecycleStatus==='ACTIVE'&&<button type="button" className="secondary" disabled={busy} onClick={()=>void selectOnlineVendor(t)}>Set as online seller</button>)}{lifecycleActions(t).map(action=><button key={action} className="secondary" disabled={busy} onClick={()=>void changeLifecycle(t,action)}>{action.replaceAll('_',' ')}</button>)}</div></td></tr>)}</tbody></table></div>
-      <p>{tenantPage.totalElements} tenants · page {tenantPage.page+1} of {tenantPage.totalPages}</p>
+      <div className="platform-table-wrap"><table><thead><tr><th>Vendor tenant</th><th>Status</th><th>Initial Vendor Admin</th><th>Storefront</th><th>Terms acceptance</th><th>Actions</th></tr></thead><tbody>{tenantPage.items.map(t=><tr key={t.id}><td><strong>{t.name}</strong><small>{t.legalName} · #{t.id}</small></td><td><span className="platform-status">{t.lifecycleStatus}</span></td><td>{t.initialVendorAdminUsername??'—'}</td><td>{t.slug}</td><td>{t.termsAcceptedAt?new Date(t.termsAcceptedAt).toLocaleString():'Unrecorded'}</td><td><div className="platform-row-actions">{can('PLATFORM_TENANT_UPDATE')&&t.lifecycleStatus!=='CLOSED'&&<button type="button" className="secondary" disabled={busy} onClick={()=>editTenant(t)}>Edit profile</button>}{can('PLATFORM_CONFIG_MANAGE')&&(t.slug===onlineVendorSlug?<span>{t.lifecycleStatus==='ACTIVE'?'Online seller':'Selected for online sales · inactive'}</span>:t.lifecycleStatus==='ACTIVE'&&<button type="button" className="secondary" disabled={busy} onClick={()=>void selectOnlineVendor(t)}>Set as online seller</button>)}{lifecycleActions(t).map(action=><button key={action} className="secondary" disabled={busy} onClick={()=>{setReason('');setLifecycle({tenantId:t.id,target:action});}}>{action==='UNDER_REVIEW'?'Start review':action==='ACTIVE'?(t.lifecycleStatus==='SUSPENDED'?'Reactivate':'Approve and activate'):action==='SUSPENDED'?'Suspend':'Close'}</button>)}</div>
+       {lifecycle?.tenantId===t.id&&<form className="platform-form-grid" onSubmit={event=>{event.preventDefault();void changeLifecycle(t,lifecycle.target);}}>
+        <label>Reason for moving {t.name} to {lifecycle.target.replaceAll('_',' ').toLowerCase()}<input required maxLength={500} value={reason} onChange={e=>setReason(e.target.value)}/></label>
+        <div className="platform-form-actions"><button disabled={busy||!reason.trim()}>Confirm status change</button><button type="button" className="secondary" disabled={busy} onClick={()=>setLifecycle(null)}>Cancel</button></div>
+       </form>}</td></tr>)}</tbody></table></div>
+      <p role="status">{loadingTenants?'Loading tenants…':tenantPage.totalElements? `${tenantPage.totalElements} tenants · page ${tenantPage.page+1} of ${tenantPage.totalPages}`:'No tenants match these filters.'}</p>
+      {tenantPage.totalPages>1&&<div className="platform-form-actions">
+       <button type="button" className="secondary" disabled={loadingTenants||tenantPageIndex===0} onClick={()=>setTenantPageIndex(tenantPageIndex-1)}>Previous page</button>
+       <button type="button" className="secondary" disabled={loadingTenants||tenantPageIndex>=tenantPage.totalPages-1} onClick={()=>setTenantPageIndex(tenantPageIndex+1)}>Next page</button>
+      </div>}
      </section>}
      {!can('PLATFORM_TENANT_VIEW')&&!can('PLATFORM_TENANT_CREATE')&&<p role="status">No tenant-management permissions are available.</p>}
     </>}
     {page==='plans'&&<>
-     {can('PLATFORM_PLAN_MANAGE')&&<section className="platform-panel"><h2>{editingPlan===null?"Create subscription plan":"Revise subscription plan"}</h2><p>Each saved change creates a new immutable plan version. Existing invoices and subscription snapshots are not rewritten.</p>
+     {can('PLATFORM_PLAN_MANAGE')&&!showPlanForm&&<div className="platform-form-actions"><button type="button" onClick={()=>setShowPlanForm(true)}>Create subscription plan</button></div>}
+     {can('PLATFORM_PLAN_MANAGE')&&showPlanForm&&<section ref={planFormRef} tabIndex={-1} className="platform-panel"><h2>{editingPlan===null?"Create subscription plan":"Revise subscription plan"}</h2><p>Each saved change creates a new immutable plan version. Feature and permission changes apply to vendors on this plan. Existing invoices and saved subscription terms retain their original terms.</p>
       <form className="platform-form-grid" onSubmit={savePlan}>
        <label>Plan key<input required readOnly={editingPlan!==null} value={planForm.planKey} onChange={e=>setPlanForm({...planForm,planKey:e.target.value})}/></label><label>Display name<input required value={planForm.displayName} onChange={e=>setPlanForm({...planForm,displayName:e.target.value})}/></label>
        <label>Price<input required type="number" min="0" step="0.0001" value={planForm.price} onChange={e=>setPlanForm({...planForm,price:e.target.value})}/></label><label>Currency<input required maxLength={3} value={planForm.currency} onChange={e=>setPlanForm({...planForm,currency:e.target.value.toUpperCase()})}/></label>
@@ -359,13 +396,22 @@ export default function PlatformApp(){
           })}/>{label}
          </label>)}
        </fieldset>
+       <fieldset className="platform-wide"><legend>Vendor permission ceiling</legend>
+        <label className="platform-check"><input type="checkbox" checked={Array.isArray(planEntitlements.allowedPermissions)} onChange={event=>{
+         const {allowedPermissions,...featuresAndMetadata}=planEntitlements;
+         setPlanForm({...planForm,entitlements:JSON.stringify(event.target.checked?{...featuresAndMetadata,allowedPermissions:[]}:featuresAndMetadata)});
+        }}/> Allow only listed permissions</label>
+        {Array.isArray(planEntitlements.allowedPermissions)&&<label>Allowed vendor permissions
+         <textarea placeholder="One permission per line" value={planPermissionDraft} onChange={event=>setPlanPermissionDraft(event.target.value)}/>
+        </label>}
+       </fieldset>
        <label className="platform-wide">Tax metadata JSON<textarea required value={planForm.taxMetadata} onChange={e=>setPlanForm({...planForm,taxMetadata:e.target.value})}/></label>
        <label className="platform-wide">Invoice description<input required value={planForm.invoiceDescription} onChange={e=>setPlanForm({...planForm,invoiceDescription:e.target.value})}/></label>
-       <div className="platform-form-actions"><button disabled={busy}>{editingPlan===null?'Add plan':'Save plan version'}</button>{editingPlan!==null&&<button type="button" className="secondary" onClick={cancelPlanEdit}>Cancel revision</button>}</div>
+       <div className="platform-form-actions"><button disabled={busy}>{editingPlan===null?'Add plan':'Update plan'}</button><button type="button" className="secondary" disabled={busy} onClick={cancelPlanEdit}>Cancel</button></div>
       </form>
      </section>}
-     {(can('PLATFORM_PLAN_MANAGE')||can('PLATFORM_SUBSCRIPTION_VIEW'))&&<section className="platform-panel"><div className="platform-panel-heading"><h2>Plan catalogue</h2>{can('PLATFORM_PLAN_MANAGE')&&<button type="button" disabled={busy} onClick={()=>void addDefaultPlans()}>Add default plans</button>}<button className="secondary" onClick={()=>void load('plans')}>Refresh</button></div>
-      {plans.length===0&&<p>No plans yet. Add an individual plan or load the default offers.</p>}
+     {(can('PLATFORM_PLAN_MANAGE')||can('PLATFORM_SUBSCRIPTION_VIEW'))&&<section className="platform-panel"><div className="platform-panel-heading"><h2>Plan catalogue</h2><button className="secondary" onClick={()=>void load('plans')}>Refresh</button></div>
+      {plans.length===0&&<p>No subscription plans are available.</p>}
       {plans.map(plan=><article className="platform-plan-card" key={plan.id}><div><h3>{plan.displayName} <small>({plan.planKey})</small></h3><p>{plan.active?'Available for new subscriptions':'Inactive'} · Current version {plan.currentVersion}</p></div><div className="platform-plan-versions">{plan.versions.map(v=><details key={v.version} className="platform-plan-version">
        <summary aria-label={'View plan version '+v.version}>v{v.version} · {v.currency} {v.price} · {v.billingInterval}{v.trialEligible&&' · Trial eligible'}</summary>
        <dl>
@@ -381,8 +427,8 @@ export default function PlatformApp(){
        </dl>
        <details><summary>Feature entitlements</summary><pre>{v.entitlements}</pre></details>
        <details><summary>Tax metadata</summary><pre>{v.taxMetadata}</pre></details>
-      </details>)}</div>{can('PLATFORM_PLAN_MANAGE')&&<><button type="button" className="secondary" disabled={busy} onClick={()=>editPlan(plan)}>Revise plan</button>{plan.active?<button type="button" className="secondary" disabled={busy} onClick={()=>setPlanToDelete(plan.id)}>Delete plan</button>:<button type="button" className="secondary" disabled={busy} onClick={()=>void changePlanAvailability(plan,true)}>Restore plan</button>}
-      {planToDelete===plan.id&&<div role="group" aria-label="Confirm plan deletion"><p>Remove this plan from new subscriptions? Existing subscriptions, versions, and invoices are preserved.</p><button type="button" disabled={busy} onClick={()=>void changePlanAvailability(plan,false)}>Confirm delete</button><button type="button" className="secondary" disabled={busy} onClick={()=>setPlanToDelete(null)}>Cancel</button></div>}</>}</article>)}
+      </details>)}</div>{can('PLATFORM_PLAN_MANAGE')&&<><button type="button" className="secondary" disabled={busy} onClick={()=>editPlan(plan)}>Edit plan</button>{plan.active?<><button type="button" className="secondary" disabled={busy} onClick={()=>void changePlanAvailability(plan,false)}>Disable plan</button><button type="button" className="secondary" disabled={busy} onClick={()=>setPlanToDelete(plan.id)}>Delete plan</button></>:<button type="button" className="secondary" disabled={busy} onClick={()=>void changePlanAvailability(plan,true)}>Restore plan</button>}
+      {planToDelete===plan.id&&<div role="group" aria-label="Confirm plan deletion"><p>Disable this plan and revoke vendor access? Existing subscriptions, versions, and invoices are preserved.</p><button type="button" disabled={busy} onClick={()=>void changePlanAvailability(plan,false)}>Confirm delete</button><button type="button" className="secondary" disabled={busy} onClick={()=>setPlanToDelete(null)}>Cancel</button></div>}</>}</article>)}
      </section>}
     </>}
     {page==='audit'&&can('PLATFORM_AUDIT_VIEW')&&<PlatformAudit/>}
@@ -438,6 +484,18 @@ export default function PlatformApp(){
    </main>
   </div>
  </div>;
+}
+
+function TenantLifecycleChart({counts}:{counts:StatusCount[]}){
+ if(!counts.length)return <p>No tenant lifecycle data available.</p>;
+ const max=Math.max(1,...counts.map(item=>item.count));
+ return <ul className="platform-lifecycle-chart" aria-label="Tenant counts by lifecycle status">
+  {counts.map(({status,count})=><li key={status}>
+   <span>{status.toLowerCase().replaceAll('_',' ')}</span>
+   <span className="platform-lifecycle-track" aria-hidden="true"><span style={{width:`${count/max*100}%`}}/></span>
+   <strong>{count}</strong>
+  </li>)}
+ </ul>;
 }
 
 type AuditEntry={

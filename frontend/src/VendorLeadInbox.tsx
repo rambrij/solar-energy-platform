@@ -1,5 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { vendorApi } from './api';
+import {requestReference} from './navigation';
+import {useLocationSearch} from './RouteOutlet';
 import { usePermissions } from './usePermissions';
 
 type Lead = {
@@ -22,6 +24,7 @@ const nextStatuses: Record<string, string[]> = {
 
 export default function VendorLeadInbox() {
  const { hasPermission } = usePermissions();
+ const reference=requestReference(useLocationSearch());
  const canUpdate = hasPermission('LEAD_UPDATE');
  const canAssign = hasPermission('LEAD_ASSIGN');
  const [leads, setLeads] = useState<Lead[]>([]);
@@ -41,12 +44,12 @@ export default function VendorLeadInbox() {
   let active = true;
   setLoading(true);
   setLoadError('');
-  vendorApi('/leads')
+  (reference?vendorApi(`/leads?request=${reference}`):vendorApi('/leads'))
    .then((rows: Lead[]) => { if (active) setLeads(rows); })
    .catch(e => { if (active) { setLeads([]); setLoadError(e.message); } })
    .finally(() => { if (active) setLoading(false); });
   return () => { active = false; };
- }, [revision]);
+ }, [revision,reference]);
 
  useEffect(() => {
   if (!canAssign) return;
@@ -97,7 +100,8 @@ export default function VendorLeadInbox() {
   {error && <p role="alert">{error}</p>}
   {notice && <p role="status">{notice}</p>}
   {loading && <p role="status">Loading enquiries…</p>}
-  {!loading && !loadError && !leads.length && <p className="empty-state">No marketplace enquiries are available to your role.</p>}
+  {!loading && !loadError && !leads.length && <p className="empty-state">{reference?'This enquiry is unavailable to your role.':'No marketplace enquiries are available to your role.'}</p>}
+  {reference&&<a href="/vendor/enquiries">View all enquiries</a>}
   <button type="button" className="secondary" disabled={loading || saving} onClick={() => {
    setSelected(undefined);
    setError('');
@@ -107,7 +111,7 @@ export default function VendorLeadInbox() {
    <h3>{lead.contactName}{lead.productName && ' · ' + lead.productName}</h3>
    <p><a href={'mailto:' + encodeURIComponent(lead.contactEmail)}>{lead.contactEmail}</a>{lead.contactPhone && ' · ' + lead.contactPhone}</p>
    <p>{lead.message}</p>
-   <p>{new Date(lead.createdAt).toLocaleString()} · {lead.status} · {lead.assignedTo ?? 'Unassigned'}</p>
+   <p>Request #{lead.id} · {new Date(lead.createdAt).toLocaleString()} · {lead.status} · {lead.assignedTo ?? 'Unassigned'}</p>
    {canUpdate && nextStatuses[lead.status] && <button type="button" disabled={saving} onClick={() => edit(lead, 'status')}>Update lead status</button>}
    {canAssign && assignees && lead.status !== 'LOST' && <button type="button" disabled={saving} onClick={() => edit(lead, 'assignment')}>Change lead assignment</button>}
    {selected?.id === lead.id && (action === 'status' ? canUpdate : canAssign) && <form onSubmit={save}>

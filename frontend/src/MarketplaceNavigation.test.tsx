@@ -11,14 +11,18 @@ it('links straight to the catalogue and the separate public packages page', () =
   const products = navigation.getByRole('link', { name: 'Products' });
   expect(products.getAttribute('href')).toBe('/vendors/solar-selected/products');
   expect(products.getAttribute('aria-current')).toBe('page');
-  expect(navigation.getByRole('link', { name: 'Solar Packages' }).getAttribute('href')).toBe('/shop/solar-packages');
+  expect(navigation.getByRole('link', { name: 'Solar Packages' }).getAttribute('href')).toBe('/vendors/solar-selected/solar-packages');
+  expect(navigation.getByRole('link', { name: 'About' }).getAttribute('href')).toBe('/about');
+  expect(navigation.queryByRole('link', { name: 'Solar Technology' })).toBeNull();
+  expect(navigation.queryByRole('link', { name: 'Mounting Guide' })).toBeNull();
+  expect(navigation.queryByRole('link', { name: 'Request a Quote / Survey' })).toBeNull();
   expect(navigation.getByRole('button', { name: 'Product categories' }).getAttribute('aria-expanded')).toBe('false');
   expect(screen.queryByRole('link', { name: 'Cart' })).toBeNull();
   expect(navigation.queryByRole('link', { name: 'Search products' })).toBeNull();
 });
 
 it('restores mobile menu focus on Escape', () => {
-  render(<MarketplaceNavigation route="storefront-packages" />);
+  render(<MarketplaceNavigation route="storefront-packages" storefrontSlug="solar-selected" />);
   expect(screen.queryByText('My Account')).toBeNull();
   const menu = screen.getByText('☰ Menu');
   menu.closest('details')!.open = true;

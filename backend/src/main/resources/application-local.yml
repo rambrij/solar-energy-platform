@@ -1,3 +1,7 @@
+payments:
+  mock-payment-enabled: ${MOCK_PAYMENT_ENABLED:true}
+  mock-outcome: ${MOCK_PAYMENT_OUTCOME:SUCCESS}
+  live-provider-key: ${PAYMENT_PROVIDER_KEY:}
 spring:
   mail:
     host: ${MAILPIT_HOST:127.0.0.1}

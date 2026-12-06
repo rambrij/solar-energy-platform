@@ -37,6 +37,7 @@ it('creates a quotation with line quantities, validity and an audit reason',asyn
   return Promise.resolve([]);
  });
  render(<VendorQuotations/>);
+ fireEvent.click(await screen.findByRole('button',{name:'Create quotation'}));
  await screen.findByText('Send a new quotation');
  fireEvent.change(screen.getByLabelText('Customer enquiry'),{target:{value:'41'}});
  fireEvent.change(screen.getByLabelText('Product'),{target:{value:'9'}});

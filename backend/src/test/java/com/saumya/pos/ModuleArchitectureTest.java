@@ -210,7 +210,7 @@ class ModuleArchitectureTest {
 
     private static List<String> extractSqlStatements(String source) {
         java.util.regex.Pattern literals = java.util.regex.Pattern.compile(
-            "(?s)\\\"\\\"\\\"(.*?)\\\"\\\"\\\"|\\\"((?:\\\\\\\\.|[^\\\"\\\\\\\\])*)\\\"");
+            "(?s)\"\"\"(.*?)\"\"\"|\"((?:\\\\.|[^\"\\\\])*)\"");
         java.util.regex.Matcher matcher = literals.matcher(source);
         List<String> statements = new java.util.ArrayList<>();
         while (matcher.find()) {

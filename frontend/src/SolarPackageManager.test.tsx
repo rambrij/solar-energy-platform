@@ -28,10 +28,20 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.resetAllMocks(); vi.unstubAllGlobals(); });
 
+it('keeps the solar package editor closed until New solar package is selected', async () => {
+ vi.mocked(useSession).mockReturnValue({ account: { permissions: ['PRODUCT_VIEW','PRODUCT_CREATE','PRICE_UPDATE'] } } as ReturnType<typeof useSession>);
+ render(<SolarPackageManager />);
+ await screen.findByRole('option', { name: 'Solar panel (PV7)' });
+ expect(screen.queryByLabelText('Package name')).toBeNull();
+ fireEvent.click(screen.getByRole('button', { name: 'New solar package' }));
+ expect(await screen.findByLabelText('Package name')).toBeTruthy();
+});
+
 it('loads preview bytes with the authenticated helper and releases the preview on exit', async () => {
  createObjectURL.mockReturnValue('blob:preview');
  vi.mocked(authenticatedFetch).mockResolvedValue(new Response(new Blob(['demo'], { type: 'image/png' })));
  const { unmount } = render(<SolarPackageManager />);
+ expect(screen.queryByLabelText('Package name')).toBeNull();
  await screen.findByRole('option', { name: 'Solar panel (PV7)' });
  fireEvent.change(screen.getByLabelText('Select product'), { target: { value: '7' } });
  const preview = await screen.findByRole('img', { name: 'Panel front' });

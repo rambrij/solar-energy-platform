@@ -29,6 +29,7 @@
         "role-management",
         "employee-management",
         "vendor-customer-crm",
+        "vendor-enquiries",
         "vendor-site-surveys",
         "vendor-quotations",
         "shipment-management",
@@ -146,7 +147,7 @@
     },
     {
       "id": "shop",
-      "label": "Shop",
+      "label": "Catalogue",
       "items": [
         "storefront-products"
       ]
@@ -187,6 +188,7 @@
       "label": "Customer Management",
       "items": [
         "vendor-customer-crm",
+        "vendor-enquiries",
         "vendor-site-surveys",
         "vendor-quotations",
         "service-requests",
@@ -395,7 +397,7 @@
     {
       "id": "storefront-products",
       "path": "/shop",
-      "group": "Shop"
+      "group": "Catalogue"
     },
     {
       "id": "terminal-tender-review",
@@ -405,6 +407,11 @@
     {
       "id": "vendor-customer-crm",
       "path": "/vendor/customers",
+      "group": "Customer Management"
+    },
+    {
+      "id": "vendor-enquiries",
+      "path": "/vendor/enquiries",
       "group": "Customer Management"
     },
     {
@@ -529,6 +536,26 @@
   ],
   "actions": [
     {
+      "id": "customer-confirm-survey",
+      "component": "CustomerRequests.tsx",
+      "trigger": "button",
+      "method": "POST",
+      "endpoint": "/api/v1/customer/site-surveys/{id}/confirmation",
+      "permissions": ["CUSTOMER"],
+      "actor": "CUSTOMER",
+      "backendOperation": "POST /api/v1/customer/site-surveys/{id}/confirmation"
+    },
+    {
+      "id": "customer-request-list",
+      "component": "CustomerRequests.tsx",
+      "trigger": "button",
+      "method": "GET",
+      "endpoint": "/api/v1/customer/requests",
+      "permissions": ["CUSTOMER"],
+      "actor": "CUSTOMER",
+      "backendOperation": "GET /api/v1/customer/requests"
+    },
+    {
       "id": "auth-context-switch",
       "component": "SessionControls.tsx",
       "trigger": "button",
@@ -571,6 +598,26 @@
     {
       "id": "auth-logout",
       "component": "SessionControls.tsx",
+      "trigger": "button",
+      "actor": "PUBLIC",
+      "permissions": [],
+      "method": "POST",
+      "endpoint": "/api/v1/auth/logout",
+      "backendOperation": "POST /api/v1/auth/logout"
+    },
+    {
+      "id": "auth-logout-retry",
+      "component": "AppRouter.tsx",
+      "trigger": "button",
+      "actor": "PUBLIC",
+      "permissions": [],
+      "method": "POST",
+      "endpoint": "/api/v1/auth/logout",
+      "backendOperation": "POST /api/v1/auth/logout"
+    },
+    {
+      "id": "auth-logout-platform-subscriptions",
+      "component": "PlatformBoundary.tsx",
       "trigger": "button",
       "actor": "PUBLIC",
       "permissions": [],
@@ -631,6 +678,30 @@
       ],
       "actor": "CUSTOMER",
       "backendOperation": "GET /api/v1/customer/cart/history"
+    },
+    {
+      "id": "customer-cart-package-add",
+      "component": "Marketplace.tsx",
+      "trigger": "button",
+      "method": "POST",
+      "endpoint": "/api/v1/customer/cart/packages",
+      "permissions": [
+        "CUSTOMER"
+      ],
+      "actor": "CUSTOMER",
+      "backendOperation": "POST /api/v1/customer/cart/packages"
+    },
+    {
+      "id": "customer-cart-package-remove",
+      "component": "Marketplace.tsx",
+      "trigger": "button",
+      "method": "DELETE",
+      "endpoint": "/api/v1/customer/cart/packages/{packageId}",
+      "permissions": [
+        "CUSTOMER"
+      ],
+      "actor": "CUSTOMER",
+      "backendOperation": "DELETE /api/v1/customer/cart/packages/{packageId}"
     },
     {
       "id": "customer-cart-quote",
@@ -950,12 +1021,12 @@
       "component": "PaymentCheckout.tsx",
       "trigger": "button",
       "method": "POST",
-      "endpoint": "/api/v1/customer/checkout/drafts/{id}/payment/mock-confirm",
+      "endpoint": "/api/v1/customer/checkout/drafts/{id}/payment/confirm",
       "permissions": [
         "CUSTOMER"
       ],
       "actor": "CUSTOMER",
-      "backendOperation": "POST /api/v1/customer/checkout/drafts/{id}/payment/mock-confirm"
+      "backendOperation": "POST /api/v1/customer/checkout/drafts/{id}/payment/confirm"
     },
     {
       "id": "customer-payment-create",
@@ -1253,14 +1324,14 @@
       "backendOperation": "GET /api/v1/customer/warranties"
     },
     {
-      "id": "marketplace-header-customer-name",
-      "component": "SessionControls.tsx",
+      "id": "customer-linked-quotation-read",
+      "component": "CustomerQuotations.tsx",
       "trigger": "load",
       "method": "GET",
-      "endpoint": "/api/v1/customer/profile",
+      "endpoint": "/api/v1/customer/quotations/{id}",
       "permissions": ["CUSTOMER"],
       "actor": "CUSTOMER",
-      "backendOperation": "GET /api/v1/customer/profile"
+      "backendOperation": "GET /api/v1/customer/quotations/{id}"
     },
     {
       "id": "marketplace-enquiry-profile-prefill",
@@ -1283,6 +1354,48 @@
       "permissions": [],
       "actor": "PUBLIC",
       "backendOperation": "POST /api/v1/marketplace/vendors/{slug}/enquiries"
+    },
+    {
+      "id": "marketplace-header-customer-name",
+      "component": "SessionControls.tsx",
+      "trigger": "load",
+      "method": "GET",
+      "endpoint": "/api/v1/customer/profile",
+      "permissions": [
+        "CUSTOMER"
+      ],
+      "actor": "CUSTOMER",
+      "backendOperation": "GET /api/v1/customer/profile"
+    },
+    {
+      "id": "marketplace-enquiry-package-detail",
+      "component": "MarketplaceInfoPage.tsx",
+      "trigger": "load",
+      "method": "GET",
+      "endpoint": "/api/v1/marketplace/vendors/{slug}/packages/{packageId}",
+      "permissions": [],
+      "actor": "PUBLIC",
+      "backendOperation": "GET /api/v1/marketplace/vendors/{slug}/packages/{packageId}"
+    },
+    {
+      "id": "marketplace-enquiry-legacy-package-list",
+      "component": "MarketplaceInfoPage.tsx",
+      "trigger": "load",
+      "method": "GET",
+      "endpoint": "/api/v1/marketplace/vendors/{slug}/packages",
+      "permissions": [],
+      "actor": "PUBLIC",
+      "backendOperation": "GET /api/v1/marketplace/vendors/{slug}/packages"
+    },
+    {
+      "id": "marketplace-vendor-package-detail",
+      "component": "MarketplaceVendorActions.tsx",
+      "trigger": "load",
+      "method": "GET",
+      "endpoint": "/api/v1/marketplace/vendors/{slug}/packages/{packageId}",
+      "permissions": [],
+      "actor": "PUBLIC",
+      "backendOperation": "GET /api/v1/marketplace/vendors/{slug}/packages/{packageId}"
     },
     {
       "id": "marketplace-vendor-package-list",
@@ -3950,6 +4063,18 @@
   ],
   "buttons": [
     {
+      "id": "customer-confirm-survey",
+      "component": "CustomerRequests.tsx",
+      "trigger": "button",
+      "backendOperation": "POST /api/v1/customer/site-surveys/{id}/confirmation"
+    },
+    {
+      "id": "customer-request-list",
+      "component": "CustomerRequests.tsx",
+      "trigger": "button",
+      "backendOperation": "GET /api/v1/customer/requests"
+    },
+    {
       "id": "auth-context-switch",
       "component": "SessionControls.tsx",
       "trigger": "button",
@@ -3974,6 +4099,18 @@
       "backendOperation": "POST /api/v1/auth/logout"
     },
     {
+      "id": "auth-logout-retry",
+      "component": "AppRouter.tsx",
+      "trigger": "button",
+      "backendOperation": "POST /api/v1/auth/logout"
+    },
+    {
+      "id": "auth-logout-platform-subscriptions",
+      "component": "PlatformBoundary.tsx",
+      "trigger": "button",
+      "backendOperation": "POST /api/v1/auth/logout"
+    },
+    {
       "id": "auth-register",
       "component": "LoginPanel.tsx",
       "trigger": "submit",
@@ -3984,6 +4121,18 @@
       "component": "Marketplace.tsx",
       "trigger": "button",
       "backendOperation": "POST /api/v1/customer/cart/items"
+    },
+    {
+      "id": "customer-cart-package-add",
+      "component": "Marketplace.tsx",
+      "trigger": "button",
+      "backendOperation": "POST /api/v1/customer/cart/packages"
+    },
+    {
+      "id": "customer-cart-package-remove",
+      "component": "Marketplace.tsx",
+      "trigger": "button",
+      "backendOperation": "DELETE /api/v1/customer/cart/packages/{packageId}"
     },
     {
       "id": "customer-cart-quote",
@@ -4055,7 +4204,7 @@
       "id": "customer-payment-confirm",
       "component": "PaymentCheckout.tsx",
       "trigger": "button",
-      "backendOperation": "POST /api/v1/customer/checkout/drafts/{id}/payment/mock-confirm"
+      "backendOperation": "POST /api/v1/customer/checkout/drafts/{id}/payment/confirm"
     },
     {
       "id": "customer-payment-create",
@@ -4802,7 +4951,7 @@
         "customer-installation-detail"
       ]
     },
-    "CustomerQuotations.tsx:49": {
+    "CustomerQuotations.tsx:54": {
       "fn": "marketplaceApi",
       "argument": "decisionPath",
       "methodArgument": "'POST'",
@@ -4824,7 +4973,7 @@
         "customer-claim-detail"
       ]
     },
-    "PaymentCheckout.tsx:15": {
+    "PaymentCheckout.tsx:12": {
       "fn": "marketplaceApi",
       "argument": "'/api/v1/customer/checkout'+base+suffix",
       "methodArgument": "body===undefined?'GET':'POST'",
@@ -4843,15 +4992,6 @@
         "pos-product-create"
       ]
     },
-    "SolarPackageManager.tsx:74": {
-      "fn": "vendorApi",
-      "argument": "selected?'/packages/'+selected.id:'/packages'",
-      "methodArgument": "selected?'PUT':'POST'",
-      "actions": [
-        "solar-package-update",
-        "solar-package-create"
-      ]
-    },
     "TerminalTenderReview.tsx:11": {
       "fn": "api",
       "argument": "id?`/payments/review/${encodeURIComponent(id)}`:'/payments/awaiting-review'",
@@ -4860,22 +5000,7 @@
         "pos-tender-review-awaiting-read"
       ]
     },
-    "VendorAccessAdmin.tsx:198": {
-      "fn": "vendorApi",
-      "argument": "'/roles/'.concat(encodeURIComponent(roleId),'/access-history')",
-      "actions": [
-        "vendor-role-access-history"
-      ]
-    },
-    "VendorAccessAdmin.tsx:86": {
-      "fn": "vendorApi",
-      "argument": "'/roles/'+role.id",
-      "methodArgument": "'PUT'",
-      "actions": [
-        "vendor-role-update"
-      ]
-    },
-    "VendorCustomerCrm.tsx:33": {
+    "VendorCustomerCrm.tsx:32": {
       "fn": "vendorApi",
       "argument": "path+'/'+editing.id",
       "methodArgument": "'PUT'",
@@ -4883,7 +5008,7 @@
         "vendor-crm-note-update"
       ]
     },
-    "VendorCustomerCrm.tsx:34": {
+    "VendorCustomerCrm.tsx:33": {
       "fn": "vendorApi",
       "argument": "path",
       "methodArgument": "'POST'",
@@ -4891,7 +5016,7 @@
         "vendor-crm-note-create"
       ]
     },
-    "VendorCustomerCrm.tsx:35": {
+    "VendorCustomerCrm.tsx:34": {
       "fn": "vendorApi",
       "argument": "path",
       "actions": [
@@ -4967,7 +5092,23 @@
         "pos-stock-list"
       ]
     },
-    "WarehouseTransfers.tsx:71": {
+    "SolarPackageManager.tsx:97": {
+      "fn": "vendorApi",
+      "argument": "selected?'/packages/'+selected.id:'/packages'",
+      "methodArgument": "selected?'PUT':'POST'",
+      "actions": [
+        "solar-package-update",
+        "solar-package-create"
+      ]
+    },
+    "InstallationManagement.tsx:72": {
+      "fn": "vendorApi",
+      "argument": "'/installations/'+id",
+      "actions": [
+        "vendor-installation-detail"
+      ]
+    },
+    "WarehouseTransfers.tsx:72": {
       "fn": "vendorApi",
       "argument": "path",
       "methodArgument": "'POST'",
@@ -4978,11 +5119,27 @@
         "transfer-receive"
       ]
     },
-    "InstallationManagement.tsx:71": {
+    "VendorAccessAdmin.tsx:97": {
       "fn": "vendorApi",
-      "argument": "'/installations/'+id",
+      "argument": "'/roles/'+role.id",
+      "methodArgument": "'PUT'",
       "actions": [
-        "vendor-installation-detail"
+        "vendor-role-update"
+      ]
+    },
+    "VendorAccessAdmin.tsx:212": {
+      "fn": "vendorApi",
+      "argument": "'/roles/'.concat(encodeURIComponent(roleId),'/access-history')",
+      "actions": [
+        "vendor-role-access-history"
+      ]
+    },
+    "MarketplaceVendorActions.tsx:39": {
+      "fn": "marketplaceApi",
+      "argument": "endpoint",
+      "actions": [
+        "marketplace-vendor-package-detail",
+        "marketplace-vendor-package-list"
       ]
     }
   },

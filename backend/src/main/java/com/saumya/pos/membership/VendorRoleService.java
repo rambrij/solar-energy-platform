@@ -125,7 +125,8 @@ public class VendorRoleService {
         return view(actor,roleRow(actor,id));
     }
     public Role update(long id,long expectedVersion,String displayName,List<String> requested,String requestedReason){
-        var c=require("ROLE_UPDATE");String why=reason(requestedReason);var old=roleRow(c,id);
+        var c=require("ROLE_UPDATE");String why=reason(requestedReason);roleRow(c,id);
+        requireRoleDelegable(c,id);
         List<String> ps=permissions(requested);requireDelegable(c,ps);String name=displayName==null?"":displayName.strip();
         if(name.isBlank()||name.length()>120)throw new ResponseStatusException(BAD_REQUEST,"Role display name required");
         int changed=db.update("UPDATE vendor_roles SET display_name=?,updated_by=?,updated_at=CURRENT_TIMESTAMP,version=version+1 WHERE tenant_id=? AND id=? AND version=?",
@@ -139,6 +140,7 @@ public class VendorRoleService {
     }
     public void deactivate(long id,String requestedReason){
         var c=require("ROLE_UPDATE");String why=reason(requestedReason);roleRow(c,id);
+        requireRoleDelegable(c,id);
         db.update("UPDATE vendor_roles SET active=FALSE,updated_by=?,updated_at=CURRENT_TIMESTAMP,version=version+1 WHERE tenant_id=? AND id=?",c.username(),c.tenantId(),id);
         audit(c,null,"ROLE",Long.toString(id),"ROLE_DEACTIVATED",why);
     }

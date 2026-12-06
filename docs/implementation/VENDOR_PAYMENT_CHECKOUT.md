@@ -1,11 +1,38 @@
-# Online vendor payment simulation
+# POS cash and marketplace online payments
 
-The marketplace uses an explicit pre-production online adapter to complete reserved customer orders without moving real funds. It is disabled by default. Set both `SPRING_PROFILES_ACTIVE=local` (or `test`) and `PAYMENTS_MOCK_ENABLED=true` to test it. Startup rejects the flag without a local/test profile or with prod/production.
+## POS cash collection
 
-Choose a vendor, add products to the single-vendor cart, preview and reserve. Check payment status/options, initiate a test UPI/card payment and explicitly simulate its success. Initiation and confirmation are separate transactions. The JPA attempt stores the immutable order amount, merchant context and durable ID before confirmation; that ID is the retry boundary. Confirmation validates the original order/customer/vendor, snapshots and stock and atomically records payment/order/ledger/invoice facts. Identical and concurrent retries do not charge or issue stock twice. An unchanged purchased cart is archived; edits made while paying are retained.
+Cash is a separate tender type, not an online mock transaction. The authenticated cash tender path records:
+- the immutable order-total snapshot,
+- applied cash amount,
+- cash physically received,
+- change due/given,
+- authenticated cashier identity and collection timestamp.
 
-Online endpoints are `/api/v1/customer/checkout/drafts/{id}/payment` (GET status, POST method) and `/payment/mock-confirm` (POST attemptId). Authentication, CUSTOMER scope and CSRF apply. The UI and receipts label test payments as collecting no real funds. `VendorPaymentAdapter` isolates the simulation result; its contract is not live-provider verification.
+A cash payment cannot be recorded when received cash is below the applied amount. A single-cash sale applies the full order total, so short payment cannot complete the sale. Split tenders may apply less than the order total only when the outlet's existing split-tender policy permits it; the receipt shows the original order total and applied amount for each tender. Cash rows are marked `payment_mode=CASH`, never MOCK.
 
-**POS uses a different flow.** Online simulation cannot confirm an IN_STORE order. See [TERMINAL_TENDER_VERIFICATION.md](TERMINAL_TENDER_VERIFICATION.md) for durable preparation and independent supervisor verification of the vendor's separate physical UPI/card terminal. Cash remains an atomic cash-recording transaction.
+## Provider-neutral online checkout
 
-Live online merchant onboarding/readiness, hosted collection, authenticated callbacks, provider timeout reconciliation and original-provider refunds remain production requirements. Split tender, verified buyer association, exchanges, wider identity/subscription controls and statutory templates also remain outstanding. No real provider is silently simulated. Physical-device and real-browser acceptance remain separate from jsdom/component tests.
+Marketplace checkout uses `VendorPaymentAdapter` for initiation and resolution. The durable payment attempt is created before contacting the provider and its attempt ID is the provider idempotency key. The application validates the result's provider, order, merchant, attempt, currency and amount. Only a matching `SUCCESS` result completes the order; `FAILURE` leaves it unpaid and permits a new attempt; `PENDING` stays unresolved until queried again.
+
+### Local/test mock adapter
+
+- Set `SPRING_PROFILES_ACTIVE=local` and `MOCK_PAYMENT_ENABLED=true`. `application-local.yml` defaults the flag to true; base/staging/production profiles default to false.
+- `MOCK_PAYMENT_OUTCOME` accepts `SUCCESS`, `FAILURE` or `PENDING`.
+- Mock mode is rejected at startup outside exclusively `local` or `test` profiles.
+- Mock attempts and orders persist `payment_mode=MOCK`, provider key `MOCK`, and a conspicuous no-funds-collected receipt label. The simulator never calls a bank or payment network.
+- No provider redirect is returned in mock mode.
+
+### Live adapter
+
+- Set `MOCK_PAYMENT_ENABLED=false` and `PAYMENT_PROVIDER_KEY` to the key of a configured `LiveVendorPaymentGateway` bean.
+- The tenant must have a matching `VendorPaymentAccount` in `VERIFIED` status. Pending/rejected/unverified accounts are not eligible.
+- A live attempt is persisted with `payment_mode=LIVE` and its provider key. The merchant reference is obtained from the verified tenant account; the application does not invent one.
+- Provider checkout URLs are shown only for a `PENDING` response and only when HTTPS and the host is allowlisted by that gateway connector.
+- If there is no matching provider connector or verified merchant account, payment is unavailable and initiation returns HTTP 503. There is no simulated-success fallback.
+
+This repository defines the provider integration contract and adapter selection, but contains no concrete PSP client or credentials. A provider-specific connector must implement authenticated status reconciliation, idempotent initiation and the allowlisted-host declaration before live money collection can be enabled.
+
+## Persistence
+
+V30 added order/tender payment mode and cash-collector audit fields. V31 adds provider identity, a saved order-total snapshot and the allowlisted checkout URL to payment attempts. Both migrations are additive; previously applied Flyway migrations are not edited.

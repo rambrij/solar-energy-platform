@@ -26,6 +26,7 @@ it('creates a paid-order installation and records engineer progress',async()=>{
   return [];
  });
  render(<InstallationManagement/>);
+ fireEvent.click(await screen.findByRole('button',{name:'Create installation job'}));
  fireEvent.change(await screen.findByLabelText('Paid order'),{target:{value:'paid-order-1'}});
  fireEvent.change(screen.getByLabelText('Installation site address'),{target:{value:'Plot 10, Mumbai, Maharashtra'}});
  fireEvent.change(screen.getByLabelText('Scheduled date and time'),{target:{value:'2026-12-10T10:00'}});

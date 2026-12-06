@@ -11,6 +11,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.http.HttpMethod;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.anonymous;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -147,7 +148,7 @@ class RuntimeAuthorizationEndpointInventoryTest {
             for (String route : entry.getKey().getPatternValues()) {
                 String concretePath = route.replaceAll("\\{[^/]+\\}", "1");
                 for (RequestMethod method : exercised) {
-                    mvc.perform(request(HttpMethod.valueOf(method.name()), concretePath).with(csrf()))
+                    mvc.perform(request(HttpMethod.valueOf(method.name()), concretePath).with(anonymous()).with(csrf()))
                         .andExpect(status().isUnauthorized());
                     System.out.println("RUNTIME_AUTHORIZATION_CASE|"
                         + method.name() + "|" + route + "|" + controllerType.getSimpleName()

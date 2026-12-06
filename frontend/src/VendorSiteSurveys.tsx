@@ -5,7 +5,7 @@ import {usePermissions} from './usePermissions';
 
 type Lead={id:number;status:string;contactName:string;productName:string|null;assignedTo:string|null};
 type Survey={id:number;enquiryId:number;siteAddress:string;scheduledAt:string;status:string;roofType:string|null;
- monthlyConsumptionKwh:number|null;proposedCapacityKw:number|null;notes:string|null;findings:string|null;
+ monthlyConsumptionKwh:number|null;proposedCapacityKw:number|null;notes:string|null;findings:string|null;customerSummary?:string|null;customerConfirmedAt?:string|null;
  assignedTo:string;version:number};
 
 export default function VendorSiteSurveys(){
@@ -23,11 +23,14 @@ export default function VendorSiteSurveys(){
  const [capacity,setCapacity]=useState('');
  const [notes,setNotes]=useState('');
  const [reason,setReason]=useState('');
+ const [summaries,setSummaries]=useState<Record<number,string>>({});
  const [findings,setFindings]=useState<Record<number,string>>({});
  const [busy,setBusy]=useState(true);
  const [saving,setSaving]=useState(false);
  const [error,setError]=useState('');
  const [notice,setNotice]=useState('');
+ const [showScheduleForm,setShowScheduleForm]=useState(false);
+ const [reschedule,setReschedule]=useState<{id:number; scheduledAt:string; reason:string}>();
 
  const refresh=useCallback(async()=>{
   setBusy(true);setError('');
@@ -58,22 +61,27 @@ export default function VendorSiteSurveys(){
    });
    setSiteAddress('');setScheduledAt('');setRoofType('');setMonthlyConsumption('');
    setCapacity('');setNotes('');setReason('');
-   setNotice('Site survey scheduled.');
+   setNotice('Site survey scheduled.');setShowScheduleForm(false);
    await refresh();
   }catch(e){setError((e as Error).message||'Site survey could not be scheduled.');}
   finally{setSaving(false);}
  }
 
- async function update(survey:Survey,status:'COMPLETED'|'CANCELLED'){
-  if(!canEditSurvey(survey)||(status==='COMPLETED'&&!findings[survey.id]?.trim()))return;
+ async function update(survey:Survey,status:'SCHEDULED'|'COMPLETED'|'CANCELLED'){
+  if(!canEditSurvey(survey)||survey.status!=='SCHEDULED'||(status==='COMPLETED'&&!findings[survey.id]?.trim()))return;
+  const appointment=status==='SCHEDULED'&&reschedule?.id===survey.id?reschedule:undefined;
+  if(status==='SCHEDULED'&&(!appointment?.scheduledAt||!appointment.reason.trim()))return;
   setSaving(true);setError('');setNotice('');
   try{
    await vendorApi(`/site-surveys/${survey.id}`,'PATCH',{
     expectedVersion:survey.version,status,
     findings:status==='COMPLETED'?(findings[survey.id]||''):null,
-    reason:status==='COMPLETED'?'Site survey completed':'Site survey cancelled'
+    ...(status==='COMPLETED'&&summaries[survey.id]?.trim()?{customerSummary:summaries[survey.id].trim()}:{}),
+    ...(appointment?{scheduledAt:new Date(appointment.scheduledAt).toISOString()}:{}),
+    reason:appointment?.reason.trim()??(status==='COMPLETED'?'Site survey completed':'Site survey cancelled')
    });
-   setNotice(status==='COMPLETED'?'Survey marked complete.':'Survey cancelled.');
+   setReschedule(undefined);
+   setNotice(status==='SCHEDULED'?'Survey rescheduled.':status==='COMPLETED'?'Survey marked complete.':'Survey cancelled.');
    await refresh();
   }catch(e){setError((e as Error).message||'Survey update failed. Reload and retry.');}
   finally{setSaving(false);}
@@ -84,7 +92,8 @@ export default function VendorSiteSurveys(){
   <p>Surveys are attached to this vendor’s existing leads. Employees see only work assigned to them; tenant managers can see all surveys for their tenant.</p>
   {error&&<p role="alert">{error}</p>}
   {notice&&<p role="status">{notice}</p>}
-  {canUpdate&&<form onSubmit={schedule}>
+  {canUpdate&&!showScheduleForm&&<button type="button" disabled={saving||busy} onClick={()=>setShowScheduleForm(true)}>Schedule a site survey</button>}
+  {canUpdate&&showScheduleForm&&<form onSubmit={schedule}>
    <h3>Schedule a site survey</h3>
    <label>Lead
     <select required value={leadId} onChange={event=>setLeadId(event.target.value)}>
@@ -116,6 +125,7 @@ export default function VendorSiteSurveys(){
    <button type="submit" disabled={saving||busy||!leadId||!siteAddress.trim()||!scheduledAt||!reason.trim()}>
     {saving?'Saving…':'Schedule survey'}
    </button>
+   <button type="button" className="secondary" disabled={saving} onClick={()=>setShowScheduleForm(false)}>Cancel</button>
   </form>}
   <h3>Scheduled and completed surveys</h3>
   {busy&&!surveys.length&&<p role="status">Loading site surveys…</p>}
@@ -131,10 +141,29 @@ export default function VendorSiteSurveys(){
      <textarea maxLength={4000} value={findings[survey.id]??''}
       onChange={event=>setFindings(value=>({...value,[survey.id]:event.target.value}))}/>
     </label>
+    <label>Summary to share with customer
+     <textarea maxLength={2000} value={summaries[survey.id]??''}
+      onChange={event=>setSummaries(previous=>({...previous,[survey.id]:event.target.value}))}/>
+    </label>
     <button disabled={saving||!findings[survey.id]?.trim()} onClick={()=>update(survey,'COMPLETED')}>Mark completed</button>
     <button type="button" className="secondary" disabled={saving} onClick={()=>update(survey,'CANCELLED')}>Cancel survey</button>
+    {reschedule?.id===survey.id?<form aria-label={`Reschedule survey #${survey.id}`} onSubmit={event=>{event.preventDefault();void update(survey,'SCHEDULED');}}>
+     <label>New appointment date and time
+      <input required type="datetime-local" value={reschedule.scheduledAt}
+       onChange={event=>setReschedule({...reschedule,scheduledAt:event.target.value})}/>
+     </label>
+     <label>Reschedule reason
+      <input required maxLength={500} value={reschedule.reason}
+       onChange={event=>setReschedule({...reschedule,reason:event.target.value})}/>
+     </label>
+     <button type="submit" disabled={saving||!reschedule.scheduledAt||!reschedule.reason.trim()}>Save new appointment</button>
+     <button type="button" className="secondary" disabled={saving} onClick={()=>setReschedule(undefined)}>Keep current appointment</button>
+    </form>:<button type="button" className="secondary" disabled={saving}
+     onClick={()=>setReschedule({id:survey.id,scheduledAt:'',reason:''})}>Reschedule survey</button>}
    </>}
+   {survey.customerConfirmedAt&&<p>Customer confirmed the appointment.</p>}
    {survey.findings&&<p>{survey.findings}</p>}
+   {survey.customerSummary&&<p>Shared with customer: {survey.customerSummary}</p>}
    <small>Assigned to {survey.assignedTo}</small>
   </li>)}</ul>
   <button type="button" className="secondary" disabled={busy||saving} onClick={()=>void refresh()}>Refresh surveys</button>

@@ -18,7 +18,7 @@ it('opens a paid customer receipt directly from a cross-vendor order card',async
 it('does not request protected history until explicitly loaded', () => {
   render(<OrderHistory mode="online"/>);
   expect(api).not.toHaveBeenCalled(); expect(marketplaceApi).not.toHaveBeenCalled();
-  expect(screen.getByText('My orders')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Load order history' })).toBeTruthy();
 });
 it('keeps pagination bound to applied filters rather than unsubmitted edits', async () => {
   vi.mocked(api).mockResolvedValue(page);

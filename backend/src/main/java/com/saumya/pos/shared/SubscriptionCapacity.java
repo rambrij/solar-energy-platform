@@ -23,12 +23,14 @@ public final class SubscriptionCapacity {
         var limits=switch(resource){
             case STAFF -> db.query("""
                 SELECT v.max_users FROM tenant_subscriptions s
-                JOIN subscription_plan_versions v ON v.plan_id=s.plan_id AND v.version=s.plan_version
+                JOIN subscription_plans p ON p.id=s.plan_id
+                JOIN subscription_plan_versions v ON v.plan_id=p.id AND v.version=p.current_version AND p.active=TRUE
                 WHERE s.tenant_id=? ORDER BY s.created_at DESC,s.id DESC LIMIT 1
                 """,(rs,row)->rs.getLong(1),tenant);
             case WAREHOUSES -> db.query("""
                 SELECT v.max_warehouses FROM tenant_subscriptions s
-                JOIN subscription_plan_versions v ON v.plan_id=s.plan_id AND v.version=s.plan_version
+                JOIN subscription_plans p ON p.id=s.plan_id
+                JOIN subscription_plan_versions v ON v.plan_id=p.id AND v.version=p.current_version AND p.active=TRUE
                 WHERE s.tenant_id=? ORDER BY s.created_at DESC,s.id DESC LIMIT 1
                 """,(rs,row)->rs.getLong(1),tenant);
         };

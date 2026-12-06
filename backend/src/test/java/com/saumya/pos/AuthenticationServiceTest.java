@@ -8,6 +8,8 @@ import com.saumya.pos.tenant.TenantLifecycleService;
 import org.springframework.jdbc.core.JdbcTemplate;
 import static org.mockito.Mockito.mock;
 import com.saumya.pos.security.ActorSessionDetails;
+import com.saumya.pos.security.VendorWorkspaceDisplay;
+import org.springframework.test.util.ReflectionTestUtils;
 import java.lang.reflect.Proxy;
 import java.time.Clock;
 import java.util.*;
@@ -59,6 +61,8 @@ class AuthenticationServiceTest {
   var environment=new MockEnvironment();environment.setActiveProfiles("test");
   var service=new AuthenticationService(users,customers,null,null,membership,encoder,
     new JwtService("",environment,Clock.systemUTC()),Clock.systemUTC(),platform,environment);
+  ReflectionTestUtils.setField(service,"workspaceDisplay",(VendorWorkspaceDisplay)()->
+   Optional.of(new VendorWorkspaceDisplay.Display("Helio Rural Energy","North Depot")));
   var authentication=UsernamePasswordAuthenticationToken.authenticated("employee@example.test",null,List.of());
   authentication.setDetails(new ActorSessionDetails(
     "VENDOR",7L,"7:employee@example.test","family"));
@@ -67,6 +71,8 @@ class AuthenticationServiceTest {
    var me=service.me("employee@example.test");
    assertThat(me.tenantId()).isEqualTo(7L);
    assertThat(me.permissions()).containsExactly("ORDER_VIEW","POS_VIEW");
+   assertThat(me.vendorName()).isEqualTo("Helio Rural Energy");
+   assertThat(me.branchName()).isEqualTo("North Depot");
   }finally{SecurityContextHolder.clearContext();}
  }
 

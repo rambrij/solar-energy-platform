@@ -1,6 +1,7 @@
-import { customerReservationPath } from './navigation';
-import {useEffect,useState} from 'react';
+import { customerReservationPath, requestReference } from './navigation';
+import {useCallback,useEffect,useState} from 'react';
 import {marketplaceApi,downloadProtectedPdf} from './marketplaceApi';
+import {useLocationSearch} from './RouteOutlet';
 
 type QuoteLine={productId:number;name:string;quantity:number;listPrice:number|string;unitPrice:number|string;discountPercent:number|string;taxRate:number|string;tax:number|string;total:number|string};
 type Revision={id:number;revisionNumber:number;status:string;currency:string;validUntil:string;subtotal:number|string;taxTotal:number|string;total:number|string;terms:string|null;sentAt:string|null;items:QuoteLine[]};
@@ -11,6 +12,7 @@ const money=(value:number|string)=>Number(value).toFixed(2);
 const newest=(quote:Quote)=>quote.revisions.slice().sort((a,b)=>b.revisionNumber-a.revisionNumber)[0];
 
 export default function CustomerQuotations(){
+ const reference=requestReference(useLocationSearch(),'quotation');
  const [quotes,setQuotes]=useState<Quote[]>([]);
  const [reasons,setReasons]=useState<Record<number,string>>({});
  const [loading,setLoading]=useState(true);
@@ -19,13 +21,14 @@ export default function CustomerQuotations(){
  const [notice,setNotice]=useState('');
  const [orders,setOrders]=useState<Record<number,string>>({});
 
- async function refresh(){
+ const refresh=useCallback(async()=>{
   setLoading(true);setError('');
-  try{setQuotes(await marketplaceApi('/api/v1/customer/quotations') as Quote[]);}
-  catch(e){setError((e as Error).message||'Your quotations could not be loaded.');}
+  try{setQuotes(reference?[await marketplaceApi(`/api/v1/customer/quotations/${reference}`) as Quote]
+    :await marketplaceApi('/api/v1/customer/quotations') as Quote[]);}
+  catch{setQuotes([]);setError(reference?'This quotation is unavailable to your account.':'Your quotations could not be loaded.');}
   finally{setLoading(false);}
- }
- useEffect(()=>{void refresh();},[]);
+ },[reference]);
+ useEffect(()=>{void refresh();},[refresh]);
 
  async function downloadRevision(quoteId:number,revisionNumber:number) {
   setError('');
@@ -39,6 +42,8 @@ export default function CustomerQuotations(){
   }
  }
 
+ const [deliveryAddresses,setDeliveryAddresses]=useState<Record<number,string>>({});
+
  async function decide(quote:Quote,accept:boolean){
   const revision=newest(quote);
   const reason=(reasons[quote.id]??'').trim();
@@ -47,29 +52,32 @@ export default function CustomerQuotations(){
   try{
    const decisionPath='/api/v1/customer/quotations/'+quote.id+'/revisions/'+revision.revisionNumber+'/decision';
    const result=await marketplaceApi(
-    decisionPath,'POST',{accept,reason:reason||null}
+    decisionPath,'POST',{accept,reason:reason||null,...(accept&&deliveryAddresses[quote.id]?.trim()?{deliveryAddress:deliveryAddresses[quote.id].trim()}:{})}
    ) as DecisionResult;
    setQuotes(current=>current.map(item=>item.id===quote.id?result.quotation:item));
    if(result.order)setOrders(current=>({...current,[quote.id]:result.order!.id}));
    setNotice(accept?'Quotation accepted. Your unpaid order reservation has been created.':'Quotation revision rejected.');
    setReasons(current=>({...current,[quote.id]:''}));
+   setDeliveryAddresses(current=>({...current,[quote.id]:''}));
   }catch(e){setError((e as Error).message||'Your decision was not confirmed. Reload quotations before retrying.');}
   finally{setSavingId(null);}
  }
 
- return <section className="customer-quotations" aria-labelledby="customer-quotations-title">
-  <header><h2 id="customer-quotations-title">My solar quotations</h2><p>Review offers sent by vendors. Each revision shows the prices and taxes that were saved when it was sent.</p></header>
+ return <section className="customer-quotations">
+  {reference&&<a href="/customer/quotations">View all quotations</a>}
   {error&&<p role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}
   {loading&&<p role="status">Loading your quotations…</p>}
   {!loading&&!quotes.length&&!error&&<p className="empty-state">No quotations have been sent to your verified customer account yet.</p>}
   <div className="customer-quotation-list">{quotes.map(quote=>{
    const current=newest(quote);
-   const canDecide=quote.status==='OPEN'&&current?.status==='SENT'&&new Date(current.validUntil).getTime()>Date.now();
+   const awaitingDecision=quote.status==='OPEN'&&current?.status==='SENT';
+   const expired=awaitingDecision&&new Date(current.validUntil).getTime()<=Date.now();
+   const canDecide=awaitingDecision&&!expired;
    return <article className="customer-quotation-card" key={quote.id}>
-    <h3>Quotation #{quote.id}</h3>
+    <h2>Quotation #{quote.id}</h2>
     <p>Status: {quote.status}{quote.convertedOrderId? ` · Order ${quote.convertedOrderId}`:''}</p>
     {quote.revisions.slice().sort((a,b)=>a.revisionNumber-b.revisionNumber).map(revision=><section key={revision.id} aria-label={`Quotation revision ${revision.revisionNumber}`}>
-     <h4>Revision {revision.revisionNumber} · {revision.status}</h4>
+     <h3>Revision {revision.revisionNumber} · {revision.status}</h3>
      <p>{revision.currency} {money(revision.total)} · Valid until {new Date(revision.validUntil).toLocaleString()}</p>
      <button type="button" className="secondary" disabled={savingId!==null}
        onClick={()=>void downloadRevision(quote.id,revision.revisionNumber)}>
@@ -79,7 +87,13 @@ export default function CustomerQuotations(){
      {revision.terms&&<p>Terms: {revision.terms}</p>}
      <ul>{revision.items.map(line=><li key={line.productId}>{line.name} × {line.quantity} · {money(line.unitPrice)} each · Tax {money(line.tax)} · Total {money(line.total)}</li>)}</ul>
     </section>)}
+    {expired&&<p>This revision has expired. Contact the vendor if you need a revised offer.</p>}
     {canDecide&&current&&<div>
+     <label>Delivery address
+      <textarea maxLength={1000} rows={2} value={deliveryAddresses[quote.id]??''}
+       onChange={event=>setDeliveryAddresses(value=>({...value,[quote.id]:event.target.value}))}/>
+     </label>
+     <p>Enter a delivery address before accepting if the vendor checks delivery areas. Put the postal code on the last line.</p>
      <label>Reason (required to reject)
       <textarea maxLength={500} rows={2} value={reasons[quote.id]??''} onChange={event=>setReasons(value=>({...value,[quote.id]:event.target.value}))}/>
      </label>

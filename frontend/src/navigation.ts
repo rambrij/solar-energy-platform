@@ -4,9 +4,29 @@ export const marketplaceGuides = [
   { route: 'mounting-structures', path: '/mounting-structures', label: 'Mounting Guide' },
 ] as const;
 
-export const marketplaceQuotePage = { route: 'request-quote', path: '/request-quote', label: 'Request a quote or survey' } as const;
+export function requestReference(search: string, parameter = 'request') {
+  const value = new URLSearchParams(search).get(parameter);
+  return value && /^[1-9][0-9]*$/.test(value) && Number.isSafeInteger(Number(value)) ? value : undefined;
+}
+
+export const requestSignupReturnKey='customer-request-signup-return';
+
+export function requestNoticeDestination(path: string, search: string) {
+  if (path === '/customer/dashboard' || path === '/vendor/enquiries') {
+    const id = requestReference(search);
+    return id ? path+'?request='+id : undefined;
+  }
+  if (path === '/customer/quotations') {
+    const id = requestReference(search,'quotation');
+    return id ? path+'?quotation='+id : undefined;
+  }
+  return undefined;
+}
+
+export const marketplaceQuotePage = { route: 'request-quote', path: '/request-quote', label: 'Request a Quote / Survey' } as const;
+export const marketplaceAboutPage = { route: 'about', path: '/about', label: 'About' } as const;
 export const marketplaceInfoPages = [
-  { route: 'about', path: '/about', label: 'About' },
+  marketplaceAboutPage,
   marketplaceQuotePage,
 ] as const;
 export const marketplacePublicPages = [...marketplaceGuides, ...marketplaceInfoPages];
@@ -48,6 +68,7 @@ const pos: NavigationItem[] = [
   { id: 'employee-management', label: 'Employees', group: 'Administration', description: 'Invite employees and manage roles, branch and register assignments.', path: '/vendor/pos/employees' },
   { id: 'vendor-profile', label: 'Vendor Profile', group: 'Administration', description: 'Manage your tenant-owned business profile and storefront contact details.', path: '/vendor/profile' },
   { id: 'vendor-customer-crm', label: 'Customers & CRM', group: 'Customer Management', description: 'Review verified customer relationships and vendor-private CRM notes.', path: '/vendor/customers' },
+  { id: 'vendor-enquiries', label: 'Enquiries', group: 'Customer Management', description: 'Review and manage product enquiries, quotation requests and site survey requests.', path: '/vendor/enquiries' },
   { id: 'vendor-site-surveys', label: 'Site Surveys', group: 'Customer Management', description: 'Schedule and record site surveys linked to existing vendor leads.', path: '/vendor/pos/site-surveys' },
   { id: 'vendor-quotations', label: 'Quotations', group: 'Customer Management', description: 'Create price-snapshotted quotations and manage revisions for assigned leads.', path: '/vendor/pos/quotations' },
   { id: 'shipment-management', label: 'Shipments', group: 'Fulfilment', description: 'Register tracking for paid online orders and append shipment events.', path: '/vendor/shipments' },
@@ -59,14 +80,21 @@ const pos: NavigationItem[] = [
   { id: 'vendor-online-returns', label: 'Online Returns', group: 'After-Sale', description: 'Review delivered online order return requests and configure the tenant return window.', path: '/vendor/online-returns' },
 ];
 
+// Public product discovery is an application route linked from the marketplace
+// header, not a customer account sidebar destination. Keep its route metadata
+// canonical for route authorization and control-inventory checks.
+export const publicMarketplaceNavigation: NavigationItem = {
+  id: 'storefront-products', label: 'Solar Products', group: 'Catalogue',
+  description: 'Explore panels, inverters, batteries and mounting equipment.', path: '/shop'
+};
+
 const online: NavigationItem[] = [
-  { id: 'storefront-products', label: 'Online Store', group: 'Shop', description: 'Browse products from the single vendor selected by the Platform Super Admin.', path: '/shop' },
-  { id: 'customer-cart', label: 'My Single-Vendor Cart', group: 'Cart', description: 'Review your active vendor cart, quantities and server-calculated estimate.', path: '/customer/cart' },
-  { id: 'online-checkout', label: 'Reserve Vendor Cart', group: 'Cart', description: 'Review existing reservation and checkout steps for your vendor cart.', path: '/customer/reserved-cart' },
+  { id: 'customer-cart', label: 'Cart', group: 'Cart', description: 'Review your items, quantities and order estimate.', path: '/customer/cart' },
+  { id: 'online-checkout', label: 'Checkout', group: 'Cart', description: 'Choose a delivery address, pay, and confirm your order.', path: '/customer/reserved-cart' },
   { id: 'saved-vendor-carts', label: 'Saved Vendor Carts', group: 'Cart', description: 'Load and restore your archived vendor carts.', path: '/customer/saved-carts' },
   { id: 'customer-dashboard', label: 'My Dashboard', group: 'Account', description: 'See a private overview of your global account, vendor orders and current cart.', path: '/customer/dashboard' },
-  { id: 'customer-purchases', label: 'Your Purchases', group: 'Purchases', description: 'Review your existing marketplace purchase history.', path: '/customer/purchases' },
-  { id: 'customer-quotations', label: 'My Quotations', group: 'Purchases', description: 'Review vendor quotations, compare revisions and accept or reject a valid offer.', path: '/customer/quotations' },
+  { id: 'customer-purchases', label: 'Your Purchases', group: 'Purchases', description: 'Track your online and verified in-store purchases across vendors. Unpaid drafts are not confirmed purchases.', path: '/customer/purchases' },
+  { id: 'customer-quotations', label: 'My Quotations', group: 'Purchases', description: 'Compare vendor quotation revisions with the prices and taxes recorded when each was sent. Accept or reject a valid offer.', path: '/customer/quotations' },
   { id: 'customer-installations', label: 'My Installations', group: 'Purchases', description: 'See your solar installation schedule and vendor-shared progress history.', path: '/customer/installations' },
   { id: 'customer-service-requests', label: 'Service & Support', group: 'Purchases', description: 'Request help with your paid orders and follow vendor updates.', path: '/customer/service-requests' },
   { id: 'customer-online-returns', label: 'Online Returns', group: 'Purchases', description: 'Request returns for eligible delivered online orders and follow vendor decisions.', path: '/customer/returns' },
@@ -87,12 +115,15 @@ export function selectedNavigation(items: NavigationItem[], routeId: string): Na
 }
 
 export function navigationPath(mode: WorkspaceMode, id: string, currentPath = window.location.pathname) {
-  const item = navigationItems(mode).find(candidate => candidate.id === id);
-  if (!item) return mode === 'pos' ? '/vendor/pos' : '/shop';
+  // Public catalogue navigation lives in the marketplace header, not in the
+  // customer workspace sidebar. Keep its canonical path helper for header and
+  // related-page links without modelling it as a customer account destination.
   if (mode === 'online' && id === 'storefront-products') {
     const storefront = vendorStorefrontLocation(currentPath);
-    return storefront ? `/vendors/${encodeURIComponent(storefront.slug)}/products` : '/shop';
+    return storefront?.section === 'products' ? `/vendors/${encodeURIComponent(storefront.slug)}/products` : '/shop';
   }
+  const item = navigationItems(mode).find(candidate => candidate.id === id);
+  if (!item) return mode === 'pos' ? '/vendor/pos' : '/shop';
   return item.path;
 }
 
@@ -102,6 +133,15 @@ export function normalizedPathname(pathname: string) {
   let normalized = pathOnly;
   while (normalized.length > 1 && normalized.endsWith('/')) normalized = normalized.slice(0, -1);
   return normalized;
+}
+
+export function solarPackagesPath(slug: string) {
+  return `/vendors/${encodeURIComponent(slug)}/solar-packages`;
+}
+
+export function solarPackageDetailId(pathname: string): number | undefined {
+  const storefront = vendorStorefrontLocation(pathname);
+  return storefront?.section === 'solar-packages' && storefront.id ? Number(storefront.id) : undefined;
 }
 
 function pathMatchesRoute(pathname: string, routePath: string) {
@@ -118,9 +158,12 @@ export function resolveWorkspaceRoute(mode: WorkspaceMode, pathname = window.loc
     const guide = marketplacePublicPages.find(item => item.path === path);
     if (guide) return guide.route;
     if (path === '/customer/associate') return 'customer-purchases';
-    if (path === '/shop/solar-packages') return 'storefront-packages';
-    if (path === '/' || path === '/shop') return 'storefront-products';
-    if (vendorStorefrontLocation(path)) return 'storefront-products';
+    // Do not let the generic /shop navigation entry claim malformed or unknown shop URLs.
+    if (path.startsWith('/shop/')) return 'not-found';
+    if (path === '/') return 'solar-home';
+    if (path === '/shop') return 'storefront-products';
+    const storefront = vendorStorefrontLocation(path);
+    if (storefront) return storefront.section === 'solar-packages' ? 'storefront-packages' : 'storefront-products';
     if (path === '/customer') return 'customer-dashboard';
   }
 
@@ -133,14 +176,17 @@ export function resolveWorkspaceRoute(mode: WorkspaceMode, pathname = window.loc
   return match?.id ?? 'not-found';
 }
 
-const vendorStorefrontPath = /^\/vendors\/([^/]+)\/products(?:\/([1-9][0-9]*))?$/;
+const vendorStorefrontPath = /^\/vendors\/([^/]+)\/(products|solar-packages)(?:\/([1-9][0-9]*))?$/;
 
 export function vendorStorefrontLocation(pathname: string) {
   const match = vendorStorefrontPath.exec(normalizedPathname(pathname));
   if (!match) return undefined;
   try {
     const slug = decodeURIComponent(match[1]);
-    return slug.includes('/') ? undefined : { slug, product: match[2] };
+    const section = match[2] === 'products' ? 'products' : 'solar-packages';
+    const id = match[3];
+    if (slug.includes('/') || (section === 'solar-packages' && id && !Number.isSafeInteger(Number(id)))) return undefined;
+    return { slug, section, id };
   } catch {
     return undefined;
   }

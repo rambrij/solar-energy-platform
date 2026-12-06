@@ -252,6 +252,13 @@ class P007CrmQuotationAndAuditTenantDmlIsolationTest {
                 created_by,updated_by,created_at,updated_at)
             VALUES(?,?,?,1,'OPEN',?,?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)
             """;
+        rejects("quotation foreign converted order INSERT", () -> db.update("""
+            INSERT INTO quotations(tenant_id,enquiry_id,customer_id,accepted_revision_number,
+                accepted_by_customer_id,accepted_at,converted_order_id,status,latest_revision_number,
+                created_by,updated_by,created_at,updated_at)
+            VALUES(?,?,?,?,?,CURRENT_TIMESTAMP,?,'CONVERTED',1,?,?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)
+            """, VENDOR_A_TENANT, enquiryA, CUSTOMER_A_ID, 1, CUSTOMER_A_ID,
+            POS_ORDER_B, VENDOR_A, VENDOR_A));
         rejects("quotation foreign enquiry INSERT", () -> db.update(quotationInsert,
             VENDOR_A_TENANT, enquiryB, CUSTOMER_A_ID, VENDOR_A, VENDOR_A));
         rejects("quotation foreign customer INSERT", () -> db.update(quotationInsert,

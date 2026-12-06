@@ -2,6 +2,11 @@ name: POS tests
 on: [push, pull_request]
 permissions:
   contents: read
+
+# A newer push supersedes older validation on the same branch or pull request.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   backend:
     runs-on: ubuntu-latest

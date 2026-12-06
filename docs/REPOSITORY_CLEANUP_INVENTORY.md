@@ -86,7 +86,7 @@ The existing workflow `.github/workflows/pos-tests.yml` already provides the imp
 | Frontend | `npm test` (Vitest and authorization registry) and production build |
 | Browser E2E | Playwright against a clean local-profile MySQL 8.4 Compose stack |
 
-The workflow already uses Maven/npm/browser caching and uploads authorization evidence. It is intentionally retained rather than changed without a measured bottleneck or a failing gate. The base commit's latest observed workflow run #3142 passed all four jobs; this is baseline evidence only, not a pass for a future cleanup commit.
+The existing job topology, Maven/npm/browser caches and authorization-evidence uploads are retained. A per-ref concurrency group cancels superseded runs when a newer commit arrives; all four validation gates remain in place. The base commit's latest observed workflow run #3142 passed all four jobs; this is baseline evidence only, not a pass for a future cleanup commit.
 
 The Compose stack has MySQL, Redis, S3-compatible object storage (Silo), Mailpit, backend and frontend services. `docker compose down -v` deletes the Compose project's named data volumes for MySQL, Redis and object storage; use it only for a disposable local project. It must never be run against shared, staging or production data.
 
@@ -98,7 +98,7 @@ The Compose stack has MySQL, Redis, S3-compatible object storage (Silo), Mailpit
 - `docs/implementation/AUTHENTICATION.md`: current schema reference updated to the canonical V1 baseline.
 - `docs/security/P2-01_BROWSER_E2E_COVERAGE.md`, `P2-02_MYSQL_MIGRATION_PERSISTENCE_EVIDENCE.md`, the tenant resource/query inventories and service-boundary inventory: explicitly labeled as historical evidence where their branch, table counts, migration numbers or CI run IDs describe earlier snapshots. Their old claims must not be treated as current verification.
 - Product Requirements and SRS/HLD remain authoritative and unchanged.
-- The workflow remains unchanged because its existing job topology and cache setup already match the required test gates.
+- The workflow keeps its existing test topology and cache setup, with per-ref concurrency to cancel superseded runs; no test gate is removed.
 
 ## 7. Open gates and honest verification status
 

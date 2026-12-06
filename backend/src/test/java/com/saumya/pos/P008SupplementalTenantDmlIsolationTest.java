@@ -367,6 +367,12 @@ class P008SupplementalTenantDmlIsolationTest {
             SESSION_A, "p008-return-a-key", "c".repeat(64));
         db.update(posReturn, "p008-return-b", VENDOR_B_TENANT, VENDOR_B_BRANCH, POS_B, VENDOR_B,
             SESSION_B, "p008-return-b-key", "d".repeat(64));
+        rejects("POS return UPDATE foreign order", () -> db.update(
+            "UPDATE pos_returns SET order_id=? WHERE id=?", POS_B, "p008-return-a"));
+        rejects("POS return UPDATE foreign session", () -> db.update(
+            "UPDATE pos_returns SET session_id=? WHERE id=?", SESSION_B, "p008-return-a"));
+        rejects("POS return UPDATE tenant substitution", () -> db.update(
+            "UPDATE pos_returns SET tenant_id=? WHERE id=?", VENDOR_B_TENANT, "p008-return-a"));
         String returnItem = """
             INSERT INTO pos_return_items(tenant_id,return_id,order_id,product_id,name,quantity)
             VALUES(?,?,?,?,?,1)
@@ -425,6 +431,12 @@ class P008SupplementalTenantDmlIsolationTest {
             "p008-warehouse-audit-a-foreign", VENDOR_A_TENANT, warehouseB, VENDOR_A));
         rejects("warehouse audit foreign employee", () -> db.update(warehouseEvent,
             "p008-warehouse-audit-a-actor", VENDOR_A_TENANT, warehouseA, VENDOR_B));
+        rejects("warehouse audit UPDATE foreign warehouse", () -> db.update(
+            "UPDATE warehouse_audit_events SET warehouse_id=? WHERE id=?", warehouseB, "p008-warehouse-audit-a"));
+        rejects("warehouse audit UPDATE foreign actor", () -> db.update(
+            "UPDATE warehouse_audit_events SET actor_username=? WHERE id=?", VENDOR_B, "p008-warehouse-audit-a"));
+        rejects("warehouse audit UPDATE tenant substitution", () -> db.update(
+            "UPDATE warehouse_audit_events SET tenant_id=? WHERE id=?", VENDOR_B_TENANT, "p008-warehouse-audit-a"));
 
         String returnPolicy = """
             INSERT INTO online_return_policies(tenant_id,return_window_days,version,updated_by,updated_at)
@@ -433,6 +445,8 @@ class P008SupplementalTenantDmlIsolationTest {
         db.update(returnPolicy, VENDOR_A_TENANT, VENDOR_A);
         db.update(returnPolicy, VENDOR_B_TENANT, VENDOR_B);
         rejects("online return policy foreign employee", () -> db.update(returnPolicy, VENDOR_A_TENANT, VENDOR_B));
+        rejects("online return policy UPDATE foreign actor", () -> db.update(
+            "UPDATE online_return_policies SET updated_by=? WHERE tenant_id=?", VENDOR_B, VENDOR_A_TENANT));
 
         String returnPolicyEvent = """
             INSERT INTO online_return_policy_events(tenant_id,actor_username,before_days,after_days,reason,occurred_at)
@@ -441,6 +455,10 @@ class P008SupplementalTenantDmlIsolationTest {
         db.update(returnPolicyEvent, VENDOR_A_TENANT, VENDOR_A);
         db.update(returnPolicyEvent, VENDOR_B_TENANT, VENDOR_B);
         rejects("online return policy event foreign employee", () -> db.update(returnPolicyEvent, VENDOR_A_TENANT, VENDOR_B));
+        rejects("online return policy event UPDATE foreign actor", () -> db.update(
+            "UPDATE online_return_policy_events SET actor_username=? WHERE tenant_id=?", VENDOR_B, VENDOR_A_TENANT));
+        rejects("online return policy event UPDATE tenant substitution", () -> db.update(
+            "UPDATE online_return_policy_events SET tenant_id=? WHERE tenant_id=?", VENDOR_B_TENANT, VENDOR_A_TENANT));
 
         long requestA = createServiceRequest(VENDOR_A_TENANT, ONLINE_A, VENDOR_A, "p008-service-a");
         long requestB = createServiceRequest(VENDOR_B_TENANT, ONLINE_B, VENDOR_B, "p008-service-b");
@@ -463,6 +481,12 @@ class P008SupplementalTenantDmlIsolationTest {
             SELECT id FROM service_sla_escalations WHERE tenant_id=? AND service_case_sla_id=?
             """, Long.class, VENDOR_B_TENANT, slaB);
         rejects("SLA escalation foreign service clock", () -> db.update(escalation, VENDOR_A_TENANT, slaB));
+        rejects("SLA escalation UPDATE foreign service clock", () -> db.update(
+            "UPDATE service_sla_escalations SET service_case_sla_id=? WHERE tenant_id=? AND id=?",
+            slaB, VENDOR_A_TENANT, escalationA));
+        rejects("SLA escalation UPDATE tenant substitution", () -> db.update(
+            "UPDATE service_sla_escalations SET tenant_id=? WHERE tenant_id=? AND id=?",
+            VENDOR_B_TENANT, VENDOR_A_TENANT, escalationA));
 
         String escalationEvent = """
             INSERT INTO service_sla_escalation_events(tenant_id,escalation_id,event_type,actor_type,actor_id,
@@ -472,6 +496,11 @@ class P008SupplementalTenantDmlIsolationTest {
         db.update(escalationEvent, VENDOR_A_TENANT, escalationA);
         db.update(escalationEvent, VENDOR_B_TENANT, escalationB);
         rejects("SLA escalation event foreign parent", () -> db.update(escalationEvent, VENDOR_A_TENANT, escalationB));
+        Long eventA = db.queryForObject("SELECT id FROM service_sla_escalation_events WHERE tenant_id=? AND escalation_id=?",
+            Long.class, VENDOR_A_TENANT, escalationA);
+        rejects("SLA escalation event UPDATE foreign parent", () -> db.update(
+            "UPDATE service_sla_escalation_events SET escalation_id=? WHERE tenant_id=? AND id=?",
+            escalationB, VENDOR_A_TENANT, eventA));
 
         String policyAudit = """
             INSERT INTO service_sla_escalation_policy_audit(tenant_id,policy_id,case_type,priority,breach_type,
@@ -486,6 +515,17 @@ class P008SupplementalTenantDmlIsolationTest {
             VENDOR_A_TENANT, policyB, VENDOR_A));
         rejects("SLA escalation policy audit foreign employee", () -> db.update(policyAudit,
             VENDOR_A_TENANT, policyA, VENDOR_B));
+        Long policyAuditA = db.queryForObject("SELECT id FROM service_sla_escalation_policy_audit WHERE tenant_id=? AND policy_id=?",
+            Long.class, VENDOR_A_TENANT, policyA);
+        rejects("SLA escalation policy audit UPDATE foreign policy", () -> db.update(
+            "UPDATE service_sla_escalation_policy_audit SET policy_id=? WHERE tenant_id=? AND id=?",
+            policyB, VENDOR_A_TENANT, policyAuditA));
+        rejects("SLA escalation policy audit UPDATE foreign actor", () -> db.update(
+            "UPDATE service_sla_escalation_policy_audit SET actor_username=? WHERE tenant_id=? AND id=?",
+            VENDOR_B, VENDOR_A_TENANT, policyAuditA));
+        rejects("SLA escalation policy audit UPDATE tenant substitution", () -> db.update(
+            "UPDATE service_sla_escalation_policy_audit SET tenant_id=? WHERE tenant_id=? AND id=?",
+            VENDOR_B_TENANT, VENDOR_A_TENANT, policyAuditA));
 
         assertThat(db.queryForObject("SELECT COUNT(*) FROM service_sla_escalations WHERE tenant_id IN (?,?)",
             Integer.class, VENDOR_A_TENANT, VENDOR_B_TENANT)).isEqualTo(2);

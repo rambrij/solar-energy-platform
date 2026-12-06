@@ -1,7 +1,7 @@
 package com.saumya.pos.catalog;
 
 import com.saumya.pos.catalog.internal.CatalogChangeEventRepository;
-import com.saumya.pos.catalog.internal.ObjectStoragePort;
+import com.saumya.pos.catalog.ObjectStoragePort;
 import com.saumya.pos.catalog.internal.ProductImageRepository;
 import com.saumya.pos.catalog.internal.ProductRepository;
 import com.saumya.pos.security.AuthorizationContext;

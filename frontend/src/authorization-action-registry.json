@@ -5138,20 +5138,6 @@
         "marketplace-vendor-package-list"
       ]
     },
-    "VendorCustomerCrm.tsx:27": {
-      "fn": "vendorApi",
-      "argument": "'/customers/'+encodeURIComponent(selected)+'/crm-notes'",
-      "actions": [
-        "vendor-crm-note-list"
-      ]
-    },
-    "VendorCustomerCrm.tsx:34": {
-      "fn": "vendorApi",
-      "argument": "'/customers/'+encodeURIComponent(selected)+'/purchase-history'",
-      "actions": [
-        "vendor-crm-purchase-history"
-      ]
-    },
     "VendorCustomerCrm.tsx:42": {
       "fn": "vendorApi",
       "argument": "path+'/'+editing.id",

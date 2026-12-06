@@ -7,9 +7,9 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.util.Set;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.env.Environment;
-import org.springframework.core.env.Profiles;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
@@ -53,8 +53,9 @@ class MockSubscriptionBillingJob {
         @Value("${subscriptions.mock.max-attempts:0}") int maxAttempts,
         @Value("${subscriptions.mock.retry-seconds:0}") long retrySeconds,
         @Value("${subscriptions.mock.allow-non-test-profiles:false}") boolean allowNonTestProfiles) {
-        boolean localOrTest=environment.acceptsProfiles(Profiles.of("(local | test) & !prod & !production"));
-        if(enabled&&(!localOrTest&&(!allowNonTestProfiles||environment.getActiveProfiles().length==0)))
+        Set<String> profiles=Set.of(environment.getActiveProfiles());
+        boolean localOrTestOnly=!profiles.isEmpty()&&Set.of("local","test").containsAll(profiles);
+        if(enabled&&(profiles.isEmpty()||(!localOrTestOnly&&!allowNonTestProfiles)))
             throw new IllegalStateException("Mock subscription billing outside local/test requires SUBSCRIPTIONS_MOCK_ALLOW_NON_TEST_PROFILES=true; payment rows remain simulated");
         if(enabled&&(!("SUCCESS".equals(outcome)||"FAIL".equals(outcome))
             ||maxAttempts<1||maxAttempts>8||retrySeconds<1||retrySeconds>3600))

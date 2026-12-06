@@ -13,6 +13,21 @@ class PaymentPolicyTest {
   var local=new MockEnvironment();local.setActiveProfiles("local");assertThat(new PaymentPolicy(true,local).enabled()).isTrue();
   var test=new MockEnvironment();test.setActiveProfiles("test");assertThat(new PaymentPolicy(true,"FAILURE",test).mockOutcome()).isEqualTo(VendorPaymentAdapter.Outcome.FAILURE);
  }
+ @Test void explicitOptInIsRequiredForEveryNonTestOrMixedProfile(){
+  for(String[] profiles:new String[][]{{"staging"},{"prod"},{"production"},{"test","staging"},{"local","staging"}}){
+   var env=new MockEnvironment();env.setActiveProfiles(profiles);
+   assertThatThrownBy(()->new PaymentPolicy(true,"SUCCESS",env,false))
+      .isInstanceOf(IllegalStateException.class);
+   assertThatCode(()->new PaymentPolicy(true,"SUCCESS",env,true)).doesNotThrowAnyException();
+  }
+  var local=new MockEnvironment();local.setActiveProfiles("local");
+  assertThatCode(()->new PaymentPolicy(true,"SUCCESS",local,false)).doesNotThrowAnyException();
+  var test=new MockEnvironment();test.setActiveProfiles("test");
+  assertThatCode(()->new PaymentPolicy(true,"SUCCESS",test,false)).doesNotThrowAnyException();
+  var noProfile=new MockEnvironment();
+  assertThatThrownBy(()->new PaymentPolicy(true,"SUCCESS",noProfile,true))
+      .isInstanceOf(IllegalStateException.class);
+ }
  @Test void outcomeConfigurationAcceptsOnlySuccessFailureOrPending(){
   var env=new MockEnvironment();env.setActiveProfiles("local");
   assertThat(new PaymentPolicy(true,"SUCCESS",env).mockOutcome()).isEqualTo(VendorPaymentAdapter.Outcome.SUCCESS);

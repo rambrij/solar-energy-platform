@@ -40,10 +40,13 @@ messaging:
 payments:
   mock-payment-enabled: ${MOCK_PAYMENT_ENABLED:false}
   mock-outcome: ${MOCK_PAYMENT_OUTCOME:SUCCESS}
+  mock:
+    allow-non-test-profiles: ${MOCK_PAYMENT_ALLOW_NON_TEST_PROFILES:false}
   live-provider-key: ${PAYMENT_PROVIDER_KEY:}
 subscriptions:
   mock:
     enabled: ${SUBSCRIPTIONS_MOCK_BILLING_ENABLED:false}
+    allow-non-test-profiles: ${SUBSCRIPTIONS_MOCK_ALLOW_NON_TEST_PROFILES:false}
     outcome: ${SUBSCRIPTIONS_MOCK_BILLING_OUTCOME:}
     max-attempts: ${SUBSCRIPTIONS_MOCK_BILLING_MAX_ATTEMPTS:0}
     retry-seconds: ${SUBSCRIPTIONS_MOCK_BILLING_RETRY_SECONDS:0}

@@ -28,6 +28,6 @@ These records are not vendor customer-sale invoices and do not pay a vendor. No 
 
 ## Configuration and safety
 
-Both mock processors are disabled by default outside the local configuration. Local/test mode remains enabled only through the relevant explicit flags. A separate opt-in (`MOCK_PAYMENT_ALLOW_NON_TEST_PROFILES` or `SUBSCRIPTIONS_MOCK_ALLOW_NON_TEST_PROFILES`) is required to run either simulator outside local/test profiles. This does not activate the live-provider adapter. If the simulator is disabled, the operation fails closed.
+Both mock processors are disabled by default in the base configuration. Every active Spring profile must be either `local` or `test` to use the normal development/test allowance. Any other profile or mixed set such as `test,staging` requires the corresponding explicit opt-in (`MOCK_PAYMENT_ALLOW_NON_TEST_PROFILES` or `SUBSCRIPTIONS_MOCK_ALLOW_NON_TEST_PROFILES`). An empty active-profile set never qualifies, even with the opt-in. The opt-in still selects the simulator; it does not activate the live-provider adapter. If the simulator is disabled, the operation fails closed.
 
 Mock success is deterministic test/application state only. It does not create a bank settlement, real merchant payout, PSP webhook verification, statutory tax certification or a real refund. POS cash/terminal collection, supervisor verification and return/refund rules remain separate and unchanged.

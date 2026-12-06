@@ -96,6 +96,17 @@ class P008SupplementalTenantDmlIsolationTest {
         rejects("product category orphan category", () -> db.update(productCategory,
             VENDOR_A_TENANT, VENDOR_A_PRODUCT_ID, 9_879_920L));
 
+        String promotion = """
+            INSERT INTO catalog_promotions(tenant_id,product_id,percent,updated_by,reason,updated_at)
+            VALUES(?,?,? ,?,'P008 promotion ownership probe',CURRENT_TIMESTAMP)
+            """;
+        db.update(promotion, VENDOR_A_TENANT, VENDOR_A_PRODUCT_ID, new java.math.BigDecimal("10.00"), VENDOR_A);
+        db.update(promotion, VENDOR_B_TENANT, VENDOR_B_PRODUCT_ID, new java.math.BigDecimal("15.00"), VENDOR_B);
+        rejects("catalog promotion foreign product", () -> db.update(promotion,
+            VENDOR_A_TENANT, VENDOR_B_PRODUCT_ID, new java.math.BigDecimal("10.00"), VENDOR_A));
+        rejects("catalog promotion orphan product", () -> db.update(promotion,
+            VENDOR_A_TENANT, 9_879_912L, new java.math.BigDecimal("10.00"), VENDOR_A));
+
         String stock = "INSERT INTO catalog_stock(tenant_id,branch_id,product_id,available) VALUES(?,?,?,?)";
         db.update(stock, VENDOR_A_TENANT, VENDOR_A_BRANCH, VENDOR_A_PRODUCT_ID, 5);
         db.update(stock, VENDOR_B_TENANT, VENDOR_B_BRANCH, VENDOR_B_PRODUCT_ID, 7);

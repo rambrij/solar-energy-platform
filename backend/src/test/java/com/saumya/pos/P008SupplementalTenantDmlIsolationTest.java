@@ -95,6 +95,15 @@ class P008SupplementalTenantDmlIsolationTest {
             VENDOR_A_TENANT, VENDOR_A_PRODUCT_ID, CATEGORY_B));
         rejects("product category orphan category", () -> db.update(productCategory,
             VENDOR_A_TENANT, VENDOR_A_PRODUCT_ID, 9_879_920L));
+        rejects("product category UPDATE foreign product", () -> db.update(
+            "UPDATE product_categories SET product_id=? WHERE tenant_id=? AND product_id=? AND category_id=?",
+            VENDOR_B_PRODUCT_ID, VENDOR_A_TENANT, VENDOR_A_PRODUCT_ID, CATEGORY_A));
+        rejects("product category UPDATE foreign category", () -> db.update(
+            "UPDATE product_categories SET category_id=? WHERE tenant_id=? AND product_id=? AND category_id=?",
+            CATEGORY_B, VENDOR_A_TENANT, VENDOR_A_PRODUCT_ID, CATEGORY_A));
+        rejects("product category UPDATE tenant substitution", () -> db.update(
+            "UPDATE product_categories SET tenant_id=? WHERE tenant_id=? AND product_id=? AND category_id=?",
+            VENDOR_B_TENANT, VENDOR_A_TENANT, VENDOR_A_PRODUCT_ID, CATEGORY_A));
 
         String promotion = """
             INSERT INTO catalog_promotions(tenant_id,product_id,percent,updated_by,reason,updated_at)
@@ -106,6 +115,12 @@ class P008SupplementalTenantDmlIsolationTest {
             VENDOR_A_TENANT, VENDOR_B_PRODUCT_ID, new java.math.BigDecimal("10.00"), VENDOR_A));
         rejects("catalog promotion orphan product", () -> db.update(promotion,
             VENDOR_A_TENANT, 9_879_912L, new java.math.BigDecimal("10.00"), VENDOR_A));
+        rejects("catalog promotion UPDATE foreign product", () -> db.update(
+            "UPDATE catalog_promotions SET product_id=? WHERE tenant_id=? AND product_id=?",
+            VENDOR_B_PRODUCT_ID, VENDOR_A_TENANT, VENDOR_A_PRODUCT_ID));
+        rejects("catalog promotion UPDATE tenant substitution", () -> db.update(
+            "UPDATE catalog_promotions SET tenant_id=? WHERE tenant_id=? AND product_id=?",
+            VENDOR_B_TENANT, VENDOR_A_TENANT, VENDOR_A_PRODUCT_ID));
 
         String stock = "INSERT INTO catalog_stock(tenant_id,branch_id,product_id,available) VALUES(?,?,?,?)";
         db.update(stock, VENDOR_A_TENANT, VENDOR_A_BRANCH, VENDOR_A_PRODUCT_ID, 5);
@@ -116,6 +131,15 @@ class P008SupplementalTenantDmlIsolationTest {
             VENDOR_A_TENANT, VENDOR_B_BRANCH, VENDOR_A_PRODUCT_ID, 5));
         rejects("catalog stock orphan product", () -> db.update(stock,
             VENDOR_A_TENANT, VENDOR_A_BRANCH, 9_879_919L, 5));
+        rejects("catalog stock UPDATE foreign product", () -> db.update(
+            "UPDATE catalog_stock SET product_id=? WHERE tenant_id=? AND branch_id=? AND product_id=?",
+            VENDOR_B_PRODUCT_ID, VENDOR_A_TENANT, VENDOR_A_BRANCH, VENDOR_A_PRODUCT_ID));
+        rejects("catalog stock UPDATE foreign branch", () -> db.update(
+            "UPDATE catalog_stock SET branch_id=? WHERE tenant_id=? AND branch_id=? AND product_id=?",
+            VENDOR_B_BRANCH, VENDOR_A_TENANT, VENDOR_A_BRANCH, VENDOR_A_PRODUCT_ID));
+        rejects("catalog stock UPDATE tenant substitution", () -> db.update(
+            "UPDATE catalog_stock SET tenant_id=? WHERE tenant_id=? AND branch_id=? AND product_id=?",
+            VENDOR_B_TENANT, VENDOR_A_TENANT, VENDOR_A_BRANCH, VENDOR_A_PRODUCT_ID));
 
         String discount = "INSERT INTO catalog_discount_policy(tenant_id,maximum_percent) VALUES(?,?)";
         db.update(discount, VENDOR_A_TENANT, new java.math.BigDecimal("25.00"));
@@ -147,6 +171,15 @@ class P008SupplementalTenantDmlIsolationTest {
             VENDOR_A_TENANT, PACKAGE_B, VENDOR_A_PRODUCT_ID, "P008-A-FOREIGN", "Foreign package"));
         rejects("package item foreign product", () -> db.update(packageItem,
             VENDOR_A_TENANT, PACKAGE_A, VENDOR_B_PRODUCT_ID, "P008-A-FOREIGN", "Foreign product"));
+        rejects("package item UPDATE foreign package", () -> db.update(
+            "UPDATE solar_package_items SET package_id=? WHERE tenant_id=? AND package_id=? AND product_id=?",
+            PACKAGE_B, VENDOR_A_TENANT, PACKAGE_A, VENDOR_A_PRODUCT_ID));
+        rejects("package item UPDATE foreign product", () -> db.update(
+            "UPDATE solar_package_items SET product_id=? WHERE tenant_id=? AND package_id=? AND product_id=?",
+            VENDOR_B_PRODUCT_ID, VENDOR_A_TENANT, PACKAGE_A, VENDOR_A_PRODUCT_ID));
+        rejects("package item UPDATE tenant substitution", () -> db.update(
+            "UPDATE solar_package_items SET tenant_id=? WHERE tenant_id=? AND package_id=? AND product_id=?",
+            VENDOR_B_TENANT, VENDOR_A_TENANT, PACKAGE_A, VENDOR_A_PRODUCT_ID));
 
         String cartPackage = """
             INSERT INTO cart_package_items(tenant_id,cart_id,package_id,quantity,package_version_snapshot,
@@ -159,6 +192,15 @@ class P008SupplementalTenantDmlIsolationTest {
             VENDOR_A_TENANT, CART_B, PACKAGE_A, "P008-A-PACK-FOREIGN", "Foreign cart"));
         rejects("cart package foreign package", () -> db.update(cartPackage,
             VENDOR_A_TENANT, CART_A, PACKAGE_B, "P008-A-PACK-FOREIGN", "Foreign package"));
+        rejects("cart package UPDATE foreign cart", () -> db.update(
+            "UPDATE cart_package_items SET cart_id=? WHERE tenant_id=? AND cart_id=? AND package_id=?",
+            CART_B, VENDOR_A_TENANT, CART_A, PACKAGE_A));
+        rejects("cart package UPDATE foreign package", () -> db.update(
+            "UPDATE cart_package_items SET package_id=? WHERE tenant_id=? AND cart_id=? AND package_id=?",
+            PACKAGE_B, VENDOR_A_TENANT, CART_A, PACKAGE_A));
+        rejects("cart package UPDATE tenant substitution", () -> db.update(
+            "UPDATE cart_package_items SET tenant_id=? WHERE tenant_id=? AND cart_id=? AND package_id=?",
+            VENDOR_B_TENANT, VENDOR_A_TENANT, CART_A, PACKAGE_A));
 
         String packageLine = """
             INSERT INTO order_package_lines(tenant_id,order_id,package_id,package_version,sku,name,brand,
@@ -175,6 +217,15 @@ class P008SupplementalTenantDmlIsolationTest {
             VENDOR_A_TENANT, ONLINE_B, PACKAGE_A, 1, "P008-A-PACK-X", "Foreign order"));
         rejects("order package line foreign package", () -> db.update(packageLine,
             VENDOR_A_TENANT, ONLINE_A, PACKAGE_B, 1, "P008-A-PACK-X", "Foreign package"));
+        rejects("order package line UPDATE foreign order", () -> db.update(
+            "UPDATE order_package_lines SET order_id=? WHERE tenant_id=? AND order_id=? AND package_id=?",
+            ONLINE_B, VENDOR_A_TENANT, ONLINE_A, PACKAGE_A));
+        rejects("order package line UPDATE foreign package", () -> db.update(
+            "UPDATE order_package_lines SET package_id=? WHERE tenant_id=? AND order_id=? AND package_id=?",
+            PACKAGE_B, VENDOR_A_TENANT, ONLINE_A, PACKAGE_A));
+        rejects("order package line UPDATE tenant substitution", () -> db.update(
+            "UPDATE order_package_lines SET tenant_id=? WHERE tenant_id=? AND order_id=? AND package_id=?",
+            VENDOR_B_TENANT, VENDOR_A_TENANT, ONLINE_A, PACKAGE_A));
 
         String component = """
             INSERT INTO order_package_components(tenant_id,order_id,package_id,product_id,component_role,
@@ -191,6 +242,15 @@ class P008SupplementalTenantDmlIsolationTest {
         rejects("order package component foreign product", () -> db.update(component,
             VENDOR_A_TENANT, ONLINE_A, PACKAGE_A, VENDOR_B_PRODUCT_ID,
             "PANEL", "P008-A-FOREIGN", "Foreign product"));
+        rejects("order package component UPDATE foreign order/package parent", () -> db.update(
+            "UPDATE order_package_components SET order_id=? WHERE tenant_id=? AND order_id=? AND package_id=? AND product_id=?",
+            ONLINE_B, VENDOR_A_TENANT, ONLINE_A, PACKAGE_A, VENDOR_A_PRODUCT_ID));
+        rejects("order package component UPDATE foreign product", () -> db.update(
+            "UPDATE order_package_components SET product_id=? WHERE tenant_id=? AND order_id=? AND package_id=? AND product_id=?",
+            VENDOR_B_PRODUCT_ID, VENDOR_A_TENANT, ONLINE_A, PACKAGE_A, VENDOR_A_PRODUCT_ID));
+        rejects("order package component UPDATE tenant substitution", () -> db.update(
+            "UPDATE order_package_components SET tenant_id=? WHERE tenant_id=? AND order_id=? AND package_id=? AND product_id=?",
+            VENDOR_B_TENANT, VENDOR_A_TENANT, ONLINE_A, PACKAGE_A, VENDOR_A_PRODUCT_ID));
 
         assertThat(db.queryForObject("SELECT COUNT(*) FROM order_package_lines WHERE tenant_id IN (?,?)",
             Integer.class, VENDOR_A_TENANT, VENDOR_B_TENANT)).isEqualTo(2);

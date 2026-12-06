@@ -82,6 +82,12 @@ class P006AdvancedTenantDmlIsolationTest {
         rejects("online return aggregate duplicate tenant idempotency", () -> db.update(returnSql,
             "p006-return-a-duplicate", VENDOR_A_TENANT, CUSTOMER_A_ID, ORDER_A,
             "p006-return-a-key", "6".repeat(64), "Duplicate idempotency"));
+        String itemSql = """
+            INSERT INTO online_return_items(tenant_id,return_id,order_id,product_id,product_name,quantity)
+            VALUES(?,?,?,?, 'P006 item snapshot',1)
+            """;
+        db.update(itemSql, VENDOR_A_TENANT, "p006-return-a", ORDER_A, VENDOR_A_PRODUCT_ID);
+        db.update(itemSql, VENDOR_B_TENANT, "p006-return-b", ORDER_B, VENDOR_B_PRODUCT_ID);
         rejects("online return aggregate cross-tenant update", () -> db.update("""
             UPDATE online_returns SET tenant_id=? WHERE tenant_id=? AND id=?
             """, VENDOR_B_TENANT, VENDOR_A_TENANT, "p006-return-a"));

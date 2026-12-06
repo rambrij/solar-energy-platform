@@ -1,3 +1,5 @@
+> **Historical review snapshot — not a current schema manifest.** This document records an ownership review from 2026-11-17/28 against earlier commits and a different migration history. Its 71-table count, V48 Java-migration claims, V1–V47 references, and legacy `employee_permissions` observations are not verified facts about the current source tree. The source tree at cleanup base `da1dc544c6c04a2edee1614b3a01f74b7852abb8` contains SQL migrations V1–V36; this cleanup consolidates them into `V1__base_schema.sql`. Use this file as historical review context only, not as current evidence for table counts, authorization implementation, or migration state. The current MySQL schema inventory and CI must be re-generated after the cleanup changes.
+
 # P0-01 — Canonical Tenant-Owned Resource Inventory
 
 **Repository:** `rambrij/solar-energy-platform`  

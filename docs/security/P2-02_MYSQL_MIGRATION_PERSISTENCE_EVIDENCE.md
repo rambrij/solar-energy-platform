@@ -1,5 +1,7 @@
 # P2-02 MySQL 8.4 migration and persistence evidence
 
+> **Historical evidence snapshot — not current branch validation.** This report records a 2026-11-22 branch/commit and historical V47-to-V55 / V1-to-V55 migration claims. Those migration files are not present in the current repository tree being cleaned up, which contains the current V1–V36 SQL history before consolidation. The old run IDs and test counts must not be presented as evidence for the cleanup branch. Current status must come from CI on the cleanup commit. Preserve this file as traceability for the earlier snapshot, not as the current schema manifest.
+
 **Branch:** `feature/develop-authorization-gap-analysis`  
 **Status:** IN PROGRESS — implementation, focused H2/MySQL 8.4 acceptance, and latest full CI workflow PASS; GitHub required-check / branch-protection enforcement remains UNVERIFIED.  
 **Earlier dedicated test commit:** `4886946beb76cbc716e39858886daf639a5e5e58`  

@@ -6,7 +6,7 @@ This repository is still in development. Backward compatibility with earlier dev
 
 Use this procedure only for a disposable local Compose database, including when an earlier Flyway run left that local schema inconsistent. It deletes the current Compose project's local data volumes and rebuilds the schema from the single checked-in production migration `V1`.
 
-> **Destructive operation:** the reset permanently deletes every database, tenant, employee, role, permission, product, inventory row, order, payment, audit record and other data stored in this Compose MySQL volume. Confirm that the selected Compose project is only your disposable local development environment. Do not use this procedure against production, staging or any database containing data you need.
+> **Destructive operation:** the reset permanently deletes all MySQL rows (including tenants, employees, roles, permissions, products, inventory, orders, payments and audit records) and all Redis and object-storage data in the current Compose project. Confirm that the selected project is only disposable local development. Do not use this procedure against production, staging, shared environments or any environment containing data you need.
 
 ## 1. Update the feature branch
 
@@ -40,7 +40,7 @@ SPRING_PROFILES_ACTIVE=local
 
 Do not commit `.env` or use demo credentials outside local development.
 
-## 3. Stop containers and delete the disposable database volume
+## 3. Stop containers and delete the disposable local Compose data volumes
 
 Run:
 

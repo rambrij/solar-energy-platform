@@ -229,6 +229,15 @@ class P005OperationalTenantDmlIsolationTest {
         rejects("reservation cross-tenant update", () -> db.update("""
             UPDATE stock_reservations SET tenant_id=? WHERE tenant_id=? AND order_id=? AND product_id=?
             """, VENDOR_B_TENANT, VENDOR_A_TENANT, onlineOrderA, VENDOR_A_PRODUCT_ID));
+        rejects("reservation UPDATE foreign order", () -> db.update(
+            "UPDATE stock_reservations SET order_id=? WHERE tenant_id=? AND order_id=? AND product_id=?",
+            onlineOrderB, VENDOR_A_TENANT, onlineOrderA, VENDOR_A_PRODUCT_ID));
+        rejects("reservation UPDATE foreign stock branch", () -> db.update(
+            "UPDATE stock_reservations SET branch_id=? WHERE tenant_id=? AND order_id=? AND product_id=?",
+            VENDOR_B_BRANCH, VENDOR_A_TENANT, onlineOrderA, VENDOR_A_PRODUCT_ID));
+        rejects("reservation UPDATE foreign inventory product", () -> db.update(
+            "UPDATE stock_reservations SET product_id=? WHERE tenant_id=? AND order_id=? AND product_id=?",
+            VENDOR_B_PRODUCT_ID, VENDOR_A_TENANT, onlineOrderA, VENDOR_A_PRODUCT_ID));
 
         String receipt = """
             INSERT INTO inventory_receipts(id,tenant_id,branch_id,product_id,quantity,actor,reason,
@@ -320,6 +329,15 @@ class P005OperationalTenantDmlIsolationTest {
         rejects("active draft cross-tenant update", () -> db.update("""
             UPDATE pos_active_drafts SET tenant_id=? WHERE tenant_id=? AND order_reference=?
             """, VENDOR_B_TENANT, VENDOR_A_TENANT, posDraftA));
+        rejects("active draft UPDATE foreign order", () -> db.update(
+            "UPDATE pos_active_drafts SET order_reference=? WHERE tenant_id=? AND order_reference=?",
+            posDraftB, VENDOR_A_TENANT, posDraftA));
+        rejects("active draft UPDATE foreign session", () -> db.update(
+            "UPDATE pos_active_drafts SET session_id=? WHERE tenant_id=? AND order_reference=?",
+            SESSION_B, VENDOR_A_TENANT, posDraftA));
+        rejects("active draft UPDATE foreign cashier", () -> db.update(
+            "UPDATE pos_active_drafts SET cashier=? WHERE tenant_id=? AND order_reference=?",
+            VENDOR_B, VENDOR_A_TENANT, posDraftA));
         rejects("active draft foreign order/session", () -> db.update(activeDraft,
             VENDOR_A_TENANT, VENDOR_A_BRANCH, VENDOR_A, SESSION_A, posDraftB));
         rejects("active draft orphan order", () -> db.update(activeDraft,
@@ -340,6 +358,15 @@ class P005OperationalTenantDmlIsolationTest {
         rejects("drawer tender cross-tenant update", () -> db.update("""
             UPDATE pos_drawer_tenders SET tenant_id=? WHERE tenant_id=? AND id=?
             """, VENDOR_B_TENANT, VENDOR_A_TENANT, "p005-drawer-a"));
+        rejects("drawer tender UPDATE foreign branch", () -> db.update(
+            "UPDATE pos_drawer_tenders SET branch_id=? WHERE tenant_id=? AND id=?",
+            VENDOR_B_BRANCH, VENDOR_A_TENANT, "p005-drawer-a"));
+        rejects("drawer tender UPDATE foreign session", () -> db.update(
+            "UPDATE pos_drawer_tenders SET session_id=? WHERE tenant_id=? AND id=?",
+            SESSION_B, VENDOR_A_TENANT, "p005-drawer-a"));
+        rejects("drawer tender UPDATE foreign order", () -> db.update(
+            "UPDATE pos_drawer_tenders SET order_reference=? WHERE tenant_id=? AND id=?",
+            posDraftB, VENDOR_A_TENANT, "p005-drawer-a"));
         rejects("drawer tender foreign session/order", () -> db.update(drawer,
             "p005-drawer-a-foreign", VENDOR_A_TENANT, VENDOR_A_BRANCH, SESSION_A, posDraftB));
         rejects("drawer tender orphan order", () -> db.update(drawer,
@@ -478,6 +505,12 @@ class P005OperationalTenantDmlIsolationTest {
         rejects("refund item UPDATE foreign return", () -> db.update(
             "UPDATE pos_cash_refund_items SET return_id=? WHERE tenant_id=? AND refund_id=?",
             "p005-return-b", VENDOR_A_TENANT, "p005-refund-a"));
+        rejects("refund item UPDATE foreign order", () -> db.update(
+            "UPDATE pos_cash_refund_items SET order_id=? WHERE tenant_id=? AND refund_id=?",
+            posPaidB, VENDOR_A_TENANT, "p005-refund-a"));
+        rejects("refund item UPDATE foreign order product", () -> db.update(
+            "UPDATE pos_cash_refund_items SET product_id=? WHERE tenant_id=? AND refund_id=?",
+            VENDOR_B_PRODUCT_ID, VENDOR_A_TENANT, "p005-refund-a"));
         rejects("refund item UPDATE tenant substitution", () -> db.update(
             "UPDATE pos_cash_refund_items SET tenant_id=? WHERE tenant_id=? AND refund_id=?",
             VENDOR_B_TENANT, VENDOR_A_TENANT, "p005-refund-a"));

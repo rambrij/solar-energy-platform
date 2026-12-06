@@ -94,6 +94,11 @@ class P006AdvancedTenantDmlIsolationTest {
         rejects("online return UPDATE foreign order", () -> db.update(
             "UPDATE online_returns SET order_id=? WHERE tenant_id=? AND id=?",
             ORDER_B, VENDOR_A_TENANT, "p006-return-a"));
+        rejects("online return UPDATE foreign reviewer", () -> db.update("""
+            UPDATE online_returns SET status='APPROVED',reviewed_by=?,review_reason='P006 review',
+                customer_message='P006 reviewed',reviewed_at=CURRENT_TIMESTAMP(6)
+            WHERE tenant_id=? AND id=?
+            """, VENDOR_B, VENDOR_A_TENANT, "p006-return-a"));
         rejects("online return item foreign return", () -> db.update(itemSql,
             VENDOR_A_TENANT, "p006-return-b", ORDER_A, VENDOR_A_PRODUCT_ID, "Foreign return"));
         rejects("online return item foreign order", () -> db.update(itemSql,

@@ -139,6 +139,9 @@ class P007CrmQuotationAndAuditTenantDmlIsolationTest {
         rejects("CRM note UPDATE foreign creator", () -> db.update(
             "UPDATE vendor_customer_crm_notes SET created_by=? WHERE tenant_id=? AND id=?",
             VENDOR_B, VENDOR_A_TENANT, crmNoteA));
+        rejects("CRM note UPDATE foreign updater", () -> db.update(
+            "UPDATE vendor_customer_crm_notes SET updated_by=? WHERE tenant_id=? AND id=?",
+            VENDOR_B, VENDOR_A_TENANT, crmNoteA));
         rejects("CRM note UPDATE tenant substitution", () -> db.update(
             "UPDATE vendor_customer_crm_notes SET tenant_id=? WHERE tenant_id=? AND id=?",
             VENDOR_B_TENANT, VENDOR_A_TENANT, crmNoteA));
@@ -641,6 +644,11 @@ class P007CrmQuotationAndAuditTenantDmlIsolationTest {
             """;
         db.update(slaPolicy, VENDOR_A_TENANT, VENDOR_A);
         db.update(slaPolicy, VENDOR_B_TENANT, VENDOR_B);
+        rejects("SLA policy INSERT foreign updater", () -> db.update(slaPolicy,
+            VENDOR_A_TENANT, VENDOR_B));
+        rejects("SLA policy UPDATE foreign updater", () -> db.update(
+            "UPDATE service_sla_policies SET updated_by=? WHERE tenant_id=? AND case_type='SERVICE_REQUEST' AND priority='NORMAL'",
+            VENDOR_B, VENDOR_A_TENANT));
         String slaPolicyAudit = """
             INSERT INTO service_sla_policy_audit(tenant_id,case_type,priority,change_type,
                 previous_response_target_minutes,previous_resolution_target_minutes,response_target_minutes,

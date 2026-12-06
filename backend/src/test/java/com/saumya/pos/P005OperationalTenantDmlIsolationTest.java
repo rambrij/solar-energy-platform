@@ -245,6 +245,12 @@ class P005OperationalTenantDmlIsolationTest {
         rejects("receipt cross-tenant product", () -> db.update(receipt,
             "p005-receipt-a-foreign", VENDOR_A_TENANT, VENDOR_A_BRANCH,
             VENDOR_B_PRODUCT_ID, VENDOR_A, "P005 foreign receipt", "p005-receipt-a-foreign-key"));
+        rejects("receipt UPDATE foreign product", () -> db.update(
+            "UPDATE inventory_receipts SET product_id=? WHERE tenant_id=? AND id=?",
+            VENDOR_B_PRODUCT_ID, VENDOR_A_TENANT, "p005-receipt-a"));
+        rejects("receipt UPDATE foreign branch", () -> db.update(
+            "UPDATE inventory_receipts SET branch_id=? WHERE tenant_id=? AND id=?",
+            VENDOR_B_BRANCH, VENDOR_A_TENANT, "p005-receipt-a"));
         rejects("receipt cross-tenant branch", () -> db.update(receipt,
             "p005-receipt-a-foreign-branch", VENDOR_A_TENANT, VENDOR_B_BRANCH,
             VENDOR_A_PRODUCT_ID, VENDOR_A, "P005 foreign branch", "p005-receipt-a-foreign-branch-key"));
@@ -289,6 +295,18 @@ class P005OperationalTenantDmlIsolationTest {
         rejects("receipt serial duplicate tenant serial", () -> db.update(serial,
             VENDOR_A_TENANT, VENDOR_A_BRANCH, "p005-receipt-a", VENDOR_A_PRODUCT_ID,
             "P005-A-SERIAL-001", VENDOR_A));
+        rejects("receipt serial UPDATE foreign receipt", () -> db.update(
+            "UPDATE inventory_receipt_serial_assets SET receipt_id=? WHERE tenant_id=? AND serial_number=?",
+            "p005-receipt-b", VENDOR_A_TENANT, "P005-A-SERIAL-001"));
+        rejects("receipt serial UPDATE foreign product", () -> db.update(
+            "UPDATE inventory_receipt_serial_assets SET product_id=? WHERE tenant_id=? AND serial_number=?",
+            VENDOR_B_PRODUCT_ID, VENDOR_A_TENANT, "P005-A-SERIAL-001"));
+        rejects("receipt serial UPDATE foreign actor", () -> db.update(
+            "UPDATE inventory_receipt_serial_assets SET recorded_by=? WHERE tenant_id=? AND serial_number=?",
+            VENDOR_B, VENDOR_A_TENANT, "P005-A-SERIAL-001"));
+        rejects("receipt serial UPDATE tenant substitution", () -> db.update(
+            "UPDATE inventory_receipt_serial_assets SET tenant_id=? WHERE tenant_id=? AND serial_number=?",
+            VENDOR_B_TENANT, VENDOR_A_TENANT, "P005-A-SERIAL-001"));
     }
 
     @Test
@@ -373,6 +391,15 @@ class P005OperationalTenantDmlIsolationTest {
             VENDOR_A_TENANT, "p005-return-a", posPaidA, VENDOR_B_PRODUCT_ID, "Foreign product"));
         rejects("return item orphan return", () -> db.update(returnItem,
             VENDOR_A_TENANT, "p005-missing-return", posPaidA, VENDOR_A_PRODUCT_ID, "Orphan return"));
+        rejects("return item UPDATE foreign return", () -> db.update(
+            "UPDATE pos_return_items SET return_id=? WHERE tenant_id=? AND return_id=?",
+            "p005-return-b", VENDOR_A_TENANT, "p005-return-a"));
+        rejects("return item UPDATE foreign order item", () -> db.update(
+            "UPDATE pos_return_items SET product_id=? WHERE tenant_id=? AND return_id=?",
+            VENDOR_B_PRODUCT_ID, VENDOR_A_TENANT, "p005-return-a"));
+        rejects("return item UPDATE tenant substitution", () -> db.update(
+            "UPDATE pos_return_items SET tenant_id=? WHERE tenant_id=? AND return_id=?",
+            VENDOR_B_TENANT, VENDOR_A_TENANT, "p005-return-a"));
 
         String returnEvent = """
             INSERT INTO pos_return_events(id,tenant_id,return_id,actor,action,note,created_at)
@@ -384,6 +411,12 @@ class P005OperationalTenantDmlIsolationTest {
             "p005-return-event-a-foreign", VENDOR_A_TENANT, "p005-return-b", VENDOR_A));
         rejects("return event orphan parent", () -> db.update(returnEvent,
             "p005-return-event-a-orphan", VENDOR_A_TENANT, "p005-missing-return", VENDOR_A));
+        rejects("return event UPDATE foreign parent", () -> db.update(
+            "UPDATE pos_return_events SET return_id=? WHERE tenant_id=? AND id=?",
+            "p005-return-b", VENDOR_A_TENANT, "p005-return-event-a"));
+        rejects("return event UPDATE tenant substitution", () -> db.update(
+            "UPDATE pos_return_events SET tenant_id=? WHERE tenant_id=? AND id=?",
+            VENDOR_B_TENANT, VENDOR_A_TENANT, "p005-return-event-a"));
 
         String refund = """
             INSERT INTO pos_cash_refunds(id,tenant_id,branch_id,return_id,order_id,original_receipt,
@@ -411,6 +444,15 @@ class P005OperationalTenantDmlIsolationTest {
             "p005-refund-a-orphan", VENDOR_A_TENANT, VENDOR_A_BRANCH, "p005-missing-return",
             posPaidA, 5001L, VENDOR_A, CUSTOMER_A, SESSION_A,
             "p005-refund-a-orphan-key", "f".repeat(64), "0".repeat(64)));
+        rejects("refund UPDATE foreign return", () -> db.update(
+            "UPDATE pos_cash_refunds SET return_id=? WHERE tenant_id=? AND id=?",
+            "p005-return-b", VENDOR_A_TENANT, "p005-refund-a"));
+        rejects("refund UPDATE foreign order", () -> db.update(
+            "UPDATE pos_cash_refunds SET order_id=? WHERE tenant_id=? AND id=?",
+            posPaidB, VENDOR_A_TENANT, "p005-refund-a"));
+        rejects("refund UPDATE foreign session", () -> db.update(
+            "UPDATE pos_cash_refunds SET session_id=? WHERE tenant_id=? AND id=?",
+            SESSION_B, VENDOR_A_TENANT, "p005-refund-a"));
 
         String refundItem = """
             INSERT INTO pos_cash_refund_items(tenant_id,refund_id,return_id,order_id,product_id,name,
@@ -430,6 +472,15 @@ class P005OperationalTenantDmlIsolationTest {
         rejects("refund item orphan refund", () -> db.update(refundItem,
             VENDOR_A_TENANT, "p005-missing-refund", "p005-return-a", posPaidA,
             VENDOR_A_PRODUCT_ID, "Orphan refund"));
+        rejects("refund item UPDATE foreign refund", () -> db.update(
+            "UPDATE pos_cash_refund_items SET refund_id=? WHERE tenant_id=? AND refund_id=?",
+            "p005-refund-b", VENDOR_A_TENANT, "p005-refund-a"));
+        rejects("refund item UPDATE foreign return", () -> db.update(
+            "UPDATE pos_cash_refund_items SET return_id=? WHERE tenant_id=? AND refund_id=?",
+            "p005-return-b", VENDOR_A_TENANT, "p005-refund-a"));
+        rejects("refund item UPDATE tenant substitution", () -> db.update(
+            "UPDATE pos_cash_refund_items SET tenant_id=? WHERE tenant_id=? AND refund_id=?",
+            VENDOR_B_TENANT, VENDOR_A_TENANT, "p005-refund-a"));
 
         assertThat(db.queryForObject("SELECT COUNT(*) FROM pos_cash_refunds WHERE tenant_id IN (?,?)",
             Integer.class, VENDOR_A_TENANT, VENDOR_B_TENANT)).isEqualTo(2);
@@ -456,6 +507,10 @@ class P005OperationalTenantDmlIsolationTest {
             VENDOR_A_TENANT, onlineOrderB, "P005-TRACK-A-FOREIGN", VENDOR_A));
         rejects("shipment foreign actor", () -> db.update(shipment,
             VENDOR_A_TENANT, onlineOrderA, "P005-TRACK-A-FOREIGN-ACTOR", VENDOR_B));
+        rejects("shipment UPDATE foreign order", () -> db.update(
+            "UPDATE shipments SET order_id=? WHERE tenant_id=? AND id=?", onlineOrderB, VENDOR_A_TENANT, shipmentA));
+        rejects("shipment UPDATE foreign creator", () -> db.update(
+            "UPDATE shipments SET created_by=? WHERE tenant_id=? AND id=?", VENDOR_B, VENDOR_A_TENANT, shipmentA));
         rejects("shipment duplicate tenant order", () -> db.update(shipment,
             VENDOR_A_TENANT, onlineOrderA, "P005-TRACK-A-DUPLICATE", VENDOR_A));
 
@@ -469,6 +524,13 @@ class P005OperationalTenantDmlIsolationTest {
             VENDOR_A_TENANT, shipmentB, VENDOR_A));
         rejects("shipment event foreign actor", () -> db.update(shipmentEvent,
             VENDOR_A_TENANT, shipmentA, VENDOR_B));
+        Long shipmentEventA = db.queryForObject(
+            "SELECT id FROM shipment_events WHERE tenant_id=? AND shipment_id=? ORDER BY id LIMIT 1",
+            Long.class, VENDOR_A_TENANT, shipmentA);
+        rejects("shipment event UPDATE foreign parent", () -> db.update(
+            "UPDATE shipment_events SET shipment_id=? WHERE tenant_id=? AND id=?", shipmentB, VENDOR_A_TENANT, shipmentEventA));
+        rejects("shipment event UPDATE foreign actor", () -> db.update(
+            "UPDATE shipment_events SET actor_username=? WHERE tenant_id=? AND id=?", VENDOR_B, VENDOR_A_TENANT, shipmentEventA));
 
         String shipmentSerial = """
             INSERT INTO shipment_serial_assets(tenant_id,shipment_id,order_id,product_id,serial_number,recorded_by,reason)
@@ -487,6 +549,18 @@ class P005OperationalTenantDmlIsolationTest {
         rejects("shipment serial orphan parent", () -> db.update(shipmentSerial,
             VENDOR_A_TENANT, 9_879_998L, onlineOrderA, VENDOR_A_PRODUCT_ID,
             "P005-SHIP-A-ORPHAN", VENDOR_A, "P005 orphan shipment"));
+        rejects("shipment serial UPDATE foreign shipment", () -> db.update(
+            "UPDATE shipment_serial_assets SET shipment_id=? WHERE tenant_id=? AND serial_number=?",
+            shipmentB, VENDOR_A_TENANT, "P005-SHIP-A-001"));
+        rejects("shipment serial UPDATE foreign order", () -> db.update(
+            "UPDATE shipment_serial_assets SET order_id=? WHERE tenant_id=? AND serial_number=?",
+            onlineOrderB, VENDOR_A_TENANT, "P005-SHIP-A-001"));
+        rejects("shipment serial UPDATE foreign product", () -> db.update(
+            "UPDATE shipment_serial_assets SET product_id=? WHERE tenant_id=? AND serial_number=?",
+            VENDOR_B_PRODUCT_ID, VENDOR_A_TENANT, "P005-SHIP-A-001"));
+        rejects("shipment serial UPDATE tenant substitution", () -> db.update(
+            "UPDATE shipment_serial_assets SET tenant_id=? WHERE tenant_id=? AND serial_number=?",
+            VENDOR_B_TENANT, VENDOR_A_TENANT, "P005-SHIP-A-001"));
 
         long installationA = createInstallation(VENDOR_A_TENANT, onlineOrderA, VENDOR_A);
         long installationB = createInstallation(VENDOR_B_TENANT, onlineOrderB, VENDOR_B);

@@ -85,6 +85,12 @@ class P006AdvancedTenantDmlIsolationTest {
         rejects("online return aggregate cross-tenant update", () -> db.update("""
             UPDATE online_returns SET tenant_id=? WHERE tenant_id=? AND id=?
             """, VENDOR_B_TENANT, VENDOR_A_TENANT, "p006-return-a"));
+        rejects("online return UPDATE foreign order", () -> db.update(
+            "UPDATE online_returns SET order_id=? WHERE tenant_id=? AND id=?",
+            ORDER_B, VENDOR_A_TENANT, "p006-return-a"));
+        rejects("online return UPDATE foreign customer", () -> db.update(
+            "UPDATE online_returns SET customer_id=? WHERE tenant_id=? AND id=?",
+            CUSTOMER_B_ID, VENDOR_A_TENANT, "p006-return-a"));
 
         String itemSql = """
             INSERT INTO online_return_items(tenant_id,return_id,order_id,product_id,product_name,quantity)
@@ -103,6 +109,15 @@ class P006AdvancedTenantDmlIsolationTest {
         rejects("online return item cross-tenant update", () -> db.update("""
             UPDATE online_return_items SET tenant_id=? WHERE tenant_id=? AND return_id=? AND product_id=?
             """, VENDOR_B_TENANT, VENDOR_A_TENANT, "p006-return-a", VENDOR_A_PRODUCT_ID));
+        rejects("online return item UPDATE foreign return", () -> db.update(
+            "UPDATE online_return_items SET return_id=? WHERE tenant_id=? AND return_id=? AND product_id=?",
+            "p006-return-b", VENDOR_A_TENANT, "p006-return-a", VENDOR_A_PRODUCT_ID));
+        rejects("online return item UPDATE foreign order", () -> db.update(
+            "UPDATE online_return_items SET order_id=? WHERE tenant_id=? AND return_id=? AND product_id=?",
+            ORDER_B, VENDOR_A_TENANT, "p006-return-a", VENDOR_A_PRODUCT_ID));
+        rejects("online return item UPDATE foreign order item product", () -> db.update(
+            "UPDATE online_return_items SET product_id=? WHERE tenant_id=? AND return_id=? AND product_id=?",
+            VENDOR_B_PRODUCT_ID, VENDOR_A_TENANT, "p006-return-a", VENDOR_A_PRODUCT_ID));
 
         String eventSql = """
             INSERT INTO online_return_events(tenant_id,return_id,actor_type,actor_id,event_type,customer_message,occurred_at)
@@ -114,6 +129,15 @@ class P006AdvancedTenantDmlIsolationTest {
             VENDOR_A_TENANT, "p006-return-b", CUSTOMER_A));
         rejects("online return event orphan parent", () -> db.update(eventSql,
             VENDOR_A_TENANT, "p006-missing-return", CUSTOMER_A));
+        Long returnEventA = db.queryForObject(
+            "SELECT id FROM online_return_events WHERE tenant_id=? AND return_id=? ORDER BY id LIMIT 1",
+            Long.class, VENDOR_A_TENANT, "p006-return-a");
+        rejects("online return event UPDATE foreign parent", () -> db.update(
+            "UPDATE online_return_events SET return_id=? WHERE tenant_id=? AND id=?",
+            "p006-return-b", VENDOR_A_TENANT, returnEventA));
+        rejects("online return event UPDATE tenant substitution", () -> db.update(
+            "UPDATE online_return_events SET tenant_id=? WHERE tenant_id=? AND id=?",
+            VENDOR_B_TENANT, VENDOR_A_TENANT, returnEventA));
 
         assertThat(db.queryForObject("SELECT COUNT(*) FROM online_returns WHERE tenant_id IN (?,?)",
             Integer.class, VENDOR_A_TENANT, VENDOR_B_TENANT)).isEqualTo(2);
@@ -154,6 +178,18 @@ class P006AdvancedTenantDmlIsolationTest {
         rejects("serial position cross-tenant update", () -> db.update("""
             UPDATE inventory_serial_asset_positions SET tenant_id=? WHERE tenant_id=? AND serial_asset_id=?
             """, VENDOR_B_TENANT, VENDOR_A_TENANT, serialA));
+        rejects("serial position UPDATE foreign serial asset", () -> db.update(
+            "UPDATE inventory_serial_asset_positions SET serial_asset_id=? WHERE tenant_id=? AND serial_asset_id=?",
+            serialB, VENDOR_A_TENANT, serialA));
+        rejects("serial position UPDATE foreign branch", () -> db.update(
+            "UPDATE inventory_serial_asset_positions SET branch_id=? WHERE tenant_id=? AND serial_asset_id=?",
+            VENDOR_B_BRANCH, VENDOR_A_TENANT, serialA));
+        rejects("serial position UPDATE foreign product", () -> db.update(
+            "UPDATE inventory_serial_asset_positions SET product_id=? WHERE tenant_id=? AND serial_asset_id=?",
+            VENDOR_B_PRODUCT_ID, VENDOR_A_TENANT, serialA));
+        rejects("serial position UPDATE foreign reserved transfer", () -> db.update(
+            "UPDATE inventory_serial_asset_positions SET reserved_transfer_id=? WHERE tenant_id=? AND serial_asset_id=?",
+            TRANSFER_B, VENDOR_A_TENANT, serialA));
 
         String transferEventSql = """
             INSERT INTO inventory_transfer_events(id,tenant_id,transfer_id,event_type,actor_username,
@@ -166,6 +202,12 @@ class P006AdvancedTenantDmlIsolationTest {
             "p006-transfer-event-a-foreign", VENDOR_A_TENANT, TRANSFER_B, VENDOR_A, "p006-event-a-foreign"));
         rejects("transfer event foreign actor", () -> db.update(transferEventSql,
             "p006-transfer-event-a-actor", VENDOR_A_TENANT, TRANSFER_A, VENDOR_B, "p006-event-a-actor"));
+        rejects("transfer event UPDATE foreign transfer", () -> db.update(
+            "UPDATE inventory_transfer_events SET transfer_id=? WHERE tenant_id=? AND id=?",
+            TRANSFER_B, VENDOR_A_TENANT, "p006-transfer-event-a"));
+        rejects("transfer event UPDATE foreign actor", () -> db.update(
+            "UPDATE inventory_transfer_events SET actor_username=? WHERE tenant_id=? AND id=?",
+            VENDOR_B, VENDOR_A_TENANT, "p006-transfer-event-a"));
 
         String movementSql = """
             INSERT INTO inventory_transfer_movements(id,tenant_id,transfer_id,location_type,warehouse_id,
@@ -185,6 +227,18 @@ class P006AdvancedTenantDmlIsolationTest {
         rejects("transfer movement foreign actor", () -> db.update(movementSql,
             "p006-transfer-movement-a-actor", VENDOR_A_TENANT, TRANSFER_A,
             VENDOR_A_BRANCH, VENDOR_A_PRODUCT_ID, "p006-movement-a-actor", VENDOR_B));
+        rejects("transfer movement UPDATE foreign transfer", () -> db.update(
+            "UPDATE inventory_transfer_movements SET transfer_id=? WHERE tenant_id=? AND id=?",
+            TRANSFER_B, VENDOR_A_TENANT, "p006-transfer-movement-a"));
+        rejects("transfer movement UPDATE foreign branch", () -> db.update(
+            "UPDATE inventory_transfer_movements SET branch_id=? WHERE tenant_id=? AND id=?",
+            VENDOR_B_BRANCH, VENDOR_A_TENANT, "p006-transfer-movement-a"));
+        rejects("transfer movement UPDATE foreign product", () -> db.update(
+            "UPDATE inventory_transfer_movements SET product_id=? WHERE tenant_id=? AND id=?",
+            VENDOR_B_PRODUCT_ID, VENDOR_A_TENANT, "p006-transfer-movement-a"));
+        rejects("transfer movement UPDATE foreign actor", () -> db.update(
+            "UPDATE inventory_transfer_movements SET actor_username=? WHERE tenant_id=? AND id=?",
+            VENDOR_B, VENDOR_A_TENANT, "p006-transfer-movement-a"));
 
         String transferSerialSql = """
             INSERT INTO inventory_transfer_serial_assets(tenant_id,transfer_id,receipt_serial_asset_id,
@@ -203,6 +257,15 @@ class P006AdvancedTenantDmlIsolationTest {
             VENDOR_A_TENANT, TRANSFER_A, serialA, VENDOR_B_PRODUCT_ID, "P006-TRANSFER-A-FOREIGN-PRODUCT", "p006-receipt-a-key"));
         rejects("transfer serial duplicate tenant serial on transfer", () -> db.update(transferSerialSql,
             VENDOR_A_TENANT, TRANSFER_A, serialA, VENDOR_A_PRODUCT_ID, "P006-RECEIVED-A-001", "p006-receipt-a-key"));
+        rejects("transfer serial UPDATE foreign transfer", () -> db.update(
+            "UPDATE inventory_transfer_serial_assets SET transfer_id=? WHERE tenant_id=? AND receipt_serial_asset_id=?",
+            TRANSFER_B, VENDOR_A_TENANT, serialA));
+        rejects("transfer serial UPDATE foreign receipt asset", () -> db.update(
+            "UPDATE inventory_transfer_serial_assets SET receipt_serial_asset_id=? WHERE tenant_id=? AND transfer_id=?",
+            serialB, VENDOR_A_TENANT, TRANSFER_A));
+        rejects("transfer serial UPDATE foreign product", () -> db.update(
+            "UPDATE inventory_transfer_serial_assets SET product_id=? WHERE tenant_id=? AND transfer_id=?",
+            VENDOR_B_PRODUCT_ID, VENDOR_A_TENANT, TRANSFER_A));
 
         String serialMovementSql = """
             INSERT INTO inventory_serial_asset_movements(id,tenant_id,serial_asset_id,product_id,transfer_id,
@@ -223,6 +286,15 @@ class P006AdvancedTenantDmlIsolationTest {
         rejects("serial movement foreign actor", () -> db.update(serialMovementSql,
             "p006-serial-movement-a-actor", VENDOR_A_TENANT, serialA,
             VENDOR_A_PRODUCT_ID, TRANSFER_A, VENDOR_A_BRANCH, BRANCH_A2, "p006-serial-move-a-actor", VENDOR_B));
+        rejects("serial movement UPDATE foreign asset", () -> db.update(
+            "UPDATE inventory_serial_asset_movements SET serial_asset_id=? WHERE tenant_id=? AND id=?",
+            serialB, VENDOR_A_TENANT, "p006-serial-movement-a"));
+        rejects("serial movement UPDATE foreign transfer", () -> db.update(
+            "UPDATE inventory_serial_asset_movements SET transfer_id=? WHERE tenant_id=? AND id=?",
+            TRANSFER_B, VENDOR_A_TENANT, "p006-serial-movement-a"));
+        rejects("serial movement UPDATE foreign actor", () -> db.update(
+            "UPDATE inventory_serial_asset_movements SET actor_username=? WHERE tenant_id=? AND id=?",
+            VENDOR_B, VENDOR_A_TENANT, "p006-serial-movement-a"));
 
         seedShipmentAndInstallation(VENDOR_A_TENANT, ORDER_A, VENDOR_A_BRANCH, VENDOR_A,
             "P006-SHIP-A-001", "p006-shipment-a", "p006-installation-a");
@@ -257,6 +329,18 @@ class P006AdvancedTenantDmlIsolationTest {
             INSERT INTO installation_serial_asset_links(tenant_id,serial_asset_id,order_id,installation_id,linked_by)
             VALUES(NULL,?,?,?,?)
             """, shipmentSerialA, ORDER_A, installationA, VENDOR_A));
+        rejects("installation serial link UPDATE foreign asset", () -> db.update(
+            "UPDATE installation_serial_asset_links SET serial_asset_id=? WHERE tenant_id=? AND installation_id=?",
+            shipmentSerialB, VENDOR_A_TENANT, installationA));
+        rejects("installation serial link UPDATE foreign order", () -> db.update(
+            "UPDATE installation_serial_asset_links SET order_id=? WHERE tenant_id=? AND installation_id=?",
+            ORDER_B, VENDOR_A_TENANT, installationA));
+        rejects("installation serial link UPDATE foreign installation", () -> db.update(
+            "UPDATE installation_serial_asset_links SET installation_id=? WHERE tenant_id=? AND serial_asset_id=?",
+            installationB, VENDOR_A_TENANT, shipmentSerialA));
+        rejects("installation serial link UPDATE foreign actor", () -> db.update(
+            "UPDATE installation_serial_asset_links SET linked_by=? WHERE tenant_id=? AND installation_id=?",
+            VENDOR_B, VENDOR_A_TENANT, installationA));
 
         String shipmentEventSql = """
             INSERT INTO shipment_serial_asset_events(tenant_id,serial_asset_id,actor_username,event_type,detail,occurred_at)
@@ -268,6 +352,15 @@ class P006AdvancedTenantDmlIsolationTest {
             VENDOR_A_TENANT, shipmentSerialB, VENDOR_A));
         rejects("shipment serial event foreign actor", () -> db.update(shipmentEventSql,
             VENDOR_A_TENANT, shipmentSerialA, VENDOR_B));
+        Long shipmentEventA = db.queryForObject(
+            "SELECT id FROM shipment_serial_asset_events WHERE tenant_id=? AND serial_asset_id=? ORDER BY id LIMIT 1",
+            Long.class, VENDOR_A_TENANT, shipmentSerialA);
+        rejects("shipment serial event UPDATE foreign asset", () -> db.update(
+            "UPDATE shipment_serial_asset_events SET serial_asset_id=? WHERE tenant_id=? AND id=?",
+            shipmentSerialB, VENDOR_A_TENANT, shipmentEventA));
+        rejects("shipment serial event UPDATE foreign actor", () -> db.update(
+            "UPDATE shipment_serial_asset_events SET actor_username=? WHERE tenant_id=? AND id=?",
+            VENDOR_B, VENDOR_A_TENANT, shipmentEventA));
 
         assertThat(db.queryForObject("SELECT COUNT(*) FROM inventory_transfers WHERE tenant_id IN (?,?)",
             Integer.class, VENDOR_A_TENANT, VENDOR_B_TENANT)).isEqualTo(2);

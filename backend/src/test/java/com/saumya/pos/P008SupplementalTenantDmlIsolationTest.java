@@ -273,6 +273,12 @@ class P008SupplementalTenantDmlIsolationTest {
             "p008-cash-a-foreign-cashier", VENDOR_A_TENANT, VENDOR_A_BRANCH, VENDOR_B, SESSION_A, "p008-cash-a-foreign-cashier-key"));
         rejects("POS cash movement duplicate idempotency", () -> db.update(cashMovement,
             "p008-cash-a-duplicate", VENDOR_A_TENANT, VENDOR_A_BRANCH, VENDOR_A, SESSION_A, "p008-cash-a-key"));
+        rejects("POS cash movement UPDATE foreign session", () -> db.update(
+            "UPDATE pos_cash_movements SET session_id=? WHERE id=?", SESSION_B, "p008-cash-a"));
+        rejects("POS cash movement UPDATE foreign cashier", () -> db.update(
+            "UPDATE pos_cash_movements SET cashier=? WHERE id=?", VENDOR_B, "p008-cash-a"));
+        rejects("POS cash movement UPDATE tenant substitution", () -> db.update(
+            "UPDATE pos_cash_movements SET tenant_id=? WHERE id=?", VENDOR_B_TENANT, "p008-cash-a"));
 
         String shiftReview = """
             INSERT INTO pos_shift_reviews(id,tenant_id,branch_id,cashier,session_id,close_request_id,
@@ -289,6 +295,12 @@ class P008SupplementalTenantDmlIsolationTest {
         rejects("POS shift review foreign reviewer", () -> db.update(shiftReview,
             "p008-review-a-foreign-reviewer", VENDOR_A_TENANT, VENDOR_A_BRANCH, VENDOR_A, SESSION_A,
             "p008-close-a-foreign-reviewer", "p008-supervisor-b@example.test"));
+        rejects("POS shift review UPDATE foreign session", () -> db.update(
+            "UPDATE pos_shift_reviews SET session_id=? WHERE id=?", SESSION_B, "p008-review-a"));
+        rejects("POS shift review UPDATE foreign reviewer", () -> db.update(
+            "UPDATE pos_shift_reviews SET reviewer=? WHERE id=?", "p008-supervisor-b@example.test", "p008-review-a"));
+        rejects("POS shift review UPDATE tenant substitution", () -> db.update(
+            "UPDATE pos_shift_reviews SET tenant_id=? WHERE id=?", VENDOR_B_TENANT, "p008-review-a"));
 
         String ledger = """
             INSERT INTO inventory_ledger(tenant_id,branch_id,product_id,order_id,quantity_delta)
@@ -302,6 +314,18 @@ class P008SupplementalTenantDmlIsolationTest {
             VENDOR_A_TENANT, VENDOR_B_BRANCH, VENDOR_A_PRODUCT_ID, ONLINE_A));
         rejects("inventory ledger foreign product", () -> db.update(ledger,
             VENDOR_A_TENANT, VENDOR_A_BRANCH, VENDOR_B_PRODUCT_ID, ONLINE_A));
+        rejects("inventory ledger UPDATE foreign order", () -> db.update(
+            "UPDATE inventory_ledger SET order_id=? WHERE tenant_id=? AND branch_id=? AND product_id=?",
+            ONLINE_B, VENDOR_A_TENANT, VENDOR_A_BRANCH, VENDOR_A_PRODUCT_ID));
+        rejects("inventory ledger UPDATE foreign product", () -> db.update(
+            "UPDATE inventory_ledger SET product_id=? WHERE tenant_id=? AND branch_id=? AND order_id=?",
+            VENDOR_B_PRODUCT_ID, VENDOR_A_TENANT, VENDOR_A_BRANCH, ONLINE_A));
+        rejects("inventory ledger UPDATE foreign branch", () -> db.update(
+            "UPDATE inventory_ledger SET branch_id=? WHERE tenant_id=? AND branch_id=? AND order_id=?",
+            VENDOR_B_BRANCH, VENDOR_A_TENANT, VENDOR_A_BRANCH, ONLINE_A));
+        rejects("inventory ledger UPDATE tenant substitution", () -> db.update(
+            "UPDATE inventory_ledger SET tenant_id=? WHERE tenant_id=? AND branch_id=? AND order_id=?",
+            VENDOR_B_TENANT, VENDOR_A_TENANT, VENDOR_A_BRANCH, ONLINE_A));
 
         String buyerSnapshot = """
             INSERT INTO order_buyer_snapshots(tenant_id,order_id,name,contact,tax_id,address,captured_at)
@@ -311,6 +335,12 @@ class P008SupplementalTenantDmlIsolationTest {
         db.update(buyerSnapshot, VENDOR_B_TENANT, ONLINE_B);
         rejects("order buyer snapshot foreign order", () -> db.update(buyerSnapshot, VENDOR_A_TENANT, ONLINE_B));
         rejects("order buyer snapshot orphan", () -> db.update(buyerSnapshot, VENDOR_A_TENANT, "p008-missing-order"));
+        rejects("order buyer snapshot UPDATE foreign order", () -> db.update(
+            "UPDATE order_buyer_snapshots SET order_id=? WHERE tenant_id=? AND order_id=?",
+            ONLINE_B, VENDOR_A_TENANT, ONLINE_A));
+        rejects("order buyer snapshot UPDATE tenant substitution", () -> db.update(
+            "UPDATE order_buyer_snapshots SET tenant_id=? WHERE tenant_id=? AND order_id=?",
+            VENDOR_B_TENANT, VENDOR_A_TENANT, ONLINE_A));
 
         String challenge = """
             INSERT INTO pos_customer_challenges(token_hash,tenant_id,order_id,expires_at,approved_customer_id)
@@ -322,6 +352,10 @@ class P008SupplementalTenantDmlIsolationTest {
             "c".repeat(64), VENDOR_A_TENANT, POS_B, CUSTOMER_A_ID));
         rejects("POS customer challenge orphan", () -> db.update(challenge,
             "d".repeat(64), VENDOR_A_TENANT, "p008-missing-pos-order", CUSTOMER_A_ID));
+        rejects("POS customer challenge UPDATE foreign order", () -> db.update(
+            "UPDATE pos_customer_challenges SET order_id=? WHERE token_hash=?", POS_B, "a".repeat(64)));
+        rejects("POS customer challenge UPDATE tenant substitution", () -> db.update(
+            "UPDATE pos_customer_challenges SET tenant_id=? WHERE token_hash=?", VENDOR_B_TENANT, "a".repeat(64)));
 
         String posReturn = """
             INSERT INTO pos_returns(id,tenant_id,branch_id,order_id,requester,session_id,idempotency_key,
@@ -339,6 +373,15 @@ class P008SupplementalTenantDmlIsolationTest {
             """;
         db.update(returnItem, VENDOR_A_TENANT, "p008-return-a", POS_A, VENDOR_A_PRODUCT_ID, "Vendor A item");
         db.update(returnItem, VENDOR_B_TENANT, "p008-return-b", POS_B, VENDOR_B_PRODUCT_ID, "Vendor B item");
+        rejects("POS return item UPDATE foreign return", () -> db.update(
+            "UPDATE pos_return_items SET return_id=? WHERE tenant_id=? AND return_id=? AND product_id=?",
+            "p008-return-b", VENDOR_A_TENANT, "p008-return-a", VENDOR_A_PRODUCT_ID));
+        rejects("POS return item UPDATE foreign order item", () -> db.update(
+            "UPDATE pos_return_items SET product_id=? WHERE tenant_id=? AND return_id=? AND product_id=?",
+            VENDOR_B_PRODUCT_ID, VENDOR_A_TENANT, "p008-return-a", VENDOR_A_PRODUCT_ID));
+        rejects("POS return item UPDATE tenant substitution", () -> db.update(
+            "UPDATE pos_return_items SET tenant_id=? WHERE tenant_id=? AND return_id=? AND product_id=?",
+            VENDOR_B_TENANT, VENDOR_A_TENANT, "p008-return-a", VENDOR_A_PRODUCT_ID));
 
         String disposition = """
             INSERT INTO inventory_return_dispositions(tenant_id,branch_id,return_id,product_id,quantity,
@@ -351,6 +394,15 @@ class P008SupplementalTenantDmlIsolationTest {
             VENDOR_A_TENANT, VENDOR_A_BRANCH, "p008-return-b", VENDOR_A_PRODUCT_ID, VENDOR_A));
         rejects("return disposition foreign inventory product", () -> db.update(disposition,
             VENDOR_A_TENANT, VENDOR_A_BRANCH, "p008-return-a", VENDOR_B_PRODUCT_ID, VENDOR_A));
+        rejects("return disposition UPDATE foreign return", () -> db.update(
+            "UPDATE inventory_return_dispositions SET return_id=? WHERE tenant_id=? AND branch_id=? AND return_id=? AND product_id=?",
+            "p008-return-b", VENDOR_A_TENANT, VENDOR_A_BRANCH, "p008-return-a", VENDOR_A_PRODUCT_ID));
+        rejects("return disposition UPDATE foreign product", () -> db.update(
+            "UPDATE inventory_return_dispositions SET product_id=? WHERE tenant_id=? AND branch_id=? AND return_id=? AND product_id=?",
+            VENDOR_B_PRODUCT_ID, VENDOR_A_TENANT, VENDOR_A_BRANCH, "p008-return-a", VENDOR_A_PRODUCT_ID));
+        rejects("return disposition UPDATE foreign branch", () -> db.update(
+            "UPDATE inventory_return_dispositions SET branch_id=? WHERE tenant_id=? AND branch_id=? AND return_id=? AND product_id=?",
+            VENDOR_B_BRANCH, VENDOR_A_TENANT, VENDOR_A_BRANCH, "p008-return-a", VENDOR_A_PRODUCT_ID));
 
         assertThat(db.queryForObject("SELECT COUNT(*) FROM pos_cash_movements WHERE tenant_id IN (?,?)",
             Integer.class, VENDOR_A_TENANT, VENDOR_B_TENANT)).isEqualTo(2);

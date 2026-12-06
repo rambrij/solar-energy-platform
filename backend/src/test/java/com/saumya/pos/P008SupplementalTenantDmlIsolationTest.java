@@ -422,7 +422,7 @@ class P008SupplementalTenantDmlIsolationTest {
             INSERT INTO orders(id,tenant_id,customer_id,sales_channel,idempotency_key,request_hash,total,
                 tax_invoice,stock_branch_id)
             VALUES(?,?,?,'ONLINE',?,?,100.00,FALSE,?)
-            """, id, tenant, customer, idempotencyKey, idempotencyKey.repeat(4), stockBranch);
+            """, id, tenant, customer, idempotencyKey, "a".repeat(64), stockBranch);
     }
 
     private void seedOrderItem(String order, long tenant, long product) {

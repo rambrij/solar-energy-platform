@@ -745,6 +745,8 @@ class P005OperationalTenantDmlIsolationTest {
             """;
         db.update(warrantyEvent, VENDOR_A_TENANT, warrantyA, VENDOR_A);
         db.update(warrantyEvent, VENDOR_B_TENANT, warrantyB, VENDOR_B);
+        rejects("warranty event foreign actor", () -> db.update(warrantyEvent,
+            VENDOR_A_TENANT, warrantyA, VENDOR_B));
         rejects("warranty event foreign record", () -> db.update(warrantyEvent,
             VENDOR_A_TENANT, warrantyB, VENDOR_A));
         Long warrantyEventA = db.queryForObject(

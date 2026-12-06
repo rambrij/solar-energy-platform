@@ -591,6 +591,96 @@ class P004TenantIsolationTest {
             Integer.class, VENDOR_A_TENANT, VENDOR_A, registerA)).isEqualTo(1);
     }
 
+
+    @Test
+    @DisplayName("Subscription events, invoices and payments reject tenant-substituted parent rows")
+    void subscriptionChildCompositeParentsRejectForeignTenantInsertAndUpdate() {
+        Long subscriptionA = db.queryForObject(
+            "SELECT id FROM tenant_subscriptions WHERE tenant_id=?", Long.class, VENDOR_A_TENANT);
+        Long subscriptionB = db.queryForObject(
+            "SELECT id FROM tenant_subscriptions WHERE tenant_id=?", Long.class, VENDOR_B_TENANT);
+
+        String eventSql = """
+            INSERT INTO subscription_events(tenant_id,subscription_id,old_status,new_status,
+                actor_username,reason,occurred_at)
+            VALUES(?,?,NULL,'ACTIVE',?,'P004 tenant FK probe',CURRENT_TIMESTAMP)
+            """;
+        db.update(eventSql, VENDOR_A_TENANT, subscriptionA, VENDOR_A);
+        db.update(eventSql, VENDOR_B_TENANT, subscriptionB, VENDOR_B);
+        assertThatThrownBy(() -> db.update(eventSql, VENDOR_A_TENANT, subscriptionB, VENDOR_A))
+            .isInstanceOf(DataIntegrityViolationException.class);
+        Long eventA = db.queryForObject(
+            "SELECT id FROM subscription_events WHERE tenant_id=? AND subscription_id=?",
+            Long.class, VENDOR_A_TENANT, subscriptionA);
+        assertThatThrownBy(() -> db.update(
+            "UPDATE subscription_events SET subscription_id=? WHERE tenant_id=? AND id=?",
+            subscriptionB, VENDOR_A_TENANT, eventA))
+            .isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> db.update(
+            "UPDATE subscription_events SET tenant_id=? WHERE tenant_id=? AND id=?",
+            VENDOR_B_TENANT, VENDOR_A_TENANT, eventA))
+            .isInstanceOf(DataIntegrityViolationException.class);
+
+        String invoiceSql = """
+            INSERT INTO subscription_invoices(tenant_id,subscription_id,invoice_number,
+                billing_period_start,billing_period_end,currency,plan_snapshot,subtotal,tax_amount,
+                total,status,due_at)
+            VALUES(?,?,?,DATE '2026-01-01',DATE '2026-01-31','INR','{}',100.00,0.00,100.00,'OPEN',CURRENT_TIMESTAMP)
+            """;
+        db.update(invoiceSql, VENDOR_A_TENANT, subscriptionA, "P004-A-SUB-INVOICE");
+        db.update(invoiceSql, VENDOR_B_TENANT, subscriptionB, "P004-B-SUB-INVOICE");
+        assertThatThrownBy(() -> db.update(invoiceSql,
+            VENDOR_A_TENANT, subscriptionB, "P004-A-FOREIGN-SUB-INVOICE"))
+            .isInstanceOf(DataIntegrityViolationException.class);
+        Long invoiceA = db.queryForObject(
+            "SELECT id FROM subscription_invoices WHERE tenant_id=? AND invoice_number=?",
+            Long.class, VENDOR_A_TENANT, "P004-A-SUB-INVOICE");
+        Long invoiceB = db.queryForObject(
+            "SELECT id FROM subscription_invoices WHERE tenant_id=? AND invoice_number=?",
+            Long.class, VENDOR_B_TENANT, "P004-B-SUB-INVOICE");
+        assertThatThrownBy(() -> db.update(
+            "UPDATE subscription_invoices SET subscription_id=? WHERE tenant_id=? AND id=?",
+            subscriptionB, VENDOR_A_TENANT, invoiceA))
+            .isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> db.update(
+            "UPDATE subscription_invoices SET tenant_id=? WHERE tenant_id=? AND id=?",
+            VENDOR_B_TENANT, VENDOR_A_TENANT, invoiceA))
+            .isInstanceOf(DataIntegrityViolationException.class);
+
+        String paymentSql = """
+            INSERT INTO subscription_payments(tenant_id,subscription_invoice_id,provider,
+                platform_merchant_reference,provider_payment_reference,idempotency_key,amount,currency,
+                status,created_at)
+            VALUES(?,?,'P004_TEST',?,NULL,?,100.00,'INR','CREATED',CURRENT_TIMESTAMP)
+            """;
+        db.update(paymentSql, VENDOR_A_TENANT, invoiceA, "P004-platform-A", "P004-payment-A-key");
+        db.update(paymentSql, VENDOR_B_TENANT, invoiceB, "P004-platform-B", "P004-payment-B-key");
+        assertThatThrownBy(() -> db.update(paymentSql,
+            VENDOR_A_TENANT, invoiceB, "P004-platform-A-foreign", "P004-payment-A-foreign-key"))
+            .isInstanceOf(DataIntegrityViolationException.class);
+        Long paymentA = db.queryForObject(
+            "SELECT id FROM subscription_payments WHERE tenant_id=? AND idempotency_key=?",
+            Long.class, VENDOR_A_TENANT, "P004-payment-A-key");
+        assertThatThrownBy(() -> db.update(
+            "UPDATE subscription_payments SET subscription_invoice_id=? WHERE tenant_id=? AND id=?",
+            invoiceB, VENDOR_A_TENANT, paymentA))
+            .isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> db.update(
+            "UPDATE subscription_payments SET tenant_id=? WHERE tenant_id=? AND id=?",
+            VENDOR_B_TENANT, VENDOR_A_TENANT, paymentA))
+            .isInstanceOf(DataIntegrityViolationException.class);
+
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM subscription_events WHERE tenant_id IN (?,?)",
+            Integer.class, VENDOR_A_TENANT, VENDOR_B_TENANT)).isEqualTo(2);
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM subscription_invoices WHERE invoice_number IN (?,?)",
+            Integer.class, "P004-A-SUB-INVOICE", "P004-B-SUB-INVOICE")).isEqualTo(2);
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM subscription_payments WHERE idempotency_key IN (?,?)",
+            Integer.class, "P004-payment-A-key", "P004-payment-B-key")).isEqualTo(2);
+    }
+
     private static final List<String> VENDOR_A_GRANTS = List.of(
         "ROLE_VIEW", "ROLE_UPDATE", "USER_VIEW", "ROLE_ASSIGN", "USER_UPDATE",
         "USER_DISABLE", "INVENTORY_VIEW");

@@ -35,6 +35,13 @@ class ServiceSlaServiceAuthorizationBoundaryTest {
         assertThatThrownBy(service()::dashboard).isInstanceOf(ResponseStatusException.class);
         assertThatThrownBy(()->service().updatePolicy(new ServiceSlaService.PolicyUpdate(
             "SERVICE_REQUEST","NORMAL",60,240,"Approved service target"))).isInstanceOf(ResponseStatusException.class);
+        AuthorizationContext.Context deniedActor=new AuthorizationContext.Context(
+            "manager@vendor.test",7L,2L,"7:manager",Set.of("SHIPMENT_VIEW","SHIPMENT_UPDATE"),
+            false,false,true);
+        assertThatThrownBy(()->service().recordFirstResponse(
+            deniedActor,"SERVICE_REQUEST",21,clock.instant())).isInstanceOf(ResponseStatusException.class);
+        assertThatThrownBy(()->service().closeCase(
+            deniedActor,"WARRANTY_CLAIM",22,clock.instant())).isInstanceOf(ResponseStatusException.class);
         verifyNoInteractions(db,outbox);
     }
 

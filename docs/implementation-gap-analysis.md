@@ -395,3 +395,8 @@ The P006 persisted-actor scenario provisions warehouses in two branches of the s
 ## 17. Validation checkpoint
 
 Commit 9b81bbfd3fc6bba11d1a3ba3f2a87ad7f4ec11cd passed the complete POS CI workflow: H2, MySQL 8.4, frontend tests/build and Browser E2E (Playwright / MySQL 8.4). This validates that commit only; the additional tests and metadata contract in the next increment require their own exact-commit run.
+
+
+## 19. Persisted branch fixture cleanup
+
+The P006 shared PosTest fixture now deletes warehouse-owned children and transfer/serial/audit rows before deleting warehouses, and deletes warehouses before employee principals. This preserves the composite employee and branch foreign keys while ensuring the new two-branch visibility fixture does not leak rows into later PosTest methods. The previous CI H2 failure was fixture cleanup order; no application authorization or database constraint was weakened.

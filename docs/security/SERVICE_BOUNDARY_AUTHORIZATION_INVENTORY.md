@@ -381,3 +381,8 @@ P004–P008/P202 contain valid insert fixtures for all 52 child tables in the co
 ### 10.4 Persisted warehouse branch-selector evidence — 2026-12-07
 
 The persisted P006 actor scenario seeds branch-A and branch-B warehouses inside tenant 930001, then verifies the branch-B employee (with persisted INVENTORY_VIEW) can read branch-B stock but receives 404 when selecting branch-A's warehouse. Warehouse row count is unchanged. This adds a persisted same-tenant/branch selector probe; it does not certify every protected resource family.
+
+
+### 10.6 Persisted branch fixture cleanup — 2026-12-07
+
+PosTest.seed() now removes warehouse child rows (serial positions, transfer serial/event/movement rows, audit rows, inventory rows and transfers), then warehouse rows, before deleting their employee and branch parents. This keeps cross-test cleanup consistent with the composite tenant/branch/employee FKs introduced by the persisted warehouse branch-selector test.

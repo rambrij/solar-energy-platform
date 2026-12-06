@@ -2,15 +2,21 @@ name: POS tests
 on: [push, pull_request]
 permissions:
   contents: read
+
+# A newer push supersedes older validation on the same branch or pull request.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   backend:
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix:
         database: [h2, mysql]
     services:
       mysql:
-        image: mysql:8.4
+        image: ${{ matrix.database == 'mysql' && 'mysql:8.4' || '' }}
         env:
           MYSQL_ROOT_PASSWORD: disposable-test-password
           MYSQL_DATABASE: solar_test
@@ -26,16 +32,53 @@ jobs:
           java-version: '21'
           cache: maven
           cache-dependency-path: backend/pom.xml
+      - name: P0-06 Platform Support grant/revoke acceptance (H2)
+        if: matrix.database == 'h2'
+        run: bash .github/scripts/maven-retry.sh mvn -B -Dmaven.wagon.http.retryHandler.count=3 -f backend/pom.xml '-Dtest=PlatformSupportRuntimeAuthorizationAcceptance' test
+      - name: Create isolated MySQL schema for immutable Platform Support audit acceptance
+        if: matrix.database == 'mysql'
+        run: mysql -h 127.0.0.1 -uroot -pdisposable-test-password -e 'CREATE DATABASE IF NOT EXISTS solar_support_acceptance'
+      - name: P0-06 Platform Support grant/revoke acceptance (MySQL 8.4)
+        if: matrix.database == 'mysql'
+        env:
+          TEST_DB_URL: jdbc:mysql://localhost:3306/solar_support_acceptance
+          TEST_DB_USER: root
+          TEST_DB_PASSWORD: disposable-test-password
+        run: bash .github/scripts/maven-retry.sh mvn -B -Dmaven.wagon.http.retryHandler.count=3 -f backend/pom.xml '-Dtest=PlatformSupportRuntimeAuthorizationAcceptance' test
       - name: H2 suite
         if: matrix.database == 'h2'
-        run: mvn -B -f backend/pom.xml test
+        run: bash .github/scripts/maven-retry.sh mvn -B -Dmaven.wagon.http.retryHandler.count=3 -f backend/pom.xml package
       - name: MySQL suite
         if: matrix.database == 'mysql'
         env:
           TEST_DB_URL: jdbc:mysql://localhost:3306/solar_test
           TEST_DB_USER: root
           TEST_DB_PASSWORD: disposable-test-password
-        run: mvn -B -f backend/pom.xml test
+        run: bash .github/scripts/maven-retry.sh mvn -B -Dmaven.wagon.http.retryHandler.count=3 -f backend/pom.xml test
+      - name: Publish H2-packaged backend JAR for browser E2E
+        if: matrix.database == 'h2' && success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-jar-h2
+          path: backend/target/pos-2.0.0.jar
+          if-no-files-found: error
+          retention-days: 1
+      - name: Generate complete P0-06 endpoint and actor report
+        if: always()
+        run: python backend/scripts/generate-p0-06-runtime-report.py
+      - name: Upload P0-06 runtime authorization evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: p0-06-runtime-authorization-${{ matrix.database }}
+          path: |
+            backend/target/surefire-reports/
+            backend/target/p0-06-runtime-authorization-report.csv
+            backend/target/p0-06-runtime-no-permission-http.csv
+            backend/target/p0-06-runtime-actor-endpoint-http.csv
+            backend/target/p0-06-runtime-authorization-summary.json
+          if-no-files-found: warn
+          retention-days: 30
   frontend:
     runs-on: ubuntu-latest
     defaults:
@@ -49,5 +92,165 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
-      - run: npm test
+      - name: Run frontend tests and verify the authorization registry
+        run: npm test
       - run: npm run build
+      - name: Upload P2-04 frontend control inventory
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: p2-04-frontend-control-inventory
+          path: frontend/authorization-control-inventory.generated.json
+          if-no-files-found: warn
+          retention-days: 30
+
+  browser-e2e:
+    name: Browser E2E (Playwright / MySQL 8.4)
+    needs: [backend, frontend]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      DB_PASSWORD: solar-e2e-app-password
+      MYSQL_ROOT_PASSWORD: solar-e2e-root-password
+      SPRING_PROFILES_ACTIVE: local
+      MOCK_PAYMENT_ENABLED: "true"
+      AUTH_JWT_SECRET: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download the MySQL-tested backend JAR
+        uses: actions/download-artifact@v4
+        with:
+          name: backend-jar-h2
+          path: backend/target
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+      - name: Install pinned Playwright and accessibility runners
+        working-directory: frontend
+        run: npm install --no-save --package-lock=false @playwright/test@1.52.0 @axe-core/playwright@4.14.0
+      - name: Prefer reachable HTTPS Ubuntu package mirrors
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Ubuntu 24.04 hosted runners expose their main archive through
+          # /etc/apt/apt-mirrors.txt. Its hostname is runner-region-specific
+          # (for example us-east-2.ec2.archive.ubuntu.com), so replacing only
+          # azure.archive.ubuntu.com leaves the active HTTP mirror unchanged.
+          # Use one HTTPS Ubuntu archive for standard and security pockets.
+          # archive.ubuntu.com publishes noble-security as well as noble and noble-updates.
+          mirror_pattern='https?://[^/[:space:]]*archive[.]ubuntu[.]com/ubuntu|https?://security[.]ubuntu[.]com/ubuntu'
+          while IFS= read -r source_file; do
+            sudo sed -i -E -e 's#https?://[^/[:space:]]*archive[.]ubuntu[.]com/ubuntu#https://archive.ubuntu.com/ubuntu#g' -e 's#https?://security[.]ubuntu[.]com/ubuntu#https://archive.ubuntu.com/ubuntu#g' "$source_file"
+          done < <(sudo grep -RIlE "$mirror_pattern" /etc/apt 2>/dev/null || true)
+
+          echo "Effective Ubuntu mirror list:"
+          if [ -f /etc/apt/apt-mirrors.txt ]; then
+            sudo cat /etc/apt/apt-mirrors.txt
+          fi
+          if sudo grep -RIE 'https?://[^/[:space:]]*[.]ec2[.]archive[.]ubuntu[.]com/ubuntu|https?://security[.]ubuntu[.]com/ubuntu' /etc/apt 2>/dev/null; then
+            echo "A runner-specific or separate Ubuntu security mirror remains configured." >&2
+            exit 1
+          fi
+
+          sudo tee /etc/apt/apt.conf.d/80-github-actions-network-retries >/dev/null <<'APT'
+          Acquire::Retries "5";
+          Acquire::ForceIPv4 "true";
+          Acquire::http::Timeout "45";
+          Acquire::https::Timeout "45";
+          APT
+      - name: Cache Playwright Chromium
+        id: playwright-browser-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ runner.arch }}-chromium-1.52.0
+
+      - name: Install Chromium browser
+        if: steps.playwright-browser-cache.outputs.cache-hit != 'true'
+        working-directory: frontend
+        timeout-minutes: 8
+        run: npx playwright install chromium
+      - name: Check whether cached Chromium already runs on the hosted runner
+        id: chromium-runtime
+        continue-on-error: true
+        working-directory: frontend
+        timeout-minutes: 2
+        run: |
+          node --input-type=module <<'NODE'
+          import { chromium } from '@playwright/test';
+
+          const browser = await chromium.launch({ headless: true });
+          try {
+            const page = await browser.newPage();
+            await page.setContent('<!doctype html><title>Playwright Chromium smoke test</title><main>ready</main>');
+            if (await page.locator('main').innerText() !== 'ready') {
+              throw new Error('Chromium did not render the smoke-test document');
+            }
+            console.log('Cached Chromium launches and renders successfully.');
+          } finally {
+            await browser.close();
+          }
+          NODE
+      - name: Install Chromium system dependencies only when runtime libraries are missing
+        if: steps.chromium-runtime.outcome == 'failure'
+        working-directory: frontend
+        timeout-minutes: 15
+        run: npx playwright install-deps chromium
+      - name: Verify Chromium launches and renders
+        working-directory: frontend
+        timeout-minutes: 2
+        run: |
+          node --input-type=module <<'NODE'
+          import { chromium } from '@playwright/test';
+
+          const browser = await chromium.launch({ headless: true });
+          try {
+            const page = await browser.newPage();
+            await page.setContent('<!doctype html><title>Playwright Chromium smoke test</title><main>ready</main>');
+            if (await page.locator('main').innerText() !== 'ready') {
+              throw new Error('Chromium did not render the smoke-test document');
+            }
+            console.log('Chromium runtime verified.');
+          } finally {
+            await browser.close();
+          }
+          NODE
+      - name: Start clean local-profile MySQL 8.4 stack
+        run: docker compose -f docker-compose.yml -f docker-compose.e2e.yml -p solar-e2e up -d --build
+      - name: Wait for seeded application readiness
+        shell: bash
+        run: |
+          for attempt in {1..120}; do
+            if curl --fail --silent http://127.0.0.1:8080/api/v1/auth/csrf >/dev/null; then
+              echo "Application is ready"
+              exit 0
+            fi
+            sleep 5
+          done
+          docker compose -f docker-compose.yml -f docker-compose.e2e.yml -p solar-e2e logs --no-color
+          exit 1
+      - name: Run browser authorization journeys
+        working-directory: frontend
+        run: npm run test:e2e
+      - name: Capture application logs
+        if: always()
+        run: docker compose -p solar-e2e logs --no-color
+      - name: Upload Playwright report and traces
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: p2-01-playwright-browser-e2e
+          path: |
+            frontend/playwright-report/
+            frontend/test-results/
+          if-no-files-found: warn
+          retention-days: 30
+      - name: Stop and remove disposable E2E stack
+        if: always()
+        run: docker compose -f docker-compose.yml -f docker-compose.e2e.yml -p solar-e2e down -v
+

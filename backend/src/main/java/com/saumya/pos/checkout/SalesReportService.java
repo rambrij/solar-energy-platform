@@ -9,6 +9,7 @@ import java.util.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.*;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.server.ResponseStatusException;
 
 @Service
@@ -30,6 +31,7 @@ public class SalesReportService {
         void add(Bucket b){discounts=discounts.add(b.discounts);paid+=b.paid;units+=b.units;invoices+=b.invoices;unpaid+=b.unpaid;cancelled+=b.cancelled;expired+=b.expired;sales=sales.add(b.sales);tax=tax.add(b.tax);cash=cash.add(b.cash);change=change.add(b.change);unpaidAmount=unpaidAmount.add(b.unpaidAmount);}
         Totals view(){return new Totals(paid,sales,tax,sales.subtract(tax),cash,change,cash.subtract(change),units,invoices,unpaid,unpaidAmount,cancelled,expired,discounts);}
     }
+    @PreAuthorize("hasAuthority('POS_VIEW') and hasAuthority('POS_REPORT_VIEW')")
     public Report report(String username,LocalDate requestedFrom,LocalDate requestedTo,String requestedChannel){
         LocalDate to=requestedTo==null?LocalDate.now(clock):requestedTo;
         if(to.getYear()<1970||to.getYear()>9998)throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Date is out of range");
@@ -38,6 +40,8 @@ public class SalesReportService {
         if (!Set.of("ALL", "IN_STORE", "ONLINE").contains(channel) || from.isAfter(to) || ChronoUnit.DAYS.between(from, to) > 365 || from.getYear() < 1970 || to.getYear() > 9998)
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Choose ALL, IN_STORE or ONLINE and an inclusive UTC range of at most 366 days");
         var scope = retail.scope();
+        retail.authorize(scope,username,"POS_VIEW","POS_REPORT_VIEW");
+        retail.requireAssignedRegisterScope(scope,"POS_REPORT_VIEW");
         Instant start=from.atStartOfDay(ZoneOffset.UTC).toInstant(),until=to.plusDays(1).atStartOfDay(ZoneOffset.UTC).toInstant();
         var names=channel.equals("ALL")?List.of("ONLINE","IN_STORE"):List.of(channel);
         var buckets=new LinkedHashMap<LocalDate,Map<String,Bucket>>();

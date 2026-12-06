@@ -1,155 +1,124 @@
-import { useState, useEffect } from 'react';
-import { authApi } from './api';
+import {useSession,type ActorType} from './session';
 
-/**
- * User permissions and authorization context from backend.
- * Resolved from JWT claims and server-side membership, never from client state.
- */
 export interface UserPermissions {
-  username: string;
-  tenantId: number | null;
-  branchId: number | null;
-  permissions: string[];
+ username:string;
+ tenantId:number|null;
+ branchId:number|null;
+ membershipId:string|null;
+ vendorName?:string|null;
+ branchName?:string|null;
+ permissions:string[];
+ actorType:ActorType;
 }
 
 /**
- * Hook to access current user's permissions.
- * Fetches from /api/v1/auth/me endpoint which resolves from JWT.
+ * Read-only permission facade over the canonical /auth/me-derived session snapshot.
+ * It deliberately performs no network access and owns no independent permission cache.
  */
-export function usePermissions(): {
-  permissions: UserPermissions | null;
-  loading: boolean;
-  error: Error | null;
-  hasPermission: (permission: string) => boolean;
-  hasAnyPermission: (...permissions: string[]) => boolean;
-  hasAllPermissions: (...permissions: string[]) => boolean;
-  isPlatformUser: boolean;
-  isCustomer: boolean;
-  isVendorEmployee: boolean;
-} {
-  const [permissions, setPermissions] = useState<UserPermissions | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<Error | null>(null);
+export function usePermissions():{
+ permissions:UserPermissions|null;loading:boolean;error:Error|null;
+ hasPermission:(permission:string)=>boolean;
+ hasAnyPermission:(...permissions:string[])=>boolean;
+ hasAllPermissions:(...permissions:string[])=>boolean;
+ isPlatformUser:boolean;isCustomer:boolean;isVendorEmployee:boolean;
+}{
+ const session=useSession();
+ const permissions:UserPermissions|null=session.account?{
+  username:session.account.username,tenantId:session.account.tenantId,branchId:session.account.branchId,
+  membershipId:session.account.membershipId,
+  ...(typeof session.account.vendorName==='string'?{vendorName:session.account.vendorName}:{}),
+  ...(typeof session.account.branchName==='string'?{branchName:session.account.branchName}:{}),
+  permissions:session.account.permissions,actorType:session.account.actorType
+ }:null;
+ const hasPermission=(permission:string)=>permissions?.permissions.includes(permission)??false;
+ const hasAnyPermission=(...perms:string[])=>!!permissions&&perms.some(p=>permissions.permissions.includes(p));
+ const hasAllPermission=(...perms:string[])=>!!permissions&&perms.every(p=>permissions.permissions.includes(p));
+ return {
+  permissions,loading:session.loading,error:session.error,
+  hasPermission,hasAnyPermission,hasAllPermissions:hasAllPermission,
+  isPlatformUser:session.account?.actorType==='PLATFORM',
+  isCustomer:session.account?.actorType==='CUSTOMER',
+  isVendorEmployee:session.account?.actorType==='VENDOR'
+ };
+}
+export interface PermissionRequirement {anyOf?:string[];allOf?:string[];}
 
-  useEffect(() => {
-    let mounted = true;
-
-    async function fetchPermissions() {
-      try {
-        const response = await authApi('/api/v1/auth/me');
-        if (mounted) {
-          setPermissions(response);
-          setLoading(false);
-        }
-      } catch (err) {
-        if (mounted) {
-          setError(err instanceof Error ? err : new Error('Failed to load permissions'));
-          setLoading(false);
-        }
-      }
-    }
-
-    fetchPermissions();
-
-    return () => {
-      mounted = false;
-    };
-  }, []);
-
-  const hasPermission = (permission: string): boolean => {
-    return permissions?.permissions.includes(permission) ?? false;
-  };
-
-  const hasAnyPermission = (...perms: string[]): boolean => {
-    if (!permissions) return false;
-    return perms.some(p => permissions.permissions.includes(p));
-  };
-
-  const hasAllPermissions = (...perms: string[]): boolean => {
-    if (!permissions) return false;
-    return perms.every(p => permissions.permissions.includes(p));
-  };
-
-  const isPlatformUser = permissions?.permissions.some(p => p.startsWith('PLATFORM_')) ?? false;
-  const isCustomer = permissions?.permissions.includes('CUSTOMER') ?? false;
-  const isVendorEmployee = permissions?.tenantId != null && !isPlatformUser;
-
-  return {
-    permissions,
-    loading,
-    error,
-    hasPermission,
-    hasAnyPermission,
-    hasAllPermissions,
-    isPlatformUser,
-    isCustomer,
-    isVendorEmployee,
-  };
+export const PLATFORM_PAGE_PERMISSIONS:Record<string,PermissionRequirement>={
+ 'dashboard':{allOf:['PLATFORM_ANALYTICS_VIEW']},
+ 'tenants':{anyOf:['PLATFORM_TENANT_VIEW','PLATFORM_TENANT_CREATE','PLATFORM_TENANT_UPDATE','PLATFORM_TENANT_SUSPEND','PLATFORM_TENANT_CLOSE','PLATFORM_TENANT_REACTIVATE']},
+ 'plans':{anyOf:['PLATFORM_PLAN_MANAGE','PLATFORM_SUBSCRIPTION_VIEW']},
+ 'audit':{allOf:['PLATFORM_AUDIT_VIEW']},
+ 'support':{allOf:['PLATFORM_SUPPORT_ACCESS']},
+ 'configuration':{allOf:['PLATFORM_CONFIG_MANAGE']},
+ 'identities':{allOf:['PLATFORM_IDENTITY_MANAGE']},
+ 'platform-subscriptions':{allOf:['PLATFORM_SUBSCRIPTION_VIEW']},
+};
+export function hasPlatformPagePermission(pageId:string,userPermissions:string[]):boolean{
+ const requirement=PLATFORM_PAGE_PERMISSIONS[pageId];
+ if(!requirement)return false;
+ const any=requirement.anyOf?requirement.anyOf.some(permission=>userPermissions.includes(permission)):true;
+ const all=requirement.allOf?requirement.allOf.every(permission=>userPermissions.includes(permission)):true;
+ return any&&all&&Boolean(requirement.anyOf||requirement.allOf);
 }
 
-/**
- * Permission-aware navigation item filtering.
- * Only show menu items when user has required permission.
- */
-export interface PermissionRequirement {
-  /** At least one of these permissions required (OR logic) */
-  anyOf?: string[];
-  /** All of these permissions required (AND logic) */
-  allOf?: string[];
-}
-
-export const NAVIGATION_PERMISSIONS: Record<string, PermissionRequirement> = {
-  // POS workspace navigation permissions
-  'checkout': { allOf: ['POS_VIEW'] },
-  'current-sale': { allOf: ['POS_VIEW'] },
-  'reserved-pos-checkout': { allOf: ['POS_VIEW'] },
-  'order-history': { allOf: ['POS_VIEW'] },
-  'sale-receipt': { anyOf: ['POS_RECEIPT_VIEW'] },
-  'pos-returns': { allOf: ['POS_VIEW', 'POS_RETURN_VIEW'] },
-  'cash-refunds': { allOf: ['POS_VIEW', 'POS_REFUND_VIEW'] },
-  'category-management': { anyOf: ['PRODUCT_VIEW', 'PRODUCT_CREATE', 'PRODUCT_UPDATE'] },
-  'product-management': { anyOf: ['PRODUCT_VIEW', 'PRODUCT_CREATE', 'PRODUCT_UPDATE'] },
-  'stock-receiving': { anyOf: ['INVENTORY_VIEW', 'INVENTORY_RECEIVE'] },
-  'register': { allOf: ['POS_VIEW'] },
-  'shift-history': { allOf: ['POS_VIEW'] },
-  'shift-reviews': { anyOf: ['POS_SHIFT_VARIANCE_APPROVE'] },
-  'terminal-tender-review': { anyOf: ['POS_TENDER_MANUAL_VERIFY'] },
-  'store-settings': { allOf: ['POS_VIEW'] },
-  'promotion-history': { allOf: ['POS_VIEW', 'CATALOG_PROMOTION_MANAGE', 'POS_DISCOUNT_APPROVE'] },
-  'sales-insights': { allOf: ['POS_VIEW', 'POS_REPORT_VIEW'] },
-  'refund-insights': { allOf: ['POS_VIEW', 'POS_REPORT_VIEW', 'POS_REFUND_VIEW'] },
-  'cashier-sales-insights': { allOf: ['POS_VIEW', 'POS_REPORT_VIEW', 'POS_CASHIER_REPORT_VIEW'] },
-  'role-management': { anyOf: ['ROLE_VIEW', 'ROLE_CREATE', 'ROLE_UPDATE', 'ROLE_ASSIGN'] },
-  'employee-management': { anyOf: ['USER_VIEW', 'USER_CREATE', 'USER_UPDATE', 'USER_DISABLE'] },
-
-  // Online marketplace navigation (customer permissions)
-  'vendor-directory': { anyOf: ['CUSTOMER'] }, // Public/customer access
-  'storefront-products': { anyOf: ['CUSTOMER'] },
-  'customer-cart': { anyOf: ['CUSTOMER'] },
-  'online-checkout': { anyOf: ['CUSTOMER'] },
-  'saved-vendor-carts': { anyOf: ['CUSTOMER'] },
-  'customer-purchases': { anyOf: ['CUSTOMER'] },
+export const NAVIGATION_PERMISSIONS:Record<string,PermissionRequirement>={
+ 'checkout':{allOf:['POS_VIEW']},
+ 'current-sale':{allOf:['POS_VIEW']},
+ 'reserved-pos-checkout':{allOf:['POS_VIEW']},
+ 'order-history':{allOf:['POS_VIEW']},
+ 'sale-receipt':{anyOf:['POS_RECEIPT_VIEW']},
+ 'pos-returns':{allOf:['POS_VIEW','POS_RETURN_VIEW']},
+ 'cash-refunds':{allOf:['POS_VIEW','POS_REFUND_VIEW']},
+ 'category-management':{anyOf:['PRODUCT_VIEW','PRODUCT_CREATE','PRODUCT_UPDATE']},
+ 'product-management':{anyOf:['PRODUCT_VIEW','PRODUCT_CREATE','PRODUCT_UPDATE']},
+ 'solar-package-management':{anyOf:['PRODUCT_VIEW','PRODUCT_CREATE','PRODUCT_UPDATE']},
+ 'stock-receiving':{anyOf:['INVENTORY_VIEW','INVENTORY_RECEIVE']},
+ 'warehouse-transfers':{anyOf:['INVENTORY_VIEW','INVENTORY_TRANSFER']},
+ 'register':{allOf:['POS_VIEW']},
+ 'shift-history':{allOf:['POS_VIEW']},
+ 'shift-reviews':{anyOf:['POS_SHIFT_VARIANCE_APPROVE']},
+ 'terminal-tender-review':{anyOf:['POS_TENDER_MANUAL_VERIFY']},
+ 'store-settings':{anyOf:['POS_DISCOUNT_OVERRIDE','POS_SETTINGS_MANAGE']},
+ 'promotion-history':{allOf:['POS_VIEW','CATALOG_PROMOTION_MANAGE','POS_DISCOUNT_APPROVE']},
+ 'sales-insights':{allOf:['POS_VIEW','POS_REPORT_VIEW']},
+ 'refund-insights':{allOf:['POS_VIEW','POS_REPORT_VIEW','POS_REFUND_VIEW']},
+ 'cashier-sales-insights':{allOf:['POS_VIEW','POS_REPORT_VIEW','POS_CASHIER_REPORT_VIEW']},
+ 'vendor-reports':{allOf:['POS_REPORT_VIEW']},
+ 'vendor-invoices':{allOf:['INVOICE_VIEW']},
+ 'role-management':{anyOf:['ROLE_VIEW','ROLE_CREATE','ROLE_UPDATE','ROLE_ASSIGN']},
+ 'employee-management':{anyOf:['USER_VIEW','USER_CREATE','USER_UPDATE','USER_DISABLE']},
+ 'vendor-profile':{allOf:['TENANT_PROFILE_VIEW']},
+ 'vendor-customer-crm':{allOf:['CUSTOMER_RELATION_VIEW']},
+ 'vendor-enquiries':{allOf:['LEAD_VIEW']},
+ 'vendor-site-surveys':{allOf:['LEAD_VIEW']},
+ 'vendor-quotations':{allOf:['LEAD_VIEW']},
+ 'shipment-management':{anyOf:['SHIPMENT_VIEW','SHIPMENT_UPDATE']},
+ 'installation-management':{allOf:['INSTALLATION_VIEW']},
+ 'service-requests':{allOf:['SERVICE_VIEW']},
+ 'warranty-management':{anyOf:['SERVICE_VIEW','SERVICE_CREATE']},
+ 'vendor-warranty-claims':{allOf:['SERVICE_VIEW']},
+ 'vendor-service-visits':{allOf:['SERVICE_VIEW']},
+ 'vendor-online-returns':{allOf:['RETURN_VIEW']},
+ 'storefront-products':{anyOf:['CUSTOMER']},
+ 'customer-cart':{anyOf:['CUSTOMER']},
+ 'online-checkout':{anyOf:['CUSTOMER']},
+ 'saved-vendor-carts':{anyOf:['CUSTOMER']},
+ 'customer-dashboard':{allOf:['CUSTOMER']},
+ 'customer-purchases':{anyOf:['CUSTOMER']},
+ 'customer-installations':{allOf:['CUSTOMER']},
+ 'customer-service-requests':{allOf:['CUSTOMER']},
+ 'customer-warranties':{allOf:['CUSTOMER']},
+ 'customer-warranty-claims':{allOf:['CUSTOMER']},
+ 'customer-service-visits':{allOf:['CUSTOMER']},
+ 'customer-quotations':{allOf:['CUSTOMER']},
+ 'customer-profile':{allOf:['CUSTOMER']},
+ 'customer-online-returns':{allOf:['CUSTOMER']},
 };
 
-/**
- * Check if user has permission to access a navigation item.
- */
-export function hasNavigationPermission(
-  itemId: string,
-  userPermissions: string[]
-): boolean {
-  const requirement = NAVIGATION_PERMISSIONS[itemId];
-  if (!requirement) {
-    // No explicit requirement - deny by default for security
-    return false;
-  }
-
-  const hasAny = requirement.anyOf
-    ? requirement.anyOf.some(permission => userPermissions.includes(permission))
-    : true;
-  const hasAll = requirement.allOf
-    ? requirement.allOf.every(permission => userPermissions.includes(permission))
-    : true;
-
-  return hasAny && hasAll && Boolean(requirement.anyOf || requirement.allOf);
+export function hasNavigationPermission(itemId:string,userPermissions:string[]):boolean{
+ const requirement=NAVIGATION_PERMISSIONS[itemId];
+ if(!requirement)return false;
+ const hasAny=requirement.anyOf?requirement.anyOf.some(permission=>userPermissions.includes(permission)):true;
+ const hasAll=requirement.allOf?requirement.allOf.every(permission=>userPermissions.includes(permission)):true;
+ return hasAny&&hasAll&&Boolean(requirement.anyOf||requirement.allOf);
 }

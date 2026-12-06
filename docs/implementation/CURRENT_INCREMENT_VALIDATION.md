@@ -1,6 +1,25 @@
-# Current marketplace / POS increment validation
+# Implementation validation history
 
-This records the implemented increment at the user's stop-before-next-feature checkpoint. It does not claim the entire SRS is complete.
+## Latest completed full-pipeline validation — 2026-11-29
+
+Run [46300249738](https://github.com/rambrij/solar-energy-platform/actions/runs/46300249738) completed successfully on commit `d852831afee1070fa5d2d8a99224ac769f9f2572`.
+
+| Job | Result |
+|---|---|
+| Backend H2 | **PASS** — 984 tests, 0 failures, 0 errors, 0 skipped |
+| Backend MySQL 8.4 | **PASS** — 984 tests, 0 failures, 0 errors, 12 skipped |
+| Frontend | **PASS** — 90 test files, 460 tests; production build succeeded |
+| Browser E2E | **PASS** — 21 Playwright tests |
+| P0-07 runtime acceptance | **PASS** — 18/18 scenarios in each backend lane |
+
+The report generator also recorded 52/52 P0-06 actor scenarios passing, 256/256 missing-permission HTTP checks passing, 142/142 persisted actor endpoint checks passing and zero protected routes without persisted actor authorization evidence.
+
+The branch head has since advanced through documentation corrections and a one-line cleanup removing an unnecessary `?? '/vendor'` fallback after `vendorWorkspacePath` was made total. Recheck the latest GitHub Actions run for the current branch head before describing that head as CI-verified; the run recorded above is the latest completed full-pipeline result at the earlier snapshot.
+
+---
+
+
+This document is a validation history, not a live status dashboard. The early 297-backend / 266-frontend counts below are historical baseline measurements and are not current suite totals. The latest completed full-pipeline run recorded here is run [46300249738](https://github.com/rambrij/solar-energy-platform/actions/runs/46300249738) on snapshot commit `d852831afee1070fa5d2d8a99224ac769f9f2572`. The subsequent branch-head documentation and redundant-fallback cleanup commits are still awaiting their own CI run; do not treat this older run as a pass for the current branch head.
 
 | Command executed from repository root | Actual result |
 | --- | --- |
@@ -24,10 +43,64 @@ Frontend component coverage includes authentication/session UI, marketplace prog
 - Browser/device E2E, physical scanner/terminal and physical printing checks were not performed. Component tests and production compilation passed.
 - `gh auth status` reports no authenticated GitHub hosts; Windows credential-helper execution remains unavailable. Authorized publication uses the connected GitHub app, exact local/remote tree-hash checks and non-forced branch updates.
 
-The user requested a PR describing this work and explicitly required confirmation before the next feature. Further implementation is paused at that checkpoint.
+The earlier marketplace/POS increment was recorded at a stop-before-next-feature checkpoint. The later P0-07 actor-context increment is tracked separately below; its new backend regressions are not yet verified.
 
 ## CI regression: canonical reviewer identity
 
 The MySQL job in [run 43687047601](https://github.com/rambrij/solar-energy-platform/actions/runs/43687047601) failed `reviewHttpAuthorizationCsrfAndCanonicalIdentityAreEnforced`. MySQL matched `ALICE` to the stored `alice` membership, while the service copied the supplied spelling into the actor context. The application missed self-review and the database rejected the insert with check-constraint error 3819.
 
 Membership lookup now uses a case-insensitive entity query and returns the stored username for both actor context and permission ownership. The existing self-review database constraint remains unchanged. A dedicated unit regression checks canonical actor/grant lookup; the HTTP integration case verifies the uppercase request receives 403 and writes no review. Latest local full command: `mvn -B -f backend/pom.xml test` — 297 tests, zero failures/errors/skips. No frontend or new feature was changed.
+
+
+## P0-07 actor-context increment — RC-01 (2026-11-21)
+
+Implementation details and the request/response contract are documented in [P0-07 — Explicit actor-context separation](P0_07_ACTOR_CONTEXT_SEPARATION.md).
+
+### Changes in this increment
+
+- Updated Vendor onboarding eligibility so a global Customer profile may coexist with a Vendor employee membership. Platform-granted identities remain ineligible for Vendor membership.
+- Extended the persisted dual-identity HTTP regression to start from a Customer-only identity, verify Platform-authorized eligibility and active-account invitation handling, provision its initial Vendor membership, then cover unspecified-context conflict, Customer-only scope, Customer-to-Vendor switching, wrong-tenant denial, failed-switch session preservation, refresh scope preservation, disabled-membership invalidation and Platform exclusion.
+- Added a Vendor-to-Customer context-switch regression verifying refresh-family rotation, removal of Vendor tenant/membership claims, actor-specific API denial and old-token invalidation.
+- Added a Platform no-switch regression for attempts to enter Customer or Vendor context.
+- No frontend implementation was changed in this increment.
+
+### Verification status for this increment
+
+The earlier command results in the table above are a historical baseline and do **not** include the newly added P0-07 regression methods.
+
+| Check | P0-07 increment result |
+| --- | --- |
+| Backend H2 full suite | **PASS** — 630 tests, 0 failures, 0 errors, 0 skipped |
+| Backend MySQL 8.4 full suite | **PASS** — 630 tests, 0 failures, 0 errors, 0 skipped |
+| Frontend tests / production build | **PASS** — frontend CI job succeeded |
+| Git diff / whitespace check | Not run in this connector session |
+| P0-07 runtime acceptance | **PASS** — 18/18 scenarios, 0 failed, 0 not executed |
+
+The current `.github/workflows/pos-tests.yml` does not define a separate P0-07-only selector step. It runs the Platform Support acceptance step, the complete backend suite on H2 and MySQL 8.4, the frontend test/build job and a separate Playwright browser E2E job. P0-07 runtime scenarios are resolved against the full-suite Surefire reports by the existing authorization evidence generator. The 2026-11-29 completed run above reports 18/18 P0-07 runtime acceptance scenarios passing in both backend lanes. The older pending statements in this document describe the state before run 44891619695 and are retained only as historical investigation notes.
+
+
+### Follow-up gate corrections — 2026-11-21
+
+- Corrected the pre-existing IdentityProvisioningServiceTest case that still rejected Customer identities during Vendor onboarding. It now verifies that an active Customer identity can be selected for Vendor onboarding and receives no redundant invitation token.
+- Expanded both focused P0-07 database steps to run AuthenticationServiceTest and IdentityProvisioningServiceTest in addition to the actor-context, authorization-context and persisted HTTP regressions.
+- Confirmed that the current branch still has no retrievable CI status checks or associated pull-request workflow runs for the updated commits. The repository integration did not provide a local Maven execution environment, so H2, MySQL 8.4 and full-suite results remain unverified.
+
+
+### Latest CI failure and correction — 2026-11-21
+
+- Failed run: [44887311743](https://github.com/rambrij/solar-energy-platform/actions/runs/44887311743). Frontend tests/build passed. Both backend H2 and MySQL 8.4 failed in `IdentityProvisioningServiceTest.existingCustomerIdentityCanBeReusedForVendorMembershipOnboarding` because the test invoked the Platform-only initial Vendor onboarding eligibility operation under a Vendor actor and received the expected `403 Platform identity required`.
+- Corrected the test fixture to authorize with `platformActor()`. Production authorization was not weakened; initial tenant/Vendor membership provisioning remains Platform-authorized. The test still verifies an active Customer account can be reused without generating a redundant invitation.
+- Fix commit: `5e5de70bfba33fcae05511afabcf079315a893bf`. A new GitHub Actions run was observed in progress at the time of this update. H2, MySQL 8.4 and full backend acceptance remain pending until that run completes successfully.
+
+
+### P0-07 delegated evidence gate correction — 2026-11-21
+
+- Latest failed run inspected: [44890227676](https://github.com/rambrij/solar-energy-platform/actions/runs/44890227676). The H2 and MySQL 8.4 backend Maven suites completed successfully (630 tests in the full-suite reports), and the P0-06 artifact showed 41/41 declared P0-06 actor scenarios passing, 66 applicable VIEW-only mutation checks passing, and zero missing-permission HTTP failures. The report job nevertheless failed because `/api/v1/auth/context` is intentionally marked `DELEGATED_TO_P0_07` in the missing-permission evidence but the report generator still counted its generic VIEW-only probe as `NOT_EXECUTED`.
+- Updated `backend/scripts/generate-p0-06-runtime-report.py` to emit a dedicated report row for every `actorContextAcceptance` scenario in `runtime-authorization-matrix.json`, resolve each reference against full-suite Surefire XML, and permit a delegated actor-context route only when every associated P0-07 acceptance scenario passes. P0-07 acceptance failures or unexecuted scenarios remain hard failures.
+- Corrected the aggregate VIEW-only counters to calculate from the finalized combined LIVE_ENDPOINT rows after delegation classification. This prevents the source CSV's pre-delegation `NOT_EXECUTED` marker from overriding the report's verified P0-07 delegation result.
+- Commits: `3a887eaed972e0afa1c89854b2bfce65f58135f5` (dedicated P0-07 evidence rows and gate) and `965f793bfb3f4a32c4e1aad2cf2519651220c429` (aggregate totals after delegation). The first run started on the first commit while the aggregate correction landed in the next commit; final CI acceptance must be based on the run for the latest branch head.
+
+
+### P0-07 verified acceptance result — 2026-11-21
+
+The current workflow runs the full backend suite on H2 and MySQL 8.4 rather than a separate P0-07-only selector job. The historical run [44891619695](https://github.com/rambrij/solar-energy-platform/actions/runs/44891619695) recorded 630/630 tests passing in each backend database job and all 18/18 declared P0-07 runtime acceptance scenarios passing. The later completed full-pipeline run [46300249738](https://github.com/rambrij/solar-energy-platform/actions/runs/46300249738) also reported 18/18 P0-07 runtime acceptance scenarios passing in both backend lanes.

@@ -21,6 +21,7 @@ public class DraftOrder {
     @Column(name="receipt_number") private Long receiptNumber;
     @Column(name="tax_invoice",nullable=false) private boolean taxInvoice;
     @Column(name="payment_method",nullable=false,length=16) private String paymentMethod="CASH";
+    @Column(name="payment_mode",nullable=false,length=12) private String paymentMode="CASH";
     @Column(name="payment_reference",length=80) private String paymentReference;
     @Column(name="receipt_seller_name",length=160) private String receiptSeller;
     @Column(name="receipt_outlet_name",length=160) private String receiptOutlet;
@@ -46,14 +47,17 @@ public class DraftOrder {
     public boolean invoiceRequested(){return invoiceRequested;}
     public long stockBranch(){return stockBranch;}
     public String paymentMethod(){return paymentMethod;}
+    public String paymentMode(){return paymentMode;}
     public void receiptIdentity(String seller,String outlet){if(receiptSeller!=null||receiptOutlet!=null)throw new IllegalStateException("Issued receipt identity is immutable");receiptSeller=seller;receiptOutlet=outlet;}
     public String paymentReference(){return paymentReference;}
     public String receiptSeller(){return receiptSeller;}
     public String receiptOutlet(){return receiptOutlet;}
-    public void payOnlineMock(String method,boolean invoice,Instant now){if(!"ONLINE".equals(channel))throw new IllegalStateException("Online simulation cannot confirm a POS tender");paymentMethod="MOCK_"+method;taxInvoice=invoice;finish("PAID",now);}
-    public void payTerminal(String method,String reference,long receipt,boolean invoice,Instant now){paymentMethod=method;paymentReference=reference;receiptNumber=receipt;taxInvoice=invoice;cashReceived=BigDecimal.ZERO;changeGiven=BigDecimal.ZERO;finish("PAID",now);}
-    public void payTenders(String method,String reference,BigDecimal received,BigDecimal change,long receipt,boolean invoice,Instant now){paymentMethod=method;paymentReference=reference;cashReceived=received;changeGiven=change;receiptNumber=receipt;taxInvoice=invoice;finish("PAID",now);}
+    public void payOnline(String method,String mode,boolean invoice,Instant now){if(!"ONLINE".equals(channel)||!("MOCK".equals(mode)||"LIVE".equals(mode)))throw new IllegalStateException("Online payment mode or channel is invalid");paymentMethod="MOCK".equals(mode)?"MOCK_"+method:method;paymentMode=mode;taxInvoice=invoice;finish("PAID",now);}
+    /** Compatibility for existing unit fixtures; production checkout uses the selected adapter mode. */
+    public void payOnlineMock(String method,boolean invoice,Instant now){payOnline(method,"MOCK",invoice,now);}
+    public void payTerminal(String method,String reference,long receipt,boolean invoice,Instant now){paymentMethod=method;paymentMode="TERMINAL";paymentReference=reference;receiptNumber=receipt;taxInvoice=invoice;cashReceived=BigDecimal.ZERO;changeGiven=BigDecimal.ZERO;finish("PAID",now);}
+    public void payTenders(String method,String reference,BigDecimal received,BigDecimal change,long receipt,boolean invoice,Instant now){paymentMethod=method;paymentMode="CASH".equals(method)?"CASH":"SPLIT".equals(method)?"MIXED":"TERMINAL";paymentReference=reference;cashReceived=received;changeGiven=change;receiptNumber=receipt;taxInvoice=invoice;finish("PAID",now);}
     public void finish(String state,Instant now){status=state;draftOwner=null;statusChangedAt=now.truncatedTo(java.time.temporal.ChronoUnit.MICROS);}
     public void cancel(String reason,Instant now){cancellationReason=reason;finish("CANCELLED",now);}
-    public void pay(BigDecimal cash,long receipt,boolean invoice,Instant now){cashReceived=cash;changeGiven=cash.subtract(total);receiptNumber=receipt;taxInvoice=invoice;finish("PAID",now);}
+    public void pay(BigDecimal cash,long receipt,boolean invoice,Instant now){paymentMethod="CASH";paymentMode="CASH";cashReceived=cash;changeGiven=cash.subtract(total);receiptNumber=receipt;taxInvoice=invoice;finish("PAID",now);}
 }

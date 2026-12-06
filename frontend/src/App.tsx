@@ -12,6 +12,8 @@ import OrderHistory from './OrderHistory';
 import SalesInsights from './SalesInsights';
 import RefundInsights from './RefundInsights';
 import CashierSalesInsights from './CashierSalesInsights';
+import VendorInvoiceRegister from './VendorInvoiceRegister';
+import VendorTenantReports from './VendorTenantReports';
 import type { Receipt } from './types';
 import SaleReceipt from './SaleReceipt';
 import ReceiptPdfCopy from './ReceiptPdfCopy';
@@ -26,30 +28,41 @@ import TerminalTenderReview from './TerminalTenderReview';
 import StoreSettings from './StoreSettings';
 import CategoryManager from './CategoryManager';
 import ProductManager from './ProductManager';
+import SolarPackageManager from './SolarPackageManager';
 import StockReceiving from './StockReceiving';
+import WarehouseTransfers from './WarehouseTransfers';
 import VendorAccessAdmin from './VendorAccessAdmin';
+import VendorCustomerCrm from './VendorCustomerCrm';
+import VendorLeadInbox from './VendorLeadInbox';
+import VendorSiteSurveys from './VendorSiteSurveys';
+import VendorQuotations from './VendorQuotations';
+import VendorProfile from './VendorProfile';
+import ShipmentManagement from './ShipmentManagement';
+import InstallationManagement from './InstallationManagement';
+import CustomerInstallations from './CustomerInstallations';
+import VendorServiceRequests from './VendorServiceRequests';
+import VendorWarranties from './VendorWarranties';
+import VendorWarrantyClaims from './VendorWarrantyClaims';
+import VendorServiceVisits from './VendorServiceVisits';
+import VendorOnlineReturns from './VendorOnlineReturns';
 import BuyerDetailsForm,{type BuyerDetails} from './BuyerDetailsForm';
 import {useSession} from './session';
-import RouteOutlet from './RouteOutlet';
-import { navigationItems, navigateWorkspace } from './navigation';
+import RouteOutlet, { useWorkspaceRoute } from './RouteOutlet';
+import { navigateWorkspace } from './navigation';
 
 
 export default function App() {
   const {account}=useSession();
   const effectivePermissions=account?.permissions??[];
   const has=(permission:string)=>effectivePermissions.includes(permission);
+  const route=useWorkspaceRoute('pos');
+  const canViewPos=has('POS_VIEW');
+  const showSessionControls=canViewPos && ['checkout','current-sale','reserved-pos-checkout','register','pos-returns','cash-refunds'].includes(route);
   const canCreateSale=has('POS_SALE_CREATE');
   const canCompleteCashSale=['POS_SALE_CREATE','POS_TENDER_CASH_RECORD','POS_RECEIPT_VIEW'].every(has);
   const canApplyDiscount=has('POS_DISCOUNT_APPLY');
   const canViewPromotionHistory=has('POS_VIEW')&&has('CATALOG_PROMOTION_MANAGE')&&has('POS_DISCOUNT_APPROVE');
   const canReprintReceipt=has('POS_RECEIPT_REPRINT');
-  const availableIds=navigationItems('pos').filter(item=>{
-    if(item.id==='category-management'||item.id==='product-management')return !!account?.permissions.some(permission=>['PRODUCT_VIEW','PRODUCT_CREATE','PRODUCT_UPDATE'].includes(permission));
-    if(item.id==='stock-receiving')return !!account?.permissions.some(permission=>['INVENTORY_RECEIVE','INVENTORY_VIEW'].includes(permission));
-    if(item.id==='role-management')return !!account?.permissions.some(permission=>['ROLE_VIEW','ROLE_CREATE','ROLE_UPDATE','ROLE_ASSIGN'].includes(permission));
-    if(item.id==='employee-management')return !!account?.permissions.some(permission=>['USER_VIEW','USER_CREATE','USER_UPDATE','USER_DISABLE'].includes(permission));
-    return true;
-  }).map(item=>item.id);
   const [refundPending,setRefundPending]=useState(()=>!!sessionStorage.getItem(refundStorageKey));
   const [refundReceipt,setRefundReceipt]=useState<CashRefundView>();
   const [promotionProduct,setPromotionProduct]=useState<number>();
@@ -81,6 +94,7 @@ export default function App() {
   });
 
   useEffect(()=>{
+    if(!canViewPos)return;
     const stored=sessionStorage.getItem('pos-session-v1');
     if(!stored){setCheckingSession(false);return;}
     let active=true;
@@ -108,7 +122,7 @@ export default function App() {
       }
     });
     return()=>{active=false;};
-  },[checkRevision]);
+  },[canViewPos,checkRevision]);
   function activateSession(id:string,state='OPEN'){
     sessionStorage.setItem('pos-session-v1',id);setSession(id);setSessionState(state);setDiscounts({linePercent:{},billPercent:0,reason:''});setBuyer(undefined);
     setCheckingSession(false);setSessionCheckFailed(false);setError('');setCart({});setCash('');setProducts([]);
@@ -138,7 +152,7 @@ export default function App() {
       } else setError((e as Error).message+' Retry uses the same sale key. Do not collect cash again.');
     }finally{setBusy(false);}
   }
-  return <Shell mode="pos" availableIds={availableIds}><div className="workspace-session-strip"><span className={`badge ${sessionState === 'OPEN' && session ? 'status-paid' : ''}`}>{checkingSession ? 'Verifying session' : session ? `Session ${sessionState}` : 'Register setup'}</span><span>{session ? 'Live pricing & shared inventory' : 'Walk-in billing · No customer account required'}</span></div>
+  return <Shell mode="pos">{showSessionControls&&<><div className="workspace-session-strip"><span className={`badge ${sessionState === 'OPEN' && session ? 'status-paid' : ''}`}>{checkingSession ? 'Verifying session' : session ? `Session ${sessionState}` : 'Register setup'}</span><span>{session ? 'Live pricing & shared inventory' : 'Walk-in billing · No customer account required'}</span></div>
     {error && <p role="alert">{error}</p>}
     {checkingSession ? <section><p role="status">Checking saved cashier session…</p>{sessionCheckFailed&&<button onClick={()=>setCheckRevision(value=>value+1)}>Retry session check</button>}</section> : !session ? <SessionStart onSession={activateSession} requiredSessionId={(pending?.body as {sessionId?:string}|undefined)?.sessionId}/> : <>
       <div className="checkout-grid"><RouteOutlet id="checkout" mode="pos"><PosCatalogue key={session} locked={saleLocked} canCreateSale={canCreateSale} quantities={cart} revision={catalogueRevision} onProducts={refreshProducts} onPromotionHistory={canViewPromotionHistory?id=>{setPromotionProduct(id);navigateWorkspace('pos','promotion-history');}:undefined} onAdd={addProduct} onBusyChange={setBusy}/></RouteOutlet>
@@ -148,6 +162,7 @@ export default function App() {
       </section></RouteOutlet></div><RouteOutlet id="register" mode="pos"><div className="operations-grid" id="register"><CashDrawer key={session} session={session} revision={drawerRevision} disabled={refundPending||busy||!!pending||closePending} readOnly={sessionState!=='OPEN'} onPendingChange={setMovementPending} onBusyChange={setBusy}/>
       <ShiftClose key={`close-${session}`} session={session} disabled={refundPending||busy||!!pending||movementPending||reservedBlocked} onStateChange={setSessionState} onPendingChange={setClosePending} onBusyChange={setBusy}/>
       </div></RouteOutlet>{sessionState!=='OPEN'&&<button disabled={refundPending||busy||!!pending||movementPending||closePending||reservedBlocked} onClick={()=>{sessionStorage.removeItem('pos-session-v1');setSession('');setError('');}}>Choose another session</button>}
+    </>}
     </>}
     {receipt && <RouteOutlet id="sale-receipt" mode="pos"><SaleReceipt receipt={receipt} error={receiptError}>{canReprintReceipt&&<button disabled={busy} onClick={async()=>{setBusy(true);try{displayReceipt(await api(`/receipts/${receipt.id}/reprint`,{}));setReceiptError('');}catch(e){setReceiptError((e as Error).message);}finally{setBusy(false);}}}>Reprint copy</button>}{account?.permissions.includes('POS_RETURN_CREATE') && <button className="secondary" disabled={busy} onClick={()=>startReturn(receipt.id)}>Start a stock return</button>}{canReprintReceipt&&<button className="print-receipt" disabled={busy} onClick={async()=>{setBusy(true);try{displayReceipt(await api(`/receipts/${receipt.id}/reprint`,{}));setReceiptError('');setPrintRequested(true);}catch(e){setReceiptError((e as Error).message);}finally{setBusy(false);}}}>Print receipt copy</button>}<ReceiptPdfCopy orderId={receipt.id} disabled={busy}/></SaleReceipt></RouteOutlet>}
     <RouteOutlet id="order-history" mode="pos"><OrderHistory mode="pos" onReturn={has('POS_RETURN_CREATE')?startReturn:undefined} onReceipt={has('POS_RECEIPT_VIEW')?value=>{displayReceipt(value);navigateWorkspace('pos','sale-receipt');}:undefined}/></RouteOutlet>
@@ -160,14 +175,32 @@ export default function App() {
     <RouteOutlet id="sales-insights" mode="pos"><SalesInsights/></RouteOutlet>
     <RouteOutlet id="refund-insights" mode="pos"><RefundInsights/></RouteOutlet>
     <RouteOutlet id="cashier-sales-insights" mode="pos"><CashierSalesInsights/></RouteOutlet>
+    <RouteOutlet id="vendor-invoices" mode="pos"><VendorInvoiceRegister/></RouteOutlet>
+    <RouteOutlet id="vendor-reports" mode="pos"><VendorTenantReports/></RouteOutlet>
     <RouteOutlet id="shift-history" mode="pos"><ShiftHistory revision={String(drawerRevision)}/></RouteOutlet>
     {account?.permissions.some(permission=>['PRODUCT_VIEW','PRODUCT_CREATE','PRODUCT_UPDATE'].includes(permission))&&<RouteOutlet id="category-management" mode="pos"><CategoryManager onChanged={()=>setCatalogueRevision(value=>value+1)}/></RouteOutlet>}
     {account?.permissions.some(permission=>['PRODUCT_VIEW','PRODUCT_CREATE','PRODUCT_UPDATE'].includes(permission))&&<RouteOutlet id="product-management" mode="pos"><ProductManager onChanged={()=>setCatalogueRevision(value=>value+1)}/></RouteOutlet>}
+    {account?.permissions.some(permission=>['PRODUCT_VIEW','PRODUCT_CREATE','PRODUCT_UPDATE'].includes(permission))&&<RouteOutlet id="solar-package-management" mode="pos"><SolarPackageManager/></RouteOutlet>}
     {account?.permissions.some(permission=>['INVENTORY_RECEIVE','INVENTORY_VIEW'].includes(permission))&&<RouteOutlet id="stock-receiving" mode="pos"><StockReceiving key={`${account.username}:${account.tenantId}:${account.branchId}`} onChanged={()=>setCatalogueRevision(value=>value+1)}/></RouteOutlet>}
+    {account?.permissions.some(permission=>['INVENTORY_TRANSFER','INVENTORY_VIEW'].includes(permission))&&<RouteOutlet id="warehouse-transfers" mode="pos"><WarehouseTransfers key={`${account.username}:${account.tenantId}:${account.branchId}`}/></RouteOutlet>}
     <RouteOutlet id="store-settings" mode="pos"><StoreSettings/></RouteOutlet>
     <RouteOutlet id="shift-reviews" mode="pos"><ShiftReviews/></RouteOutlet>
     <RouteOutlet id="role-management" mode="pos"><VendorAccessAdmin mode="roles"/></RouteOutlet>
     <RouteOutlet id="employee-management" mode="pos"><VendorAccessAdmin mode="employees"/></RouteOutlet>
+    <RouteOutlet id="vendor-profile" mode="pos"><VendorProfile/></RouteOutlet>
+    <RouteOutlet id="vendor-customer-crm" mode="pos"><VendorCustomerCrm/></RouteOutlet>
+    {account && has('LEAD_VIEW') && <RouteOutlet id="vendor-enquiries" mode="pos">
+      <VendorLeadInbox key={`${account.tenantId}:${account.username}:${has('LEAD_ASSIGN')}`}/>
+    </RouteOutlet>}
+    {has("LEAD_VIEW")&&<RouteOutlet id="vendor-site-surveys" mode="pos"><VendorSiteSurveys key={has("LEAD_ASSIGN")?"tenant-surveys":"assigned-surveys"}/></RouteOutlet>}
+    {has("LEAD_VIEW")&&<RouteOutlet id="vendor-quotations" mode="pos"><VendorQuotations key={has("LEAD_ASSIGN")?"tenant-quotations":"assigned-quotations"}/></RouteOutlet>}
+    <RouteOutlet id="shipment-management" mode="pos"><ShipmentManagement/></RouteOutlet>
+    <RouteOutlet id="installation-management" mode="pos"><InstallationManagement/></RouteOutlet>
+    <RouteOutlet id="service-requests" mode="pos"><VendorServiceRequests/></RouteOutlet>
+    <RouteOutlet id="warranty-management" mode="pos"><VendorWarranties/></RouteOutlet>
+    <RouteOutlet id="vendor-warranty-claims" mode="pos"><VendorWarrantyClaims/></RouteOutlet>
+    <RouteOutlet id="vendor-service-visits" mode="pos"><VendorServiceVisits/></RouteOutlet>
+    <RouteOutlet id="vendor-online-returns" mode="pos"><VendorOnlineReturns/></RouteOutlet>
     <RouteOutlet id="terminal-tender-review" mode="pos"><TerminalTenderReview onResolved={()=>setCatalogueRevision(value=>value+1)}/></RouteOutlet>
   </Shell>;
 }

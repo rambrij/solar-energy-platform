@@ -20,15 +20,16 @@ public class StockReceivingController {
          @Valid @RequestBody StockReceivingService.Input input
  ) {
   var scope = retail.scope();
-  retail.lockOutlet(scope);
+  retail.lockInventoryOutlet(scope);
   catalog.product(scope.tenant(), input.productId());
   return receiving.receive(scope.tenant(), scope.branch(), scope.cashier(), key, input);
  }
  
  @GetMapping
  @PreAuthorize("hasAuthority('INVENTORY_VIEW')")
- public Object list(@RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
+ public Object list(@RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size,
+                    @RequestParam(required = false) Long productId) {
   var scope = retail.scope();
-  return receiving.list(scope.tenant(), scope.branch(), page, size);
+  return receiving.list(scope.tenant(), scope.branch(), page, size, productId);
  }
 }

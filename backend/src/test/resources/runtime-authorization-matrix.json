@@ -1,0 +1,2387 @@
+{
+  "version": 1,
+  "title": "Runtime Role x Endpoint Authorization Matrix",
+  "purpose": "Operation-level actor, scope and assignment metadata. Every protected Spring MVC handler is keyed independently by ControllerSimpleName#JavaMethodName; live HTTP method and resolved route are expanded from RequestMappingHandlerMapping at test runtime.",
+  "sourceOfTruth": {
+    "productRequirements": "saumya-solar-energy-solution-requirements.md",
+    "srsHld": "saumya-solar-production-ready-srs-hld.md",
+    "implementationPlan": "docs/implementation/DEVELOP_AUTHORIZATION_IMPLEMENTATION_PLAN.md",
+    "gapAnalysis": "docs/security/DEVELOP_AUTHORIZATION_GAP_ANALYSIS.md"
+  },
+  "defaultResults": {
+    "anonymousProtected": 401,
+    "authenticatedMissingEffectivePermission": 403,
+    "foreignTenantOrCustomerResource": 404,
+    "invalidBusinessState": 409,
+    "readOnlyMutation": 403
+  },
+  "actorProfiles": {
+    "PLATFORM_SUPER_ADMIN": "Persisted users row plus all PLATFORM_* grants in platform_user_permissions; no tenant membership.",
+    "PLATFORM_SUPPORT": "Persisted global user with PLATFORM_SUPPORT_ACCESS only in platform_user_permissions; no tenant membership; may grant/revoke bounded audited support access but cannot administer tenants or vendor data.",
+    "VENDOR_ADMIN": "Persisted vendor employee with tenant-owned Vendor Admin role assigned through employee_role_assignments; effective permissions are the active role-permission union and all data queries remain tenant-scoped.",
+    "CUSTOM_VENDOR_ROLE": "Persisted employee membership with a tenant-owned custom role containing only PRODUCT_VIEW; no hardcoded role-name authorization.",
+    "POS_CASHIER": "Persisted employee role with POS operation grants and employee_register_assignments for the exact tenant branch/register.",
+    "ACCOUNTANT": "Persisted vendor employee with tenant-owned Accountant role grants and explicit active register assignment for branch-scoped reports; cannot receive stock, operate cashier sales or cross into customer APIs.",
+    "CUSTOMER": "Persisted global user and customer_profiles row; no vendor membership.",
+    "VIEW_ONLY": "Persisted vendor role containing only *_VIEW grants; must not authorize a mutation.",
+    "NO_PERMISSION": "Persisted active vendor employee membership with no active employee_role_assignments.",
+    "DISABLED": "Persisted disabled user and disabled employee membership; authentication must fail.",
+    "WRONG_TENANT": "Persisted active employee and complete role in another tenant.",
+    "WRONG_CUSTOMER": "Persisted global customer identity unrelated to the target customer resource.",
+    "ANONYMOUS": "No bearer token.",
+    "WRONG_ASSIGNMENT": "Persisted active vendor employee with required operation permissions, assigned to a different register in the same branch; forged target register/session identifiers must not grant access.",
+    "CUSTOMER_VENDOR_DUAL_IDENTITY": "One persisted global user with both customer_profiles and an active employee membership. Ambiguous login must return 409; a selected Customer context has CUSTOMER only and no tenant; a selected Vendor context has only persisted vendor-role grants and a server-resolved tenant plus composite membership key.",
+    "PLATFORM_VENDOR_OVERLAP": "Rejected identity configuration: a platform_user_permissions identity must not have a customer profile or employee membership. Vendor commercial work must use a separate global authentication identity; no Platform/Vendor context switch."
+  },
+  "runtimeScenarios": [
+    {
+      "id": "P006-PLATFORM-SUPER-ADMIN",
+      "actor": "PLATFORM_SUPER_ADMIN",
+      "endpoint": "GET /api/v1/platform/dashboard",
+      "permission": "PLATFORM_ANALYTICS_VIEW",
+      "scope": "PLATFORM_GLOBAL",
+      "expected": 200,
+      "test": "PosTest#p006PlatformSuperAdminAndSupportUsePersistedPlatformGrantsWithoutVendorAuthority"
+    },
+    {
+      "id": "P006-PLATFORM-CANNOT-SELL",
+      "actor": "PLATFORM_SUPER_ADMIN",
+      "endpoint": "POST /api/v1/vendor/products",
+      "permission": "PRODUCT_CREATE",
+      "scope": "NO_VENDOR_MEMBERSHIP",
+      "expected": 403,
+      "test": "PosTest#p006PlatformSuperAdminAndSupportUsePersistedPlatformGrantsWithoutVendorAuthority",
+      "sideEffect": "product row count unchanged"
+    },
+    {
+      "id": "P006-SUPPORT-READ",
+      "actor": "PLATFORM_SUPPORT",
+      "endpoint": "GET /api/v1/platform/support-access",
+      "permission": "PLATFORM_SUPPORT_ACCESS",
+      "scope": "PLATFORM_GLOBAL",
+      "expected": 200,
+      "test": "PosTest#p006PlatformSuperAdminAndSupportUsePersistedPlatformGrantsWithoutVendorAuthority",
+      "note": "Read-only support actor coverage; support grant mutation is not yet runtime-verified in this shared immutable-audit fixture."
+    },
+    {
+      "id": "P006-SUPPORT-CANNOT-ADMIN",
+      "actor": "PLATFORM_SUPPORT",
+      "endpoint": "POST /api/v1/platform/tenants",
+      "permission": "PLATFORM_TENANT_CREATE",
+      "scope": "PLATFORM_GLOBAL",
+      "expected": 403,
+      "test": "PosTest#p006PlatformSuperAdminAndSupportUsePersistedPlatformGrantsWithoutVendorAuthority",
+      "sideEffect": "tenant row count unchanged"
+    },
+    {
+      "id": "P006-ACCOUNTANT-REPORT",
+      "actor": "ACCOUNTANT",
+      "endpoint": "GET /api/v1/vendor/pos/reports/sales",
+      "permission": "POS_VIEW+POS_REPORT_VIEW",
+      "scope": "TENANT_BRANCH_REGISTER_ASSIGNMENT",
+      "expected": 200,
+      "test": "PosTest#p006AccountantCanReadAssignedFinancialReportsButCannotReceiveInventory"
+    },
+    {
+      "id": "P006-ACCOUNTANT-INVENTORY-DENY",
+      "actor": "ACCOUNTANT",
+      "endpoint": "POST /api/v1/vendor/inventory/receipts",
+      "permission": "INVENTORY_RECEIVE",
+      "scope": "TENANT_BRANCH",
+      "expected": 403,
+      "test": "PosTest#p006AccountantCanReadAssignedFinancialReportsButCannotReceiveInventory",
+      "sideEffect": "receipt, ledger, quantity and reserved unchanged"
+    },
+    {
+      "id": "P006-VENDOR-ADMIN-FORGED-TENANT",
+      "actor": "VENDOR_ADMIN",
+      "endpoint": "GET /api/v1/vendor/products?tenantId=foreign",
+      "permission": "PRODUCT_VIEW",
+      "scope": "AUTHENTICATED_TENANT_ONLY",
+      "expected": 200,
+      "test": "PosTest#p006VendorAdminCannotForgeTenantScopeThroughQueryParameters",
+      "sideEffect": "foreign product IDs/names absent"
+    },
+    {
+      "id": "P006-CUSTOM-VENDOR-ROLE",
+      "actor": "CUSTOM_VENDOR_ROLE",
+      "endpoint": "GET /api/v1/vendor/products",
+      "permission": "PRODUCT_VIEW",
+      "scope": "PERSISTED_TENANT_ROLE_ASSIGNMENT",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedProductViewPermissionAllowsReadButNeverProductCreate"
+    },
+    {
+      "id": "P006-CUSTOM-ROLE-VIEW-CREATE-DENY",
+      "actor": "CUSTOM_VENDOR_ROLE",
+      "endpoint": "POST /api/v1/vendor/products",
+      "permission": "PRODUCT_CREATE",
+      "scope": "PERSISTED_TENANT_ROLE_ASSIGNMENT",
+      "expected": 403,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedProductViewPermissionAllowsReadButNeverProductCreate",
+      "sideEffect": "product row count unchanged"
+    },
+    {
+      "id": "P006-CUSTOMER-FOREIGN-ORDER",
+      "actor": "WRONG_CUSTOMER",
+      "endpoint": "GET /api/v1/customer/orders/{foreignOrderId}",
+      "permission": "CUSTOMER",
+      "scope": "GLOBAL_CUSTOMER_OWNERSHIP",
+      "expected": 404,
+      "test": "PosTest#demoCustomerCanShopOnlyThePlatformSelectedSellerAndKeepsHistoricalOrders"
+    },
+    {
+      "id": "P006-CASHIER-WRONG-REGISTER",
+      "actor": "POS_CASHIER",
+      "endpoint": "POST /api/v1/vendor/pos/sessions",
+      "permission": "POS_SESSION_OPEN",
+      "scope": "TENANT_BRANCH_REGISTER_ASSIGNMENT",
+      "expected": 404,
+      "test": "PosTest#demoCashierCanBillOwnStoreWithPolicyDiscountButCannotUseAnotherStoresRegisterOrProduct"
+    },
+    {
+      "id": "P006-CASHIER-WRONG-PRODUCT",
+      "actor": "POS_CASHIER",
+      "endpoint": "POST /api/v1/vendor/pos/drafts",
+      "permission": "POS_SALE_CREATE",
+      "scope": "TENANT_PRODUCT_AND_REGISTER_ASSIGNMENT",
+      "expected": 404,
+      "test": "PosTest#demoCashierCanBillOwnStoreWithPolicyDiscountButCannotUseAnotherStoresRegisterOrProduct",
+      "sideEffect": "foreign inventory unchanged"
+    },
+    {
+      "id": "P006-WRONG-TENANT-HEADER",
+      "actor": "WRONG_TENANT",
+      "endpoint": "GET /api/v1/vendor/roles",
+      "permission": "ROLE_VIEW",
+      "scope": "AUTHENTICATED_MEMBERSHIP_TENANT",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#forgedTenantHeaderCannotChangePersistedVendorMembershipScope",
+      "sideEffect": "foreign role absent"
+    },
+    {
+      "id": "P006-SUPPORT-GRANT-AUDITED",
+      "actor": "PLATFORM_SUPPORT",
+      "endpoint": "POST /api/v1/platform/support-access",
+      "permission": "PLATFORM_SUPPORT_ACCESS",
+      "scope": "PLATFORM_GLOBAL_TO_EXPLICIT_TENANT_WITH_PURPOSE_TICKET_AND_MAX_4H_EXPIRY",
+      "expected": 201,
+      "test": "PlatformSupportRuntimeAuthorizationAcceptance#persistedPlatformSupportCanGrantAndRevokeAuditedTimeBoundAccess",
+      "sideEffect": "support grant and immutable SUPPORT_ACCESS_GRANTED audit event persisted"
+    },
+    {
+      "id": "P006-SUPPORT-REVOKE-AUDITED",
+      "actor": "PLATFORM_SUPPORT",
+      "endpoint": "POST /api/v1/platform/support-access/{id}/revoke",
+      "permission": "PLATFORM_SUPPORT_ACCESS",
+      "scope": "GRANT_ACTOR_AND_TENANT_BOUND",
+      "expected": 200,
+      "test": "PlatformSupportRuntimeAuthorizationAcceptance#persistedPlatformSupportCanGrantAndRevokeAuditedTimeBoundAccess",
+      "sideEffect": "grant revoked and immutable SUPPORT_ACCESS_REVOKED audit event persisted"
+    },
+    {
+      "id": "P006-VENDOR-ADMIN-FOREIGN-ROLE",
+      "actor": "VENDOR_ADMIN",
+      "endpoint": "GET /api/v1/vendor/roles/{foreignRoleId}",
+      "permission": "ROLE_VIEW",
+      "scope": "AUTHENTICATED_TENANT_ONLY",
+      "expected": 404,
+      "test": "PosTest#p006VendorAdminCustomRoleAndCustomerOwnedHttpResourcesAreTenantScoped"
+    },
+    {
+      "id": "P006-VENDOR-ADMIN-CREATE-CUSTOM-ROLE",
+      "actor": "VENDOR_ADMIN",
+      "endpoint": "POST /api/v1/vendor/roles",
+      "permission": "ROLE_CREATE",
+      "scope": "AUTHENTICATED_TENANT_ONLY",
+      "expected": 201,
+      "test": "PosTest#p006VendorAdminCustomRoleAndCustomerOwnedHttpResourcesAreTenantScoped",
+      "sideEffect": "persisted role and PRODUCT_VIEW permission"
+    },
+    {
+      "id": "P006-CUSTOM-ROLE-EXACT-GRANT",
+      "actor": "CUSTOM_VENDOR_ROLE",
+      "endpoint": "GET /api/v1/vendor/products",
+      "permission": "PRODUCT_VIEW",
+      "scope": "PERSISTED_TENANT_ROLE_ASSIGNMENT",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedProductViewPermissionAllowsReadButNeverProductCreate"
+    },
+    {
+      "id": "P006-CASHIER-SAME-TENANT-UNASSIGNED-REGISTER",
+      "actor": "POS_CASHIER",
+      "endpoint": "POST /api/v1/vendor/pos/sessions",
+      "permission": "POS_SESSION_OPEN",
+      "scope": "ASSIGNED_REGISTER_ONLY",
+      "expected": 404,
+      "test": "PosTest#p006CashierHttpChecksSameBranchUnassignedRegisterAndForeignSession",
+      "sideEffect": "pos_sessions row count unchanged"
+    },
+    {
+      "id": "P006-CASHIER-OTHER-CASHIER-SESSION",
+      "actor": "POS_CASHIER",
+      "endpoint": "GET /api/v1/vendor/pos/sessions/{id}",
+      "permission": "POS_VIEW",
+      "scope": "CASHIER_REGISTER_ASSIGNMENT_AND_SESSION_OWNER",
+      "expected": 404,
+      "test": "PosTest#p006CashierHttpChecksSameBranchUnassignedRegisterAndForeignSession"
+    },
+    {
+      "id": "P006-CASHIER-WRONG-BRANCH-REGISTER",
+      "actor": "POS_CASHIER",
+      "endpoint": "POST /api/v1/vendor/pos/sessions",
+      "permission": "POS_SESSION_OPEN",
+      "scope": "TENANT_BRANCH_REGISTER_ASSIGNMENT",
+      "expected": 404,
+      "test": "PosTest#p006CashierHttpChecksSameBranchUnassignedRegisterAndForeignSession",
+      "sideEffect": "pos_sessions row count unchanged"
+    },
+    {
+      "id": "P006-CUSTOMER-OWN-CART",
+      "actor": "CUSTOMER",
+      "endpoint": "GET /api/v1/customer/cart",
+      "permission": "CUSTOMER",
+      "scope": "CUSTOMER_PROFILE_FROM_AUTHENTICATED_IDENTITY",
+      "expected": 200,
+      "test": "PosTest#p006VendorAdminCustomRoleAndCustomerOwnedHttpResourcesAreTenantScoped"
+    },
+    {
+      "id": "P006-CUSTOMER-FOREIGN-CART",
+      "actor": "WRONG_CUSTOMER",
+      "endpoint": "GET /api/v1/customer/cart",
+      "permission": "CUSTOMER",
+      "scope": "OTHER_CUSTOMER_OWN_CART_ONLY",
+      "expected": 200,
+      "test": "PosTest#p006VendorAdminCustomRoleAndCustomerOwnedHttpResourcesAreTenantScoped",
+      "sideEffect": "foreign cart item absent"
+    },
+    {
+      "id": "P006-CUSTOMER-OWN-ORDER",
+      "actor": "CUSTOMER",
+      "endpoint": "GET /api/v1/customer/orders/{id}",
+      "permission": "CUSTOMER",
+      "scope": "CUSTOMER_ORDER_OWNER",
+      "expected": 200,
+      "test": "PosTest#p006VendorAdminCustomRoleAndCustomerOwnedHttpResourcesAreTenantScoped"
+    },
+    {
+      "id": "P006-CUSTOMER-FOREIGN-ORDER-404",
+      "actor": "WRONG_CUSTOMER",
+      "endpoint": "GET /api/v1/customer/orders/{id}",
+      "permission": "CUSTOMER",
+      "scope": "CUSTOMER_ORDER_OWNER",
+      "expected": 404,
+      "test": "PosTest#p006VendorAdminCustomRoleAndCustomerOwnedHttpResourcesAreTenantScoped"
+    },
+    {
+      "id": "P006-CUSTOMER-FOREIGN-RECEIPT-404",
+      "actor": "WRONG_CUSTOMER",
+      "endpoint": "GET /api/v1/customer/orders/{id}/receipt",
+      "permission": "CUSTOMER",
+      "scope": "CUSTOMER_ORDER_OWNER",
+      "expected": 404,
+      "test": "PosTest#p006VendorAdminCustomRoleAndCustomerOwnedHttpResourcesAreTenantScoped"
+    },
+    {
+      "id": "P006-CUSTOMER-CART-MIXED-VENDOR-409",
+      "actor": "CUSTOMER",
+      "endpoint": "POST /api/v1/customer/cart/items",
+      "permission": "CUSTOMER",
+      "scope": "SINGLE_VENDOR_PER_CART",
+      "expected": 409,
+      "test": "PosTest#demoCustomerCanShopOnlyThePlatformSelectedSellerAndKeepsHistoricalOrders"
+    },
+    {
+      "id": "P006-POS-FOREIGN-PRODUCT-404",
+      "actor": "POS_CASHIER",
+      "endpoint": "POST /api/v1/vendor/pos/drafts",
+      "permission": "POS_SALE_CREATE",
+      "scope": "ACTIVE_REGISTER_BRANCH_AND_PRODUCT_TENANT",
+      "expected": 404,
+      "test": "PosTest#demoCashierCanBillOwnStoreWithPolicyDiscountButCannotUseAnotherStoresRegisterOrProduct"
+    },
+    {
+      "id": "P006-POS-INVALID-DISCOUNT-409",
+      "actor": "POS_CASHIER",
+      "endpoint": "POST /api/v1/vendor/pos/drafts",
+      "permission": "POS_SALE_CREATE",
+      "scope": "SESSION_AND_DISCOUNT_POLICY_STATE",
+      "expected": 409,
+      "test": "PosTest#demoCashierCanBillOwnStoreWithPolicyDiscountButCannotUseAnotherStoresRegisterOrProduct"
+    },
+    {
+      "id": "P006-RETURN-FOREIGN-ORDER-404",
+      "actor": "WRONG_TENANT",
+      "endpoint": "GET /api/v1/vendor/pos/returns/{id}",
+      "permission": "POS_VIEW+POS_RETURN_VIEW",
+      "scope": "TENANT_BRANCH_RETURN_OWNERSHIP",
+      "expected": 404,
+      "test": "PosTest#returnHttpPermissionsCsrfOriginalOwnershipAndForgedFieldsFailClosed"
+    },
+    {
+      "id": "P006-VIEW-ONLY-ALL-MAPPED-MUTATIONS",
+      "actor": "VIEW_ONLY",
+      "endpoint": "ALL mapped POST/PUT/PATCH/DELETE controller operations",
+      "permission": "PERSISTED_EFFECTIVE_VIEW_GRANTS_ONLY",
+      "scope": "PERSISTED_VENDOR_ROLE",
+      "expected": 403,
+      "test": "RuntimeAuthorizationPersistedRoleTest#everyMappedMutationRejectsPersistedViewOnlyActorBeforeAnySideEffect",
+      "sideEffect": "66 controller operations denied and protected-table row counts unchanged"
+    },
+    {
+      "id": "P006-VIEW-ONLY-PAYMENT-ADAPTER-NOT-INVOKED",
+      "actor": "VIEW_ONLY",
+      "endpoint": "POST /api/v1/customer/checkout/drafts/{id}/payment/mock-confirm",
+      "permission": "CUSTOMER",
+      "scope": "CUSTOMER_PAYMENT_CONFIRM",
+      "expected": 403,
+      "test": "RuntimeAuthorizationPersistedRoleTest#everyMappedMutationRejectsPersistedViewOnlyActorBeforeAnySideEffect",
+      "sideEffect": "MockVendorPaymentAdapter has zero interactions"
+    },
+    {
+      "id": "P006-ANONYMOUS-PROTECTED-ROLE-LIST",
+      "actor": "ANONYMOUS",
+      "endpoint": "GET /api/v1/vendor/roles",
+      "permission": "AUTHENTICATED_VENDOR_ROLE_VIEW",
+      "scope": "AUTHENTICATED_VENDOR_MEMBERSHIP",
+      "expected": 401,
+      "test": "RuntimeAuthorizationPersistedRoleTest#anonymousProtectedEndpointReturnsUnauthorized"
+    },
+    {
+      "id": "P006-NO-EFFECTIVE-PERMISSION",
+      "actor": "NO_PERMISSION",
+      "endpoint": "GET /api/v1/vendor/products",
+      "permission": "PRODUCT_VIEW",
+      "scope": "ACTIVE_MEMBERSHIP_WITHOUT_ACTIVE_ROLE_ASSIGNMENT",
+      "expected": 403,
+      "test": "RuntimeAuthorizationPersistedRoleTest#activeMembershipWithoutEffectivePermissionIsForbidden"
+    },
+    {
+      "id": "P006-DISABLED-USER",
+      "actor": "DISABLED",
+      "endpoint": "POST /api/v1/auth/login",
+      "permission": "ENABLED_GLOBAL_USER",
+      "scope": "DISABLED_IDENTITY",
+      "expected": 401,
+      "test": "RuntimeAuthorizationPersistedRoleTest#disabledPersistedIdentityCannotAuthenticate"
+    },
+    {
+      "id": "P006-PLATFORM-TO-CUSTOMER-BOUNDARY",
+      "actor": "PLATFORM_SUPER_ADMIN",
+      "endpoint": "GET /api/v1/customer/cart",
+      "permission": "CUSTOMER",
+      "scope": "PLATFORM_IDENTITY_WITHOUT_CUSTOMER_PROFILE",
+      "expected": 403,
+      "test": "PosTest#demoTokensEnforcePlatformAndVendorAndCustomerBoundaries"
+    },
+    {
+      "id": "P006-PLATFORM-TO-VENDOR-BOUNDARY",
+      "actor": "PLATFORM_SUPER_ADMIN",
+      "endpoint": "GET /api/v1/vendor/products",
+      "permission": "PRODUCT_VIEW",
+      "scope": "PLATFORM_IDENTITY_WITHOUT_VENDOR_MEMBERSHIP",
+      "expected": 403,
+      "test": "PosTest#demoTokensEnforcePlatformAndVendorAndCustomerBoundaries"
+    },
+    {
+      "id": "P006-PLATFORM-TO-POS-BOUNDARY",
+      "actor": "PLATFORM_SUPER_ADMIN",
+      "endpoint": "GET /api/v1/vendor/pos/orders",
+      "permission": "POS_VIEW",
+      "scope": "PLATFORM_IDENTITY_WITHOUT_VENDOR_MEMBERSHIP",
+      "expected": 403,
+      "test": "PosTest#demoTokensEnforcePlatformAndVendorAndCustomerBoundaries"
+    },
+    {
+      "id": "P006-CUSTOMER-TO-VENDOR-REFUND-BOUNDARY",
+      "actor": "CUSTOMER",
+      "endpoint": "GET /api/v1/vendor/pos/refunds/history",
+      "permission": "POS_VIEW+POS_REFUND_VIEW",
+      "scope": "VENDOR_TENANT_BRANCH_REFUND_HISTORY",
+      "expected": 403,
+      "test": "PosTest#p006VendorAdminCustomRoleAndCustomerOwnedHttpResourcesAreTenantScoped",
+      "note": "No customer-owned refund-history endpoint is implemented; refund history is a vendor POS resource."
+    },
+    {
+      "id": "P006-VENDOR-ADMIN-STALE-PRODUCT-VERSION",
+      "actor": "VENDOR_ADMIN",
+      "endpoint": "PUT /api/v1/vendor/products/{id}",
+      "permission": "PRODUCT_UPDATE",
+      "scope": "AUTHENTICATED_TENANT_PRODUCT_AND_OPTIMISTIC_VERSION",
+      "expected": 409,
+      "test": "PosTest#p006VendorAdminCustomRoleAndCustomerOwnedHttpResourcesAreTenantScoped",
+      "sideEffect": "stale update leaves product version unchanged"
+    },
+    {
+      "id": "P006-CASHIER-WRONG-ASSIGNED-REGISTER",
+      "actor": "WRONG_ASSIGNMENT",
+      "endpoint": "POST /api/v1/vendor/pos/sessions",
+      "permission": "POS_SESSION_OPEN",
+      "scope": "SAME_TENANT_BRANCH_DIFFERENT_REGISTER_ASSIGNMENT",
+      "expected": 404,
+      "test": "PosTest#p006CashierHttpChecksSameBranchUnassignedRegisterAndForeignSession",
+      "sideEffect": "no session is created on the unassigned register"
+    },
+    {
+      "id": "P006-CUSTOMER-OWN-RECEIPT-PDF-COPY",
+      "actor": "CUSTOMER",
+      "endpoint": "POST /api/v1/customer/orders/{id}/receipt-document",
+      "permission": "CUSTOMER",
+      "scope": "CUSTOMER_ORDER_OWNER",
+      "expected": 200,
+      "test": "PosTest#onlineReceiptApiEnforcesCustomerOwnershipAndAuditedCopyCsrf",
+      "sideEffect": "one CUSTOMER_RECEIPT_COPY audit event; saved order, payment, vendor invoice and inventory remain unchanged"
+    },
+    {
+      "id": "P006-CUSTOMER-OWN-SERVICE-REQUESTS",
+      "actor": "CUSTOMER",
+      "endpoint": "GET /api/v1/customer/service-requests",
+      "permission": "CUSTOMER",
+      "scope": "GLOBAL_CUSTOMER_PAID_ONLINE_ORDER_OWNERSHIP",
+      "expected": 200,
+      "test": "ServiceRequestServiceAuthorizationBoundaryTest#customerListQueriesOnlyOrdersResolvedForTheAuthenticatedCustomer"
+    },
+    {
+      "id": "P006-CUSTOMER-FOREIGN-SERVICE-REQUEST-404",
+      "actor": "WRONG_CUSTOMER",
+      "endpoint": "GET /api/v1/customer/service-requests/{id}",
+      "permission": "CUSTOMER",
+      "scope": "GLOBAL_CUSTOMER_PAID_ONLINE_ORDER_SERVICE_REQUEST_OWNERSHIP",
+      "expected": 404,
+      "test": "ServiceRequestServiceAuthorizationBoundaryTest#customerCannotReadAServiceRequestOutsideTheirOwnedPaidOrderReferences"
+    },
+    {
+      "id": "P006-VENDOR-SERVICE-REQUEST-TENANT-SCOPE",
+      "actor": "VENDOR_ADMIN",
+      "endpoint": "GET /api/v1/vendor/service-requests",
+      "permission": "SERVICE_VIEW",
+      "scope": "AUTHENTICATED_VENDOR_TENANT_AND_ASSIGNED_SERVICE_EMPLOYEE",
+      "expected": 200,
+      "test": "ServiceRequestServiceAuthorizationBoundaryTest#vendorViewWithoutAssignIsLimitedToCasesAssignedToTheAuthenticatedEmployee"
+    },
+    {
+      "id": "P006-VENDOR-WARRANTY-TENANT-REGISTER",
+      "actor": "VENDOR_ADMIN",
+      "endpoint": "POST /api/v1/vendor/warranties",
+      "permission": "SERVICE_CREATE",
+      "scope": "AUTHENTICATED_VENDOR_TENANT_PAID_ONLINE_ORDER_ITEM",
+      "expected": 201,
+      "test": "WarrantyControllerAuthorizationTest#serviceCreateCanRegisterWarranty",
+      "sideEffect": "Controller SERVICE_CREATE gate is tested with a mocked service; WarrantyServiceAuthorizationBoundaryTest#vendorRegistersPaidOrderItemWithImmutableAuditAndOutbox verifies tenant-qualified order locking, one immutable registration/event and outbox append. Persisted-actor HTTP registration remains a follow-up acceptance probe."
+    },
+    {
+      "id": "P006-CUSTOMER-OWN-WARRANTY",
+      "actor": "CUSTOMER",
+      "endpoint": "GET /api/v1/customer/warranties",
+      "permission": "CUSTOMER",
+      "scope": "GLOBAL_CUSTOMER_PAID_ONLINE_ORDER_OWNERSHIP",
+      "expected": 200,
+      "test": "WarrantyServiceAuthorizationBoundaryTest#customerListOnlyQueriesTenantOrderReferencesFromItsOwnPaidHistory"
+    },
+    {
+      "id": "P006-CUSTOMER-FOREIGN-WARRANTY-404",
+      "actor": "WRONG_CUSTOMER",
+      "endpoint": "GET /api/v1/customer/warranties/{id}",
+      "permission": "CUSTOMER",
+      "scope": "GLOBAL_CUSTOMER_WARRANTY_OWNERSHIP",
+      "expected": 404,
+      "test": "WarrantyServiceAuthorizationBoundaryTest#customerCannotReadWarrantyForAnOrderTheyDoNotOwn"
+    },
+    {
+      "id": "P006-CUSTOMER-SUBMIT-WARRANTY-CLAIM",
+      "actor": "CUSTOMER",
+      "endpoint": "POST /api/v1/customer/warranty-claims",
+      "permission": "CUSTOMER",
+      "scope": "GLOBAL_CUSTOMER_PAID_ONLINE_ORDER_AND_ACTIVE_WARRANTY_OWNERSHIP",
+      "expected": 201,
+      "test": "WarrantyClaimControllerAuthorizationTest#customerCanSubmitAndReadClaimRoutes"
+    },
+    {
+      "id": "P006-CUSTOMER-FOREIGN-WARRANTY-CLAIM-404",
+      "actor": "WRONG_CUSTOMER",
+      "endpoint": "GET /api/v1/customer/warranty-claims/{id}",
+      "permission": "CUSTOMER",
+      "scope": "GLOBAL_CUSTOMER_PAID_ONLINE_ORDER_CLAIM_OWNERSHIP",
+      "expected": 404,
+      "test": "WarrantyClaimServiceAuthorizationBoundaryTest#customerCannotReadClaimOutsideTheirPaidOrderHistory"
+    },
+    {
+      "id": "P006-CUSTOMER-OUTSIDE-COVERAGE-DENIED",
+      "actor": "CUSTOMER",
+      "endpoint": "POST /api/v1/customer/warranty-claims",
+      "permission": "CUSTOMER",
+      "scope": "ACTIVE_REGISTERED_WARRANTY_DATE_RANGE",
+      "expected": 409,
+      "test": "WarrantyClaimServiceAuthorizationBoundaryTest#claimSubmissionIsRejectedOutsideInclusiveCoverageWindow"
+    },
+    {
+      "id": "P006-VENDOR-CLAIM-TENANT-AND-ASSIGNMENT-SCOPE",
+      "actor": "VENDOR_ENGINEER",
+      "endpoint": "GET /api/v1/vendor/warranty-claims/{id}",
+      "permission": "SERVICE_VIEW",
+      "scope": "AUTHENTICATED_VENDOR_TENANT_AND_ASSIGNED_EMPLOYEE",
+      "expected": 404,
+      "test": "WarrantyClaimServiceAuthorizationBoundaryTest#vendorMustHaveServiceViewBeforeClaimQueries"
+    }
+  ],
+  "notApplicableResources": [
+    {
+      "actor": "CUSTOMER",
+      "resource": "Vendor-managed cash refund records",
+      "reason": "Refund and payout APIs are scoped to vendor tenant/branch permissions; no customer-owned cash refund endpoint is currently mapped. Customer order and receipt ownership is covered separately."
+    }
+  ],
+  "actorContextAcceptance": [
+    {
+      "id": "P007-DUAL-LOGIN-REQUIRES-SELECTION",
+      "actor": "CUSTOMER_VENDOR_DUAL_IDENTITY",
+      "endpoint": "POST /api/v1/auth/login",
+      "expected": 409,
+      "test": "PosTest#p007DualCustomerVendorIdentityRequiresExplicitContextSwitchAndNeverFallsBack",
+      "assertion": "No token issued when actorType is omitted"
+    },
+    {
+      "id": "P007-DUAL-CUSTOMER-CONTEXT",
+      "actor": "CUSTOMER_VENDOR_DUAL_IDENTITY",
+      "endpoint": "POST /api/v1/auth/login",
+      "expected": 200,
+      "test": "PosTest#p007DualCustomerVendorIdentityRequiresExplicitContextSwitchAndNeverFallsBack",
+      "assertion": "actor_type=CUSTOMER; permissions exactly CUSTOMER; tenant_id and membership_id absent"
+    },
+    {
+      "id": "P007-DUAL-VENDOR-CONTEXT",
+      "actor": "CUSTOMER_VENDOR_DUAL_IDENTITY",
+      "endpoint": "POST /api/v1/auth/login",
+      "expected": 200,
+      "test": "AuthenticationServiceTest#dualCustomerVendorIdentityRequiresExplicitSelectionAndNeverCombinesPermissions",
+      "assertion": "actor_type=VENDOR; only persisted vendor role permissions; tenant and server-derived membership_id bound"
+    },
+    {
+      "id": "P007-CUSTOMER-TO-VENDOR-SWITCH",
+      "actor": "CUSTOMER_VENDOR_DUAL_IDENTITY",
+      "endpoint": "POST /api/v1/auth/context",
+      "expected": 200,
+      "test": "PosTest#p007DualCustomerVendorIdentityRequiresExplicitContextSwitchAndNeverFallsBack",
+      "assertion": "New Vendor context and new refresh family; old family revoked; Customer grants absent"
+    },
+    {
+      "id": "P007-CUSTOMER-REFRESH-PRESERVES-CUSTOMER",
+      "actor": "CUSTOMER_VENDOR_DUAL_IDENTITY",
+      "endpoint": "POST /api/v1/auth/refresh",
+      "expected": 200,
+      "test": "AuthenticationActorContextTest#customerRefreshRetainsCustomerContextEvenWhenVendorMembershipAlsoExists",
+      "assertion": "Customer context remains Customer-only even though vendor membership exists"
+    },
+    {
+      "id": "P007-VENDOR-REVOKED-REFRESH-DENY",
+      "actor": "CUSTOMER_VENDOR_DUAL_IDENTITY",
+      "endpoint": "POST /api/v1/auth/refresh",
+      "expected": 401,
+      "test": "PosTest#p007DualCustomerVendorIdentityRequiresExplicitContextSwitchAndNeverFallsBack",
+      "assertion": "Vendor refresh fails closed; it never downgrades to Customer"
+    },
+    {
+      "id": "P007-PLATFORM-CUSTOMER-SEPARATE",
+      "actor": "PLATFORM_VENDOR_OVERLAP",
+      "endpoint": "POST /api/v1/auth/login",
+      "expected": 401,
+      "test": "AuthenticationActorContextTest#platformIdentityCannotAlsoBeACustomerIdentity",
+      "assertion": "Platform login is rejected when the same global identity has a Customer profile"
+    },
+    {
+      "id": "P007-PLATFORM-VENDOR-SEPARATE",
+      "actor": "PLATFORM_VENDOR_OVERLAP",
+      "endpoint": "POST /api/v1/auth/login",
+      "expected": 401,
+      "test": "AuthenticationActorContextTest#platformIdentityCannotAlsoBeAVendorEmployeeIdentity",
+      "assertion": "Platform login is rejected when the same global identity has a vendor employee membership"
+    },
+    {
+      "id": "P007-PLATFORM-SWITCH-DENY",
+      "actor": "PLATFORM_VENDOR_OVERLAP",
+      "endpoint": "POST /api/v1/auth/context",
+      "expected": 403,
+      "test": "AuthenticationActorContextTest#platformCannotBeEnteredThroughCommercialContextSwitch",
+      "assertion": "No Platform↔Vendor/Customer context switch"
+    },
+    {
+      "id": "P007-MISSING-ACTOR-MARKER-DENY",
+      "actor": "CUSTOMER_VENDOR_DUAL_IDENTITY",
+      "endpoint": "authenticated request without actor marker",
+      "expected": 403,
+      "test": "AuthorizationContextTest#rejectsAuthenticationWithoutAnExplicitActorContext",
+      "assertion": "Fail closed"
+    },
+    {
+      "id": "P007-MULTIPLE-ACTOR-MARKERS-DENY",
+      "actor": "CUSTOMER_VENDOR_DUAL_IDENTITY",
+      "endpoint": "authenticated request with Customer and Vendor markers",
+      "expected": 403,
+      "test": "AuthorizationContextTest#rejectsAnAuthenticationWithMultipleActorContexts",
+      "assertion": "Fail closed"
+    },
+    {
+      "id": "P007-FORGED-CUSTOMER-GRANT-DENY",
+      "actor": "CUSTOMER_VENDOR_DUAL_IDENTITY",
+      "endpoint": "authenticated Customer request with PRODUCT_VIEW",
+      "expected": 403,
+      "test": "AuthorizationContextTest#rejectsVendorPermissionsInsideCustomerContext",
+      "assertion": "Customer and Vendor permissions cannot be merged"
+    },
+    {
+      "id": "P007-FORGED-PLATFORM-GRANT-DENY",
+      "actor": "PLATFORM_VENDOR_OVERLAP",
+      "endpoint": "authenticated Vendor request with PLATFORM_AUDIT_VIEW",
+      "expected": 403,
+      "test": "AuthorizationContextTest#rejectsPlatformPermissionsInsideVendorContext",
+      "assertion": "Platform and Vendor permissions cannot be merged"
+    },
+    {
+      "id": "P007-REVOKED-MEMBERSHIP-AUTHORIZATION-DENY",
+      "actor": "CUSTOMER_VENDOR_DUAL_IDENTITY",
+      "endpoint": "authenticated Vendor request after membership revocation",
+      "expected": 403,
+      "test": "AuthorizationContextTest#revokedVendorMembershipFailsClosed",
+      "assertion": "Active vendor membership required"
+    },
+    {
+      "id": "P007-ME-RETURNS-ACTIVE-ACTOR-ONLY",
+      "actor": "CUSTOMER_VENDOR_DUAL_IDENTITY",
+      "endpoint": "GET /api/v1/auth/me",
+      "expected": 200,
+      "test": "AuthenticationServiceTest#authMeReturnsServerResolvedEffectiveVendorPermissions",
+      "assertion": "/me returns exactly the active Vendor context and server-resolved permissions; it never returns a combined Customer+Vendor account grant set"
+    },
+    {
+      "id": "P007-ACCESS-TOKEN-MUST-MATCH-PERSISTED-SESSION",
+      "actor": "CUSTOMER_VENDOR_DUAL_IDENTITY",
+      "endpoint": "Authenticated request with actor/tenant/membership claims that differ from the active refresh row",
+      "expected": 401,
+      "test": "AuthenticationActorContextTest#accessTokenActorTenantAndMembershipMustMatchPersistedRefreshFamily",
+      "assertion": "JWT actor_type, tenant, membership_id and subject must agree with the active persisted refresh-token family before authorities are issued"
+    },
+    {
+      "id": "P007-FOREIGN-REFRESH-COOKIE-ISOLATION",
+      "actor": "CUSTOMER_VENDOR_DUAL_IDENTITY",
+      "endpoint": "POST /api/v1/auth/context with a refresh cookie issued to another username",
+      "expected": 401,
+      "test": "AuthenticationActorContextTest#foreignRefreshCookieCannotRevokeAnotherIdentityRefreshFamily",
+      "assertion": "The attempted context switch fails without revoking the unrelated account's refresh family"
+    },
+    {
+      "id": "P007-VENDOR-TO-CUSTOMER-SWITCH",
+      "actor": "CUSTOMER_VENDOR_DUAL_IDENTITY",
+      "endpoint": "POST /api/v1/auth/context",
+      "expected": 200,
+      "test": "AuthenticationActorContextTest#vendorToCustomerSwitchRemovesTenantAndMembershipScopeAndRotatesFamily",
+      "assertion": "New Customer context and new refresh family; Vendor tenant/membership scope and grants are absent; old Vendor family revoked"
+    }
+  ],
+  "operationPolicies": {
+    "AuthenticationController#csrf": {
+      "actor": "PUBLIC",
+      "scope": "PUBLIC_CSRF_BOOTSTRAP",
+      "assignment": "NONE",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "AuthenticationController#login": {
+      "actor": "PUBLIC",
+      "scope": "PUBLIC_AUTHENTICATION_OR_REFRESH_TOKEN",
+      "assignment": "CREDENTIAL_OR_REFRESH_TOKEN_ONLY",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "AuthenticationController#logout": {
+      "actor": "PUBLIC",
+      "scope": "PUBLIC_AUTHENTICATION_OR_REFRESH_TOKEN",
+      "assignment": "CREDENTIAL_OR_REFRESH_TOKEN_ONLY",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "AuthenticationController#me": {
+      "actor": "AUTHENTICATION",
+      "scope": "AUTHENTICATED_IDENTITY_SELF",
+      "assignment": "AUTHENTICATED_SESSION",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "AuthenticationController#refresh": {
+      "actor": "PUBLIC",
+      "scope": "PUBLIC_AUTHENTICATION_OR_REFRESH_TOKEN",
+      "assignment": "CREDENTIAL_OR_REFRESH_TOKEN_ONLY",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "AuthenticationController#register": {
+      "actor": "PUBLIC",
+      "scope": "PUBLIC_AUTHENTICATION_OR_REFRESH_TOKEN",
+      "assignment": "CREDENTIAL_OR_REFRESH_TOKEN_ONLY",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "AuthenticationController#resendVerification": {
+      "actor": "PUBLIC",
+      "scope": "GENERIC_EMAIL_VERIFICATION_RESEND",
+      "assignment": "EMAIL_NOT_DISCLOSED; 60_SECOND_COOLDOWN; NO_TOKEN_RETURNED; CUSTOMER_PROFILE_ONLY",
+      "runtimeTest": "CustomerEmailVerificationServiceTest; RuntimeAuthorizationEndpointInventoryTest"
+    },
+    "AuthenticationController#revokeCustomerOtherSessions": {
+      "actor": "CUSTOMER",
+      "scope": "GLOBAL_CUSTOMER_ACCOUNT_OTHER_REFRESH_FAMILIES",
+      "assignment": "CUSTOMER_ACTOR_FROM_AUTHENTICATED_SESSION; CURRENT_FAMILY_RETAINED; NO_CLIENT_ACCOUNT_OR_FAMILY_INPUT",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; PosTest#customerCanRevokeOtherSessionFamiliesWithoutRevokingCurrentFamily"
+    },
+    "AuthenticationController#switchContext": {
+      "actor": "MIXED",
+      "scope": "AUTHENTICATED_DUAL_IDENTITY",
+      "assignment": "EXPLICIT_CONTEXT_SWITCH_AND_ACTIVE_IDENTITY",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "AuthenticationController#verifyEmail": {
+      "actor": "PUBLIC",
+      "scope": "ONE_TIME_EMAIL_VERIFICATION_TOKEN",
+      "assignment": "TOKEN_HASHED_AT_REST; 24_HOUR_EXPIRY; TOKEN_AND_OWNER_LOCKED; ENABLED_CUSTOMER_PROFILE_REQUIRED",
+      "runtimeTest": "PosTest#registrationRequiresEmailVerificationBeforeIssuingAnyCustomerSession; CustomerEmailVerificationServiceTest; RuntimeAuthorizationEndpointInventoryTest"
+    },
+    "BranchSettingsController#create": {
+      "actor": "VENDOR",
+      "scope": "TENANT_BRANCH",
+      "assignment": "POS_SETTINGS_PERMISSION",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "BranchSettingsController#current": {
+      "actor": "VENDOR",
+      "scope": "TENANT_BRANCH",
+      "assignment": "POS_SETTINGS_PERMISSION",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "BranchSettingsController#update": {
+      "actor": "VENDOR",
+      "scope": "TENANT_BRANCH",
+      "assignment": "POS_SETTINGS_PERMISSION",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "CashierSalesController#report": {
+      "actor": "VENDOR",
+      "scope": "TENANT_BRANCH",
+      "assignment": "REGISTER_AND_CASHIER_SCOPE",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "CashRefundController#byReturn": {
+      "actor": "VENDOR",
+      "scope": "TENANT_RETURN_REFUND_AND_DRAWER",
+      "assignment": "REGISTER_AND_OPEN_SESSION_FOR_CASH_MUTATION",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "CashRefundController#copy": {
+      "actor": "VENDOR",
+      "scope": "TENANT_RETURN_REFUND_AND_DRAWER",
+      "assignment": "REGISTER_AND_OPEN_SESSION_FOR_CASH_MUTATION",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "CashRefundController#get": {
+      "actor": "VENDOR",
+      "scope": "TENANT_RETURN_REFUND_AND_DRAWER",
+      "assignment": "REGISTER_AND_OPEN_SESSION_FOR_CASH_MUTATION",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "CashRefundController#list": {
+      "actor": "VENDOR",
+      "scope": "TENANT_RETURN_REFUND_AND_DRAWER",
+      "assignment": "REGISTER_AND_OPEN_SESSION_FOR_CASH_MUTATION",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "CashRefundController#pay": {
+      "actor": "VENDOR",
+      "scope": "TENANT_RETURN_REFUND_AND_DRAWER",
+      "assignment": "REGISTER_AND_OPEN_SESSION_FOR_CASH_MUTATION",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "CashRefundController#quote": {
+      "actor": "VENDOR",
+      "scope": "TENANT_RETURN_REFUND_AND_DRAWER",
+      "assignment": "REGISTER_AND_OPEN_SESSION_FOR_CASH_MUTATION",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "CatalogSearchController#search": {
+      "actor": "PUBLIC",
+      "scope": "PUBLISHED_VENDOR_CATALOGUE",
+      "assignment": "VENDOR_SLUG_IS_DISCOVERY_ONLY",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "CategoryAdminController#create": {
+      "actor": "VENDOR",
+      "scope": "TENANT_OWNED_CATALOGUE",
+      "assignment": "ACTIVE_VENDOR_MEMBERSHIP",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "CategoryAdminController#list": {
+      "actor": "VENDOR",
+      "scope": "TENANT_OWNED_CATALOGUE",
+      "assignment": "ACTIVE_VENDOR_MEMBERSHIP",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "CategoryAdminController#update": {
+      "actor": "VENDOR",
+      "scope": "TENANT_OWNED_CATALOGUE",
+      "assignment": "ACTIVE_VENDOR_MEMBERSHIP",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "CheckoutController#cancelOnline": {
+      "actor": "CUSTOMER",
+      "scope": "CUSTOMER_OWNED_CHECKOUT_DRAFT",
+      "assignment": "CUSTOMER_ID_FROM_AUTHENTICATED_IDENTITY",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "CheckoutController#cancelPos": {
+      "actor": "MIXED",
+      "scope": "CUSTOMER_OWNED_OR_VENDOR_TENANT",
+      "assignment": "POS_REGISTER_AND_OPEN_SESSION_FOR_POS",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "CheckoutController#cash": {
+      "actor": "MIXED",
+      "scope": "CUSTOMER_OWNED_OR_VENDOR_TENANT",
+      "assignment": "POS_REGISTER_AND_OPEN_SESSION_FOR_POS",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "CheckoutController#cashSale": {
+      "actor": "MIXED",
+      "scope": "CUSTOMER_OWNED_OR_VENDOR_TENANT",
+      "assignment": "POS_REGISTER_AND_OPEN_SESSION_FOR_POS",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "CheckoutController#online": {
+      "actor": "CUSTOMER",
+      "scope": "CUSTOMER_OWNED_CHECKOUT_DRAFT",
+      "assignment": "CUSTOMER_ID_FROM_AUTHENTICATED_IDENTITY",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "CheckoutController#onlineList": {
+      "actor": "CUSTOMER",
+      "scope": "CUSTOMER_OWNED_CHECKOUT_DRAFT",
+      "assignment": "CUSTOMER_ID_FROM_AUTHENTICATED_IDENTITY",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "CheckoutController#pos": {
+      "actor": "MIXED",
+      "scope": "CUSTOMER_OWNED_OR_VENDOR_TENANT",
+      "assignment": "POS_REGISTER_AND_OPEN_SESSION_FOR_POS",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "CheckoutController#posList": {
+      "actor": "MIXED",
+      "scope": "CUSTOMER_OWNED_OR_VENDOR_TENANT",
+      "assignment": "POS_REGISTER_AND_OPEN_SESSION_FOR_POS",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "CustomerAssociationController#approve": {
+      "actor": "CUSTOMER",
+      "scope": "CUSTOMER_SELF_ASSOCIATION_CHALLENGE",
+      "assignment": "CUSTOMER_ID_FROM_AUTHENTICATED_IDENTITY",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "CustomerAssociationController#create": {
+      "actor": "MIXED",
+      "scope": "CUSTOMER_SELF_OR_VENDOR_TENANT",
+      "assignment": "POS_SALE_OWNER_FOR_VENDOR_ACTION",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "CustomerAssociationController#preview": {
+      "actor": "CUSTOMER",
+      "scope": "CUSTOMER_SELF_ASSOCIATION_CHALLENGE",
+      "assignment": "CUSTOMER_ID_FROM_AUTHENTICATED_IDENTITY",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "CustomerProfileController#read": {
+      "actor": "CUSTOMER",
+      "scope": "GLOBAL_CUSTOMER_PROFILE_SELF",
+      "assignment": "CUSTOMER_ID_FROM_AUTHENTICATED_IDENTITY",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest; PosTest#customerProfileHttpOperationsRequireCustomerActorAndCannotBeForged"
+    },
+    "CustomerProfileController#update": {
+      "actor": "CUSTOMER",
+      "scope": "GLOBAL_CUSTOMER_PROFILE_SELF",
+      "assignment": "CUSTOMER_ID_FROM_AUTHENTICATED_IDENTITY_AND_PROFILE_ROW_LOCK",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest; PosTest#customerProfileHttpOperationsRequireCustomerActorAndCannotBeForged"
+    },
+    "CustomerReceiptDocumentController#downloadPdfCopy": {
+      "actor": "CUSTOMER",
+      "scope": "CUSTOMER_OWNED_PAID_ORDER",
+      "assignment": "NONE",
+      "runtimeTest": "PosTest#onlineReceiptApiEnforcesCustomerOwnershipAndAuditedCopyCsrf; CustomerReceiptDocumentServiceTest"
+    },
+    "CustomerReturnController#read": {
+      "actor": "CUSTOMER",
+      "scope": "GLOBAL_CUSTOMER_OWNED_ORDER_POS_RETURN_STATUS",
+      "assignment": "CUSTOMER_IDENTITY_AND_OWNED_PAID_IN_STORE_ORDER",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; CustomerReturnControllerAuthorizationTest; CustomerReturnHistoryServiceTest"
+    },
+    "CustomerShipmentController#customerShipmentFeed": {
+      "actor": "CUSTOMER",
+      "scope": "GLOBAL_CUSTOMER_PAID_ONLINE_ORDER_SHIPMENTS",
+      "assignment": "CUSTOMER_ID_FROM_AUTHENTICATED_GLOBAL_IDENTITY; PAID_ONLINE_ORDER_JOIN; CUSTOMER_SAFE_TRACKING_FIELDS_ONLY",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; ShipmentControllerAuthorizationTest; ShipmentServiceAuthorizationBoundaryTest"
+    },
+    "CustomerShipmentController#customerShipments": {
+      "actor": "CUSTOMER",
+      "scope": "GLOBAL_CUSTOMER_OWNED_ORDER_SHIPMENTS",
+      "assignment": "CUSTOMER_IDENTITY_AND_ORDER_OWNERSHIP",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; ShipmentControllerAuthorizationTest; ShipmentServiceAuthorizationBoundaryTest"
+    },
+    "DiscountPolicyController#configure": {
+      "actor": "VENDOR",
+      "scope": "TENANT_BRANCH",
+      "assignment": "POS_BRANCH_SCOPE",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "DiscountPolicyController#view": {
+      "actor": "VENDOR",
+      "scope": "TENANT_BRANCH",
+      "assignment": "POS_BRANCH_SCOPE",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "DraftRecoveryController#customer": {
+      "actor": "CUSTOMER",
+      "scope": "CUSTOMER_OWNED_CHECKOUT_DRAFT",
+      "assignment": "CUSTOMER_ID_FROM_AUTHENTICATED_IDENTITY",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "DraftRecoveryController#pos": {
+      "actor": "MIXED",
+      "scope": "CUSTOMER_SELF_OR_VENDOR_TENANT",
+      "assignment": "POS_REGISTER_AND_SESSION_FOR_POS",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "IdentityInvitationController#accept": {
+      "actor": "INVITATION_TOKEN",
+      "scope": "ONE_TIME_INVITATION",
+      "assignment": "TOKEN_HASH_AND_EXPIRY",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "InstallationController#assign": {
+      "actor": "VENDOR",
+      "scope": "AUTHENTICATED_VENDOR_TENANT_INSTALLATION_ASSIGNMENT",
+      "assignment": "INSTALLATION_ASSIGN; tenant-qualified job row lock and optimistic version; assigned employee must hold active INSTALLATION_VIEW",
+      "runtimeTest": "InstallationControllerAuthorizationTest#managerCanCreateAndAssignInstallation"
+    },
+    "InstallationController#create": {
+      "actor": "VENDOR",
+      "scope": "AUTHENTICATED_VENDOR_TENANT_PAID_CUSTOMER_ORDER",
+      "assignment": "INSTALLATION_ASSIGN; paid online order locked within tenant; only one installation per tenant/order; assignee must be enabled tenant employee with active INSTALLATION_VIEW grant",
+      "runtimeTest": "InstallationControllerAuthorizationTest#managerCanCreateAndAssignInstallation"
+    },
+    "InstallationController#customerGet": {
+      "actor": "CUSTOMER",
+      "scope": "GLOBAL_CUSTOMER_PAID_ONLINE_ORDER_INSTALLATION_OWNERSHIP",
+      "assignment": "OrderHistoryService resolves the authenticated global customer into paid-online order references; job detail and events use the verified tenant/order composite key; foreign IDs return 404.",
+      "runtimeTest": "InstallationControllerAuthorizationTest#customerCanReadOwnInstallationRoutes"
+    },
+    "InstallationController#customerList": {
+      "actor": "CUSTOMER",
+      "scope": "GLOBAL_CUSTOMER_PAID_ONLINE_ORDER_OWNERSHIP",
+      "assignment": "OrderHistoryService resolves the authenticated global customer into paid-online order references; each installation read is scoped by the verified tenant/order composite key.",
+      "runtimeTest": "InstallationControllerAuthorizationTest#customerCanReadOwnInstallationRoutes"
+    },
+    "InstallationController#eligibleEngineers": {
+      "actor": "VENDOR",
+      "scope": "AUTHENTICATED_VENDOR_TENANT_ACTIVE_EMPLOYEES_WITH_INSTALLATION_VIEW",
+      "assignment": "INSTALLATION_ASSIGN; only enabled employees with an active persisted tenant role grant are returned",
+      "runtimeTest": "InstallationControllerAuthorizationTest#eligibleOrdersAndEngineersRequireInstallationAssign"
+    },
+    "InstallationController#eligibleOrders": {
+      "actor": "VENDOR",
+      "scope": "AUTHENTICATED_VENDOR_TENANT_PAID_ONLINE_CUSTOMER_ORDERS_WITHOUT_INSTALLATION",
+      "assignment": "INSTALLATION_ASSIGN; all order reads include tenant_id, ONLINE, PAID, customer_id and no existing tenant/order installation",
+      "runtimeTest": "InstallationControllerAuthorizationTest#eligibleOrdersAndEngineersRequireInstallationAssign"
+    },
+    "InstallationController#updateStatus": {
+      "actor": "VENDOR",
+      "scope": "AUTHENTICATED_VENDOR_TENANT_ASSIGNED_INSTALLATION",
+      "assignment": "INSTALLATION_UPDATE; only assigned engineer or INSTALLATION_ASSIGN actor; completion additionally requires INSTALLATION_COMMISSION; transitions are optimistic and audited",
+      "runtimeTest": "InstallationControllerAuthorizationTest#assignedEngineerCanSubmitProgress"
+    },
+    "InstallationController#vendorGet": {
+      "actor": "VENDOR",
+      "scope": "AUTHENTICATED_VENDOR_TENANT_AND_ASSIGNED_ENGINEER",
+      "assignment": "INSTALLATION_VIEW; tenant-qualified job read; assignedTo must match actor unless INSTALLATION_ASSIGN",
+      "runtimeTest": "InstallationControllerAuthorizationTest#vendorGetRequiresInstallationView"
+    },
+    "InstallationController#vendorList": {
+      "actor": "VENDOR",
+      "scope": "AUTHENTICATED_VENDOR_TENANT_AND_ASSIGNED_ENGINEER",
+      "assignment": "INSTALLATION_VIEW; INSTALLATION_ASSIGN widens list only inside authenticated tenant",
+      "runtimeTest": "InstallationControllerAuthorizationTest#vendorListRequiresInstallationView"
+    },
+    "MarketplaceController#cart": {
+      "actor": "CUSTOMER",
+      "scope": "CUSTOMER_OWNED_SINGLE_VENDOR_CART",
+      "assignment": "CUSTOMER_ID_FROM_AUTHENTICATED_IDENTITY",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "MarketplaceController#categories": {
+      "actor": "PUBLIC",
+      "scope": "PUBLISHED_VENDOR_CATALOGUE",
+      "assignment": "VENDOR_SLUG_IS_DISCOVERY_ONLY",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "MarketplaceController#csrf": {
+      "actor": "CUSTOMER",
+      "scope": "CUSTOMER_CSRF_BOOTSTRAP",
+      "assignment": "AUTHENTICATED_CUSTOMER_IDENTITY",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "MarketplaceController#history": {
+      "actor": "CUSTOMER",
+      "scope": "CUSTOMER_OWNED_SINGLE_VENDOR_CART",
+      "assignment": "CUSTOMER_ID_FROM_AUTHENTICATED_IDENTITY",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "MarketplaceController#products": {
+      "actor": "PUBLIC",
+      "scope": "PUBLISHED_VENDOR_CATALOGUE",
+      "assignment": "VENDOR_SLUG_IS_DISCOVERY_ONLY",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "MarketplaceController#put": {
+      "actor": "CUSTOMER",
+      "scope": "CUSTOMER_OWNED_SINGLE_VENDOR_CART",
+      "assignment": "CUSTOMER_ID_FROM_AUTHENTICATED_IDENTITY",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "MarketplaceController#quote": {
+      "actor": "CUSTOMER",
+      "scope": "CUSTOMER_OWNED_SINGLE_VENDOR_CART",
+      "assignment": "CUSTOMER_ID_FROM_AUTHENTICATED_IDENTITY",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "MarketplaceController#remove": {
+      "actor": "CUSTOMER",
+      "scope": "CUSTOMER_OWNED_SINGLE_VENDOR_CART",
+      "assignment": "CUSTOMER_ID_FROM_AUTHENTICATED_IDENTITY",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "MarketplaceController#restore": {
+      "actor": "CUSTOMER",
+      "scope": "CUSTOMER_OWNED_SINGLE_VENDOR_CART",
+      "assignment": "CUSTOMER_ID_FROM_AUTHENTICATED_IDENTITY",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "MarketplaceEnquiryController#csrf": {
+      "actor": "PUBLIC",
+      "scope": "PUBLIC_MARKETPLACE_CSRF_BOOTSTRAP",
+      "assignment": "CSRF_TOKEN_ONLY_NO_TENANT_DATA",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest#everyLiveControllerEndpointHasCanonicalActorScopeAndAssignmentMetadata"
+    },
+    "MarketplaceEnquiryController#customerRequests": {
+      "actor": "CUSTOMER",
+      "scope": "CUSTOMER_OWNED_LINKED_REQUESTS_AND_SURVEY_SUMMARIES",
+      "assignment": "Customer ID resolved from the authenticated principal; surveys joined to the same tenant and owned enquiry",
+      "runtimeTest": "PosTest#customerTracksOnlyExplicitlyLinkedRequestsAndTheirSurveySchedules"
+    },
+    "MarketplaceEnquiryController#confirmSurvey": {
+      "actor": "CUSTOMER",
+      "scope": "CUSTOMER_OWNED_LINKED_SURVEY",
+      "assignment": "The server resolves the customer and locks the survey through its same-tenant linked enquiry",
+      "runtimeTest": "PosTest#customerTracksOnlyExplicitlyLinkedRequestsAndTheirSurveySchedules"
+    },
+    "MarketplaceEnquiryController#submit": {
+      "actor": "PUBLIC",
+      "scope": "ACTIVE_VENDOR_FROM_STOREFRONT_SLUG_AND_TENANT_OWNED_ENQUIRY",
+      "assignment": "Explicit sharing consent; optional authenticated customer link only when contact email matches authenticated global identity; product ID constrained to published product under selected tenant; per-vendor requester rate limit",
+      "runtimeTest": "MarketplaceEnquiryServiceAuthorizationBoundaryTest#publicSubmissionRequiresExplicitSharingConsentBeforeTenantLookup"
+    },
+    "OnlineReceiptController#copy": {
+      "actor": "CUSTOMER",
+      "scope": "CUSTOMER_OWNED_ORDER",
+      "assignment": "NONE",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "OnlineReceiptController#read": {
+      "actor": "CUSTOMER",
+      "scope": "CUSTOMER_OWNED_ORDER",
+      "assignment": "NONE",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "OrderHistoryController#customer": {
+      "actor": "CUSTOMER",
+      "scope": "CUSTOMER_OWNED_ORDER",
+      "assignment": "CUSTOMER_ID_FROM_AUTHENTICATED_IDENTITY",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "OrderHistoryController#customerDetail": {
+      "actor": "CUSTOMER",
+      "scope": "CUSTOMER_OWNED_ORDER",
+      "assignment": "CUSTOMER_ID_FROM_AUTHENTICATED_IDENTITY",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "OrderHistoryController#pos": {
+      "actor": "MIXED",
+      "scope": "CUSTOMER_SELF_OR_VENDOR_TENANT",
+      "assignment": "REGISTER_SCOPE_FOR_POS",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "OrderHistoryController#posDetail": {
+      "actor": "MIXED",
+      "scope": "CUSTOMER_SELF_OR_VENDOR_TENANT",
+      "assignment": "REGISTER_SCOPE_FOR_POS",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "PaymentCheckoutController#awaitingReview": {
+      "actor": "MIXED",
+      "scope": "CUSTOMER_SELF_OR_VENDOR_TENANT",
+      "assignment": "POS_ORDER_OWNER_REGISTER_AND_SESSION",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "PaymentCheckoutController#customerConfirm": {
+      "actor": "CUSTOMER",
+      "scope": "CUSTOMER_OWNED_CHECKOUT_DRAFT_AND_PAYMENT",
+      "assignment": "CUSTOMER_ID_FROM_AUTHENTICATED_IDENTITY",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "PaymentCheckoutController#legacyMockConfirm": {
+      "actor": "CUSTOMER",
+      "scope": "CUSTOMER_OWNED_CHECKOUT_DRAFT_AND_PAYMENT",
+      "assignment": "CUSTOMER_ID_FROM_AUTHENTICATED_IDENTITY",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "PaymentCheckoutController#customerStart": {
+      "actor": "CUSTOMER",
+      "scope": "CUSTOMER_OWNED_CHECKOUT_DRAFT_AND_PAYMENT",
+      "assignment": "CUSTOMER_ID_FROM_AUTHENTICATED_IDENTITY",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "PaymentCheckoutController#customerStatus": {
+      "actor": "CUSTOMER",
+      "scope": "CUSTOMER_OWNED_CHECKOUT_DRAFT_AND_PAYMENT",
+      "assignment": "CUSTOMER_ID_FROM_AUTHENTICATED_IDENTITY",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "PaymentCheckoutController#finalizeTenders": {
+      "actor": "MIXED",
+      "scope": "CUSTOMER_SELF_OR_VENDOR_TENANT",
+      "assignment": "POS_ORDER_OWNER_REGISTER_AND_SESSION",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "PaymentCheckoutController#posUnknown": {
+      "actor": "MIXED",
+      "scope": "CUSTOMER_SELF_OR_VENDOR_TENANT",
+      "assignment": "POS_ORDER_OWNER_REGISTER_AND_SESSION",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "PaymentCheckoutController#review": {
+      "actor": "MIXED",
+      "scope": "CUSTOMER_SELF_OR_VENDOR_TENANT",
+      "assignment": "POS_ORDER_OWNER_REGISTER_AND_SESSION",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "PaymentCheckoutController#reviewStatus": {
+      "actor": "MIXED",
+      "scope": "CUSTOMER_SELF_OR_VENDOR_TENANT",
+      "assignment": "POS_ORDER_OWNER_REGISTER_AND_SESSION",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "PaymentCheckoutController#tender": {
+      "actor": "MIXED",
+      "scope": "CUSTOMER_SELF_OR_VENDOR_TENANT",
+      "assignment": "POS_ORDER_OWNER_REGISTER_AND_SESSION",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "PaymentCheckoutController#tenderStatus": {
+      "actor": "MIXED",
+      "scope": "CUSTOMER_SELF_OR_VENDOR_TENANT",
+      "assignment": "POS_ORDER_OWNER_REGISTER_AND_SESSION",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "PlatformAdminController#audit": {
+      "actor": "PLATFORM",
+      "scope": "PLATFORM_GLOBAL_OR_EXPLICIT_TENANT_TARGET",
+      "assignment": "PLATFORM_PERMISSION_AND_SUPPORT_GRANT_WHEN_APPLICABLE",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "PlatformAdminController#create": {
+      "actor": "PLATFORM",
+      "scope": "PLATFORM_GLOBAL_OR_EXPLICIT_TENANT_TARGET",
+      "assignment": "PLATFORM_PERMISSION_AND_SUPPORT_GRANT_WHEN_APPLICABLE",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "PlatformAdminController#dashboard": {
+      "actor": "PLATFORM",
+      "scope": "PLATFORM_GLOBAL_OR_EXPLICIT_TENANT_TARGET",
+      "assignment": "PLATFORM_PERMISSION_AND_SUPPORT_GRANT_WHEN_APPLICABLE",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "PlatformAdminController#grant": {
+      "actor": "PLATFORM",
+      "scope": "PLATFORM_GLOBAL_OR_EXPLICIT_TENANT_TARGET",
+      "assignment": "PLATFORM_PERMISSION_AND_SUPPORT_GRANT_WHEN_APPLICABLE",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "PlatformAdminController#lifecycle": {
+      "actor": "PLATFORM",
+      "scope": "PLATFORM_GLOBAL_OR_EXPLICIT_TENANT_TARGET",
+      "assignment": "PLATFORM_PERMISSION_AND_SUPPORT_GRANT_WHEN_APPLICABLE",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "PlatformAdminController#put": {
+      "actor": "PLATFORM",
+      "scope": "PLATFORM_GLOBAL_OR_EXPLICIT_TENANT_TARGET",
+      "assignment": "PLATFORM_PERMISSION_AND_SUPPORT_GRANT_WHEN_APPLICABLE",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "PlatformAdminController#revoke": {
+      "actor": "PLATFORM",
+      "scope": "PLATFORM_GLOBAL_OR_EXPLICIT_TENANT_TARGET",
+      "assignment": "PLATFORM_PERMISSION_AND_SUPPORT_GRANT_WHEN_APPLICABLE",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "PlatformAdminController#settings": {
+      "actor": "PLATFORM",
+      "scope": "PLATFORM_GLOBAL_OR_EXPLICIT_TENANT_TARGET",
+      "assignment": "PLATFORM_PERMISSION_AND_SUPPORT_GRANT_WHEN_APPLICABLE",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "PlatformAdminController#support": {
+      "actor": "PLATFORM",
+      "scope": "PLATFORM_GLOBAL_OR_EXPLICIT_TENANT_TARGET",
+      "assignment": "PLATFORM_PERMISSION_AND_SUPPORT_GRANT_WHEN_APPLICABLE",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "PlatformAdminController#tenants": {
+      "actor": "PLATFORM",
+      "scope": "PLATFORM_GLOBAL_OR_EXPLICIT_TENANT_TARGET",
+      "assignment": "PLATFORM_PERMISSION_AND_SUPPORT_GRANT_WHEN_APPLICABLE",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "PlatformAdminController#update": {
+      "actor": "PLATFORM",
+      "scope": "PLATFORM_GLOBAL_OR_EXPLICIT_TENANT_TARGET",
+      "assignment": "PLATFORM_PERMISSION_AND_SUPPORT_GRANT_WHEN_APPLICABLE",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "PlatformHealthController#get": {
+      "actor": "PLATFORM",
+      "scope": "PLATFORM_GLOBAL",
+      "assignment": "PLATFORM_ANALYTICS_PERMISSION",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "PlatformIdentityController#issueEnrollment": {
+      "actor": "PLATFORM",
+      "scope": "PLATFORM_GLOBAL",
+      "assignment": "PLATFORM_IDENTITY_PERMISSION",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "PlatformIdentityController#list": {
+      "actor": "PLATFORM",
+      "scope": "PLATFORM_GLOBAL",
+      "assignment": "PLATFORM_IDENTITY_PERMISSION",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "PlatformMfaController#complete": {
+      "actor": "INVITATION_TOKEN",
+      "scope": "ONE_TIME_PLATFORM_MFA_ENROLLMENT",
+      "assignment": "TOKEN_HASH_EXPIRY_AND_SINGLE_USE",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "PlatformMfaController#start": {
+      "actor": "INVITATION_TOKEN",
+      "scope": "ONE_TIME_PLATFORM_MFA_ENROLLMENT",
+      "assignment": "TOKEN_HASH_EXPIRY_AND_SINGLE_USE",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "PlatformMfaController#status": {
+      "actor": "PLATFORM",
+      "scope": "PLATFORM_IDENTITY_SELF",
+      "assignment": "PLATFORM_AUDIT_PERMISSION",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "PlatformSubscriptionController#active": {
+      "actor": "PLATFORM",
+      "scope": "PLATFORM_SUBSCRIPTION_PLANS",
+      "assignment": "PLATFORM_PLAN_PERMISSION",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "PlatformSubscriptionController#create": {
+      "actor": "PLATFORM",
+      "scope": "PLATFORM_SUBSCRIPTION_PLANS",
+      "assignment": "PLATFORM_PLAN_PERMISSION",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "PlatformSubscriptionController#list": {
+      "actor": "PLATFORM",
+      "scope": "PLATFORM_SUBSCRIPTION_PLANS",
+      "assignment": "PLATFORM_PLAN_PERMISSION",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "PlatformSubscriptionController#revise": {
+      "actor": "PLATFORM",
+      "scope": "PLATFORM_SUBSCRIPTION_PLANS",
+      "assignment": "PLATFORM_PLAN_PERMISSION",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "PlatformTenantSubscriptionController#billing": {
+      "actor": "PLATFORM",
+      "scope": "PLATFORM_SUBSCRIPTION_AND_TENANT",
+      "assignment": "PLATFORM_SUBSCRIPTION_PERMISSION",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "PlatformTenantSubscriptionController#change": {
+      "actor": "PLATFORM",
+      "scope": "PLATFORM_SUBSCRIPTION_AND_TENANT",
+      "assignment": "PLATFORM_SUBSCRIPTION_PERMISSION",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "PlatformTenantSubscriptionController#create": {
+      "actor": "PLATFORM",
+      "scope": "PLATFORM_SUBSCRIPTION_AND_TENANT",
+      "assignment": "PLATFORM_SUBSCRIPTION_PERMISSION",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "PlatformTenantSubscriptionController#events": {
+      "actor": "PLATFORM",
+      "scope": "PLATFORM_SUBSCRIPTION_AND_TENANT",
+      "assignment": "PLATFORM_SUBSCRIPTION_PERMISSION",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "PlatformTenantSubscriptionController#invoiceDocument": {
+      "actor": "PLATFORM",
+      "scope": "PLATFORM_SUBSCRIPTION_AND_TENANT",
+      "assignment": "PLATFORM_SUBSCRIPTION_PERMISSION",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "PlatformTenantSubscriptionController#list": {
+      "actor": "PLATFORM",
+      "scope": "PLATFORM_SUBSCRIPTION_AND_TENANT",
+      "assignment": "PLATFORM_SUBSCRIPTION_PERMISSION",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "PosCatalogController#scan": {
+      "actor": "VENDOR",
+      "scope": "TENANT_BRANCH_CATALOGUE_AND_STOCK",
+      "assignment": "REGISTER_ASSIGNMENT_AND_OPEN_SESSION_WHERE_REQUIRED",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "PosCatalogController#search": {
+      "actor": "VENDOR",
+      "scope": "TENANT_BRANCH_CATALOGUE_AND_STOCK",
+      "assignment": "REGISTER_ASSIGNMENT_AND_OPEN_SESSION_WHERE_REQUIRED",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "PosController#activeSessions": {
+      "actor": "VENDOR",
+      "scope": "TENANT_BRANCH_REGISTER_SESSION",
+      "assignment": "ACTIVE_EMPLOYEE_REGISTER_ASSIGNMENT_AND_SESSION_STATE",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "PosController#approveVariance": {
+      "actor": "VENDOR",
+      "scope": "TENANT_BRANCH_REGISTER_SESSION",
+      "assignment": "ACTIVE_EMPLOYEE_REGISTER_ASSIGNMENT_AND_SESSION_STATE",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "PosController#cashMovement": {
+      "actor": "VENDOR",
+      "scope": "TENANT_BRANCH_REGISTER_SESSION",
+      "assignment": "ACTIVE_EMPLOYEE_REGISTER_ASSIGNMENT_AND_SESSION_STATE",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "PosController#close": {
+      "actor": "VENDOR",
+      "scope": "TENANT_BRANCH_REGISTER_SESSION",
+      "assignment": "ACTIVE_EMPLOYEE_REGISTER_ASSIGNMENT_AND_SESSION_STATE",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "PosController#closeStatus": {
+      "actor": "VENDOR",
+      "scope": "TENANT_BRANCH_REGISTER_SESSION",
+      "assignment": "ACTIVE_EMPLOYEE_REGISTER_ASSIGNMENT_AND_SESSION_STATE",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "PosController#csrf": {
+      "actor": "VENDOR",
+      "scope": "TENANT_BRANCH_REGISTER_SESSION",
+      "assignment": "ACTIVE_EMPLOYEE_REGISTER_ASSIGNMENT_AND_SESSION_STATE",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "PosController#open": {
+      "actor": "VENDOR",
+      "scope": "TENANT_BRANCH_REGISTER_SESSION",
+      "assignment": "ACTIVE_EMPLOYEE_REGISTER_ASSIGNMENT_AND_SESSION_STATE",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "PosController#pendingVariances": {
+      "actor": "VENDOR",
+      "scope": "TENANT_BRANCH_REGISTER_SESSION",
+      "assignment": "ACTIVE_EMPLOYEE_REGISTER_ASSIGNMENT_AND_SESSION_STATE",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "PosController#products": {
+      "actor": "VENDOR",
+      "scope": "TENANT_BRANCH_REGISTER_SESSION",
+      "assignment": "ACTIVE_EMPLOYEE_REGISTER_ASSIGNMENT_AND_SESSION_STATE",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "PosController#reconciliation": {
+      "actor": "VENDOR",
+      "scope": "TENANT_BRANCH_REGISTER_SESSION",
+      "assignment": "ACTIVE_EMPLOYEE_REGISTER_ASSIGNMENT_AND_SESSION_STATE",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "PosController#reopen": {
+      "actor": "VENDOR",
+      "scope": "TENANT_BRANCH_REGISTER_SESSION",
+      "assignment": "ACTIVE_EMPLOYEE_REGISTER_ASSIGNMENT_AND_SESSION_STATE",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "PosController#resume": {
+      "actor": "VENDOR",
+      "scope": "TENANT_BRANCH_REGISTER_SESSION",
+      "assignment": "ACTIVE_EMPLOYEE_REGISTER_ASSIGNMENT_AND_SESSION_STATE",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "PosController#returnVariance": {
+      "actor": "VENDOR",
+      "scope": "TENANT_BRANCH_REGISTER_SESSION",
+      "assignment": "ACTIVE_EMPLOYEE_REGISTER_ASSIGNMENT_AND_SESSION_STATE",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "PosController#sessionDetails": {
+      "actor": "VENDOR",
+      "scope": "TENANT_BRANCH_REGISTER_SESSION",
+      "assignment": "ACTIVE_EMPLOYEE_REGISTER_ASSIGNMENT_AND_SESSION_STATE",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "ProductAdminController#create": {
+      "actor": "VENDOR",
+      "scope": "TENANT_OWNED_CATALOGUE",
+      "assignment": "ACTIVE_VENDOR_MEMBERSHIP",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "ProductAdminController#list": {
+      "actor": "VENDOR",
+      "scope": "TENANT_OWNED_CATALOGUE",
+      "assignment": "ACTIVE_VENDOR_MEMBERSHIP",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "ProductAdminController#update": {
+      "actor": "VENDOR",
+      "scope": "TENANT_OWNED_CATALOGUE",
+      "assignment": "ACTIVE_VENDOR_MEMBERSHIP",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "ProductDetailController#detail": {
+      "actor": "PUBLIC",
+      "scope": "PUBLISHED_VENDOR_PRODUCT",
+      "assignment": "VENDOR_SLUG_IS_DISCOVERY_ONLY",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "ProductImageController#deactivate": {
+      "actor": "VENDOR",
+      "scope": "TENANT_OWNED_PRODUCT_IMAGE_METADATA",
+      "assignment": "ACTIVE_VENDOR_MEMBERSHIP_AND_PRODUCT_UPDATE; soft delete preserves object/audit history",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "ProductImageController#listPublic": {
+      "actor": "PUBLIC",
+      "scope": "PUBLISHED_PRODUCT_IMAGES_ONLY",
+      "assignment": "Active vendor slug plus published product; image metadata is same tenant/product scoped",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest"
+    },
+    "ProductImageController#listVendor": {
+      "actor": "VENDOR",
+      "scope": "TENANT_OWNED_PRODUCT_IMAGE_METADATA",
+      "assignment": "ACTIVE_VENDOR_MEMBERSHIP_AND_PRODUCT_VIEW; tenant/product derived and same-tenant",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "ProductImageController#readPublic": {
+      "actor": "PUBLIC",
+      "scope": "PUBLISHED_PRODUCT_IMAGE_OBJECT",
+      "assignment": "Active vendor slug plus published product; image metadata is same tenant/product/id scoped",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest"
+    },
+    "ProductImageController#readVendor": {
+      "actor": "VENDOR",
+      "scope": "TENANT_OWNED_PRODUCT_IMAGE_OBJECT",
+      "assignment": "ACTIVE_VENDOR_MEMBERSHIP_AND_PRODUCT_VIEW; metadata lookup is tenant/product/id scoped",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "ProductImageController#upload": {
+      "actor": "VENDOR",
+      "scope": "TENANT_OWNED_PRODUCT_IMAGE_OBJECT",
+      "assignment": "ACTIVE_VENDOR_MEMBERSHIP_AND_PRODUCT_UPDATE; content signature/size validation; object key includes tenant/product",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "PromotionController#approve": {
+      "actor": "VENDOR",
+      "scope": "TENANT_OWNED_PRODUCT",
+      "assignment": "POS_BRANCH_SCOPE",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "PromotionHistoryController#history": {
+      "actor": "VENDOR",
+      "scope": "TENANT_OWNED_PRODUCT",
+      "assignment": "POS_BRANCH_SCOPE",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "QuotationController#create": {
+      "actor": "VENDOR",
+      "scope": "AUTHENTICATED_VENDOR_TENANT_AND_ASSIGNED_LEAD_WITH_VERIFIED_CUSTOMER_ENQUIRY",
+      "assignment": "LEAD_UPDATE and assigned lead or LEAD_ASSIGN; enquiry must be linked to the global customer identity",
+      "runtimeTest": "QuotationControllerAuthorizationTest#createQuotationRequiresAssignedLeadAndTenantOwnedProducts"
+    },
+    "QuotationController#customerDocument": {
+      "actor": "CUSTOMER",
+      "scope": "GLOBAL_CUSTOMER_QUOTATION_OWNER_AND_SAVED_REVISION",
+      "assignment": "CustomerAccess resolves the global customer identity; repository lookup requires customer ID and quotation ID; document access is audited",
+      "runtimeTest": "QuotationControllerAuthorizationTest#customerQuotationDocumentRequiresCustomerIdentity"
+    },
+    "QuotationController#customerGet": {
+      "actor": "CUSTOMER",
+      "scope": "GLOBAL_CUSTOMER_QUOTATION_OWNER",
+      "assignment": "Repository query is keyed by authenticated customer ID and quotation ID; foreign quotations return 404",
+      "runtimeTest": "QuotationControllerAuthorizationTest#customerCannotReadAnotherCustomersQuotation"
+    },
+    "QuotationController#customerList": {
+      "actor": "CUSTOMER",
+      "scope": "GLOBAL_CUSTOMER_PROFILE_FROM_AUTHENTICATED_IDENTITY",
+      "assignment": "CustomerAccess.resolve binds all rows to the authenticated global customer ID",
+      "runtimeTest": "QuotationControllerAuthorizationTest#customerQuotationListReturnsOnlyAuthenticatedCustomerRows"
+    },
+    "QuotationController#decide": {
+      "actor": "CUSTOMER",
+      "scope": "GLOBAL_CUSTOMER_QUOTATION_OWNER_AND_CURRENT_UNEXPIRED_REVISION",
+      "assignment": "Only the customer owner can accept/reject the latest SENT unexpired revision; conversion is transactional and idempotent",
+      "runtimeTest": "QuotationControllerAuthorizationTest#customerDecisionIsOwnerBoundAndConvertsOnce"
+    },
+    "QuotationController#revise": {
+      "actor": "VENDOR",
+      "scope": "AUTHENTICATED_VENDOR_TENANT_AND_ASSIGNED_LEAD_WITH_EXISTING_QUOTATION",
+      "assignment": "LEAD_UPDATE and assigned lead or LEAD_ASSIGN; only OPEN quotations may be revised",
+      "runtimeTest": "QuotationControllerAuthorizationTest#reviseQuotationRequiresTenantAndAssignedLeadScope"
+    },
+    "QuotationController#vendorCatalogue": {
+      "actor": "VENDOR",
+      "scope": "AUTHENTICATED_VENDOR_TENANT_PUBLISHED_PRODUCT_CATALOGUE",
+      "assignment": "LEAD_VIEW; server-derived tenant comes from active vendor membership; only the tenant published catalogue projection is returned",
+      "runtimeTest": "QuotationControllerAuthorizationTest#quotationCatalogueRequiresLeadView"
+    },
+    "QuotationController#vendorDocument": {
+      "actor": "VENDOR",
+      "scope": "AUTHENTICATED_VENDOR_TENANT_AND_ASSIGNED_LEAD_QUOTATION_REVISION",
+      "assignment": "LEAD_VIEW; document data comes only from the tenant-owned quotation and saved revision; vendor must own or be assigned to the source lead",
+      "runtimeTest": "QuotationControllerAuthorizationTest#vendorQuotationDocumentRequiresLeadView"
+    },
+    "QuotationController#vendorList": {
+      "actor": "VENDOR",
+      "scope": "AUTHENTICATED_VENDOR_TENANT_AND_ASSIGNED_LEAD_SCOPE",
+      "assignment": "LEAD_VIEW; LEAD_ASSIGN widens visibility only within the authenticated tenant",
+      "runtimeTest": "QuotationControllerAuthorizationTest#vendorQuotationListRequiresLeadViewAndTenantAssignmentScope"
+    },
+    "ReceiptDocumentController#generate": {
+      "actor": "VENDOR",
+      "scope": "TENANT_OWNED_RECEIPT",
+      "assignment": "REGISTER_ASSIGNMENT_AND_RECEIPT_REPRINT",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "RefundHistoryController#history": {
+      "actor": "VENDOR",
+      "scope": "TENANT_BRANCH_REFUND_HISTORY",
+      "assignment": "REFUND_VIEW_PERMISSION",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "RefundReportController#report": {
+      "actor": "VENDOR",
+      "scope": "TENANT_BRANCH_REFUND_REPORT",
+      "assignment": "POS_REPORT_AND_REFUND_VIEW_PERMISSION",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "RegisterDirectoryController#directory": {
+      "actor": "VENDOR",
+      "scope": "TENANT_BRANCH_REGISTER",
+      "assignment": "ACTIVE_REGISTER_ASSIGNMENT",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "ReportExportController#refunds": {
+      "actor": "VENDOR",
+      "scope": "TENANT_BRANCH_REPORT",
+      "assignment": "POS_REPORT_AND_EXPORT_PERMISSION",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "ReportExportController#sales": {
+      "actor": "VENDOR",
+      "scope": "TENANT_BRANCH_REPORT",
+      "assignment": "POS_REPORT_AND_EXPORT_PERMISSION",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "ReturnAuditController#history": {
+      "actor": "VENDOR",
+      "scope": "TENANT_OWNED_RETURN",
+      "assignment": "RETURN_AUDIT_PERMISSION_AND_POS_SCOPE",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "ReturnController#create": {
+      "actor": "VENDOR",
+      "scope": "TENANT_OWNED_RETURN_AND_ORDER",
+      "assignment": "REGISTER_AND_SESSION_FOR_POS_MUTATION",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "ReturnController#eligibility": {
+      "actor": "VENDOR",
+      "scope": "TENANT_OWNED_RETURN_AND_ORDER",
+      "assignment": "REGISTER_AND_SESSION_FOR_POS_MUTATION",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "ReturnController#get": {
+      "actor": "VENDOR",
+      "scope": "TENANT_OWNED_RETURN_AND_ORDER",
+      "assignment": "REGISTER_AND_SESSION_FOR_POS_MUTATION",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "ReturnController#inspect": {
+      "actor": "VENDOR",
+      "scope": "TENANT_OWNED_RETURN_AND_ORDER",
+      "assignment": "REGISTER_AND_SESSION_FOR_POS_MUTATION",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "ReturnController#review": {
+      "actor": "VENDOR",
+      "scope": "TENANT_OWNED_RETURN_AND_ORDER",
+      "assignment": "REGISTER_AND_SESSION_FOR_POS_MUTATION",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "ReturnQueueController#queue": {
+      "actor": "VENDOR",
+      "scope": "TENANT_BRANCH_RETURN_QUEUE",
+      "assignment": "RETURN_VIEW_PERMISSION_AND_POS_SCOPE",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "SaleReceiptController#receipt": {
+      "actor": "VENDOR",
+      "scope": "TENANT_OWNED_RECEIPT",
+      "assignment": "REGISTER_ASSIGNMENT",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "SaleReceiptController#reprint": {
+      "actor": "VENDOR",
+      "scope": "TENANT_OWNED_RECEIPT",
+      "assignment": "REGISTER_ASSIGNMENT",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "SalesReportController#sales": {
+      "actor": "VENDOR",
+      "scope": "TENANT_BRANCH",
+      "assignment": "POS_REPORT_SCOPE",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "ServiceRequestController#assign": {
+      "actor": "VENDOR",
+      "scope": "AUTHENTICATED_VENDOR_TENANT_SERVICE_ASSIGNMENT",
+      "assignment": "SERVICE_ASSIGN; tenant-qualified request row lock and optimistic version; assigned employee must hold active SERVICE_VIEW",
+      "runtimeTest": "ServiceRequestControllerAuthorizationTest#serviceAssignCanListAssigneesAndReassign"
+    },
+    "ServiceRequestController#customerCreate": {
+      "actor": "CUSTOMER",
+      "scope": "GLOBAL_CUSTOMER_PAID_ONLINE_ORDER_OWNERSHIP",
+      "assignment": "Authenticated customer actor must match Principal; order must appear in the customer's paid-online order references; tenant derived server-side; no vendor/customer cross-context",
+      "runtimeTest": "ServiceRequestControllerAuthorizationTest#customerCanListCreateAndReadTheirOwnServiceRequestRoutes"
+    },
+    "ServiceRequestController#customerGet": {
+      "actor": "CUSTOMER",
+      "scope": "GLOBAL_CUSTOMER_PAID_ONLINE_ORDER_SERVICE_REQUEST_OWNERSHIP",
+      "assignment": "Request detail and customer-visible events use only verified tenant/order references; foreign request IDs return 404",
+      "runtimeTest": "ServiceRequestControllerAuthorizationTest#customerCanListCreateAndReadTheirOwnServiceRequestRoutes"
+    },
+    "ServiceRequestController#customerList": {
+      "actor": "CUSTOMER",
+      "scope": "GLOBAL_CUSTOMER_PAID_ONLINE_ORDER_OWNERSHIP",
+      "assignment": "Each request query is scoped to the verified tenant/order composite references returned for the authenticated customer",
+      "runtimeTest": "ServiceRequestControllerAuthorizationTest#customerCanListCreateAndReadTheirOwnServiceRequestRoutes"
+    },
+    "ServiceRequestController#eligibleAssignees": {
+      "actor": "VENDOR",
+      "scope": "AUTHENTICATED_VENDOR_TENANT_ACTIVE_EMPLOYEES_WITH_SERVICE_VIEW",
+      "assignment": "SERVICE_ASSIGN; only enabled employees with an active persisted tenant SERVICE_VIEW role grant are returned",
+      "runtimeTest": "ServiceRequestControllerAuthorizationTest#serviceAssignCanListAssigneesAndReassign"
+    },
+    "ServiceRequestController#eligibleCustomerOrders": {
+      "actor": "CUSTOMER",
+      "scope": "GLOBAL_CUSTOMER_PAID_ONLINE_ORDER_OWNERSHIP",
+      "assignment": "OrderHistoryService resolves authenticated global customer into paid-online order references; no client-supplied tenant is accepted",
+      "runtimeTest": "ServiceRequestControllerAuthorizationTest#customerCanListCreateAndReadTheirOwnServiceRequestRoutes"
+    },
+    "ServiceRequestController#eligibleVendorOrders": {
+      "actor": "VENDOR",
+      "scope": "AUTHENTICATED_VENDOR_TENANT_PAID_CUSTOMER_ORDERS",
+      "assignment": "SERVICE_CREATE; order query is tenant-qualified and returns only paid orders with a customer identity",
+      "runtimeTest": "ServiceRequestControllerAuthorizationTest#vendorCanReadEligibleOrdersAndCreateServiceRequest"
+    },
+    "ServiceRequestController#updateStatus": {
+      "actor": "VENDOR",
+      "scope": "AUTHENTICATED_VENDOR_TENANT_ASSIGNED_SERVICE_REQUEST",
+      "assignment": "SERVICE_UPDATE for forward progress or SERVICE_RESOLVE for resolution/closure; tenant-qualified row lock, optimistic version, transition validation, immutable event and outbox",
+      "runtimeTest": "ServiceRequestControllerAuthorizationTest#serviceUpdateCanMoveRequestForwardButNotUseResolvePermissionOnItsOwn"
+    },
+    "ServiceRequestController#vendorCreate": {
+      "actor": "VENDOR",
+      "scope": "AUTHENTICATED_VENDOR_TENANT_PAID_CUSTOMER_ORDER",
+      "assignment": "SERVICE_CREATE; order locked inside authenticated tenant; installation link is resolved using the same tenant and order; event and outbox append in the same transaction",
+      "runtimeTest": "ServiceRequestControllerAuthorizationTest#vendorCanReadEligibleOrdersAndCreateServiceRequest"
+    },
+    "ServiceRequestController#vendorGet": {
+      "actor": "VENDOR",
+      "scope": "AUTHENTICATED_VENDOR_TENANT_AND_ASSIGNED_SERVICE_EMPLOYEE",
+      "assignment": "SERVICE_VIEW; tenant-qualified request read; assignedTo must match actor unless SERVICE_ASSIGN",
+      "runtimeTest": "ServiceRequestControllerAuthorizationTest#vendorListAndDetailRequireServiceView"
+    },
+    "ServiceRequestController#vendorList": {
+      "actor": "VENDOR",
+      "scope": "AUTHENTICATED_VENDOR_TENANT_AND_ASSIGNED_SERVICE_EMPLOYEE",
+      "assignment": "SERVICE_VIEW; SERVICE_ASSIGN widens listing only within the authenticated tenant; other employees see only cases assigned to their username",
+      "runtimeTest": "ServiceRequestControllerAuthorizationTest#vendorListAndDetailRequireServiceView"
+    },
+    "ServiceSlaController#dashboard": {
+      "actor": "VENDOR",
+      "scope": "AUTHENTICATED_VENDOR_TENANT_ACTIVE_SERVICE_CASE_SCOPE",
+      "assignment": "SERVICE_VIEW; SERVICE_ASSIGN widens to all active cases within the authenticated tenant; otherwise only cases assigned to the authenticated employee are returned",
+      "runtimeTest": "ServiceSlaControllerAuthorizationTest#serviceViewCanReadSlaDashboardAndPolicies"
+    },
+    "ServiceSlaController#policies": {
+      "actor": "VENDOR",
+      "scope": "AUTHENTICATED_VENDOR_TENANT_SERVICE_SLA_POLICY_SCOPE",
+      "assignment": "SERVICE_VIEW; policy values are tenant-owned and do not expose another vendor's targets or actors",
+      "runtimeTest": "ServiceSlaControllerAuthorizationTest#serviceViewCanReadSlaDashboardAndPolicies"
+    },
+    "ServiceSlaController#updatePolicy": {
+      "actor": "VENDOR",
+      "scope": "AUTHENTICATED_VENDOR_TENANT_SERVICE_SLA_POLICY_MUTATION_SCOPE",
+      "assignment": "SERVICE_ASSIGN; target bounds and response-before-resolution ordering enforced; a reason is mandatory; policy audit is append-only and active case snapshots are not rewritten",
+      "runtimeTest": "ServiceSlaControllerAuthorizationTest#serviceAssignCanConfigureTenantSlaPolicy"
+    },
+    "ServiceVisitController#assign": {
+      "actor": "VENDOR",
+      "scope": "AUTHENTICATED_VENDOR_TENANT_ASSIGNED_VISIT",
+      "assignment": "SERVICE_ASSIGN; tenant-qualified visit lock and optimistic version; active tenant employee with SERVICE_VIEW; completed/cancelled visits terminal",
+      "runtimeTest": "ServiceVisitControllerAuthorizationTest#assignmentIsProtectedByServiceAssign"
+    },
+    "ServiceVisitController#create": {
+      "actor": "VENDOR",
+      "scope": "AUTHENTICATED_VENDOR_TENANT_CASE_OWNERSHIP",
+      "assignment": "SERVICE_ASSIGN; exactly one tenant-qualified warranty_claim_id or service_request_id; source case row locked; assignee enabled with active SERVICE_VIEW",
+      "runtimeTest": "ServiceVisitControllerAuthorizationTest#serviceAssignCanScheduleForEitherCaseTypeAndListAssignees"
+    },
+    "ServiceVisitController#customerGet": {
+      "actor": "CUSTOMER",
+      "scope": "GLOBAL_CUSTOMER_PAID_ONLINE_ORDER_VISIT_OWNERSHIP",
+      "assignment": "Foreign visit IDs return 404; customer timeline exposes only customer-visible visit events",
+      "runtimeTest": "ServiceVisitServiceAuthorizationBoundaryTest#customerVisitLookupUsesOnlyAuthenticatedPaidOrderReferences"
+    },
+    "ServiceVisitController#customerList": {
+      "actor": "CUSTOMER",
+      "scope": "GLOBAL_CUSTOMER_PAID_ONLINE_ORDER_VISIT_OWNERSHIP",
+      "assignment": "OrderHistoryService resolves authenticated global customer into paid-online order references; visits are filtered through tenant/order ownership for either case type",
+      "runtimeTest": "ServiceVisitControllerAuthorizationTest#customerCanReadOnlyOwnVisitRoutes"
+    },
+    "ServiceVisitController#eligibleAssignees": {
+      "actor": "VENDOR",
+      "scope": "AUTHENTICATED_VENDOR_TENANT_ACTIVE_EMPLOYEES_WITH_SERVICE_VIEW",
+      "assignment": "SERVICE_ASSIGN; only enabled employees with active persisted tenant SERVICE_VIEW grants are returned",
+      "runtimeTest": "ServiceVisitControllerAuthorizationTest#serviceAssignCanScheduleForEitherCaseTypeAndListAssignees"
+    },
+    "ServiceVisitController#recordNote": {
+      "actor": "VENDOR",
+      "scope": "AUTHENTICATED_VENDOR_TENANT_ASSIGNED_VISIT",
+      "assignment": "SERVICE_UPDATE; assigned engineer scope; expected version; immutable note event has explicit customerVisible flag",
+      "runtimeTest": "ServiceVisitControllerAuthorizationTest#engineerCanRecordProgressAndCustomerVisibleNote"
+    },
+    "ServiceVisitController#updateStatus": {
+      "actor": "VENDOR",
+      "scope": "AUTHENTICATED_VENDOR_TENANT_ASSIGNED_VISIT",
+      "assignment": "SERVICE_UPDATE for progress; SERVICE_RESOLVE for completion; SERVICE_ASSIGN for cancellation; tenant-qualified lock, assignment scope and expected version",
+      "runtimeTest": "ServiceVisitControllerAuthorizationTest#engineerCanRecordProgressAndCustomerVisibleNote"
+    },
+    "ServiceVisitController#vendorGet": {
+      "actor": "VENDOR",
+      "scope": "AUTHENTICATED_VENDOR_TENANT_AND_ASSIGNED_ENGINEER_VISIT",
+      "assignment": "SERVICE_VIEW; tenant-qualified visit and assignedTo must match actor unless SERVICE_ASSIGN",
+      "runtimeTest": "ServiceVisitControllerAuthorizationTest#serviceViewCanReadVendorVisitQueue"
+    },
+    "ServiceVisitController#vendorList": {
+      "actor": "VENDOR",
+      "scope": "AUTHENTICATED_VENDOR_TENANT_AND_ASSIGNED_ENGINEER_VISIT",
+      "assignment": "SERVICE_VIEW; SERVICE_ASSIGN widens list only within the authenticated tenant; other employees see visits assigned to their username",
+      "runtimeTest": "ServiceVisitControllerAuthorizationTest#serviceViewCanReadVendorVisitQueue"
+    },
+    "ShiftHistoryController#history": {
+      "actor": "VENDOR",
+      "scope": "TENANT_BRANCH_REGISTER_HISTORY",
+      "assignment": "CASHIER_OR_SUPERVISOR_REGISTER_ASSIGNMENT",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "SolarPackageController#create": {
+      "actor": "VENDOR",
+      "scope": "TENANT_OWNED_SOLAR_PACKAGE_AND_ITEMS",
+      "assignment": "ACTIVE_VENDOR_MEMBERSHIP_AND_PRODUCT_CREATE_AND_PRICE_UPDATE; all components locked within same tenant",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "SolarPackageController#list": {
+      "actor": "VENDOR",
+      "scope": "TENANT_OWNED_SOLAR_PACKAGES",
+      "assignment": "ACTIVE_VENDOR_MEMBERSHIP_AND_PRODUCT_VIEW; tenant derived from AuthorizationContext",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "SolarPackageController#publicList": {
+      "actor": "PUBLIC",
+      "scope": "PUBLISHED_TENANT_SOLAR_PACKAGES",
+      "assignment": "Active vendor slug resolves tenant; only published packages and tenant-owned component snapshots",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest"
+    },
+    "SolarPackageController#update": {
+      "actor": "VENDOR",
+      "scope": "TENANT_OWNED_SOLAR_PACKAGE_AND_ITEMS",
+      "assignment": "ACTIVE_VENDOR_MEMBERSHIP_AND_PRODUCT_UPDATE; expected version; PRICE_UPDATE for pricing; PRODUCT_ARCHIVE for unpublish",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "StockReceivingController#list": {
+      "actor": "VENDOR",
+      "scope": "TENANT_BRANCH_STOCK_LOCATION",
+      "assignment": "DESIGNATED_POS_DEFAULT_LOCATION",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "StockReceivingController#receive": {
+      "actor": "VENDOR",
+      "scope": "TENANT_BRANCH_STOCK_LOCATION",
+      "assignment": "DESIGNATED_POS_DEFAULT_LOCATION",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "VendorCustomerCrmController#createNote": {
+      "actor": "VENDOR",
+      "scope": "ACTIVE_TENANT_CUSTOMER_PRIVATE_CRM_NOTES",
+      "assignment": "Active Vendor actor; CRM_NOTE_CREATE; server-derived actor/tenant; verified relationship; required reason",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest; VendorCustomerCrmServiceAuthorizationBoundaryTest"
+    },
+    "VendorCustomerCrmController#customers": {
+      "actor": "VENDOR",
+      "scope": "ACTIVE_TENANT_EXISTING_CUSTOMER_RELATIONSHIPS",
+      "assignment": "Active Vendor actor; CUSTOMER_RELATION_VIEW; tenant-scoped tenant_customers query",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest; VendorCustomerCrmServiceAuthorizationBoundaryTest"
+    },
+    "VendorCustomerCrmController#notes": {
+      "actor": "VENDOR",
+      "scope": "ACTIVE_TENANT_CUSTOMER_PRIVATE_CRM_NOTES",
+      "assignment": "Active Vendor actor; CRM_NOTE_VIEW; tenant/customer scoped relationship and note queries",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest; VendorCustomerCrmServiceAuthorizationBoundaryTest"
+    },
+    "VendorCustomerCrmController#updateNote": {
+      "actor": "VENDOR",
+      "scope": "ACTIVE_TENANT_CUSTOMER_PRIVATE_CRM_NOTES",
+      "assignment": "Active Vendor actor; CRM_NOTE_UPDATE; tenant/customer/note scoped lookup; expected version; required reason",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest; VendorCustomerCrmServiceAuthorizationBoundaryTest"
+    },
+    "VendorInvoiceController#list": {
+      "actor": "VENDOR",
+      "scope": "TENANT",
+      "assignment": "INVOICE_VIEW",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; VendorInvoiceRegisterServiceAuthorizationBoundaryTest"
+    },
+    "VendorLeadController#assign": {
+      "actor": "VENDOR",
+      "scope": "ACTIVE_TENANT_LEAD_AND_EMPLOYEE",
+      "assignment": "LEAD_ASSIGN; target active same-tenant employee with LEAD_VIEW; optimistic version; mandatory reason; audit",
+      "runtimeTest": "MarketplaceEnquiryServiceAuthorizationBoundaryTest; RuntimeAuthorizationEndpointInventoryTest"
+    },
+    "VendorLeadController#assignees": {
+      "actor": "VENDOR",
+      "scope": "ACTIVE_TENANT_EMPLOYEES_WITH_LEAD_VIEW",
+      "assignment": "LEAD_ASSIGN required; tenant-scoped active employees only; audited read",
+      "runtimeTest": "MarketplaceEnquiryServiceAuthorizationBoundaryTest; RuntimeAuthorizationEndpointInventoryTest"
+    },
+    "VendorLeadController#list": {
+      "actor": "VENDOR",
+      "scope": "ACTIVE_TENANT_MARKETPLACE_ENQUIRIES",
+      "assignment": "Active vendor membership and LEAD_VIEW; tenant-derived query; inbox read audit event",
+      "runtimeTest": "MarketplaceEnquiryServiceAuthorizationBoundaryTest#vendorInboxUsesOnlyAuthenticatedTenantAndAuditsTheRead; RuntimeAuthorizationEndpointInventoryTest"
+    },
+    "VendorLeadController#updateStatus": {
+      "actor": "VENDOR",
+      "scope": "ACTIVE_TENANT_LEAD",
+      "assignment": "LEAD_UPDATE assigned-to-self or LEAD_ASSIGN tenant manager; optimistic version; mandatory reason; audit",
+      "runtimeTest": "MarketplaceEnquiryServiceAuthorizationBoundaryTest; RuntimeAuthorizationEndpointInventoryTest"
+    },
+    "VendorPaymentAccountController#list": {
+      "actor": "VENDOR",
+      "scope": "AUTHENTICATED_VENDOR_TENANT_PAYMENT_ACCOUNT_COLLECTION",
+      "assignment": "TENANT_PROFILE_VIEW; tenant comes only from active vendor membership; provider references are masked",
+      "runtimeTest": "VendorPaymentAccountControllerAuthorizationTest#listRequiresTenantProfileView"
+    },
+    "VendorPaymentAccountController#submit": {
+      "actor": "VENDOR",
+      "scope": "AUTHENTICATED_VENDOR_TENANT_PROVIDER_ACCOUNT",
+      "assignment": "TENANT_PROFILE_UPDATE; body cannot set verification state; account submission/resubmission is audited and remains pending until provider verification",
+      "runtimeTest": "VendorPaymentAccountControllerAuthorizationTest#submitRequiresTenantProfileUpdate"
+    },
+    "VendorRoleController#assignRegisters": {
+      "actor": "VENDOR",
+      "scope": "TENANT_OWNED_EMPLOYEE_AND_ROLE",
+      "assignment": "ACTIVE_VENDOR_MEMBERSHIP_AND_DELEGATION",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "VendorRoleController#assignRoles": {
+      "actor": "VENDOR",
+      "scope": "TENANT_OWNED_EMPLOYEE_AND_ROLE",
+      "assignment": "ACTIVE_VENDOR_MEMBERSHIP_AND_DELEGATION",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "VendorRoleController#branch": {
+      "actor": "VENDOR",
+      "scope": "TENANT_OWNED_EMPLOYEE_AND_ROLE",
+      "assignment": "ACTIVE_VENDOR_MEMBERSHIP_AND_DELEGATION",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "VendorRoleController#create": {
+      "actor": "VENDOR",
+      "scope": "TENANT_OWNED_EMPLOYEE_AND_ROLE",
+      "assignment": "ACTIVE_VENDOR_MEMBERSHIP_AND_DELEGATION",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "VendorRoleController#createEmployee": {
+      "actor": "VENDOR",
+      "scope": "TENANT_OWNED_EMPLOYEE_AND_ROLE",
+      "assignment": "ACTIVE_VENDOR_MEMBERSHIP_AND_DELEGATION",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "VendorRoleController#deactivate": {
+      "actor": "VENDOR",
+      "scope": "TENANT_OWNED_EMPLOYEE_AND_ROLE",
+      "assignment": "ACTIVE_VENDOR_MEMBERSHIP_AND_DELEGATION",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "VendorRoleController#delegablePermissions": {
+      "actor": "VENDOR",
+      "scope": "TENANT_OWNED_EMPLOYEE_AND_ROLE",
+      "assignment": "ACTIVE_VENDOR_MEMBERSHIP_AND_DELEGATION",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "VendorRoleController#disable": {
+      "actor": "VENDOR",
+      "scope": "TENANT_OWNED_EMPLOYEE_AND_ROLE",
+      "assignment": "ACTIVE_VENDOR_MEMBERSHIP_AND_DELEGATION",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "VendorRoleController#employeeAccessHistory": {
+      "actor": "VENDOR",
+      "scope": "TENANT_OWNED_EMPLOYEE_ACCESS_AUDIT",
+      "assignment": "ACTIVE_VENDOR_MEMBERSHIP_AND_USER_VIEW",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; VendorRoleControllerAuthorizationTest; VendorRoleServiceAuthorizationBoundaryTest"
+    },
+    "VendorRoleController#employeeBranches": {
+      "actor": "VENDOR",
+      "scope": "TENANT_OWNED_BRANCH_DIRECTORY",
+      "assignment": "ACTIVE_VENDOR_MEMBERSHIP_AND_USER_VIEW_OR_CREATE_OR_UPDATE",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest; VendorRoleControllerAuthorizationTest; VendorRoleServiceAuthorizationBoundaryTest"
+    },
+    "VendorRoleController#employees": {
+      "actor": "VENDOR",
+      "scope": "TENANT_OWNED_EMPLOYEE_AND_ROLE",
+      "assignment": "ACTIVE_VENDOR_MEMBERSHIP_AND_DELEGATION",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "VendorRoleController#invitationStatus": {
+      "actor": "VENDOR",
+      "scope": "TENANT_OWNED_EMPLOYEE_IDENTITY_INVITATION",
+      "assignment": "ACTIVE_VENDOR_MEMBERSHIP_AND_USER_VIEW",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; VendorRoleControllerAuthorizationTest; VendorRoleServiceAuthorizationBoundaryTest"
+    },
+    "VendorRoleController#permissions": {
+      "actor": "VENDOR",
+      "scope": "TENANT_OWNED_EMPLOYEE_AND_ROLE",
+      "assignment": "ACTIVE_VENDOR_MEMBERSHIP_AND_DELEGATION",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "VendorRoleController#reactivate": {
+      "actor": "VENDOR",
+      "scope": "TENANT_OWNED_EMPLOYEE_AND_ROLE",
+      "assignment": "ACTIVE_VENDOR_MEMBERSHIP_AND_DELEGATION",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "VendorRoleController#resendInvitation": {
+      "actor": "VENDOR",
+      "scope": "TENANT_OWNED_EMPLOYEE_IDENTITY_INVITATION",
+      "assignment": "ACTIVE_VENDOR_MEMBERSHIP_AND_USER_CREATE_AND_ROLE_ASSIGN",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; VendorRoleControllerAuthorizationTest; VendorRoleServiceAuthorizationBoundaryTest"
+    },
+    "VendorRoleController#role": {
+      "actor": "VENDOR",
+      "scope": "TENANT_OWNED_EMPLOYEE_AND_ROLE",
+      "assignment": "ACTIVE_VENDOR_MEMBERSHIP_AND_DELEGATION",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "VendorRoleController#roleAccessHistory": {
+      "actor": "VENDOR",
+      "scope": "TENANT_OWNED_ROLE_ACCESS_AUDIT",
+      "assignment": "ACTIVE_VENDOR_MEMBERSHIP_AND_ROLE_VIEW",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; VendorRoleControllerAuthorizationTest; VendorRoleServiceAuthorizationBoundaryTest; VendorRoleServiceProvisioningTest"
+    },
+    "VendorRoleController#roles": {
+      "actor": "VENDOR",
+      "scope": "TENANT_OWNED_EMPLOYEE_AND_ROLE",
+      "assignment": "ACTIVE_VENDOR_MEMBERSHIP_AND_DELEGATION",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "VendorRoleController#update": {
+      "actor": "VENDOR",
+      "scope": "TENANT_OWNED_EMPLOYEE_AND_ROLE",
+      "assignment": "ACTIVE_VENDOR_MEMBERSHIP_AND_DELEGATION",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "VendorShipmentController#create": {
+      "actor": "VENDOR",
+      "scope": "TENANT_PAID_ONLINE_ORDER",
+      "assignment": "ACTIVE_VENDOR_MEMBERSHIP_AND_SHIPMENT_UPDATE",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; ShipmentControllerAuthorizationTest; ShipmentServiceAuthorizationBoundaryTest"
+    },
+    "VendorShipmentController#eligibleOrders": {
+      "actor": "VENDOR",
+      "scope": "TENANT_PAID_ONLINE_ORDERS",
+      "assignment": "ACTIVE_VENDOR_MEMBERSHIP_AND_SHIPMENT_VIEW",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; ShipmentControllerAuthorizationTest; ShipmentServiceAuthorizationBoundaryTest"
+    },
+    "VendorShipmentController#event": {
+      "actor": "VENDOR",
+      "scope": "TENANT_SHIPMENT_APPEND_ONLY_EVENTS",
+      "assignment": "ACTIVE_VENDOR_MEMBERSHIP_AND_SHIPMENT_UPDATE",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; ShipmentControllerAuthorizationTest; ShipmentServiceAuthorizationBoundaryTest"
+    },
+    "VendorShipmentController#shipments": {
+      "actor": "VENDOR",
+      "scope": "TENANT_OWNED_SHIPMENTS",
+      "assignment": "ACTIVE_VENDOR_MEMBERSHIP_AND_SHIPMENT_VIEW",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; ShipmentControllerAuthorizationTest; ShipmentServiceAuthorizationBoundaryTest"
+    },
+    "VendorSiteSurveyController#create": {
+      "actor": "VENDOR",
+      "scope": "TENANT_OWNED_SITE_SURVEYS_AND_EXISTING_LEAD",
+      "assignment": "LEAD_UPDATE; lead is locked by authenticated tenant ID; employees may schedule only for assigned leads; managers with LEAD_ASSIGN may schedule for tenant leads",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; VendorSiteSurveyServiceAuthorizationBoundaryTest#employeeCannotScheduleSurveyAgainstAnotherEmployeesLead; VendorSiteSurveyServiceAuthorizationBoundaryTest#managerCanScheduleSurveyOnlyForLeadInItsAuthenticatedTenant"
+    },
+    "VendorSiteSurveyController#list": {
+      "actor": "VENDOR",
+      "scope": "TENANT_OWNED_SITE_SURVEYS",
+      "assignment": "LEAD_VIEW; tenant managers with LEAD_ASSIGN may view all tenant surveys; employees without LEAD_ASSIGN see only their assigned surveys",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; VendorSiteSurveyServiceAuthorizationBoundaryTest#employeeListUsesOnlyAuthenticatedTenantAndOwnAssignment"
+    },
+    "VendorSiteSurveyController#update": {
+      "actor": "VENDOR",
+      "scope": "TENANT_OWNED_SITE_SURVEY",
+      "assignment": "LEAD_UPDATE; survey is locked by authenticated tenant ID; employees may update only assigned surveys; expectedVersion rejects stale writes and terminal states cannot change",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; VendorSiteSurveyServiceAuthorizationBoundaryTest#employeeCannotUpdateAnotherEmployeesSurvey"
+    },
+    "VendorTenantProfileController#read": {
+      "actor": "VENDOR",
+      "scope": "ACTIVE_VENDOR_TENANT_PROFILE",
+      "assignment": "TENANT_PROFILE_VIEW; tenant ID derived from authenticated membership",
+      "runtimeTest": "VendorTenantProfileServiceTest"
+    },
+    "VendorTenantProfileController#update": {
+      "actor": "VENDOR",
+      "scope": "ACTIVE_VENDOR_TENANT_PROFILE_UPDATE",
+      "assignment": "TENANT_PROFILE_UPDATE; tenant row lock; expected version; append-only field-name audit",
+      "runtimeTest": "VendorTenantProfileServiceTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "WarrantyClaimController#assign": {
+      "actor": "VENDOR",
+      "scope": "AUTHENTICATED_VENDOR_TENANT_CLAIM_ASSIGNMENT",
+      "assignment": "SERVICE_ASSIGN; tenant-qualified row lock, expected version and active employee with SERVICE_VIEW",
+      "runtimeTest": "WarrantyClaimControllerAuthorizationTest#serviceAssignCanAssignClaim"
+    },
+    "WarrantyClaimController#customerEvidence": {
+      "actor": "CUSTOMER",
+      "scope": "GLOBAL_CUSTOMER_PAID_ONLINE_ORDER_CLAIM_OWNERSHIP",
+      "assignment": "Claim ownership is resolved before object storage; customer uploads are visible only within their claim",
+      "runtimeTest": "WarrantyClaimControllerAuthorizationTest#customerEvidenceUploadRequiresOwnClaimServicePath"
+    },
+    "WarrantyClaimController#customerEvidenceContent": {
+      "actor": "CUSTOMER",
+      "scope": "GLOBAL_CUSTOMER_PAID_ONLINE_ORDER_CLAIM_OWNERSHIP",
+      "assignment": "Authenticated customer order references resolve claim tenant; only customer-visible evidence object can be downloaded",
+      "runtimeTest": "WarrantyClaimServiceAuthorizationBoundaryTest#customerCannotReadClaimOutsideTheirPaidOrderHistory"
+    },
+    "WarrantyClaimController#customerGet": {
+      "actor": "CUSTOMER",
+      "scope": "GLOBAL_CUSTOMER_PAID_ONLINE_ORDER_CLAIM_OWNERSHIP",
+      "assignment": "Foreign claim IDs return 404; customer-visible events and evidence only",
+      "runtimeTest": "WarrantyClaimServiceAuthorizationBoundaryTest#customerCannotReadClaimOutsideTheirPaidOrderHistory"
+    },
+    "WarrantyClaimController#customerList": {
+      "actor": "CUSTOMER",
+      "scope": "GLOBAL_CUSTOMER_PAID_ONLINE_ORDER_OWNERSHIP",
+      "assignment": "Only claims joined to warranty records on the authenticated customer's tenant/order references are returned",
+      "runtimeTest": "WarrantyClaimControllerAuthorizationTest#customerCanSubmitAndReadClaimRoutes"
+    },
+    "WarrantyClaimController#decide": {
+      "actor": "VENDOR",
+      "scope": "AUTHENTICATED_VENDOR_TENANT_ASSIGNED_CLAIM",
+      "assignment": "SERVICE_RESOLVE; requires inspection decision state; approve requires repair/replacement action; reject requires reason",
+      "runtimeTest": "WarrantyClaimControllerAuthorizationTest#serviceResolveCanDecideAndResolveClaim"
+    },
+    "WarrantyClaimController#inspect": {
+      "actor": "VENDOR",
+      "scope": "AUTHENTICATED_VENDOR_TENANT_ASSIGNED_CLAIM",
+      "assignment": "SERVICE_UPDATE; tenant lock, assigned staff scope, expected version and immutable event; note visibility explicit",
+      "runtimeTest": "WarrantyClaimControllerAuthorizationTest#serviceUpdateCanRecordInspection"
+    },
+    "WarrantyClaimController#resolve": {
+      "actor": "VENDOR",
+      "scope": "AUTHENTICATED_VENDOR_TENANT_ASSIGNED_CLAIM",
+      "assignment": "SERVICE_RESOLVE; only approved repair/replacement can be resolved with version check",
+      "runtimeTest": "WarrantyClaimControllerAuthorizationTest#serviceResolveCanDecideAndResolveClaim"
+    },
+    "WarrantyClaimController#submit": {
+      "actor": "CUSTOMER",
+      "scope": "GLOBAL_CUSTOMER_PAID_ONLINE_ORDER_AND_ACTIVE_WARRANTY_OWNERSHIP",
+      "assignment": "Authenticated global customer paid-order references resolve the tenant; claim requires registered warranty coverage dates to include current date",
+      "runtimeTest": "WarrantyClaimControllerAuthorizationTest#customerCanSubmitAndReadClaimRoutes"
+    },
+    "WarrantyClaimController#vendorEvidence": {
+      "actor": "VENDOR",
+      "scope": "AUTHENTICATED_VENDOR_TENANT_ASSIGNED_CLAIM",
+      "assignment": "SERVICE_UPDATE; evidence key and metadata are tenant/claim scoped; visibility is explicit",
+      "runtimeTest": "WarrantyClaimServiceAuthorizationBoundaryTest#vendorMustHaveServiceViewBeforeClaimQueries"
+    },
+    "WarrantyClaimController#vendorEvidenceContent": {
+      "actor": "VENDOR",
+      "scope": "AUTHENTICATED_VENDOR_TENANT_ASSIGNED_CLAIM",
+      "assignment": "SERVICE_VIEW; claim tenant and assignment are checked before tenant/claim-scoped object storage read",
+      "runtimeTest": "WarrantyClaimControllerAuthorizationTest#serviceViewCanReadVendorClaims"
+    },
+    "WarrantyClaimController#vendorGet": {
+      "actor": "VENDOR",
+      "scope": "AUTHENTICATED_VENDOR_TENANT_AND_ASSIGNED_EMPLOYEE",
+      "assignment": "Tenant-qualified claim; employee assignment required unless SERVICE_ASSIGN",
+      "runtimeTest": "WarrantyClaimControllerAuthorizationTest#serviceViewCanReadVendorClaims"
+    },
+    "WarrantyClaimController#vendorList": {
+      "actor": "VENDOR",
+      "scope": "AUTHENTICATED_VENDOR_TENANT_AND_ASSIGNED_EMPLOYEE",
+      "assignment": "SERVICE_VIEW; SERVICE_ASSIGN widens only within authenticated tenant, other staff see assigned claims only",
+      "runtimeTest": "WarrantyClaimControllerAuthorizationTest#serviceViewCanReadVendorClaims"
+    },
+    "WarrantyController#customerGet": {
+      "actor": "CUSTOMER",
+      "scope": "GLOBAL_CUSTOMER_WARRANTY_OWNERSHIP",
+      "assignment": "Warranty ID is resolved only inside the authenticated customer's paid ONLINE order references; foreign or unrelated IDs return 404",
+      "runtimeTest": "WarrantyServiceAuthorizationBoundaryTest#customerCannotReadWarrantyForAnOrderTheyDoNotOwn"
+    },
+    "WarrantyController#customerList": {
+      "actor": "CUSTOMER",
+      "scope": "GLOBAL_CUSTOMER_PAID_ONLINE_ORDER_OWNERSHIP",
+      "assignment": "OrderHistoryService resolves paid ONLINE order references for the authenticated customer; each warranty query is tenant/order qualified",
+      "runtimeTest": "WarrantyServiceAuthorizationBoundaryTest#customerListOnlyQueriesTenantOrderReferencesFromItsOwnPaidHistory"
+    },
+    "WarrantyController#eligibleItems": {
+      "actor": "VENDOR",
+      "scope": "AUTHENTICATED_VENDOR_TENANT_PAID_ONLINE_ORDER_ITEMS",
+      "assignment": "SERVICE_CREATE; order is validated inside the authenticated tenant before item snapshots are returned",
+      "runtimeTest": "WarrantyControllerAuthorizationTest#serviceCreateCanRegisterWarranty"
+    },
+    "WarrantyController#eligibleOrders": {
+      "actor": "VENDOR",
+      "scope": "AUTHENTICATED_VENDOR_TENANT_PAID_ONLINE_CUSTOMER_ORDERS",
+      "assignment": "SERVICE_CREATE; only orders from the active vendor tenant that are PAID ONLINE and have a customer identity are returned",
+      "runtimeTest": "WarrantyControllerAuthorizationTest#serviceCreateCanRegisterWarranty"
+    },
+    "WarrantyController#register": {
+      "actor": "VENDOR",
+      "scope": "AUTHENTICATED_VENDOR_TENANT_PAID_ORDER_ITEM",
+      "assignment": "SERVICE_CREATE; tenant-qualified paid ONLINE order is locked; item and optional installation are checked against the same tenant/order; unique order-item registration, immutable event and outbox append in one transaction",
+      "runtimeTest": "WarrantyControllerAuthorizationTest#serviceCreateCanRegisterWarranty"
+    },
+    "WarrantyController#vendorList": {
+      "actor": "VENDOR",
+      "scope": "AUTHENTICATED_VENDOR_TENANT_WARRANTY_REGISTER",
+      "assignment": "SERVICE_VIEW; warranty records and product snapshots are filtered by the current tenant",
+      "runtimeTest": "WarrantyControllerAuthorizationTest#serviceViewCanReadVendorWarrantyRegister"
+    },
+    "VendorTenantReportController#report": {
+      "actor": "VENDOR",
+      "scope": "AUTHENTICATED_MEMBERSHIP_TENANT_ONLY",
+      "assignment": "POS_REPORT_VIEW; tenant resolved from AuthorizationContext; no branch/register assignment or client tenant selector",
+      "runtimeTest": "VendorTenantReportServiceAuthorizationBoundaryTest"
+    },
+    "VendorTenantRefundAnalyticsController#report": {
+      "actor": "VENDOR",
+      "scope": "AUTHENTICATED_MEMBERSHIP_TENANT_ONLY",
+      "assignment": "POS_REPORT_VIEW + POS_REFUND_VIEW; tenant resolved from AuthorizationContext",
+      "runtimeTest": "VendorTenantRefundAnalyticsServiceAuthorizationBoundaryTest"
+    },
+    "WarehouseInventoryController#warehouses": {
+      "actor": "VENDOR",
+      "scope": "AUTHENTICATED_TENANT_AND_ACTIVE_BRANCH; TENANT_QUALIFIED_WAREHOUSE_OR_TRANSFER",
+      "assignment": "SOURCE_BRANCH_FOR_CREATE_APPROVE_DISPATCH; DESTINATION_BRANCH_FOR_RECEIVE; MAKER_CHECKER_APPROVAL",
+      "runtimeTest": "WarehouseInventoryControllerAuthorizationTest; WarehouseInventoryServiceAuthorizationTest; RuntimeAuthorizationEndpointInventoryTest"
+    },
+    "WarehouseInventoryController#createWarehouse": {
+      "actor": "VENDOR",
+      "scope": "AUTHENTICATED_TENANT_AND_ACTIVE_BRANCH; TENANT_QUALIFIED_WAREHOUSE_OR_TRANSFER",
+      "assignment": "SOURCE_BRANCH_FOR_CREATE_APPROVE_DISPATCH; DESTINATION_BRANCH_FOR_RECEIVE; MAKER_CHECKER_APPROVAL",
+      "runtimeTest": "WarehouseInventoryControllerAuthorizationTest; WarehouseInventoryServiceAuthorizationTest; RuntimeAuthorizationEndpointInventoryTest"
+    },
+    "WarehouseInventoryController#updateWarehouse": {
+      "actor": "VENDOR",
+      "scope": "AUTHENTICATED_TENANT_AND_ACTIVE_BRANCH; TENANT_QUALIFIED_WAREHOUSE_OR_TRANSFER",
+      "assignment": "SOURCE_BRANCH_FOR_CREATE_APPROVE_DISPATCH; DESTINATION_BRANCH_FOR_RECEIVE; MAKER_CHECKER_APPROVAL",
+      "runtimeTest": "WarehouseInventoryControllerAuthorizationTest; WarehouseInventoryServiceAuthorizationTest; RuntimeAuthorizationEndpointInventoryTest"
+    },
+    "WarehouseInventoryController#transfers": {
+      "actor": "VENDOR",
+      "scope": "AUTHENTICATED_TENANT_AND_ACTIVE_BRANCH; TENANT_QUALIFIED_WAREHOUSE_OR_TRANSFER",
+      "assignment": "SOURCE_BRANCH_FOR_CREATE_APPROVE_DISPATCH; DESTINATION_BRANCH_FOR_RECEIVE; MAKER_CHECKER_APPROVAL",
+      "runtimeTest": "WarehouseInventoryControllerAuthorizationTest; WarehouseInventoryServiceAuthorizationTest; RuntimeAuthorizationEndpointInventoryTest"
+    },
+    "WarehouseInventoryController#transfer": {
+      "actor": "VENDOR",
+      "scope": "AUTHENTICATED_TENANT_AND_ACTIVE_BRANCH; TENANT_QUALIFIED_WAREHOUSE_OR_TRANSFER",
+      "assignment": "SOURCE_BRANCH_FOR_CREATE_APPROVE_DISPATCH; DESTINATION_BRANCH_FOR_RECEIVE; MAKER_CHECKER_APPROVAL",
+      "runtimeTest": "WarehouseInventoryControllerAuthorizationTest; WarehouseInventoryServiceAuthorizationTest; RuntimeAuthorizationEndpointInventoryTest"
+    },
+    "WarehouseInventoryController#createTransfer": {
+      "actor": "VENDOR",
+      "scope": "AUTHENTICATED_TENANT_AND_ACTIVE_BRANCH; TENANT_QUALIFIED_WAREHOUSE_OR_TRANSFER",
+      "assignment": "SOURCE_BRANCH_FOR_CREATE_APPROVE_DISPATCH; DESTINATION_BRANCH_FOR_RECEIVE; MAKER_CHECKER_APPROVAL",
+      "runtimeTest": "WarehouseInventoryControllerAuthorizationTest; WarehouseInventoryServiceAuthorizationTest; RuntimeAuthorizationEndpointInventoryTest"
+    },
+    "WarehouseInventoryController#approve": {
+      "actor": "VENDOR",
+      "scope": "AUTHENTICATED_TENANT_AND_ACTIVE_BRANCH; TENANT_QUALIFIED_WAREHOUSE_OR_TRANSFER",
+      "assignment": "SOURCE_BRANCH_FOR_CREATE_APPROVE_DISPATCH; DESTINATION_BRANCH_FOR_RECEIVE; MAKER_CHECKER_APPROVAL",
+      "runtimeTest": "WarehouseInventoryControllerAuthorizationTest; WarehouseInventoryServiceAuthorizationTest; RuntimeAuthorizationEndpointInventoryTest"
+    },
+    "WarehouseInventoryController#dispatch": {
+      "actor": "VENDOR",
+      "scope": "AUTHENTICATED_TENANT_AND_ACTIVE_BRANCH; TENANT_QUALIFIED_WAREHOUSE_OR_TRANSFER",
+      "assignment": "SOURCE_BRANCH_FOR_CREATE_APPROVE_DISPATCH; DESTINATION_BRANCH_FOR_RECEIVE; MAKER_CHECKER_APPROVAL",
+      "runtimeTest": "WarehouseInventoryControllerAuthorizationTest; WarehouseInventoryServiceAuthorizationTest; RuntimeAuthorizationEndpointInventoryTest"
+    },
+    "WarehouseInventoryController#receive": {
+      "actor": "VENDOR",
+      "scope": "AUTHENTICATED_TENANT_AND_ACTIVE_BRANCH; TENANT_QUALIFIED_WAREHOUSE_OR_TRANSFER",
+      "assignment": "SOURCE_BRANCH_FOR_CREATE_APPROVE_DISPATCH; DESTINATION_BRANCH_FOR_RECEIVE; MAKER_CHECKER_APPROVAL",
+      "runtimeTest": "WarehouseInventoryControllerAuthorizationTest; WarehouseInventoryServiceAuthorizationTest; RuntimeAuthorizationEndpointInventoryTest"
+    },
+    "WarehouseInventoryController#warehouseStock": {
+      "actor": "VENDOR",
+      "scope": "AUTHENTICATED_TENANT_AND_ACTIVE_BRANCH; TENANT_QUALIFIED_WAREHOUSE_AND_PRODUCT",
+      "assignment": "ACTIVE_BRANCH_WAREHOUSE_ONLY",
+      "runtimeTest": "WarehouseInventoryControllerAuthorizationTest; WarehouseInventoryServiceAuthorizationTest; RuntimeAuthorizationEndpointInventoryTest"
+    },
+    "WarehouseInventoryController#cancel": {
+      "actor": "VENDOR",
+      "scope": "AUTHENTICATED_TENANT_AND_SOURCE_BRANCH; TENANT_QUALIFIED_TRANSFER",
+      "assignment": "SOURCE_BRANCH_ONLY; DRAFT_CREATOR_OR_APPROVED_TRANSFER_MANAGER; UNDISPATCHED_STATE",
+      "runtimeTest": "WarehouseInventoryControllerAuthorizationTest; WarehouseInventoryServiceAuthorizationTest; RuntimeAuthorizationEndpointInventoryTest"
+    },
+    "OnlineOrderController#customerWorkspace": {
+      "actor": "CUSTOMER",
+      "scope": "GLOBAL_CUSTOMER_PAID_ONLINE_ORDER_OWNERSHIP",
+      "assignment": "CustomerAccess and OrderHistoryService resolve authenticated global customer; tenant is server-derived",
+      "runtimeTest": "OnlineReturnControllerAuthorizationTest"
+    },
+    "OnlineOrderController#createCustomer": {
+      "actor": "CUSTOMER",
+      "scope": "GLOBAL_CUSTOMER_PAID_ONLINE_ORDER_DELIVERED_SHIPMENT",
+      "assignment": "Authenticated customer owns paid ONLINE order; order row locked; vendor policy, delivered event and remaining quantities rechecked; idempotency key",
+      "runtimeTest": "OnlineReturnControllerAuthorizationTest"
+    },
+    "OnlineOrderController#vendorList": {
+      "actor": "VENDOR",
+      "scope": "AUTHENTICATED_VENDOR_TENANT_ONLY",
+      "assignment": "RETURN_VIEW; all return/item/event queries constrain tenant_id to active membership",
+      "runtimeTest": "OnlineReturnControllerAuthorizationTest"
+    },
+    "OnlineOrderController#vendorDecision": {
+      "actor": "VENDOR",
+      "scope": "AUTHENTICATED_VENDOR_TENANT_RETURN",
+      "assignment": "RETURN_APPROVE; tenant-qualified row lock, expected version, internal reason, customer message and immutable event",
+      "runtimeTest": "OnlineReturnControllerAuthorizationTest"
+    },
+    "OnlineOrderController#vendorPolicy": {
+      "actor": "VENDOR",
+      "scope": "AUTHENTICATED_VENDOR_TENANT_ONLY",
+      "assignment": "RETURN_VIEW; missing policy resolves to zero days (disabled)",
+      "runtimeTest": "OnlineReturnControllerAuthorizationTest"
+    },
+    "OnlineOrderController#updatePolicy": {
+      "actor": "VENDOR",
+      "scope": "AUTHENTICATED_VENDOR_TENANT_ONLY",
+      "assignment": "RETURN_APPROVE; tenant lock, optimistic version, 0..365 days, reason and immutable policy event",
+      "runtimeTest": "OnlineReturnControllerAuthorizationTest"
+    },
+    "ServiceSlaEscalationController#policies": {
+      "actor": "VENDOR",
+      "scope": "AUTHENTICATED_VENDOR_TENANT_SLA_ESCALATION_POLICY_SCOPE",
+      "assignment": "SERVICE_VIEW; return only escalation policies owned by the authenticated tenant",
+      "runtimeTest": "ServiceSlaEscalationControllerAuthorizationTest#serviceViewCanReadPoliciesAndEscalationQueue"
+    },
+    "ServiceSlaEscalationController#savePolicy": {
+      "actor": "VENDOR",
+      "scope": "AUTHENTICATED_VENDOR_TENANT_SLA_ESCALATION_POLICY_MUTATION_SCOPE",
+      "assignment": "SERVICE_ASSIGN; policy levels, recipient role and delay are validated; mandatory reason is append-only audited",
+      "runtimeTest": "ServiceSlaEscalationControllerAuthorizationTest#serviceAssignCanSaveAnEscalationPolicy"
+    },
+    "ServiceSlaEscalationController#queue": {
+      "actor": "VENDOR",
+      "scope": "AUTHENTICATED_VENDOR_TENANT_SLA_ESCALATION_QUEUE_SCOPE",
+      "assignment": "SERVICE_VIEW; return only escalations belonging to the authenticated tenant and expose acknowledgement state",
+      "runtimeTest": "ServiceSlaEscalationControllerAuthorizationTest#serviceViewCanReadPoliciesAndEscalationQueue"
+    },
+    "ServiceSlaEscalationController#acknowledge": {
+      "actor": "VENDOR",
+      "scope": "AUTHENTICATED_VENDOR_TENANT_ESCALATION_ACKNOWLEDGEMENT_SCOPE",
+      "assignment": "SERVICE_UPDATE; lock and acknowledge only the tenant-owned escalation, requiring a note and append-only event",
+      "runtimeTest": "ServiceSlaEscalationControllerAuthorizationTest#serviceUpdateCanAcknowledgeEscalation"
+    },
+    "VendorShipmentController#serialAssets": {
+      "actor": "VENDOR",
+      "scope": "TENANT_SHIPMENT_SERIAL_ASSETS",
+      "assignment": "ACTIVE_VENDOR_MEMBERSHIP_AND_SHIPMENT_VIEW",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; ShipmentControllerAuthorizationTest; ShipmentServiceAuthorizationBoundaryTest"
+    },
+    "VendorShipmentController#captureSerialAssets": {
+      "actor": "VENDOR",
+      "scope": "TENANT_PAID_ORDER_LINE_SERIAL_ASSET_CAPTURE",
+      "assignment": "ACTIVE_VENDOR_MEMBERSHIP_AND_SHIPMENT_UPDATE",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; ShipmentControllerAuthorizationTest; ShipmentServiceAuthorizationBoundaryTest"
+    },
+    "CustomerShipmentController#customerSerialAssets": {
+      "actor": "CUSTOMER",
+      "scope": "GLOBAL_CUSTOMER_OWNED_ORDER_SERIAL_ASSETS",
+      "assignment": "CUSTOMER_IDENTITY_AND_PAID_ORDER_OWNERSHIP",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; ShipmentControllerAuthorizationTest; ShipmentServiceAuthorizationBoundaryTest"
+    },
+    "InstallationController#completeChecklistItem": {
+      "actor": "VENDOR",
+      "scope": "AUTHENTICATED_VENDOR_TENANT_ASSIGNED_INSTALLATION",
+      "assignment": "INSTALLATION_UPDATE; tenant-qualified installation and checklist item locks; assigned engineer or INSTALLATION_ASSIGN actor only; optimistic version; immutable checklist history and transactional outbox; commissioning separately requires INSTALLATION_COMMISSION after required items are complete",
+      "runtimeTest": "InstallationControllerAuthorizationTest#assignedEngineerCanCompleteInstallationChecklistItems"
+    },
+    "MarketplaceController#storefront": {
+      "actor": "PUBLIC",
+      "scope": "platform-selected-active-vendor",
+      "assignment": "Seller is resolved exclusively from audited Platform Super Admin marketplace configuration; request paths and customer input cannot select another tenant.",
+      "runtimeTest": "TenantServiceDirectoryValidationTest#onlyThePlatformSelectedActiveTenantIsAvailableToPublicShopping"
+    },
+    "MarketplaceController#putPackage": {
+      "actor": "CUSTOMER",
+      "scope": "CUSTOMER_OWNED_SINGLE_VENDOR_CART",
+      "assignment": "CUSTOMER_ID_FROM_AUTHENTICATED_IDENTITY; selected online seller is resolved server-side",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest; CartServiceAuthorizationBoundaryTest"
+    },
+    "MarketplaceController#removePackage": {
+      "actor": "CUSTOMER",
+      "scope": "CUSTOMER_OWNED_SINGLE_VENDOR_CART",
+      "assignment": "CUSTOMER_ID_FROM_AUTHENTICATED_IDENTITY; selected online seller is resolved server-side",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest; CartServiceAuthorizationBoundaryTest"
+    },
+    "SolarPackageController#publicPackage": {
+      "actor": "PUBLIC",
+      "scope": "PUBLISHED_TENANT_SOLAR_PACKAGE_AND_COMPONENTS",
+      "assignment": "Only the platform-selected active vendor slug is eligible; package and every component must remain published and tenant-owned",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; SolarPackageControllerAuthorizationTest#publicPackageDetailIsAnonymous"
+    }
+  },
+  "operationPolicyKey": "ControllerSimpleName#JavaMethodName"
+}

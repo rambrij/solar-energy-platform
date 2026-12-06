@@ -161,7 +161,7 @@ EMPTY -> ACTIVE_VENDOR_CART -> CHECKOUT_IN_PROGRESS -> CONVERTED
 
 - First valid item fixes the cart tenant.
 - Mixed-vendor insertion returns a conflict; the backend does not silently replace or clear the cart.
-- Vendor switch requires explicit customer confirmation.
+- Customers cannot switch online vendors. The Platform Super Admin alone changes the selected public seller; previous-seller carts become ineligible but remain preserved.
 - Checkout revalidates active tenant, product publication, price/tax/discount, stock, shipping eligibility and vendor merchant-account readiness.
 
 ### Online order

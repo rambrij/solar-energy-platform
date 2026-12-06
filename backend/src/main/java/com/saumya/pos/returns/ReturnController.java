@@ -13,11 +13,6 @@ public class ReturnController {
         this.service = service;
     }
     
-    @GetMapping
-    Object list(@RequestParam(defaultValue = "REQUESTED") String state) {
-        return service.list(state);
-    }
-    
     @GetMapping("/{id}")
     Object get(@PathVariable String id) {
         return service.get(id);

@@ -15,6 +15,7 @@ public interface PosCatalogRepository extends Repository<Product,Long> {
  where p.tenant_id=:tenant and p.published=TRUE
  and ((:exact=FALSE and (lower(p.name) like :pattern escape '!' or lower(p.sku) like :pattern escape '!' or lower(p.barcode) like :pattern escape '!')) or (:exact=TRUE and (lower(p.sku)=:code or lower(p.barcode)=:code)))
  and (:categoryId=0 or pc.category_id=:categoryId) and (:other=FALSE or pc.category_id is null)
+ and (:brand='' or lower(trim(p.brand))=:brand)
  and (:stockOnly=FALSE or coalesce(stock.available,0)>0)
  order by
  case when :ordering='price-low' then round(p.price*(100-coalesce(offer.percent,0))/100,2) end asc,
@@ -30,8 +31,9 @@ public interface PosCatalogRepository extends Repository<Product,Long> {
  where p.tenant_id=:tenant and p.published=TRUE
  and ((:exact=FALSE and (lower(p.name) like :pattern escape '!' or lower(p.sku) like :pattern escape '!' or lower(p.barcode) like :pattern escape '!')) or (:exact=TRUE and (lower(p.sku)=:code or lower(p.barcode)=:code)))
  and (:categoryId=0 or pc.category_id=:categoryId) and (:other=FALSE or pc.category_id is null)
+ and (:brand='' or lower(trim(p.brand))=:brand)
  and (:stockOnly=FALSE or coalesce(stock.available,0)>0)
  """,nativeQuery=true)
- Page<PosCatalogRow> search(long tenant,long branch,String pattern,String code,boolean exact,long categoryId,boolean other,boolean stockOnly,String ordering,Pageable pageable);
+ Page<PosCatalogRow> search(long tenant,long branch,String pattern,String code,boolean exact,long categoryId,boolean other,String brand,boolean stockOnly,String ordering,Pageable pageable);
  long countByTenantIdAndPublishedTrue(long tenant);
 }

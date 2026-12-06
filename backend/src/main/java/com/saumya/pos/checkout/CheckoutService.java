@@ -25,14 +25,21 @@ import static org.springframework.http.HttpStatus.*;
 @Service @Transactional
 public class CheckoutService {
  @org.springframework.beans.factory.annotation.Autowired private CheckoutReceiptService receipts;
+ @org.springframework.beans.factory.annotation.Autowired private ShippingEligibility shipping;
  @org.springframework.beans.factory.annotation.Autowired private SaleDocumentsService documents;
  @org.springframework.beans.factory.annotation.Autowired private BuyerDetailsService buyers;
  @org.springframework.beans.factory.annotation.Autowired private org.springframework.context.ApplicationEventPublisher events;
     @org.springframework.beans.factory.annotation.Autowired private PaymentAttemptRepository paymentAttempts;
+    @org.springframework.beans.factory.annotation.Autowired private com.saumya.pos.checkout.internal.OrderPackageLineRepository packageOrderLines;
+    @org.springframework.beans.factory.annotation.Autowired private com.saumya.pos.checkout.internal.OrderPackageComponentRepository packageOrderComponents;
+    @org.springframework.beans.factory.annotation.Autowired private com.saumya.pos.catalog.SolarPackageService solarPackages;
     @org.springframework.beans.factory.annotation.Autowired private PaymentPolicy paymentPolicy;
+    @org.springframework.beans.factory.annotation.Autowired private VendorPaymentAdapter onlinePaymentAdapter;
+    @org.springframework.beans.factory.annotation.Autowired private VendorPaymentAccountRepository vendorPaymentAccounts;
     @org.springframework.beans.factory.annotation.Autowired private BranchPolicyService terminalPolicies;
     @org.springframework.beans.factory.annotation.Autowired private SaleDiscountService discounts;
  @org.springframework.beans.factory.annotation.Autowired private TenantEntitlementPolicy entitlements;
+  @org.springframework.beans.factory.annotation.Autowired private com.saumya.pos.tenant.TenantLifecycleService tenantLifecycle;
     private final DraftRepository orders;private final DraftLineRepository lines;private final CartService carts;
     private final CustomerAccess customers;private final CatalogService catalogue;private final InventoryService stock;
     private final PosService retail;private final Pricing pricing;private final Clock clock;private final long ttl;private final DraftRecoveryPolicy recoveryPolicy;
@@ -40,33 +47,95 @@ public class CheckoutService {
         if(ttl<60||ttl>3600)throw new IllegalArgumentException("Reservation TTL must be 60..3600 seconds");
         this.orders=orders;this.lines=lines;this.carts=carts;this.customers=customers;this.catalogue=catalogue;this.stock=stock;this.retail=retail;this.pricing=pricing;this.clock=clock;this.ttl=ttl;this.recoveryPolicy=recoveryPolicy;
     }
+    public record QuotationLineSnapshot(long productId,String name,int quantity,BigDecimal listPrice,BigDecimal unitPrice,BigDecimal discountPercent,BigDecimal taxRate,BigDecimal tax,BigDecimal total) {}
     public record Item(@Positive long productId,@Min(1) @Max(10000) int quantity) {}
     public record PosDraft(@NotBlank String sessionId,@NotEmpty @Size(max=100) List<@Valid Item> items,boolean invoiceRequested,SaleDiscountService.Request discounts,@Valid BuyerDetailsPolicy.Input buyer) {}
-    public record OnlineDraft(@NotBlank @Size(max=36) String expectedCartId) {}
+    public record OnlineDraft(@NotBlank @Size(max=36) String expectedCartId, @Size(max=1000) String deliveryAddress) {
+        public OnlineDraft(String expectedCartId) { this(expectedCartId, null); }
+    }
     public record CashSale(@NotBlank String sessionId,@NotEmpty @Size(max=100) List<@Valid Item> items,@NotNull @DecimalMin("0.00") @Digits(integer=12,fraction=2) BigDecimal cashReceived,boolean invoiceRequested,SaleDiscountService.Request discounts,@Valid BuyerDetailsPolicy.Input buyer) {}
     public record Cash(@NotNull @DecimalMin("0.00") @Digits(integer=12,fraction=2) BigDecimal cashReceived) {}
     public record Cancel(@NotBlank @Size(max=250) String reason) {}
     public record Line(long productId,String name,int quantity,BigDecimal unitPrice,BigDecimal taxRate,BigDecimal tax,BigDecimal total,BigDecimal listPrice,BigDecimal discount) {}
-    public record Draft(String id,String vendorName,String channel,String status,Instant expiresAt,BigDecimal total,List<Line> items,boolean paymentAvailable,String message,String sessionId,boolean expired) {}
+    public record PackageLine(long packageId,String sku,String name,String brand,String systemType,boolean batteryIncluded,
+        int quantity,BigDecimal unitPrice,BigDecimal taxRate,BigDecimal tax,BigDecimal total,String warrantySummary,
+        String technicalSpecifications,String description,BigDecimal systemCapacityKw) {}
+    public record Draft(String id,String vendorName,String channel,String status,Instant expiresAt,BigDecimal total,
+        List<Line> items,boolean paymentAvailable,String message,String sessionId,boolean expired,List<PackageLine> packages) {
+        public Draft(String id,String vendorName,String channel,String status,Instant expiresAt,BigDecimal total,
+                List<Line> items,boolean paymentAvailable,String message,String sessionId,boolean expired){
+            this(id,vendorName,channel,status,expiresAt,total,items,paymentAvailable,message,sessionId,expired,List.of());
+        }
+    }
     private ResponseStatusException missing(){return new ResponseStatusException(NOT_FOUND,"Draft unavailable");}
     private void conflict(String message){throw new ResponseStatusException(CONFLICT,message);}
     private String sha(String value){try{return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8)));}catch(java.security.NoSuchAlgorithmException e){throw new IllegalStateException(e);}}
     private String key(String actor,String key){if(key==null||!key.matches("[A-Za-z0-9_-]{8,80}"))throw new ResponseStatusException(BAD_REQUEST,"Valid Idempotency-Key required");return "draft-"+sha(actor+"|"+key);}
     private List<DraftLine> stored(DraftOrder order){return lines.lines(order.tenant(),order.id());}
-    private Draft view(DraftOrder order){boolean expired=recoveryPolicy.expired(order.status(),order.expires(),clock.instant());return new Draft(order.id(),catalogue.vendor(order.tenant()).name(),order.channel(),order.status(),order.expires(),order.total(),stored(order).stream().map(l->new Line(l.product(),l.name(),l.quantity(),l.price(),l.rate(),l.tax(),l.total(),l.listPrice(),l.discount())).toList(),("ONLINE".equals(order.channel())?paymentPolicy.enabled():terminalPolicies.find(order.tenant(),order.branch()).map(BranchPolicyService.Policy::enabled).orElse(false))&&!expired&&"DRAFT".equals(order.status()),recoveryPolicy.message(order.status(),expired),order.session(),expired);}
+    private boolean onlinePaymentAvailable(DraftOrder order){
+        if(onlinePaymentAdapter==null||!onlinePaymentAdapter.available())return false;
+        if("MOCK".equals(onlinePaymentAdapter.paymentMode()))return paymentPolicy!=null&&paymentPolicy.enabled();
+        if(!"LIVE".equals(onlinePaymentAdapter.paymentMode())||vendorPaymentAccounts==null
+                ||onlinePaymentAdapter.providerKey()==null||onlinePaymentAdapter.providerKey().isBlank())return false;
+        return vendorPaymentAccounts.findByTenantIdAndProviderKey(order.tenant(),onlinePaymentAdapter.providerKey())
+            .filter(account->"VERIFIED".equals(account.status())&&account.merchantAccountReference()!=null&&account.merchantAccountReference().length()<=80).isPresent();
+    }
+    private Draft view(DraftOrder order){
+        boolean expired=recoveryPolicy.expired(order.status(),order.expires(),clock.instant());
+        boolean paymentAvailable=("ONLINE".equals(order.channel())?onlinePaymentAvailable(order)
+            :terminalPolicies.find(order.tenant(),order.branch()).map(BranchPolicyService.Policy::enabled).orElse(false))
+            &&!expired&&"DRAFT".equals(order.status());
+        return new Draft(order.id(),catalogue.vendor(order.tenant()).name(),order.channel(),order.status(),
+            order.expires(),order.total(),stored(order).stream().map(l->new Line(l.product(),l.name(),l.quantity(),
+            l.price(),l.rate(),l.tax(),l.total(),l.listPrice(),l.discount())).toList(),paymentAvailable,
+            recoveryPolicy.message(order.status(),expired),order.session(),expired,packageLines(order));
+    }
+    private List<PackageLine> packageLines(DraftOrder order){
+        if(packageOrderLines==null)return List.of();
+        return packageOrderLines.findByIdTenantIdAndIdOrderIdOrderByIdPackageId(order.tenant(),order.id()).stream()
+            .map(line->new PackageLine(line.packageId(),line.sku(),line.name(),line.brand(),line.systemType(),
+                line.batteryIncluded(),line.quantity(),line.unitPrice(),line.taxRate(),line.tax(),line.total(),
+                line.warrantySummary(),line.technicalSpecifications(),line.description(),line.systemCapacityKw())).toList();
+    }
     private Draft replay(DraftOrder order,String hash){if(!hash.equals(order.hash()))conflict("Idempotency key already used for a different draft request");return view(order);}
+    private BuyerDetailsPolicy.Input deliveryDetails(String address) {
+        if(address==null)return null;
+        var delivery=buyers.canonical(new BuyerDetailsPolicy.Input(null,null,null,address));
+        if(delivery==null)throw new ResponseStatusException(BAD_REQUEST,"Enter a delivery address");
+        return delivery;
+    }
+
     public Draft online(String username,String clientKey,OnlineDraft request){
         retail.authorizeCustomer(username);
-        long customer=customers.resolve(username);customers.lock(customer);String key=key("ONLINE:"+customer,clientKey),hash=sha(request.expectedCartId());
-        var prior=orders.findByCustomerIdAndKey(customer,key);if(prior.isPresent())return replay(prior.get(),hash);
-        var cart=carts.cart(customer);if(!Objects.equals(cart.id(),request.expectedCartId())||cart.items().isEmpty())conflict("Cart changed or is empty; reload first");
+        long customer=customers.resolve(username);customers.lock(customer);
+        var delivery=deliveryDetails(request.deliveryAddress());
+        String key=key("ONLINE:"+customer,clientKey);
+        var prior=orders.findByCustomerIdAndKey(customer,key);
+        var cart=carts.cart(customer);
+        if(!Objects.equals(cart.id(),request.expectedCartId())||(cart.items().isEmpty()&&cart.packages().isEmpty()))
+            conflict("Cart changed or is empty; reload first");
+        StringBuilder cartFingerprint=new StringBuilder(request.expectedCartId());
+        cart.items().stream().sorted(Comparator.comparingLong(CartService.CartLine::productId))
+            .forEach(line->cartFingerprint.append("|P:").append(line.productId()).append(':').append(line.quantity()));
+        cart.packages().stream().sorted(Comparator.comparingLong(CartService.PackageCartLine::packageId))
+            .forEach(line->cartFingerprint.append("|S:").append(line.packageId()).append(':').append(line.quantity())
+                .append(':').append(line.packageVersion()).append(':').append(line.unitPrice()).append(':').append(line.taxRate()));
+        String hash=sha(cartFingerprint+(delivery==null?"":"|DELIVERY|"+buyers.fingerprint(delivery)));
+        if(prior.isPresent())return replay(prior.get(),hash);
+        if(cart.items().stream().anyMatch(line->!line.available())
+                ||cart.packages().stream().anyMatch(line->!line.available()||line.priceChanged()))
+            conflict("Cart contains unavailable items or a solar package whose price/details changed; review the cart first");
         var vendor=catalogue.activeVendor(cart.vendorSlug());
         if(entitlements==null)throw new ResponseStatusException(FORBIDDEN,"Tenant entitlement policy unavailable");
         entitlements.requireFeature(vendor.id(),"ORDERS",true);
         entitlements.requireFeature(vendor.id(),"CATALOG",false);
+        if(shipping!=null)shipping.requireEligible(vendor.slug(),delivery==null?null:delivery.address());
         long branch=catalogue.onlineBranch(vendor.id());
-        return create(vendor.id(),customer,null,null,null,"ONLINE",key,hash,branch,"ONLINE:"+customer,
-            cart.items().stream().map(i->new Item(i.productId(),i.quantity())).toList(),false,null);
+        var draft=create(vendor.id(),customer,null,null,null,"ONLINE",key,hash,branch,"ONLINE:"+customer,
+            cart.items().stream().map(i->new Item(i.productId(),i.quantity())).toList(),false,null,
+            carts.packageItemsForCheckout(customer,request.expectedCartId()));
+        if(delivery!=null)buyers.capture(vendor.id(),draft.id(),delivery,false);
+        return draft;
     }
     
     public Draft pos(String username, String clientKey, PosDraft request) {
@@ -92,23 +161,151 @@ public class CheckoutService {
         var config=terminalPolicies.find(scope.tenant(),scope.branch()).orElseThrow(this::missing);buyers.capture(scope.tenant(),result.id(),buyer,config.buyerDetailsRequired()&&(config.invoiceRequired()||request.invoiceRequested()));
         retail.draftAudit(scope,"DRAFT_RESERVE",result.id());return result;
     }
+    /**
+     * Converts an already accepted, server-priced quotation into the normal ONLINE order draft.
+     * The quotation id is the stable idempotency namespace, so replay cannot create a second order.
+     * Caller must be the same authenticated global customer whose identity accepted the quote.
+     */
+    public Draft fromAcceptedQuotation(long tenant,long customer,long quotationId,
+            BigDecimal quotedTotal,List<QuotationLineSnapshot> snapshots,String deliveryAddress){
+        var authentication=org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+        if(authentication==null||!authentication.isAuthenticated())
+            throw new ResponseStatusException(UNAUTHORIZED,"Authenticated customer required");
+        long resolved=customers.resolve(authentication.getName());
+        if(resolved!=customer)throw new ResponseStatusException(FORBIDDEN,"Quotation customer identity mismatch");
+        customers.lock(customer);
+        if(tenant<=0||quotationId<=0||snapshots==null||snapshots.isEmpty()||snapshots.size()>100
+                ||quotedTotal==null||quotedTotal.signum()<0)
+            throw new ResponseStatusException(BAD_REQUEST,"Accepted quotation snapshots are invalid");
+
+        String orderKey=key("QUOTATION:"+tenant+":"+quotationId,"accepted-quotation");
+        StringBuilder fingerprint=new StringBuilder("QUOTATION|").append(tenant).append('|')
+            .append(customer).append('|').append(quotationId).append('|').append(quotedTotal.toPlainString());
+        snapshots.stream().sorted(Comparator.comparingLong(QuotationLineSnapshot::productId)).forEach(line ->
+            fingerprint.append('|').append(line.productId()).append(':').append(line.quantity()).append(':')
+                .append(line.unitPrice()).append(':').append(line.taxRate()).append(':')
+                .append(line.tax()).append(':').append(line.total()).append(':').append(line.name()));
+        String requestHash=sha(fingerprint.toString());
+        var prior=orders.findByTenantIdAndKey(tenant,orderKey);
+        if(prior.isPresent()){
+            DraftOrder existing=prior.get();
+            if(!Objects.equals(existing.customer(),customer)||!"ONLINE".equals(existing.channel()))
+                throw missing();
+            return replay(existing,requestHash);
+        }
+
+        var vendor=catalogue.vendor(tenant);
+        if(!vendor.active())throw new ResponseStatusException(FORBIDDEN,"Vendor is not active for order conversion");
+        if(entitlements==null)throw new ResponseStatusException(FORBIDDEN,"Tenant entitlement policy unavailable");
+        entitlements.requireFeature(tenant,"ORDERS",true);
+        entitlements.requireFeature(tenant,"CATALOG",false);
+        var delivery=deliveryDetails(deliveryAddress);
+        if(shipping!=null)shipping.requireEligible(vendor.slug(),delivery==null?null:delivery.address());
+        long branch=catalogue.onlineBranch(tenant);
+        String owner="ONLINE:"+customer;
+        if(orders.existsByTenantIdAndDraftOwner(tenant,owner))
+            conflict("Resolve the existing reserved draft before converting this quotation");
+
+        String id=UUID.randomUUID().toString();
+        Instant expires=clock.instant().plusSeconds(ttl);
+        List<DraftLine> saved=new ArrayList<>();
+        Set<Long> seen=new HashSet<>();
+        BigDecimal calculatedTotal=BigDecimal.ZERO;
+        for(QuotationLineSnapshot line:snapshots.stream()
+                .sorted(Comparator.comparingLong(QuotationLineSnapshot::productId)).toList()){
+            if(line.productId()<=0||line.quantity()<1||line.quantity()>10000||!seen.add(line.productId()))
+                throw new ResponseStatusException(BAD_REQUEST,"Quotation contains an invalid or duplicate product line");
+            if(line.name()==null||line.name().isBlank()||line.name().length()>160
+                    ||line.listPrice()==null||line.unitPrice()==null||line.discountPercent()==null
+                    ||line.taxRate()==null||line.tax()==null||line.total()==null
+                    ||line.listPrice().signum()<0||line.unitPrice().signum()<0
+                    ||line.discountPercent().signum()<0||line.discountPercent().compareTo(new BigDecimal("100"))>0
+                    ||line.taxRate().signum()<0||line.taxRate().compareTo(new BigDecimal("100"))>0)
+                throw new ResponseStatusException(BAD_REQUEST,"Quotation line snapshot is invalid");
+
+            catalogue.lockForSale(tenant,line.productId()); // revalidate same-tenant product remains published
+            var amount=pricing.line(line.unitPrice(),line.taxRate(),line.quantity());
+            if(amount.tax().compareTo(line.tax())!=0||amount.total().compareTo(line.total())!=0)
+                throw new ResponseStatusException(CONFLICT,"Quotation price snapshot failed integrity validation");
+            calculatedTotal=calculatedTotal.add(line.total());
+            saved.add(new DraftLine(tenant,id,line.productId(),line.name(),line.quantity(),
+                line.unitPrice(),line.taxRate(),line.tax(),line.total(),line.listPrice(),line.discountPercent()));
+        }
+        if(calculatedTotal.compareTo(quotedTotal)!=0)
+            throw new ResponseStatusException(CONFLICT,"Quotation total does not match its immutable line snapshots");
+
+        var order=orders.saveAndFlush(new DraftOrder(id,tenant,customer,null,null,null,"ONLINE",
+            orderKey,requestHash,calculatedTotal,branch,owner,expires,false));
+        lines.saveAllAndFlush(saved);
+        for(var line:saved)stock.reserve(tenant,branch,line.product(),line.quantity(),id,expires);
+        if(delivery!=null)buyers.capture(tenant,id,delivery,false);
+        return view(order);
+    }
+
     private Draft create(long tenant,Long customer,Long posBranch,String cashier,String session,String channel,String key,String hash,long branch,String owner,List<Item> items,boolean invoice,SaleDiscountService.Request discountRequest){
-        if(items.isEmpty()||items.size()>100)throw new ResponseStatusException(BAD_REQUEST,"Draft requires 1..100 distinct products");
+        return create(tenant,customer,posBranch,cashier,session,channel,key,hash,branch,owner,items,invoice,discountRequest,List.of());
+    }
+    private Draft create(long tenant,Long customer,Long posBranch,String cashier,String session,String channel,String key,String hash,long branch,String owner,
+            List<Item> items,boolean invoice,SaleDiscountService.Request discountRequest,List<CartService.PackagePurchaseLine> packageItems){
+        int productCount=items==null?0:items.size(),packageCount=packageItems==null?0:packageItems.size();
+        if(productCount+packageCount==0||productCount+packageCount>100)
+            throw new ResponseStatusException(BAD_REQUEST,"Draft requires 1..100 distinct products or solar packages");
         if(orders.existsByTenantIdAndDraftOwner(tenant,owner))conflict("Resolve the existing reserved draft first");
         String id=UUID.randomUUID().toString();Instant expires=clock.instant().plusSeconds(ttl);BigDecimal total=BigDecimal.ZERO;
         var saved=new ArrayList<DraftLine>();var seen=new HashSet<Long>();
+        var requiredStock=new LinkedHashMap<Long,Integer>();
         for(var item:items.stream().sorted(Comparator.comparingLong(Item::productId)).toList()){
             if(!seen.add(item.productId()))conflict("Duplicate product");
             var p=catalogue.lockForSale(tenant,item.productId());var amount=pricing.line(p.price(),p.taxRate(),item.quantity());total=total.add(amount.total());
             saved.add(new DraftLine(tenant,id,p.id(),p.name(),item.quantity(),p.price(),p.taxRate(),amount.tax(),amount.total(),p.listPrice(),p.discountPercent()));
+            requiredStock.put(p.id(),item.quantity());
         }
-        var priced=discounts.calculate(tenant,saved.stream().map(l->new com.saumya.pos.shared.BillPricing.Input(l.product(),l.price(),l.quantity(),l.rate(),BigDecimal.ZERO)).toList(),discountRequest);
+        var packageHeaders=new ArrayList<com.saumya.pos.checkout.internal.OrderPackageLine>();
+        var packageComponents=new ArrayList<com.saumya.pos.checkout.internal.OrderPackageComponent>();
+        BigDecimal packageTotal=BigDecimal.ZERO;
+        for(var cartItem:(packageItems==null?List.<CartService.PackagePurchaseLine>of():packageItems).stream()
+                .sorted(Comparator.comparingLong(CartService.PackagePurchaseLine::packageId)).toList()){
+            if(solarPackages==null||packageOrderLines==null||packageOrderComponents==null)
+                throw new ResponseStatusException(SERVICE_UNAVAILABLE,"Solar package checkout is unavailable");
+            var current=solarPackages.publicPackageForCheckout(catalogue.vendor(tenant).slug(),cartItem.packageId(),cartItem.quantity());
+            if(current==null||!current.inStock())
+                throw new ResponseStatusException(CONFLICT,"Solar package or one of its components is unavailable");
+            if(current.version()!=cartItem.packageVersion()
+                    ||current.packagePrice().compareTo(cartItem.unitPrice())!=0
+                    ||current.taxRate().compareTo(cartItem.taxRate())!=0)
+                throw new ResponseStatusException(CONFLICT,"Solar package changed after it was added to the cart; review the current package price and details");
+            var amount=pricing.line(current.packagePrice(),current.taxRate(),cartItem.quantity());
+            packageTotal=packageTotal.add(amount.total());
+            packageHeaders.add(new com.saumya.pos.checkout.internal.OrderPackageLine(tenant,id,current.id(),current.version(),
+                current.sku(),current.name(),current.brand(),current.systemType(),current.batteryIncluded(),
+                current.warrantySummary(),current.technicalSpecifications(),current.description(),current.systemCapacityKw(),
+                cartItem.quantity(),current.packagePrice(),current.taxRate(),amount.tax(),amount.total()));
+            for(var component:current.items()){
+                int required;
+                try{required=Math.multiplyExact(component.quantity(),cartItem.quantity());
+                    requiredStock.merge(component.productId(),required,Math::addExact);}
+                catch(ArithmeticException overflow){throw new ResponseStatusException(BAD_REQUEST,"Solar package component quantity exceeds supported limits");}
+                packageComponents.add(new com.saumya.pos.checkout.internal.OrderPackageComponent(tenant,id,current.id(),
+                    component.productId(),component.componentRole(),component.sku(),component.name(),component.quantity(),
+                    component.unitPrice(),component.taxRate(),component.ratedPowerWatts(),component.maxPvArrayWatts(),
+                    component.batteryBusVoltageV(),component.nominalCapacityWh(),component.datasheetUrl()));
+            }
+        }
+        // The legacy product discount calculator requires at least one product line.
+        // Package-only carts are priced/taxed by the package header above and must not
+        // be forced through a synthetic or zero-value product line.
+        var priced=saved.isEmpty()?List.<com.saumya.pos.shared.BillPricing.Line>of():
+            discounts.calculate(tenant,saved.stream().map(l->new com.saumya.pos.shared.BillPricing.Input(
+                l.product(),l.price(),l.quantity(),l.rate(),BigDecimal.ZERO)).toList(),discountRequest);
         total=BigDecimal.ZERO;
         for(int i=0;i<saved.size();i++){var value=priced.get(i);saved.get(i).manualDiscount(value.manualDiscount(),value.tax(),value.total());total=total.add(value.total());}
+        total=total.add(packageTotal);
         var order=orders.saveAndFlush(new DraftOrder(id,tenant,customer,posBranch,cashier,session,channel,key,hash,total,branch,owner,expires,invoice));
         if(discountRequest!=null)order.discountReason(discountRequest.reason());
         lines.saveAllAndFlush(saved);
-        for(var line:saved)stock.reserve(tenant,branch,line.product(),line.quantity(),id,expires);
+        if(!packageHeaders.isEmpty())packageOrderLines.saveAllAndFlush(packageHeaders);
+        if(!packageComponents.isEmpty())packageOrderComponents.saveAllAndFlush(packageComponents);
+        for(var required:requiredStock.entrySet())stock.reserve(tenant,branch,required.getKey(),required.getValue(),id,expires);
         posState(order);return view(order);
     }
     private void posState(DraftOrder order){if("IN_STORE".equals(order.channel()))events.publishEvent(new com.saumya.pos.shared.PosDraftStateChanged(order.tenant(),order.branch(),order.cashier(),order.session(),order.id(),order.status()));}
@@ -126,6 +323,7 @@ public class CheckoutService {
     
     public List<Draft> posList(String username, String session) {
         var s = retail.scope();retail.authorize(s,username,"POS_VIEW");
+        retail.requireAssignedSession(s,session);
         return orders.findTop20ByTenantIdAndBranchIdAndCashierAndSessionIdAndExpiresAtIsNotNullOrderByExpiresAtDesc(s.tenant(), s.branch(), s.cashier(), session).stream().map(this::view).toList();
     }
     
@@ -140,6 +338,7 @@ public class CheckoutService {
         var s = retail.scope();retail.authorize(s,username,"POS_SALE_CANCEL");
         var order = orders.lock(s.tenant(), id).orElseThrow(this::missing);
         owned(s, order);
+        if ("DRAFT".equals(order.status())) retail.requireOpen(s,order.session());
         if (cancel(order, reason)) retail.draftAudit(s, "DRAFT_CANCEL", id);
         return view(order);
     }
@@ -168,10 +367,23 @@ public class CheckoutService {
         var expected=new LinkedHashMap<Long,Integer>();for(var line:stored)expected.put(line.product(),line.quantity());
         if(consumed.isEmpty()||!consumed.equals(expected))throw new IllegalStateException("Reservation does not match draft snapshots");
         var receipt=retail.allocateReceipt(s);boolean invoice=receipt.invoiceRequired()||order.invoiceRequested();
-        var tender=paymentAttempts.saveAndFlush(PaymentAttempt.cash(order.tenant(),id,order.total(),cash,"cash-finalize",sha(cash.setScale(2).toPlainString()),clock.instant()));
+        var tender=paymentAttempts.saveAndFlush(PaymentAttempt.cash(order.tenant(),id,order.total(),order.total(),cash,"cash-finalize",sha(cash.setScale(2).toPlainString()),s.cashier(),clock.instant()));
         events.publishEvent(new com.saumya.pos.shared.CashTenderRecorded(tender.id(),order.tenant(),order.branch(),order.session(),id,tender.cash(),tender.change()));
         order.pay(cash,receipt.number(),invoice,clock.instant());documents.issue(s,order,receipt,invoice,false);orders.flush();posState(order);
         return receipts.receipt(s,id);
     }
-    public void expire(long tenant,String id){var order=orders.lock(tenant,id).orElseThrow(this::missing);if("DRAFT".equals(order.status())&&!order.expires().isAfter(clock.instant())&&!unresolvedTerminal(order)){stock.release(tenant,id);buyers.discardUnpaid(tenant,id);order.finish("EXPIRED",clock.instant());orders.flush();posState(order);}}
+    public void expire(long tenant,String id){
+        var authentication=org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+        if(authentication==null||!authentication.isAuthenticated()
+                ||!"system:draft-expiry".equals(authentication.getName())
+                ||authentication.getAuthorities().stream().noneMatch(grant->"SYSTEM_DRAFT_EXPIRY".equals(grant.getAuthority())))
+            throw new ResponseStatusException(FORBIDDEN,"Trusted draft-expiry worker required");
+        // Hold the tenant row lock for this transaction so suspension cannot race this cleanup.
+        if(tenantLifecycle==null || !tenantLifecycle.lockActive(tenant))
+            throw new ResponseStatusException(FORBIDDEN,"Active tenant required for draft expiry");
+        var order=orders.lock(tenant,id).orElseThrow(this::missing);
+        if("DRAFT".equals(order.status())&&!order.expires().isAfter(clock.instant())&&!unresolvedTerminal(order)){
+            stock.release(tenant,id);buyers.discardUnpaid(tenant,id);order.finish("EXPIRED",clock.instant());orders.flush();posState(order);
+        }
+    }
 }

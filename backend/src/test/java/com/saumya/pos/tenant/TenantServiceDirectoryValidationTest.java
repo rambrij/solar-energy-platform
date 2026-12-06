@@ -1,35 +1,92 @@
 package com.saumya.pos.tenant;
 
+import com.saumya.pos.tenant.internal.Tenant;
 import com.saumya.pos.tenant.internal.TenantRepository;
-import java.lang.reflect.Proxy;
 import java.time.Clock;
+import java.time.Instant;
+import java.util.Optional;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.server.ResponseStatusException;
 import static org.assertj.core.api.Assertions.*;
+import static org.mockito.Mockito.*;
 
 class TenantServiceDirectoryValidationTest {
-    @Test void invalidPublicDirectoryInputsAreRejectedBeforeTenantRepositoryReads(){
-        int[] reads={0};
-        var repository=(TenantRepository)Proxy.newProxyInstance(
-            TenantRepository.class.getClassLoader(),
-            new Class<?>[]{TenantRepository.class},
-            (proxy,method,args)->{reads[0]++;throw new AssertionError("Repository must not be read for invalid input: "+method.getName());}
-        );
-        var service=new TenantService(repository,null,Clock.systemUTC());
+    @AfterEach void clearSecurity(){SecurityContextHolder.clearContext();}
 
-        for(String query:new String[]{"x".repeat(121),"bad\nquery"}) {
-            assertThatThrownBy(()->service.searchActiveVendors(query,0,12))
-                .isInstanceOf(ResponseStatusException.class)
-                .hasMessageContaining("Search");
-        }
-        for(int page:new int[]{-1,10001}) {
-            assertThatThrownBy(()->service.searchActiveVendors("",page,12))
-                .isInstanceOf(ResponseStatusException.class);
-        }
-        for(int size:new int[]{0,49}) {
-            assertThatThrownBy(()->service.searchActiveVendors("",0,size))
-                .isInstanceOf(ResponseStatusException.class);
-        }
-        assertThat(reads[0]).isZero();
+    @Test void directTenantCreationRequiresPlatformGrantBeforeSequenceOrRepositoryAccess(){
+        var repository=mock(TenantRepository.class);
+        SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(
+            "vendor-operator","n/a",java.util.List.of(new SimpleGrantedAuthority("POS_VIEW"),
+            new SimpleGrantedAuthority(com.saumya.pos.security.AuthorizationContext.ACTOR_CONTEXT_VENDOR))));
+        var service=new TenantService(repository,null,Clock.systemUTC());
+        assertThatThrownBy(()->service.create(null)).isInstanceOf(ResponseStatusException.class)
+            .hasMessageContaining("Explicit Platform actor context required");
+        verifyNoInteractions(repository);
+    }
+
+    @Test void onlyThePlatformSelectedActiveTenantIsAvailableToPublicShopping(){
+        var repository=mock(TenantRepository.class);
+        var selection=mock(com.saumya.pos.shared.MarketplaceSelection.class);
+        var selected=tenant(72,"public-seller");
+        var posOnly=tenant(73,"pos-only-vendor");
+        when(selection.selectedSlug()).thenReturn(Optional.of("public-seller"));
+        when(repository.findBySlugAndLifecycleStatus("public-seller",TenantStatus.ACTIVE)).thenReturn(Optional.of(selected));
+        when(repository.findBySlugAndLifecycleStatus("pos-only-vendor",TenantStatus.ACTIVE)).thenReturn(Optional.of(posOnly));
+        var service=new TenantService(repository,null,Clock.systemUTC());
+        ReflectionTestUtils.setField(service,"marketplaceSelection",selection);
+
+        assertThat(service.selectedOnlineVendor()).get()
+            .extracting(TenantLifecycleService.TenantSummary::slug).isEqualTo("public-seller");
+        assertThat(service.allowsOnline("public-seller")).isTrue();
+        assertThat(service.allowsOnline("pos-only-vendor")).isFalse();
+        assertThat(service.activeVendor("public-seller").slug()).isEqualTo("public-seller");
+        assertThatThrownBy(()->service.activeVendor("pos-only-vendor"))
+            .isInstanceOf(ResponseStatusException.class)
+            .hasFieldOrPropertyWithValue("status",HttpStatus.NOT_FOUND);
+        verify(repository,never()).findBySlugAndLifecycleStatus("pos-only-vendor",TenantStatus.ACTIVE);
+    }
+
+    @Test void publicShoppingIsUnavailableWhenNoSellerIsSelectedOrTheSelectedTenantIsInactive(){
+        var repository=mock(TenantRepository.class);
+        var selection=mock(com.saumya.pos.shared.MarketplaceSelection.class);
+        when(selection.selectedSlug()).thenReturn(Optional.empty()).thenReturn(Optional.of("pending-vendor"));
+        when(repository.findBySlugAndLifecycleStatus("pending-vendor",TenantStatus.ACTIVE)).thenReturn(Optional.empty());
+        var service=new TenantService(repository,null,Clock.systemUTC());
+        ReflectionTestUtils.setField(service,"marketplaceSelection",selection);
+
+        assertThat(service.selectedOnlineVendor()).isEmpty();
+        assertThat(service.allowsOnline("any-active-vendor")).isFalse();
+        assertThat(service.selectedOnlineVendor()).isEmpty();
+        assertThat(service.allowsOnline("pending-vendor")).isFalse();
+    }
+
+    @Test void everyPlatformTenantMutationAndAdministrativeReadRejectVendorBeforeRepositoryOrSequence(){
+        var repository=mock(TenantRepository.class);
+        var sequences=mock(com.saumya.pos.tenant.internal.TenantSequenceRepository.class);
+        SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(
+            "vendor-operator","n/a",java.util.List.of(new SimpleGrantedAuthority("POS_VIEW"))));
+        var service=new TenantService(repository,sequences,Clock.systemUTC());
+
+        assertThatThrownBy(()->service.updateProfile(7,null)).isInstanceOf(ResponseStatusException.class);
+        assertThatThrownBy(()->service.transition(7,TenantStatus.SUSPENDED)).isInstanceOf(ResponseStatusException.class);
+        assertThatThrownBy(()->service.assignOnlineBranch(7,12)).isInstanceOf(ResponseStatusException.class);
+        assertThatThrownBy(service::statusCounts).isInstanceOf(ResponseStatusException.class);
+        assertThatThrownBy(()->service.search(null,null,0,20)).isInstanceOf(ResponseStatusException.class);
+
+        verifyNoInteractions(repository,sequences);
+    }
+
+    private static Tenant tenant(long id,String slug){
+        Instant now=Instant.parse("2026-11-29T00:00:00Z");
+        Tenant tenant=new Tenant(id,slug,slug,"Vendor Ltd",null,null,null,null,"admin@"+slug+".test",now,now);
+        tenant.transitionTo(TenantStatus.UNDER_REVIEW,now.plusSeconds(1));
+        tenant.transitionTo(TenantStatus.ACTIVE,now.plusSeconds(2));
+        return tenant;
     }
 }

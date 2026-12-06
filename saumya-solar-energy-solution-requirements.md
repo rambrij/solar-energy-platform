@@ -15,9 +15,17 @@
 | Architecture | Modular monolith |
 | Marketplace domain | One common platform domain; vendor path routing |
 
+## Approved sales-channel policy — platform-selected online vendor
+
+The Platform Super Admin selects one active vendor tenant as the online seller in Platform Administration. The server persists the selection in audited platform configuration and replaces the previous selection when another active vendor is chosen. The marketplace is unavailable for online shopping while no seller is configured or the selected vendor is inactive. All unselected vendors are POS-only. This policy takes precedence over examples and requirements in this document that describe multiple storefronts, online cart switching between vendors, or online purchases from multiple vendors.
+
+- Public discovery, storefronts, product/category/image/package reads, enquiries, and new online carts, checkout and online quotation conversion are available only for the eligible online vendor. The server enforces eligibility before returning catalogue data or accepting an online sale. A public vendor slug grants no access to vendor operations.
+- The platform remains the operator. Product ownership, merchant settlement and commercial records remain tenant-owned.
+- All eligible vendor employees retain authenticated, tenant- and branch-scoped in-store POS access. Existing orders and customer-authorized transaction documents remain accessible according to their original ownership. Historical carts from POS-only vendors cannot be restored or checked out. No environment implicitly chooses a seller. A Platform Super Admin must explicitly select an ACTIVE tenant in Platform Administration before public shopping is enabled.
+
 ## 1. Product vision and mandatory decisions
 
-The product is one SaaS-operated marketplace that enables independent solar vendors to manage their own storefronts and business operations. Customers use one global account to discover vendors and transact with each vendor separately.
+The product is one SaaS-operated marketplace that enables independent solar vendors to manage their own business operations. At any moment, customers shop through one public storefront selected by the Platform Super Admin. Vendors not selected for online sales remain fully operational through their own authenticated POS and vendor workspaces.
 
 The following decisions are mandatory and supersede conflicting wording in earlier document versions:
 
@@ -70,8 +78,8 @@ Vendor Admin can invite employees and assign permission-limited roles, such as S
 
 A customer registers once and uses the same global identity across all vendors. The customer can:
 
-- Browse the marketplace and vendor storefronts.
-- Select a vendor and view that vendor's published catalogue and prices.
+- Browse the single public storefront selected by the Platform Super Admin and view that vendor's published catalogue and prices.
+- Do not choose or switch the online seller; seller selection is a platform administration function.
 - Maintain a single account and common authentication credentials.
 - Add products from one vendor to a cart and complete that vendor's checkout.
 - View their own orders across vendors, clearly grouped and labelled by vendor.
@@ -87,11 +95,11 @@ A customer's global account does not make any vendor's private CRM data globally
 
 All customers and vendors use one common platform domain, for example:
 
-- Marketplace: https://marketplace.example.com/
-- Vendor directory: https://marketplace.example.com/vendors
-- Vendor A storefront: https://marketplace.example.com/vendors/vendor-a
-- Vendor A products: https://marketplace.example.com/vendors/vendor-a/products
-- Vendor B storefront: https://marketplace.example.com/vendors/vendor-b
+- Solar landing page: https://marketplace.example.com/ (links to the selected seller's catalogue and the quote/survey page)
+- Public shop: https://marketplace.example.com/shop
+- Selected vendor storefront: https://marketplace.example.com/vendors/{selectedVendorSlug}/products
+
+The selected seller's canonical public routes are `/vendors/{selectedVendorSlug}/products` and `/vendors/{selectedVendorSlug}/solar-packages`, including their numeric detail routes. Bare `/vendors/{slug}` paths, unselected slugs and obsolete route aliases return not found.
 
 Do not create per-vendor subdomains or custom vendor domains for the Commercial MVP.
 
@@ -99,11 +107,12 @@ For public requests, the server resolves the vendor slug from the route to an ac
 
 ### 3.2 Marketplace browsing
 
-- The marketplace lists only active vendors and their published products/packages.
-- Vendor identity, display name, policies, fulfilment information and published contact details are visible on each vendor storefront.
+- The public marketplace exposes only the single active vendor selected by the Platform Super Admin and that tenant's published products/packages.
+- The public site has no vendor directory, vendor search, seller picker or customer-side vendor switching.
+- Vendor identity, display name, policies, fulfilment information and published contact details are visible on the selected vendor storefront.
 - Catalogue search and filters must not leak unpublished or private vendor data.
-- Product detail and price are owned by the vendor tenant.
-- Vendor selection is explicit before adding an item to a cart.
+- Product detail and price remain owned by the selected vendor tenant.
+- Customers add products directly to the selected storefront; the backend rejects every other tenant slug.
 
 ## 4. Platform administration and SaaS subscriptions
 
@@ -126,6 +135,8 @@ The platform offers configurable monthly, quarterly and yearly plans. A plan can
 
 Plan price/terms are versioned or snapshotted on each subscription/invoice so historical invoices do not change when a plan is edited.
 
+The Platform Super Admin manages plan names, billing intervals, prices, tax metadata, trial terms, supported feature entitlements and usage limits as versioned database records. Vendor access requires both the applicable role permission and the effective subscription entitlement. A plan cannot grant permissions, expand tenant or resource scope, or change the platform-selected online seller.
+
 ### 4.3 Subscription billing
 
 - Each tenant has a subscription record and billing history.
@@ -136,6 +147,8 @@ Plan price/terms are versioned or snapshotted on each subscription/invoice so hi
 - Successful payment can reactivate an eligible subscription.
 - Vendor lifecycle suspension by a platform administrator is independent of subscription delinquency.
 - Suspension never deletes vendor data, orders, invoices or audit history.
+
+Plan changes preserve vendor records and historical invoices. Schedule downgrades for the next renewal. Define over-limit visibility and permitted operations for each resource before enabling a downgrade that exceeds its new limit. Never delete records to enforce a plan limit.
 
 ## 5. Global customer identity and vendor-specific relationships
 
@@ -152,8 +165,8 @@ The customer portal uses the global customer identity to list only that customer
 - A cart belongs to one global customer and exactly one tenant.
 - The first valid product added to an empty cart establishes cart.tenant_id.
 - Every cart item must reference an active, published product owned by that same tenant.
-- Adding a product from another vendor is rejected by the backend. The UI explains that the cart belongs to the current vendor and offers a deliberate clear-and-switch action.
-- A cart switch must not silently discard the original cart. The UI must confirm the action; the original cart may be retained as an inactive/draft cart or explicitly cleared.
+- Every new online cart is bound to the currently platform-selected online seller. A customer cannot choose another tenant or switch sellers.
+- The backend rejects cart writes for any non-selected tenant. When the Platform Super Admin changes the online seller, carts belonging to the previous seller become ineligible for further online checkout and remain preserved as historical records; they are never silently reassigned.
 - Checkout revalidates tenant ownership, price snapshot, tax, discount, inventory, shipping/fulfilment eligibility and vendor payment-account readiness.
 - One successful checkout produces exactly one order and one vendor tenant_id.
 - Order items, invoice, payment, shipment, return and refund must carry the same tenant ownership as the order.
@@ -180,7 +193,7 @@ The platform's subscription billing uses a separate platform-owned merchant acco
 
 The Commercial MVP supports two sales channels that converge on the same vendor-owned order and inventory domain:
 
-- Online: Marketplace vendor selection → Global customer login → Single-vendor cart → Checkout → Direct payment to vendor merchant account → Order → Inventory reservation → Shipment/Delivery or Installation → Invoice/Receipt → Warranty/Service → Return/Refund where eligible.
+- Online: Platform-selected marketplace storefront → Global customer login → Single-seller cart → Checkout → Direct payment to vendor merchant account → Order → Inventory reservation → Shipment/Delivery or Installation → Invoice/Receipt → Warranty/Service → Return/Refund where eligible.
 - In-store: Physical vendor outlet → Authenticated cashier → Product scan/search → Idempotent POS draft order and time-limited stock reservation → Cash tender or verified vendor-direct UPI/card tender → Atomic sale finalization → Vendor-owned order and receipt/tax invoice where required → Inventory issue → POS-originated return/refund where eligible. A tender timeout remains pending reconciliation; the POS must not create an untracked external charge.
 
 Enquiry → Lead → Site Survey → Quotation → Customer Acceptance → Order remains the supported assisted-sales workflow.
@@ -193,7 +206,7 @@ Each workflow step is tenant-owned, permission-controlled, validated, auditable 
 - Vendor onboarding and tenant lifecycle.
 - Global authentication and customer identity.
 - Tenant membership, RBAC and custom vendor roles.
-- Vendor storefront and marketplace directory on the shared domain.
+- One platform-selected vendor storefront on the shared domain; other vendors are POS-only.
 - Vendor-owned categories, products, solar packages and pricing.
 - Customer/vendor relationship and CRM.
 - Enquiries, leads, site surveys and quotations.
@@ -386,3 +399,19 @@ The Product Owner must approve provider capabilities, tax/invoice rules, subscri
 | F11 — duplicated POS API matrix | Duplicate POS operation rows removed and replaced by canonical draft, tender, verification, finalization, customer association, receipt, cash and return rows. |
 
 This is a documentation synchronization approval only. It does not certify that application code, database migrations, automated tests, CI, provider integrations, tax/legal configuration or production operations have been implemented or passed. Those remain implementation and release gates.
+
+
+## Approved product clarification — explicit actor contexts (RC-01, 2026-11-21)
+
+A single global user identity may have both a global customer profile and a vendor employee membership. These are separate actor contexts, not additive grants:
+
+- Authentication issues one active actor context per access token and refresh-token family. A Customer context contains only the `CUSTOMER` authority and no vendor tenant or membership scope.
+- A Vendor context is issued only after the server resolves the user's enabled employee membership, confirms the tenant is active, and calculates the effective permissions from that membership's active role assignments. Its token is bound to the server-resolved tenant and membership identifier. Client-supplied actor, role, permission, tenant, branch, or membership values are never authorization evidence.
+- When a successfully authenticated global identity has both a customer profile and an active vendor membership, an unspecified login context is ambiguous and must not issue a token. The client must explicitly select Customer or Vendor; the server validates the selected context before issuing the session.
+- Customer-to-Vendor and Vendor-to-Customer switching is an authenticated, server-validated operation. It rotates the refresh-token family and access token; refresh preserves the selected actor and scope. A revoked/disabled membership or inactive/suspended tenant invalidates Vendor refresh and requests rather than falling back to Customer.
+- `/api/v1/auth/me` returns only the active context's permissions and scope. A Customer can still view that customer's own cross-vendor orders, but customer identity never grants vendor employee APIs or access to vendor-private customer relationships.
+- Platform identities remain separate from commercial identities. A person who also performs vendor work must use a separate Platform identity and Vendor identity; no Platform-to-Vendor or Vendor-to-Platform context switch is allowed. Platform permissions are never included in Vendor or Customer tokens.
+
+The current `employees` table is keyed by username and represents one vendor membership per username. The current implementation therefore binds Vendor tokens to a server-derived composite membership key (`tenant_id:username`); multi-vendor memberships for one employee require a separate schema and product implementation and are not implied by this decision.
+
+Implementation tracking for this approved decision is maintained in [P0-07 — Explicit actor-context separation](docs/implementation/P0_07_ACTOR_CONTEXT_SEPARATION.md).

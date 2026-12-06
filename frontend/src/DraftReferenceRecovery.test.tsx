@@ -23,3 +23,20 @@ it('ignores a late lookup when a financial operation disables the form',async()=
 it('ignores late results after unmount',async()=>{
  let finish!:(value:Draft)=>void;vi.mocked(api).mockImplementation(()=>new Promise(resolve=>{finish=resolve;}));const onRecovered=vi.fn();const view=render(<DraftReferenceRecovery mode="pos" requiredId="saved-id" disabled={false} onRecovered={onRecovered}/>);fireEvent.click(screen.getByText('Recover reservation by reference'));view.unmount();finish(draft);await waitFor(()=>expect(onRecovered).not.toHaveBeenCalled());
 });
+
+
+it('prefills a linked customer reservation and looks it up only after confirmation',async()=>{
+ window.history.replaceState({},'','/customer/reserved-cart?reservation=old-draft');
+ try {
+  vi.mocked(marketplaceApi).mockResolvedValue(draft);
+  const onRecovered=vi.fn();
+  render(<DraftReferenceRecovery mode="online" disabled={false} onRecovered={onRecovered}/>);
+  expect((screen.getByLabelText('Reservation reference') as HTMLInputElement).value).toBe('old-draft');
+  expect(marketplaceApi).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button',{name:'Recover reservation by reference'}));
+  await waitFor(()=>expect(onRecovered).toHaveBeenCalledWith(draft));
+  expect(marketplaceApi).toHaveBeenCalledExactlyOnceWith('/api/v1/customer/checkout/drafts/old-draft');
+ } finally {
+  window.history.replaceState({},'','/');
+ }
+});

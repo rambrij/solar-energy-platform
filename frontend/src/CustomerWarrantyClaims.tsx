@@ -1,0 +1,26 @@
+import {useCallback,useEffect,useState,type FormEvent} from 'react';
+import {marketplaceApi,marketplaceUpload} from './marketplaceApi';
+import {downloadCustomerClaimEvidence} from './evidenceDownload';
+type Warranty={id:number;orderId:string;productName:string;coverageStartDate:string;coverageEndDate:string;vendorName:string};
+type Claim={id:number;warrantyId:number;orderId:string;productName:string;subject:string;description:string;status:string;decision:string|null;decisionReason:string|null;resolutionType:string|null};
+type Event={id:number;toStatus:string;note:string;occurredAt:string};
+type Evidence={id:string;fileName:string;byteSize:number};
+type Detail={claim:Claim;events:Event[];evidence:Evidence[]};
+export default function CustomerWarrantyClaims(){
+ const [warranties,setWarranties]=useState<Warranty[]>([]),[rows,setRows]=useState<Claim[]>([]),[details,setDetails]=useState<Record<number,Detail>>({});
+ const [warrantyId,setWarrantyId]=useState(''),[subject,setSubject]=useState(''),[description,setDescription]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
+ const refresh=useCallback(async()=>{setBusy(true);setError('');try{const [w,c]=await Promise.all([marketplaceApi('/api/v1/customer/warranties') as Promise<Warranty[]>,marketplaceApi('/api/v1/customer/warranty-claims') as Promise<Claim[]>]);setWarranties(w);setRows(c);}catch(e){setError((e as Error).message||'Claims unavailable.');}finally{setBusy(false);}},[]);
+ useEffect(()=>{void refresh();},[refresh]);
+ const today=new Date().toISOString().slice(0,10),eligible=warranties.filter(w=>w.coverageStartDate<=today&&w.coverageEndDate>=today);
+ async function submit(e:FormEvent){e.preventDefault();setBusy(true);setError('');try{await marketplaceApi('/api/v1/customer/warranty-claims','POST',{warrantyId:Number(warrantyId),subject:subject.trim(),description:description.trim()});setWarrantyId('');setSubject('');setDescription('');setNotice('Warranty claim submitted.');await refresh();}catch(ex){setError((ex as Error).message);}finally{setBusy(false);}}
+ async function detail(id:number){try{const result=await marketplaceApi('/api/v1/customer/warranty-claims/'+id) as Detail;setDetails(v=>({...v,[id]:result}));}catch(e){setError((e as Error).message);}}
+ async function evidence(row:Claim,e:FormEvent<HTMLFormElement>){e.preventDefault();const file=(e.currentTarget.elements.namedItem('file') as HTMLInputElement).files?.[0];if(!file)return;setBusy(true);try{await marketplaceUpload('/api/v1/customer/warranty-claims/'+row.id+'/evidence',file);setNotice('Evidence uploaded.');await detail(row.id);}catch(ex){setError((ex as Error).message);}finally{setBusy(false);}}
+ async function download(row:Claim,id:string,name:string){try{await downloadCustomerClaimEvidence(row.id,id,name);}catch(e){setError((e as Error).message);}}
+ return <section aria-busy={busy}>
+ {error&&<p role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}
+ <section><h2>Submit a claim</h2>{eligible.length===0?<p>No active registered warranties are eligible for a new claim.</p>:<form onSubmit={submit}><label>Warranty<select required value={warrantyId} onChange={e=>setWarrantyId(e.target.value)}><option value="">Select coverage</option>{eligible.map(w=><option key={w.id} value={w.id}>#{w.id} · {w.productName} · {w.vendorName}</option>)}</select></label><label>Issue title<input required maxLength={160} value={subject} onChange={e=>setSubject(e.target.value)}/></label><label>Describe the issue<textarea required maxLength={2000} value={description} onChange={e=>setDescription(e.target.value)}/></label><button disabled={busy||!warrantyId||!subject.trim()||!description.trim()}>Submit claim</button></form>}</section>
+ <section><h2>Your claims</h2>{rows.length===0?<p>No warranty claims submitted.</p>:rows.map(row=><article key={row.id}><h3>Claim #{row.id} · {row.subject}</h3><p><strong>{row.status.replaceAll('_',' ')}</strong> · Warranty #{row.warrantyId} · Order {row.orderId}</p><p>{row.productName} — {row.description}</p>{row.decision&&<p>Decision: {row.decision} {row.resolutionType??''} · {row.decisionReason}</p>}
+ <button type="button" className="secondary" onClick={()=>void detail(row.id)}>View updates and evidence</button>{details[row.id]&&<section><ol>{details[row.id].events.map(x=><li key={x.id}>{x.toStatus.replaceAll('_',' ')} · {x.note} · {new Date(x.occurredAt).toLocaleString()}</li>)}</ol><ul>{details[row.id].evidence.map(x=><li key={x.id}>{x.fileName} <button type="button" onClick={()=>void download(row,x.id,x.fileName)}>Download</button></li>)}</ul></section>}
+ {!['REJECTED','RESOLVED'].includes(row.status)&&<form onSubmit={e=>void evidence(row,e)}><label>Add evidence (PDF, JPEG or PNG, up to 10 MB)<input name="file" type="file" accept="application/pdf,image/jpeg,image/png" required/></label><button disabled={busy}>Upload evidence</button></form>}</article>)}</section>
+ <button type="button" className="secondary" disabled={busy} onClick={()=>void refresh()}>Refresh claims</button></section>;
+}

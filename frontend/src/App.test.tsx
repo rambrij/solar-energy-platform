@@ -1,14 +1,15 @@
 import {render,screen,fireEvent,waitFor,cleanup} from '@testing-library/react';
 import {afterEach,beforeEach,expect,it,vi} from 'vitest';
 import App from './App';
-import {api,ApiError,authApi} from './api';
-vi.mock('./api',async importOriginal=>({...await importOriginal<typeof import('./api')>(),api:vi.fn(),authApi:vi.fn()}));
+import {api,ApiError,vendorApi} from './api';
+const {additionalPermissions}=vi.hoisted(()=>({additionalPermissions:[] as string[]}));
+vi.mock('./api',async importOriginal=>({...await importOriginal<typeof import('./api')>(),api:vi.fn(),vendorApi:vi.fn()}));
 vi.mock('./session',async original=>({
  ...await original<typeof import('./session')>(),
- useSession:()=>({ready:true,account:{
-  username:'cashier@test.local',tenantId:1,branchId:1,
-  permissions:["POS_VIEW","POS_SESSION_OPEN","POS_SESSION_CLOSE","POS_SALE_CREATE","POS_SALE_CANCEL","POS_TENDER_CASH_RECORD","POS_TENDER_EXTERNAL_RECORD","POS_RECEIPT_VIEW","POS_RECEIPT_REPRINT","POS_RETURN_VIEW","POS_RETURN_CREATE","POS_RETURN_APPROVE","POS_RETURN_INSPECT","POS_RETURN_AUDIT_VIEW","POS_REFUND_VIEW","POS_REFUND_APPROVE","POS_REFUND_CASH_RECORD","POS_REFUND_PRINT","POS_REPORT_VIEW","POS_REPORT_EXPORT","POS_SHIFT_VARIANCE_APPROVE","POS_TENDER_MANUAL_VERIFY","PRODUCT_VIEW","PRODUCT_CREATE","PRODUCT_UPDATE","INVENTORY_VIEW","INVENTORY_RECEIVE","TENANT_PROFILE_VIEW","POS_CASHIER_REPORT_VIEW","POS_DISCOUNT_APPLY","CATALOG_PROMOTION_MANAGE","POS_DISCOUNT_APPROVE","POS_CASH_IN","POS_CASH_OUT","POS_SAFE_DROP","POS_SETTINGS_MANAGE","POS_DISCOUNT_OVERRIDE"]
- }})
+ useSession:()=>({status:'authenticated',loading:false,refreshing:false,account:{
+  username:'cashier@test.local',tenantId:1,branchId:1,membershipId:'1:cashier@test.local',actorType:'VENDOR',availableActorTypes:['VENDOR'],
+  permissions:[...additionalPermissions,"POS_VIEW","POS_SESSION_OPEN","POS_SESSION_CLOSE","POS_SALE_CREATE","POS_SALE_CANCEL","POS_TENDER_CASH_RECORD","POS_TENDER_EXTERNAL_RECORD","POS_RECEIPT_VIEW","POS_RECEIPT_REPRINT","POS_RETURN_VIEW","POS_RETURN_CREATE","POS_RETURN_APPROVE","POS_RETURN_INSPECT","POS_RETURN_AUDIT_VIEW","POS_REFUND_VIEW","POS_REFUND_APPROVE","POS_REFUND_CASH_RECORD","POS_REFUND_PRINT","POS_REPORT_VIEW","POS_REPORT_EXPORT","POS_SHIFT_VARIANCE_APPROVE","POS_TENDER_MANUAL_VERIFY","PRODUCT_VIEW","PRODUCT_CREATE","PRODUCT_UPDATE","INVENTORY_VIEW","INVENTORY_RECEIVE","TENANT_PROFILE_VIEW","POS_CASHIER_REPORT_VIEW","POS_DISCOUNT_APPLY","CATALOG_PROMOTION_MANAGE","POS_DISCOUNT_APPROVE","POS_CASH_IN","POS_CASH_OUT","POS_SAFE_DROP","POS_SETTINGS_MANAGE","POS_DISCOUNT_OVERRIDE"]
+ },error:null})
 }));
 function mockBackend(implementation:typeof api){
  vi.mocked(api).mockImplementation(async(path,body,key)=>{
@@ -23,14 +24,25 @@ function mockBackend(implementation:typeof api){
  });
 }
 
-beforeEach(()=>{window.history.replaceState({},'','/vendor/pos');vi.mocked(authApi).mockResolvedValue({ username: 'cashier@test.local', tenantId: 1, branchId: 1, permissions: ["POS_VIEW","POS_SESSION_OPEN","POS_SESSION_CLOSE","POS_SALE_CREATE","POS_SALE_CANCEL","POS_RECEIPT_VIEW","POS_RETURN_VIEW","POS_RETURN_CREATE","POS_RETURN_APPROVE","POS_RETURN_INSPECT","POS_REFUND_VIEW","POS_REFUND_APPROVE","POS_REFUND_CASH_RECORD","POS_REPORT_VIEW","POS_SHIFT_VARIANCE_APPROVE","POS_TENDER_MANUAL_VERIFY","PRODUCT_VIEW","PRODUCT_CREATE","PRODUCT_UPDATE","INVENTORY_VIEW","INVENTORY_RECEIVE","TENANT_PROFILE_VIEW","POS_CASHIER_REPORT_VIEW"] });});
+beforeEach(()=>{window.history.replaceState({},'','/vendor/pos');vi.mocked(vendorApi).mockResolvedValue([]);});
 function visitPos(path:string){window.history.pushState({},'',path);fireEvent(window,new PopStateEvent('popstate'));}
-afterEach(()=>{cleanup();vi.resetAllMocks();vi.restoreAllMocks();sessionStorage.clear();window.history.replaceState({},'','/vendor/pos');});
+afterEach(()=>{cleanup();additionalPermissions.length=0;vi.resetAllMocks();vi.restoreAllMocks();sessionStorage.clear();window.history.replaceState({},'','/vendor/pos');});
 it('does not request customer identity for guest checkout',async()=>{
  vi.mocked(api).mockResolvedValue([]);render(<App/>);
  expect(screen.queryByLabelText(/email|phone|customer/i)).toBeNull();
  await waitFor(()=>expect(api).toHaveBeenCalledWith('/sessions/active'));
  expect(vi.mocked(api).mock.calls.some(([path])=>path==='/products')).toBe(false);
+});
+it('keeps cashier setup out of the vendor profile on direct navigation and restores it when opening POS',async()=>{
+ vi.mocked(api).mockResolvedValue([]);
+ window.history.replaceState({},'','/vendor/profile');
+ render(<App/>);
+ expect(await screen.findByText('Load vendor profile')).toBeTruthy();
+ expect(screen.queryByText('Register setup')).toBeNull();
+ expect(api).not.toHaveBeenCalledWith('/sessions/active');
+ visitPos('/vendor/pos');
+ await waitFor(()=>expect(api).toHaveBeenCalledWith('/sessions/active'));
+ expect(screen.queryByText('Load vendor profile')).toBeNull();
 });
 it('clears a closed saved session without reopening it and offers authorized sessions',async()=>{
  sessionStorage.setItem('pos-session-v1','closed-shift');
@@ -76,7 +88,8 @@ it('keeps a closed session available only for resolving a saved movement',async(
   return {state:'CLOSED',openingFloat:0,cashReceived:0,changeGiven:0,cashIn:0,cashOut:0,safeDrops:0,expectedCash:0,movements:[]};
  });
  window.history.replaceState({},'','/vendor/pos/register');render(<App/>);
- await screen.findByText('Retry same cash movement');
+ fireEvent.click(await screen.findByRole('button',{name:'Review pending cash movement'}));
+  await screen.findByText('Retry same cash movement');
  expect((screen.getByText('Choose another session') as HTMLButtonElement).disabled).toBe(true);
  expect(screen.queryByText('Complete cash sale')).toBeNull();
  expect(JSON.parse(sessionStorage.getItem('pos-drawer-attempt-v1:session')!)).toEqual(attempt);
@@ -89,7 +102,8 @@ it('blocks checkout and session close while a cash movement outcome is uncertain
   return {state:'OPEN',openingFloat:50,cashReceived:0,changeGiven:0,cashIn:0,cashOut:0,safeDrops:0,expectedCash:50,movements:[]};
  });
  window.history.replaceState({},'','/vendor/pos/register');render(<App/>);
- fireEvent.change(await screen.findByLabelText('Movement amount'),{target:{value:'10'}});
+ fireEvent.click(await screen.findByRole('button',{name:'Record a cash movement'}));
+  fireEvent.change(await screen.findByLabelText('Movement amount'),{target:{value:'10'}});
  fireEvent.change(screen.getByLabelText('Movement reason'),{target:{value:'Float'}});
  fireEvent.click(screen.getByText('Record cash movement'));
  await screen.findByText(/outcome is uncertain/);
@@ -106,7 +120,7 @@ it('shows a closing drawer as frozen until supervisor review',async()=>{
   return {state:'CLOSING',openingFloat:50,cashReceived:0,changeGiven:0,cashIn:0,cashOut:0,safeDrops:0,expectedCash:50,movements:[]};
  });
  window.history.replaceState({},'','/vendor/pos/register');render(<App/>);await screen.findByText(/Awaiting a different supervisor/);
- expect((screen.getByText('Record cash movement') as HTMLButtonElement).disabled).toBe(true);
+ expect((screen.getByRole('button',{name:'Record a cash movement'}) as HTMLButtonElement).disabled).toBe(true);
  visitPos('/vendor/pos');expect((await screen.findByText('Add Panel') as HTMLButtonElement).disabled).toBe(true);
  visitPos('/vendor/pos/current-sale');expect((await screen.findByText('Complete cash sale') as HTMLButtonElement).disabled).toBe(true);
  expect(screen.queryByText('Reconcile and close session')).toBeNull();
@@ -191,9 +205,46 @@ it('blocks other cash operations while a refund handover needs recovery',async()
 it('keeps selected bill lines across pages and includes a server-scanned off-page product in checkout',async()=>{
  sessionStorage.setItem('pos-session-v1','session');const products=Array.from({length:26},(_,i)=>({id:i+1,name:`Item ${String(i+1).padStart(2,'0')}`,sku:`SKU${i+1}`,barcode:`B${i+1}`,price:10,tax_rate:0,quantity:2}));
  mockBackend(async path=>{if(path==='/products')return products;if(path==='/sessions/session')return {state:'OPEN'};if(path==='/sales')throw new Error('Lost sale response');if(path.startsWith('/drafts'))return [];return {state:'OPEN',openingFloat:50,cashReceived:0,changeGiven:0,cashIn:0,cashOut:0,safeDrops:0,expectedCash:50,movements:[]};});
- render(<App/>);fireEvent.click(await screen.findByText('Add Item 01'));const input=screen.getByLabelText('Search name, SKU or scan barcode');fireEvent.change(input,{target:{value:'SKU26'}});fireEvent.submit(input.closest('form')!);await screen.findByText('Added Item 26');await screen.findByText('Next POS products');fireEvent.click(screen.getByText('Next POS products'));await screen.findByText('Add Item 25');visitPos('/vendor/pos/current-sale');expect((await screen.findByLabelText('Quantity 1') as HTMLInputElement).value).toBe('1');expect((screen.getByLabelText('Quantity 26') as HTMLInputElement).value).toBe('1');await screen.findByLabelText('Cash received');fireEvent.change(screen.getByLabelText('Cash received'),{target:{value:'20'}});fireEvent.click(screen.getByText('Complete cash sale'));await screen.findByText('Retry same sale');const body=vi.mocked(api).mock.calls.find(([path])=>path==='/sales')![1] as {items:{productId:number;quantity:number}[]};expect(body.items).toEqual([{productId:1,quantity:1},{productId:26,quantity:1}]);
+ render(<App/>);fireEvent.click(await screen.findByText('Add Item 01'));const input=screen.getByLabelText('Search name, SKU or scan barcode');fireEvent.change(input,{target:{value:'SKU26'}});fireEvent.submit(input.closest('form')!);await screen.findByText('Added Item 26');
+ const nextPage=await waitFor(()=>{
+  expect(screen.getByText('26 products found')).toBeTruthy();
+  const button=screen.getByRole<HTMLButtonElement>('button',{name:'Next POS products'});
+  expect(button.disabled).toBe(false);
+  return button;
+ });
+ fireEvent.click(nextPage);await screen.findByText('Add Item 25');visitPos('/vendor/pos/current-sale');expect((await screen.findByLabelText('Quantity 1') as HTMLInputElement).value).toBe('1');expect((screen.getByLabelText('Quantity 26') as HTMLInputElement).value).toBe('1');await screen.findByLabelText('Cash received');fireEvent.change(screen.getByLabelText('Cash received'),{target:{value:'20'}});fireEvent.click(screen.getByText('Complete cash sale'));await screen.findByText('Retry same sale');const body=vi.mocked(api).mock.calls.find(([path])=>path==='/sales')![1] as {items:{productId:number;quantity:number}[]};expect(body.items).toEqual([{productId:1,quantity:1},{productId:26,quantity:1}]);
 });
 
 it('blocks short cash locally and submits an explicitly chosen exact amount',async()=>{
  retailMock();const original=vi.mocked(api).getMockImplementation()!;mockBackend(async(path,body,key)=>path==='/sales'?{id:'fast-cash',branch_id:1,receipt_number:7,total:99,cash_received:99,change_given:0,tax_invoice:false,items:[],invoices:[]}:original(path,body,key));render(<App/>);fireEvent.click(await screen.findByText('Add Panel'));visitPos('/vendor/pos/current-sale');await screen.findByLabelText('Cash received');fireEvent.change(screen.getByLabelText('Cash received'),{target:{value:'98.99'}});expect((screen.getByText('Complete cash sale') as HTMLButtonElement).disabled).toBe(true);fireEvent.click(screen.getByText('Complete cash sale'));expect(vi.mocked(api).mock.calls.some(([path])=>path==='/sales')).toBe(false);fireEvent.click(screen.getByRole('button',{name:/Exact amount/}));expect((screen.getByLabelText('Cash received') as HTMLInputElement).value).toBe('99.00');expect((screen.getByText('Complete cash sale') as HTMLButtonElement).disabled).toBe(false);fireEvent.click(screen.getByText('Complete cash sale'));await waitFor(()=>expect(vi.mocked(api).mock.calls.some(([path,body])=>path==='/sales'&&(body as {cashReceived:string}).cashReceived==='99.00')).toBe(true));await screen.findByLabelText('Sale receipt');
+});
+
+
+it('opens Enquiries as a standalone tenant workspace and drops broad results when access narrows',async()=>{
+ additionalPermissions.push('CUSTOMER_RELATION_VIEW','LEAD_VIEW','LEAD_ASSIGN');
+ vi.mocked(vendorApi).mockImplementation(async path=>path==='/leads'?[{
+  id:81,contactName:'Unassigned enquiry',contactEmail:'customer@example.test',
+  createdAt:'2026-11-28T09:00:00Z',status:'NEW',assignedTo:null,version:0,
+ }]:[]);
+ window.history.replaceState({},'','/vendor/customers');
+ const {rerender}=render(<App/>);
+ const link=await screen.findByRole('link',{name:'Enquiries'});
+ expect(link.getAttribute('href')).toBe('/vendor/enquiries');
+ expect(vendorApi).not.toHaveBeenCalledWith('/leads');
+ visitPos('/vendor/enquiries');
+ await screen.findByRole('heading',{name:'Enquiries',level:1});
+ await screen.findByText('Unassigned enquiry');
+ additionalPermissions.pop();
+ vi.mocked(vendorApi).mockResolvedValue([]);
+ rerender(<App/>);
+ expect(screen.queryByText('Unassigned enquiry')).toBeNull();
+ await screen.findByText('No marketplace enquiries are available to your role.');
+});
+
+it('blocks a direct Enquiries URL without lead access',()=>{
+ window.history.replaceState({},'','/vendor/enquiries');
+ render(<App/>);
+ expect(screen.queryByRole('heading',{name:'Enquiries',level:1})).toBeNull();
+ expect(screen.queryByRole('link',{name:'Enquiries'})).toBeNull();
+ expect(vendorApi).not.toHaveBeenCalledWith('/leads');
 });

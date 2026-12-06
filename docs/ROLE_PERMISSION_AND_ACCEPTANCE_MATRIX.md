@@ -51,7 +51,7 @@ Deny by default. A visible menu is not authorization. Cross-tenant IDs must not 
 | Vendor catalogue/product/stock/order as platform owner | — | — |
 | Vendor customer purchase funds/payouts | — | — |
 
-A Platform Super Admin does not become Vendor Admin by virtue of platform role. If the same person operates a vendor, a separate vendor membership and explicit tenant role are required. Support access is not a standing data permission.
+A Platform Super Admin does not become Vendor Admin by virtue of platform role. If the same person operates a vendor, a separate vendor membership and explicit tenant role are required. Support access is not a standing data permission. A global Customer profile may coexist with a Vendor employee membership, but the user must explicitly select one actor context per session; the permissions are never combined. Platform remains a separate identity with no commercial context switch. See [P0-07 — Explicit actor-context separation](implementation/P0_07_ACTOR_CONTEXT_SEPARATION.md).
 
 ## 4. Vendor role-to-feature matrix
 
@@ -111,11 +111,11 @@ Platform role identifiers are `PLATFORM_SUPER_ADMIN` and `PLATFORM_SUPPORT`. The
 
 | Resource/action | Public visitor | Authenticated global customer |
 |---|---|---|
-| Browse active vendors and published items | R | R |
+| Browse the single platform-selected vendor's published items | R | R |
 | Read private/unpublished vendor catalogue | — | — |
 | Global profile/security preferences | — | Own |
 | Add products to one-vendor cart | — | Own cart |
-| Switch cart vendor | — | Own cart; explicit confirmation |
+| Select or switch online seller | — | — (Platform Super Admin only) |
 | Checkout | — | Own identity/cart; one tenant only |
 | Pay order | — | Own order, vendor merchant context |
 | View order/payment status/documents | — | Own orders only, vendor labelled |
@@ -168,7 +168,7 @@ A vendor custom role cannot grant platform permissions or permissions the Vendor
 9. Cashier cannot mark external UPI/card tender confirmed from a typed reference alone.
 10. Initiating cashier cannot approve their own manual external tender verification.
 11. Customer cannot view another customer's order by changing order/customer IDs.
-12. Customer cart cannot contain multiple vendors; vendor switch requires explicit confirmation.
+12. Customer shopping is restricted to the one Platform Super Admin-selected active seller; there is no customer-facing vendor selector or cart-switch action.
 13. Accountant cannot mix vendor sales payment records with platform subscription payment records.
 14. Refund cannot exceed refundable balance and must reference the original vendor payment.
 15. Finance, invoice, refund, price override, stock adjustment, support access and role changes generate the required audit events.

@@ -17,11 +17,12 @@ public class CatalogSearchController {
         @PathVariable String slug,
         @RequestParam(defaultValue = "") String q,
         @RequestParam(defaultValue = "all") String category,
+        @RequestParam(defaultValue = "") String brand,
         @RequestParam(defaultValue = "name") String sort,
         @RequestParam(defaultValue = "false") boolean inStock,
         @RequestParam(defaultValue = "0") int page,
         @RequestParam(defaultValue = "24") int size
     ) {
-        return service.search(slug, q, category, sort, inStock, page, size);
+        return service.search(slug, q, category, brand, sort, inStock, page, size);
     }
 }

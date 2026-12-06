@@ -1,19 +1,21 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useSyncExternalStore, type ReactNode } from 'react';
 import { resolveWorkspaceRoute, type WorkspaceMode } from './navigation';
 
+function subscribeToLocation(listener: () => void) {
+  window.addEventListener('popstate', listener);
+  return () => window.removeEventListener('popstate', listener);
+}
+
+export function usePathname() {
+  return useSyncExternalStore(subscribeToLocation, () => window.location.pathname);
+}
+
+export function useLocationSearch() {
+  return useSyncExternalStore(subscribeToLocation, () => window.location.search);
+}
+
 export function useWorkspaceRoute(mode: WorkspaceMode) {
-  const [route, setRoute] = useState(() => resolveWorkspaceRoute(mode));
-  useEffect(() => {
-    const sync = () => setRoute(resolveWorkspaceRoute(mode));
-    window.addEventListener('popstate', sync);
-    window.addEventListener('hashchange', sync);
-    sync();
-    return () => {
-      window.removeEventListener('popstate', sync);
-      window.removeEventListener('hashchange', sync);
-    };
-  }, [mode]);
-  return route;
+  return useSyncExternalStore(subscribeToLocation, () => resolveWorkspaceRoute(mode));
 }
 
 type Props = { id: string; mode: WorkspaceMode; children: ReactNode; aliases?: string[] };

@@ -1,6 +1,9 @@
 package com.saumya.pos.identity;
 
 import com.saumya.pos.identity.internal.*;
+import com.saumya.pos.security.AuthorizationContext;
+import com.saumya.pos.security.IdentityInvitationPort;
+import org.springframework.beans.factory.annotation.Autowired;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -22,20 +25,34 @@ import static org.springframework.http.HttpStatus.*;
 public class IdentityProvisioningServiceImpl implements IdentityProvisioningService {
     private final GlobalUserRepository users;private final IdentitySequenceRepository sequences;
     private final IdentityInvitationRepository invitations;private final PlatformGrantRepository platform;private final CustomerRepository customers;
-    private final PasswordEncoder passwords;private final Clock clock;
+    private final PasswordEncoder passwords;private final Clock clock;private final AuthorizationContext authorization;
     public IdentityProvisioningServiceImpl(GlobalUserRepository users,IdentitySequenceRepository sequences,
         IdentityInvitationRepository invitations,PlatformGrantRepository platform,CustomerRepository customers,
-        PasswordEncoder passwords,Clock clock){
+        PasswordEncoder passwords,Clock clock){this(users,sequences,invitations,platform,customers,passwords,clock,null);}
+    @Autowired public IdentityProvisioningServiceImpl(GlobalUserRepository users,IdentitySequenceRepository sequences,
+        IdentityInvitationRepository invitations,PlatformGrantRepository platform,CustomerRepository customers,
+        PasswordEncoder passwords,Clock clock,AuthorizationContext authorization){
         this.users=users;this.sequences=sequences;this.invitations=invitations;this.platform=platform;
-        this.customers=customers;this.passwords=passwords;this.clock=clock;
+        this.customers=customers;this.passwords=passwords;this.clock=clock;this.authorization=authorization;
+    }
+    private AuthorizationContext.Context actor(){
+        if(authorization==null)throw new ResponseStatusException(UNAUTHORIZED,"Identity provisioning authorization unavailable");
+        return authorization.current();
     }
     @Override public void ensureVendorEligible(String requested){
+        var context=actor();if(!context.isPlatformUser())throw new ResponseStatusException(FORBIDDEN,"Platform identity required");context.requirePermission("PLATFORM_TENANT_CREATE");
+        validateVendorEligible(requested);
+    }
+    private void validateVendorEligible(String requested){
         String username=normalize(requested);
+        // RC-01: a global Customer may also hold a Vendor membership. The two actors
+        // remain isolated by the actor context selected at login and persisted per session.
+        // Platform identities are different: they must never receive commercial membership.
         if(!platform.permissions(username).isEmpty())throw new ResponseStatusException(CONFLICT,"Platform identities cannot receive vendor membership; use a separate vendor identity");
-        if(customers.profileCount(username)>0)throw new ResponseStatusException(CONFLICT,"Customer identities cannot receive vendor membership; use a separate vendor employee identity");
     }
     @Override public Invitation issueInvitation(String requested){
-        String username=normalize(requested);ensureVendorEligible(username);
+        var context=actor();if(context.isPlatformUser())context.requirePermission("PLATFORM_TENANT_CREATE");else{context.requireVendorMembership();context.requirePermission("USER_CREATE");}
+        String username=normalize(requested);validateVendorEligible(username);
         var existing=users.findByUsername(username);
         if(existing.isPresent()&&existing.get().enabled())return new com.saumya.pos.security.IdentityInvitationPort.Invitation(username,null,null,true);
         if(existing.isEmpty()){
@@ -46,6 +63,17 @@ public class IdentityProvisioningServiceImpl implements IdentityProvisioningServ
         String token=randomToken();Instant now=clock.instant(),expires=now.plus(Duration.ofHours(48));
         invitations.saveAndFlush(new IdentityInvitation(hash(token),username,expires,now));
         return new com.saumya.pos.security.IdentityInvitationPort.Invitation(username,token,expires,false);
+    }
+    @Override public IdentityInvitationPort.InvitationStatus invitationStatus(String requested){
+        String username=normalize(requested);
+        var user=users.findByUsername(username).orElseThrow(()->new ResponseStatusException(NOT_FOUND,"Employee identity unavailable"));
+        if(user.enabled())return new IdentityInvitationPort.InvitationStatus("ACTIVE",null);
+        var latest=invitations.findTopByUsernameOrderByCreatedAtDesc(username);
+        if(latest.isEmpty())return new IdentityInvitationPort.InvitationStatus("NOT_SENT",null);
+        var invitation=latest.get();
+        if(invitation.consumedAt()!=null)return new IdentityInvitationPort.InvitationStatus("ACCEPTED",invitation.expiresAt());
+        if(!invitation.expiresAt().isAfter(clock.instant()))return new IdentityInvitationPort.InvitationStatus("EXPIRED",invitation.expiresAt());
+        return new IdentityInvitationPort.InvitationStatus("PENDING",invitation.expiresAt());
     }
     @Override public void acceptInvitation(String rawToken,String newPassword){
         if(rawToken==null||!rawToken.matches("[A-Za-z0-9_-]{43}")||newPassword==null||newPassword.length()<12||newPassword.getBytes(StandardCharsets.UTF_8).length>72)

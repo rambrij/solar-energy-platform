@@ -1,5 +1,7 @@
 package com.saumya.pos.retail;
 import com.saumya.pos.catalog.CatalogService;
+import com.saumya.pos.identity.CustomerAccess;
+import org.springframework.beans.factory.annotation.Autowired;
 
 import java.math.*;
 import java.util.*;
@@ -15,18 +17,18 @@ public class PosService {
     private final JdbcTemplate db;
     private final CatalogService catalogue;
     private final com.saumya.pos.security.AuthorizationContext authContext;
+    private final CustomerAccess customers;
     
-    public PosService(
-            JdbcTemplate db,
-            CatalogService catalogue,
-            com.saumya.pos.security.AuthorizationContext authContext
-    ) {
-        this.db = db;
-        this.catalogue = catalogue;
-        this.authContext = authContext;
+    public PosService(JdbcTemplate db,CatalogService catalogue,com.saumya.pos.security.AuthorizationContext authContext){
+        this(db,catalogue,authContext,null);
+    }
+    @Autowired public PosService(JdbcTemplate db,CatalogService catalogue,
+            com.saumya.pos.security.AuthorizationContext authContext,CustomerAccess customers){
+        this.db=db;this.catalogue=catalogue;this.authContext=authContext;this.customers=customers;
     }
     public record Scope(long tenant, long branch, String cashier) {}
     public record OpenSession(@Positive long registerId, @NotNull @DecimalMin("0.00") @Digits(integer=12,fraction=2) BigDecimal openingFloat) {}
+    public record ReopenSession(@NotNull @DecimalMin("0.00") @Digits(integer=12,fraction=2) BigDecimal openingFloat, @NotBlank @Size(max=250) String reason) {}
     public enum MovementType { CASH_IN, CASH_OUT, SAFE_DROP }
     public record CashMovement(
         @NotNull MovementType type,
@@ -60,8 +62,32 @@ public class PosService {
         if(!context.isCustomer()||!context.username().equals(expectedActor))
             throw new ResponseStatusException(FORBIDDEN,"Authenticated customer ownership required");
     }
+    /** Read boundary for historical POS functions: current tenant, branch, stock room and register assignment. */
+    public void requireAssignedRegisterScope(Scope s,String permission) {
+        authorize(s,s.cashier(),permission);
+        catalogue.requirePosStockLocation(s.tenant(),s.branch());
+        Integer count=db.queryForObject("SELECT COUNT(*) FROM employee_register_assignments WHERE tenant_id=? AND branch_id=? AND username=? AND active=TRUE",Integer.class,s.tenant(),s.branch(),s.cashier());
+        if(count==null||count==0)throw new ResponseStatusException(FORBIDDEN,"An active register assignment is required");
+    }
+
+    /** POS reads without an explicit session id use the authenticated cashier's sole OPEN session. */
+    public void requireOpenPosScope(Scope s,String permission) {
+        requireAssignedRegisterScope(s,permission);
+        var active=db.queryForList("""
+            SELECT p.id
+            FROM pos_sessions p
+            JOIN employee_register_assignments a
+              ON a.tenant_id=p.tenant_id AND a.branch_id=p.branch_id
+             AND a.username=p.cashier AND a.register_id=p.register_id AND a.active=TRUE
+            JOIN registers r
+              ON r.tenant_id=p.tenant_id AND r.branch_id=p.branch_id AND r.id=p.register_id
+            WHERE p.tenant_id=? AND p.branch_id=? AND p.cashier=? AND p.state='OPEN'
+            """,s.tenant(),s.branch(),s.cashier());
+        if(active.size()!=1)throw new ResponseStatusException(FORBIDDEN,"An assigned OPEN register session is required");
+    }
+
     public List<Map<String,Object>> products(Scope s) {
-        authorize(s,s.cashier(),"POS_VIEW");
+        requireOpenPosScope(s,"POS_VIEW");
         return catalogue.posProducts(s.tenant,s.branch);
     }
     public record SessionSummary(String id,long registerId,BigDecimal openingFloat,String state) {}
@@ -70,11 +96,13 @@ public class PosService {
     }
     public List<SessionSummary> activeSessions(Scope s) {
         authorize(s,s.cashier(),"POS_VIEW");
+        catalogue.requirePosStockLocation(s.tenant(),s.branch());
         return db.query("SELECT p.id,p.register_id,p.opening_float,p.state FROM pos_sessions p JOIN employee_register_assignments a ON a.tenant_id=p.tenant_id AND a.branch_id=p.branch_id AND a.username=p.cashier AND a.register_id=p.register_id AND a.active=TRUE WHERE p.tenant_id=? AND p.branch_id=? AND p.cashier=? AND p.state IN ('OPEN','CLOSING') ORDER BY p.register_id,p.id",
             this::sessionSummary,s.tenant,s.branch,s.cashier);
     }
     public SessionSummary sessionDetails(Scope s,String id) {
         authorize(s,s.cashier(),"POS_VIEW");
+        catalogue.requirePosStockLocation(s.tenant(),s.branch());
         return db.query("SELECT p.id,p.register_id,p.opening_float,p.state FROM pos_sessions p JOIN employee_register_assignments a ON a.tenant_id=p.tenant_id AND a.branch_id=p.branch_id AND a.username=p.cashier AND a.register_id=p.register_id AND a.active=TRUE WHERE p.tenant_id=? AND p.branch_id=? AND p.cashier=? AND p.id=?",
             this::sessionSummary,s.tenant,s.branch,s.cashier,id).stream().findFirst()
             .orElseThrow(()->new ResponseStatusException(NOT_FOUND,"Resource unavailable"));
@@ -82,6 +110,7 @@ public class PosService {
     @Transactional
     public SessionSummary resume(Scope s,String id) {
         authorize(s,s.cashier(),"POS_VIEW","POS_SESSION_OPEN");
+        catalogue.requirePosStockLocation(s.tenant(),s.branch());
         var shift=one("SELECT p.state,p.register_id FROM pos_sessions p JOIN employee_register_assignments a ON a.tenant_id=p.tenant_id AND a.branch_id=p.branch_id AND a.username=p.cashier AND a.register_id=p.register_id AND a.active=TRUE WHERE p.tenant_id=? AND p.branch_id=? AND p.cashier=? AND p.id=? FOR UPDATE",s.tenant,s.branch,s.cashier,id);
         if(!Set.of("OPEN","CLOSING").contains(shift.get("state")))fail("Session is closed");
         audit(s,"SESSION_RESUME",id);
@@ -90,39 +119,237 @@ public class PosService {
     @Transactional
     public Map<String,Object> open(Scope s, OpenSession request) {
         authorize(s,s.cashier(),"POS_SESSION_OPEN");
+        catalogue.requirePosStockLocation(s.tenant(),s.branch());
         // Lock the register before checking occupancy, including on MySQL.
         one("SELECT id FROM registers WHERE tenant_id=? AND branch_id=? AND id=? FOR UPDATE",s.tenant,s.branch,request.registerId);
         if(db.queryForList("SELECT register_id FROM employee_register_assignments WHERE tenant_id=? AND branch_id=? AND username=? AND register_id=? AND active=TRUE",s.tenant,s.branch,s.cashier,request.registerId).isEmpty())
-            throw new ResponseStatusException(FORBIDDEN,"Cashier is not assigned to this register");
+            throw new ResponseStatusException(NOT_FOUND,"Register unavailable");
         if (!db.queryForList("SELECT id FROM pos_sessions WHERE tenant_id=? AND register_id=? AND state IN ('OPEN','CLOSING')",s.tenant,request.registerId).isEmpty()) fail("Register already occupied");
         String id=UUID.randomUUID().toString();
-        db.update("INSERT INTO pos_sessions(id,tenant_id,branch_id,cashier,register_id,state,opening_float) VALUES(?,?,?,?,?,'OPEN',?)",id,s.tenant,s.branch,s.cashier,request.registerId,request.openingFloat);
+        insertOpenSession(s,id,request.registerId,request.openingFloat);
         audit(s,"SESSION_OPEN",id);
         return Map.of("id",id);
     }
+
+    /** Reopen as a new shift on the same register; the previously closed session remains immutable. */
+    @Transactional
+    public Map<String,Object> reopen(Scope s,String previousSessionId,ReopenSession request) {
+        authorize(s,s.cashier(),"POS_SESSION_REOPEN");
+        catalogue.requirePosStockLocation(s.tenant(),s.branch());
+        if(request==null||request.reason()==null||request.reason().isBlank())
+            throw new ResponseStatusException(BAD_REQUEST,"A reopen reason is required");
+        var prior=one("SELECT p.register_id,p.state FROM pos_sessions p WHERE p.tenant_id=? AND p.branch_id=? AND p.id=? FOR UPDATE",
+            s.tenant(),s.branch(),previousSessionId);
+        if(!"CLOSED".equals(prior.get("state")))throw new ResponseStatusException(CONFLICT,"Only a CLOSED session can be reopened as a new shift");
+        long register=((Number)prior.get("register_id")).longValue();
+        one("SELECT id FROM registers WHERE tenant_id=? AND branch_id=? AND id=? FOR UPDATE",s.tenant(),s.branch(),register);
+        requireAssignedRegister(s,register);
+        if(!db.queryForList("SELECT id FROM pos_sessions WHERE tenant_id=? AND register_id=? AND state IN ('OPEN','CLOSING')",
+            s.tenant(),register).isEmpty())fail("Register already occupied");
+        String id=UUID.randomUUID().toString();
+        insertOpenSession(s,id,register,request.openingFloat());
+        db.update("INSERT INTO vendor_access_audit_events(tenant_id,actor_username,resource_type,resource_id,action,reason) VALUES(?,?,?,?,?,?)",
+            s.tenant(),s.cashier(),"POS_SESSION",id,"SESSION_REOPENED",request.reason().strip());
+        audit(s,"SESSION_REOPEN",id);
+        return Map.of("id",id,"previousSessionId",previousSessionId);
+    }
+
+    private void insertOpenSession(Scope s,String id,long registerId,BigDecimal openingFloat) {
+        db.update("INSERT INTO pos_sessions(id,tenant_id,branch_id,cashier,register_id,state,opening_float) VALUES(?,?,?,?,?,'OPEN',?)",
+            id,s.tenant(),s.branch(),s.cashier(),registerId,openingFloat);
+    }
+
     private void requireAssignedRegister(Scope s,long registerId) {
         if(db.queryForList("SELECT register_id FROM employee_register_assignments WHERE tenant_id=? AND branch_id=? AND username=? AND register_id=? AND active=TRUE",
             s.tenant,s.branch,s.cashier,registerId).isEmpty())
-            throw new ResponseStatusException(FORBIDDEN,"Cashier is no longer assigned to this register");
+            throw new ResponseStatusException(NOT_FOUND,"Register unavailable");
     }
     private void session(Scope s,String id) {
         var row=one("SELECT p.register_id,p.state FROM pos_sessions p JOIN employee_register_assignments a ON a.tenant_id=p.tenant_id AND a.branch_id=p.branch_id AND a.username=p.cashier AND a.register_id=p.register_id AND a.active=TRUE WHERE p.tenant_id=? AND p.branch_id=? AND p.cashier=? AND p.id=? FOR UPDATE",s.tenant,s.branch,s.cashier,id);
         if (!"OPEN".equals(row.get("state"))) fail("Session is closed");
     }
+    private void authorizeInternalScope(Scope s,String... permissions){
+        var context=authContext.current();context.requireVendorMembership();
+        if(!context.username().equals(s.cashier())||!Objects.equals(context.tenantId(),s.tenant())||!Objects.equals(context.branchId(),s.branch()))
+            throw new ResponseStatusException(FORBIDDEN,"Trusted POS actor and scope are required");
+        if(!context.hasAnyPermission(permissions))throw new ResponseStatusException(FORBIDDEN,"Missing required POS operation permission");
+    }
     @Transactional(propagation=org.springframework.transaction.annotation.Propagation.MANDATORY)
-    public void requireOpen(Scope s,String id){session(s,id);}
+    public void requireOpen(Scope s,String id){
+        requireOpenAuthorizedSession(s,id,"POS_SALE_CREATE","POS_RETURN_CREATE","POS_REFUND_CASH_RECORD");
+    }
+
+    private void requireOpenAuthorizedSession(Scope s,String id,String... permissions){
+        authorizeInternalScope(s,permissions);
+        catalogue.requirePosStockLocation(s.tenant(),s.branch());
+        session(s,id);
+    }
+
+    /** Cash tender state changes must be tied to the caller's assigned OPEN till session. */
     @Transactional(propagation=org.springframework.transaction.annotation.Propagation.MANDATORY)
-    public void lockOutlet(Scope s){one("SELECT id FROM branches WHERE tenant_id=? AND id=? FOR UPDATE",s.tenant,s.branch);}
+    public void requireOpenForTender(Scope s,String id,String permission){
+        if(!"POS_TENDER_EXTERNAL_RECORD".equals(permission)&&!"POS_TENDER_CASH_RECORD".equals(permission))
+            throw new ResponseStatusException(FORBIDDEN,"A tender-record permission is required");
+        requireOpenAuthorizedSession(s,id,permission);
+    }
+
+    /** Historical tender reads still require the cashier's persisted assignment to that exact register. */
+    @Transactional(propagation=org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public void requireAssignedSession(Scope s,String id){
+        authorizeInternalScope(s,"POS_VIEW");
+        catalogue.requirePosStockLocation(s.tenant(),s.branch());
+        var row=one("""
+            SELECT p.register_id
+            FROM pos_sessions p
+            JOIN employee_register_assignments a
+              ON a.tenant_id=p.tenant_id AND a.branch_id=p.branch_id
+             AND a.username=p.cashier AND a.register_id=p.register_id AND a.active=TRUE
+            WHERE p.tenant_id=? AND p.branch_id=? AND p.cashier=? AND p.id=?
+            FOR UPDATE
+            """,s.tenant(),s.branch(),s.cashier(),id);
+        requireAssignedRegister(s,((Number)row.get("register_id")).longValue());
+    }
+
+    /**
+     * A separately authorized tender supervisor may finalize a cashier's paid sale.
+     * Authorization is bound to the supervisor, while the locked session lookup remains
+     * bound to the original cashier and assigned register.
+     */
+    @Transactional(propagation=org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public void requireOpenForPaymentReview(Scope reviewer,String ownerCashier,String sessionId){
+        requireOpenOwnedSession(reviewer,ownerCashier,sessionId,"POS_TENDER_MANUAL_VERIFY");
+    }
+    /** Supervisor operation against the original cashier's persisted OPEN session and register. */
+    @Transactional(propagation=org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public void requireOpenResourceSession(Scope actor,String ownerCashier,String sessionId,String... permissions){
+        requireOpenOwnedSession(actor,ownerCashier,sessionId,permissions);
+    }
+
+    private void requireOpenOwnedSession(Scope actor,String ownerCashier,String sessionId,String... permissions){
+        authorizeInternalScope(actor,permissions);
+        catalogue.requirePosStockLocation(actor.tenant(),actor.branch());
+        session(new Scope(actor.tenant(),actor.branch(),ownerCashier),sessionId);
+        long register=((Number)one("SELECT register_id FROM pos_sessions WHERE tenant_id=? AND branch_id=? AND cashier=? AND id=?",
+            actor.tenant(),actor.branch(),ownerCashier,sessionId).get("register_id")).longValue();
+        requireAssignedRegister(actor,register);
+    }
+
+    /** Historical reads/reprints require current owner and viewer assignments to the persisted register. */
+    @Transactional(propagation=org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public void requireAssignedResourceSession(Scope actor,String ownerCashier,String sessionId,String... permissions){
+        authorizeInternalScope(actor,permissions);
+        catalogue.requirePosStockLocation(actor.tenant(),actor.branch());
+        var row=one("""
+            SELECT p.register_id FROM pos_sessions p
+            JOIN employee_register_assignments owner_assignment
+              ON owner_assignment.tenant_id=p.tenant_id AND owner_assignment.branch_id=p.branch_id
+             AND owner_assignment.username=p.cashier AND owner_assignment.register_id=p.register_id
+             AND owner_assignment.active=TRUE
+            JOIN registers r
+              ON r.tenant_id=p.tenant_id AND r.branch_id=p.branch_id AND r.id=p.register_id
+            WHERE p.tenant_id=? AND p.branch_id=? AND p.cashier=? AND p.id=?
+            """,actor.tenant(),actor.branch(),ownerCashier,sessionId);
+        requireAssignedRegister(actor,((Number)row.get("register_id")).longValue());
+    }
+
+    @Transactional(propagation=org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public void requireOpenForCustomer(long tenant,long branch,long customer,String orderId,String cashier,String sessionId){
+        var context=authContext.current();
+        if(!context.isCustomer()||customers==null||customers.resolve(context.username())!=customer)
+            throw new ResponseStatusException(FORBIDDEN,"Authenticated customer ownership required");
+        // The customer association challenge is explicitly for an unassociated walk-in POS draft.
+        // Consent plus the one-time challenge binds the customer; the order must still be unclaimed.
+        Boolean owned=db.queryForObject("SELECT COUNT(*)>0 FROM orders WHERE tenant_id=? AND id=? AND customer_id IS NULL AND branch_id=? AND cashier=? AND sales_channel='IN_STORE' AND status='DRAFT'",
+            Boolean.class,tenant,orderId,branch,cashier);
+        if(!Boolean.TRUE.equals(owned))throw new ResponseStatusException(NOT_FOUND,"Customer order unavailable");
+        session(new Scope(tenant,branch,cashier),sessionId);
+    }
+    @Transactional(propagation=org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public void lockOutlet(Scope s){
+        authorizeInternalScope(s,"POS_VIEW","POS_SALE_CREATE","POS_SALE_CANCEL","POS_RETURN_CREATE","POS_RETURN_APPROVE","POS_RETURN_INSPECT",
+            "POS_REFUND_CASH_RECORD","POS_TENDER_MANUAL_VERIFY","POS_TENDER_EXTERNAL_RECORD","POS_RECEIPT_REPRINT","POS_SETTINGS_MANAGE");
+        catalogue.requirePosStockLocation(s.tenant(),s.branch());
+        Integer assigned=db.queryForObject("SELECT COUNT(*) FROM employee_register_assignments WHERE tenant_id=? AND branch_id=? AND username=? AND active=TRUE",Integer.class,s.tenant(),s.branch(),s.cashier());
+        if(assigned==null||assigned==0)throw new ResponseStatusException(FORBIDDEN,"An active register assignment is required");
+        one("SELECT id FROM branches WHERE tenant_id=? AND id=? FOR UPDATE",s.tenant,s.branch);
+    }
+    /** Inventory receipt serialization is a distinct boundary; inventory staff need not hold POS_VIEW. */
+    @Transactional(propagation=org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public void lockInventoryOutlet(Scope s){
+        authorizeInternalScope(s,"INVENTORY_RECEIVE");
+        one("SELECT id FROM branches WHERE tenant_id=? AND id=? FOR UPDATE",s.tenant,s.branch);
+    }
     public record ReceiptAllocation(long number,boolean invoiceRequired,String outlet) {}
     @Transactional(propagation=org.springframework.transaction.annotation.Propagation.MANDATORY)
     public ReceiptAllocation allocateReceipt(Scope s){
+        authorizeInternalScope(s,"POS_SALE_CREATE","POS_TENDER_MANUAL_VERIFY");
+        return allocateReceiptInternal(s);
+    }
+    @Transactional(propagation=org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public ReceiptAllocation allocateReceiptForCustomer(long tenant,long branch,long customer,String orderId){
+        var context=authContext.current();
+        if(!context.isCustomer()||customers==null||customers.resolve(context.username())!=customer)
+            throw new ResponseStatusException(FORBIDDEN,"Authenticated customer ownership required");
+        Boolean owned=db.queryForObject("SELECT COUNT(*)>0 FROM orders WHERE tenant_id=? AND id=? AND customer_id=? AND stock_branch_id=? AND sales_channel='ONLINE' AND status='DRAFT'",
+            Boolean.class,tenant,orderId,customer,branch);
+        if(!Boolean.TRUE.equals(owned))throw new ResponseStatusException(NOT_FOUND,"Customer order unavailable");
+        return allocateReceiptInternal(new Scope(tenant,branch,"customer:"+customer));
+    }
+    private ReceiptAllocation allocateReceiptInternal(Scope s){
         var branch=one("SELECT * FROM branches WHERE tenant_id=? AND id=? FOR UPDATE",s.tenant,s.branch);
         long number=((Number)branch.get("receipt_sequence")).longValue()+1;
         db.update("UPDATE branches SET receipt_sequence=? WHERE tenant_id=? AND id=?",number,s.tenant,s.branch);
         return new ReceiptAllocation(number,Boolean.TRUE.equals(branch.get("invoice_required")),(String)branch.get("name"));
     }
     @Transactional(propagation=org.springframework.transaction.annotation.Propagation.MANDATORY)
-    public void draftAudit(Scope s,String action,String id){audit(s,action,id);}
+    public void draftAudit(Scope s,String action,String id){
+        if("TENDER_RECORD".equals(action)){
+            authorize(s,s.cashier(),"POS_SALE_CREATE");
+            var context=authContext.current();
+            if(!context.hasAnyPermission("POS_TENDER_CASH_RECORD","POS_TENDER_EXTERNAL_RECORD"))
+                throw new ResponseStatusException(FORBIDDEN,"Tender recording permission required");
+            audit(s,action,id);return;
+        }
+        if("SALE_COMPLETE".equals(action)||"INVOICE_ISSUE".equals(action)){
+            authorizeInternalScope(s,"POS_SALE_CREATE","POS_TENDER_MANUAL_VERIFY");
+            audit(s,action,id);return;
+        }
+        String permission=switch(action){
+            case "DRAFT_RESERVE","CUSTOMER_ASSOCIATION_REQUEST"->"POS_SALE_CREATE";
+            case "DRAFT_CANCEL"->"POS_SALE_CANCEL";
+            case "RECEIPT_REPRINT"->"POS_RECEIPT_REPRINT";
+            case "BUYER_SNAPSHOT_VIEW"->"POS_RECEIPT_VIEW";
+            case "REGISTER_CREATE"->"POS_SETTINGS_MANAGE";
+            case "DISCOUNT_POLICY_UPDATE"->"POS_DISCOUNT_OVERRIDE";
+            case "TERMINAL_TENDER_UNKNOWN"->"POS_TENDER_EXTERNAL_RECORD";
+            case "TERMINAL_TENDER_CONFIRM","TERMINAL_TENDER_FAIL"->"POS_TENDER_MANUAL_VERIFY";
+            default->throw new ResponseStatusException(FORBIDDEN,"Unsupported POS audit action");
+        };
+        authorize(s,s.cashier(),permission);audit(s,action,id);
+    }
+    @Transactional(propagation=org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public void customerDraftAudit(long tenant,long branch,long customer,String action,String id){
+        var context=authContext.current();
+        if(!context.isCustomer()||customers==null||customers.resolve(context.username())!=customer)
+            throw new ResponseStatusException(FORBIDDEN,"Authenticated customer ownership required");
+        Boolean owned;
+        if("CUSTOMER_RECEIPT_COPY".equals(action)){
+            owned=db.queryForObject("SELECT COUNT(*)>0 FROM orders WHERE tenant_id=? AND id=? AND customer_id=? AND stock_branch_id=? AND sales_channel IN ('ONLINE','IN_STORE') AND status='PAID'",
+                Boolean.class,tenant,id,customer,branch);
+        }else{
+            String channel,status;
+            switch(action){
+                case "MOCK_ONLINE_PAYMENT"->{channel="ONLINE";status="PAID";}
+                case "CUSTOMER_ASSOCIATION_APPROVE"->{channel="IN_STORE";status="DRAFT";}
+                case "CUSTOMER_BUYER_SNAPSHOT_VIEW"->{channel="IN_STORE";status="PAID";}
+                default->throw new ResponseStatusException(FORBIDDEN,"Unsupported customer audit action");
+            }
+            owned=db.queryForObject("SELECT COUNT(*)>0 FROM orders WHERE tenant_id=? AND id=? AND customer_id=? AND stock_branch_id=? AND sales_channel=? AND status=?",
+                Boolean.class,tenant,id,customer,branch,channel,status);
+        }
+        if(!Boolean.TRUE.equals(owned))throw new ResponseStatusException(NOT_FOUND,"Receipt unavailable");
+        audit(new Scope(tenant,branch,"customer:"+customer),action,id);
+    }
     public record CloseResult(String sessionId,long registerId,String cashier,String state,String requestId,
         BigDecimal expectedCash,BigDecimal countedCash,BigDecimal variance,String varianceReason,
         String reviewedBy,String reviewReason) {}
@@ -136,7 +363,7 @@ public class PosService {
             this::closeResult,s.tenant,s.branch,s.cashier,id).stream().findFirst().orElseThrow(()->new ResponseStatusException(NOT_FOUND));
     }
     public CloseResult closeStatus(Scope s,String id) {
-        authorize(s,s.cashier(),"POS_VIEW");
+        requireAssignedRegisterScope(s,"POS_VIEW");
         return closeStatusInternal(s,id);
     }
     @Transactional public CloseResult close(Scope s,String id,BigDecimal counted) { return close(s,id,counted,null); }
@@ -145,6 +372,7 @@ public class PosService {
     }
     @Transactional public CloseResult close(Scope s,String id,BigDecimal counted,String reason,String requestId) {
         authorize(s,s.cashier(),"POS_SESSION_CLOSE");
+        catalogue.requirePosStockLocation(s.tenant(),s.branch());
         var shift=one("SELECT p.* FROM pos_sessions p JOIN employee_register_assignments a ON a.tenant_id=p.tenant_id AND a.branch_id=p.branch_id AND a.username=p.cashier AND a.register_id=p.register_id AND a.active=TRUE WHERE p.tenant_id=? AND p.branch_id=? AND p.cashier=? AND p.id=? FOR UPDATE",s.tenant,s.branch,s.cashier,id);
         String normalized=reason==null||reason.isBlank()?null:reason.strip();
         if(requestId!=null) {
@@ -170,17 +398,23 @@ public class PosService {
         return closeStatus(s,id);
     }
     @Transactional public List<CloseResult> pendingVariances(Scope s) {
-        authorize(s,s.cashier(),"POS_SHIFT_VARIANCE_APPROVE");
-        var rows=db.query("SELECT * FROM pos_sessions WHERE tenant_id=? AND branch_id=? AND cashier<>? AND state='CLOSING' ORDER BY close_requested_at,id",
-            this::closeResult,s.tenant,s.branch,s.cashier);
+        requireAssignedRegisterScope(s,"POS_SHIFT_VARIANCE_APPROVE");
+        var rows=db.query("""
+            SELECT p.* FROM pos_sessions p
+            JOIN employee_register_assignments a
+              ON a.tenant_id=p.tenant_id AND a.branch_id=p.branch_id AND a.username=? AND a.register_id=p.register_id AND a.active=TRUE
+            WHERE p.tenant_id=? AND p.branch_id=? AND p.cashier<>? AND p.state='CLOSING'
+            ORDER BY p.close_requested_at,p.id
+            """,this::closeResult,s.cashier,s.tenant,s.branch,s.cashier);
         audit(s,"SHIFT_REVIEW_LIST",Long.toString(s.branch));
         return rows;
     }
     public enum ReviewAction { APPROVE, RETURN_FOR_CORRECTION }
     @Transactional public Map<String,Object> reviewVariance(Scope s,String id,String requestId,String reason,ReviewAction action) {
-        authorize(s,s.cashier(),"POS_SHIFT_VARIANCE_APPROVE");
+        requireAssignedRegisterScope(s,"POS_SHIFT_VARIANCE_APPROVE");
         var shift=one("SELECT * FROM pos_sessions WHERE tenant_id=? AND branch_id=? AND id=? FOR UPDATE",s.tenant,s.branch,id);
         if(s.cashier.equals(shift.get("cashier")))throw new ResponseStatusException(FORBIDDEN,"A different supervisor must review the count");
+        requireAssignedRegister(s,((Number)shift.get("register_id")).longValue());
         var previous=db.queryForList("SELECT * FROM pos_shift_reviews WHERE tenant_id=? AND session_id=? AND close_request_id=?",s.tenant,id,requestId);
         String normalized=reason.strip();
         if(!previous.isEmpty()) {
@@ -205,6 +439,7 @@ public class PosService {
     @Transactional
     public Map<String,Object> cashMovement(Scope s, String sessionId, String key, CashMovement request) {
         authorize(s,s.cashier(),"POS_"+request.type().name());
+        catalogue.requirePosStockLocation(s.tenant(),s.branch());
         if(key==null || !key.matches("[A-Za-z0-9_-]{8,80}"))
             throw new ResponseStatusException(BAD_REQUEST,"Valid Idempotency-Key required");
         // The same session lock protects sales, closing and all drawer movements.
@@ -243,7 +478,7 @@ public class PosService {
     }
     @Transactional
     public Reconciliation reconciliation(Scope s,String id) {
-        authorize(s,s.cashier(),"POS_VIEW");
+        requireAssignedRegisterScope(s,"POS_VIEW");
         return reconciliationInternal(s,id);
     }
     private Reconciliation reconciliationInternal(Scope s,String id) {

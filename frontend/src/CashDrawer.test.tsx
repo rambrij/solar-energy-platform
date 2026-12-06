@@ -4,11 +4,12 @@ import CashDrawer from './CashDrawer';
 import { api, ApiError } from './api';
 
 vi.mock('./api', async importOriginal => ({ ...await importOriginal<typeof import('./api')>(), api: vi.fn() }));
-vi.mock('./session',()=>({useSession:()=>({ready:true,account:{username:'test-user',tenantId:1,branchId:1,permissions:["POS_CASH_IN","POS_CASH_OUT","POS_SAFE_DROP"]}})}));
+vi.mock('./session',()=>({useSession:()=>({status:'authenticated',loading:false,refreshing:false,account:{username:'test-user',tenantId:1,branchId:1,membershipId:'1:test-user',permissions:["POS_CASH_IN","POS_CASH_OUT","POS_SAFE_DROP"],actorType:'VENDOR',availableActorTypes:['VENDOR']},error:null})}));
 const report = { state: 'OPEN', openingFloat: 50, cashReceived: 120, changeGiven: 10, cashIn: 100, cashOut: 25, safeDrops: 100, expectedCash: 135, movements: [] };
 const props = { session: 'shift-1', revision: 0, disabled: false, onPendingChange: vi.fn(), onBusyChange: vi.fn() };
 afterEach(() => { cleanup(); vi.resetAllMocks(); sessionStorage.clear(); });
 function fillMovement() {
+  fireEvent.click(screen.getByRole('button',{name:'Record a cash movement'}));
   fireEvent.change(screen.getByLabelText('Movement type'), { target: { value: 'SAFE_DROP' } });
   fireEvent.change(screen.getByLabelText('Movement amount'), { target: { value: '25' } });
   fireEvent.change(screen.getByLabelText('Movement reason'), { target: { value: 'Move to safe' } });
@@ -42,6 +43,7 @@ it('restores an uncertain attempt on reload and retries exactly the same payload
   const saved = sessionStorage.getItem('pos-drawer-attempt-v1:shift-1');
   expect(saved).toBeTruthy(); view.unmount();
   render(<CashDrawer {...props} />);
+  fireEvent.click(screen.getByRole('button',{name:'Review pending cash movement'}));
   fireEvent.click(screen.getByText('Retry same cash movement'));
   await waitFor(() => expect(vi.mocked(api).mock.calls.filter(call => call[1])).toHaveLength(2));
   const calls = vi.mocked(api).mock.calls.filter(call => call[1]);
@@ -62,6 +64,7 @@ it('keeps an uncertain movement when a retry loses authorization', async () => {
   sessionStorage.setItem('pos-drawer-attempt-v1:shift-1', JSON.stringify(attempt));
   vi.mocked(api).mockImplementation(async (_path, body) => { if (body) throw new ApiError(403); return report; });
   render(<CashDrawer {...props} />);
+  fireEvent.click(screen.getByRole('button',{name:'Review pending cash movement'}));
   fireEvent.click(screen.getByText('Retry same cash movement'));
   await screen.findByText(/outcome is uncertain/);
   expect(JSON.parse(sessionStorage.getItem('pos-drawer-attempt-v1:shift-1')!)).toEqual(attempt);

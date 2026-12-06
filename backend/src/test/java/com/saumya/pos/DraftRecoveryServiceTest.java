@@ -26,8 +26,10 @@ class DraftRecoveryServiceTest {
             public Scope scope() {
                 return new Scope(7, 9, "cashier");
             }
+            @Override public void authorize(Scope scope,String actor,String... permissions){}
+            @Override public void authorizeCustomer(String actor){}
         };
-        var customers = new CustomerAccess(null) {
+        var customers = new CustomerAccess(null, null) {
             @Override
             public long resolve(String username) {
                 assertThat(username).isEqualTo("buyer");

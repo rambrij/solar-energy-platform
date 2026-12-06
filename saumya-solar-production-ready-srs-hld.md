@@ -16,9 +16,17 @@
 | API | REST, OpenAPI 3, RFC 9457 Problem Details |
 | Local deployment | Docker Compose |
 
+## Approved sales-channel policy — platform-selected online vendor
+
+The Platform Super Admin selects one active vendor tenant as the online seller in Platform Administration. The server persists the selection in audited platform configuration and replaces the previous selection when another active vendor is chosen. The marketplace is unavailable for online shopping while no seller is configured or the selected vendor is inactive. All unselected vendors are POS-only. This policy takes precedence over examples and requirements in this document that describe multiple storefronts, online cart switching between vendors, or online purchases from multiple vendors.
+
+- Public discovery, storefronts, product/category/image/package reads, enquiries, and new online carts, checkout and online quotation conversion are available only for the eligible online vendor. The server enforces eligibility before returning catalogue data or accepting an online sale. A public vendor slug grants no access to vendor operations.
+- The platform remains the operator. Product ownership, merchant settlement and commercial records remain tenant-owned.
+- All eligible vendor employees retain authenticated, tenant- and branch-scoped in-store POS access. Existing orders and customer-authorized transaction documents remain accessible according to their original ownership. Historical carts from POS-only vendors cannot be restored or checked out. No environment implicitly chooses a seller. A Platform Super Admin must explicitly select an ACTIVE tenant in Platform Administration before public shopping is enabled.
+
 ## 1. Purpose and authority
 
-This document defines the functional architecture, non-functional requirements, data ownership, security model, APIs, workflows, integrations, acceptance criteria and technology decisions for a multi-vendor solar marketplace SaaS.
+This document defines the functional architecture, non-functional requirements, data ownership, security model, APIs, workflows, integrations, acceptance criteria and technology decisions for a multi-tenant solar vendor SaaS with one Platform Super Admin-selected public online seller at a time. Other active vendors operate through POS and their authenticated tenant workspaces.
 
 This Version 2.0 supersedes conflicting statements in Version 1.0. The companion file saumya-solar-energy-solution-requirements.md is the business requirements document. The Product Requirements document is the business authority for actors, business rules and MVP scope; this SRS/HLD is the technical authority for data constraints, API contracts, security controls and system workflows. These two documents must be changed together if a foundational product decision changes.
 
@@ -50,7 +58,7 @@ Binding decisions:
 
 - Platform and vendor identity, vendor lifecycle and tenant membership.
 - Global customer identity and global customer portal.
-- Vendor directory and storefronts on one common domain.
+- One Platform Super Admin-selected public storefront on the common domain; no public vendor directory.
 - Vendor catalogue, product, solar-package and pricing management.
 - CRM, enquiry, leads, customer relationships, private notes and quotations.
 - Single-vendor online cart, checkout and order management.
@@ -91,12 +99,12 @@ The MVP includes one basic POS-enabled outlet/branch and one designated stock lo
 | Platform Support | Platform, restricted | Time-limited support access with purpose and audit |
 | Vendor Admin | One authorized tenant | Vendor operations, employees, roles, catalogue, CRM and finance |
 | Vendor Employee | One authorized tenant | Permission- and assignment-scoped work |
-| Global Customer | Own identity | Marketplace browsing and own cross-vendor transactions |
+| Global Customer | Own identity | Shopping from the single platform-selected seller; access to own historical transactions across vendors |
 | POS Cashier | Assigned tenant/branch/session | Authenticated in-store sales, tender capture, receipt and own shift actions within permissions |
 | Payment provider | Vendor merchant context or platform subscription context | External payment execution and verified status events |
 | Messaging provider | Tenant/template context | Delivery of approved messages |
 
-The platform is a service provider, not a vendor. Platform administrators must not inherit vendor permissions. A platform administrator who is also a vendor user must use a separate vendor tenant membership and commercial context.
+The platform is a service provider, not a vendor. Platform administrators must not inherit vendor permissions. A person who performs both platform administration and vendor commercial work must use separate global authentication identities (separate usernames/credentials) for Platform and Vendor. A Platform identity is not attached to an employee membership, and no Platform↔Vendor actor-context switch is permitted.
 
 ## 5. Architecture principles
 
@@ -195,10 +203,10 @@ Each module owns its persistence and application-service boundary. Cross-module 
 
 Example route design:
 
-- / — marketplace landing page
-- /vendors — vendor directory
-- /vendors/{vendorSlug} — storefront
-- /vendors/{vendorSlug}/products — public vendor catalogue
+- / — public solar landing page with links to the catalogue and quote/survey page
+- /shop — catalogue entry point redirected to the selected seller
+- /vendors/{selectedVendorSlug}/products — canonical public storefront and catalogue
+- `/vendors/{selectedVendorSlug}/products` and `/vendors/{selectedVendorSlug}/solar-packages` are the public catalogue routes, including their numeric detail routes. Bare `/vendors/{slug}` and unselected vendor slugs return not found.
 - /vendors/{vendorSlug}/products/{productSlug} — product detail
 - /customer/* — global customer portal
 - /vendor/* — authenticated vendor workspace
@@ -220,7 +228,7 @@ No vendor subdomains or custom vendor domains are supported in this MVP.
 
 If an employee belongs to more than one tenant, the server may issue a tenant-scoped access context only after validating a membership selection against persisted memberships. Customers do not select an active vendor tenant for their global portal; customer access is scoped by customer identity plus each order's tenant-owned resource policy.
 
-For public storefront reads, resolve vendorSlug to an ACTIVE tenant. This resolution allows only published public data; it does not grant vendor administration or access to private records.
+For public storefront reads, first resolve the single seller slug from audited Platform Super Admin configuration, then verify that tenant is ACTIVE. A request path slug must match that selected slug exactly. Return only that tenant's published public data; a public slug never grants vendor administration or access to private records. If no seller is configured or the selected tenant is inactive, the public shopping experience and public catalogue reads are unavailable.
 
 ### 7.3 Tenant lifecycle gate
 
@@ -380,6 +388,8 @@ A vendor role cannot contain PLATFORM_* permissions. Global customer identity do
 - SUB-005: Renewal creates an invoice/obligation idempotently and initiates subscription payment using platform merchant configuration.
 - SUB-006: Subscription payment failures, retry schedule, notices, grace period and suspension are recorded.
 - SUB-007: Entitlement enforcement is server-side.
+- SUB-007A: Check plan capacity using the server-resolved vendor and an approved entitlement key after actor, membership, role permission and resource scope checks. A request that would exceed a plan limit returns HTTP 403 with the RFC 9457 problem code `PLAN_LIMIT_REACHED`. The UI displays “Upgrade to unlock” for a capacity denial. Ordinary authorization failures retain their existing response contract. Vendor pages and actions are shown only when the active role and the effective subscription both allow them.
+- SUB-007B: Plan data, prices and limits are versioned platform-owned records. A plan cannot change the selected online seller, add per-sale commission, grant featured placement or configure a custom vendor domain.
 - SUB-008: Subscription suspension is distinct from manual tenant suspension.
 - SUB-009: Reactivation after successful payment is audited.
 - SUB-010: Subscription invoices/payments never share tables or transaction IDs with customer purchase payments.
@@ -388,7 +398,7 @@ A vendor role cannot contain PLATFORM_* permissions. Global customer identity do
 ### 12.4 Global customer and vendor CRM
 
 - CUS-001: Customer identity and authentication are global and unique.
-- CUS-002: A global customer can transact with multiple vendors using one account.
+- CUS-002: A global customer can transact only with the currently platform-selected online vendor. The customer may still view their own historical orders from previous online sellers in the customer portal; historical access does not enable shopping from those tenants.
 - CUS-003: Create tenant_customers relationship when a customer submits an enquiry or starts a vendor relationship, as appropriate.
 - CUS-004: Vendor CRM notes, lead score, sales assignment, pricing discussion and contact history are tenant-private.
 - CUS-005: Vendor APIs cannot search or count customers outside their active tenant relationship.
@@ -418,8 +428,8 @@ A vendor role cannot contain PLATFORM_* permissions. Global customer identity do
 - MKT-001: A cart has one customer_id and exactly one tenant_id.
 - MKT-002: First valid cart item fixes cart tenant.
 - MKT-003: Every cart item product must match cart tenant; enforce in service and composite database FK.
-- MKT-004: Cross-vendor item insertion returns HTTP 409 with stable RFC 9457 problem type CART_VENDOR_MISMATCH.
-- MKT-005: Cart switch requires explicit customer confirmation; no silent replacement or data loss.
+- MKT-004: Cart insertion for a product not owned by the platform-selected active online seller is rejected with HTTP 404; the cart API does not accept a vendor slug and the server derives seller identity from platform configuration.
+- MKT-005: Customers have no vendor-switch operation. When platform selection changes, old seller carts are preserved as ineligible historical records and cannot be restored or checked out.
 - MKT-006: Checkout revalidates vendor active status, subscription/marketplace eligibility as policy requires, product publication, price, tax, stock, shipping and vendor merchant-account readiness.
 - MKT-007: Checkout creates exactly one order for exactly one tenant.
 - MKT-008: All order items reference same-tenant products; order records price/tax/product snapshots.
@@ -498,6 +508,7 @@ A vendor role cannot contain PLATFORM_* permissions. Global customer identity do
 - AUD-001: Record actor, tenant, action, resource, outcome, timestamp, correlation ID and reason as appropriate.
 - AUD-002: Keep platform audit and vendor audit access separate.
 - AUD-003: Financial and audit events are immutable to ordinary users; corrections use compensating records.
+- AUD-004: Record an append-only audit event for every plan, plan-price version and subscription change. Record the actor or system process, affected record, tenant where applicable, before and after values, effective timestamp, reason and correlation identifier.
 
 ### 12.15 Physical Store POS and Walk-in Sales — Commercial MVP
 
@@ -569,7 +580,7 @@ POS is a first-class Commercial MVP channel alongside online marketplace checkou
 
 ~~~mermaid
 flowchart TD
-  A[Customer selects vendor on marketplace] --> B[Vendor storefront and published catalogue]
+  A[Platform Super Admin selects online seller] --> B[Customer opens the single public storefront and published catalogue]
   B --> C[Enquiry / lead under selected tenant]
   C --> D[Vendor quotation]
   D --> E[Customer accepts quotation]
@@ -597,7 +608,8 @@ sequenceDiagram
   participant Pay as Vendor Payment Adapter
   participant Gateway as Vendor Merchant Gateway
   participant Vendor as Vendor Merchant Account
-  Customer->>Web: Select Vendor A and add product
+  Platform->>Web: Select one active online seller in Platform Administration
+  Customer->>Web: Browse the selected seller and add product
   Web->>API: Add item (product reference)
   API->>Cart: Resolve customer and vendor from trusted route/product
   Cart->>DB: Validate cart tenant and product tenant
@@ -1189,7 +1201,7 @@ This illustrates the same-tenant parent/child relationship. Production migration
 | Family | Example endpoints | Scope |
 |---|---|---|
 | Authentication | POST /auth/register, /auth/login, /auth/refresh, /auth/logout | Global identity |
-| Marketplace | GET /marketplace/vendors, /vendors/{slug}, /vendors/{slug}/products | Public published data |
+| Marketplace | GET /marketplace/storefront; GET /marketplace/vendors/{selectedSlug}/products, /catalogue, /packages, product detail and images | Public data for the single selected active seller only |
 | Customer | GET /customer/me, /customer/orders, /customer/orders/{id} | Own global identity |
 | Platform tenants | POST/GET/PATCH /platform/tenants | Platform permission |
 | Platform plans | CRUD /platform/subscription-plans | Platform permission |
@@ -1304,6 +1316,8 @@ The future provider selection (including Stripe or Razorpay) must be validated f
 - Vendor data and financial records are preserved after cancellation/expiry.
 - Platform may manually suspend a tenant independent of subscription status.
 - Tax, refund and statutory SaaS invoice requirements require local legal/tax review before production.
+
+- Apply an upgrade after any required prorated charge is confirmed. A failed charge preserves the current plan and entitlements. Calculate proration from the stored plan-price versions and remaining billing period using approved tax and rounding rules. Apply scheduled downgrades at renewal. Preserve existing records and define their visibility when usage exceeds a new limit.
 
 ### 17.3 State transition rules
 
@@ -1445,7 +1459,7 @@ A provider payment may move through CREATED, REQUIRES_CUSTOMER_ACTION, AUTHORIZE
 
 ### 21.4 Quality and accessibility
 
-- OpenAPI contract tests and API compatibility checks.
+- OpenAPI contract tests and current V2 API contract-conformance checks.
 - Unit, integration, browser and security tests are required.
 - Core transactional screens target WCAG 2.2 AA.
 - Responsive desktop/tablet/mobile web behavior.
@@ -1471,7 +1485,7 @@ Adapters:
 ## 23. Screen catalogue
 
 ### Public marketplace
-- Landing page, vendor directory, vendor profile/storefront, vendor product/package search/detail, enquiry/quotation request, login/register and legal pages.
+- Public solar landing page with links to the single platform-selected vendor's catalogue and the quote/survey page. Other public screens include selected vendor product/package search and detail, enquiry/quotation request, login/register and legal pages. No public vendor directory or seller selector.
 
 ### Global customer portal
 - Global dashboard, profile, order history across vendors, vendor-labelled order details, cart, cart-switch confirmation, checkout, invoices/receipts, payment status, shipments, returns/refunds, installation, warranty, service and notifications.
@@ -1787,7 +1801,7 @@ Backend:
 
 Frontend:
 - Vitest for unit/component tests.
-- Playwright for marketplace browsing, global customer flows, vendor workspace, cart vendor-switch, checkout and cross-tenant browser scenarios.
+- Playwright for selected-storefront marketplace browsing, global customer flows, vendor workspace, non-selected vendor URL/API denial, seller-change cart invalidation, checkout and cross-tenant browser scenarios.
 
 Mandatory test suites:
 1. Role × endpoint authorization matrix.
@@ -1826,7 +1840,7 @@ A release is blocked if a critical tenant-isolation test fails, a mock adapter i
 ### Release B — Vendor marketplace and customer identity
 - Tenant onboarding and initial Vendor Admin.
 - Global customer account.
-- Vendor directory/storefront/catalogue.
+- Single Platform Super Admin-selected storefront and catalogue; all other vendors remain POS-only.
 - Vendor-specific customer relationships and private CRM.
 - Vendor dashboards and platform administration.
 
@@ -1910,3 +1924,16 @@ Human-readable identifiers are not authorization tokens. Internal IDs must be pr
 | F11 — duplicated POS API matrix | Duplicate POS operation rows removed and replaced by canonical draft, tender, verification, finalization, customer association, receipt, cash and return rows. |
 
 This is a documentation synchronization approval only. It does not certify that application code, database migrations, automated tests, CI, provider integrations, tax/legal configuration or production operations have been implemented or passed. Those remain implementation and release gates.
+
+
+## 23. Approved actor-context product decision (RC-01, 2026-11-21)
+
+One global user identity may have both a global Customer profile and a Vendor employee membership. The application must never merge their permissions. A request is authenticated as exactly one actor context: `PLATFORM`, `VENDOR`, or `CUSTOMER`.
+
+For a dual Customer/Vendor user, login without an explicit context must fail with a non-authorizing conflict response after credential verification. The user must explicitly select Customer or Vendor. The selected context is resolved from persisted server-side identity records, and the issued JWT and refresh-token row persist the actor type and scope. Vendor scope includes the server-validated tenant and membership identifier; Customer scope contains no tenant/membership. Context switching rotates the token family, and refresh revalidates and preserves the exact selected context. Revoked membership, disabled employee identity, or inactive/suspended tenant fails closed. `/auth/me` returns only the active actor's grants.
+
+Customer context permits only that global customer's own marketplace resources and cross-vendor transaction history. Vendor context permits only active membership role grants within its authenticated tenant/branch and applicable resource assignments. Platform and Vendor are separate global identities; no Platform↔Vendor context switching or shared grants are allowed.
+
+Implementation note: the current employees table is keyed by username and currently models one vendor membership per employee identity. Vendor token `membership_id` is therefore a server-derived composite key of `tenant_id:username`. Supporting an employee with multiple concurrent vendor memberships requires a separate persisted membership model and is not part of RC-01.
+
+Implementation tracking and the verification boundary for P0-07 are recorded in [P0-07 — Explicit actor-context separation](docs/implementation/P0_07_ACTOR_CONTEXT_SEPARATION.md).

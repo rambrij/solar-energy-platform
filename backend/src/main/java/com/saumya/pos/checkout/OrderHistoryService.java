@@ -12,6 +12,7 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.server.ResponseStatusException;
 
 /** Read-only application API; financial and cancellation commands remain in their existing owners. */
@@ -20,11 +21,14 @@ import org.springframework.web.server.ResponseStatusException;
 public class OrderHistoryService {
     private final DraftRepository orders;
     private final DraftLineRepository lines;
+    private final PaymentAttemptRepository paymentAttempts;
     private final CustomerAccess customers;
     private final PosService retail;
     private final CatalogService catalog;
-    public OrderHistoryService(DraftRepository orders,DraftLineRepository lines,CustomerAccess customers,PosService retail,CatalogService catalog){
-        this.orders=orders;this.lines=lines;this.customers=customers;this.retail=retail;this.catalog=catalog;
+    @org.springframework.beans.factory.annotation.Autowired private OrderPackageLineRepository packageOrderLines;
+    @org.springframework.beans.factory.annotation.Autowired private OrderPackageComponentRepository packageOrderComponents;
+    public OrderHistoryService(DraftRepository orders,DraftLineRepository lines,PaymentAttemptRepository paymentAttempts,CustomerAccess customers,PosService retail,CatalogService catalog){
+        this.orders=orders;this.lines=lines;this.paymentAttempts=paymentAttempts;this.customers=customers;this.retail=retail;this.catalog=catalog;
     }
     public record Filter(String status,String reference,LocalDate from,LocalDate to,int page,int size){
         public Filter {
@@ -38,10 +42,19 @@ public class OrderHistoryService {
         }
     }
     public record Order(String id,String vendorName,String channel,String status,Instant createdAt,Instant expiresAt,
-                        BigDecimal total,Long receiptNumber,boolean taxInvoice){}
+                        BigDecimal total,Long receiptNumber,boolean taxInvoice,String paymentState){}
     public record History(List<Order> items,int page,int size,long totalElements,int totalPages){}
     public record Line(long productId,String name,int quantity,BigDecimal unitPrice,BigDecimal taxRate,BigDecimal tax,BigDecimal total,BigDecimal listPrice,BigDecimal discount){}
-    public record Detail(Order order,List<Line> items,BigDecimal cashReceived,BigDecimal changeGiven,String cancellationReason,Instant statusChangedAt){}
+    public record PackageComponent(long productId,String role,String sku,String name,int quantityPerPackage){}
+    public record PackageLine(long packageId,String sku,String name,String brand,String systemType,boolean batteryIncluded,
+        String warrantySummary,String technicalSpecifications,String description,BigDecimal systemCapacityKw,int quantity,
+        BigDecimal unitPrice,BigDecimal taxRate,BigDecimal tax,BigDecimal total,List<PackageComponent> components){}
+    public record Detail(Order order,List<Line> items,List<PackageLine> packages,BigDecimal cashReceived,
+        BigDecimal changeGiven,String cancellationReason,Instant statusChangedAt){
+        public Detail(Order order,List<Line> items,BigDecimal cashReceived,BigDecimal changeGiven,String cancellationReason,Instant statusChangedAt){
+            this(order,items,List.of(),cashReceived,changeGiven,cancellationReason,statusChangedAt);
+        }
+    }
     private static void bad(String reason){throw new ResponseStatusException(HttpStatus.BAD_REQUEST,reason);}
     private ResponseStatusException missing(){return new ResponseStatusException(HttpStatus.NOT_FOUND,"Order unavailable");}
     private Specification<DraftOrder> customerScope(long customer){return (r,q,b)->b.equal(r.get("customerId"),customer);}
@@ -60,34 +73,95 @@ public class OrderHistoryService {
         });
     }
     
+    @PreAuthorize("hasAuthority('CUSTOMER')")
     public History customer(String username, Filter filter) {
+        retail.authorizeCustomer(username);
         return search(customerScope(customers.resolve(username)), filter);
     }
     
+    @PreAuthorize("hasAuthority('POS_VIEW')")
     public History pos(String username, Filter filter) {
-        return search(branchScope(retail.scope()), filter);
+        var scope=retail.scope();retail.authorize(scope,username,"POS_VIEW");
+        retail.requireAssignedRegisterScope(scope,"POS_VIEW");
+        return search(branchScope(scope), filter);
     }
     
-    private Order view(DraftOrder order, Map<Long, String> names) {
-        return new Order(order.id(),names.computeIfAbsent(order.tenant(),id->catalog.vendor(id).name()),order.channel(),order.status(),order.created(),order.expires(),order.total(),order.receiptNumber(),order.taxInvoice());
+    private String paymentState(DraftOrder order, List<PaymentAttempt> attempts) {
+        if ("PAID".equals(order.status())) return "CONFIRMED";
+        if (attempts.stream().anyMatch(a -> "UNKNOWN_RECONCILIATION_REQUIRED".equals(a.state()))) return "RECONCILIATION_REQUIRED";
+        if (attempts.stream().anyMatch(a -> "PENDING_VERIFICATION".equals(a.state()))) return "PENDING_VERIFICATION";
+        BigDecimal confirmed = attempts.stream().filter(a -> "CONFIRMED".equals(a.state()))
+            .map(PaymentAttempt::amount).reduce(BigDecimal.ZERO, BigDecimal::add);
+        if (confirmed.compareTo(order.total()) >= 0) return "CONFIRMED";
+        if (confirmed.signum() > 0) return "PARTIALLY_PAID";
+        if (attempts.stream().anyMatch(a -> "PENDING".equals(a.state()))) return "PENDING";
+        if (attempts.stream().anyMatch(a -> "FAILED".equals(a.state()))) return "FAILED";
+        return attempts.isEmpty() ? ("CANCELLED".equals(order.status()) || "EXPIRED".equals(order.status()) ? "NOT_PAID" : "NOT_STARTED") : "NOT_PAID";
     }
+    private Order view(DraftOrder order, Map<Long, String> names, List<PaymentAttempt> attempts) {
+        return new Order(order.id(),names.computeIfAbsent(order.tenant(),id->catalog.vendor(id).name()),order.channel(),order.status(),order.created(),order.expires(),order.total(),order.receiptNumber(),order.taxInvoice(),paymentState(order, attempts));
+    }
+    private String paymentKey(long tenant, String order) { return tenant + ":" + order; }
     private History search(Specification<DraftOrder> scope,Filter filter){
         var page=orders.findAll(filtered(scope,filter),PageRequest.of(filter.page(),filter.size(),Sort.by(Sort.Order.desc("createdAt"),Sort.Order.desc("id"))));
         var names=new HashMap<Long,String>();
-        return new History(page.getContent().stream().map(o->view(o,names)).toList(),page.getNumber(),page.getSize(),page.getTotalElements(),page.getTotalPages());
+        var payments=new HashMap<String,List<PaymentAttempt>>();
+        for (DraftOrder order : page.getContent()) {
+            payments.put(paymentKey(order.tenant(), order.id()),
+                paymentAttempts.findAllForHistoryByTenantAndOrder(order.tenant(), order.id()));
+        }
+        return new History(page.getContent().stream().map(o->view(o,names,payments.getOrDefault(paymentKey(o.tenant(),o.id()),List.of()))).toList(),page.getNumber(),page.getSize(),page.getTotalElements(),page.getTotalPages());
     }
     
+    public record CustomerOrderReference(String orderId,long tenantId,String vendorName) {}
+
+    @PreAuthorize("hasAuthority('CUSTOMER')")
+    public List<CustomerOrderReference> customerPaidOnlineOrderReferences(String username) {
+        retail.authorizeCustomer(username);
+        long customer=customers.resolve(username);
+        Specification<DraftOrder> scope=(r,q,b)->b.and(
+            b.equal(r.get("customerId"),customer),
+            b.equal(r.get("channel"),"ONLINE"),
+            b.equal(r.get("status"),"PAID"));
+        return orders.findAll(scope,Sort.by(Sort.Order.desc("createdAt"),Sort.Order.desc("id")))
+            .stream().map(order->new CustomerOrderReference(order.id(),order.tenant(),
+                order.receiptSeller()==null?"Seller not recorded":order.receiptSeller())).toList();
+    }
+
+    @PreAuthorize("hasAuthority('CUSTOMER')")
+    public long customerOrderTenant(String username, String id) {
+        retail.authorizeCustomer(username);
+        var order = orders.findOne(customerScope(customers.resolve(username))
+            .and((r,q,b)->b.equal(r.get("id"),id))).orElseThrow(this::missing);
+        return order.tenant();
+    }
+
+    @PreAuthorize("hasAuthority('CUSTOMER')")
     public Detail customerDetail(String username, String id) {
+        retail.authorizeCustomer(username);
         return detail(customerScope(customers.resolve(username)), id);
     }
     
+    @PreAuthorize("hasAuthority('POS_VIEW')")
     public Detail posDetail(String username, String id) {
-        return detail(branchScope(retail.scope()), id);
+        var scope=retail.scope();retail.authorize(scope,username,"POS_VIEW");
+        retail.requireAssignedRegisterScope(scope,"POS_VIEW");
+        return detail(branchScope(scope), id);
     }
     
     private Detail detail(Specification<DraftOrder> scope, String id) {
         var order=orders.findOne(scope.and((r,q,b)->b.equal(r.get("id"),id))).orElseThrow(this::missing);
         var snapshots=lines.lines(order.tenant(),order.id()).stream().map(l->new Line(l.product(),l.name(),l.quantity(),l.price(),l.rate(),l.tax(),l.total(),l.listPrice(),l.discount())).toList();
-        return new Detail(view(order,new HashMap<>()),snapshots,order.cash(),order.change(),order.cancellationReason(),order.changed());
+        var attempts = paymentAttempts.findAllForHistoryByTenantAndOrder(order.tenant(), order.id());
+        var packages=packageOrderLines==null?List.<PackageLine>of():packageOrderLines.findByIdTenantIdAndIdOrderIdOrderByIdPackageId(order.tenant(),order.id()).stream().map(line->{
+            var components=packageOrderComponents.findByIdTenantIdAndIdOrderIdOrderByIdPackageIdAscIdProductIdAsc(order.tenant(),order.id()).stream()
+                .filter(component->component.packageId()==line.packageId())
+                .map(component->new PackageComponent(component.productId(),component.componentRole(),component.productSkuSnapshot(),
+                    component.productNameSnapshot(),component.quantityPerPackage())).toList();
+            return new PackageLine(line.packageId(),line.sku(),line.name(),line.brand(),line.systemType(),line.batteryIncluded(),
+                line.warrantySummary(),line.technicalSpecifications(),line.description(),line.systemCapacityKw(),
+                line.quantity(),line.unitPrice(),line.taxRate(),line.tax(),line.total(),components);
+        }).toList();
+        return new Detail(view(order,new HashMap<>(),attempts),snapshots,packages,order.cash(),order.change(),order.cancellationReason(),order.changed());
     }
 }

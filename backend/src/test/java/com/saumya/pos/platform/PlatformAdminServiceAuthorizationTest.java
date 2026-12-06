@@ -3,6 +3,7 @@ package com.saumya.pos.platform;
 import com.saumya.pos.identity.IdentityProvisioningService;
 import com.saumya.pos.membership.MembershipService;
 import com.saumya.pos.retail.BranchProvisioningService;
+import com.saumya.pos.subscription.TenantSubscriptionService;
 import com.saumya.pos.tenant.TenantLifecycleService;
 import java.time.Clock;
 import java.util.List;
@@ -19,12 +20,13 @@ import static org.mockito.Mockito.*;
 class PlatformAdminServiceAuthorizationTest {
     @AfterEach void clearSecurityContext(){SecurityContextHolder.clearContext();}
     private void authenticate(String username,String... permissions){
-        var authorities=java.util.Arrays.stream(permissions).map(SimpleGrantedAuthority::new).toList();
+        var authorities=java.util.stream.Stream.concat(java.util.Arrays.stream(permissions).map(SimpleGrantedAuthority::new),java.util.stream.Stream.of(new SimpleGrantedAuthority(permissions.length>0&&permissions[0].startsWith("PLATFORM_")?com.saumya.pos.security.AuthorizationContext.ACTOR_CONTEXT_PLATFORM:com.saumya.pos.security.AuthorizationContext.ACTOR_CONTEXT_VENDOR))).toList();
         SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(username,"n/a",authorities));
     }
     private PlatformAdminService service(TenantLifecycleService tenants){
         return new PlatformAdminService(tenants,mock(BranchProvisioningService.class),mock(MembershipService.class),
-            mock(IdentityProvisioningService.class),mock(PlatformAuditService.class),mock(HealthEndpoint.class),Clock.systemUTC());
+            mock(IdentityProvisioningService.class),mock(PlatformAuditService.class),mock(HealthEndpoint.class),Clock.systemUTC(),
+            mock(TenantSubscriptionService.class));
     }
     @Test void onboardingIsDeniedAtApplicationServiceWithoutCreatePermission(){
         var tenants=mock(TenantLifecycleService.class);authenticate("operator@platform.test","PLATFORM_SUPPORT_ACCESS");
@@ -47,6 +49,16 @@ class PlatformAdminServiceAuthorizationTest {
     @Test void vendorAuthorityCannotInvokePlatformOperations(){
         var tenants=mock(TenantLifecycleService.class);authenticate("vendor","VENDOR_AUDIT_VIEW");
         assertThatThrownBy(()->service(tenants).tenants(null,null,0,20)).isInstanceOf(ResponseStatusException.class);
+        verifyNoInteractions(tenants);
+    }
+
+    @Test void tenantTransitionRequiresTheSpecificLifecyclePermissionBeforeTenantReadsOrWrites(){
+        var tenants=mock(TenantLifecycleService.class);
+        authenticate("operator@platform.test","PLATFORM_TENANT_UPDATE");
+        assertThatThrownBy(()->service(tenants).transition(910001L,
+            com.saumya.pos.tenant.TenantStatus.SUSPENDED,"P0-02 denial","operator@platform.test",null))
+            .isInstanceOf(ResponseStatusException.class)
+            .hasMessageContaining("PLATFORM_TENANT_SUSPEND");
         verifyNoInteractions(tenants);
     }
 }

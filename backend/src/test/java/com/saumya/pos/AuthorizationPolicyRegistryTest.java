@@ -42,6 +42,11 @@ class AuthorizationPolicyRegistryTest {
     @Test void everyMappedBackendControllerIsInCanonicalEndpointInventoryAndHasAClassifiedPolicy(){
         try {
             JsonNode policies=registry().path("controllerPolicies");
+            JsonNode actorPolicies;
+            try(InputStream matrix=getClass().getResourceAsStream("/runtime-authorization-matrix.json")){
+                assertThat(matrix).isNotNull();
+                actorPolicies=new ObjectMapper().readTree(matrix).path("operationPolicies");
+            }
             var scanner=new ClassPathScanningCandidateComponentProvider(false);
             scanner.addIncludeFilter(new AnnotationTypeFilter(RestController.class));
             Set<String> discovered=new TreeSet<>();
@@ -60,7 +65,20 @@ class AuthorizationPolicyRegistryTest {
                     assertThat(methodPolicy!=null||classPolicy!=null)
                         .as("every mapped endpoint must have a machine-enforced @PreAuthorize policy or explicit permitAll policy: %s#%s",name,method.getName())
                         .isTrue();
-                    validateAuthorities(methodPolicy!=null?methodPolicy.value():classPolicy.value(),name+"#"+method.getName());
+                    String expression=methodPolicy!=null?methodPolicy.value():classPolicy.value();
+                    validateAuthorities(expression,name+"#"+method.getName());
+                    String operation=name+"#"+method.getName();
+                    JsonNode operationMetadata=actorPolicies.path(operation);
+                    assertThat(operationMetadata.path("actor").asText())
+                        .as("actor metadata for protected operation %s",operation).isIn(
+                            "PLATFORM","VENDOR","CUSTOMER","MIXED","PUBLIC","AUTHENTICATION","INVITATION_TOKEN");
+                    assertThat(operationMetadata.path("scope").asText())
+                        .as("tenant/customer/resource scope for protected operation %s",operation).isNotBlank();
+                    assertThat(operationMetadata.path("assignment").asText())
+                        .as("assignment/state metadata for protected operation %s",operation).isNotBlank();
+                    rejectPlatformPermissionForVendor(operationMetadata.path("actor").asText(),
+                        expression,operation);
+                    assertMutationHasNonViewAuthority(method,expression,operation);
                 }
             }
             Set<String> recorded=new TreeSet<>();policies.fieldNames().forEachRemaining(recorded::add);
@@ -72,6 +90,21 @@ class AuthorizationPolicyRegistryTest {
         return AnnotatedElementUtils.hasAnnotation(method,RequestMapping.class);
     }
 
+    private static void assertMutationHasNonViewAuthority(Method method,String expression,String location){
+        RequestMapping mapping=AnnotatedElementUtils.findMergedAnnotation(method,RequestMapping.class);
+        if(mapping==null)return;
+        boolean mutation=Arrays.stream(mapping.method()).anyMatch(verb ->
+            verb==RequestMethod.POST||verb==RequestMethod.PUT||verb==RequestMethod.PATCH||verb==RequestMethod.DELETE);
+        if(!mutation)return;
+        Matcher matcher=Pattern.compile("(?:hasAuthority|hasAnyAuthority)\\('([A-Z][A-Z0-9_]+)'").matcher(expression);
+        Set<String> authorities=new HashSet<>();
+        while(matcher.find())authorities.add(matcher.group(1));
+        if(!authorities.isEmpty()){
+            assertThat(authorities).as("mutation endpoint %s must not be protected only by VIEW permissions",location)
+                .anyMatch(permission -> !permission.endsWith("_VIEW"));
+        }
+    }
+
     private static void validateAuthorities(String expression,String location){
         Matcher matcher=Pattern.compile("(?:hasAuthority|hasAnyAuthority)\\('([A-Z][A-Z0-9_]+)'").matcher(expression);
         while(matcher.find()){
@@ -81,6 +114,63 @@ class AuthorizationPolicyRegistryTest {
                 ||PlatformPermissionRegistry.contains(permission))
                 .as("known permission %s in %s",permission,location).isTrue();
         }
+    }
+
+    @Test void negativeFixturesRejectUnknownPermissionAndViewOnlyMutation(){
+        assertThatThrownBy(() -> validateAuthorities("hasAuthority('UNKNOWN_P204_PERMISSION')","fixture#unknown"))
+            .isInstanceOf(AssertionError.class);
+        assertThatThrownBy(() -> assertMutationHasNonViewAuthority(
+            fixtureMethod("postFixture"),"hasAuthority('POS_VIEW')","fixture#postFixture"))
+            .isInstanceOf(AssertionError.class);
+    }
+
+    private static Method fixtureMethod(String name){
+        try{return AuthorizationPolicyRegistryTest.NegativeAuthorizationFixture.class.getDeclaredMethod(name);}
+        catch(NoSuchMethodException exception){throw new AssertionError(exception);}
+    }
+
+    static class NegativeAuthorizationFixture {
+        @PostMapping("/fixture")
+        void postFixture(){}
+    }
+
+
+    @Test void everyProtectedControllerOperationHasCanonicalActorScopeAndAssignmentMetadata(){
+        try(InputStream in=getClass().getResourceAsStream("/runtime-authorization-matrix.json")){
+            assertThat(in).as("P0-06 runtime authorization matrix").isNotNull();
+            JsonNode matrix=new ObjectMapper().readTree(in).path("operationPolicies");
+            Set<String> actual=new TreeSet<>();matrix.fieldNames().forEachRemaining(actual::add);
+            var scanner=new ClassPathScanningCandidateComponentProvider(false);
+            scanner.addIncludeFilter(new AnnotationTypeFilter(RestController.class));
+            Set<String> discovered=new TreeSet<>();
+            for(var bean:scanner.findCandidateComponents("com.saumya.pos")){
+                Class<?> type=Class.forName(bean.getBeanClassName());
+                for(Method method:type.getDeclaredMethods()) if(isMapped(method)) discovered.add(type.getSimpleName()+"#"+method.getName());
+            }
+            assertThat(actual).as("every mapped operation must have an independently keyed policy; no family fallback")
+                .containsExactlyInAnyOrderElementsOf(discovered);
+            for(String operation:actual){
+                JsonNode metadata=matrix.path(operation);
+                for(String field:List.of("actor","scope","assignment","runtimeTest")){
+                    assertThat(metadata.path(field).asText()).as("%s operation metadata: %s",operation,field).isNotBlank();
+                }
+            }
+        }catch(Exception exception){throw new AssertionError(exception);}
+    }
+
+    private static void rejectPlatformPermissionForVendor(String actor,String expression,String location){
+        if(!"VENDOR".equals(actor))return;
+        Matcher matcher=Pattern.compile("(?:hasAuthority|hasAnyAuthority)\\('([A-Z][A-Z0-9_]+)'").matcher(expression);
+        while(matcher.find()){
+            assertThat(matcher.group(1)).as("PLATFORM permission cannot authorize vendor operation %s",location)
+                .doesNotStartWith("PLATFORM_");
+        }
+    }
+
+    @Test void negativeFixtureRejectsPlatformPermissionOnVendorOperation(){
+        assertThatThrownBy(() -> rejectPlatformPermissionForVendor("VENDOR",
+            "hasAuthority('PLATFORM_TENANT_SUSPEND')","fixture#vendorMutation"))
+            .isInstanceOf(AssertionError.class);
     }
 
     @Test void vendorPermissionRegistryRejectsUnknownAndPlatformGrants(){

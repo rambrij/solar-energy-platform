@@ -1,18 +1,28 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import {useSession} from './session';
 import ReservedDrafts from './ReservedDrafts';
 import { api } from './api';
 import { marketplaceApi } from './marketplaceApi';
 vi.mock('./api', async original => ({ ...await original<typeof import('./api')>(), api: vi.fn() }));
 vi.mock('./marketplaceApi', async original => ({ ...await original<typeof import('./marketplaceApi')>(), marketplaceApi: vi.fn() }));
+vi.mock('./session',()=>({useSession:vi.fn()}));
+const vendorSession={status:'authenticated',loading:false,refreshing:false,account:{username:'cashier',tenantId:1,branchId:10,membershipId:'1:cashier',actorType:'VENDOR',permissions:['POS_VIEW','POS_SALE_CREATE','POS_SALE_CANCEL','POS_TENDER_CASH_RECORD','POS_TENDER_EXTERNAL_RECORD','POS_RECEIPT_VIEW'],availableActorTypes:['VENDOR']},error:null};
+beforeEach(()=>{vi.mocked(useSession).mockReturnValue(vendorSession as ReturnType<typeof useSession>);});
 const draft = { id: 'd1', vendorName: 'Vendor A', channel: 'IN_STORE', sessionId:'s1', status: 'DRAFT', total: 110, expiresAt: '2030-01-01T00:00:00Z', message: 'Unpaid reservation', items: [{ productId: 1, name: 'Panel', quantity: 1, unitPrice: 100, tax: 10, total: 110 }] };
 afterEach(() => { cleanup(); vi.resetAllMocks(); sessionStorage.clear(); });
-it('does not prompt anonymous marketplace visitors until they reserve or load drafts', async () => {
-  vi.mocked(marketplaceApi).mockImplementation(async (_path, method) => method === 'POST' ? { ...draft, channel: 'ONLINE' } : [{ ...draft, channel: 'ONLINE' }]);
-  render(<ReservedDrafts mode="online" cartId="cart-1" />);
-  expect(marketplaceApi).not.toHaveBeenCalled(); fireEvent.click(screen.getByText('Reserve cart without payment'));
-  await screen.findByText('Vendor A · DRAFT');
-  expect(marketplaceApi).toHaveBeenCalledWith('/api/v1/customer/checkout/drafts', 'POST', { expectedCartId: 'cart-1' }, expect.any(String));
+it('loads customer orders before reserving the cart and shows payment after reservation', async () => {
+  const online={...draft,channel:'ONLINE'};
+  let reserved=false;
+  vi.mocked(marketplaceApi).mockImplementation(async(path,method)=>{
+    if(path.endsWith('/payment'))return {orderId:online.id,state:'NOT_STARTED',paymentAvailable:false};
+    if(method==='POST'){reserved=true;return online;}
+    return reserved?[online]:[];
+  });
+  render(<ReservedDrafts mode="online" cartId="cart-1"/>);
+  fireEvent.click(await screen.findByRole('button',{name:'Continue to payment'}));
+  await screen.findByRole('heading',{name:'Payment'});
+  expect(marketplaceApi).toHaveBeenCalledWith('/api/v1/customer/checkout/drafts','POST',{expectedCartId:'cart-1'},expect.any(String));
   expect(screen.queryByText('Complete reserved cash sale')).toBeNull();
 });
 it('persists the original create request and key across reloads and edited selections', async () => {
@@ -103,6 +113,43 @@ it('explains an empty Held bills tab and offers no tabs for online drafts', asyn
   const view = render(<ReservedDrafts mode="pos" session="s1" />); await screen.findByText('Vendor A · PAID');
   fireEvent.click(screen.getByRole('tab', { name: /^Held bills/ })); expect(screen.getByRole('status').textContent).toContain('No bills are on hold');
   view.unmount(); vi.mocked(marketplaceApi).mockImplementation(async () => [{ ...draft, channel: 'ONLINE' }]);
-  render(<ReservedDrafts mode="online" cartId="c" />); fireEvent.click(screen.getByText('Reload reserved drafts')); await screen.findByText('Vendor A · DRAFT');
+  render(<ReservedDrafts mode="online" cartId="c" />); await screen.findByRole('heading',{name:'Order summary'});
   expect(screen.queryByRole('tablist')).toBeNull();
+});
+
+
+it('hides POS draft mutations and online payment fallback without tender grants',async()=>{
+ vi.mocked(useSession).mockReturnValue({status:'authenticated',loading:false,refreshing:false,account:{...vendorSession.account,permissions:['POS_VIEW']},error:null} as ReturnType<typeof useSession>);
+ vi.mocked(api).mockResolvedValue([draft]);
+ render(<ReservedDrafts mode="pos" session="s1" items={[{productId:1,quantity:1}]}/>);
+ await screen.findByText('Vendor A · DRAFT');
+ expect(screen.queryByText('Reserve walk-in sale without payment')).toBeNull();
+ expect(screen.queryByText('Cancel draft d1')).toBeNull();
+ expect(screen.queryByText('Complete reserved cash sale')).toBeNull();
+ expect(screen.queryByLabelText('Cash received for reserved sale')).toBeNull();
+ expect(screen.queryByText('Tender method')).toBeNull();
+ expect(screen.queryByText('Continue to payment')).toBeNull();
+});
+
+
+it('submits the online delivery address without persisting it in retry storage', async () => {
+ vi.mocked(marketplaceApi).mockImplementation(async(_path,method)=>{if(method==='POST')throw Error('Connection lost');return [];});
+ const view=render(<ReservedDrafts mode="online" cartId="cart-1"/>);
+ const address='18 Example Lane, Pune 411001';
+ fireEvent.change(await screen.findByLabelText('Delivery address'),{target:{value:address}});
+ fireEvent.click(screen.getByRole('button',{name:'Continue to payment'}));
+ await screen.findByText(/The order status is uncertain/);
+ expect(marketplaceApi).toHaveBeenCalledWith('/api/v1/customer/checkout/drafts','POST',
+  {expectedCartId:'cart-1',deliveryAddress:address},expect.any(String));
+ const saved=sessionStorage.getItem('online-reserved-attempt-v1')!;
+ expect(saved).not.toContain(address);
+ view.unmount();
+ render(<ReservedDrafts mode="online" cartId="cart-1"/>);
+ fireEvent.click(screen.getByText('Retry same draft operation'));
+ expect((await screen.findByRole('alert')).textContent).toContain('Re-enter the original delivery address');
+ expect(vi.mocked(marketplaceApi).mock.calls.filter(([,method])=>method==='POST')).toHaveLength(1);
+ fireEvent.change(screen.getByLabelText(/Delivery address/),{target:{value:address}});
+ fireEvent.click(screen.getByText('Retry same draft operation'));
+ await waitFor(()=>expect(marketplaceApi).toHaveBeenLastCalledWith('/api/v1/customer/checkout/drafts','POST',
+  {expectedCartId:'cart-1',deliveryAddress:address},JSON.parse(saved).key));
 });

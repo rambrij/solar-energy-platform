@@ -52,8 +52,8 @@ class CatalogServiceAuthorizationBoundaryTest {
 
         denied(() -> f.service().requirePosStockScope(7L, 12L));
         denied(() -> f.service().posProducts(7L, 12L));
-        notFound(() -> f.service().requirePosStockLocation(8L, 12L));
-        notFound(() -> f.service().requirePosStockScope(7L, 13L));
+        denied(() -> f.service().requirePosStockLocation(8L, 12L));
+        denied(() -> f.service().requirePosStockScope(7L, 13L));
 
         verifyNoInteractions(f.products(), f.stock(), f.categories(), f.promotions());
     }
@@ -64,9 +64,4 @@ class CatalogServiceAuthorizationBoundaryTest {
             .hasFieldOrPropertyWithValue("status", HttpStatus.FORBIDDEN);
     }
 
-    private static void notFound(org.assertj.core.api.ThrowableAssert.ThrowingCallable call) {
-        assertThatThrownBy(call)
-            .isInstanceOf(ResponseStatusException.class)
-            .hasFieldOrPropertyWithValue("status", HttpStatus.NOT_FOUND);
-    }
 }

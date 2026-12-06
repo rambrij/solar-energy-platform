@@ -41,9 +41,11 @@ class MockSubscriptionBillingJob {
         @Value("${subscriptions.mock.enabled:false}") boolean enabled,
         @Value("${subscriptions.mock.outcome:}") String outcome,
         @Value("${subscriptions.mock.max-attempts:0}") int maxAttempts,
-        @Value("${subscriptions.mock.retry-seconds:0}") long retrySeconds) {
-        if(enabled&&!environment.acceptsProfiles(Profiles.of("(local | test) & !prod & !production")))
-            throw new IllegalStateException("Mock subscription billing requires a local or test profile");
+        @Value("${subscriptions.mock.retry-seconds:0}") long retrySeconds,
+        @Value("${subscriptions.mock.allow-non-test-profiles:false}") boolean allowNonTestProfiles) {
+        boolean localOrTest=environment.acceptsProfiles(Profiles.of("(local | test) & !prod & !production"));
+        if(enabled&&(!localOrTest&&(!allowNonTestProfiles||environment.getActiveProfiles().length==0)))
+            throw new IllegalStateException("Mock subscription billing outside local/test requires SUBSCRIPTIONS_MOCK_ALLOW_NON_TEST_PROFILES=true; payment rows remain simulated");
         if(enabled&&(!("SUCCESS".equals(outcome)||"FAIL".equals(outcome))
             ||maxAttempts<1||maxAttempts>8||retrySeconds<1||retrySeconds>3600))
             throw new IllegalStateException("Configure a mock billing outcome, 1–8 attempts and 1–3600 retry seconds");

@@ -13,6 +13,15 @@ class PaymentPolicyTest {
   var local=new MockEnvironment();local.setActiveProfiles("local");assertThat(new PaymentPolicy(true,local).enabled()).isTrue();
   var test=new MockEnvironment();test.setActiveProfiles("test");assertThat(new PaymentPolicy(true,"FAILURE",test).mockOutcome()).isEqualTo(VendorPaymentAdapter.Outcome.FAILURE);
  }
+ @Test void nonTestProfilesRequireExplicitMockSimulationOptIn(){
+  for(String profile:new String[]{"staging","prod","production"}){
+   var env=new MockEnvironment();env.setActiveProfiles(profile);
+   assertThatThrownBy(()->new PaymentPolicy(true,"SUCCESS",env,false)).isInstanceOf(IllegalStateException.class);
+   assertThat(new PaymentPolicy(true,"SUCCESS",env,true).enabled()).isTrue();
+  }
+  var noProfile=new MockEnvironment();
+  assertThatThrownBy(()->new PaymentPolicy(true,"SUCCESS",noProfile,true)).isInstanceOf(IllegalStateException.class);
+ }
  @Test void outcomeConfigurationAcceptsOnlySuccessFailureOrPending(){
   var env=new MockEnvironment();env.setActiveProfiles("local");
   assertThat(new PaymentPolicy(true,"SUCCESS",env).mockOutcome()).isEqualTo(VendorPaymentAdapter.Outcome.SUCCESS);

@@ -1,0 +1,570 @@
+package com.saumya.pos;
+
+import com.saumya.pos.isolation.TenantIsolationFixture;
+import com.saumya.pos.isolation.TenantIsolationFixture.Seed;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.transaction.annotation.Transactional;
+
+import static com.saumya.pos.isolation.TenantIsolationFixture.*;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+/**
+ * Data-backed P0 tenant persistence acceptance for operational child families.
+ *
+ * Positive controls are inserted for both vendors first. Every negative probe
+ * then substitutes a parent/resource owned by the other vendor, an orphan,
+ * a null tenant, or a duplicate key. This test exercises the actual Flyway
+ * constraints rather than inferring integrity from information_schema alone.
+ */
+@SpringBootTest(properties = {
+    "spring.datasource.url=${TEST_DB_URL:jdbc:h2:mem:p005-operational-tenant-dml;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1}",
+    "spring.datasource.username=${TEST_DB_USER:sa}",
+    "spring.datasource.password=${TEST_DB_PASSWORD:}",
+    "checkout.cleanup-enabled=false"
+})
+@ActiveProfiles("test")
+@Transactional
+class P005OperationalTenantDmlIsolationTest {
+    @Autowired JdbcTemplate db;
+    @Autowired PasswordEncoder passwords;
+
+    private Seed seed;
+    private String onlineOrderA = "p005-online-order-a";
+    private String onlineOrderB = "p005-online-order-b";
+    private String posDraftA = "p005-pos-draft-a";
+    private String posDraftB = "p005-pos-draft-b";
+    private String posPaidA = "p005-pos-paid-a";
+    private String posPaidB = "p005-pos-paid-b";
+    private static final String SESSION_A = "p005-session-a";
+    private static final String SESSION_B = "p005-session-b";
+    private static final long REGISTER_A = 9_875_101L;
+    private static final long REGISTER_B = 9_875_102L;
+
+    @BeforeEach
+    void seedTwoVendorOwnershipGraph() {
+        seed = new TenantIsolationFixture(db, passwords).seed();
+        seedOnlineOrder(onlineOrderA, VENDOR_A_TENANT, CUSTOMER_A_ID, VENDOR_A_BRANCH,
+            "p005-online-a-key", "a".repeat(64));
+        seedOnlineOrder(onlineOrderB, VENDOR_B_TENANT, CUSTOMER_B_ID, VENDOR_B_BRANCH,
+            "p005-online-b-key", "b".repeat(64));
+        seedOrderItem(onlineOrderA, VENDOR_A_TENANT, VENDOR_A_PRODUCT_ID, "Vendor A product");
+        seedOrderItem(onlineOrderB, VENDOR_B_TENANT, VENDOR_B_PRODUCT_ID, "Vendor B product");
+
+        seedPosContext(VENDOR_A_TENANT, VENDOR_A_BRANCH, VENDOR_A, REGISTER_A, SESSION_A);
+        seedPosContext(VENDOR_B_TENANT, VENDOR_B_BRANCH, VENDOR_B, REGISTER_B, SESSION_B);
+        seedPosOrder(posDraftA, VENDOR_A_TENANT, VENDOR_A_BRANCH, VENDOR_A, SESSION_A,
+            "p005-pos-draft-a-key", "c".repeat(64), "DRAFT", null, null, null);
+        seedPosOrder(posDraftB, VENDOR_B_TENANT, VENDOR_B_BRANCH, VENDOR_B, SESSION_B,
+            "p005-pos-draft-b-key", "d".repeat(64), "DRAFT", null, null, null);
+        seedPosOrder(posPaidA, VENDOR_A_TENANT, VENDOR_A_BRANCH, VENDOR_A, SESSION_A,
+            "p005-pos-paid-a-key", "e".repeat(64), "PAID", new java.math.BigDecimal("100.00"), 5001L, "CASH");
+        seedPosOrder(posPaidB, VENDOR_B_TENANT, VENDOR_B_BRANCH, VENDOR_B, SESSION_B,
+            "p005-pos-paid-b-key", "f".repeat(64), "PAID", new java.math.BigDecimal("200.00"), 5002L, "CASH");
+        seedOrderItem(posPaidA, VENDOR_A_TENANT, VENDOR_A_PRODUCT_ID, "Vendor A POS product");
+        seedOrderItem(posPaidB, VENDOR_B_TENANT, VENDOR_B_PRODUCT_ID, "Vendor B POS product");
+    }
+
+    @Test
+    void reservationsReceiptsAndSerializedInboundChildrenRejectForeignParents() {
+        String reservation = """
+            INSERT INTO stock_reservations(tenant_id,order_id,product_id,branch_id,quantity,state,expires_at)
+            VALUES(?,?,?,?,1,'HELD',CURRENT_TIMESTAMP)
+            """;
+        db.update(reservation, VENDOR_A_TENANT, onlineOrderA, VENDOR_A_PRODUCT_ID, VENDOR_A_BRANCH);
+        db.update(reservation, VENDOR_B_TENANT, onlineOrderB, VENDOR_B_PRODUCT_ID, VENDOR_B_BRANCH);
+        rejects("reservation cross-tenant order", () -> db.update(reservation,
+            VENDOR_A_TENANT, onlineOrderB, VENDOR_A_PRODUCT_ID, VENDOR_A_BRANCH));
+        rejects("reservation cross-tenant stock branch/product", () -> db.update(reservation,
+            VENDOR_A_TENANT, onlineOrderA, VENDOR_B_PRODUCT_ID, VENDOR_B_BRANCH));
+        rejects("reservation orphan order", () -> db.update(reservation,
+            VENDOR_A_TENANT, "p005-missing-order", VENDOR_A_PRODUCT_ID, VENDOR_A_BRANCH));
+        rejects("reservation null tenant", () -> db.update("""
+            INSERT INTO stock_reservations(tenant_id,order_id,product_id,branch_id,quantity,state,expires_at)
+            VALUES(NULL,?,?,?,1,'HELD',CURRENT_TIMESTAMP)
+            """, onlineOrderA, VENDOR_A_PRODUCT_ID, VENDOR_A_BRANCH));
+        rejects("reservation duplicate composite key", () -> db.update(reservation,
+            VENDOR_A_TENANT, onlineOrderA, VENDOR_A_PRODUCT_ID, VENDOR_A_BRANCH));
+        rejects("reservation cross-tenant update", () -> db.update("""
+            UPDATE stock_reservations SET tenant_id=? WHERE tenant_id=? AND order_id=? AND product_id=?
+            """, VENDOR_B_TENANT, VENDOR_A_TENANT, onlineOrderA, VENDOR_A_PRODUCT_ID));
+
+        String receipt = """
+            INSERT INTO inventory_receipts(id,tenant_id,branch_id,product_id,quantity,actor,reason,
+                command_key,available_after,created_at)
+            VALUES(?,?,?,?,1,?,?,?,6,CURRENT_TIMESTAMP)
+            """;
+        db.update(receipt, "p005-receipt-a", VENDOR_A_TENANT, VENDOR_A_BRANCH,
+            VENDOR_A_PRODUCT_ID, VENDOR_A, "P005 tenant receipt", "p005-receipt-a-key");
+        db.update(receipt, "p005-receipt-b", VENDOR_B_TENANT, VENDOR_B_BRANCH,
+            VENDOR_B_PRODUCT_ID, VENDOR_B, "P005 tenant receipt", "p005-receipt-b-key");
+        rejects("receipt cross-tenant product", () -> db.update(receipt,
+            "p005-receipt-a-foreign", VENDOR_A_TENANT, VENDOR_A_BRANCH,
+            VENDOR_B_PRODUCT_ID, VENDOR_A, "P005 foreign receipt", "p005-receipt-a-foreign-key"));
+        rejects("receipt cross-tenant branch", () -> db.update(receipt,
+            "p005-receipt-a-foreign-branch", VENDOR_A_TENANT, VENDOR_B_BRANCH,
+            VENDOR_A_PRODUCT_ID, VENDOR_A, "P005 foreign branch", "p005-receipt-a-foreign-branch-key"));
+        rejects("receipt orphan product", () -> db.update(receipt,
+            "p005-receipt-a-orphan", VENDOR_A_TENANT, VENDOR_A_BRANCH,
+            9_879_999L, VENDOR_A, "P005 orphan product", "p005-receipt-a-orphan-key"));
+        rejects("receipt null tenant", () -> db.update("""
+            INSERT INTO inventory_receipts(id,tenant_id,branch_id,product_id,quantity,actor,reason,
+                command_key,available_after,created_at)
+            VALUES(?,NULL,?,?,1,?,?,?,6,CURRENT_TIMESTAMP)
+            """, "p005-receipt-null", VENDOR_A_BRANCH, VENDOR_A_PRODUCT_ID,
+            VENDOR_A, "P005 null tenant", "p005-receipt-null-key"));
+        rejects("receipt duplicate scoped command", () -> db.update(receipt,
+            "p005-receipt-a-duplicate", VENDOR_A_TENANT, VENDOR_A_BRANCH,
+            VENDOR_A_PRODUCT_ID, VENDOR_A, "P005 duplicate", "p005-receipt-a-key"));
+
+        String serial = """
+            INSERT INTO inventory_receipt_serial_assets(tenant_id,branch_id,receipt_id,product_id,serial_number,recorded_by)
+            VALUES(?,?,?,?,?,?)
+            """;
+        db.update(serial, VENDOR_A_TENANT, VENDOR_A_BRANCH, "p005-receipt-a",
+            VENDOR_A_PRODUCT_ID, "P005-A-SERIAL-001", VENDOR_A);
+        db.update(serial, VENDOR_B_TENANT, VENDOR_B_BRANCH, "p005-receipt-b",
+            VENDOR_B_PRODUCT_ID, "P005-B-SERIAL-001", VENDOR_B);
+        rejects("receipt serial foreign receipt/product", () -> db.update(serial,
+            VENDOR_A_TENANT, VENDOR_A_BRANCH, "p005-receipt-b", VENDOR_A_PRODUCT_ID,
+            "P005-A-SERIAL-FOREIGN", VENDOR_A));
+        rejects("receipt serial foreign product", () -> db.update(serial,
+            VENDOR_A_TENANT, VENDOR_A_BRANCH, "p005-receipt-a", VENDOR_B_PRODUCT_ID,
+            "P005-A-SERIAL-FOREIGN-PRODUCT", VENDOR_A));
+        rejects("receipt serial foreign actor", () -> db.update(serial,
+            VENDOR_A_TENANT, VENDOR_A_BRANCH, "p005-receipt-a", VENDOR_A_PRODUCT_ID,
+            "P005-A-SERIAL-FOREIGN-ACTOR", VENDOR_B));
+        rejects("receipt serial orphan", () -> db.update(serial,
+            VENDOR_A_TENANT, VENDOR_A_BRANCH, "p005-missing-receipt",
+            VENDOR_A_PRODUCT_ID, "P005-A-SERIAL-ORPHAN", VENDOR_A));
+        rejects("receipt serial null tenant", () -> db.update("""
+            INSERT INTO inventory_receipt_serial_assets(tenant_id,branch_id,receipt_id,product_id,serial_number,recorded_by)
+            VALUES(NULL,?,?,?,?,?)
+            """, VENDOR_A_BRANCH, "p005-receipt-a", VENDOR_A_PRODUCT_ID,
+            "P005-A-SERIAL-NULL", VENDOR_A));
+        rejects("receipt serial duplicate tenant serial", () -> db.update(serial,
+            VENDOR_A_TENANT, VENDOR_A_BRANCH, "p005-receipt-a", VENDOR_A_PRODUCT_ID,
+            "P005-A-SERIAL-001", VENDOR_A));
+    }
+
+    @Test
+    void posProjectionsReturnsAndRefundChildrenRejectForeignSessionOrderAndReturn() {
+        String activeDraft = """
+            INSERT INTO pos_active_drafts(tenant_id,branch_id,cashier,session_id,order_reference)
+            VALUES(?,?,?,?,?)
+            """;
+        db.update(activeDraft, VENDOR_A_TENANT, VENDOR_A_BRANCH, VENDOR_A, SESSION_A, posDraftA);
+        db.update(activeDraft, VENDOR_B_TENANT, VENDOR_B_BRANCH, VENDOR_B, SESSION_B, posDraftB);
+        rejects("active draft foreign order/session", () -> db.update(activeDraft,
+            VENDOR_A_TENANT, VENDOR_A_BRANCH, VENDOR_A, SESSION_A, posDraftB));
+        rejects("active draft orphan order", () -> db.update(activeDraft,
+            VENDOR_A_TENANT, VENDOR_A_BRANCH, VENDOR_A, SESSION_A, "p005-missing-pos-order"));
+        rejects("active draft null tenant", () -> db.update("""
+            INSERT INTO pos_active_drafts(tenant_id,branch_id,cashier,session_id,order_reference)
+            VALUES(NULL,?,?,?,?)
+            """, VENDOR_A_BRANCH, VENDOR_A, SESSION_A, posDraftA));
+        rejects("active draft duplicate", () -> db.update(activeDraft,
+            VENDOR_A_TENANT, VENDOR_A_BRANCH, VENDOR_A, SESSION_A, posDraftA));
+
+        String drawer = """
+            INSERT INTO pos_drawer_tenders(id,tenant_id,branch_id,session_id,order_reference,cash_received,change_given)
+            VALUES(?,?,?,?,?,100,0)
+            """;
+        db.update(drawer, "p005-drawer-a", VENDOR_A_TENANT, VENDOR_A_BRANCH, SESSION_A, posDraftA);
+        db.update(drawer, "p005-drawer-b", VENDOR_B_TENANT, VENDOR_B_BRANCH, SESSION_B, posDraftB);
+        rejects("drawer tender foreign session/order", () -> db.update(drawer,
+            "p005-drawer-a-foreign", VENDOR_A_TENANT, VENDOR_A_BRANCH, SESSION_A, posDraftB));
+        rejects("drawer tender orphan order", () -> db.update(drawer,
+            "p005-drawer-a-orphan", VENDOR_A_TENANT, VENDOR_A_BRANCH, SESSION_A, "p005-missing-pos-order"));
+        rejects("drawer tender null tenant", () -> db.update("""
+            INSERT INTO pos_drawer_tenders(id,tenant_id,branch_id,session_id,order_reference,cash_received,change_given)
+            VALUES(?,NULL,?,?,?,?,0)
+            """, "p005-drawer-null", VENDOR_A_BRANCH, SESSION_A, posDraftA, 100));
+        rejects("drawer tender duplicate id", () -> db.update(drawer,
+            "p005-drawer-a", VENDOR_A_TENANT, VENDOR_A_BRANCH, SESSION_A, posDraftA));
+
+        String posReturn = """
+            INSERT INTO pos_returns(id,tenant_id,branch_id,order_id,requester,session_id,idempotency_key,
+                request_hash,reason,proof,proof_note,state,created_at)
+            VALUES(?,?,?,?,?,?,?,?,'P005 return','ORDER_AND_ITEM_VERIFIED','P005 verified item','REQUESTED',CURRENT_TIMESTAMP)
+            """;
+        db.update(posReturn, "p005-return-a", VENDOR_A_TENANT, VENDOR_A_BRANCH, posPaidA,
+            VENDOR_A, SESSION_A, "p005-return-a-key", "1".repeat(64));
+        db.update(posReturn, "p005-return-b", VENDOR_B_TENANT, VENDOR_B_BRANCH, posPaidB,
+            VENDOR_B, SESSION_B, "p005-return-b-key", "2".repeat(64));
+        rejects("return foreign order", () -> db.update(posReturn,
+            "p005-return-a-foreign", VENDOR_A_TENANT, VENDOR_A_BRANCH, posPaidB,
+            VENDOR_A, SESSION_A, "p005-return-a-foreign-key", "3".repeat(64)));
+        rejects("return foreign session", () -> db.update(posReturn,
+            "p005-return-a-foreign-session", VENDOR_A_TENANT, VENDOR_A_BRANCH, posPaidA,
+            VENDOR_B, SESSION_B, "p005-return-a-foreign-session-key", "4".repeat(64)));
+        rejects("return orphan order", () -> db.update(posReturn,
+            "p005-return-a-orphan", VENDOR_A_TENANT, VENDOR_A_BRANCH, "p005-missing-order",
+            VENDOR_A, SESSION_A, "p005-return-a-orphan-key", "5".repeat(64)));
+        rejects("return null tenant", () -> db.update("""
+            INSERT INTO pos_returns(id,tenant_id,branch_id,order_id,requester,session_id,idempotency_key,
+                request_hash,reason,proof,proof_note,state,created_at)
+            VALUES(?,NULL,?,?,?,?,?,?, 'P005 return','ORDER_AND_ITEM_VERIFIED','P005 verified item','REQUESTED',CURRENT_TIMESTAMP)
+            """, "p005-return-null", VENDOR_A_BRANCH, posPaidA, VENDOR_A, SESSION_A,
+            "p005-return-null-key", "6".repeat(64));
+
+        String returnItem = """
+            INSERT INTO pos_return_items(tenant_id,return_id,order_id,product_id,name,quantity)
+            VALUES(?,?,?,?,?,1)
+            """;
+        db.update(returnItem, VENDOR_A_TENANT, "p005-return-a", posPaidA, VENDOR_A_PRODUCT_ID, "Vendor A returned item");
+        db.update(returnItem, VENDOR_B_TENANT, "p005-return-b", posPaidB, VENDOR_B_PRODUCT_ID, "Vendor B returned item");
+        rejects("return item foreign return/order/product", () -> db.update(returnItem,
+            VENDOR_A_TENANT, "p005-return-b", posPaidA, VENDOR_A_PRODUCT_ID, "Foreign return"));
+        rejects("return item foreign product", () -> db.update(returnItem,
+            VENDOR_A_TENANT, "p005-return-a", posPaidA, VENDOR_B_PRODUCT_ID, "Foreign product"));
+        rejects("return item orphan return", () -> db.update(returnItem,
+            VENDOR_A_TENANT, "p005-missing-return", posPaidA, VENDOR_A_PRODUCT_ID, "Orphan return"));
+
+        String returnEvent = """
+            INSERT INTO pos_return_events(id,tenant_id,return_id,actor,action,note,created_at)
+            VALUES(?,?,? ,?,'REQUESTED','P005 event',CURRENT_TIMESTAMP)
+            """;
+        db.update(returnEvent, "p005-return-event-a", VENDOR_A_TENANT, "p005-return-a", VENDOR_A);
+        db.update(returnEvent, "p005-return-event-b", VENDOR_B_TENANT, "p005-return-b", VENDOR_B);
+        rejects("return event foreign parent", () -> db.update(returnEvent,
+            "p005-return-event-a-foreign", VENDOR_A_TENANT, "p005-return-b", VENDOR_A));
+        rejects("return event orphan parent", () -> db.update(returnEvent,
+            "p005-return-event-a-orphan", VENDOR_A_TENANT, "p005-missing-return", VENDOR_A));
+
+        String refund = """
+            INSERT INTO pos_cash_refunds(id,tenant_id,branch_id,return_id,order_id,original_receipt,
+                cashier,return_requester,session_id,idempotency_key,request_hash,quote_hash,amount,reason,paid_at)
+            VALUES(?,?,?,?,?,? ,?,?,?, ?,?,?,10.00,'P005 refund',CURRENT_TIMESTAMP)
+            """;
+        db.update(refund, "p005-refund-a", VENDOR_A_TENANT, VENDOR_A_BRANCH, "p005-return-a",
+            posPaidA, 5001L, VENDOR_A, CUSTOMER_A, SESSION_A,
+            "p005-refund-a-key", "7".repeat(64), "8".repeat(64));
+        db.update(refund, "p005-refund-b", VENDOR_B_TENANT, VENDOR_B_BRANCH, "p005-return-b",
+            posPaidB, 5002L, VENDOR_B, CUSTOMER_B, SESSION_B,
+            "p005-refund-b-key", "9".repeat(64), "a".repeat(64));
+        rejects("refund foreign return/order", () -> db.update(refund,
+            "p005-refund-a-foreign", VENDOR_A_TENANT, VENDOR_A_BRANCH, "p005-return-b",
+            posPaidA, 5001L, VENDOR_A, CUSTOMER_A, SESSION_A,
+            "p005-refund-a-foreign-key", "b".repeat(64), "c".repeat(64)));
+        rejects("refund foreign session", () -> db.update(refund,
+            "p005-refund-a-foreign-session", VENDOR_A_TENANT, VENDOR_A_BRANCH, "p005-return-a",
+            posPaidA, 5001L, VENDOR_B, CUSTOMER_A, SESSION_B,
+            "p005-refund-a-foreign-session-key", "d".repeat(64), "e".repeat(64)));
+        rejects("refund orphan return", () -> db.update(refund,
+            "p005-refund-a-orphan", VENDOR_A_TENANT, VENDOR_A_BRANCH, "p005-missing-return",
+            posPaidA, 5001L, VENDOR_A, CUSTOMER_A, SESSION_A,
+            "p005-refund-a-orphan-key", "f".repeat(64), "0".repeat(64));
+
+        String refundItem = """
+            INSERT INTO pos_cash_refund_items(tenant_id,refund_id,return_id,order_id,product_id,name,
+                quantity,net,tax,amount)
+            VALUES(?,?,?,?,?,?,1,10.00,0.00,10.00)
+            """;
+        db.update(refundItem, VENDOR_A_TENANT, "p005-refund-a", "p005-return-a", posPaidA,
+            VENDOR_A_PRODUCT_ID, "Vendor A refunded item");
+        db.update(refundItem, VENDOR_B_TENANT, "p005-refund-b", "p005-return-b", posPaidB,
+            VENDOR_B_PRODUCT_ID, "Vendor B refunded item");
+        rejects("refund item foreign refund/return/product", () -> db.update(refundItem,
+            VENDOR_A_TENANT, "p005-refund-b", "p005-return-a", posPaidA,
+            VENDOR_A_PRODUCT_ID, "Foreign refund"));
+        rejects("refund item foreign product", () -> db.update(refundItem,
+            VENDOR_A_TENANT, "p005-refund-a", "p005-return-a", posPaidA,
+            VENDOR_B_PRODUCT_ID, "Foreign product"));
+        rejects("refund item orphan refund", () -> db.update(refundItem,
+            VENDOR_A_TENANT, "p005-missing-refund", "p005-return-a", posPaidA,
+            VENDOR_A_PRODUCT_ID, "Orphan refund"));
+
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM pos_cash_refunds WHERE tenant_id IN (?,?)",
+            Integer.class, VENDOR_A_TENANT, VENDOR_B_TENANT)).isEqualTo(2);
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM pos_return_items WHERE tenant_id IN (?,?)",
+            Integer.class, VENDOR_A_TENANT, VENDOR_B_TENANT)).isEqualTo(2);
+    }
+
+    @Test
+    void shipmentSerialInstallationServiceAndWarrantyChildrenRejectForeignOwners() {
+        String shipment = """
+            INSERT INTO shipments(tenant_id,order_id,carrier,tracking_reference,created_by)
+            VALUES(?,?, 'P005 Carrier', ?,?)
+            """;
+        db.update(shipment, VENDOR_A_TENANT, onlineOrderA, "P005-TRACK-A", VENDOR_A);
+        db.update(shipment, VENDOR_B_TENANT, onlineOrderB, "P005-TRACK-B", VENDOR_B);
+        Long shipmentA = db.queryForObject("SELECT id FROM shipments WHERE tenant_id=? AND tracking_reference=?",
+            Long.class, VENDOR_A_TENANT, "P005-TRACK-A");
+        Long shipmentB = db.queryForObject("SELECT id FROM shipments WHERE tenant_id=? AND tracking_reference=?",
+            Long.class, VENDOR_B_TENANT, "P005-TRACK-B");
+        rejects("shipment foreign order", () -> db.update(shipment,
+            VENDOR_A_TENANT, onlineOrderB, "P005-TRACK-A-FOREIGN", VENDOR_A));
+        rejects("shipment foreign actor", () -> db.update(shipment,
+            VENDOR_A_TENANT, onlineOrderA, "P005-TRACK-A-FOREIGN-ACTOR", VENDOR_B));
+        rejects("shipment duplicate tenant order", () -> db.update(shipment,
+            VENDOR_A_TENANT, onlineOrderA, "P005-TRACK-A-DUPLICATE", VENDOR_A));
+
+        String shipmentEvent = """
+            INSERT INTO shipment_events(tenant_id,shipment_id,event_code,description,reason,actor_username)
+            VALUES(?,?,'DISPATCHED','P005 shipment event','P005 tenant probe',?)
+            """;
+        db.update(shipmentEvent, VENDOR_A_TENANT, shipmentA, VENDOR_A);
+        db.update(shipmentEvent, VENDOR_B_TENANT, shipmentB, VENDOR_B);
+        rejects("shipment event foreign parent", () -> db.update(shipmentEvent,
+            VENDOR_A_TENANT, shipmentB, VENDOR_A));
+        rejects("shipment event foreign actor", () -> db.update(shipmentEvent,
+            VENDOR_A_TENANT, shipmentA, VENDOR_B));
+
+        String shipmentSerial = """
+            INSERT INTO shipment_serial_assets(tenant_id,shipment_id,order_id,product_id,serial_number,recorded_by,reason)
+            VALUES(?,?,?,?,?,?,?)
+            """;
+        db.update(shipmentSerial, VENDOR_A_TENANT, shipmentA, onlineOrderA,
+            VENDOR_A_PRODUCT_ID, "P005-SHIP-A-001", VENDOR_A, "P005 serial dispatch");
+        db.update(shipmentSerial, VENDOR_B_TENANT, shipmentB, onlineOrderB,
+            VENDOR_B_PRODUCT_ID, "P005-SHIP-B-001", VENDOR_B, "P005 serial dispatch");
+        rejects("shipment serial foreign shipment/order/product", () -> db.update(shipmentSerial,
+            VENDOR_A_TENANT, shipmentB, onlineOrderA, VENDOR_A_PRODUCT_ID,
+            "P005-SHIP-A-FOREIGN", VENDOR_A, "P005 foreign shipment"));
+        rejects("shipment serial foreign product", () -> db.update(shipmentSerial,
+            VENDOR_A_TENANT, shipmentA, onlineOrderA, VENDOR_B_PRODUCT_ID,
+            "P005-SHIP-A-FOREIGN-PRODUCT", VENDOR_A, "P005 foreign product"));
+        rejects("shipment serial orphan parent", () -> db.update(shipmentSerial,
+            VENDOR_A_TENANT, 9_879_998L, onlineOrderA, VENDOR_A_PRODUCT_ID,
+            "P005-SHIP-A-ORPHAN", VENDOR_A, "P005 orphan shipment"));
+
+        long installationA = createInstallation(VENDOR_A_TENANT, onlineOrderA, VENDOR_A);
+        long installationB = createInstallation(VENDOR_B_TENANT, onlineOrderB, VENDOR_B);
+        String installationEvent = """
+            INSERT INTO installation_events(tenant_id,installation_id,actor_username,event_type,status,note,reason,occurred_at)
+            VALUES(?,?,?,'CREATED','ASSIGNED','P005 event','P005 tenant probe',CURRENT_TIMESTAMP)
+            """;
+        db.update(installationEvent, VENDOR_A_TENANT, installationA, VENDOR_A);
+        db.update(installationEvent, VENDOR_B_TENANT, installationB, VENDOR_B);
+        rejects("installation event foreign parent", () -> db.update(installationEvent,
+            VENDOR_A_TENANT, installationB, VENDOR_A));
+        rejects("installation event foreign actor", () -> db.update(installationEvent,
+            VENDOR_A_TENANT, installationA, VENDOR_B));
+
+        String checklist = """
+            INSERT INTO installation_checklist_items(tenant_id,installation_id,item_key,label,sort_order,required,completed)
+            VALUES(?,?, 'P005-SAFETY','P005 safety check',1,TRUE,FALSE)
+            """;
+        db.update(checklist, VENDOR_A_TENANT, installationA);
+        db.update(checklist, VENDOR_B_TENANT, installationB);
+        rejects("checklist foreign installation", () -> db.update(checklist, VENDOR_A_TENANT, installationB));
+        rejects("checklist orphan installation", () -> db.update(checklist, VENDOR_A_TENANT, 9_879_997L));
+        String checklistEvent = """
+            INSERT INTO installation_checklist_events(tenant_id,installation_id,item_key,actor_username,event_type,evidence_note,occurred_at)
+            VALUES(?,?, 'P005-SAFETY',?,'ITEM_COMPLETED','P005 evidence',CURRENT_TIMESTAMP)
+            """;
+        db.update(checklistEvent, VENDOR_A_TENANT, installationA, VENDOR_A);
+        db.update(checklistEvent, VENDOR_B_TENANT, installationB, VENDOR_B);
+        rejects("checklist event foreign installation", () -> db.update(checklistEvent,
+            VENDOR_A_TENANT, installationB, VENDOR_A));
+
+        long requestA = createServiceRequest(VENDOR_A_TENANT, onlineOrderA, installationA, VENDOR_A, "p005-request-a");
+        long requestB = createServiceRequest(VENDOR_B_TENANT, onlineOrderB, installationB, VENDOR_B, "p005-request-b");
+        String requestEvent = """
+            INSERT INTO service_request_events(tenant_id,service_request_id,actor_type,actor_id,event_type,
+                to_status,note,customer_visible,occurred_at)
+            VALUES(?,?,'VENDOR',?,'CREATED','OPEN','P005 service event',TRUE,CURRENT_TIMESTAMP)
+            """;
+        db.update(requestEvent, VENDOR_A_TENANT, requestA, VENDOR_A);
+        db.update(requestEvent, VENDOR_B_TENANT, requestB, VENDOR_B);
+        rejects("service request event foreign parent", () -> db.update(requestEvent,
+            VENDOR_A_TENANT, requestB, VENDOR_A));
+
+        long slaA = createSla(VENDOR_A_TENANT, requestA);
+        long slaB = createSla(VENDOR_B_TENANT, requestB);
+        String slaEvent = """
+            INSERT INTO service_sla_events(tenant_id,service_case_sla_id,event_type,actor_type,actor_id,detail,occurred_at)
+            VALUES(?,?,'SLA_STARTED','SYSTEM','p005-test-worker','P005 SLA event',CURRENT_TIMESTAMP)
+            """;
+        db.update(slaEvent, VENDOR_A_TENANT, slaA);
+        db.update(slaEvent, VENDOR_B_TENANT, slaB);
+        rejects("SLA event foreign parent", () -> db.update(slaEvent, VENDOR_A_TENANT, slaB));
+
+        long warrantyA = createWarranty(VENDOR_A_TENANT, onlineOrderA, VENDOR_A_PRODUCT_ID, installationA, VENDOR_A);
+        long warrantyB = createWarranty(VENDOR_B_TENANT, onlineOrderB, VENDOR_B_PRODUCT_ID, installationB, VENDOR_B);
+        rejects("warranty foreign order line", () -> db.update("""
+            INSERT INTO warranty_records(tenant_id,order_id,product_id,coverage_start_date,coverage_end_date,
+                terms_summary,registration_reason,registered_by,registered_at)
+            VALUES(?,?,?,?,?,?,?, ?,CURRENT_TIMESTAMP)
+            """, VENDOR_A_TENANT, onlineOrderB, VENDOR_A_PRODUCT_ID,
+            java.sql.Date.valueOf("2026-01-01"), java.sql.Date.valueOf("2027-01-01"),
+            "P005 warranty", "P005 foreign order", VENDOR_A));
+        rejects("warranty foreign actor", () -> db.update("""
+            INSERT INTO warranty_records(tenant_id,order_id,product_id,coverage_start_date,coverage_end_date,
+                terms_summary,registration_reason,registered_by,registered_at)
+            VALUES(?,?,?,?,?,?,?, ?,CURRENT_TIMESTAMP)
+            """, VENDOR_A_TENANT, onlineOrderA, VENDOR_A_PRODUCT_ID,
+            java.sql.Date.valueOf("2026-01-01"), java.sql.Date.valueOf("2027-01-01"),
+            "P005 warranty", "P005 foreign actor", VENDOR_B));
+
+        String warrantyEvent = """
+            INSERT INTO warranty_events(tenant_id,warranty_id,event_type,actor_type,actor_id,note,occurred_at)
+            VALUES(?,?,'REGISTERED','VENDOR',?,'P005 warranty event',CURRENT_TIMESTAMP)
+            """;
+        db.update(warrantyEvent, VENDOR_A_TENANT, warrantyA, VENDOR_A);
+        db.update(warrantyEvent, VENDOR_B_TENANT, warrantyB, VENDOR_B);
+        rejects("warranty event foreign record", () -> db.update(warrantyEvent,
+            VENDOR_A_TENANT, warrantyB, VENDOR_A));
+
+        long claimA = createWarrantyClaim(VENDOR_A_TENANT, warrantyA, VENDOR_A);
+        long claimB = createWarrantyClaim(VENDOR_B_TENANT, warrantyB, VENDOR_B);
+        String claimEvent = """
+            INSERT INTO warranty_claim_events(tenant_id,claim_id,actor_type,actor_id,event_type,to_status,note,customer_visible,occurred_at)
+            VALUES(?,?,'VENDOR',?,'ASSIGNED','ASSIGNED','P005 claim event',TRUE,CURRENT_TIMESTAMP)
+            """;
+        db.update(claimEvent, VENDOR_A_TENANT, claimA, VENDOR_A);
+        db.update(claimEvent, VENDOR_B_TENANT, claimB, VENDOR_B);
+        rejects("claim event foreign parent", () -> db.update(claimEvent,
+            VENDOR_A_TENANT, claimB, VENDOR_A));
+
+        String evidence = """
+            INSERT INTO warranty_claim_evidence(id,tenant_id,claim_id,object_key,original_file_name,
+                content_type,byte_size,sha256,uploaded_by,uploader_type,customer_visible,created_at)
+            VALUES(?,?,?,?,?,'application/pdf',10,?,?, 'VENDOR',TRUE,CURRENT_TIMESTAMP)
+            """;
+        db.update(evidence, "p005-evidence-a", VENDOR_A_TENANT, claimA, "p005/a.pdf",
+            "p005-a.pdf", "1".repeat(64), VENDOR_A);
+        db.update(evidence, "p005-evidence-b", VENDOR_B_TENANT, claimB, "p005/b.pdf",
+            "p005-b.pdf", "2".repeat(64), VENDOR_B);
+        rejects("claim evidence foreign claim", () -> db.update(evidence,
+            "p005-evidence-a-foreign", VENDOR_A_TENANT, claimB, "p005/a-foreign.pdf",
+            "p005-a-foreign.pdf", "3".repeat(64), VENDOR_A));
+
+        String visit = """
+            INSERT INTO service_visits(visit_key,tenant_id,case_type,warranty_claim_id,service_request_id,
+                site_address,scheduled_at,status,assigned_to,created_by,updated_by,created_at,updated_at)
+            VALUES(?,?,'SERVICE_REQUEST',NULL,?,'P005 site',CURRENT_TIMESTAMP,'SCHEDULED',?,?,?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)
+            """;
+        db.update(visit, "p005-visit-a", VENDOR_A_TENANT, requestA, VENDOR_A, VENDOR_A, VENDOR_A);
+        db.update(visit, "p005-visit-b", VENDOR_B_TENANT, requestB, VENDOR_B, VENDOR_B, VENDOR_B);
+        Long visitA = db.queryForObject("SELECT id FROM service_visits WHERE tenant_id=? AND visit_key=?",
+            Long.class, VENDOR_A_TENANT, "p005-visit-a");
+        Long visitB = db.queryForObject("SELECT id FROM service_visits WHERE tenant_id=? AND visit_key=?",
+            Long.class, VENDOR_B_TENANT, "p005-visit-b");
+        rejects("service visit foreign request", () -> db.update(visit,
+            "p005-visit-a-foreign", VENDOR_A_TENANT, requestB, VENDOR_A, VENDOR_A, VENDOR_A));
+
+        String visitEvent = """
+            INSERT INTO service_visit_events(tenant_id,service_visit_id,actor_username,event_type,to_status,note,reason,customer_visible,occurred_at)
+            VALUES(?,?,?,'SCHEDULED','SCHEDULED','P005 event','P005 tenant probe',TRUE,CURRENT_TIMESTAMP)
+            """;
+        db.update(visitEvent, VENDOR_A_TENANT, visitA, VENDOR_A);
+        db.update(visitEvent, VENDOR_B_TENANT, visitB, VENDOR_B);
+        rejects("service visit event foreign parent", () -> db.update(visitEvent,
+            VENDOR_A_TENANT, visitB, VENDOR_A));
+
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM shipments WHERE tenant_id IN (?,?)",
+            Integer.class, VENDOR_A_TENANT, VENDOR_B_TENANT)).isEqualTo(2);
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM installation_jobs WHERE tenant_id IN (?,?)",
+            Integer.class, VENDOR_A_TENANT, VENDOR_B_TENANT)).isEqualTo(2);
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM service_requests WHERE tenant_id IN (?,?)",
+            Integer.class, VENDOR_A_TENANT, VENDOR_B_TENANT)).isEqualTo(2);
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM warranty_records WHERE tenant_id IN (?,?)",
+            Integer.class, VENDOR_A_TENANT, VENDOR_B_TENANT)).isEqualTo(2);
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM warranty_claims WHERE tenant_id IN (?,?)",
+            Integer.class, VENDOR_A_TENANT, VENDOR_B_TENANT)).isEqualTo(2);
+    }
+
+    private void seedOnlineOrder(String id, long tenant, long customer, long stockBranch,
+            String idempotencyKey, String hash) {
+        db.update("""
+            INSERT INTO orders(id,tenant_id,customer_id,sales_channel,idempotency_key,request_hash,total,tax_invoice,stock_branch_id)
+            VALUES(?,?,?,'ONLINE',?,?,100.00,FALSE,?)
+            """, id, tenant, customer, idempotencyKey, hash, stockBranch);
+    }
+
+    private void seedOrderItem(String order, long tenant, long product, String name) {
+        db.update("""
+            INSERT INTO order_items(tenant_id,order_id,product_id,name,quantity,price,tax_rate,tax,total,
+                list_price,discount,discount_percent,manual_discount)
+            VALUES(?,?,?,?,1,100.00,0.00,0.00,100.00,100.00,0.00,0.00,0.00)
+            """, tenant, order, product, name);
+    }
+
+    private void seedPosContext(long tenant, long branch, String cashier, long register, String session) {
+        db.update("INSERT INTO registers(id,tenant_id,branch_id) VALUES(?,?,?)", register, tenant, branch);
+        db.update("""
+            INSERT INTO pos_sessions(id,tenant_id,branch_id,cashier,register_id,state,opening_float)
+            VALUES(?,?,?,?,?,'OPEN',0)
+            """, session, tenant, branch, cashier, register);
+    }
+
+    private void seedPosOrder(String id, long tenant, long branch, String cashier, String session,
+            String key, String hash, String status, java.math.BigDecimal cashReceived,
+            Long receiptNumber, String paymentMethod) {
+        db.update("""
+            INSERT INTO orders(id,tenant_id,branch_id,cashier,session_id,sales_channel,idempotency_key,
+                request_hash,total,cash_received,change_given,receipt_number,tax_invoice,status,stock_branch_id,payment_method)
+            VALUES(?,?,?,?,?,'IN_STORE',?,?,100.00,?,?,?,FALSE,?,?,?)
+            """, id, tenant, branch, cashier, session, key, hash, cashReceived,
+            receiptNumber, cashReceived == null ? null : java.math.BigDecimal.ZERO,
+            receiptNumber, tenant == VENDOR_A_TENANT ? VENDOR_A_BRANCH : VENDOR_B_BRANCH, paymentMethod == null ? "CASH" : paymentMethod);
+    }
+
+    private long createInstallation(long tenant, String order, String actor) {
+        db.update("""
+            INSERT INTO installation_jobs(tenant_id,order_id,site_address,scheduled_at,status,assigned_to,
+                created_by,updated_by,created_at,updated_at)
+            VALUES(?,?, 'P005 installation site',CURRENT_TIMESTAMP,'ASSIGNED',?,?,?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)
+            """, tenant, order, actor, actor, actor);
+        return db.queryForObject("SELECT id FROM installation_jobs WHERE tenant_id=? AND order_id=?",
+            Long.class, tenant, order);
+    }
+
+    private long createServiceRequest(long tenant, String order, long installation, String actor, String requestKey) {
+        db.update("""
+            INSERT INTO service_requests(request_key,tenant_id,order_id,installation_id,subject,description,
+                priority,status,assigned_to,created_by,created_by_actor,updated_by,updated_by_actor,
+                created_at,updated_at)
+            VALUES(?,?,?,?,?,'P005 service description','NORMAL','OPEN',?,?,'VENDOR',?,'VENDOR',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)
+            """, requestKey, tenant, order, installation, "P005 service request " + requestKey, actor, actor, actor);
+        return db.queryForObject("SELECT id FROM service_requests WHERE tenant_id=? AND request_key=?",
+            Long.class, tenant, requestKey);
+    }
+
+    private long createSla(long tenant, long request) {
+        db.update("""
+            INSERT INTO service_case_sla(tenant_id,case_type,service_request_id,priority,response_target_minutes,
+                resolution_target_minutes,opened_at,response_due_at,resolution_due_at,created_at,updated_at)
+            VALUES(?,'SERVICE_REQUEST',?,'NORMAL',60,240,CURRENT_TIMESTAMP,
+                DATE_ADD(CURRENT_TIMESTAMP, INTERVAL 60 MINUTE),
+                DATE_ADD(CURRENT_TIMESTAMP, INTERVAL 240 MINUTE),CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)
+            """, tenant, request);
+        return db.queryForObject("SELECT id FROM service_case_sla WHERE tenant_id=? AND service_request_id=?",
+            Long.class, tenant, request);
+    }
+
+    private long createWarranty(long tenant, String order, long product, long installation, String actor) {
+        db.update("""
+            INSERT INTO warranty_records(tenant_id,order_id,product_id,installation_id,coverage_start_date,
+                coverage_end_date,terms_summary,registration_reason,registered_by,registered_at)
+            VALUES(?,?,?,?,DATE '2026-01-01',DATE '2027-01-01','P005 terms','P005 registration',?,CURRENT_TIMESTAMP)
+            """, tenant, order, product, installation, actor);
+        return db.queryForObject("SELECT id FROM warranty_records WHERE tenant_id=? AND order_id=? AND product_id=?",
+            Long.class, tenant, order, product);
+    }
+
+    private long createWarrantyClaim(long tenant, long warranty, String actor) {
+        db.update("""
+            INSERT INTO warranty_claims(tenant_id,warranty_id,submitted_by,claim_key,subject,description,
+                assigned_to,submitted_at,updated_at)
+            VALUES(?,?,'p005-customer@example.test',?,'P005 claim','P005 claim description',?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)
+            """, tenant, warranty, "p005-claim-" + tenant, actor);
+        return db.queryForObject("SELECT id FROM warranty_claims WHERE tenant_id=? AND warranty_id=?",
+            Long.class, tenant, warranty);
+    }
+
+    private static void rejects(String assertion, Runnable operation) {
+        assertThatThrownBy(operation)
+            .as(assertion + " must fail at the database ownership boundary")
+            .isInstanceOf(DataIntegrityViolationException.class);
+    }
+}

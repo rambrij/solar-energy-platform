@@ -5,7 +5,7 @@ const {apiMock,sessionMock}=vi.hoisted(()=>({apiMock:vi.fn(),sessionMock:vi.fn()
 vi.mock('./api',()=>({vendorApi:apiMock}));vi.mock('./session',()=>({useSession:sessionMock}));
 const customer={relationshipId:'rel-vendor-a-91',customerId:91,displayName:'Customer 91',consentAt:'2026-11-01T10:00:00Z',provenance:'CUSTOMER_AUTHENTICATED_POS_CONSENT'};
 const note={id:12,relationshipId:'rel-vendor-a-91',note:'Asked for a rooftop survey',createdBy:'sales@vendor.test',updatedBy:'sales@vendor.test',createdAt:'2026-11-01T10:00:00Z',updatedAt:'2026-11-01T10:00:00Z',version:0};
-beforeEach(()=>{sessionMock.mockReturnValue({account:{username:'sales@vendor.test',tenantId:7,permissions:['CUSTOMER_RELATION_VIEW','CRM_NOTE_VIEW','CRM_NOTE_CREATE','CRM_NOTE_UPDATE']}});
+beforeEach(()=>{sessionMock.mockReturnValue({account:{username:'sales@vendor.test',tenantId:7,permissions:['CUSTOMER_RELATION_VIEW','CRM_NOTE_VIEW','CRM_NOTE_CREATE','CRM_NOTE_UPDATE','POS_REPORT_VIEW']}});
  apiMock.mockImplementation((path:string,method='GET')=>{if(path==='/customers')return Promise.resolve([customer]);if(path==='/customers/rel-vendor-a-91/crm-notes'&&method==='GET')return Promise.resolve([note]);if(path==='/customers/rel-vendor-a-91/crm-notes'&&method==='POST')return Promise.resolve(note);return Promise.resolve([]);});});
 afterEach(()=>{cleanup();vi.clearAllMocks();});
 it('loads linked customer relationships and their private notes',async()=>{render(<VendorCustomerCrm/>);expect(await screen.findByText('Customer 91')).toBeTruthy();expect(await screen.findByText('Asked for a rooftop survey')).toBeTruthy();expect(apiMock).toHaveBeenCalledWith('/customers');expect(apiMock).toHaveBeenCalledWith('/customers/rel-vendor-a-91/crm-notes');});

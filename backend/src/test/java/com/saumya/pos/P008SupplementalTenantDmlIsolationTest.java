@@ -171,15 +171,15 @@ class P008SupplementalTenantDmlIsolationTest {
             VALUES(?,?,?,?,? ,?,?,1,100.00,0.00)
             """;
         db.update(component, VENDOR_A_TENANT, ONLINE_A, PACKAGE_A, VENDOR_A_PRODUCT_ID,
-            "MODULE", "P008-A-ITEM", "Vendor A component");
+            "PANEL", "P008-A-ITEM", "Vendor A component");
         db.update(component, VENDOR_B_TENANT, ONLINE_B, PACKAGE_B, VENDOR_B_PRODUCT_ID,
-            "MODULE", "P008-B-ITEM", "Vendor B component");
+            "PANEL", "P008-B-ITEM", "Vendor B component");
         rejects("order package component foreign package line", () -> db.update(component,
             VENDOR_A_TENANT, ONLINE_B, PACKAGE_A, VENDOR_A_PRODUCT_ID,
-            "MODULE", "P008-A-FOREIGN", "Foreign order line"));
+            "PANEL", "P008-A-FOREIGN", "Foreign order line"));
         rejects("order package component foreign product", () -> db.update(component,
             VENDOR_A_TENANT, ONLINE_A, PACKAGE_A, VENDOR_B_PRODUCT_ID,
-            "MODULE", "P008-A-FOREIGN", "Foreign product"));
+            "PANEL", "P008-A-FOREIGN", "Foreign product"));
 
         assertThat(db.queryForObject("SELECT COUNT(*) FROM order_package_lines WHERE tenant_id IN (?,?)",
             Integer.class, VENDOR_A_TENANT, VENDOR_B_TENANT)).isEqualTo(2);

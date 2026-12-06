@@ -333,8 +333,11 @@ class P007CrmQuotationAndAuditTenantDmlIsolationTest {
             VALUES(?,NULL,?,?,?,20,?,?,?,CURRENT_TIMESTAMP)
             """, "p007-image-null-tenant", VENDOR_A_PRODUCT_ID,
             "p007/vendor-a/null-tenant.png", "image/png", "7".repeat(64), "null tenant", VENDOR_A));
-        rejects("product image oversized content", () -> db.update(image,
-            "p007-image-a-too-large", VENDOR_A_TENANT, VENDOR_A_PRODUCT_ID,
+        rejects("product image oversized content", () -> db.update("""
+            INSERT INTO product_image_metadata(id,tenant_id,product_id,object_key,content_type,byte_size,
+                sha256,alt_text,created_by,created_at)
+            VALUES(?,?,?,?,?,5242881,?,?,?,CURRENT_TIMESTAMP)
+            """, "p007-image-a-too-large", VENDOR_A_TENANT, VENDOR_A_PRODUCT_ID,
             "p007/vendor-a/too-large.png", "image/png", "8".repeat(64), "oversized", VENDOR_A));
         assertThat(db.queryForObject("SELECT COUNT(*) FROM product_image_metadata WHERE tenant_id IN (?,?)",
             Integer.class, VENDOR_A_TENANT, VENDOR_B_TENANT)).isEqualTo(2);

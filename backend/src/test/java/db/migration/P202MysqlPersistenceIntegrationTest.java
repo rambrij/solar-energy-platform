@@ -832,32 +832,79 @@ class P202MysqlPersistenceIntegrationTest {
             db.update("""
                     INSERT INTO tenant_subscriptions
                     (id,tenant_id,plan_id,plan_version,status,billing_period_start,billing_period_end,terms_snapshot)
-                    VALUES(993031,993011,993021,1,'ACTIVE','2026-01-01','2026-02-01','{}')
+                    VALUES(993031,993011,993021,1,'ACTIVE','2026-01-01','2026-02-01','{}'),
+                          (993032,993012,993021,1,'ACTIVE','2026-01-01','2026-02-01','{}')
                     """);
             db.update("""
                     INSERT INTO subscription_invoices
                     (tenant_id,subscription_id,invoice_number,billing_period_start,billing_period_end,currency,
                      plan_snapshot,subtotal,tax_amount,total,status,due_at)
                     VALUES(993011,993031,'P2-INV-993031','2026-01-01','2026-02-01','INR','{}',
+                           100.0000,0.0000,100.0000,'OPEN','2026-02-15 00:00:00'),
+                          (993012,993032,'P2-INV-993032','2026-01-01','2026-02-01','INR','{}',
                            100.0000,0.0000,100.0000,'OPEN','2026-02-15 00:00:00')
                     """);
             Long invoiceId = db.queryForObject("""
                     SELECT id FROM subscription_invoices WHERE invoice_number='P2-INV-993031'
+                    """, Long.class);
+            Long foreignInvoiceId = db.queryForObject("""
+                    SELECT id FROM subscription_invoices WHERE invoice_number='P2-INV-993032'
                     """, Long.class);
             db.update("""
                     INSERT INTO subscription_payments
                     (tenant_id,subscription_invoice_id,provider,platform_merchant_reference,idempotency_key,
                      amount,currency,status)
                     VALUES(993011,?,'TEST','P2-MERCHANT-993031','P2-IDEMPOTENCY-993031',
+                           100.0000,'INR','SUCCEEDED'),
+                          (993012,?,'TEST','P2-MERCHANT-993032','P2-IDEMPOTENCY-993032',
                            100.0000,'INR','SUCCEEDED')
-                    """, invoiceId);
+                    """, invoiceId, foreignInvoiceId);
             db.update("""
                     INSERT INTO subscription_events(tenant_id,subscription_id,new_status,actor_username,reason)
-                    VALUES(993011,993031,'ACTIVE','p2-audit-actor','P2 delete restriction test')
+                    VALUES(993011,993031,'ACTIVE','p2-audit-actor','P2 delete restriction test'),
+                          (993012,993032,'ACTIVE','p2-audit-actor','P2 second tenant positive control')
                     """);
+            Long subscriptionEventId = db.queryForObject("""
+                    SELECT id FROM subscription_events
+                    WHERE tenant_id=993011 AND subscription_id=993031
+                    ORDER BY id DESC LIMIT 1
+                    """, Long.class);
+            Long subscriptionPaymentId = db.queryForObject("""
+                    SELECT id FROM subscription_payments
+                    WHERE tenant_id=993011 AND subscription_invoice_id=?
+                    ORDER BY id DESC LIMIT 1
+                    """, Long.class, invoiceId);
 
-            // Positive same-tenant ownership is represented by the rows above.
-            // Each corresponding tenant mismatch must fail on INSERT and UPDATE.
+            // Positive same-tenant ownership is represented in both tenants.
+            // Tenant substitution is not the only negative case: each child must
+            // also reject a real parent ID owned by the other tenant while its
+            // own tenant_id remains unchanged.
+            assertForeignKeyRejected("subscription_invoices foreign subscription INSERT", () -> db.update("""
+                    INSERT INTO subscription_invoices
+                    (tenant_id,subscription_id,invoice_number,billing_period_start,billing_period_end,currency,
+                     plan_snapshot,subtotal,tax_amount,total,status,due_at)
+                    VALUES(993011,993032,'P2-FOREIGN-SUBSCRIPTION-INVOICE','2026-01-01','2026-02-01','INR','{}',
+                           100.0000,0.0000,100.0000,'OPEN','2026-02-15 00:00:00')
+                    """));
+            assertForeignKeyRejected("subscription_invoices foreign subscription UPDATE",
+                    () -> db.update("UPDATE subscription_invoices SET subscription_id=993032 WHERE id=?", invoiceId));
+            assertForeignKeyRejected("subscription_payments foreign invoice INSERT", () -> db.update("""
+                    INSERT INTO subscription_payments
+                    (tenant_id,subscription_invoice_id,provider,platform_merchant_reference,idempotency_key,
+                     amount,currency,status)
+                    VALUES(993011,?,'TEST','P2-FOREIGN-MERCHANT','P2-FOREIGN-IDEMPOTENCY',
+                           100.0000,'INR','SUCCEEDED')
+                    """, foreignInvoiceId));
+            assertForeignKeyRejected("subscription_payments foreign invoice UPDATE",
+                    () -> db.update("UPDATE subscription_payments SET subscription_invoice_id=? WHERE id=?",
+                            foreignInvoiceId, subscriptionPaymentId));
+            assertForeignKeyRejected("subscription_events foreign subscription INSERT", () -> db.update("""
+                    INSERT INTO subscription_events(tenant_id,subscription_id,new_status,actor_username,reason)
+                    VALUES(993011,993032,'ACTIVE','p2-audit-actor','foreign subscription must fail')
+                    """));
+            assertForeignKeyRejected("subscription_events foreign subscription UPDATE",
+                    () -> db.update("UPDATE subscription_events SET subscription_id=993032 WHERE id=?",
+                            subscriptionEventId));
             assertThatThrownBy(() -> db.update("""
                     INSERT INTO subscription_invoices
                     (tenant_id,subscription_id,invoice_number,billing_period_start,billing_period_end,currency,

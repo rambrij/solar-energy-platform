@@ -39,6 +39,8 @@ class MarketplaceEnquiryServiceAuthorizationBoundaryTest {
         var service=service(authorization,enquiries,audit);
         assertThatThrownBy(service::leads).isInstanceOfSatisfying(ResponseStatusException.class,
             e->assertThat(e.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN));
+        assertThatThrownBy(()->service.leads(44L)).isInstanceOfSatisfying(ResponseStatusException.class,
+            e->assertThat(e.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN));
         verifyNoInteractions(enquiries,audit);
     }
 
@@ -86,4 +88,49 @@ class MarketplaceEnquiryServiceAuthorizationBoundaryTest {
                 e->assertThat(e.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST));
         verifyNoInteractions(catalogue,enquiries,customers,relationships,tenants);
     }
+    @Test void leadAssigneeAndMutationMethodsRejectMissingSpecificGrantsBeforeJdbcOrRepositoryAccess() {
+        var authorization=mock(AuthorizationContext.class);
+        when(authorization.current()).thenReturn(new AuthorizationContext.Context(
+            "employee@vendor.test",71L,5L,"71:employee@vendor.test",
+            Set.of("LEAD_VIEW"),false,false,true));
+        var enquiries=mock(MarketplaceEnquiryRepository.class);
+        var audit=mock(VendorAccessAuditService.class);
+        var jdbc=mock(JdbcTemplate.class);
+        var service=new MarketplaceEnquiryService(mock(CatalogService.class),enquiries,mock(CustomerAccess.class),
+            mock(VendorCustomerService.class),authorization,audit,mock(TenantLifecycleService.class),jdbc,
+            Clock.systemUTC());
+
+        assertThatThrownBy(service::leadAssignees).isInstanceOfSatisfying(ResponseStatusException.class,
+            e->assertThat(e.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN));
+        assertThatThrownBy(()->service.updateLeadStatus(44L,"CONTACTED",0L,"Status review"))
+            .isInstanceOfSatisfying(ResponseStatusException.class,
+                e->assertThat(e.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN));
+        assertThatThrownBy(()->service.assignLead(44L,"other@vendor.test",0L,"Assignment review"))
+            .isInstanceOfSatisfying(ResponseStatusException.class,
+                e->assertThat(e.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN));
+
+        verifyNoInteractions(enquiries,audit,jdbc);
+    }
+
+    @Test void customerHistoryAndSurveyConfirmationRejectVendorBeforeCustomerOwnedQueries() {
+        var customers=mock(CustomerAccess.class);
+        when(customers.resolve("vendor@vendor.test")).thenThrow(
+            new ResponseStatusException(HttpStatus.FORBIDDEN,"Customer actor required"));
+        var enquiries=mock(MarketplaceEnquiryRepository.class);
+        var service=new MarketplaceEnquiryService(mock(CatalogService.class),enquiries,customers,
+            mock(VendorCustomerService.class),mock(AuthorizationContext.class),
+            mock(VendorAccessAuditService.class),mock(TenantLifecycleService.class),mock(JdbcTemplate.class),
+            Clock.systemUTC());
+
+        assertThatThrownBy(()->service.customerRequests("vendor@vendor.test",null))
+            .isInstanceOfSatisfying(ResponseStatusException.class,
+                e->assertThat(e.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN));
+        assertThatThrownBy(()->service.confirmSurvey("vendor@vendor.test",9L,0L))
+            .isInstanceOfSatisfying(ResponseStatusException.class,
+                e->assertThat(e.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN));
+
+        verify(customers,times(2)).resolve("vendor@vendor.test");
+        verifyNoInteractions(enquiries);
+    }
+
 }

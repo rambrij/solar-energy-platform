@@ -19,3 +19,33 @@ it('keeps the lead inbox out of CRM even when the vendor can view leads',async()
  expect(screen.queryByRole('button',{name:'Enquiries'})).toBeNull();
  expect(apiMock).not.toHaveBeenCalledWith('/leads');
 });
+
+
+it('shows this vendor-linked customer purchase and mock payment history',async()=>{
+ apiMock.mockImplementation((path:string)=>{
+  if(path==='/customers')return Promise.resolve([customer]);
+  if(path==='/customers/rel-vendor-a-91/crm-notes')return Promise.resolve([note]);
+  if(path==='/customers/rel-vendor-a-91/purchase-history')return Promise.resolve([{
+   orderId:'order-vendor-a-1',channel:'ONLINE',orderStatus:'PAID',total:110,currency:'INR',
+   createdAt:'2026-12-06T10:00:00Z',invoiceNumber:'INV-A-1',
+   payments:[{attemptId:'attempt-a-1',method:'UPI',state:'CONFIRMED',amount:110,currency:'INR',
+    paymentMode:'MOCK',providerKey:'MOCK',providerReference:'MOCK-SUCCESS-a1',
+    createdAt:'2026-12-06T10:00:00Z',confirmedAt:'2026-12-06T10:00:01Z'}]
+  }]);
+  return Promise.resolve([]);
+ });
+ render(<VendorCustomerCrm/>);
+ expect(await screen.findByText('order-vendor-a-1')).toBeTruthy();
+ expect(screen.getByText('INV-A-1')).toBeTruthy();
+ expect(screen.getByText('System simulation — no funds collected')).toBeTruthy();
+ expect(apiMock).toHaveBeenCalledWith('/customers/rel-vendor-a-91/purchase-history');
+ expect(screen.getByText(/Other vendors’ transactions are not available here/)).toBeTruthy();
+});
+it('does not request purchase history when POS report permission is absent',async()=>{
+ const {account}=sessionMock();
+ sessionMock.mockReturnValue({account:{...account,permissions:['CUSTOMER_RELATION_VIEW','CRM_NOTE_VIEW']}});
+ render(<VendorCustomerCrm/>);
+ await screen.findByText('Customer 91');
+ expect(apiMock).not.toHaveBeenCalledWith('/customers/rel-vendor-a-91/purchase-history');
+ expect(screen.getByText(/requires both customer-relationship view and vendor report permissions/)).toBeTruthy();
+});

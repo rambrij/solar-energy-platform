@@ -8,7 +8,10 @@
 **Business authority:** saumya-solar-energy-solution-requirements.md — Version 2.0  
 **Technical authority:** saumya-solar-production-ready-srs-hld.md — Version 2.0  
 **Phase:** 1 — Analyze, validate, document and propose  
-**Implementation status:** NOT STARTED — explicit approval required
+**Phase 1 status:** COMPLETE — source review and gap-analysis document prepared  
+**Phase 2 status:** IN PROGRESS — user authorized implementation on 2026-12-06  
+**Implementation branch:** feature/phase1-implementation-gap-analysis  
+**Production baseline:** develop remains unchanged
 
 ---
 
@@ -289,3 +292,33 @@ It is **not represented as a line-by-line manual semantic audit of every one of 
 Please review the gap register and proposed priorities. In particular, decide whether to approve the security/persistence acceptance work as the first post-Phase-1 increment, and confirm the future employee-membership/cart wording where relevant.
 
 **No application implementation is authorized by this document.** Phase 1 ends here. Wait for explicit Product Owner approval before any Phase 2 code, migration, API, configuration or UI changes.
+
+
+## 11. Phase 2 implementation log — stateful mock payment behavior
+
+The user explicitly requested a database-backed mock payment flow instead of activating a live payment connector. The design uses existing payment and order services rather than creating a second general ledger.
+
+### 11.1 Money and record ownership
+
+- Customer marketplace purchases use vendor-owned `vendor_payment_attempts`, `orders` and `vendor_invoices`, together with the existing receipt, inventory and cart lifecycle. Customer order history is keyed to the authenticated global customer and the order's owning tenant.
+- Platform tenant subscriptions use the separate `subscription_invoices`, `subscription_payments` and `subscription_events` records. These are not vendor customer-purchase payments. Platform Super Admin subscription billing history is their management view.
+- POS cash/terminal tenders and return/refund records keep their existing collection, supervisor evidence, reconciliation and refund ownership rules. Marketplace mock payment does not bypass POS controls or create a cash refund.
+
+### 11.2 Mock semantics
+
+Mock adapter results follow the same provider-adapter validation and existing checkout state transition path. A confirmed mock outcome updates application order/payment/invoice/receipt/stock/cart state. The data remains explicitly labelled MOCK/simulation. It is not real payment, bank settlement, merchant payout or tax certification. A simulator success never proves actual collection of funds.
+
+### 11.3 Deployed-profile safety
+
+Both simulators remain disabled by default. Local/test behavior remains available under the existing flags. Enabling a simulator outside local/test additionally requires a separate explicit non-test opt-in (`MOCK_PAYMENT_ALLOW_NON_TEST_PROFILES` or `SUBSCRIPTIONS_MOCK_ALLOW_NON_TEST_PROFILES`). This still selects a simulator, not the live connector.
+
+### 11.4 Customer and vendor visibility
+
+- Customer order detail and receipt expose tenant/order-qualified payment attempt facts, without merchant credentials or API secrets.
+- Vendor CRM purchase history is only for an existing consented customer relationship owned by that vendor and requires both `CUSTOMER_RELATION_VIEW` and `POS_REPORT_VIEW`. The server query uses the active tenant plus that relationship's linked customer ID; no client tenant parameter is accepted.
+- Vendor tender reporting groups by payment mode (`MOCK`, `LIVE`, `CASH`, `TERMINAL`) rather than the legacy `ONLINE_MOCK` origin label.
+- Platform subscription history remains a separate source; mock subscription invoice/payment rows are labelled simulated.
+
+### 11.5 Remaining Phase 2 verification
+
+The new API and frontend display are not considered complete until backend H2 and MySQL 8.4 tests, tenant-isolation DML, frontend tests/build, browser E2E and the complete CI workflow pass on the latest feature-branch head. No production/live payment integration is introduced.

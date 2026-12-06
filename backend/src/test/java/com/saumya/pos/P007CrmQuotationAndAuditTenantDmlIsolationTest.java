@@ -450,6 +450,12 @@ class P007CrmQuotationAndAuditTenantDmlIsolationTest {
         rejects("report audit foreign actor", () -> db.update(report,
             "p007-report-a-foreign-actor", VENDOR_A_TENANT, VENDOR_A_BRANCH, VENDOR_B,
             "c".repeat(64), "foreign actor"));
+        rejects("report audit UPDATE foreign branch", () -> db.update(
+            "UPDATE report_export_audit SET branch_id=? WHERE id=?",
+            VENDOR_B_BRANCH, "p007-report-a"));
+        rejects("report audit UPDATE foreign actor", () -> db.update(
+            "UPDATE report_export_audit SET actor=? WHERE id=?",
+            VENDOR_B, "p007-report-a"));
         rejects("report audit null tenant", () -> db.update("""
             INSERT INTO report_export_audit(id,tenant_id,branch_id,actor,report_kind,from_date,to_date,
                 channel,row_count,content_sha256,reason,created_at)
@@ -476,6 +482,16 @@ class P007CrmQuotationAndAuditTenantDmlIsolationTest {
             "p007-receipt-a-foreign-branch", VENDOR_A_TENANT, VENDOR_B_BRANCH, POS_ORDER_A,
             VENDOR_A, "foreign branch", "2".repeat(64)));
 
+        rejects("receipt document UPDATE foreign order", () -> db.update(
+            "UPDATE receipt_document_audit SET order_id=? WHERE id=?",
+            POS_ORDER_B, "p007-receipt-a"));
+        rejects("receipt document UPDATE foreign actor", () -> db.update(
+            "UPDATE receipt_document_audit SET actor=? WHERE id=?",
+            VENDOR_B, "p007-receipt-a"));
+        rejects("receipt document UPDATE foreign branch", () -> db.update(
+            "UPDATE receipt_document_audit SET branch_id=? WHERE id=?",
+            VENDOR_B_BRANCH, "p007-receipt-a"));
+
         String accessAudit = """
             INSERT INTO vendor_access_audit_events(tenant_id,actor_username,subject_username,resource_type,
                 resource_id,action,reason,correlation_id,occurred_at)
@@ -487,6 +503,16 @@ class P007CrmQuotationAndAuditTenantDmlIsolationTest {
             VENDOR_A_TENANT, VENDOR_B, VENDOR_A, "LEAD", "p007-foreign-actor", "p007-a-foreign"));
         rejects("vendor access audit foreign subject", () -> db.update(accessAudit,
             VENDOR_A_TENANT, VENDOR_A, VENDOR_B, "LEAD", "p007-foreign-subject", "p007-a-subject"));
+
+        Long accessAuditA = db.queryForObject(
+            "SELECT id FROM vendor_access_audit_events WHERE tenant_id=? AND correlation_id=?",
+            Long.class, VENDOR_A_TENANT, "p007-a");
+        rejects("vendor access audit UPDATE foreign actor", () -> db.update(
+            "UPDATE vendor_access_audit_events SET actor_username=? WHERE tenant_id=? AND id=?",
+            VENDOR_B, VENDOR_A_TENANT, accessAuditA));
+        rejects("vendor access audit UPDATE foreign subject", () -> db.update(
+            "UPDATE vendor_access_audit_events SET subject_username=? WHERE tenant_id=? AND id=?",
+            VENDOR_B, VENDOR_A_TENANT, accessAuditA));
 
         String profileAudit = """
             INSERT INTO tenant_profile_audit_events(tenant_id,actor_username,action,changed_fields,
@@ -503,6 +529,13 @@ class P007CrmQuotationAndAuditTenantDmlIsolationTest {
             VALUES(?,?,'PROFILE_UPDATED','name',2,1,CURRENT_TIMESTAMP(6))
             """, VENDOR_A_TENANT, VENDOR_A));
 
+        Long profileAuditA = db.queryForObject(
+            "SELECT id FROM tenant_profile_audit_events WHERE tenant_id=? AND actor_username=? ORDER BY id DESC LIMIT 1",
+            Long.class, VENDOR_A_TENANT, VENDOR_A);
+        rejects("tenant profile audit immutable UPDATE", () -> db.update(
+            "UPDATE tenant_profile_audit_events SET actor_username=? WHERE tenant_id=? AND id=?",
+            VENDOR_B, VENDOR_A_TENANT, profileAuditA));
+
         String branchEvent = """
             INSERT INTO branch_settings_events(id,tenant_id,branch_id,actor,reason,before_state,after_state,created_at)
             VALUES(?,?,?,?,'P007 branch change','{}','{}',CURRENT_TIMESTAMP)
@@ -511,6 +544,10 @@ class P007CrmQuotationAndAuditTenantDmlIsolationTest {
         db.update(branchEvent, "p007-branch-b", VENDOR_B_TENANT, VENDOR_B_BRANCH, VENDOR_B);
         rejects("branch settings event foreign branch", () -> db.update(branchEvent,
             "p007-branch-a-foreign", VENDOR_A_TENANT, VENDOR_B_BRANCH, VENDOR_A));
+
+        rejects("branch settings event UPDATE foreign branch", () -> db.update(
+            "UPDATE branch_settings_events SET branch_id=? WHERE tenant_id=? AND id=?",
+            VENDOR_B_BRANCH, VENDOR_A_TENANT, "p007-branch-a"));
 
         String promotionAudit = """
             INSERT INTO catalog_promotion_audit(id,tenant_id,product_id,previous_percent,new_percent,
@@ -523,6 +560,10 @@ class P007CrmQuotationAndAuditTenantDmlIsolationTest {
             "p007-promotion-a-foreign", VENDOR_A_TENANT, VENDOR_B_PRODUCT_ID, VENDOR_A));
         rejects("promotion audit orphan product", () -> db.update(promotionAudit,
             "p007-promotion-a-orphan", VENDOR_A_TENANT, 9_879_909L, VENDOR_A));
+
+        rejects("promotion audit UPDATE foreign product", () -> db.update(
+            "UPDATE catalog_promotion_audit SET product_id=? WHERE tenant_id=? AND id=?",
+            VENDOR_B_PRODUCT_ID, VENDOR_A_TENANT, "p007-promotion-a"));
 
         String slaPolicy = """
             INSERT INTO service_sla_policies(tenant_id,case_type,priority,response_target_minutes,
@@ -545,6 +586,12 @@ class P007CrmQuotationAndAuditTenantDmlIsolationTest {
                 resolution_target_minutes,actor_username,reason,occurred_at)
             VALUES(?,'SERVICE_REQUEST','HIGH','UPDATED',60,240,60,240,?,'P007 foreign policy',CURRENT_TIMESTAMP(6))
             """, VENDOR_A_TENANT, VENDOR_A));
+        Long slaPolicyAuditA = db.queryForObject(
+            "SELECT id FROM service_sla_policy_audit WHERE tenant_id=? AND actor_username=? ORDER BY id DESC LIMIT 1",
+            Long.class, VENDOR_A_TENANT, VENDOR_A);
+        rejects("SLA policy audit immutable UPDATE", () -> db.update(
+            "UPDATE service_sla_policy_audit SET actor_username=? WHERE tenant_id=? AND id=?",
+            VENDOR_B, VENDOR_A_TENANT, slaPolicyAuditA));
         rejects("SLA policy audit foreign actor", () -> db.update(slaPolicyAudit, VENDOR_A_TENANT, VENDOR_B));
         assertThat(db.queryForObject("SELECT COUNT(*) FROM report_export_audit WHERE tenant_id IN (?,?)",
             Integer.class, VENDOR_A_TENANT, VENDOR_B_TENANT)).isEqualTo(2);

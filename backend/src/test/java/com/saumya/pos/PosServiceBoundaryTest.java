@@ -32,6 +32,9 @@ class PosServiceBoundaryTest {
         assertThatThrownBy(()->service.requireOpenForPaymentReview(supervisorScope,"cashier","session-1"))
             .isInstanceOf(ResponseStatusException.class)
             .hasMessageContaining("Missing required POS operation permission");
+        assertThatThrownBy(()->service.requireOpenResourceSession(supervisorScope,"cashier","session-1","POS_TENDER_MANUAL_VERIFY"))
+            .isInstanceOf(ResponseStatusException.class)
+            .hasMessageContaining("Missing required POS operation permission");
 
         verifyNoInteractions(db);
     }

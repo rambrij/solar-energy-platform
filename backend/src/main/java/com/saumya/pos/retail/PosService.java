@@ -207,15 +207,15 @@ public class PosService {
      */
     @Transactional(propagation=org.springframework.transaction.annotation.Propagation.MANDATORY)
     public void requireOpenForPaymentReview(Scope reviewer,String ownerCashier,String sessionId){
-        authorizeInternalScope(reviewer,"POS_TENDER_MANUAL_VERIFY");
-        catalogue.requirePosStockLocation(reviewer.tenant(),reviewer.branch());
-        session(new Scope(reviewer.tenant(),reviewer.branch(),ownerCashier),sessionId);
-        long register=((Number)one("SELECT register_id FROM pos_sessions WHERE tenant_id=? AND branch_id=? AND cashier=? AND id=?",reviewer.tenant(),reviewer.branch(),ownerCashier,sessionId).get("register_id")).longValue();
-        requireAssignedRegister(reviewer,register);
+        requireOpenOwnedSession(reviewer,ownerCashier,sessionId,"POS_TENDER_MANUAL_VERIFY");
     }
     /** Supervisor operation against the original cashier's persisted OPEN session and register. */
     @Transactional(propagation=org.springframework.transaction.annotation.Propagation.MANDATORY)
     public void requireOpenResourceSession(Scope actor,String ownerCashier,String sessionId,String... permissions){
+        requireOpenOwnedSession(actor,ownerCashier,sessionId,permissions);
+    }
+
+    private void requireOpenOwnedSession(Scope actor,String ownerCashier,String sessionId,String... permissions){
         authorizeInternalScope(actor,permissions);
         catalogue.requirePosStockLocation(actor.tenant(),actor.branch());
         session(new Scope(actor.tenant(),actor.branch(),ownerCashier),sessionId);

@@ -1,0 +1,523 @@
+package com.saumya.pos;
+
+import com.saumya.pos.isolation.TenantIsolationFixture;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.dao.DataAccessException;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.sql.SQLException;
+import java.sql.Timestamp;
+import java.time.Instant;
+
+import static com.saumya.pos.isolation.TenantIsolationFixture.*;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+/**
+ * Supplemental schema-derived tenant DML probes for catalog/package snapshots,
+ * POS projections, return dispositions, warehouse/SLA audit rows and integration
+ * event envelopes. Uses the real Flyway schema under both H2 and MySQL 8.4.
+ */
+@SpringBootTest(properties = {
+    "spring.datasource.url=${TEST_DB_URL:jdbc:h2:mem:p008-tenant-dml;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1}",
+    "spring.datasource.username=${TEST_DB_USER:sa}",
+    "spring.datasource.password=${TEST_DB_PASSWORD:}",
+    "checkout.cleanup-enabled=false"
+})
+@ActiveProfiles("test")
+@Transactional
+class P008SupplementalTenantDmlIsolationTest {
+    @Autowired JdbcTemplate db;
+    @Autowired PasswordEncoder passwords;
+
+    private static final String ONLINE_A = "p008-online-order-a";
+    private static final String ONLINE_B = "p008-online-order-b";
+    private static final String POS_A = "p008-pos-order-a";
+    private static final String POS_B = "p008-pos-order-b";
+    private static final String SESSION_A = "p008-session-a";
+    private static final String SESSION_B = "p008-session-b";
+    private static final String CART_A = "p008-cart-a";
+    private static final String CART_B = "p008-cart-b";
+    private static final long REGISTER_A = 9_872_101L;
+    private static final long REGISTER_B = 9_872_102L;
+    private static final long CATEGORY_A = 9_872_201L;
+    private static final long CATEGORY_B = 9_872_202L;
+    private static final long PACKAGE_A = 9_872_301L;
+    private static final long PACKAGE_B = 9_872_302L;
+
+    @BeforeEach
+    void seedTwoVendorCommerceAndPosGraphs() {
+        new TenantIsolationFixture(db, passwords).seed();
+        seedOnlineOrder(ONLINE_A, VENDOR_A_TENANT, CUSTOMER_A_ID, VENDOR_A_BRANCH, "p008-online-a-key");
+        seedOnlineOrder(ONLINE_B, VENDOR_B_TENANT, CUSTOMER_B_ID, VENDOR_B_BRANCH, "p008-online-b-key");
+        seedOrderItem(ONLINE_A, VENDOR_A_TENANT, VENDOR_A_PRODUCT_ID);
+        seedOrderItem(ONLINE_B, VENDOR_B_TENANT, VENDOR_B_PRODUCT_ID);
+        db.update("INSERT INTO carts(id,tenant_id,customer_id,state) VALUES(?,?,?,'ACTIVE'),(?,?,?,'ACTIVE')",
+            CART_A, VENDOR_A_TENANT, CUSTOMER_A_ID, CART_B, VENDOR_B_TENANT, CUSTOMER_B_ID);
+
+        seedPosContext(VENDOR_A_TENANT, VENDOR_A_BRANCH, VENDOR_A, REGISTER_A, SESSION_A);
+        seedPosContext(VENDOR_B_TENANT, VENDOR_B_BRANCH, VENDOR_B, REGISTER_B, SESSION_B);
+        seedEmployee("p008-supervisor-a@example.test", 9_872_401L, VENDOR_A_TENANT, VENDOR_A_BRANCH);
+        seedEmployee("p008-supervisor-b@example.test", 9_872_402L, VENDOR_B_TENANT, VENDOR_B_BRANCH);
+        seedPosOrder(POS_A, VENDOR_A_TENANT, VENDOR_A_BRANCH, VENDOR_A, SESSION_A,
+            "p008-pos-a-key", "a".repeat(64), 8701L);
+        seedPosOrder(POS_B, VENDOR_B_TENANT, VENDOR_B_BRANCH, VENDOR_B, SESSION_B,
+            "p008-pos-b-key", "b".repeat(64), 8702L);
+        seedOrderItem(POS_A, VENDOR_A_TENANT, VENDOR_A_PRODUCT_ID);
+        seedOrderItem(POS_B, VENDOR_B_TENANT, VENDOR_B_PRODUCT_ID);
+    }
+
+    @Test
+    void catalogPackageCartAndOrderSnapshotsRejectForeignTenantParents() {
+        String category = """
+            INSERT INTO catalog_categories(id,tenant_id,name,slug,active,version)
+            VALUES(?,?,?,?,TRUE,1)
+            """;
+        db.update(category, CATEGORY_A, VENDOR_A_TENANT, "Vendor A Category", "p008-a-category");
+        db.update(category, CATEGORY_B, VENDOR_B_TENANT, "Vendor B Category", "p008-b-category");
+        rejects("catalog category invalid tenant", () -> db.update(category,
+            9_879_921L, 9_879_999L, "Invalid tenant category", "p008-invalid-category"));
+
+        String productCategory = """
+            INSERT INTO product_categories(tenant_id,product_id,category_id) VALUES(?,?,?)
+            """;
+        db.update(productCategory, VENDOR_A_TENANT, VENDOR_A_PRODUCT_ID, CATEGORY_A);
+        db.update(productCategory, VENDOR_B_TENANT, VENDOR_B_PRODUCT_ID, CATEGORY_B);
+        rejects("product category foreign product", () -> db.update(productCategory,
+            VENDOR_A_TENANT, VENDOR_B_PRODUCT_ID, CATEGORY_A));
+        rejects("product category foreign category", () -> db.update(productCategory,
+            VENDOR_A_TENANT, VENDOR_A_PRODUCT_ID, CATEGORY_B));
+        rejects("product category orphan category", () -> db.update(productCategory,
+            VENDOR_A_TENANT, VENDOR_A_PRODUCT_ID, 9_879_920L));
+
+        String stock = "INSERT INTO catalog_stock(tenant_id,branch_id,product_id,available) VALUES(?,?,?,?)";
+        db.update(stock, VENDOR_A_TENANT, VENDOR_A_BRANCH, VENDOR_A_PRODUCT_ID, 5);
+        db.update(stock, VENDOR_B_TENANT, VENDOR_B_BRANCH, VENDOR_B_PRODUCT_ID, 7);
+        rejects("catalog stock foreign product", () -> db.update(stock,
+            VENDOR_A_TENANT, VENDOR_A_BRANCH, VENDOR_B_PRODUCT_ID, 5));
+        rejects("catalog stock foreign branch", () -> db.update(stock,
+            VENDOR_A_TENANT, VENDOR_B_BRANCH, VENDOR_A_PRODUCT_ID, 5));
+        rejects("catalog stock orphan product", () -> db.update(stock,
+            VENDOR_A_TENANT, VENDOR_A_BRANCH, 9_879_919L, 5));
+
+        String discount = "INSERT INTO catalog_discount_policy(tenant_id,maximum_percent) VALUES(?,?)";
+        db.update(discount, VENDOR_A_TENANT, new java.math.BigDecimal("25.00"));
+        db.update(discount, VENDOR_B_TENANT, new java.math.BigDecimal("35.00"));
+        rejects("catalog discount policy invalid tenant", () -> db.update(discount, 9_879_918L, 20));
+
+        String pkg = """
+            INSERT INTO solar_packages(id,tenant_id,sku,name,description,system_capacity_kw,
+                package_price,tax_rate,published,version)
+            VALUES(?,?,?,?,?,5.000,100000.00,5.00,TRUE,1)
+            """;
+        db.update(pkg, PACKAGE_A, VENDOR_A_TENANT, "P008-A-PACK", "Vendor A Solar Package",
+            "P008 vendor A package");
+        db.update(pkg, PACKAGE_B, VENDOR_B_TENANT, "P008-B-PACK", "Vendor B Solar Package",
+            "P008 vendor B package");
+        rejects("solar package invalid tenant", () -> db.update(pkg,
+            9_872_399L, 9_879_917L, "P008-X-PACK", "Invalid Package", "Invalid tenant"));
+
+        String packageItem = """
+            INSERT INTO solar_package_items(tenant_id,package_id,product_id,quantity,
+                product_sku_snapshot,product_name_snapshot,unit_price_snapshot,tax_rate_snapshot)
+            VALUES(?,?,?,1,?,?,100.00,0.00)
+            """;
+        db.update(packageItem, VENDOR_A_TENANT, PACKAGE_A, VENDOR_A_PRODUCT_ID,
+            "P008-A-ITEM", "Vendor A component");
+        db.update(packageItem, VENDOR_B_TENANT, PACKAGE_B, VENDOR_B_PRODUCT_ID,
+            "P008-B-ITEM", "Vendor B component");
+        rejects("package item foreign package", () -> db.update(packageItem,
+            VENDOR_A_TENANT, PACKAGE_B, VENDOR_A_PRODUCT_ID, "P008-A-FOREIGN", "Foreign package"));
+        rejects("package item foreign product", () -> db.update(packageItem,
+            VENDOR_A_TENANT, PACKAGE_A, VENDOR_B_PRODUCT_ID, "P008-A-FOREIGN", "Foreign product"));
+
+        String cartPackage = """
+            INSERT INTO cart_package_items(tenant_id,cart_id,package_id,quantity,package_version_snapshot,
+                package_sku_snapshot,package_name_snapshot,package_price_snapshot,tax_rate_snapshot)
+            VALUES(?,?,?,1,1,?,?,100000.00,5.00)
+            """;
+        db.update(cartPackage, VENDOR_A_TENANT, CART_A, PACKAGE_A, "P008-A-PACK", "Vendor A Solar Package");
+        db.update(cartPackage, VENDOR_B_TENANT, CART_B, PACKAGE_B, "P008-B-PACK", "Vendor B Solar Package");
+        rejects("cart package foreign cart", () -> db.update(cartPackage,
+            VENDOR_A_TENANT, CART_B, PACKAGE_A, "P008-A-PACK-FOREIGN", "Foreign cart"));
+        rejects("cart package foreign package", () -> db.update(cartPackage,
+            VENDOR_A_TENANT, CART_A, PACKAGE_B, "P008-A-PACK-FOREIGN", "Foreign package"));
+
+        String packageLine = """
+            INSERT INTO order_package_lines(tenant_id,order_id,package_id,package_version,sku,name,brand,
+                system_type,battery_included,warranty_summary,technical_specifications,description,
+                system_capacity_kw,quantity,unit_price,tax_rate,tax,total)
+            VALUES(?,?,?,?,? ,?,'P008 Brand','ON_GRID',FALSE,'P008 warranty','P008 specifications',
+                'P008 snapshot',5.000,1,100000.00,5.00,5000.00,105000.00)
+            """;
+        db.update(packageLine, VENDOR_A_TENANT, ONLINE_A, PACKAGE_A, 1, "P008-A-PACK",
+            "Vendor A Solar Package");
+        db.update(packageLine, VENDOR_B_TENANT, ONLINE_B, PACKAGE_B, 1, "P008-B-PACK",
+            "Vendor B Solar Package");
+        rejects("order package line foreign order", () -> db.update(packageLine,
+            VENDOR_A_TENANT, ONLINE_B, PACKAGE_A, 1, "P008-A-PACK-X", "Foreign order"));
+        rejects("order package line foreign package", () -> db.update(packageLine,
+            VENDOR_A_TENANT, ONLINE_A, PACKAGE_B, 1, "P008-A-PACK-X", "Foreign package"));
+
+        String component = """
+            INSERT INTO order_package_components(tenant_id,order_id,package_id,product_id,component_role,
+                product_sku_snapshot,product_name_snapshot,quantity_per_package,unit_price_snapshot,tax_rate_snapshot)
+            VALUES(?,?,?,?,? ,?,?,1,100.00,0.00)
+            """;
+        db.update(component, VENDOR_A_TENANT, ONLINE_A, PACKAGE_A, VENDOR_A_PRODUCT_ID,
+            "MODULE", "P008-A-ITEM", "Vendor A component");
+        db.update(component, VENDOR_B_TENANT, ONLINE_B, PACKAGE_B, VENDOR_B_PRODUCT_ID,
+            "MODULE", "P008-B-ITEM", "Vendor B component");
+        rejects("order package component foreign package line", () -> db.update(component,
+            VENDOR_A_TENANT, ONLINE_B, PACKAGE_A, VENDOR_A_PRODUCT_ID,
+            "MODULE", "P008-A-FOREIGN", "Foreign order line"));
+        rejects("order package component foreign product", () -> db.update(component,
+            VENDOR_A_TENANT, ONLINE_A, PACKAGE_A, VENDOR_B_PRODUCT_ID,
+            "MODULE", "P008-A-FOREIGN", "Foreign product"));
+
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM order_package_lines WHERE tenant_id IN (?,?)",
+            Integer.class, VENDOR_A_TENANT, VENDOR_B_TENANT)).isEqualTo(2);
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM cart_package_items WHERE tenant_id IN (?,?)",
+            Integer.class, VENDOR_A_TENANT, VENDOR_B_TENANT)).isEqualTo(2);
+    }
+
+    @Test
+    void posCashShiftInventoryLedgerBuyerSnapshotChallengesAndReturnDispositionAreTenantScoped() {
+        String cashMovement = """
+            INSERT INTO pos_cash_movements(id,tenant_id,branch_id,cashier,session_id,movement_type,
+                amount,reason,idempotency_key)
+            VALUES(?,?,?,?,?,'CASH_IN',10.00,'P008 verified cash movement',?)
+            """;
+        db.update(cashMovement, "p008-cash-a", VENDOR_A_TENANT, VENDOR_A_BRANCH, VENDOR_A, SESSION_A, "p008-cash-a-key");
+        db.update(cashMovement, "p008-cash-b", VENDOR_B_TENANT, VENDOR_B_BRANCH, VENDOR_B, SESSION_B, "p008-cash-b-key");
+        rejects("POS cash movement foreign session", () -> db.update(cashMovement,
+            "p008-cash-a-foreign", VENDOR_A_TENANT, VENDOR_A_BRANCH, VENDOR_A, SESSION_B, "p008-cash-a-foreign-key"));
+        rejects("POS cash movement foreign cashier", () -> db.update(cashMovement,
+            "p008-cash-a-foreign-cashier", VENDOR_A_TENANT, VENDOR_A_BRANCH, VENDOR_B, SESSION_A, "p008-cash-a-foreign-cashier-key"));
+        rejects("POS cash movement duplicate idempotency", () -> db.update(cashMovement,
+            "p008-cash-a-duplicate", VENDOR_A_TENANT, VENDOR_A_BRANCH, VENDOR_A, SESSION_A, "p008-cash-a-key"));
+
+        String shiftReview = """
+            INSERT INTO pos_shift_reviews(id,tenant_id,branch_id,cashier,session_id,close_request_id,
+                reviewer,decision,reason,variance_reason,expected_cash,counted_cash,cash_variance)
+            VALUES(?,?,?,?,?,? ,?,'APPROVE','P008 review reason','P008 variance reason',100.00,100.00,0.00)
+            """;
+        db.update(shiftReview, "p008-review-a", VENDOR_A_TENANT, VENDOR_A_BRANCH, VENDOR_A, SESSION_A,
+            "p008-close-a", "p008-supervisor-a@example.test");
+        db.update(shiftReview, "p008-review-b", VENDOR_B_TENANT, VENDOR_B_BRANCH, VENDOR_B, SESSION_B,
+            "p008-close-b", "p008-supervisor-b@example.test");
+        rejects("POS shift review foreign session", () -> db.update(shiftReview,
+            "p008-review-a-foreign", VENDOR_A_TENANT, VENDOR_A_BRANCH, VENDOR_A, SESSION_B,
+            "p008-close-a-foreign", "p008-supervisor-a@example.test"));
+        rejects("POS shift review foreign reviewer", () -> db.update(shiftReview,
+            "p008-review-a-foreign-reviewer", VENDOR_A_TENANT, VENDOR_A_BRANCH, VENDOR_A, SESSION_A,
+            "p008-close-a-foreign-reviewer", "p008-supervisor-b@example.test"));
+
+        String ledger = """
+            INSERT INTO inventory_ledger(tenant_id,branch_id,product_id,order_id,quantity_delta)
+            VALUES(?,?,?,?,-1)
+            """;
+        db.update(ledger, VENDOR_A_TENANT, VENDOR_A_BRANCH, VENDOR_A_PRODUCT_ID, ONLINE_A);
+        db.update(ledger, VENDOR_B_TENANT, VENDOR_B_BRANCH, VENDOR_B_PRODUCT_ID, ONLINE_B);
+        rejects("inventory ledger foreign order", () -> db.update(ledger,
+            VENDOR_A_TENANT, VENDOR_A_BRANCH, VENDOR_A_PRODUCT_ID, ONLINE_B));
+        rejects("inventory ledger foreign branch", () -> db.update(ledger,
+            VENDOR_A_TENANT, VENDOR_B_BRANCH, VENDOR_A_PRODUCT_ID, ONLINE_A));
+        rejects("inventory ledger foreign product", () -> db.update(ledger,
+            VENDOR_A_TENANT, VENDOR_A_BRANCH, VENDOR_B_PRODUCT_ID, ONLINE_A));
+
+        String buyerSnapshot = """
+            INSERT INTO order_buyer_snapshots(tenant_id,order_id,name,contact,tax_id,address,captured_at)
+            VALUES(?,?, 'P008 Customer','P008 Contact','P008-TAX','P008 Address',CURRENT_TIMESTAMP)
+            """;
+        db.update(buyerSnapshot, VENDOR_A_TENANT, ONLINE_A);
+        db.update(buyerSnapshot, VENDOR_B_TENANT, ONLINE_B);
+        rejects("order buyer snapshot foreign order", () -> db.update(buyerSnapshot, VENDOR_A_TENANT, ONLINE_B));
+        rejects("order buyer snapshot orphan", () -> db.update(buyerSnapshot, VENDOR_A_TENANT, "p008-missing-order"));
+
+        String challenge = """
+            INSERT INTO pos_customer_challenges(token_hash,tenant_id,order_id,expires_at,approved_customer_id)
+            VALUES(?,?,?,CURRENT_TIMESTAMP,?)
+            """;
+        db.update(challenge, "a".repeat(64), VENDOR_A_TENANT, POS_A, CUSTOMER_A_ID);
+        db.update(challenge, "b".repeat(64), VENDOR_B_TENANT, POS_B, CUSTOMER_B_ID);
+        rejects("POS customer challenge foreign order", () -> db.update(challenge,
+            "c".repeat(64), VENDOR_A_TENANT, POS_B, CUSTOMER_A_ID));
+        rejects("POS customer challenge orphan", () -> db.update(challenge,
+            "d".repeat(64), VENDOR_A_TENANT, "p008-missing-pos-order", CUSTOMER_A_ID));
+
+        String posReturn = """
+            INSERT INTO pos_returns(id,tenant_id,branch_id,order_id,requester,session_id,idempotency_key,
+                request_hash,reason,proof,proof_note,state,created_at)
+            VALUES(?,?,?,?,?,?,?,?,'P008 verified return','ORDER_AND_ITEM_VERIFIED',
+                'P008 verified original order and item','REQUESTED',CURRENT_TIMESTAMP)
+            """;
+        db.update(posReturn, "p008-return-a", VENDOR_A_TENANT, VENDOR_A_BRANCH, POS_A, VENDOR_A,
+            SESSION_A, "p008-return-a-key", "c".repeat(64));
+        db.update(posReturn, "p008-return-b", VENDOR_B_TENANT, VENDOR_B_BRANCH, POS_B, VENDOR_B,
+            SESSION_B, "p008-return-b-key", "d".repeat(64));
+        String returnItem = """
+            INSERT INTO pos_return_items(tenant_id,return_id,order_id,product_id,name,quantity)
+            VALUES(?,?,?,?,?,1)
+            """;
+        db.update(returnItem, VENDOR_A_TENANT, "p008-return-a", POS_A, VENDOR_A_PRODUCT_ID, "Vendor A item");
+        db.update(returnItem, VENDOR_B_TENANT, "p008-return-b", POS_B, VENDOR_B_PRODUCT_ID, "Vendor B item");
+
+        String disposition = """
+            INSERT INTO inventory_return_dispositions(tenant_id,branch_id,return_id,product_id,quantity,
+                disposition,received_condition,actor,created_at)
+            VALUES(?,?,?,?,1,'RESTOCK','SELLABLE',?,CURRENT_TIMESTAMP)
+            """;
+        db.update(disposition, VENDOR_A_TENANT, VENDOR_A_BRANCH, "p008-return-a", VENDOR_A_PRODUCT_ID, VENDOR_A);
+        db.update(disposition, VENDOR_B_TENANT, VENDOR_B_BRANCH, "p008-return-b", VENDOR_B_PRODUCT_ID, VENDOR_B);
+        rejects("return disposition foreign return", () -> db.update(disposition,
+            VENDOR_A_TENANT, VENDOR_A_BRANCH, "p008-return-b", VENDOR_A_PRODUCT_ID, VENDOR_A));
+        rejects("return disposition foreign inventory product", () -> db.update(disposition,
+            VENDOR_A_TENANT, VENDOR_A_BRANCH, "p008-return-a", VENDOR_B_PRODUCT_ID, VENDOR_A));
+
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM pos_cash_movements WHERE tenant_id IN (?,?)",
+            Integer.class, VENDOR_A_TENANT, VENDOR_B_TENANT)).isEqualTo(2);
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM inventory_return_dispositions WHERE tenant_id IN (?,?)",
+            Integer.class, VENDOR_A_TENANT, VENDOR_B_TENANT)).isEqualTo(2);
+    }
+
+    @Test
+    void warehouseOnlineReturnAndServiceSlaChildrenRejectForeignTenantParentsAndActors() {
+        long warehouseA = createWarehouse(VENDOR_A_TENANT, VENDOR_A_BRANCH, VENDOR_A, "P008-WH-A");
+        long warehouseB = createWarehouse(VENDOR_B_TENANT, VENDOR_B_BRANCH, VENDOR_B, "P008-WH-B");
+        String warehouseEvent = """
+            INSERT INTO warehouse_audit_events(id,tenant_id,warehouse_id,actor_username,action,reason,
+                before_state,after_state,occurred_at)
+            VALUES(?,?,?,?,'CREATED','P008 audit','{}','{}',CURRENT_TIMESTAMP(6))
+            """;
+        db.update(warehouseEvent, "p008-warehouse-audit-a", VENDOR_A_TENANT, warehouseA, VENDOR_A);
+        db.update(warehouseEvent, "p008-warehouse-audit-b", VENDOR_B_TENANT, warehouseB, VENDOR_B);
+        rejects("warehouse audit foreign warehouse", () -> db.update(warehouseEvent,
+            "p008-warehouse-audit-a-foreign", VENDOR_A_TENANT, warehouseB, VENDOR_A));
+        rejects("warehouse audit foreign employee", () -> db.update(warehouseEvent,
+            "p008-warehouse-audit-a-actor", VENDOR_A_TENANT, warehouseA, VENDOR_B));
+
+        String returnPolicy = """
+            INSERT INTO online_return_policies(tenant_id,return_window_days,version,updated_by,updated_at)
+            VALUES(?,30,1,?,CURRENT_TIMESTAMP(6))
+            """;
+        db.update(returnPolicy, VENDOR_A_TENANT, VENDOR_A);
+        db.update(returnPolicy, VENDOR_B_TENANT, VENDOR_B);
+        rejects("online return policy foreign employee", () -> db.update(returnPolicy, VENDOR_A_TENANT, VENDOR_B));
+
+        String returnPolicyEvent = """
+            INSERT INTO online_return_policy_events(tenant_id,actor_username,before_days,after_days,reason,occurred_at)
+            VALUES(?,?,30,45,'P008 policy update',CURRENT_TIMESTAMP(6))
+            """;
+        db.update(returnPolicyEvent, VENDOR_A_TENANT, VENDOR_A);
+        db.update(returnPolicyEvent, VENDOR_B_TENANT, VENDOR_B);
+        rejects("online return policy event foreign employee", () -> db.update(returnPolicyEvent, VENDOR_A_TENANT, VENDOR_B));
+
+        long requestA = createServiceRequest(VENDOR_A_TENANT, ONLINE_A, VENDOR_A, "p008-service-a");
+        long requestB = createServiceRequest(VENDOR_B_TENANT, ONLINE_B, VENDOR_B, "p008-service-b");
+        long slaA = createSla(VENDOR_A_TENANT, requestA);
+        long slaB = createSla(VENDOR_B_TENANT, requestB);
+        long policyA = createEscalationPolicy(VENDOR_A_TENANT, VENDOR_A);
+        long policyB = createEscalationPolicy(VENDOR_B_TENANT, VENDOR_B);
+
+        String escalation = """
+            INSERT INTO service_sla_escalations(tenant_id,service_case_sla_id,breach_type,escalation_level,
+                recipient_role_key,status,escalated_at)
+            VALUES(?,?,'RESPONSE',1,'SERVICE_MANAGER','OPEN',CURRENT_TIMESTAMP(6))
+            """;
+        db.update(escalation, VENDOR_A_TENANT, slaA);
+        db.update(escalation, VENDOR_B_TENANT, slaB);
+        Long escalationA = db.queryForObject("""
+            SELECT id FROM service_sla_escalations WHERE tenant_id=? AND service_case_sla_id=?
+            """, Long.class, VENDOR_A_TENANT, slaA);
+        Long escalationB = db.queryForObject("""
+            SELECT id FROM service_sla_escalations WHERE tenant_id=? AND service_case_sla_id=?
+            """, Long.class, VENDOR_B_TENANT, slaB);
+        rejects("SLA escalation foreign service clock", () -> db.update(escalation, VENDOR_A_TENANT, slaB));
+
+        String escalationEvent = """
+            INSERT INTO service_sla_escalation_events(tenant_id,escalation_id,event_type,actor_type,actor_id,
+                detail,occurred_at)
+            VALUES(?,?,'CREATED','SYSTEM','p008-scheduler','P008 escalation event',CURRENT_TIMESTAMP(6))
+            """;
+        db.update(escalationEvent, VENDOR_A_TENANT, escalationA);
+        db.update(escalationEvent, VENDOR_B_TENANT, escalationB);
+        rejects("SLA escalation event foreign parent", () -> db.update(escalationEvent, VENDOR_A_TENANT, escalationB));
+
+        String policyAudit = """
+            INSERT INTO service_sla_escalation_policy_audit(tenant_id,policy_id,case_type,priority,breach_type,
+                escalation_level,change_type,previous_after_minutes,previous_recipient_role_key,previous_enabled,
+                after_minutes,recipient_role_key,enabled,actor_username,reason,occurred_at)
+            VALUES(?,?,'SERVICE_REQUEST','NORMAL','RESPONSE',1,'CREATED',NULL,NULL,NULL,
+                60,'SERVICE_MANAGER',TRUE,?,'P008 policy audit',CURRENT_TIMESTAMP(6))
+            """;
+        db.update(policyAudit, VENDOR_A_TENANT, policyA, VENDOR_A);
+        db.update(policyAudit, VENDOR_B_TENANT, policyB, VENDOR_B);
+        rejects("SLA escalation policy audit foreign policy", () -> db.update(policyAudit,
+            VENDOR_A_TENANT, policyB, VENDOR_A));
+        rejects("SLA escalation policy audit foreign employee", () -> db.update(policyAudit,
+            VENDOR_A_TENANT, policyA, VENDOR_B));
+
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM service_sla_escalations WHERE tenant_id IN (?,?)",
+            Integer.class, VENDOR_A_TENANT, VENDOR_B_TENANT)).isEqualTo(2);
+    }
+
+    @Test
+    void tenantScopedAuditAndIntegrationEnvelopesValidateTenantButKeepPolymorphicReferencesIntact() {
+        String catalogEvent = """
+            INSERT INTO catalog_change_events(id,tenant_id,actor,action,resource_id,reason,before_state,
+                after_state,created_at)
+            VALUES(?,?,?,?,?,'P008 catalog audit','{}','{}',CURRENT_TIMESTAMP)
+            """;
+        db.update(catalogEvent, "p008-catalog-event-a", VENDOR_A_TENANT, VENDOR_A, "PRODUCT_UPDATED", VENDOR_A_PRODUCT_ID);
+        db.update(catalogEvent, "p008-catalog-event-b", VENDOR_B_TENANT, VENDOR_B, "PRODUCT_UPDATED", VENDOR_B_PRODUCT_ID);
+        rejects("catalog change event invalid tenant", () -> db.update(catalogEvent,
+            "p008-catalog-event-invalid", 9_879_916L, VENDOR_A, "PRODUCT_UPDATED", VENDOR_A_PRODUCT_ID));
+
+        String posAudit = """
+            INSERT INTO pos_audit(id,tenant_id,actor,action,resource_id,created_at)
+            VALUES(?,?,?,?,?,CURRENT_TIMESTAMP)
+            """;
+        db.update(posAudit, "p008-pos-audit-a", VENDOR_A_TENANT, VENDOR_A, "SALE_CREATED", POS_A);
+        db.update(posAudit, "p008-pos-audit-b", VENDOR_B_TENANT, VENDOR_B, "SALE_CREATED", POS_B);
+        rejects("POS audit invalid tenant", () -> db.update(posAudit,
+            "p008-pos-audit-invalid", 9_879_915L, VENDOR_A, "SALE_CREATED", POS_A));
+
+        String outbox = """
+            INSERT INTO integration_outbox(event_id,tenant_id,actor,aggregate_type,aggregate_id,event_type,
+                schema_version,correlation_id,payload_json,state,attempt_count,available_at,created_at)
+            VALUES(?,?,?,?,?,?,1,?,'{}','PENDING',0,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)
+            """;
+        db.update(outbox, "p008-outbox-a", VENDOR_A_TENANT, VENDOR_A, "ORDER", ONLINE_A, "ORDER_CREATED", "p008-corr-a");
+        db.update(outbox, "p008-outbox-b", VENDOR_B_TENANT, VENDOR_B, "ORDER", ONLINE_B, "ORDER_CREATED", "p008-corr-b");
+        db.update(outbox, "p008-outbox-global", null, "platform", "PLATFORM", "p008-platform", "PLATFORM_EVENT", "p008-corr-global");
+        rejects("outbox invalid tenant", () -> db.update(outbox,
+            "p008-outbox-invalid", 9_879_914L, VENDOR_A, "ORDER", ONLINE_A, "ORDER_CREATED", "p008-corr-invalid"));
+
+        String inbox = """
+            INSERT INTO integration_inbox(consumer_key,provider_event_id,tenant_id,event_type,payload_json,
+                state,duplicate_count,received_at)
+            VALUES(?,?,?,?,?,'PROCESSED',0,CURRENT_TIMESTAMP)
+            """;
+        db.update(inbox, "p008-consumer-a", "p008-provider-event-a", VENDOR_A_TENANT, "ORDER_UPDATED", "{}");
+        db.update(inbox, "p008-consumer-b", "p008-provider-event-b", VENDOR_B_TENANT, "ORDER_UPDATED", "{}");
+        db.update(inbox, "p008-consumer-platform", "p008-provider-event-platform", null, "PLATFORM_EVENT", "{}");
+        rejects("inbox invalid tenant", () -> db.update(inbox,
+            "p008-consumer-invalid", "p008-provider-event-invalid", 9_879_913L, "ORDER_UPDATED", "{}"));
+
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM integration_outbox WHERE event_id LIKE 'p008-outbox-%'",
+            Integer.class)).isEqualTo(3);
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM integration_inbox WHERE provider_event_id LIKE 'p008-provider-event-%'",
+            Integer.class)).isEqualTo(3);
+    }
+
+    private void seedOnlineOrder(String id, long tenant, long customer, long stockBranch, String idempotencyKey) {
+        db.update("""
+            INSERT INTO orders(id,tenant_id,customer_id,sales_channel,idempotency_key,request_hash,total,
+                tax_invoice,stock_branch_id)
+            VALUES(?,?,?,'ONLINE',?,?,100.00,FALSE,?)
+            """, id, tenant, customer, idempotencyKey, idempotencyKey.repeat(4), stockBranch);
+    }
+
+    private void seedOrderItem(String order, long tenant, long product) {
+        db.update("""
+            INSERT INTO order_items(tenant_id,order_id,product_id,name,quantity,price,tax_rate,tax,total,
+                list_price,discount,discount_percent,manual_discount)
+            VALUES(?,?,?,'P008 product',1,100.00,0.00,0.00,100.00,100.00,0.00,0.00,0.00)
+            """, tenant, order, product);
+    }
+
+    private void seedPosContext(long tenant, long branch, String cashier, long register, String session) {
+        db.update("INSERT INTO registers(id,tenant_id,branch_id) VALUES(?,?,?)", register, tenant, branch);
+        db.update("""
+            INSERT INTO pos_sessions(id,tenant_id,branch_id,cashier,register_id,state,opening_float)
+            VALUES(?,?,?,?,?,'OPEN',0)
+            """, session, tenant, branch, cashier, register);
+    }
+
+    private void seedEmployee(String username, long userId, long tenant, long branch) {
+        db.update("INSERT INTO users(id,username,password_hash,enabled) VALUES(?,?,?,TRUE)",
+            userId, username, passwords.encode("p008-test-password"));
+        db.update("INSERT INTO employees(username,tenant_id,branch_id,enabled) VALUES(?,?,?,TRUE)",
+            username, tenant, branch);
+    }
+
+    private void seedPosOrder(String id, long tenant, long branch, String cashier, String session,
+            String key, String hash, long receiptNumber) {
+        db.update("""
+            INSERT INTO orders(id,tenant_id,branch_id,cashier,session_id,sales_channel,idempotency_key,
+                request_hash,total,cash_received,change_given,receipt_number,tax_invoice,status,stock_branch_id,payment_method)
+            VALUES(?,?,?,?,?,'IN_STORE',?,?,100.00,100.00,0.00,?,FALSE,'PAID',?,'CASH')
+            """, id, tenant, branch, cashier, session, key, hash, receiptNumber, branch);
+    }
+
+    private long createWarehouse(long tenant, long branch, String actor, String code) {
+        db.update("""
+            INSERT INTO warehouses(tenant_id,branch_id,code,name,active,created_by,updated_by,created_at,updated_at)
+            VALUES(?,?,?,'P008 warehouse',TRUE,?,?,CURRENT_TIMESTAMP(6),CURRENT_TIMESTAMP(6))
+            """, tenant, branch, code, actor, actor);
+        return db.queryForObject("SELECT id FROM warehouses WHERE tenant_id=? AND branch_id=? AND code=?",
+            Long.class, tenant, branch, code);
+    }
+
+    private long createServiceRequest(long tenant, String order, String actor, String requestKey) {
+        db.update("""
+            INSERT INTO service_requests(request_key,tenant_id,order_id,installation_id,subject,description,
+                priority,status,assigned_to,created_by,created_by_actor,updated_by,updated_by_actor,created_at,updated_at)
+            VALUES(?,?,?,NULL,'P008 service request','P008 tenant fixture','NORMAL','OPEN',?,?,'VENDOR',?,'VENDOR',
+                CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)
+            """, requestKey, tenant, order, actor, actor, actor);
+        return db.queryForObject("SELECT id FROM service_requests WHERE tenant_id=? AND request_key=?",
+            Long.class, tenant, requestKey);
+    }
+
+    private long createSla(long tenant, long request) {
+        Timestamp opened = Timestamp.from(Instant.now());
+        Timestamp responseDue = Timestamp.from(Instant.now().plusSeconds(3600));
+        Timestamp resolutionDue = Timestamp.from(Instant.now().plusSeconds(14400));
+        db.update("""
+            INSERT INTO service_case_sla(tenant_id,case_type,service_request_id,priority,response_target_minutes,
+                resolution_target_minutes,opened_at,response_due_at,resolution_due_at,created_at,updated_at)
+            VALUES(?,'SERVICE_REQUEST',?,'NORMAL',60,240,?,?,?,CURRENT_TIMESTAMP(6),CURRENT_TIMESTAMP(6))
+            """, tenant, request, opened, responseDue, resolutionDue);
+        return db.queryForObject("SELECT id FROM service_case_sla WHERE tenant_id=? AND service_request_id=?",
+            Long.class, tenant, request);
+    }
+
+    private long createEscalationPolicy(long tenant, String actor) {
+        db.update("""
+            INSERT INTO service_sla_escalation_policies(tenant_id,case_type,priority,breach_type,escalation_level,
+                after_minutes,recipient_role_key,enabled,created_by,updated_by,created_at,updated_at)
+            VALUES(?,'SERVICE_REQUEST','NORMAL','RESPONSE',1,60,'SERVICE_MANAGER',TRUE,?,?,CURRENT_TIMESTAMP(6),CURRENT_TIMESTAMP(6))
+            """, tenant, actor, actor);
+        return db.queryForObject("""
+            SELECT id FROM service_sla_escalation_policies WHERE tenant_id=? AND case_type='SERVICE_REQUEST'
+                AND priority='NORMAL' AND breach_type='RESPONSE' AND escalation_level=1
+            """, Long.class, tenant);
+    }
+
+    private static void rejects(String assertion, org.assertj.core.api.ThrowableAssert.ThrowingCallable operation) {
+        assertThatThrownBy(operation)
+            .as(assertion + " must be rejected by the tenant-owned schema")
+            .isInstanceOf(DataAccessException.class)
+            .satisfies(error -> {
+                Throwable cause = error.getCause();
+                while (cause != null && !(cause instanceof SQLException)) cause = cause.getCause();
+                assertThat(cause).isInstanceOf(SQLException.class);
+                var sql = (SQLException) cause;
+                String state = sql.getSQLState();
+                boolean integrityState = state != null && state.startsWith("23");
+                boolean mysqlCheckConstraint = "HY000".equals(state) && sql.getErrorCode() == 3819;
+                assertThat(integrityState || mysqlCheckConstraint)
+                    .as("expected SQL integrity/check-constraint state, got SQLState=%s errorCode=%s",
+                        state, sql.getErrorCode())
+                    .isTrue();
+            });
+    }
+}

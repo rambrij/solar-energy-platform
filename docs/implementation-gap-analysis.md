@@ -400,3 +400,8 @@ Commit 9b81bbfd3fc6bba11d1a3ba3f2a87ad7f4ec11cd passed the complete POS CI workf
 ## 19. Persisted branch fixture cleanup
 
 The P006 shared PosTest fixture now deletes warehouse-owned children and transfer/serial/audit rows before deleting warehouses, and deletes warehouses before employee principals. This preserves the composite employee and branch foreign keys while ensuring the new two-branch visibility fixture does not leak rows into later PosTest methods. The previous CI H2 failure was fixture cleanup order; no application authorization or database constraint was weakened.
+
+
+## 20. Complete composite-FK manifest correction
+
+The first generated manifest matched only 107 single-line declarations because the source parser did not include multiline declarations or constraints added through ALTER TABLE. The MySQL metadata output exposed 225 tenant-owned composite FK definitions. The manifest is corrected to include the complete 225-edge inventory extracted from both CREATE TABLE and ALTER TABLE statements in V1, including exact child and referenced column order. The MySQL acceptance assertion now expects 225 definitions. The previous 52-child-table count was based on that incomplete 107-edge subset and is superseded; the corrected distinct child-table count is 97. The per-edge positive/negative DML evidence is still not complete and remains open.

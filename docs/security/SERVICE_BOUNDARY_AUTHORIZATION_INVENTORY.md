@@ -386,3 +386,8 @@ The persisted P006 actor scenario seeds branch-A and branch-B warehouses inside 
 ### 10.6 Persisted branch fixture cleanup — 2026-12-07
 
 PosTest.seed() now removes warehouse child rows (serial positions, transfer serial/event/movement rows, audit rows, inventory rows and transfers), then warehouse rows, before deleting their employee and branch parents. This keeps cross-test cleanup consistent with the composite tenant/branch/employee FKs introduced by the persisted warehouse branch-selector test.
+
+
+### 10.7 Full 225-edge composite-FK manifest — 2026-12-07
+
+The P202 manifest now includes all 225 tenant-owned composite FK definitions found in both CREATE TABLE blocks and ALTER TABLE statements in V1. The earlier 107-edge manifest omitted multiline and post-create constraints and was incomplete; this has been corrected rather than relaxing the live metadata assertion. These 225 constraints span 97 distinct child tables. Table-family DML coverage must not be described as per-edge DML proof; the per-edge positive/negative insert/update reconciliation remains open.

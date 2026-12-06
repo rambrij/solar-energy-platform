@@ -75,6 +75,8 @@ No frontend changes or schema migrations are part of P0-02.
 - BackgroundEntryPointInventoryTest: source-scans scheduled methods, event listeners, async methods, broker listeners, application runners and webhook/callback routes and asserts the exact inventory.
 - DraftExpiryAuthorizationTest: rejects forged SYSTEM_DRAFT_EXPIRY principals before checkout/inventory repository access and verifies the worker installs the dedicated principal and restores the previous SecurityContext.
 - InventoryService direct-denial coverage: denied read/write/order/return operations touch neither inventory/order repositories nor event publishers; inventory-owned JPA projections replace direct cross-module JDBC ownership lookups.
+- InventoryServiceAuthorizationBoundaryTest: directly invokes the protected quantity, POS-scope, adjustment, receiving, reserve/release/consume and return-inspection methods under a VIEW-only vendor context; every denied call must return 403 before inventory/order/return repositories, adapters or event publishers.
+- CustomerReceiptDocumentServiceAuthorizationBoundaryTest: directly invokes PDF generation as a vendor actor and as a different customer username; the delegated OnlineReceiptService customer/owned-paid-order guard rejects both before customer resolution, order/line/invoice repositories or PDF rendering.
 - CartServiceAuthorizationBoundaryTest: invokes `cart`, `put`, `remove`, `quote`, `archivePurchased`, `history` and `restore` under an authenticated vendor identity with no customer context; verifies the customer resolver, cart repositories, catalogue and inventory adapters are never touched.
 - VendorRoleServiceAuthorizationBoundaryTest: exercises all 20 public role/employee methods and verifies denied calls do not reach JDBC, invitation or membership collaborators.
 - PaymentCheckoutServiceTest: invokes every public payment entry point under a denied actor and verifies no order, tender, customer, catalogue, inventory or provider adapter access.
@@ -378,6 +380,12 @@ P202's MySQL metadata audit now compares the live ordered child/parent column tu
 
 P004–P008/P202 contain valid insert fixtures for all 52 child tables in the composite-edge inventory. This is table-family coverage, not edge-by-edge positive and negative DML certification. The remaining per-edge foreign-parent and tenant-substitution INSERT/UPDATE reconciliation stays open.
 
+
+### 10.4 Customer receipt and inventory direct-denial increment — 2026-12-07
+
+`CustomerReceiptDocumentServiceAuthorizationBoundaryTest` checks both wrong actor domain and mismatched customer username by invoking the public document service directly. `OnlineReceiptService.copy` rejects before customer profile/order/line/invoice access and before the PDF renderer can run. `InventoryServiceAuthorizationBoundaryTest` directly checks the protected quantity, POS scope, inventory mutation, order reservation/payment and return-inspection entry points with a vendor actor missing the operation-specific grant; denied calls must have no repository, adapter or event-publisher interaction.
+
+These tests add method-level evidence but do not close INV-SVC-007/008: customer/public projections, trusted internal callers, other protected resource families and every remaining public service method still require the documented source/caller and persisted actor/resource matrix.
 ### 10.4 Persisted warehouse branch-selector evidence — 2026-12-07
 
 The persisted P006 actor scenario seeds branch-A and branch-B warehouses inside tenant 930001, then verifies the branch-B employee (with persisted INVENTORY_VIEW) can read branch-B stock but receives 404 when selecting branch-A's warehouse. Warehouse row count is unchanged. This adds a persisted same-tenant/branch selector probe; it does not certify every protected resource family.

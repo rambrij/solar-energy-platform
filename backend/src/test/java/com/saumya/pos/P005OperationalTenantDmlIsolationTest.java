@@ -669,7 +669,7 @@ class P005OperationalTenantDmlIsolationTest {
             installationB, VENDOR_A_TENANT, installationA));
         db.update("""
             UPDATE installation_checklist_items SET completed=TRUE,completed_by=?,
-                completed_at=CURRENT_TIMESTAMP(6)
+                completed_at=CURRENT_TIMESTAMP(6),evidence_note='P005 verified completion evidence'
             WHERE tenant_id=? AND installation_id=? AND item_key='P005-SAFETY'
             """, VENDOR_A, VENDOR_A_TENANT, installationA);
         ImmutableTenantAuditAssertions.assertAppendOnly(db, "installation_checklist_items",

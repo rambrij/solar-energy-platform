@@ -1,6 +1,7 @@
 package com.saumya.pos;
 
 import com.saumya.pos.isolation.TenantIsolationFixture;
+import com.saumya.pos.isolation.ImmutableTenantAuditAssertions;
 import com.saumya.pos.isolation.TenantIsolationFixture.Seed;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -139,6 +140,8 @@ class P006AdvancedTenantDmlIsolationTest {
         rejects("online return event UPDATE tenant substitution", () -> db.update(
             "UPDATE online_return_events SET tenant_id=? WHERE tenant_id=? AND id=?",
             VENDOR_B_TENANT, VENDOR_A_TENANT, returnEventA));
+        ImmutableTenantAuditAssertions.assertAppendOnly(db, "online_return_events",
+            "tenant_id=? AND id=?", VENDOR_A_TENANT, returnEventA);
 
         assertThat(db.queryForObject("SELECT COUNT(*) FROM online_returns WHERE tenant_id IN (?,?)",
             Integer.class, VENDOR_A_TENANT, VENDOR_B_TENANT)).isEqualTo(2);
@@ -177,6 +180,8 @@ class P006AdvancedTenantDmlIsolationTest {
             VENDOR_B_PRODUCT_ID, VENDOR_B, "p006-transfer-b-key");
 
         Long serialA = serialAssetId(VENDOR_A_TENANT, "P006-RECEIVED-A-001");
+        ImmutableTenantAuditAssertions.assertAppendOnly(db, "inventory_receipt_serial_assets",
+            "tenant_id=? AND id=?", VENDOR_A_TENANT, serialA);
         Long serialB = serialAssetId(VENDOR_B_TENANT, "P006-RECEIVED-B-001");
 
         String positionSql = """
@@ -230,6 +235,8 @@ class P006AdvancedTenantDmlIsolationTest {
         rejects("transfer event UPDATE foreign actor", () -> db.update(
             "UPDATE inventory_transfer_events SET actor_username=? WHERE tenant_id=? AND id=?",
             VENDOR_B, VENDOR_A_TENANT, "p006-transfer-event-a"));
+        ImmutableTenantAuditAssertions.assertAppendOnly(db, "inventory_transfer_events",
+            "tenant_id=? AND id=?", VENDOR_A_TENANT, "p006-transfer-event-a");
 
         String movementSql = """
             INSERT INTO inventory_transfer_movements(id,tenant_id,transfer_id,location_type,warehouse_id,
@@ -261,6 +268,8 @@ class P006AdvancedTenantDmlIsolationTest {
         rejects("transfer movement UPDATE foreign actor", () -> db.update(
             "UPDATE inventory_transfer_movements SET actor_username=? WHERE tenant_id=? AND id=?",
             VENDOR_B, VENDOR_A_TENANT, "p006-transfer-movement-a"));
+        ImmutableTenantAuditAssertions.assertAppendOnly(db, "inventory_transfer_movements",
+            "tenant_id=? AND id=?", VENDOR_A_TENANT, "p006-transfer-movement-a");
 
         String transferSerialSql = """
             INSERT INTO inventory_transfer_serial_assets(tenant_id,transfer_id,receipt_serial_asset_id,
@@ -317,6 +326,8 @@ class P006AdvancedTenantDmlIsolationTest {
         rejects("serial movement UPDATE foreign actor", () -> db.update(
             "UPDATE inventory_serial_asset_movements SET actor_username=? WHERE tenant_id=? AND id=?",
             VENDOR_B, VENDOR_A_TENANT, "p006-serial-movement-a"));
+        ImmutableTenantAuditAssertions.assertAppendOnly(db, "inventory_serial_asset_movements",
+            "tenant_id=? AND id=?", VENDOR_A_TENANT, "p006-serial-movement-a");
 
         seedShipmentAndInstallation(VENDOR_A_TENANT, ORDER_A, VENDOR_A_BRANCH, VENDOR_A,
             "P006-SHIP-A-001", "p006-shipment-a", "p006-installation-a");
@@ -363,6 +374,8 @@ class P006AdvancedTenantDmlIsolationTest {
         rejects("installation serial link UPDATE foreign actor", () -> db.update(
             "UPDATE installation_serial_asset_links SET linked_by=? WHERE tenant_id=? AND installation_id=?",
             VENDOR_B, VENDOR_A_TENANT, installationA));
+        ImmutableTenantAuditAssertions.assertAppendOnly(db, "installation_serial_asset_links",
+            "tenant_id=? AND serial_asset_id=?", VENDOR_A_TENANT, shipmentSerialA);
 
         String shipmentEventSql = """
             INSERT INTO shipment_serial_asset_events(tenant_id,serial_asset_id,actor_username,event_type,detail,occurred_at)
@@ -383,6 +396,10 @@ class P006AdvancedTenantDmlIsolationTest {
         rejects("shipment serial event UPDATE foreign actor", () -> db.update(
             "UPDATE shipment_serial_asset_events SET actor_username=? WHERE tenant_id=? AND id=?",
             VENDOR_B, VENDOR_A_TENANT, shipmentEventA));
+        ImmutableTenantAuditAssertions.assertAppendOnly(db, "shipment_serial_asset_events",
+            "tenant_id=? AND id=?", VENDOR_A_TENANT, shipmentEventA);
+        ImmutableTenantAuditAssertions.assertAppendOnly(db, "shipment_serial_assets",
+            "tenant_id=? AND id=?", VENDOR_A_TENANT, shipmentSerialA);
 
         assertThat(db.queryForObject("SELECT COUNT(*) FROM inventory_transfers WHERE tenant_id IN (?,?)",
             Integer.class, VENDOR_A_TENANT, VENDOR_B_TENANT)).isEqualTo(2);

@@ -533,6 +533,21 @@ class P004TenantIsolationTest {
         long roleA = seed.vendorARoleId();
         long roleB = seed.vendorBRoleId();
 
+        String rolePermissionInsert = """
+            INSERT INTO vendor_role_permissions(tenant_id,role_id,permission,created_by)
+            VALUES(?,?,?,?)
+            """;
+        db.update(rolePermissionInsert, VENDOR_A_TENANT, roleA, "INVENTORY_RECEIVE", VENDOR_A);
+        db.update(rolePermissionInsert, VENDOR_B_TENANT, roleB, "INVENTORY_RECEIVE", VENDOR_B);
+        assertThatThrownBy(() -> db.update(rolePermissionInsert,
+            VENDOR_A_TENANT, roleB, "INVENTORY_RECEIVE", VENDOR_A))
+            .as("vendor role permission must reference a role in the same tenant")
+            .isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> db.update(rolePermissionInsert,
+            VENDOR_A_TENANT, roleA, "INVENTORY_TRANSFER", VENDOR_B))
+            .as("vendor role permission creator must belong to the same tenant")
+            .isInstanceOf(DataIntegrityViolationException.class);
+
         assertThatThrownBy(() -> db.update(
             "UPDATE vendor_roles SET created_by=? WHERE tenant_id=? AND id=?",
             VENDOR_B, VENDOR_A_TENANT, roleA))

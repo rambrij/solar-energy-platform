@@ -672,6 +672,9 @@ class P005OperationalTenantDmlIsolationTest {
                 completed_at=CURRENT_TIMESTAMP(6),evidence_note='P005 verified completion evidence'
             WHERE tenant_id=? AND installation_id=? AND item_key='P005-SAFETY'
             """, VENDOR_A, VENDOR_A_TENANT, installationA);
+        rejects("checklist item UPDATE foreign completed-by employee", () -> db.update(
+            "UPDATE installation_checklist_items SET completed_by=? WHERE tenant_id=? AND installation_id=? AND item_key='P005-SAFETY'",
+            VENDOR_B, VENDOR_A_TENANT, installationA));
         ImmutableTenantAuditAssertions.assertAppendOnly(db, "installation_checklist_items",
             "tenant_id=? AND installation_id=? AND item_key=?", VENDOR_A_TENANT, installationA, "P005-SAFETY");
         String checklistEvent = """

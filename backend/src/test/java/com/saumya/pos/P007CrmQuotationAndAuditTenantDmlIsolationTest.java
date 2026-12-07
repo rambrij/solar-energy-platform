@@ -105,6 +105,35 @@ class P007CrmQuotationAndAuditTenantDmlIsolationTest {
             reviewerUserId, reviewer, passwords.encode("p007-reviewer-test-password"));
         db.update("INSERT INTO employees(username,tenant_id,branch_id,enabled) VALUES(?,?,?,TRUE)",
             reviewer, VENDOR_A_TENANT, VENDOR_A_BRANCH);
+
+        long reviewerRegister = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM registers", Long.class);
+        db.update("INSERT INTO registers(id,tenant_id,branch_id) VALUES(?,?,?)",
+            reviewerRegister, VENDOR_A_TENANT, VENDOR_A_BRANCH);
+        db.update("""
+            INSERT INTO pos_sessions(id,tenant_id,branch_id,cashier,register_id,state,opening_float,
+                reviewed_by,review_reason,reviewed_at)
+            VALUES('p007-reviewed-session-a',?,?,?,?,'CLOSED',0.00,?,'P007 valid reviewer',CURRENT_TIMESTAMP(6))
+            """, VENDOR_A_TENANT, VENDOR_A_BRANCH, VENDOR_A, reviewerRegister, reviewer);
+        long foreignReviewerRegister = reviewerRegister + 1;
+        long foreignCashierRegister = reviewerRegister + 2;
+        long foreignRegisterId = reviewerRegister + 3;
+        db.update("INSERT INTO registers(id,tenant_id,branch_id) VALUES(?,?,?),(?,?,?)",
+            foreignReviewerRegister, VENDOR_A_TENANT, VENDOR_A_BRANCH,
+            foreignCashierRegister, VENDOR_A_TENANT, VENDOR_A_BRANCH);
+        rejects("POS session foreign reviewer INSERT", () -> db.update("""
+            INSERT INTO pos_sessions(id,tenant_id,branch_id,cashier,register_id,state,opening_float,
+                reviewed_by,review_reason,reviewed_at)
+            VALUES('p007-reviewed-session-foreign-reviewer',?,?,?,?,'CLOSED',0.00,?,'P007 foreign reviewer',CURRENT_TIMESTAMP(6))
+            """, VENDOR_A_TENANT, VENDOR_A_BRANCH, VENDOR_A, foreignReviewerRegister, VENDOR_B));
+        rejects("POS session foreign cashier INSERT", () -> db.update("""
+            INSERT INTO pos_sessions(id,tenant_id,branch_id,cashier,register_id,state,opening_float)
+            VALUES('p007-session-foreign-cashier',?,?,?,?,'CLOSED',0.00)
+            """, VENDOR_A_TENANT, VENDOR_A_BRANCH, VENDOR_B, foreignCashierRegister));
+        rejects("POS session foreign register INSERT", () -> db.update("""
+            INSERT INTO pos_sessions(id,tenant_id,branch_id,cashier,register_id,state,opening_float)
+            VALUES('p007-session-foreign-register',?,?,?,?,'CLOSED',0.00)
+            """, VENDOR_A_TENANT, VENDOR_A_BRANCH, VENDOR_A, REGISTER_B));
+
         db.update("UPDATE pos_sessions SET reviewed_by=? WHERE tenant_id=? AND id=?",
             reviewer, VENDOR_A_TENANT, SESSION_A);
         assertThat(db.queryForObject("SELECT reviewed_by FROM pos_sessions WHERE tenant_id=? AND id=?",
@@ -129,6 +158,21 @@ class P007CrmQuotationAndAuditTenantDmlIsolationTest {
         rejects("POS order UPDATE foreign cashier", () -> db.update(
             "UPDATE orders SET cashier=? WHERE tenant_id=? AND id=?",
             VENDOR_B, VENDOR_A_TENANT, POS_ORDER_A));
+        String posOrderInsert = """
+            INSERT INTO orders(id,tenant_id,branch_id,cashier,session_id,sales_channel,idempotency_key,
+                request_hash,total,cash_received,change_given,receipt_number,tax_invoice,status,stock_branch_id,payment_method)
+            VALUES(?,?,?,?,?,'IN_STORE',?,?,100.00,100.00,0.00,?,FALSE,'PAID',?,'CASH')
+            """;
+        rejects("POS order foreign session INSERT", () -> db.update(posOrderInsert,
+            "p007-order-foreign-session", VENDOR_A_TENANT, VENDOR_A_BRANCH, VENDOR_A, SESSION_B,
+            "p007-order-foreign-session-key", "e".repeat(64), 5791L, VENDOR_A_BRANCH));
+        rejects("POS order foreign cashier INSERT", () -> db.update(posOrderInsert,
+            "p007-order-foreign-cashier", VENDOR_A_TENANT, VENDOR_A_BRANCH, VENDOR_B, SESSION_A,
+            "p007-order-foreign-cashier-key", "f".repeat(64), 5792L, VENDOR_A_BRANCH));
+        rejects("online order foreign stock-branch INSERT", () -> db.update("""
+            INSERT INTO orders(id,tenant_id,customer_id,sales_channel,idempotency_key,request_hash,total,tax_invoice,stock_branch_id)
+            VALUES('p007-online-order-foreign-stock',?,?,'ONLINE','p007-online-foreign-stock-key',?,100.00,FALSE,?)
+            """, VENDOR_A_TENANT, CUSTOMER_A_ID, "a".repeat(64), VENDOR_B_BRANCH));
         assertThat(db.queryForObject(
             "SELECT COUNT(*) FROM pos_sessions WHERE tenant_id=? AND id=?",
             Integer.class, VENDOR_A_TENANT, SESSION_A)).isEqualTo(1);

@@ -1342,6 +1342,11 @@ class P202MysqlPersistenceIntegrationTest {
                     VALUES(996001,996011,'p2-composite-a',996031,TRUE,'p2-composite-a'),
                           (996001,996013,'p2-composite-branch',996031,TRUE,'p2-composite-a')
                     """);
+            // FK-PROOF: fk_employee_register_employee same-tenant positive INSERT
+            // FK-PROOF: fk_employee_register_register same-tenant positive INSERT
+            // FK-PROOF: fk_employee_register_assigned_by same-tenant positive INSERT
+            // FK-PROOF: fk_employee_register_revoked_by same-tenant positive INSERT
+            // FK-PROOF: fk_employee_register_revoked_by nullable-reference accepted
             db.update("""
                     INSERT INTO employee_register_assignments
                     (tenant_id,branch_id,username,register_id,active,assigned_by)
@@ -1806,31 +1811,54 @@ class P202MysqlPersistenceIntegrationTest {
 
             // Employee-register assignment covers employee, register,
             // assigned_by and revoked_by ownership independently.
+            // FK-PROOF: fk_employee_register_employee foreign-parent INSERT
             assertForeignKeyRejected("employee_register_assignments.employee INSERT", () -> db.update("""
                     INSERT INTO employee_register_assignments(tenant_id,branch_id,username,register_id,active,assigned_by)
                     VALUES(996001,996011,'p2-composite-b',996021,TRUE,'p2-composite-a')
                     """));
+            // FK-PROOF: fk_employee_register_register foreign-parent INSERT
             assertForeignKeyRejected("employee_register_assignments.register INSERT", () -> db.update("""
                     INSERT INTO employee_register_assignments(tenant_id,branch_id,username,register_id,active,assigned_by)
                     VALUES(996001,996011,'p2-composite-a',996022,TRUE,'p2-composite-a')
                     """));
+            // FK-PROOF: fk_employee_register_assigned_by foreign-parent INSERT
             assertForeignKeyRejected("employee_register_assignments.assigned_by INSERT", () -> db.update("""
                     INSERT INTO employee_register_assignments(tenant_id,branch_id,username,register_id,active,assigned_by)
                     VALUES(996001,996011,'p2-composite-a',996023,TRUE,'p2-composite-b')
                     """));
+            // FK-PROOF: fk_employee_register_revoked_by foreign-parent INSERT
             assertForeignKeyRejected("employee_register_assignments.revoked_by INSERT", () -> db.update("""
                     INSERT INTO employee_register_assignments
                     (tenant_id,branch_id,username,register_id,active,assigned_by,revoked_by,revoked_at)
                     VALUES(996001,996011,'p2-composite-a',996024,FALSE,'p2-composite-a','p2-composite-b',CURRENT_TIMESTAMP)
                     """));
+            // FK-PROOF: fk_employee_register_employee foreign-parent UPDATE
             assertForeignKeyRejected("employee_register_assignments.employee UPDATE",
                     () -> db.update("UPDATE employee_register_assignments SET username='p2-composite-b' WHERE tenant_id=996001 AND register_id=996021"));
+            // FK-PROOF: fk_employee_register_register foreign-parent UPDATE
             assertForeignKeyRejected("employee_register_assignments.register UPDATE",
                     () -> db.update("UPDATE employee_register_assignments SET register_id=996022 WHERE tenant_id=996001 AND username='p2-composite-a'"));
+            // FK-PROOF: fk_employee_register_assigned_by foreign-parent UPDATE
             assertForeignKeyRejected("employee_register_assignments.assigned_by UPDATE",
                     () -> db.update("UPDATE employee_register_assignments SET assigned_by='p2-composite-b' WHERE tenant_id=996001 AND register_id=996021"));
+            // FK-PROOF: fk_employee_register_revoked_by foreign-parent UPDATE
             assertForeignKeyRejected("employee_register_assignments.revoked_by UPDATE",
                     () -> db.update("UPDATE employee_register_assignments SET revoked_by='p2-composite-b',revoked_at=CURRENT_TIMESTAMP WHERE tenant_id=996001 AND register_id=996021"));
+
+            // Tenant substitutions preserve the three sibling references and
+            // leave only the named employee-register FK pointing at tenant A.
+            // FK-PROOF: fk_employee_register_employee tenant-substitution UPDATE
+            assertForeignKeyRejected("employee_register_assignments.employee tenant-substitution UPDATE",
+                    () -> db.update("UPDATE employee_register_assignments SET tenant_id=996002,branch_id=996012,register_id=996022,assigned_by='p2-composite-b' WHERE tenant_id=996001 AND username='p2-composite-a' AND register_id=996021"));
+            // FK-PROOF: fk_employee_register_register tenant-substitution UPDATE
+            assertForeignKeyRejected("employee_register_assignments.register tenant-substitution UPDATE",
+                    () -> db.update("UPDATE employee_register_assignments SET tenant_id=996002,branch_id=996012,username='p2-composite-b',assigned_by='p2-composite-b' WHERE tenant_id=996001 AND username='p2-composite-a' AND register_id=996021"));
+            // FK-PROOF: fk_employee_register_assigned_by tenant-substitution UPDATE
+            assertForeignKeyRejected("employee_register_assignments.assigned_by tenant-substitution UPDATE",
+                    () -> db.update("UPDATE employee_register_assignments SET tenant_id=996002,branch_id=996012,username='p2-composite-b',register_id=996022 WHERE tenant_id=996001 AND username='p2-composite-a' AND register_id=996021"));
+            // FK-PROOF: fk_employee_register_revoked_by tenant-substitution UPDATE
+            assertForeignKeyRejected("employee_register_assignments.revoked_by tenant-substitution UPDATE",
+                    () -> db.update("UPDATE employee_register_assignments SET tenant_id=996002,branch_id=996012,username='p2-composite-b',register_id=996022,assigned_by='p2-composite-b',active=FALSE,revoked_by='p2-composite-a',revoked_at=CURRENT_TIMESTAMP WHERE tenant_id=996001 AND username='p2-composite-a' AND register_id=996021"));
             // A same-tenant register in another branch is still a foreign
             // resource for both the employee and the assignment tuple.
             assertForeignKeyRejected("employee_register_assignments same-tenant foreign register INSERT", () -> db.update("""

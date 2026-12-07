@@ -1,6 +1,7 @@
 package com.saumya.pos;
 
 import com.saumya.pos.isolation.TenantIsolationFixture;
+import com.saumya.pos.isolation.ImmutableTenantAuditAssertions;
 import com.saumya.pos.isolation.TenantIsolationFixture.Seed;
 import com.saumya.pos.fulfillment.ShipmentService;
 import com.saumya.pos.installation.InstallationService;
@@ -316,6 +317,8 @@ class P005OperationalTenantDmlIsolationTest {
         rejects("receipt serial UPDATE tenant substitution", () -> db.update(
             "UPDATE inventory_receipt_serial_assets SET tenant_id=? WHERE tenant_id=? AND serial_number=?",
             VENDOR_B_TENANT, VENDOR_A_TENANT, "P005-A-SERIAL-001"));
+        ImmutableTenantAuditAssertions.assertAppendOnly(db, "inventory_receipt_serial_assets",
+            "tenant_id=? AND serial_number=?", VENDOR_A_TENANT, "P005-A-SERIAL-001");
     }
 
     @Test
@@ -603,6 +606,8 @@ class P005OperationalTenantDmlIsolationTest {
         rejects("shipment serial UPDATE tenant substitution", () -> db.update(
             "UPDATE shipment_serial_assets SET tenant_id=? WHERE tenant_id=? AND serial_number=?",
             VENDOR_B_TENANT, VENDOR_A_TENANT, "P005-SHIP-A-001"));
+        ImmutableTenantAuditAssertions.assertAppendOnly(db, "shipment_serial_assets",
+            "tenant_id=? AND serial_number=?", VENDOR_A_TENANT, "P005-SHIP-A-001");
 
         long installationA = createInstallation(VENDOR_A_TENANT, onlineOrderA, VENDOR_A);
         long installationB = createInstallation(VENDOR_B_TENANT, onlineOrderB, VENDOR_B);
@@ -643,6 +648,8 @@ class P005OperationalTenantDmlIsolationTest {
         rejects("installation event UPDATE foreign actor", () -> db.update(
             "UPDATE installation_events SET actor_username=? WHERE tenant_id=? AND id=?",
             VENDOR_B, VENDOR_A_TENANT, installationEventA));
+        ImmutableTenantAuditAssertions.assertAppendOnly(db, "installation_events",
+            "tenant_id=? AND id=?", VENDOR_A_TENANT, installationEventA);
 
         String checklist = """
             INSERT INTO installation_checklist_items(tenant_id,installation_id,item_key,label,sort_order,required,completed)
@@ -660,6 +667,13 @@ class P005OperationalTenantDmlIsolationTest {
         rejects("checklist UPDATE foreign installation", () -> db.update(
             "UPDATE installation_checklist_items SET installation_id=? WHERE tenant_id=? AND installation_id=?",
             installationB, VENDOR_A_TENANT, installationA));
+        db.update("""
+            UPDATE installation_checklist_items SET completed=TRUE,completed_by=?,
+                completed_at=CURRENT_TIMESTAMP(6)
+            WHERE tenant_id=? AND installation_id=? AND item_key='P005-SAFETY'
+            """, VENDOR_A, VENDOR_A_TENANT, installationA);
+        ImmutableTenantAuditAssertions.assertAppendOnly(db, "installation_checklist_items",
+            "tenant_id=? AND installation_id=? AND item_key=?", VENDOR_A_TENANT, installationA, "P005-SAFETY");
         String checklistEvent = """
             INSERT INTO installation_checklist_events(tenant_id,installation_id,item_key,actor_username,event_type,evidence_note,occurred_at)
             VALUES(?,?, 'P005-SAFETY',?,'ITEM_COMPLETED','P005 evidence',CURRENT_TIMESTAMP)
@@ -676,6 +690,8 @@ class P005OperationalTenantDmlIsolationTest {
         rejects("checklist event UPDATE tenant substitution", () -> db.update(
             "UPDATE installation_checklist_events SET tenant_id=? WHERE tenant_id=? AND installation_id=?",
             VENDOR_B_TENANT, VENDOR_A_TENANT, installationA));
+        ImmutableTenantAuditAssertions.assertAppendOnly(db, "installation_checklist_events",
+            "tenant_id=? AND installation_id=? AND item_key=?", VENDOR_A_TENANT, installationA, "P005-SAFETY");
 
         long requestA = createServiceRequest(VENDOR_A_TENANT, onlineOrderA, installationA, VENDOR_A, "p005-request-a");
         long requestB = createServiceRequest(VENDOR_B_TENANT, onlineOrderB, installationB, VENDOR_B, "p005-request-b");
@@ -720,6 +736,8 @@ class P005OperationalTenantDmlIsolationTest {
         rejects("service request event UPDATE foreign parent", () -> db.update(
             "UPDATE service_request_events SET service_request_id=? WHERE tenant_id=? AND id=?",
             requestB, VENDOR_A_TENANT, requestEventA));
+        ImmutableTenantAuditAssertions.assertAppendOnly(db, "service_request_events",
+            "tenant_id=? AND id=?", VENDOR_A_TENANT, requestEventA);
 
         long slaA = createSla(VENDOR_A_TENANT, requestA);
         long slaB = createSla(VENDOR_B_TENANT, requestB);
@@ -750,9 +768,13 @@ class P005OperationalTenantDmlIsolationTest {
         rejects("SLA event UPDATE foreign parent", () -> db.update(
             "UPDATE service_sla_events SET service_case_sla_id=? WHERE tenant_id=? AND id=?",
             slaB, VENDOR_A_TENANT, slaEventA));
+        ImmutableTenantAuditAssertions.assertAppendOnly(db, "service_sla_events",
+            "tenant_id=? AND id=?", VENDOR_A_TENANT, slaEventA);
 
         long warrantyA = createWarranty(VENDOR_A_TENANT, onlineOrderA, VENDOR_A_PRODUCT_ID, installationA, VENDOR_A);
         long warrantyB = createWarranty(VENDOR_B_TENANT, onlineOrderB, VENDOR_B_PRODUCT_ID, installationB, VENDOR_B);
+        ImmutableTenantAuditAssertions.assertAppendOnly(db, "warranty_records",
+            "tenant_id=? AND id=?", VENDOR_A_TENANT, warrantyA);
         rejectsDatabaseConstraintOrImmutableTrigger("warranty record tenant mutation is rejected", () -> db.update("""
             UPDATE warranty_records SET tenant_id=? WHERE tenant_id=? AND id=?
             """, VENDOR_B_TENANT, VENDOR_A_TENANT, warrantyA));
@@ -795,6 +817,8 @@ class P005OperationalTenantDmlIsolationTest {
         rejects("warranty event UPDATE foreign record", () -> db.update(
             "UPDATE warranty_events SET warranty_id=? WHERE tenant_id=? AND id=?",
             warrantyB, VENDOR_A_TENANT, warrantyEventA));
+        ImmutableTenantAuditAssertions.assertAppendOnly(db, "warranty_events",
+            "tenant_id=? AND id=?", VENDOR_A_TENANT, warrantyEventA);
 
         long claimA = createWarrantyClaim(VENDOR_A_TENANT, warrantyA, VENDOR_A);
         long claimB = createWarrantyClaim(VENDOR_B_TENANT, warrantyB, VENDOR_B);
@@ -827,6 +851,8 @@ class P005OperationalTenantDmlIsolationTest {
         rejects("claim event UPDATE foreign parent", () -> db.update(
             "UPDATE warranty_claim_events SET claim_id=? WHERE tenant_id=? AND id=?",
             claimB, VENDOR_A_TENANT, claimEventA));
+        ImmutableTenantAuditAssertions.assertAppendOnly(db, "warranty_claim_events",
+            "tenant_id=? AND id=?", VENDOR_A_TENANT, claimEventA);
 
         Long claimSlaA = createClaimSla(VENDOR_A_TENANT, claimA);
         Long claimSlaB = createClaimSla(VENDOR_B_TENANT, claimB);
@@ -860,6 +886,8 @@ class P005OperationalTenantDmlIsolationTest {
         rejects("claim evidence UPDATE foreign claim", () -> db.update(
             "UPDATE warranty_claim_evidence SET claim_id=? WHERE tenant_id=? AND id=?",
             claimB, VENDOR_A_TENANT, "p005-evidence-a"));
+        ImmutableTenantAuditAssertions.assertAppendOnly(db, "warranty_claim_evidence",
+            "tenant_id=? AND id=?", VENDOR_A_TENANT, "p005-evidence-a");
 
         String visit = """
             INSERT INTO service_visits(visit_key,tenant_id,case_type,warranty_claim_id,service_request_id,
@@ -929,6 +957,8 @@ class P005OperationalTenantDmlIsolationTest {
         rejects("service visit event UPDATE foreign actor", () -> db.update(
             "UPDATE service_visit_events SET actor_username=? WHERE tenant_id=? AND id=?",
             VENDOR_B, VENDOR_A_TENANT, visitEventA));
+        ImmutableTenantAuditAssertions.assertAppendOnly(db, "service_visit_events",
+            "tenant_id=? AND id=?", VENDOR_A_TENANT, visitEventA);
 
         assertThat(db.queryForObject("SELECT COUNT(*) FROM shipments WHERE tenant_id IN (?,?)",
             Integer.class, VENDOR_A_TENANT, VENDOR_B_TENANT)).isEqualTo(2);

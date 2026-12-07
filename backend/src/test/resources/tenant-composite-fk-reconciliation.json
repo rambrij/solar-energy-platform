@@ -1122,14 +1122,26 @@
         }
       ],
       "evidence": {
-        "sameTenantPositiveInsert": "PENDING",
-        "foreignParentInsertRejected": "PENDING",
-        "foreignParentUpdateRejected": "PENDING",
-        "tenantSubstitutionUpdateRejected": "PENDING",
+        "sameTenantPositiveInsert": "PROVEN",
+        "foreignParentInsertRejected": "NOT_APPLICABLE",
+        "foreignParentUpdateRejected": "NOT_APPLICABLE",
+        "tenantSubstitutionUpdateRejected": "NOT_APPLICABLE",
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED"
+      "acceptanceStatus": "NOT_ACCEPTED",
+      "nonApplicableEvidence": {
+        "foreignParentInsertRejected": "inventory_receipts also has fk_inventory_receipts_pos_stock_location over (tenant_id,branch_id) to pos_stock_locations, and pos_stock_locations has fk_pos_stock_location_branch over the same tenant/branch tuple to branches. A valid POS stock-location parent therefore guarantees the direct branches parent; this child FK cannot independently reject an INSERT or UPDATE.",
+        "foreignParentUpdateRejected": "inventory_receipts also has fk_inventory_receipts_pos_stock_location over (tenant_id,branch_id) to pos_stock_locations, and pos_stock_locations has fk_pos_stock_location_branch over the same tenant/branch tuple to branches. A valid POS stock-location parent therefore guarantees the direct branches parent; this child FK cannot independently reject an INSERT or UPDATE.",
+        "tenantSubstitutionUpdateRejected": "inventory_receipts also has fk_inventory_receipts_pos_stock_location over (tenant_id,branch_id) to pos_stock_locations, and pos_stock_locations has fk_pos_stock_location_branch over the same tenant/branch tuple to branches. A valid POS stock-location parent therefore guarantees the direct branches parent; this child FK cannot independently reject an INSERT or UPDATE."
+      },
+      "dmlEvidence": {
+        "sameTenantPositiveInsert": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "posProjectionsReturnsAndRefundChildrenRejectForeignSessionOrderAndReturn",
+          "marker": "FK-PROOF: inventory_receipts_ibfk_1 same-tenant positive INSERT"
+        }
+      }
     },
     {
       "id": "inventory_receipts_ibfk_2",
@@ -4062,14 +4074,26 @@
         }
       ],
       "evidence": {
-        "sameTenantPositiveInsert": "PENDING",
-        "foreignParentInsertRejected": "PENDING",
-        "foreignParentUpdateRejected": "PENDING",
-        "tenantSubstitutionUpdateRejected": "PENDING",
+        "sameTenantPositiveInsert": "PROVEN",
+        "foreignParentInsertRejected": "NOT_APPLICABLE",
+        "foreignParentUpdateRejected": "NOT_APPLICABLE",
+        "tenantSubstitutionUpdateRejected": "NOT_APPLICABLE",
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED"
+      "acceptanceStatus": "NOT_ACCEPTED",
+      "nonApplicableEvidence": {
+        "foreignParentInsertRejected": "pos_active_drafts also has fk_pos_active_draft_order over (tenant_id,branch_id,cashier,session_id,order_reference). A valid parent order exists with that exact branch/cashier/session tuple, and orders_ibfk_1 itself references pos_sessions(tenant_id,branch_id,cashier,id). The composite order relationship therefore guarantees the direct pos_sessions parent; the extra FK cannot independently reject an INSERT or UPDATE.",
+        "foreignParentUpdateRejected": "pos_active_drafts also has fk_pos_active_draft_order over (tenant_id,branch_id,cashier,session_id,order_reference). A valid parent order exists with that exact branch/cashier/session tuple, and orders_ibfk_1 itself references pos_sessions(tenant_id,branch_id,cashier,id). The composite order relationship therefore guarantees the direct pos_sessions parent; the extra FK cannot independently reject an INSERT or UPDATE.",
+        "tenantSubstitutionUpdateRejected": "pos_active_drafts also has fk_pos_active_draft_order over (tenant_id,branch_id,cashier,session_id,order_reference). A valid parent order exists with that exact branch/cashier/session tuple, and orders_ibfk_1 itself references pos_sessions(tenant_id,branch_id,cashier,id). The composite order relationship therefore guarantees the direct pos_sessions parent; the extra FK cannot independently reject an INSERT or UPDATE."
+      },
+      "dmlEvidence": {
+        "sameTenantPositiveInsert": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "posProjectionsReturnsAndRefundChildrenRejectForeignSessionOrderAndReturn",
+          "marker": "FK-PROOF: pos_active_drafts_ibfk_1 same-tenant positive INSERT"
+        }
+      }
     },
     {
       "id": "pos_customer_challenges_ibfk_1",
@@ -4156,14 +4180,26 @@
         }
       ],
       "evidence": {
-        "sameTenantPositiveInsert": "PENDING",
-        "foreignParentInsertRejected": "PENDING",
-        "foreignParentUpdateRejected": "PENDING",
-        "tenantSubstitutionUpdateRejected": "PENDING",
+        "sameTenantPositiveInsert": "PROVEN",
+        "foreignParentInsertRejected": "NOT_APPLICABLE",
+        "foreignParentUpdateRejected": "NOT_APPLICABLE",
+        "tenantSubstitutionUpdateRejected": "NOT_APPLICABLE",
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED"
+      "acceptanceStatus": "NOT_ACCEPTED",
+      "nonApplicableEvidence": {
+        "foreignParentInsertRejected": "pos_drawer_tenders also has fk_pos_drawer_tender_order over (tenant_id,branch_id,session_id,order_reference). The referenced order itself has orders_ibfk_1 to pos_sessions(tenant_id,branch_id,cashier,id), and the session's branch is tenant-qualified. A valid order tuple therefore guarantees the direct tenant/branch parent; this FK cannot independently reject an INSERT or UPDATE.",
+        "foreignParentUpdateRejected": "pos_drawer_tenders also has fk_pos_drawer_tender_order over (tenant_id,branch_id,session_id,order_reference). The referenced order itself has orders_ibfk_1 to pos_sessions(tenant_id,branch_id,cashier,id), and the session's branch is tenant-qualified. A valid order tuple therefore guarantees the direct tenant/branch parent; this FK cannot independently reject an INSERT or UPDATE.",
+        "tenantSubstitutionUpdateRejected": "pos_drawer_tenders also has fk_pos_drawer_tender_order over (tenant_id,branch_id,session_id,order_reference). The referenced order itself has orders_ibfk_1 to pos_sessions(tenant_id,branch_id,cashier,id), and the session's branch is tenant-qualified. A valid order tuple therefore guarantees the direct tenant/branch parent; this FK cannot independently reject an INSERT or UPDATE."
+      },
+      "dmlEvidence": {
+        "sameTenantPositiveInsert": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "posProjectionsReturnsAndRefundChildrenRejectForeignSessionOrderAndReturn",
+          "marker": "FK-PROOF: fk_pos_drawer_tender_branch same-tenant positive INSERT"
+        }
+      }
     },
     {
       "id": "fk_pos_drawer_tender_order",
@@ -4260,14 +4296,26 @@
         }
       ],
       "evidence": {
-        "sameTenantPositiveInsert": "PENDING",
-        "foreignParentInsertRejected": "PENDING",
-        "foreignParentUpdateRejected": "PENDING",
-        "tenantSubstitutionUpdateRejected": "PENDING",
+        "sameTenantPositiveInsert": "PROVEN",
+        "foreignParentInsertRejected": "NOT_APPLICABLE",
+        "foreignParentUpdateRejected": "NOT_APPLICABLE",
+        "tenantSubstitutionUpdateRejected": "NOT_APPLICABLE",
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED"
+      "acceptanceStatus": "NOT_ACCEPTED",
+      "nonApplicableEvidence": {
+        "foreignParentInsertRejected": "pos_drawer_tenders also has fk_pos_drawer_tender_order over (tenant_id,branch_id,session_id,order_reference). The referenced order itself has orders_ibfk_1 to pos_sessions(tenant_id,branch_id,cashier,id). A valid order tuple therefore guarantees the direct tenant/branch/session parent; this FK cannot independently reject an INSERT or UPDATE.",
+        "foreignParentUpdateRejected": "pos_drawer_tenders also has fk_pos_drawer_tender_order over (tenant_id,branch_id,session_id,order_reference). The referenced order itself has orders_ibfk_1 to pos_sessions(tenant_id,branch_id,cashier,id). A valid order tuple therefore guarantees the direct tenant/branch/session parent; this FK cannot independently reject an INSERT or UPDATE.",
+        "tenantSubstitutionUpdateRejected": "pos_drawer_tenders also has fk_pos_drawer_tender_order over (tenant_id,branch_id,session_id,order_reference). The referenced order itself has orders_ibfk_1 to pos_sessions(tenant_id,branch_id,cashier,id). A valid order tuple therefore guarantees the direct tenant/branch/session parent; this FK cannot independently reject an INSERT or UPDATE."
+      },
+      "dmlEvidence": {
+        "sameTenantPositiveInsert": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "posProjectionsReturnsAndRefundChildrenRejectForeignSessionOrderAndReturn",
+          "marker": "FK-PROOF: fk_pos_drawer_tender_session same-tenant positive INSERT"
+        }
+      }
     },
     {
       "id": "pos_returns_ibfk_1",

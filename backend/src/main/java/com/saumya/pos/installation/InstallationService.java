@@ -266,6 +266,8 @@ public class InstallationService {
         if(!List.of("IN_PROGRESS","COMPLETED","CANCELLED").contains(next))
             throw bad("Unsupported installation status");
         String note=clean(request.note(),1000,"Customer-visible progress note");
+        if("COMPLETED".equals(next)) actor.requirePermission("INSTALLATION_COMMISSION");
+        if("CANCELLED".equals(next)) actor.requirePermission("INSTALLATION_ASSIGN");
         Map<String,Object> row=lockJob(actor,id);
         String current=(String)row.get("status");
         String assignee=(String)row.get("assigned_to");
@@ -277,7 +279,6 @@ public class InstallationService {
         if("IN_PROGRESS".equals(next)&&"ASSIGNED".equals(current)) {
             event="STATUS_CHANGED";
         } else if("COMPLETED".equals(next)&&"IN_PROGRESS".equals(current)) {
-            actor.requirePermission("INSTALLATION_COMMISSION");
             Integer incomplete=db.queryForObject("""
                 SELECT COUNT(*) FROM installation_checklist_items
                 WHERE tenant_id=? AND installation_id=? AND required=TRUE AND completed=FALSE
@@ -286,7 +287,6 @@ public class InstallationService {
                 throw conflict("Complete every required commissioning checklist item before commissioning");
             event="COMMISSIONED";
         } else if("CANCELLED".equals(next)&&List.of("ASSIGNED","IN_PROGRESS").contains(current)) {
-            actor.requirePermission("INSTALLATION_ASSIGN");
             event="CANCELLED";
         } else {
             throw conflict("Invalid installation transition: "+current+" to "+next);

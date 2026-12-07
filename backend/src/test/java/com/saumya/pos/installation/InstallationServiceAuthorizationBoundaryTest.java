@@ -57,6 +57,20 @@ class InstallationServiceAuthorizationBoundaryTest {
     }
 
     @Test
+    void commissionAndCancelPermissionsAreRequiredBeforeInstallationLookup() {
+        vendorContext(Set.of("INSTALLATION_VIEW","INSTALLATION_UPDATE"));
+        assertThatThrownBy(()->service().updateStatus(11,
+            new InstallationService.StatusChange(0,"COMPLETED","Commission permission probe")))
+            .isInstanceOfSatisfying(ResponseStatusException.class,
+                error->assertThat(error.getStatusCode().value()).isEqualTo(403));
+        assertThatThrownBy(()->service().updateStatus(11,
+            new InstallationService.StatusChange(0,"CANCELLED","Assignment permission probe")))
+            .isInstanceOfSatisfying(ResponseStatusException.class,
+                error->assertThat(error.getStatusCode().value()).isEqualTo(403));
+        verifyNoInteractions(db,orders,eventOutbox);
+    }
+
+    @Test
     void commissioningIsRejectedBeforeWritesWhileRequiredChecklistItemsRemain() {
         vendorContext(Set.of("INSTALLATION_VIEW","INSTALLATION_UPDATE","INSTALLATION_COMMISSION"));
         when(db.queryForList(contains("FOR UPDATE"),eq(7L),eq(11L))).thenReturn(List.of(Map.of(

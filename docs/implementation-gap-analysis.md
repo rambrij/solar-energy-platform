@@ -618,3 +618,12 @@ No production authorization rule, tenant boundary, role grant, database schema, 
 - GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema. No migration or FK definition was changed.
 
 No new permission grant, role change, tenant-boundary change, database schema change or business workflow was introduced.
+
+
+## 41. GAP-01 installation transition deny-before-read increment — 2026-12-07
+
+- Hardened `InstallationService.updateStatus` so the existing additional transition grants are checked before the tenant-qualified job lock/read. Every status change still requires `INSTALLATION_UPDATE`; `COMPLETED` additionally requires `INSTALLATION_COMMISSION`, and `CANCELLED` additionally requires `INSTALLATION_ASSIGN`.
+- Added direct service tests proving that an actor with `INSTALLATION_VIEW` and `INSTALLATION_UPDATE` but without the additional grant receives 403 for commission and cancellation before any job repository, order-history or event-outbox collaborator is touched.
+- The valid lifecycle, tenant/assignment scope, checklist completeness, optimistic concurrency, immutable history and outbox behavior are unchanged for authorized actors; no permission grant was added.
+- GAP-01 remains **IN PROGRESS** because this closes only two more direct-denial paths. The full 407-method direct-denial/trusted-caller classification and exhaustive persisted resource matrix remain outstanding.
+- GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema; no migration or FK was modified.

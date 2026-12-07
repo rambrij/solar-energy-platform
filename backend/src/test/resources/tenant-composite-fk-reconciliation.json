@@ -3346,7 +3346,7 @@
         "sameTenantPositiveInsert": "PROVEN",
         "foreignParentInsertRejected": "PROVEN",
         "foreignParentUpdateRejected": "PROVEN",
-        "tenantSubstitutionUpdateRejected": "PENDING",
+        "tenantSubstitutionUpdateRejected": "PROVEN",
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
@@ -3366,6 +3366,11 @@
           "testFile": "backend/src/test/java/com/saumya/pos/P004TenantIsolationTest.java",
           "method": "criticalTenantChildFamiliesEnforceDatabaseOwnershipInBothDirections",
           "marker": "FK-PROOF: order_items_ibfk_1 foreign-parent UPDATE"
+        },
+        "tenantSubstitutionUpdateRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P004TenantIsolationTest.java",
+          "method": "criticalTenantChildFamiliesEnforceDatabaseOwnershipInBothDirections",
+          "marker": "FK-PROOF: order_items_ibfk_1 tenant-substitution UPDATE"
         }
       }
     },
@@ -3429,7 +3434,7 @@
         "sameTenantPositiveInsert": "PROVEN",
         "foreignParentInsertRejected": "PROVEN",
         "foreignParentUpdateRejected": "PROVEN",
-        "tenantSubstitutionUpdateRejected": "PENDING",
+        "tenantSubstitutionUpdateRejected": "PROVEN",
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
@@ -3449,6 +3454,11 @@
           "testFile": "backend/src/test/java/com/saumya/pos/P004TenantIsolationTest.java",
           "method": "criticalTenantChildFamiliesEnforceDatabaseOwnershipInBothDirections",
           "marker": "FK-PROOF: order_items_ibfk_2 foreign-parent UPDATE"
+        },
+        "tenantSubstitutionUpdateRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P004TenantIsolationTest.java",
+          "method": "criticalTenantChildFamiliesEnforceDatabaseOwnershipInBothDirections",
+          "marker": "FK-PROOF: order_items_ibfk_2 tenant-substitution UPDATE"
         }
       }
     },

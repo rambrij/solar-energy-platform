@@ -7948,14 +7948,35 @@
         }
       ],
       "evidence": {
-        "sameTenantPositiveInsert": "PENDING",
-        "foreignParentInsertRejected": "PENDING",
-        "foreignParentUpdateRejected": "PENDING",
-        "tenantSubstitutionUpdateRejected": "PENDING",
+        "sameTenantPositiveInsert": "PROVEN",
+        "foreignParentInsertRejected": "PROVEN",
+        "foreignParentUpdateRejected": "NOT_APPLICABLE",
+        "tenantSubstitutionUpdateRejected": "NOT_APPLICABLE",
         "nullableReferenceAccepted": "NOT_APPLICABLE",
-        "immutableAuditOrEventUpdateDeleteRejected": "PENDING"
+        "immutableAuditOrEventUpdateDeleteRejected": "PROVEN"
       },
-      "acceptanceStatus": "NOT_ACCEPTED"
+      "acceptanceStatus": "NOT_ACCEPTED",
+      "nonApplicableEvidence": {
+        "foreignParentUpdateRejected": "installation_events is defined as append-only. The MySQL BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644, so a foreign-parent or tenant-substitution UPDATE cannot reach FK evaluation and is not claimed as an FK-specific denial. The linked P005 probe also attempts foreign-key UPDATE changes, and ImmutableTenantAuditAssertions independently verifies trigger-level no-op UPDATE, tenant-change UPDATE, and DELETE rejection.",
+        "tenantSubstitutionUpdateRejected": "installation_events is defined as append-only. The MySQL BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644, so a foreign-parent or tenant-substitution UPDATE cannot reach FK evaluation and is not claimed as an FK-specific denial. The linked P005 probe also attempts foreign-key UPDATE changes, and ImmutableTenantAuditAssertions independently verifies trigger-level no-op UPDATE, tenant-change UPDATE, and DELETE rejection."
+      },
+      "dmlEvidence": {
+        "sameTenantPositiveInsert": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "shipmentSerialInstallationServiceAndWarrantyChildrenRejectForeignOwners",
+          "marker": "FK-PROOF: fk_installation_event_job same-tenant positive INSERT"
+        },
+        "foreignParentInsertRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "shipmentSerialInstallationServiceAndWarrantyChildrenRejectForeignOwners",
+          "marker": "FK-PROOF: fk_installation_event_job foreign-parent INSERT"
+        },
+        "immutableAuditOrEventUpdateDeleteRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "shipmentSerialInstallationServiceAndWarrantyChildrenRejectForeignOwners",
+          "marker": "FK-PROOF: fk_installation_event_job immutable audit/event UPDATE DELETE rejection"
+        }
+      }
     },
     {
       "id": "fk_installation_event_actor",
@@ -7990,14 +8011,35 @@
         }
       ],
       "evidence": {
-        "sameTenantPositiveInsert": "PENDING",
-        "foreignParentInsertRejected": "PENDING",
-        "foreignParentUpdateRejected": "PENDING",
-        "tenantSubstitutionUpdateRejected": "PENDING",
+        "sameTenantPositiveInsert": "PROVEN",
+        "foreignParentInsertRejected": "PROVEN",
+        "foreignParentUpdateRejected": "NOT_APPLICABLE",
+        "tenantSubstitutionUpdateRejected": "NOT_APPLICABLE",
         "nullableReferenceAccepted": "NOT_APPLICABLE",
-        "immutableAuditOrEventUpdateDeleteRejected": "PENDING"
+        "immutableAuditOrEventUpdateDeleteRejected": "PROVEN"
       },
-      "acceptanceStatus": "NOT_ACCEPTED"
+      "acceptanceStatus": "NOT_ACCEPTED",
+      "nonApplicableEvidence": {
+        "foreignParentUpdateRejected": "installation_events is defined as append-only. The MySQL BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644, so a foreign-parent or tenant-substitution UPDATE cannot reach FK evaluation and is not claimed as an FK-specific denial. The linked P005 probe also attempts foreign-key UPDATE changes, and ImmutableTenantAuditAssertions independently verifies trigger-level no-op UPDATE, tenant-change UPDATE, and DELETE rejection.",
+        "tenantSubstitutionUpdateRejected": "installation_events is defined as append-only. The MySQL BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644, so a foreign-parent or tenant-substitution UPDATE cannot reach FK evaluation and is not claimed as an FK-specific denial. The linked P005 probe also attempts foreign-key UPDATE changes, and ImmutableTenantAuditAssertions independently verifies trigger-level no-op UPDATE, tenant-change UPDATE, and DELETE rejection."
+      },
+      "dmlEvidence": {
+        "sameTenantPositiveInsert": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "shipmentSerialInstallationServiceAndWarrantyChildrenRejectForeignOwners",
+          "marker": "FK-PROOF: fk_installation_event_actor same-tenant positive INSERT"
+        },
+        "foreignParentInsertRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "shipmentSerialInstallationServiceAndWarrantyChildrenRejectForeignOwners",
+          "marker": "FK-PROOF: fk_installation_event_actor foreign-parent INSERT"
+        },
+        "immutableAuditOrEventUpdateDeleteRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "shipmentSerialInstallationServiceAndWarrantyChildrenRejectForeignOwners",
+          "marker": "FK-PROOF: fk_installation_event_actor immutable audit/event UPDATE DELETE rejection"
+        }
+      }
     },
     {
       "id": "fk_service_request_order",
@@ -8276,14 +8318,35 @@
         }
       ],
       "evidence": {
-        "sameTenantPositiveInsert": "PENDING",
-        "foreignParentInsertRejected": "PENDING",
-        "foreignParentUpdateRejected": "PENDING",
-        "tenantSubstitutionUpdateRejected": "PENDING",
+        "sameTenantPositiveInsert": "PROVEN",
+        "foreignParentInsertRejected": "PROVEN",
+        "foreignParentUpdateRejected": "NOT_APPLICABLE",
+        "tenantSubstitutionUpdateRejected": "NOT_APPLICABLE",
         "nullableReferenceAccepted": "NOT_APPLICABLE",
-        "immutableAuditOrEventUpdateDeleteRejected": "PENDING"
+        "immutableAuditOrEventUpdateDeleteRejected": "PROVEN"
       },
-      "acceptanceStatus": "NOT_ACCEPTED"
+      "acceptanceStatus": "NOT_ACCEPTED",
+      "nonApplicableEvidence": {
+        "foreignParentUpdateRejected": "service_request_events is defined as append-only. The MySQL BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644, so a foreign-parent or tenant-substitution UPDATE cannot reach FK evaluation and is not claimed as an FK-specific denial. The linked P005 probe also attempts foreign-key UPDATE changes, and ImmutableTenantAuditAssertions independently verifies trigger-level no-op UPDATE, tenant-change UPDATE, and DELETE rejection.",
+        "tenantSubstitutionUpdateRejected": "service_request_events is defined as append-only. The MySQL BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644, so a foreign-parent or tenant-substitution UPDATE cannot reach FK evaluation and is not claimed as an FK-specific denial. The linked P005 probe also attempts foreign-key UPDATE changes, and ImmutableTenantAuditAssertions independently verifies trigger-level no-op UPDATE, tenant-change UPDATE, and DELETE rejection."
+      },
+      "dmlEvidence": {
+        "sameTenantPositiveInsert": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "shipmentSerialInstallationServiceAndWarrantyChildrenRejectForeignOwners",
+          "marker": "FK-PROOF: fk_service_request_event_request same-tenant positive INSERT"
+        },
+        "foreignParentInsertRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "shipmentSerialInstallationServiceAndWarrantyChildrenRejectForeignOwners",
+          "marker": "FK-PROOF: fk_service_request_event_request foreign-parent INSERT"
+        },
+        "immutableAuditOrEventUpdateDeleteRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "shipmentSerialInstallationServiceAndWarrantyChildrenRejectForeignOwners",
+          "marker": "FK-PROOF: fk_service_request_event_request immutable audit/event UPDATE DELETE rejection"
+        }
+      }
     },
     {
       "id": "fk_warranty_order_item",
@@ -8448,14 +8511,35 @@
         }
       ],
       "evidence": {
-        "sameTenantPositiveInsert": "PENDING",
-        "foreignParentInsertRejected": "PENDING",
-        "foreignParentUpdateRejected": "PENDING",
-        "tenantSubstitutionUpdateRejected": "PENDING",
+        "sameTenantPositiveInsert": "PROVEN",
+        "foreignParentInsertRejected": "PROVEN",
+        "foreignParentUpdateRejected": "NOT_APPLICABLE",
+        "tenantSubstitutionUpdateRejected": "NOT_APPLICABLE",
         "nullableReferenceAccepted": "NOT_APPLICABLE",
-        "immutableAuditOrEventUpdateDeleteRejected": "PENDING"
+        "immutableAuditOrEventUpdateDeleteRejected": "PROVEN"
       },
-      "acceptanceStatus": "NOT_ACCEPTED"
+      "acceptanceStatus": "NOT_ACCEPTED",
+      "nonApplicableEvidence": {
+        "foreignParentUpdateRejected": "warranty_events is defined as append-only. The MySQL BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644, so a foreign-parent or tenant-substitution UPDATE cannot reach FK evaluation and is not claimed as an FK-specific denial. The linked P005 probe also attempts foreign-key UPDATE changes, and ImmutableTenantAuditAssertions independently verifies trigger-level no-op UPDATE, tenant-change UPDATE, and DELETE rejection.",
+        "tenantSubstitutionUpdateRejected": "warranty_events is defined as append-only. The MySQL BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644, so a foreign-parent or tenant-substitution UPDATE cannot reach FK evaluation and is not claimed as an FK-specific denial. The linked P005 probe also attempts foreign-key UPDATE changes, and ImmutableTenantAuditAssertions independently verifies trigger-level no-op UPDATE, tenant-change UPDATE, and DELETE rejection."
+      },
+      "dmlEvidence": {
+        "sameTenantPositiveInsert": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "shipmentSerialInstallationServiceAndWarrantyChildrenRejectForeignOwners",
+          "marker": "FK-PROOF: fk_warranty_event_record same-tenant positive INSERT"
+        },
+        "foreignParentInsertRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "shipmentSerialInstallationServiceAndWarrantyChildrenRejectForeignOwners",
+          "marker": "FK-PROOF: fk_warranty_event_record foreign-parent INSERT"
+        },
+        "immutableAuditOrEventUpdateDeleteRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "shipmentSerialInstallationServiceAndWarrantyChildrenRejectForeignOwners",
+          "marker": "FK-PROOF: fk_warranty_event_record immutable audit/event UPDATE DELETE rejection"
+        }
+      }
     },
     {
       "id": "fk_warranty_event_actor",
@@ -8490,14 +8574,35 @@
         }
       ],
       "evidence": {
-        "sameTenantPositiveInsert": "PENDING",
-        "foreignParentInsertRejected": "PENDING",
-        "foreignParentUpdateRejected": "PENDING",
-        "tenantSubstitutionUpdateRejected": "PENDING",
+        "sameTenantPositiveInsert": "PROVEN",
+        "foreignParentInsertRejected": "PROVEN",
+        "foreignParentUpdateRejected": "NOT_APPLICABLE",
+        "tenantSubstitutionUpdateRejected": "NOT_APPLICABLE",
         "nullableReferenceAccepted": "NOT_APPLICABLE",
-        "immutableAuditOrEventUpdateDeleteRejected": "PENDING"
+        "immutableAuditOrEventUpdateDeleteRejected": "PROVEN"
       },
-      "acceptanceStatus": "NOT_ACCEPTED"
+      "acceptanceStatus": "NOT_ACCEPTED",
+      "nonApplicableEvidence": {
+        "foreignParentUpdateRejected": "warranty_events is defined as append-only. The MySQL BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644, so a foreign-parent or tenant-substitution UPDATE cannot reach FK evaluation and is not claimed as an FK-specific denial. The linked P005 probe also attempts foreign-key UPDATE changes, and ImmutableTenantAuditAssertions independently verifies trigger-level no-op UPDATE, tenant-change UPDATE, and DELETE rejection.",
+        "tenantSubstitutionUpdateRejected": "warranty_events is defined as append-only. The MySQL BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644, so a foreign-parent or tenant-substitution UPDATE cannot reach FK evaluation and is not claimed as an FK-specific denial. The linked P005 probe also attempts foreign-key UPDATE changes, and ImmutableTenantAuditAssertions independently verifies trigger-level no-op UPDATE, tenant-change UPDATE, and DELETE rejection."
+      },
+      "dmlEvidence": {
+        "sameTenantPositiveInsert": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "shipmentSerialInstallationServiceAndWarrantyChildrenRejectForeignOwners",
+          "marker": "FK-PROOF: fk_warranty_event_actor same-tenant positive INSERT"
+        },
+        "foreignParentInsertRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "shipmentSerialInstallationServiceAndWarrantyChildrenRejectForeignOwners",
+          "marker": "FK-PROOF: fk_warranty_event_actor foreign-parent INSERT"
+        },
+        "immutableAuditOrEventUpdateDeleteRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "shipmentSerialInstallationServiceAndWarrantyChildrenRejectForeignOwners",
+          "marker": "FK-PROOF: fk_warranty_event_actor immutable audit/event UPDATE DELETE rejection"
+        }
+      }
     },
     {
       "id": "fk_warranty_claim_coverage",
@@ -8662,14 +8767,35 @@
         }
       ],
       "evidence": {
-        "sameTenantPositiveInsert": "PENDING",
-        "foreignParentInsertRejected": "PENDING",
-        "foreignParentUpdateRejected": "PENDING",
-        "tenantSubstitutionUpdateRejected": "PENDING",
+        "sameTenantPositiveInsert": "PROVEN",
+        "foreignParentInsertRejected": "PROVEN",
+        "foreignParentUpdateRejected": "NOT_APPLICABLE",
+        "tenantSubstitutionUpdateRejected": "NOT_APPLICABLE",
         "nullableReferenceAccepted": "NOT_APPLICABLE",
-        "immutableAuditOrEventUpdateDeleteRejected": "PENDING"
+        "immutableAuditOrEventUpdateDeleteRejected": "PROVEN"
       },
-      "acceptanceStatus": "NOT_ACCEPTED"
+      "acceptanceStatus": "NOT_ACCEPTED",
+      "nonApplicableEvidence": {
+        "foreignParentUpdateRejected": "warranty_claim_events is defined as append-only. The MySQL BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644, so a foreign-parent or tenant-substitution UPDATE cannot reach FK evaluation and is not claimed as an FK-specific denial. The linked P005 probe also attempts foreign-key UPDATE changes, and ImmutableTenantAuditAssertions independently verifies trigger-level no-op UPDATE, tenant-change UPDATE, and DELETE rejection.",
+        "tenantSubstitutionUpdateRejected": "warranty_claim_events is defined as append-only. The MySQL BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644, so a foreign-parent or tenant-substitution UPDATE cannot reach FK evaluation and is not claimed as an FK-specific denial. The linked P005 probe also attempts foreign-key UPDATE changes, and ImmutableTenantAuditAssertions independently verifies trigger-level no-op UPDATE, tenant-change UPDATE, and DELETE rejection."
+      },
+      "dmlEvidence": {
+        "sameTenantPositiveInsert": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "shipmentSerialInstallationServiceAndWarrantyChildrenRejectForeignOwners",
+          "marker": "FK-PROOF: fk_warranty_claim_event_claim same-tenant positive INSERT"
+        },
+        "foreignParentInsertRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "shipmentSerialInstallationServiceAndWarrantyChildrenRejectForeignOwners",
+          "marker": "FK-PROOF: fk_warranty_claim_event_claim foreign-parent INSERT"
+        },
+        "immutableAuditOrEventUpdateDeleteRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "shipmentSerialInstallationServiceAndWarrantyChildrenRejectForeignOwners",
+          "marker": "FK-PROOF: fk_warranty_claim_event_claim immutable audit/event UPDATE DELETE rejection"
+        }
+      }
     },
     {
       "id": "fk_warranty_claim_evidence_claim",
@@ -8704,14 +8830,35 @@
         }
       ],
       "evidence": {
-        "sameTenantPositiveInsert": "PENDING",
-        "foreignParentInsertRejected": "PENDING",
-        "foreignParentUpdateRejected": "PENDING",
-        "tenantSubstitutionUpdateRejected": "PENDING",
+        "sameTenantPositiveInsert": "PROVEN",
+        "foreignParentInsertRejected": "PROVEN",
+        "foreignParentUpdateRejected": "NOT_APPLICABLE",
+        "tenantSubstitutionUpdateRejected": "NOT_APPLICABLE",
         "nullableReferenceAccepted": "NOT_APPLICABLE",
-        "immutableAuditOrEventUpdateDeleteRejected": "PENDING"
+        "immutableAuditOrEventUpdateDeleteRejected": "PROVEN"
       },
-      "acceptanceStatus": "NOT_ACCEPTED"
+      "acceptanceStatus": "NOT_ACCEPTED",
+      "nonApplicableEvidence": {
+        "foreignParentUpdateRejected": "warranty_claim_evidence is defined as append-only. The MySQL BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644, so a foreign-parent or tenant-substitution UPDATE cannot reach FK evaluation and is not claimed as an FK-specific denial. The linked P005 probe also attempts foreign-key UPDATE changes, and ImmutableTenantAuditAssertions independently verifies trigger-level no-op UPDATE, tenant-change UPDATE, and DELETE rejection.",
+        "tenantSubstitutionUpdateRejected": "warranty_claim_evidence is defined as append-only. The MySQL BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644, so a foreign-parent or tenant-substitution UPDATE cannot reach FK evaluation and is not claimed as an FK-specific denial. The linked P005 probe also attempts foreign-key UPDATE changes, and ImmutableTenantAuditAssertions independently verifies trigger-level no-op UPDATE, tenant-change UPDATE, and DELETE rejection."
+      },
+      "dmlEvidence": {
+        "sameTenantPositiveInsert": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "shipmentSerialInstallationServiceAndWarrantyChildrenRejectForeignOwners",
+          "marker": "FK-PROOF: fk_warranty_claim_evidence_claim same-tenant positive INSERT"
+        },
+        "foreignParentInsertRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "shipmentSerialInstallationServiceAndWarrantyChildrenRejectForeignOwners",
+          "marker": "FK-PROOF: fk_warranty_claim_evidence_claim foreign-parent INSERT"
+        },
+        "immutableAuditOrEventUpdateDeleteRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "shipmentSerialInstallationServiceAndWarrantyChildrenRejectForeignOwners",
+          "marker": "FK-PROOF: fk_warranty_claim_evidence_claim immutable audit/event UPDATE DELETE rejection"
+        }
+      }
     },
     {
       "id": "fk_service_visit_claim",
@@ -9080,14 +9227,35 @@
         }
       ],
       "evidence": {
-        "sameTenantPositiveInsert": "PENDING",
-        "foreignParentInsertRejected": "PENDING",
-        "foreignParentUpdateRejected": "PENDING",
-        "tenantSubstitutionUpdateRejected": "PENDING",
+        "sameTenantPositiveInsert": "PROVEN",
+        "foreignParentInsertRejected": "PROVEN",
+        "foreignParentUpdateRejected": "NOT_APPLICABLE",
+        "tenantSubstitutionUpdateRejected": "NOT_APPLICABLE",
         "nullableReferenceAccepted": "NOT_APPLICABLE",
-        "immutableAuditOrEventUpdateDeleteRejected": "PENDING"
+        "immutableAuditOrEventUpdateDeleteRejected": "PROVEN"
       },
-      "acceptanceStatus": "NOT_ACCEPTED"
+      "acceptanceStatus": "NOT_ACCEPTED",
+      "nonApplicableEvidence": {
+        "foreignParentUpdateRejected": "service_visit_events is defined as append-only. The MySQL BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644, so a foreign-parent or tenant-substitution UPDATE cannot reach FK evaluation and is not claimed as an FK-specific denial. The linked P005 probe also attempts foreign-key UPDATE changes, and ImmutableTenantAuditAssertions independently verifies trigger-level no-op UPDATE, tenant-change UPDATE, and DELETE rejection.",
+        "tenantSubstitutionUpdateRejected": "service_visit_events is defined as append-only. The MySQL BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644, so a foreign-parent or tenant-substitution UPDATE cannot reach FK evaluation and is not claimed as an FK-specific denial. The linked P005 probe also attempts foreign-key UPDATE changes, and ImmutableTenantAuditAssertions independently verifies trigger-level no-op UPDATE, tenant-change UPDATE, and DELETE rejection."
+      },
+      "dmlEvidence": {
+        "sameTenantPositiveInsert": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "shipmentSerialInstallationServiceAndWarrantyChildrenRejectForeignOwners",
+          "marker": "FK-PROOF: fk_service_visit_event_visit same-tenant positive INSERT"
+        },
+        "foreignParentInsertRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "shipmentSerialInstallationServiceAndWarrantyChildrenRejectForeignOwners",
+          "marker": "FK-PROOF: fk_service_visit_event_visit foreign-parent INSERT"
+        },
+        "immutableAuditOrEventUpdateDeleteRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "shipmentSerialInstallationServiceAndWarrantyChildrenRejectForeignOwners",
+          "marker": "FK-PROOF: fk_service_visit_event_visit immutable audit/event UPDATE DELETE rejection"
+        }
+      }
     },
     {
       "id": "fk_service_visit_event_actor",
@@ -9122,14 +9290,35 @@
         }
       ],
       "evidence": {
-        "sameTenantPositiveInsert": "PENDING",
-        "foreignParentInsertRejected": "PENDING",
-        "foreignParentUpdateRejected": "PENDING",
-        "tenantSubstitutionUpdateRejected": "PENDING",
+        "sameTenantPositiveInsert": "PROVEN",
+        "foreignParentInsertRejected": "PROVEN",
+        "foreignParentUpdateRejected": "NOT_APPLICABLE",
+        "tenantSubstitutionUpdateRejected": "NOT_APPLICABLE",
         "nullableReferenceAccepted": "NOT_APPLICABLE",
-        "immutableAuditOrEventUpdateDeleteRejected": "PENDING"
+        "immutableAuditOrEventUpdateDeleteRejected": "PROVEN"
       },
-      "acceptanceStatus": "NOT_ACCEPTED"
+      "acceptanceStatus": "NOT_ACCEPTED",
+      "nonApplicableEvidence": {
+        "foreignParentUpdateRejected": "service_visit_events is defined as append-only. The MySQL BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644, so a foreign-parent or tenant-substitution UPDATE cannot reach FK evaluation and is not claimed as an FK-specific denial. The linked P005 probe also attempts foreign-key UPDATE changes, and ImmutableTenantAuditAssertions independently verifies trigger-level no-op UPDATE, tenant-change UPDATE, and DELETE rejection.",
+        "tenantSubstitutionUpdateRejected": "service_visit_events is defined as append-only. The MySQL BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644, so a foreign-parent or tenant-substitution UPDATE cannot reach FK evaluation and is not claimed as an FK-specific denial. The linked P005 probe also attempts foreign-key UPDATE changes, and ImmutableTenantAuditAssertions independently verifies trigger-level no-op UPDATE, tenant-change UPDATE, and DELETE rejection."
+      },
+      "dmlEvidence": {
+        "sameTenantPositiveInsert": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "shipmentSerialInstallationServiceAndWarrantyChildrenRejectForeignOwners",
+          "marker": "FK-PROOF: fk_service_visit_event_actor same-tenant positive INSERT"
+        },
+        "foreignParentInsertRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "shipmentSerialInstallationServiceAndWarrantyChildrenRejectForeignOwners",
+          "marker": "FK-PROOF: fk_service_visit_event_actor foreign-parent INSERT"
+        },
+        "immutableAuditOrEventUpdateDeleteRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "shipmentSerialInstallationServiceAndWarrantyChildrenRejectForeignOwners",
+          "marker": "FK-PROOF: fk_service_visit_event_actor immutable audit/event UPDATE DELETE rejection"
+        }
+      }
     },
     {
       "id": "fk_service_sla_policy_actor",
@@ -9396,14 +9585,35 @@
         }
       ],
       "evidence": {
-        "sameTenantPositiveInsert": "PENDING",
-        "foreignParentInsertRejected": "PENDING",
-        "foreignParentUpdateRejected": "PENDING",
-        "tenantSubstitutionUpdateRejected": "PENDING",
+        "sameTenantPositiveInsert": "PROVEN",
+        "foreignParentInsertRejected": "PROVEN",
+        "foreignParentUpdateRejected": "NOT_APPLICABLE",
+        "tenantSubstitutionUpdateRejected": "NOT_APPLICABLE",
         "nullableReferenceAccepted": "NOT_APPLICABLE",
-        "immutableAuditOrEventUpdateDeleteRejected": "PENDING"
+        "immutableAuditOrEventUpdateDeleteRejected": "PROVEN"
       },
-      "acceptanceStatus": "NOT_ACCEPTED"
+      "acceptanceStatus": "NOT_ACCEPTED",
+      "nonApplicableEvidence": {
+        "foreignParentUpdateRejected": "service_sla_events is defined as append-only. The MySQL BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644, so a foreign-parent or tenant-substitution UPDATE cannot reach FK evaluation and is not claimed as an FK-specific denial. The linked P005 probe also attempts foreign-key UPDATE changes, and ImmutableTenantAuditAssertions independently verifies trigger-level no-op UPDATE, tenant-change UPDATE, and DELETE rejection.",
+        "tenantSubstitutionUpdateRejected": "service_sla_events is defined as append-only. The MySQL BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644, so a foreign-parent or tenant-substitution UPDATE cannot reach FK evaluation and is not claimed as an FK-specific denial. The linked P005 probe also attempts foreign-key UPDATE changes, and ImmutableTenantAuditAssertions independently verifies trigger-level no-op UPDATE, tenant-change UPDATE, and DELETE rejection."
+      },
+      "dmlEvidence": {
+        "sameTenantPositiveInsert": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "shipmentSerialInstallationServiceAndWarrantyChildrenRejectForeignOwners",
+          "marker": "FK-PROOF: fk_service_sla_event_clock same-tenant positive INSERT"
+        },
+        "foreignParentInsertRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "shipmentSerialInstallationServiceAndWarrantyChildrenRejectForeignOwners",
+          "marker": "FK-PROOF: fk_service_sla_event_clock foreign-parent INSERT"
+        },
+        "immutableAuditOrEventUpdateDeleteRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "shipmentSerialInstallationServiceAndWarrantyChildrenRejectForeignOwners",
+          "marker": "FK-PROOF: fk_service_sla_event_clock immutable audit/event UPDATE DELETE rejection"
+        }
+      }
     },
     {
       "id": "fk_service_sla_policy_audit_policy",
@@ -12648,14 +12858,35 @@
         }
       ],
       "evidence": {
-        "sameTenantPositiveInsert": "PENDING",
-        "foreignParentInsertRejected": "PENDING",
-        "foreignParentUpdateRejected": "PENDING",
-        "tenantSubstitutionUpdateRejected": "PENDING",
+        "sameTenantPositiveInsert": "PROVEN",
+        "foreignParentInsertRejected": "PROVEN",
+        "foreignParentUpdateRejected": "NOT_APPLICABLE",
+        "tenantSubstitutionUpdateRejected": "NOT_APPLICABLE",
         "nullableReferenceAccepted": "NOT_APPLICABLE",
-        "immutableAuditOrEventUpdateDeleteRejected": "PENDING"
+        "immutableAuditOrEventUpdateDeleteRejected": "PROVEN"
       },
-      "acceptanceStatus": "NOT_ACCEPTED"
+      "acceptanceStatus": "NOT_ACCEPTED",
+      "nonApplicableEvidence": {
+        "foreignParentUpdateRejected": "installation_checklist_items is defined as append-only. The MySQL BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644, so a foreign-parent or tenant-substitution UPDATE cannot reach FK evaluation and is not claimed as an FK-specific denial. The linked P005 probe also attempts foreign-key UPDATE changes, and ImmutableTenantAuditAssertions independently verifies trigger-level no-op UPDATE, tenant-change UPDATE, and DELETE rejection.",
+        "tenantSubstitutionUpdateRejected": "installation_checklist_items is defined as append-only. The MySQL BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644, so a foreign-parent or tenant-substitution UPDATE cannot reach FK evaluation and is not claimed as an FK-specific denial. The linked P005 probe also attempts foreign-key UPDATE changes, and ImmutableTenantAuditAssertions independently verifies trigger-level no-op UPDATE, tenant-change UPDATE, and DELETE rejection."
+      },
+      "dmlEvidence": {
+        "sameTenantPositiveInsert": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "shipmentSerialInstallationServiceAndWarrantyChildrenRejectForeignOwners",
+          "marker": "FK-PROOF: fk_installation_checklist_job same-tenant positive INSERT"
+        },
+        "foreignParentInsertRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "shipmentSerialInstallationServiceAndWarrantyChildrenRejectForeignOwners",
+          "marker": "FK-PROOF: fk_installation_checklist_job foreign-parent INSERT"
+        },
+        "immutableAuditOrEventUpdateDeleteRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "shipmentSerialInstallationServiceAndWarrantyChildrenRejectForeignOwners",
+          "marker": "FK-PROOF: fk_installation_checklist_job immutable audit/event UPDATE DELETE rejection"
+        }
+      }
     },
     {
       "id": "fk_installation_checklist_actor",
@@ -12692,14 +12923,40 @@
         }
       ],
       "evidence": {
-        "sameTenantPositiveInsert": "PENDING",
-        "foreignParentInsertRejected": "PENDING",
-        "foreignParentUpdateRejected": "PENDING",
-        "tenantSubstitutionUpdateRejected": "PENDING",
-        "nullableReferenceAccepted": "PENDING",
-        "immutableAuditOrEventUpdateDeleteRejected": "PENDING"
+        "sameTenantPositiveInsert": "PROVEN",
+        "foreignParentInsertRejected": "PROVEN",
+        "foreignParentUpdateRejected": "NOT_APPLICABLE",
+        "tenantSubstitutionUpdateRejected": "NOT_APPLICABLE",
+        "nullableReferenceAccepted": "PROVEN",
+        "immutableAuditOrEventUpdateDeleteRejected": "PROVEN"
       },
-      "acceptanceStatus": "NOT_ACCEPTED"
+      "acceptanceStatus": "NOT_ACCEPTED",
+      "nonApplicableEvidence": {
+        "foreignParentUpdateRejected": "installation_checklist_items is defined as append-only. The MySQL BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644, so a foreign-parent or tenant-substitution UPDATE cannot reach FK evaluation and is not claimed as an FK-specific denial. The linked P005 probe also attempts foreign-key UPDATE changes, and ImmutableTenantAuditAssertions independently verifies trigger-level no-op UPDATE, tenant-change UPDATE, and DELETE rejection.",
+        "tenantSubstitutionUpdateRejected": "installation_checklist_items is defined as append-only. The MySQL BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644, so a foreign-parent or tenant-substitution UPDATE cannot reach FK evaluation and is not claimed as an FK-specific denial. The linked P005 probe also attempts foreign-key UPDATE changes, and ImmutableTenantAuditAssertions independently verifies trigger-level no-op UPDATE, tenant-change UPDATE, and DELETE rejection."
+      },
+      "dmlEvidence": {
+        "sameTenantPositiveInsert": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "shipmentSerialInstallationServiceAndWarrantyChildrenRejectForeignOwners",
+          "marker": "FK-PROOF: fk_installation_checklist_actor same-tenant positive INSERT"
+        },
+        "foreignParentInsertRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "shipmentSerialInstallationServiceAndWarrantyChildrenRejectForeignOwners",
+          "marker": "FK-PROOF: fk_installation_checklist_actor foreign-parent INSERT"
+        },
+        "nullableReferenceAccepted": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "shipmentSerialInstallationServiceAndWarrantyChildrenRejectForeignOwners",
+          "marker": "FK-PROOF: fk_installation_checklist_actor nullable-reference accepted"
+        },
+        "immutableAuditOrEventUpdateDeleteRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "shipmentSerialInstallationServiceAndWarrantyChildrenRejectForeignOwners",
+          "marker": "FK-PROOF: fk_installation_checklist_actor immutable audit/event UPDATE DELETE rejection"
+        }
+      }
     },
     {
       "id": "fk_installation_checklist_event_item",
@@ -12736,14 +12993,35 @@
         }
       ],
       "evidence": {
-        "sameTenantPositiveInsert": "PENDING",
-        "foreignParentInsertRejected": "PENDING",
-        "foreignParentUpdateRejected": "PENDING",
-        "tenantSubstitutionUpdateRejected": "PENDING",
+        "sameTenantPositiveInsert": "PROVEN",
+        "foreignParentInsertRejected": "PROVEN",
+        "foreignParentUpdateRejected": "NOT_APPLICABLE",
+        "tenantSubstitutionUpdateRejected": "NOT_APPLICABLE",
         "nullableReferenceAccepted": "NOT_APPLICABLE",
-        "immutableAuditOrEventUpdateDeleteRejected": "PENDING"
+        "immutableAuditOrEventUpdateDeleteRejected": "PROVEN"
       },
-      "acceptanceStatus": "NOT_ACCEPTED"
+      "acceptanceStatus": "NOT_ACCEPTED",
+      "nonApplicableEvidence": {
+        "foreignParentUpdateRejected": "installation_checklist_events is defined as append-only. The MySQL BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644, so a foreign-parent or tenant-substitution UPDATE cannot reach FK evaluation and is not claimed as an FK-specific denial. The linked P005 probe also attempts foreign-key UPDATE changes, and ImmutableTenantAuditAssertions independently verifies trigger-level no-op UPDATE, tenant-change UPDATE, and DELETE rejection.",
+        "tenantSubstitutionUpdateRejected": "installation_checklist_events is defined as append-only. The MySQL BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644, so a foreign-parent or tenant-substitution UPDATE cannot reach FK evaluation and is not claimed as an FK-specific denial. The linked P005 probe also attempts foreign-key UPDATE changes, and ImmutableTenantAuditAssertions independently verifies trigger-level no-op UPDATE, tenant-change UPDATE, and DELETE rejection."
+      },
+      "dmlEvidence": {
+        "sameTenantPositiveInsert": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "shipmentSerialInstallationServiceAndWarrantyChildrenRejectForeignOwners",
+          "marker": "FK-PROOF: fk_installation_checklist_event_item same-tenant positive INSERT"
+        },
+        "foreignParentInsertRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "shipmentSerialInstallationServiceAndWarrantyChildrenRejectForeignOwners",
+          "marker": "FK-PROOF: fk_installation_checklist_event_item foreign-parent INSERT"
+        },
+        "immutableAuditOrEventUpdateDeleteRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "shipmentSerialInstallationServiceAndWarrantyChildrenRejectForeignOwners",
+          "marker": "FK-PROOF: fk_installation_checklist_event_item immutable audit/event UPDATE DELETE rejection"
+        }
+      }
     },
     {
       "id": "fk_installation_checklist_event_actor",
@@ -12778,14 +13056,35 @@
         }
       ],
       "evidence": {
-        "sameTenantPositiveInsert": "PENDING",
-        "foreignParentInsertRejected": "PENDING",
-        "foreignParentUpdateRejected": "PENDING",
-        "tenantSubstitutionUpdateRejected": "PENDING",
+        "sameTenantPositiveInsert": "PROVEN",
+        "foreignParentInsertRejected": "PROVEN",
+        "foreignParentUpdateRejected": "NOT_APPLICABLE",
+        "tenantSubstitutionUpdateRejected": "NOT_APPLICABLE",
         "nullableReferenceAccepted": "NOT_APPLICABLE",
-        "immutableAuditOrEventUpdateDeleteRejected": "PENDING"
+        "immutableAuditOrEventUpdateDeleteRejected": "PROVEN"
       },
-      "acceptanceStatus": "NOT_ACCEPTED"
+      "acceptanceStatus": "NOT_ACCEPTED",
+      "nonApplicableEvidence": {
+        "foreignParentUpdateRejected": "installation_checklist_events is defined as append-only. The MySQL BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644, so a foreign-parent or tenant-substitution UPDATE cannot reach FK evaluation and is not claimed as an FK-specific denial. The linked P005 probe also attempts foreign-key UPDATE changes, and ImmutableTenantAuditAssertions independently verifies trigger-level no-op UPDATE, tenant-change UPDATE, and DELETE rejection.",
+        "tenantSubstitutionUpdateRejected": "installation_checklist_events is defined as append-only. The MySQL BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644, so a foreign-parent or tenant-substitution UPDATE cannot reach FK evaluation and is not claimed as an FK-specific denial. The linked P005 probe also attempts foreign-key UPDATE changes, and ImmutableTenantAuditAssertions independently verifies trigger-level no-op UPDATE, tenant-change UPDATE, and DELETE rejection."
+      },
+      "dmlEvidence": {
+        "sameTenantPositiveInsert": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "shipmentSerialInstallationServiceAndWarrantyChildrenRejectForeignOwners",
+          "marker": "FK-PROOF: fk_installation_checklist_event_actor same-tenant positive INSERT"
+        },
+        "foreignParentInsertRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "shipmentSerialInstallationServiceAndWarrantyChildrenRejectForeignOwners",
+          "marker": "FK-PROOF: fk_installation_checklist_event_actor foreign-parent INSERT"
+        },
+        "immutableAuditOrEventUpdateDeleteRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "shipmentSerialInstallationServiceAndWarrantyChildrenRejectForeignOwners",
+          "marker": "FK-PROOF: fk_installation_checklist_event_actor immutable audit/event UPDATE DELETE rejection"
+        }
+      }
     },
     {
       "id": "fk_cart_package_cart",

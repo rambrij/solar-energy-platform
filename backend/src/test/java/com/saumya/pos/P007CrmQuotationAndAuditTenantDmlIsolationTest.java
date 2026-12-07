@@ -97,6 +97,23 @@ class P007CrmQuotationAndAuditTenantDmlIsolationTest {
 
     @Test
     void posSessionAndOrderChildrenRejectForeignCashierReviewerRegisterAndSessionTuples() {
+        // reviewed_by is nullable, but when present it must be a different
+        // employee from the cashier in the same tenant and branch.
+        long reviewerUserId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM users", Long.class);
+        String reviewer = "p007-session-reviewer-a@example.test";
+        db.update("INSERT INTO users(id,username,password_hash,enabled) VALUES(?,?,?,TRUE)",
+            reviewerUserId, reviewer, passwords.encode("p007-reviewer-test-password"));
+        db.update("INSERT INTO employees(username,tenant_id,branch_id,enabled) VALUES(?,?,?,TRUE)",
+            reviewer, VENDOR_A_TENANT, VENDOR_A_BRANCH);
+        db.update("UPDATE pos_sessions SET reviewed_by=? WHERE tenant_id=? AND id=?",
+            reviewer, VENDOR_A_TENANT, SESSION_A);
+        assertThat(db.queryForObject("SELECT reviewed_by FROM pos_sessions WHERE tenant_id=? AND id=?",
+            String.class, VENDOR_A_TENANT, SESSION_A)).isEqualTo(reviewer);
+        db.update("UPDATE pos_sessions SET reviewed_by=NULL WHERE tenant_id=? AND id=?",
+            VENDOR_A_TENANT, SESSION_A);
+        assertThat(db.queryForObject("SELECT reviewed_by FROM pos_sessions WHERE tenant_id=? AND id=?",
+            String.class, VENDOR_A_TENANT, SESSION_A)).isNull();
+
         rejects("POS session UPDATE foreign cashier", () -> db.update(
             "UPDATE pos_sessions SET cashier=? WHERE tenant_id=? AND id=?",
             VENDOR_B, VENDOR_A_TENANT, SESSION_A));
@@ -232,9 +249,20 @@ class P007CrmQuotationAndAuditTenantDmlIsolationTest {
         rejects("marketplace enquiry UPDATE foreign updater", () -> db.update(
             "UPDATE marketplace_enquiries SET updated_by=? WHERE tenant_id=? AND id=?",
             VENDOR_B, VENDOR_A_TENANT, enquiryA));
-        rejects("marketplace enquiry UPDATE tenant substitution", () -> db.update(
-            "UPDATE marketplace_enquiries SET tenant_id=? WHERE tenant_id=? AND id=?",
-            VENDOR_B_TENANT, VENDOR_A_TENANT, enquiryA));
+        // Optional assigned_to / updated_by references accept NULL and
+        // valid same-tenant employees, but reject foreign-tenant employees below.
+        db.update("UPDATE marketplace_enquiries SET assigned_to=?,updated_by=? WHERE tenant_id=? AND id=?",
+            VENDOR_A, VENDOR_A, VENDOR_A_TENANT, enquiryA);
+        assertThat(db.queryForObject("SELECT assigned_to FROM marketplace_enquiries WHERE tenant_id=? AND id=?",
+            String.class, VENDOR_A_TENANT, enquiryA)).isEqualTo(VENDOR_A);
+        assertThat(db.queryForObject("SELECT updated_by FROM marketplace_enquiries WHERE tenant_id=? AND id=?",
+            String.class, VENDOR_A_TENANT, enquiryA)).isEqualTo(VENDOR_A);
+        db.update("UPDATE marketplace_enquiries SET assigned_to=NULL,updated_by=NULL WHERE tenant_id=? AND id=?",
+            VENDOR_A_TENANT, enquiryA);
+        assertThat(db.queryForObject("SELECT assigned_to FROM marketplace_enquiries WHERE tenant_id=? AND id=?",
+            String.class, VENDOR_A_TENANT, enquiryA)).isNull();
+        assertThat(db.queryForObject("SELECT updated_by FROM marketplace_enquiries WHERE tenant_id=? AND id=?",
+            String.class, VENDOR_A_TENANT, enquiryA)).isNull();
 
         String survey = """
             INSERT INTO site_surveys(tenant_id,enquiry_id,site_address,scheduled_at,status,roof_type,

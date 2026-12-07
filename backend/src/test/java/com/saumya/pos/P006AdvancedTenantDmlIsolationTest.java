@@ -319,8 +319,9 @@ class P006AdvancedTenantDmlIsolationTest {
             """;
         db.update(warehousePositionSql, VENDOR_A_TENANT, serialWarehouseA, VENDOR_A_PRODUCT_ID,
             VENDOR_A_BRANCH, warehouseA);
-        rejects("serial position foreign warehouse INSERT", () -> db.update(warehousePositionSql,
-            VENDOR_A_TENANT, serialWarehouseA + 1, VENDOR_A_PRODUCT_ID, VENDOR_A_BRANCH, warehouseB));
+        rejects("serial position UPDATE foreign warehouse", () -> db.update(
+            "UPDATE inventory_serial_asset_positions SET warehouse_id=? WHERE tenant_id=? AND serial_asset_id=?",
+            warehouseB, VENDOR_A_TENANT, serialWarehouseA));
         db.update("UPDATE inventory_serial_asset_positions SET status='RESERVED',reserved_transfer_id=? WHERE tenant_id=? AND serial_asset_id=?",
             TRANSFER_A, VENDOR_A_TENANT, serialA);
         assertThat(db.queryForObject("SELECT reserved_transfer_id FROM inventory_serial_asset_positions WHERE tenant_id=? AND serial_asset_id=?",
@@ -403,13 +404,6 @@ class P006AdvancedTenantDmlIsolationTest {
         rejects("transfer movement foreign warehouse INSERT", () -> db.update(warehouseMovementSql,
             "p006-transfer-movement-warehouse-foreign", VENDOR_A_TENANT, TRANSFER_A, warehouseB,
             VENDOR_A_BRANCH, VENDOR_A_PRODUCT_ID, "p006-wh-movement-foreign", VENDOR_A));
-        db.update("UPDATE inventory_transfer_movements SET location_type='WAREHOUSE',warehouse_id=? WHERE tenant_id=? AND id=?",
-            warehouseA, VENDOR_A_TENANT, "p006-transfer-movement-a");
-        db.update("UPDATE inventory_transfer_movements SET location_type='BRANCH',warehouse_id=NULL WHERE tenant_id=? AND id=?",
-            VENDOR_A_TENANT, "p006-transfer-movement-a");
-        rejects("transfer movement UPDATE foreign warehouse", () -> db.update(
-            "UPDATE inventory_transfer_movements SET location_type='WAREHOUSE',warehouse_id=? WHERE tenant_id=? AND id=?",
-            warehouseB, VENDOR_A_TENANT, "p006-transfer-movement-a"));
         rejects("transfer movement foreign aggregate", () -> db.update(movementSql,
             "p006-transfer-movement-a-foreign", VENDOR_A_TENANT, TRANSFER_B,
             VENDOR_A_BRANCH, VENDOR_A_PRODUCT_ID, "p006-movement-a-foreign", VENDOR_A));

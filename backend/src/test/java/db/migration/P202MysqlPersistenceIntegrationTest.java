@@ -1280,8 +1280,7 @@ class P202MysqlPersistenceIntegrationTest {
                     INSERT INTO registers(id,tenant_id,branch_id)
                     VALUES(996021,996001,996011),(996022,996002,996012),
                           (996023,996001,996011),(996024,996001,996011),
-                          (996025,996001,996013),(996026,996001,996014),
-                          (996027,996002,996016)
+                          (996025,996001,996013)
                     """);
             db.update("""
                     INSERT INTO products(id,tenant_id,sku,name,price,tax_rate,published)
@@ -1521,6 +1520,17 @@ class P202MysqlPersistenceIntegrationTest {
                     WHERE tenant_id=996001 AND branch_id=996013
                     """));
 
+            // Branches 14/16 deliberately have no POS stock-location row.
+            // Seed their register parents with only the register->stock-location
+            // sibling FK suspended, then remove those temporary registers before
+            // restoring the sibling constraint. This lets the POS-session probe
+            // isolate its own stock-location FK while its employee/register
+            // parents remain valid.
+            db.update("ALTER TABLE registers DROP FOREIGN KEY fk_registers_pos_stock_location");
+            db.update("""
+                    INSERT INTO registers(id,tenant_id,branch_id)
+                    VALUES(996026,996001,996014),(996027,996002,996016)
+                    """);
             // Isolate the POS-session -> stock-location edge. The cashier and
             // register parents are valid in branch 14/16, so the stock-location
             // FK is the only relationship that can reject these operations.
@@ -1537,6 +1547,13 @@ class P202MysqlPersistenceIntegrationTest {
                         cashier='p2-composite-branch16',register_id=996027
                     WHERE tenant_id=996001 AND id='p2-composite-session-a'
                     """));
+            db.update("DELETE FROM registers WHERE id IN (996026,996027)");
+            db.update("""
+                    ALTER TABLE registers
+                    ADD CONSTRAINT fk_registers_pos_stock_location
+                    FOREIGN KEY (tenant_id,branch_id)
+                    REFERENCES pos_stock_locations(tenant_id,branch_id)
+                    """);
 
             // orders has a second branch stock-location edge in addition to
             // stock_branch_id. Temporarily remove the three sibling constraints

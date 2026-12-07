@@ -516,6 +516,7 @@ class P006AdvancedTenantDmlIsolationTest {
         // FK-PROOF: fk_inventory_serial_asset_position_warehouse same-tenant positive INSERT
         db.update(warehousePositionSql, VENDOR_A_TENANT, serialWarehouseA, VENDOR_A_PRODUCT_ID,
             VENDOR_A_BRANCH, warehouseA);
+        // FK-PROOF: fk_inventory_serial_asset_position_warehouse foreign-parent UPDATE
         rejects("serial position UPDATE foreign warehouse", () -> db.update(
             "UPDATE inventory_serial_asset_positions SET warehouse_id=? WHERE tenant_id=? AND serial_asset_id=?",
             warehouseB, VENDOR_A_TENANT, serialWarehouseA));

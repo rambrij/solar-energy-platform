@@ -558,29 +558,123 @@ class P008SupplementalTenantDmlIsolationTest {
             "UPDATE pos_return_items SET tenant_id=? WHERE tenant_id=? AND return_id=? AND product_id=?",
             VENDOR_B_TENANT, VENDOR_A_TENANT, "p008-return-a", VENDOR_A_PRODUCT_ID));
 
+        // Seed valid same-tenant alternate returns on a different branch. These
+        // rows isolate the (tenant,branch,return) parent from the return-item and
+        // inventory parents on the disposition row.
+        long returnRegisterA = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM registers", Long.class);
+        long returnRegisterB = returnRegisterA + 1;
+        String returnSessionA = "p008-return-session-alt-a";
+        String returnSessionB = "p008-return-session-alt-b";
+        seedPosContext(VENDOR_A_TENANT, alternateBranchA, VENDOR_A, returnRegisterA, returnSessionA);
+        seedPosContext(VENDOR_B_TENANT, alternateBranchB, VENDOR_B, returnRegisterB, returnSessionB);
+        String alternatePosOrderA = "p008-pos-order-alt-a";
+        String alternatePosOrderB = "p008-pos-order-alt-b";
+        seedPosOrder(alternatePosOrderA, VENDOR_A_TENANT, alternateBranchA, VENDOR_A, returnSessionA,
+            "p008-pos-alt-a-key", "f".repeat(64), 8703L);
+        seedPosOrder(alternatePosOrderB, VENDOR_B_TENANT, alternateBranchB, VENDOR_B, returnSessionB,
+            "p008-pos-alt-b-key", "g".repeat(64), 8704L);
+        seedOrderItem(alternatePosOrderA, VENDOR_A_TENANT, VENDOR_A_PRODUCT_ID);
+        seedOrderItem(alternatePosOrderB, VENDOR_B_TENANT, VENDOR_B_PRODUCT_ID);
+        String alternateReturnA = "p008-return-alt-a";
+        String alternateReturnB = "p008-return-alt-b";
+        db.update(posReturn, alternateReturnA, VENDOR_A_TENANT, alternateBranchA, alternatePosOrderA,
+            VENDOR_A, returnSessionA, "p008-return-alt-a-key", "h".repeat(64));
+        db.update(posReturn, alternateReturnB, VENDOR_B_TENANT, alternateBranchB, alternatePosOrderB,
+            VENDOR_B, returnSessionB, "p008-return-alt-b-key", "i".repeat(64));
+        db.update(returnItem, VENDOR_A_TENANT, alternateReturnA, alternatePosOrderA, VENDOR_A_PRODUCT_ID,
+            "Vendor A alternate branch return item");
+        db.update(returnItem, VENDOR_B_TENANT, alternateReturnB, alternatePosOrderB, VENDOR_B_PRODUCT_ID,
+            "Vendor B alternate branch return item");
+
+        long productAWithoutReturnItem = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM products", Long.class);
+        long productBWithoutReturnItem = productAWithoutReturnItem + 1;
+        long productAWithoutInventory = productAWithoutReturnItem + 2;
+        long productBWithoutInventory = productAWithoutReturnItem + 3;
+        db.update("""
+            INSERT INTO products(id,tenant_id,sku,name,price,tax_rate,published,version)
+            VALUES(?,?,?,'P008 return-only product A',100.00,0.00,TRUE,0),
+                  (?,?,?,'P008 return-only product B',100.00,0.00,TRUE,0),
+                  (?,?,?,'P008 no-inventory product A',100.00,0.00,TRUE,0),
+                  (?,?,?,'P008 no-inventory product B',100.00,0.00,TRUE,0)
+            """,
+            productAWithoutReturnItem, VENDOR_A_TENANT, "P008-RETURN-ONLY-A",
+            productBWithoutReturnItem, VENDOR_B_TENANT, "P008-RETURN-ONLY-B",
+            productAWithoutInventory, VENDOR_A_TENANT, "P008-NO-INVENTORY-A",
+            productBWithoutInventory, VENDOR_B_TENANT, "P008-NO-INVENTORY-B");
+        seedOrderItem(POS_A, VENDOR_A_TENANT, productAWithoutReturnItem);
+        seedOrderItem(POS_B, VENDOR_B_TENANT, productBWithoutReturnItem);
+        seedOrderItem(POS_A, VENDOR_A_TENANT, productAWithoutInventory);
+        seedOrderItem(POS_B, VENDOR_B_TENANT, productBWithoutInventory);
+        db.update("INSERT INTO inventory(tenant_id,branch_id,product_id,quantity,reserved) VALUES(?,?,?,10,0),(?,?,?,10,0)",
+            VENDOR_A_TENANT, VENDOR_A_BRANCH, productAWithoutReturnItem,
+            VENDOR_B_TENANT, VENDOR_B_BRANCH, productBWithoutReturnItem);
+        // These two return items exist, but the corresponding inventory rows do not.
+        db.update(returnItem, VENDOR_A_TENANT, "p008-return-a", POS_A, productAWithoutInventory,
+            "Vendor A no-inventory return item");
+        db.update(returnItem, VENDOR_B_TENANT, "p008-return-b", POS_B, productBWithoutInventory,
+            "Vendor B no-inventory return item");
+
         String disposition = """
             INSERT INTO inventory_return_dispositions(tenant_id,branch_id,return_id,product_id,quantity,
                 disposition,received_condition,actor,created_at)
             VALUES(?,?,?,?,1,'RESTOCK','SELLABLE',?,CURRENT_TIMESTAMP)
             """;
+        // FK-PROOF: fk_return_dispositions_pos_stock_location same-tenant positive INSERT
+        // FK-PROOF: inventory_return_dispositions_ibfk_1 same-tenant positive INSERT
+        // FK-PROOF: inventory_return_dispositions_ibfk_2 same-tenant positive INSERT
+        // FK-PROOF: inventory_return_dispositions_ibfk_3 same-tenant positive INSERT
         db.update(disposition, VENDOR_A_TENANT, VENDOR_A_BRANCH, "p008-return-a", VENDOR_A_PRODUCT_ID, VENDOR_A);
         db.update(disposition, VENDOR_B_TENANT, VENDOR_B_BRANCH, "p008-return-b", VENDOR_B_PRODUCT_ID, VENDOR_B);
-        rejects("return disposition foreign return", () -> db.update(disposition,
-            VENDOR_A_TENANT, VENDOR_A_BRANCH, "p008-return-b", VENDOR_A_PRODUCT_ID, VENDOR_A));
-        rejects("return disposition foreign inventory product", () -> db.update(disposition,
-            VENDOR_A_TENANT, VENDOR_A_BRANCH, "p008-return-a", VENDOR_B_PRODUCT_ID, VENDOR_A));
-        rejects("return disposition UPDATE foreign return", () -> db.update(
-            "UPDATE inventory_return_dispositions SET return_id=? WHERE tenant_id=? AND branch_id=? AND return_id=? AND product_id=?",
-            "p008-return-b", VENDOR_A_TENANT, VENDOR_A_BRANCH, "p008-return-a", VENDOR_A_PRODUCT_ID));
-        rejects("return disposition UPDATE foreign product", () -> db.update(
-            "UPDATE inventory_return_dispositions SET product_id=? WHERE tenant_id=? AND branch_id=? AND return_id=? AND product_id=?",
-            VENDOR_B_PRODUCT_ID, VENDOR_A_TENANT, VENDOR_A_BRANCH, "p008-return-a", VENDOR_A_PRODUCT_ID));
-        rejects("return disposition UPDATE foreign branch", () -> db.update(
-            "UPDATE inventory_return_dispositions SET branch_id=? WHERE tenant_id=? AND branch_id=? AND return_id=? AND product_id=?",
-            VENDOR_B_BRANCH, VENDOR_A_TENANT, VENDOR_A_BRANCH, "p008-return-a", VENDOR_A_PRODUCT_ID));
-        rejects("return disposition UPDATE tenant substitution", () -> db.update(
-            "UPDATE inventory_return_dispositions SET tenant_id=? WHERE tenant_id=? AND branch_id=? AND return_id=? AND product_id=?",
-            VENDOR_B_TENANT, VENDOR_A_TENANT, VENDOR_A_BRANCH, "p008-return-a", VENDOR_A_PRODUCT_ID));
+
+        // FK-PROOF: inventory_return_dispositions_ibfk_1 foreign-parent INSERT
+        rejects("return disposition branch must match return INSERT", () -> db.update(disposition,
+            VENDOR_A_TENANT, VENDOR_A_BRANCH, alternateReturnA, VENDOR_A_PRODUCT_ID, VENDOR_A));
+        // FK-PROOF: inventory_return_dispositions_ibfk_1 foreign-parent UPDATE
+        rejects("return disposition UPDATE mismatched return branch", () -> db.update("""
+            UPDATE inventory_return_dispositions SET return_id=?
+            WHERE tenant_id=? AND branch_id=? AND return_id=? AND product_id=?
+            """, alternateReturnA, VENDOR_A_TENANT, VENDOR_A_BRANCH, "p008-return-a", VENDOR_A_PRODUCT_ID));
+        // Keep tenant-B inventory and return-item parents valid; only return.branch differs.
+        // FK-PROOF: inventory_return_dispositions_ibfk_1 tenant-substitution UPDATE
+        rejects("return disposition return-branch tenant substitution", () -> db.update("""
+            UPDATE inventory_return_dispositions SET tenant_id=?,branch_id=?,return_id=?,product_id=?,actor=?
+            WHERE tenant_id=? AND branch_id=? AND return_id=? AND product_id=?
+            """, VENDOR_B_TENANT, VENDOR_B_BRANCH, alternateReturnB, VENDOR_B_PRODUCT_ID, VENDOR_B,
+            VENDOR_A_TENANT, VENDOR_A_BRANCH, "p008-return-a", VENDOR_A_PRODUCT_ID));
+
+        // FK-PROOF: inventory_return_dispositions_ibfk_2 foreign-parent INSERT
+        rejects("return disposition missing return item INSERT", () -> db.update(disposition,
+            VENDOR_A_TENANT, VENDOR_A_BRANCH, "p008-return-a", productAWithoutReturnItem, VENDOR_A));
+        // FK-PROOF: inventory_return_dispositions_ibfk_2 foreign-parent UPDATE
+        rejects("return disposition UPDATE missing return item", () -> db.update("""
+            UPDATE inventory_return_dispositions SET product_id=?
+            WHERE tenant_id=? AND branch_id=? AND return_id=? AND product_id=?
+            """, productAWithoutReturnItem, VENDOR_A_TENANT, VENDOR_A_BRANCH, "p008-return-a", VENDOR_A_PRODUCT_ID));
+        // Keep the inventory and return parent valid for tenant B; the B return
+        // has no matching B return-item row for productAWithoutReturnItem.
+        // FK-PROOF: inventory_return_dispositions_ibfk_2 tenant-substitution UPDATE
+        rejects("return disposition return-item tenant substitution", () -> db.update("""
+            UPDATE inventory_return_dispositions SET tenant_id=?,branch_id=?,return_id=?,product_id=?,actor=?
+            WHERE tenant_id=? AND branch_id=? AND return_id=? AND product_id=?
+            """, VENDOR_B_TENANT, VENDOR_B_BRANCH, "p008-return-b", productBWithoutReturnItem, VENDOR_B,
+            VENDOR_A_TENANT, VENDOR_A_BRANCH, "p008-return-a", VENDOR_A_PRODUCT_ID));
+
+        // FK-PROOF: inventory_return_dispositions_ibfk_3 foreign-parent INSERT
+        rejects("return disposition missing inventory row INSERT", () -> db.update(disposition,
+            VENDOR_A_TENANT, VENDOR_A_BRANCH, "p008-return-a", productAWithoutInventory, VENDOR_A));
+        // FK-PROOF: inventory_return_dispositions_ibfk_3 foreign-parent UPDATE
+        rejects("return disposition UPDATE missing inventory row", () -> db.update("""
+            UPDATE inventory_return_dispositions SET product_id=?
+            WHERE tenant_id=? AND branch_id=? AND return_id=? AND product_id=?
+            """, productAWithoutInventory, VENDOR_A_TENANT, VENDOR_A_BRANCH, "p008-return-a", VENDOR_A_PRODUCT_ID));
+        // The B return-item exists, but B inventory for this product does not.
+        // FK-PROOF: inventory_return_dispositions_ibfk_3 tenant-substitution UPDATE
+        rejects("return disposition inventory tenant substitution", () -> db.update("""
+            UPDATE inventory_return_dispositions SET tenant_id=?,branch_id=?,return_id=?,product_id=?,actor=?
+            WHERE tenant_id=? AND branch_id=? AND return_id=? AND product_id=?
+            """, VENDOR_B_TENANT, VENDOR_B_BRANCH, "p008-return-b", productBWithoutInventory, VENDOR_B,
+            VENDOR_A_TENANT, VENDOR_A_BRANCH, "p008-return-a", VENDOR_A_PRODUCT_ID));
+
 
         assertThat(db.queryForObject("SELECT COUNT(*) FROM pos_cash_movements WHERE tenant_id IN (?,?)",
             Integer.class, VENDOR_A_TENANT, VENDOR_B_TENANT)).isEqualTo(2);

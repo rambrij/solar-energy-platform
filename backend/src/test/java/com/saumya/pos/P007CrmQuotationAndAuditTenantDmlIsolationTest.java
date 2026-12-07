@@ -123,7 +123,7 @@ class P007CrmQuotationAndAuditTenantDmlIsolationTest {
         rejects("POS session foreign reviewer INSERT", () -> db.update("""
             INSERT INTO pos_sessions(id,tenant_id,branch_id,cashier,register_id,state,opening_float,
                 reviewed_by,review_reason,reviewed_at)
-            VALUES('p007-reviewed-session-foreign-reviewer',?,?,?,?,'CLOSED',0.00,?,'P007 foreign reviewer',CURRENT_TIMESTAMP(6))
+            VALUES('p007-reviewer-foreign-a',?,?,?,?,'CLOSED',0.00,?,'P007 foreign reviewer',CURRENT_TIMESTAMP(6))
             """, VENDOR_A_TENANT, VENDOR_A_BRANCH, VENDOR_A, foreignReviewerRegister, VENDOR_B));
         rejects("POS session foreign cashier INSERT", () -> db.update("""
             INSERT INTO pos_sessions(id,tenant_id,branch_id,cashier,register_id,state,opening_float)
@@ -909,8 +909,8 @@ class P007CrmQuotationAndAuditTenantDmlIsolationTest {
                 boolean mysqlCheckConstraint = "HY000".equals(state) && sql.getErrorCode() == 3819;
                 boolean mysqlTriggerSignal = "45000".equals(state) && sql.getErrorCode() == 1644;
                 assertThat(integrityState || mysqlCheckConstraint || mysqlTriggerSignal)
-                    .as("expected SQL integrity/check-constraint state, got SQLState=%s errorCode=%s",
-                        state, sql.getErrorCode())
+                    .as("expected SQL integrity/check-constraint state, got SQLState=%s errorCode=%s message=%s",
+                        state, sql.getErrorCode(), sql.getMessage())
                     .isTrue();
             });
     }

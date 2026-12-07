@@ -1,6 +1,7 @@
 package com.saumya.pos;
 
 import com.saumya.pos.isolation.TenantIsolationFixture;
+import com.saumya.pos.isolation.ImmutableTenantAuditAssertions;
 import com.saumya.pos.isolation.TenantIsolationFixture.Seed;
 import java.math.BigDecimal;
 import java.sql.Timestamp;
@@ -479,6 +480,8 @@ class P007CrmQuotationAndAuditTenantDmlIsolationTest {
         rejects("payment account event UPDATE tenant substitution", () -> db.update(
             "UPDATE vendor_payment_account_events SET tenant_id=? WHERE tenant_id=? AND id=?",
             VENDOR_B_TENANT, VENDOR_A_TENANT, accountEventA));
+        ImmutableTenantAuditAssertions.assertAppendOnly(db, "vendor_payment_account_events",
+            "tenant_id=? AND id=?", VENDOR_A_TENANT, accountEventA);
 
         String image = """
             INSERT INTO product_image_metadata(id,tenant_id,product_id,object_key,content_type,byte_size,
@@ -628,6 +631,8 @@ class P007CrmQuotationAndAuditTenantDmlIsolationTest {
         rejects("tenant profile audit immutable UPDATE", () -> db.update(
             "UPDATE tenant_profile_audit_events SET actor_username=? WHERE tenant_id=? AND id=?",
             VENDOR_B, VENDOR_A_TENANT, profileAuditA));
+        ImmutableTenantAuditAssertions.assertAppendOnly(db, "tenant_profile_audit_events",
+            "tenant_id=? AND id=?", VENDOR_A_TENANT, profileAuditA);
 
         String branchEvent = """
             INSERT INTO branch_settings_events(id,tenant_id,branch_id,actor,reason,before_state,after_state,created_at)
@@ -690,6 +695,8 @@ class P007CrmQuotationAndAuditTenantDmlIsolationTest {
         rejects("SLA policy audit immutable UPDATE", () -> db.update(
             "UPDATE service_sla_policy_audit SET actor_username=? WHERE tenant_id=? AND id=?",
             VENDOR_B, VENDOR_A_TENANT, slaPolicyAuditA));
+        ImmutableTenantAuditAssertions.assertAppendOnly(db, "service_sla_policy_audit",
+            "tenant_id=? AND id=?", VENDOR_A_TENANT, slaPolicyAuditA);
         rejects("SLA policy audit foreign actor", () -> db.update(slaPolicyAudit, VENDOR_A_TENANT, VENDOR_B));
         assertThat(db.queryForObject("SELECT COUNT(*) FROM report_export_audit WHERE tenant_id IN (?,?)",
             Integer.class, VENDOR_A_TENANT, VENDOR_B_TENANT)).isEqualTo(2);

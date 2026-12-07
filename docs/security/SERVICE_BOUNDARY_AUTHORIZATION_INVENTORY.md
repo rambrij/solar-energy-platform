@@ -527,3 +527,11 @@ No production authorization behavior, schema, migration, FK definition or busine
 - The test invokes each method directly with an authenticated vendor context that has `POS_VIEW` but lacks refund-specific permissions. Each method must return 403 before refund, return, return-item, amount, event, sale-access or allocation collaborators are touched.
 - The controller-level authorization tests remain in place; this adds the missing service-boundary/no-side-effect layer rather than replacing controller enforcement.
 - This closes the six named method slices only. The full persisted role × tenant × branch × assigned-resource matrix and the direct-denial or source-backed public/trusted caller classification for every inventoried method remain open.
+
+
+### 10.21 Refund and return read-service direct-denial increment — 2026-12-07
+
+- Added denied-call/no-read assertions to `RefundHistoryServiceTest`, `RefundReportServiceTest`, `ReturnAuditServiceTest` and `ReturnQueueServiceTest`.
+- Each method is invoked with a valid same-tenant/branch scope but without the required refund/report/return permission. The direct service call returns 403 before the corresponding refund aggregate, return-case or return-event repository is queried.
+- Existing positive-path tests continue to assert the canonical tenant/branch predicates and assigned-register checks. No controller authorization or service policy was removed or relaxed.
+- This closes only these four read-service method slices; it does not close the exhaustive protected-resource selector matrix or remaining public-method classification in GAP-01.

@@ -1609,7 +1609,7 @@ class P202MysqlPersistenceIntegrationTest {
                         }
                         cause = cause.getCause();
                     }
-                    assertThat(sql)
+                    assertThat((Object) sql)
                             .as("the JDBC driver must expose the database FK violation for %s", relationship)
                             .isNotNull();
                     assertThat(sql.getErrorCode())

@@ -87,14 +87,14 @@ class P007CrmQuotationAndAuditTenantDmlIsolationTest {
             SELECT ?,?,?,?, ?,TRUE WHERE NOT EXISTS (
                 SELECT 1 FROM pos_stock_locations WHERE tenant_id=? AND branch_id=?
             )
-            """, VENDOR_A_TENANT, VENDOR_A_BRANCH, VENDOR_A_BRANCH, "P007_REGISTER_A",
+            """, VENDOR_A_TENANT, VENDOR_A_BRANCH, VENDOR_A_BRANCH, "POS_DEFAULT",
             "P007 register stock location A", VENDOR_A_TENANT, VENDOR_A_BRANCH);
         db.update("""
             INSERT INTO pos_stock_locations(tenant_id,branch_id,stock_location_id,location_code,display_name,active)
             SELECT ?,?,?,?, ?,TRUE WHERE NOT EXISTS (
                 SELECT 1 FROM pos_stock_locations WHERE tenant_id=? AND branch_id=?
             )
-            """, VENDOR_B_TENANT, VENDOR_B_BRANCH, VENDOR_B_BRANCH, "P007_REGISTER_B",
+            """, VENDOR_B_TENANT, VENDOR_B_BRANCH, VENDOR_B_BRANCH, "POS_DEFAULT",
             "P007 register stock location B", VENDOR_B_TENANT, VENDOR_B_BRANCH);
         db.update("INSERT INTO registers(id,tenant_id,branch_id) VALUES(?,?,?),(?,?,?)",
             REGISTER_A, VENDOR_A_TENANT, VENDOR_A_BRANCH,

@@ -44,6 +44,7 @@ import static org.springframework.http.MediaType.APPLICATION_JSON;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
@@ -75,6 +76,7 @@ class RuntimeAuthorizationPersistedRoleTest {
 
     @BeforeEach
     void seedPersistedViewOnlyActor() {
+        db.update("DELETE FROM products WHERE id IN (919103,919104)");
         // Remove the prior branch/resource fixture before rebuilding the base tenant.
         db.update("DELETE FROM pos_sessions WHERE id IN ('runtime-assigned-session','runtime-unassigned-session')");
         db.update("DELETE FROM employee_register_assignments WHERE tenant_id=91001 AND register_id IN (910910011,910910012)");
@@ -961,6 +963,60 @@ class RuntimeAuthorizationPersistedRoleTest {
         assertThat(db.queryForObject(
             "SELECT COUNT(*) FROM products WHERE tenant_id=91001 AND sku='VIEW-CANNOT-CREATE-001'",
             Integer.class)).isZero();
+    }
+
+    @Test
+    void persistedProductListSearchAndIdSelectorStayInsideAuthenticatedTenant() throws Exception {
+        db.update("INSERT INTO tenants(id,name,slug,legal_name,lifecycle_status) VALUES(91002,'Foreign Product Tenant','foreign-product-tenant','Foreign Product Tenant','ACTIVE')");
+        db.update("INSERT INTO branches(id,tenant_id,name) VALUES(91002,91002,'Foreign Product Branch')");
+        db.update("""
+            INSERT INTO products(id,tenant_id,sku,name,price,tax_rate,published,version)
+            VALUES(919103,91001,'RUNTIME-A-OWN-PRODUCT','Tenant A owned product',100.00,0.00,TRUE,0),
+                  (919104,91002,'RUNTIME-B-SECRET-PRODUCT','TENANT-B-SECRET solar panel',200.00,0.00,TRUE,0)
+            """);
+
+        Long roleId = db.queryForObject(
+            "SELECT id FROM vendor_roles WHERE tenant_id=91001 AND role_key='runtime-matrix-viewer'",
+            Long.class);
+        db.update("""
+            INSERT INTO vendor_role_permissions(tenant_id,role_id,permission,created_by)
+            VALUES(91001,?,'PRODUCT_UPDATE',?)
+            """, roleId, USER);
+        String token = bearerToken();
+
+        String listResponse = mvc.perform(get("/api/v1/vendor/products")
+                .header("Authorization", "Bearer " + token))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        JsonNode products = json.readTree(listResponse);
+        assertThat(products.path("items").findValuesAsText("id"))
+            .contains("919103").doesNotContain("919104");
+
+        String foreignSearch = mvc.perform(get("/api/v1/vendor/products")
+                .param("q", "TENANT-B-SECRET")
+                .header("Authorization", "Bearer " + token))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        JsonNode search = json.readTree(foreignSearch);
+        assertThat(search.path("items").isEmpty()).isTrue();
+        assertThat(search.path("totalElements").asLong()).isZero();
+
+        String update = json.writeValueAsString(Map.of(
+            "sku", "RUNTIME-B-SECRET-PRODUCT",
+            "name", "Tampered foreign product",
+            "published", true,
+            "expectedVersion", 0,
+            "reason", "Cross-tenant product selector regression"
+        ));
+        mvc.perform(put("/api/v1/vendor/products/919104").with(csrf())
+                .header("Authorization", "Bearer " + token)
+                .contentType(APPLICATION_JSON).content(update))
+            .andExpect(status().isNotFound());
+
+        assertThat(db.queryForObject(
+            "SELECT name FROM products WHERE tenant_id=91002 AND id=919104", String.class))
+            .isEqualTo("TENANT-B-SECRET solar panel");
+        assertThat(db.queryForObject(
+            "SELECT version FROM products WHERE tenant_id=91002 AND id=919104", Integer.class))
+            .isZero();
     }
 
     @Test

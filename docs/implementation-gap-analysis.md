@@ -421,3 +421,11 @@ The changes add tests and evidence documentation only. They do not alter the pro
 Added `CatalogProductSerialTrackingPolicyAuthorizationBoundaryTest` for the public catalogue-owned `ProductSerialTrackingPolicy.serialTrackingRequired` method. Direct service invocations now prove denial before the tenant-owned product lock for five invalid contexts: missing `INVENTORY_RECEIVE`, foreign tenant, foreign branch, mismatched actor, and customer/non-vendor context with a forged receive grant. Each denial must be HTTP 403 and leave the product repository untouched.
 
 This closes only one public-method evidence slice. GAP-01 remains IN PROGRESS: the persisted role × tenant × branch × assigned-resource matrix and direct-denial or explicit source-backed public/trusted caller evidence still need exhaustive reconciliation across the complete public service-method inventory. No production authorization, repository, schema or business rule was changed.
+
+
+
+## 23. GAP-01 trusted cleanup-facade evidence — 2026-12-07
+
+Added `ReservationCleanupTest` to verify the public compatibility `ReservationCleanup.sweep` method delegates exactly once to `DraftExpiryJob.scheduledCleanup`. It performs no independent cleanup or system-identity installation; the scheduled worker remains the sole trusted boundary that installs `SYSTEM_DRAFT_EXPIRY` around the authorized expiry operation.
+
+This supplies explicit trusted-caller evidence for the facade only. It does not close GAP-01's exhaustive method inventory, persisted role × tenant × branch × assigned-resource matrix, or remaining direct-denial evidence. No production source, permission, schema or business rule changed.

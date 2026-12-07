@@ -676,3 +676,11 @@ No new permission grant, role change, tenant-boundary change, database schema ch
 - The method returns the existing permission denial and does not invoke `DiscountPolicyService.maximum`, proving the tenant discount-policy read is behind the required permission check.
 - Zero-discount calculations and authorized discount pricing are unchanged. No grant, business rule, endpoint or schema changed.
 - GAP-01 remains **IN PROGRESS**; this closes one public-method denial-order slice only. The complete 407-method INV-SVC-008 classification and exhaustive INV-SVC-007 persisted actor/resource matrix remain outstanding. GAP-02 remains **ACCEPTED** for the unchanged schema.
+
+
+## 49. GAP-01 service SLA trusted-caller classification — 2026-12-08
+
+- Added `ServiceSlaTrustedCallerInventoryTest` to assert the exact component injection set for `ServiceSlaService` and the exact production call sites for its methods.
+- Public SLA ports that accept tenant or actor context are constrained to their intended callers: case clock creation from authorized case creation services, first-response/closure from service-domain collaborators, and breach processing from the scheduled worker using active tenant summaries. HTTP policies/dashboard operations remain behind the permission-protected controller.
+- No production code, grant, tenant policy, API contract or schema changed.
+- GAP-01 remains **IN PROGRESS**; the source-backed caller classification for the SLA family is an increment, not the complete 407-method INV-SVC-008 census or full INV-SVC-007 persisted matrix. GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema.

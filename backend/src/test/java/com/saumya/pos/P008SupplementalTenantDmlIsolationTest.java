@@ -565,22 +565,24 @@ class P008SupplementalTenantDmlIsolationTest {
         long returnRegisterB = returnRegisterA + 1;
         String returnSessionA = "p008-return-session-alt-a";
         String returnSessionB = "p008-return-session-alt-b";
-        seedPosContext(VENDOR_A_TENANT, alternateBranchA, VENDOR_A, returnRegisterA, returnSessionA);
-        seedPosContext(VENDOR_B_TENANT, alternateBranchB, VENDOR_B, returnRegisterB, returnSessionB);
+        String alternateCashierA = "p008-alt-cashier-a@example.test";
+        seedPosContext(VENDOR_A_TENANT, alternateBranchA, alternateCashierA, returnRegisterA, returnSessionA);
+        String alternateCashierB = "p008-alt-cashier-b@example.test";
+        seedPosContext(VENDOR_B_TENANT, alternateBranchB, alternateCashierB, returnRegisterB, returnSessionB);
         String alternatePosOrderA = "p008-pos-order-alt-a";
         String alternatePosOrderB = "p008-pos-order-alt-b";
-        seedPosOrder(alternatePosOrderA, VENDOR_A_TENANT, alternateBranchA, VENDOR_A, returnSessionA,
+        seedPosOrder(alternatePosOrderA, VENDOR_A_TENANT, alternateBranchA, alternateCashierA, returnSessionA,
             "p008-pos-alt-a-key", "f".repeat(64), 8703L);
-        seedPosOrder(alternatePosOrderB, VENDOR_B_TENANT, alternateBranchB, VENDOR_B, returnSessionB,
+        seedPosOrder(alternatePosOrderB, VENDOR_B_TENANT, alternateBranchB, alternateCashierB, returnSessionB,
             "p008-pos-alt-b-key", "g".repeat(64), 8704L);
         seedOrderItem(alternatePosOrderA, VENDOR_A_TENANT, VENDOR_A_PRODUCT_ID);
         seedOrderItem(alternatePosOrderB, VENDOR_B_TENANT, VENDOR_B_PRODUCT_ID);
         String alternateReturnA = "p008-return-alt-a";
         String alternateReturnB = "p008-return-alt-b";
         db.update(posReturn, alternateReturnA, VENDOR_A_TENANT, alternateBranchA, alternatePosOrderA,
-            VENDOR_A, returnSessionA, "p008-return-alt-a-key", "h".repeat(64));
+            alternateCashierA, returnSessionA, "p008-return-alt-a-key", "h".repeat(64));
         db.update(posReturn, alternateReturnB, VENDOR_B_TENANT, alternateBranchB, alternatePosOrderB,
-            VENDOR_B, returnSessionB, "p008-return-alt-b-key", "i".repeat(64));
+            alternateCashierB, returnSessionB, "p008-return-alt-b-key", "i".repeat(64));
         db.update(returnItem, VENDOR_A_TENANT, alternateReturnA, alternatePosOrderA, VENDOR_A_PRODUCT_ID,
             "Vendor A alternate branch return item");
         db.update(returnItem, VENDOR_B_TENANT, alternateReturnB, alternatePosOrderB, VENDOR_B_PRODUCT_ID,
@@ -1082,7 +1084,7 @@ class P008SupplementalTenantDmlIsolationTest {
             SELECT ?,?,?,?, ?,TRUE WHERE NOT EXISTS (
                 SELECT 1 FROM pos_stock_locations WHERE tenant_id=? AND branch_id=?
             )
-            """, tenant, branch, branch, "P008_SESSION_" + branch, "P008 session stock location",
+            """, tenant, branch, branch, "POS_DEFAULT", "P008 session stock location",
             tenant, branch);
         db.update("INSERT INTO registers(id,tenant_id,branch_id) VALUES(?,?,?)", register, tenant, branch);
         db.update("""

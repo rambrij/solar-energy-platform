@@ -170,8 +170,10 @@ class P006AdvancedTenantDmlIsolationTest {
             INSERT INTO online_return_events(tenant_id,return_id,actor_type,actor_id,event_type,customer_message,occurred_at)
             VALUES(?,?,'CUSTOMER',?,'REQUESTED','P006 event',CURRENT_TIMESTAMP)
             """;
+        // FK-PROOF: fk_online_return_event_return same-tenant positive INSERT
         db.update(eventSql, VENDOR_A_TENANT, "p006-return-a", CUSTOMER_A);
         db.update(eventSql, VENDOR_B_TENANT, "p006-return-b", CUSTOMER_B);
+        // FK-PROOF: fk_online_return_event_return foreign-parent INSERT
         rejects("online return event foreign parent", () -> db.update(eventSql,
             VENDOR_A_TENANT, "p006-return-b", CUSTOMER_A));
         rejects("online return event orphan parent", () -> db.update(eventSql,
@@ -185,6 +187,7 @@ class P006AdvancedTenantDmlIsolationTest {
         rejects("online return event UPDATE tenant substitution", () -> db.update(
             "UPDATE online_return_events SET tenant_id=? WHERE tenant_id=? AND id=?",
             VENDOR_B_TENANT, VENDOR_A_TENANT, returnEventA));
+        // FK-PROOF: fk_online_return_event_return immutable audit/event UPDATE DELETE rejection
         ImmutableTenantAuditAssertions.assertAppendOnly(db, "online_return_events",
             "tenant_id=? AND id=?", VENDOR_A_TENANT, returnEventA);
 

@@ -258,14 +258,36 @@
         }
       ],
       "evidence": {
-        "sameTenantPositiveInsert": "PENDING",
-        "foreignParentInsertRejected": "PENDING",
-        "foreignParentUpdateRejected": "PENDING",
-        "tenantSubstitutionUpdateRejected": "PENDING",
+        "sameTenantPositiveInsert": "PROVEN",
+        "foreignParentInsertRejected": "PROVEN",
+        "foreignParentUpdateRejected": "PROVEN",
+        "tenantSubstitutionUpdateRejected": "PROVEN",
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED"
+      "acceptanceStatus": "NOT_ACCEPTED",
+      "dmlEvidence": {
+        "sameTenantPositiveInsert": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
+          "method": "branchEmployeeAndPosStockLocationEdgesRejectForeignParentInsertUpdateAndTenantSubstitution",
+          "marker": "FK-PROOF: employees_ibfk_1 same-tenant positive INSERT"
+        },
+        "foreignParentInsertRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
+          "method": "branchEmployeeAndPosStockLocationEdgesRejectForeignParentInsertUpdateAndTenantSubstitution",
+          "marker": "FK-PROOF: employees_ibfk_1 foreign-parent INSERT"
+        },
+        "foreignParentUpdateRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
+          "method": "branchEmployeeAndPosStockLocationEdgesRejectForeignParentInsertUpdateAndTenantSubstitution",
+          "marker": "FK-PROOF: employees_ibfk_1 foreign-parent UPDATE"
+        },
+        "tenantSubstitutionUpdateRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
+          "method": "branchEmployeeAndPosStockLocationEdgesRejectForeignParentInsertUpdateAndTenantSubstitution",
+          "marker": "FK-PROOF: employees_ibfk_1 tenant-substitution UPDATE"
+        }
+      }
     },
     {
       "id": "fk_pos_stock_location_branch",
@@ -304,14 +326,36 @@
         }
       ],
       "evidence": {
-        "sameTenantPositiveInsert": "PENDING",
-        "foreignParentInsertRejected": "PENDING",
-        "foreignParentUpdateRejected": "PENDING",
-        "tenantSubstitutionUpdateRejected": "PENDING",
+        "sameTenantPositiveInsert": "PROVEN",
+        "foreignParentInsertRejected": "PROVEN",
+        "foreignParentUpdateRejected": "PROVEN",
+        "tenantSubstitutionUpdateRejected": "PROVEN",
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED"
+      "acceptanceStatus": "NOT_ACCEPTED",
+      "dmlEvidence": {
+        "sameTenantPositiveInsert": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
+          "method": "branchEmployeeAndPosStockLocationEdgesRejectForeignParentInsertUpdateAndTenantSubstitution",
+          "marker": "FK-PROOF: fk_pos_stock_location_branch same-tenant positive INSERT"
+        },
+        "foreignParentInsertRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
+          "method": "branchEmployeeAndPosStockLocationEdgesRejectForeignParentInsertUpdateAndTenantSubstitution",
+          "marker": "FK-PROOF: fk_pos_stock_location_branch foreign-parent INSERT"
+        },
+        "foreignParentUpdateRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
+          "method": "branchEmployeeAndPosStockLocationEdgesRejectForeignParentInsertUpdateAndTenantSubstitution",
+          "marker": "FK-PROOF: fk_pos_stock_location_branch foreign-parent UPDATE"
+        },
+        "tenantSubstitutionUpdateRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
+          "method": "branchEmployeeAndPosStockLocationEdgesRejectForeignParentInsertUpdateAndTenantSubstitution",
+          "marker": "FK-PROOF: fk_pos_stock_location_branch tenant-substitution UPDATE"
+        }
+      }
     },
     {
       "id": "product_categories_ibfk_1",
@@ -1342,14 +1386,36 @@
         }
       ],
       "evidence": {
-        "sameTenantPositiveInsert": "PENDING",
-        "foreignParentInsertRejected": "PENDING",
-        "foreignParentUpdateRejected": "PENDING",
-        "tenantSubstitutionUpdateRejected": "PENDING",
+        "sameTenantPositiveInsert": "PROVEN",
+        "foreignParentInsertRejected": "PROVEN",
+        "foreignParentUpdateRejected": "PROVEN",
+        "tenantSubstitutionUpdateRejected": "PROVEN",
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED"
+      "acceptanceStatus": "NOT_ACCEPTED",
+      "dmlEvidence": {
+        "sameTenantPositiveInsert": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
+          "method": "subscriptionEventsInvoicesAndPaymentsRejectForeignSubscriptionAndInvoiceParents",
+          "marker": "FK-PROOF: fk_sub_event_subscription_owner same-tenant positive INSERT"
+        },
+        "foreignParentInsertRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
+          "method": "subscriptionEventsInvoicesAndPaymentsRejectForeignSubscriptionAndInvoiceParents",
+          "marker": "FK-PROOF: fk_sub_event_subscription_owner foreign-parent INSERT"
+        },
+        "foreignParentUpdateRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
+          "method": "subscriptionEventsInvoicesAndPaymentsRejectForeignSubscriptionAndInvoiceParents",
+          "marker": "FK-PROOF: fk_sub_event_subscription_owner foreign-parent UPDATE"
+        },
+        "tenantSubstitutionUpdateRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
+          "method": "subscriptionEventsInvoicesAndPaymentsRejectForeignSubscriptionAndInvoiceParents",
+          "marker": "FK-PROOF: fk_sub_event_subscription_owner tenant-substitution UPDATE"
+        }
+      }
     },
     {
       "id": "fk_sub_invoice_subscription_owner",
@@ -1400,14 +1466,36 @@
         }
       ],
       "evidence": {
-        "sameTenantPositiveInsert": "PENDING",
-        "foreignParentInsertRejected": "PENDING",
-        "foreignParentUpdateRejected": "PENDING",
-        "tenantSubstitutionUpdateRejected": "PENDING",
+        "sameTenantPositiveInsert": "PROVEN",
+        "foreignParentInsertRejected": "PROVEN",
+        "foreignParentUpdateRejected": "PROVEN",
+        "tenantSubstitutionUpdateRejected": "PROVEN",
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED"
+      "acceptanceStatus": "NOT_ACCEPTED",
+      "dmlEvidence": {
+        "sameTenantPositiveInsert": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
+          "method": "subscriptionEventsInvoicesAndPaymentsRejectForeignSubscriptionAndInvoiceParents",
+          "marker": "FK-PROOF: fk_sub_invoice_subscription_owner same-tenant positive INSERT"
+        },
+        "foreignParentInsertRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
+          "method": "subscriptionEventsInvoicesAndPaymentsRejectForeignSubscriptionAndInvoiceParents",
+          "marker": "FK-PROOF: fk_sub_invoice_subscription_owner foreign-parent INSERT"
+        },
+        "foreignParentUpdateRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
+          "method": "subscriptionEventsInvoicesAndPaymentsRejectForeignSubscriptionAndInvoiceParents",
+          "marker": "FK-PROOF: fk_sub_invoice_subscription_owner foreign-parent UPDATE"
+        },
+        "tenantSubstitutionUpdateRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
+          "method": "subscriptionEventsInvoicesAndPaymentsRejectForeignSubscriptionAndInvoiceParents",
+          "marker": "FK-PROOF: fk_sub_invoice_subscription_owner tenant-substitution UPDATE"
+        }
+      }
     },
     {
       "id": "fk_vendor_access_audit_actor",
@@ -2637,14 +2725,36 @@
         }
       ],
       "evidence": {
-        "sameTenantPositiveInsert": "PENDING",
-        "foreignParentInsertRejected": "PENDING",
-        "foreignParentUpdateRejected": "PENDING",
-        "tenantSubstitutionUpdateRejected": "PENDING",
+        "sameTenantPositiveInsert": "PROVEN",
+        "foreignParentInsertRejected": "PROVEN",
+        "foreignParentUpdateRejected": "PROVEN",
+        "tenantSubstitutionUpdateRejected": "PROVEN",
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED"
+      "acceptanceStatus": "NOT_ACCEPTED",
+      "dmlEvidence": {
+        "sameTenantPositiveInsert": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
+          "method": "subscriptionEventsInvoicesAndPaymentsRejectForeignSubscriptionAndInvoiceParents",
+          "marker": "FK-PROOF: fk_sub_payment_invoice_owner same-tenant positive INSERT"
+        },
+        "foreignParentInsertRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
+          "method": "subscriptionEventsInvoicesAndPaymentsRejectForeignSubscriptionAndInvoiceParents",
+          "marker": "FK-PROOF: fk_sub_payment_invoice_owner foreign-parent INSERT"
+        },
+        "foreignParentUpdateRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
+          "method": "subscriptionEventsInvoicesAndPaymentsRejectForeignSubscriptionAndInvoiceParents",
+          "marker": "FK-PROOF: fk_sub_payment_invoice_owner foreign-parent UPDATE"
+        },
+        "tenantSubstitutionUpdateRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
+          "method": "subscriptionEventsInvoicesAndPaymentsRejectForeignSubscriptionAndInvoiceParents",
+          "marker": "FK-PROOF: fk_sub_payment_invoice_owner tenant-substitution UPDATE"
+        }
+      }
     },
     {
       "id": "fk_vendor_role_permission_actor",

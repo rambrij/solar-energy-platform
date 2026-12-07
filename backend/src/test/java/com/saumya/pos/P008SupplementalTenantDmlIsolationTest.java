@@ -110,15 +110,19 @@ class P008SupplementalTenantDmlIsolationTest {
             INSERT INTO catalog_promotions(tenant_id,product_id,percent,updated_by,reason,updated_at)
             VALUES(?,?,? ,?,'P008 promotion ownership probe',CURRENT_TIMESTAMP)
             """;
+        // FK-PROOF: catalog_promotions_ibfk_1 same-tenant positive INSERT
         db.update(promotion, VENDOR_A_TENANT, VENDOR_A_PRODUCT_ID, new java.math.BigDecimal("10.00"), VENDOR_A);
         db.update(promotion, VENDOR_B_TENANT, VENDOR_B_PRODUCT_ID, new java.math.BigDecimal("15.00"), VENDOR_B);
+        // FK-PROOF: catalog_promotions_ibfk_1 foreign-parent INSERT
         rejects("catalog promotion foreign product", () -> db.update(promotion,
             VENDOR_A_TENANT, VENDOR_B_PRODUCT_ID, new java.math.BigDecimal("10.00"), VENDOR_A));
         rejects("catalog promotion orphan product", () -> db.update(promotion,
             VENDOR_A_TENANT, 9_879_912L, new java.math.BigDecimal("10.00"), VENDOR_A));
+        // FK-PROOF: catalog_promotions_ibfk_1 foreign-parent UPDATE
         rejects("catalog promotion UPDATE foreign product", () -> db.update(
             "UPDATE catalog_promotions SET product_id=? WHERE tenant_id=? AND product_id=?",
             VENDOR_B_PRODUCT_ID, VENDOR_A_TENANT, VENDOR_A_PRODUCT_ID));
+        // FK-PROOF: catalog_promotions_ibfk_1 tenant-substitution UPDATE
         rejects("catalog promotion UPDATE tenant substitution", () -> db.update(
             "UPDATE catalog_promotions SET tenant_id=? WHERE tenant_id=? AND product_id=?",
             VENDOR_B_TENANT, VENDOR_A_TENANT, VENDOR_A_PRODUCT_ID));

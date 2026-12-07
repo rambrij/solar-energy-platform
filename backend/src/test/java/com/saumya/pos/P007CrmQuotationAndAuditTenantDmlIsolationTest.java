@@ -1008,14 +1008,18 @@ class P007CrmQuotationAndAuditTenantDmlIsolationTest {
             INSERT INTO branch_settings_events(id,tenant_id,branch_id,actor,reason,before_state,after_state,created_at)
             VALUES(?,?,?,?,'P007 branch change','{}','{}',CURRENT_TIMESTAMP)
             """;
+        // FK-PROOF: branch_settings_events_ibfk_1 same-tenant positive INSERT
         db.update(branchEvent, "p007-branch-a", VENDOR_A_TENANT, VENDOR_A_BRANCH, VENDOR_A);
         db.update(branchEvent, "p007-branch-b", VENDOR_B_TENANT, VENDOR_B_BRANCH, VENDOR_B);
+        // FK-PROOF: branch_settings_events_ibfk_1 foreign-parent INSERT
         rejects("branch settings event foreign branch", () -> db.update(branchEvent,
             "p007-branch-a-foreign", VENDOR_A_TENANT, VENDOR_B_BRANCH, VENDOR_A));
 
+        // FK-PROOF: branch_settings_events_ibfk_1 foreign-parent UPDATE
         rejects("branch settings event UPDATE foreign branch", () -> db.update(
             "UPDATE branch_settings_events SET branch_id=? WHERE tenant_id=? AND id=?",
             VENDOR_B_BRANCH, VENDOR_A_TENANT, "p007-branch-a"));
+        // FK-PROOF: branch_settings_events_ibfk_1 tenant-substitution UPDATE
         rejects("branch settings event UPDATE tenant substitution", () -> db.update(
             "UPDATE branch_settings_events SET tenant_id=? WHERE tenant_id=? AND id=?",
             VENDOR_B_TENANT, VENDOR_A_TENANT, "p007-branch-a"));
@@ -1025,16 +1029,20 @@ class P007CrmQuotationAndAuditTenantDmlIsolationTest {
                 actor,reason,created_at)
             VALUES(?,?,?,0.00,10.00,?,'P007 promotion',CURRENT_TIMESTAMP)
             """;
+        // FK-PROOF: catalog_promotion_audit_ibfk_1 same-tenant positive INSERT
         db.update(promotionAudit, "p007-promotion-a", VENDOR_A_TENANT, VENDOR_A_PRODUCT_ID, VENDOR_A);
         db.update(promotionAudit, "p007-promotion-b", VENDOR_B_TENANT, VENDOR_B_PRODUCT_ID, VENDOR_B);
+        // FK-PROOF: catalog_promotion_audit_ibfk_1 foreign-parent INSERT
         rejects("promotion audit foreign product", () -> db.update(promotionAudit,
             "p007-promotion-a-foreign", VENDOR_A_TENANT, VENDOR_B_PRODUCT_ID, VENDOR_A));
         rejects("promotion audit orphan product", () -> db.update(promotionAudit,
             "p007-promotion-a-orphan", VENDOR_A_TENANT, 9_879_909L, VENDOR_A));
 
+        // FK-PROOF: catalog_promotion_audit_ibfk_1 foreign-parent UPDATE
         rejects("promotion audit UPDATE foreign product", () -> db.update(
             "UPDATE catalog_promotion_audit SET product_id=? WHERE tenant_id=? AND id=?",
             VENDOR_B_PRODUCT_ID, VENDOR_A_TENANT, "p007-promotion-a"));
+        // FK-PROOF: catalog_promotion_audit_ibfk_1 tenant-substitution UPDATE
         rejects("promotion audit UPDATE tenant substitution", () -> db.update(
             "UPDATE catalog_promotion_audit SET tenant_id=? WHERE tenant_id=? AND id=?",
             VENDOR_B_TENANT, VENDOR_A_TENANT, "p007-promotion-a"));

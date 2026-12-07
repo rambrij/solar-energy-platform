@@ -310,6 +310,8 @@ class P004TenantIsolationTest {
             cartA, VENDOR_A_TENANT, CUSTOMER_A_ID);
         db.update("INSERT INTO carts(id,tenant_id,customer_id,state) VALUES(?,?,?,'ACTIVE')",
             cartB, VENDOR_B_TENANT, CUSTOMER_B_ID);
+        // FK-PROOF: cart_items_ibfk_1 same-tenant positive INSERT
+        // FK-PROOF: cart_items_ibfk_2 same-tenant positive INSERT
         db.update("""
             INSERT INTO cart_items(tenant_id,cart_id,product_id,quantity) VALUES(?,?,?,1)
             """, VENDOR_A_TENANT, cartA, VENDOR_A_PRODUCT_ID);
@@ -319,10 +321,12 @@ class P004TenantIsolationTest {
 
         // A child must belong to both its tenant-scoped cart and its
         // tenant-scoped product. Global customer identity does not weaken either FK.
+        // FK-PROOF: cart_items_ibfk_2 foreign-parent INSERT; cart edge remains valid
         assertThatThrownBy(() -> db.update("""
             INSERT INTO cart_items(tenant_id,cart_id,product_id,quantity) VALUES(?,?,?,1)
             """, VENDOR_A_TENANT, cartA, VENDOR_B_PRODUCT_ID))
             .isInstanceOf(DataIntegrityViolationException.class);
+        // FK-PROOF: cart_items_ibfk_1 foreign-parent INSERT; product edge remains valid
         assertThatThrownBy(() -> db.update("""
             INSERT INTO cart_items(tenant_id,cart_id,product_id,quantity) VALUES(?,?,?,1)
             """, VENDOR_A_TENANT, cartB, VENDOR_A_PRODUCT_ID))
@@ -335,13 +339,29 @@ class P004TenantIsolationTest {
             INSERT INTO cart_items(tenant_id,cart_id,product_id,quantity) VALUES(?,?,?,1)
             """, new Object[] {null, cartA, VENDOR_A_PRODUCT_ID}))
             .isInstanceOf(DataIntegrityViolationException.class);
+        // FK-PROOF: cart_items_ibfk_1 foreign-parent UPDATE
         assertThatThrownBy(() -> db.update(
             "UPDATE cart_items SET cart_id=? WHERE tenant_id=? AND product_id=?",
             cartB, VENDOR_A_TENANT, VENDOR_A_PRODUCT_ID))
             .isInstanceOf(DataIntegrityViolationException.class);
+        // FK-PROOF: cart_items_ibfk_2 foreign-parent UPDATE
         assertThatThrownBy(() -> db.update(
             "UPDATE cart_items SET product_id=? WHERE tenant_id=? AND cart_id=?",
             VENDOR_B_PRODUCT_ID, VENDOR_A_TENANT, cartA))
+            .isInstanceOf(DataIntegrityViolationException.class);
+        // Tenant substitution keeps the other composite parent valid so
+        // each failure is attributable to the FK named by the marker.
+        // FK-PROOF: cart_items_ibfk_1 tenant-substitution UPDATE
+        assertThatThrownBy(() -> db.update(
+            "UPDATE cart_items SET tenant_id=?,product_id=? WHERE tenant_id=? AND cart_id=? AND product_id=?",
+            VENDOR_B_TENANT, VENDOR_B_PRODUCT_ID, VENDOR_A_TENANT, cartA, VENDOR_A_PRODUCT_ID))
+            .as("cart_items_ibfk_1 rejects tenant substitution while product ownership remains valid")
+            .isInstanceOf(DataIntegrityViolationException.class);
+        // FK-PROOF: cart_items_ibfk_2 tenant-substitution UPDATE
+        assertThatThrownBy(() -> db.update(
+            "UPDATE cart_items SET tenant_id=?,cart_id=? WHERE tenant_id=? AND cart_id=? AND product_id=?",
+            VENDOR_B_TENANT, cartB, VENDOR_A_TENANT, cartA, VENDOR_A_PRODUCT_ID))
+            .as("cart_items_ibfk_2 rejects tenant substitution while cart ownership remains valid")
             .isInstanceOf(DataIntegrityViolationException.class);
         assertThatThrownBy(() -> db.update("""
             INSERT INTO cart_items(tenant_id,cart_id,product_id,quantity) VALUES(?,?,?,1)

@@ -1372,7 +1372,7 @@ class P202MysqlPersistenceIntegrationTest {
             assertThat(db.queryForObject("SELECT COUNT(*) FROM employee_register_assignments WHERE tenant_id=996001", Integer.class))
                     .isEqualTo(2);
             assertThat(db.queryForObject("SELECT COUNT(*) FROM vendor_access_audit_events WHERE tenant_id=996001", Integer.class))
-                    .isEqualTo(1);
+                    .isEqualTo(2);
 
             // vendor_roles -> employees(tenant_id, username)
             assertForeignKeyRejected("vendor_roles.created_by INSERT", () -> db.update("""

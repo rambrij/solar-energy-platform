@@ -169,6 +169,29 @@ class P007CrmQuotationAndAuditTenantDmlIsolationTest {
         rejects("POS order UPDATE foreign cashier", () -> db.update(
             "UPDATE orders SET cashier=? WHERE tenant_id=? AND id=?",
             VENDOR_B, VENDOR_A_TENANT, POS_ORDER_A));
+
+        long branchWithoutPosA = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM branches", Long.class);
+        long branchWithoutPosB = branchWithoutPosA + 1;
+        db.update("INSERT INTO branches(id,tenant_id,name) VALUES(?,?,?),(?,?,?)",
+            branchWithoutPosA, VENDOR_A_TENANT, "P007 branch without POS A",
+            branchWithoutPosB, VENDOR_B_TENANT, "P007 branch without POS B");
+        long registerWithoutPosA = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM registers", Long.class);
+        long registerWithoutPosB = registerWithoutPosA + 1;
+        db.update("INSERT INTO registers(id,tenant_id,branch_id) VALUES(?,?,?),(?,?,?)",
+            registerWithoutPosA, VENDOR_A_TENANT, branchWithoutPosA,
+            registerWithoutPosB, VENDOR_B_TENANT, branchWithoutPosB);
+        String sessionWithoutPosA = "p007-session-without-pos-a";
+        String sessionWithoutPosB = "p007-session-without-pos-b";
+        db.update("""
+            INSERT INTO pos_sessions(id,tenant_id,branch_id,cashier,register_id,state,opening_float)
+            VALUES(?,?,?,?,?,'OPEN',0),(?,?,?,?,?,'OPEN',0)
+            """, sessionWithoutPosA, VENDOR_A_TENANT, branchWithoutPosA, VENDOR_A, registerWithoutPosA,
+            sessionWithoutPosB, VENDOR_B_TENANT, branchWithoutPosB, VENDOR_B, registerWithoutPosB);
+
+        // FK-PROOF: fk_order_stock_branch same-tenant positive INSERT
+        // FK-PROOF: fk_orders_inventory_stock_location same-tenant positive INSERT
+        // FK-PROOF: fk_orders_pos_branch_stock_location same-tenant positive INSERT
+        // FK-PROOF: orders_ibfk_1 same-tenant positive INSERT
         String posOrderInsert = """
             INSERT INTO orders(id,tenant_id,branch_id,cashier,session_id,sales_channel,idempotency_key,
                 request_hash,total,cash_received,change_given,receipt_number,tax_invoice,status,stock_branch_id,payment_method)
@@ -177,9 +200,61 @@ class P007CrmQuotationAndAuditTenantDmlIsolationTest {
         rejects("POS order foreign session INSERT", () -> db.update(posOrderInsert,
             "p007-order-foreign-session", VENDOR_A_TENANT, VENDOR_A_BRANCH, VENDOR_A, SESSION_B,
             "p007-order-foreign-session-key", "e".repeat(64), 5791L, VENDOR_A_BRANCH));
+        // FK-PROOF: orders_ibfk_1 foreign-parent INSERT
         rejects("POS order foreign cashier INSERT", () -> db.update(posOrderInsert,
             "p007-order-foreign-cashier", VENDOR_A_TENANT, VENDOR_A_BRANCH, VENDOR_B, SESSION_A,
             "p007-order-foreign-cashier-key", "f".repeat(64), 5792L, VENDOR_A_BRANCH));
+        // FK-PROOF: fk_orders_inventory_stock_location foreign-parent INSERT
+        rejects("online order stock branch without POS stock location INSERT", () -> db.update("""
+            INSERT INTO orders(id,tenant_id,customer_id,sales_channel,idempotency_key,request_hash,total,tax_invoice,stock_branch_id)
+            VALUES('p007-online-order-no-stock-location',?,?,'ONLINE','p007-online-no-stock-location-key',?,100.00,FALSE,?)
+            """, VENDOR_A_TENANT, CUSTOMER_A_ID, "c".repeat(64), branchWithoutPosA));
+        // FK-PROOF: fk_orders_pos_branch_stock_location foreign-parent INSERT
+        rejects("POS order branch without POS stock location INSERT", () -> db.update(posOrderInsert,
+            "p007-pos-order-no-branch-location", VENDOR_A_TENANT, branchWithoutPosA, VENDOR_A, sessionWithoutPosA,
+            "p007-pos-no-branch-location-key", "d".repeat(64), 5793L, VENDOR_A_BRANCH));
+        // FK-PROOF: fk_orders_inventory_stock_location nullable-reference accepted
+        // FK-PROOF: fk_orders_pos_branch_stock_location nullable-reference accepted
+        // FK-PROOF: fk_order_stock_branch nullable-reference accepted
+        // FK-PROOF: orders_ibfk_1 nullable-reference accepted
+        db.update("""
+            INSERT INTO orders(id,tenant_id,customer_id,sales_channel,idempotency_key,request_hash,total,tax_invoice,stock_branch_id)
+            VALUES('p007-online-order-null-pos-context',?,?,'ONLINE','p007-online-null-pos-key',?,100.00,FALSE,NULL)
+            """, VENDOR_A_TENANT, CUSTOMER_A_ID, "e".repeat(64));
+        assertThat(db.queryForObject("""
+            SELECT stock_branch_id FROM orders WHERE tenant_id=? AND id='p007-online-order-null-pos-context'
+            """, Long.class, VENDOR_A_TENANT)).isNull();
+
+        // FK-PROOF: fk_orders_inventory_stock_location foreign-parent UPDATE
+        rejects("order UPDATE stock branch without POS location", () -> db.update(
+            "UPDATE orders SET stock_branch_id=? WHERE tenant_id=? AND id=?",
+            branchWithoutPosA, VENDOR_A_TENANT, POS_ORDER_A));
+        // FK-PROOF: fk_orders_pos_branch_stock_location foreign-parent UPDATE
+        rejects("order UPDATE branch without POS location", () -> db.update("""
+            UPDATE orders SET branch_id=?,session_id=? WHERE tenant_id=? AND id=?
+            """, branchWithoutPosA, sessionWithoutPosA, VENDOR_A_TENANT, POS_ORDER_A));
+        // FK-PROOF: orders_ibfk_1 foreign-parent UPDATE
+        rejects("POS order UPDATE foreign session", () -> db.update(
+            "UPDATE orders SET session_id=? WHERE tenant_id=? AND id=?",
+            SESSION_B, VENDOR_A_TENANT, POS_ORDER_A));
+        // FK-PROOF: fk_orders_inventory_stock_location tenant-substitution UPDATE
+        rejects("online order stock location tenant substitution", () -> db.update("""
+            UPDATE orders SET tenant_id=?,customer_id=?,stock_branch_id=?
+            WHERE tenant_id=? AND id='p007-online-order-null-pos-context'
+            """, VENDOR_B_TENANT, CUSTOMER_B_ID, branchWithoutPosB, VENDOR_A_TENANT));
+        // FK-PROOF: fk_orders_pos_branch_stock_location tenant-substitution UPDATE
+        rejects("POS order branch location tenant substitution", () -> db.update("""
+            UPDATE orders SET tenant_id=?,branch_id=?,cashier=?,session_id=?,stock_branch_id=?
+            WHERE tenant_id=? AND id=?
+            """, VENDOR_B_TENANT, branchWithoutPosB, VENDOR_B, sessionWithoutPosB, VENDOR_B_BRANCH,
+            VENDOR_A_TENANT, POS_ORDER_A));
+        // FK-PROOF: orders_ibfk_1 tenant-substitution UPDATE
+        rejects("POS order session tenant substitution", () -> db.update("""
+            UPDATE orders SET tenant_id=?,branch_id=?,cashier=?,session_id=?,stock_branch_id=?
+            WHERE tenant_id=? AND id=?
+            """, VENDOR_B_TENANT, VENDOR_B_BRANCH, VENDOR_A, SESSION_A, VENDOR_B_BRANCH,
+            VENDOR_A_TENANT, POS_ORDER_A));
+
         rejects("online order foreign stock-branch INSERT", () -> db.update("""
             INSERT INTO orders(id,tenant_id,customer_id,sales_channel,idempotency_key,request_hash,total,tax_invoice,stock_branch_id)
             VALUES('p007-online-order-foreign-stock',?,?,'ONLINE','p007-online-foreign-stock-key',?,100.00,FALSE,?)

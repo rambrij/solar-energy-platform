@@ -22,6 +22,7 @@ class ServiceBoundaryMethodInventoryTest {
 
         int checkedServices = 0;
         Set<String> inspectedNames = new HashSet<>();
+        Set<String> publicServiceNames = new HashSet<>();
         for (var candidate : scanner.findCandidateComponents("com.saumya.pos")) {
             Class<?> service = Class.forName(candidate.getBeanClassName());
             String simpleName = service.getSimpleName();
@@ -39,9 +40,10 @@ class ServiceBoundaryMethodInventoryTest {
                 }
             }
             // Some @Service collaborators intentionally expose no public
-            // methods: their transaction helpers are package-private and
-            // their caller contract is documented in §5 of the inventory.
+            // methods. Package-private hooks are documented outside §9 and
+            // must not inflate the public-method inventory.
             if (actual.isEmpty()) continue;
+            publicServiceNames.add(simpleName);
 
             Entry entry = requireInventoryEntry(inventory, simpleName, service.getName());
             assertThat(actual)
@@ -54,8 +56,12 @@ class ServiceBoundaryMethodInventoryTest {
             checkedServices++;
         }
 
+        assertThat(inventory.keySet())
+            .as("the inventory must not contain package-private hooks or service rows with no public methods")
+            .containsExactlyInAnyOrderElementsOf(publicServiceNames);
         assertThat(checkedServices)
-            .as("all concrete Spring service implementations must participate in the inventory regression")
+            .as("all concrete Spring service implementations with public methods must participate in the inventory regression")
+            .isEqualTo(publicServiceNames.size())
             .isGreaterThan(40);
     }
 

@@ -319,16 +319,21 @@ class P005OperationalTenantDmlIsolationTest {
             INSERT INTO inventory_receipt_serial_assets(tenant_id,branch_id,receipt_id,product_id,serial_number,recorded_by)
             VALUES(?,?,?,?,?,?)
             """;
+        // FK-PROOF: fk_inventory_receipt_serial_asset_receipt same-tenant positive INSERT
+        // FK-PROOF: fk_inventory_receipt_serial_asset_product same-tenant positive INSERT
+        // FK-PROOF: fk_inventory_receipt_serial_asset_actor same-tenant positive INSERT
         db.update(serial, VENDOR_A_TENANT, VENDOR_A_BRANCH, "p005-receipt-a",
             VENDOR_A_PRODUCT_ID, "P005-A-SERIAL-001", VENDOR_A);
         db.update(serial, VENDOR_B_TENANT, VENDOR_B_BRANCH, "p005-receipt-b",
             VENDOR_B_PRODUCT_ID, "P005-B-SERIAL-001", VENDOR_B);
+        // FK-PROOF: fk_inventory_receipt_serial_asset_receipt foreign-parent INSERT
         rejects("receipt serial foreign receipt/product", () -> db.update(serial,
             VENDOR_A_TENANT, VENDOR_A_BRANCH, "p005-receipt-b", VENDOR_A_PRODUCT_ID,
             "P005-A-SERIAL-FOREIGN", VENDOR_A));
         rejects("receipt serial foreign product", () -> db.update(serial,
             VENDOR_A_TENANT, VENDOR_A_BRANCH, "p005-receipt-a", VENDOR_B_PRODUCT_ID,
             "P005-A-SERIAL-FOREIGN-PRODUCT", VENDOR_A));
+        // FK-PROOF: fk_inventory_receipt_serial_asset_actor foreign-parent INSERT
         rejects("receipt serial foreign actor", () -> db.update(serial,
             VENDOR_A_TENANT, VENDOR_A_BRANCH, "p005-receipt-a", VENDOR_A_PRODUCT_ID,
             "P005-A-SERIAL-FOREIGN-ACTOR", VENDOR_B));
@@ -355,6 +360,9 @@ class P005OperationalTenantDmlIsolationTest {
         rejects("receipt serial UPDATE tenant substitution", () -> db.update(
             "UPDATE inventory_receipt_serial_assets SET tenant_id=? WHERE tenant_id=? AND serial_number=?",
             VENDOR_B_TENANT, VENDOR_A_TENANT, "P005-A-SERIAL-001"));
+        // FK-PROOF: fk_inventory_receipt_serial_asset_receipt immutable audit/event UPDATE DELETE rejection
+        // FK-PROOF: fk_inventory_receipt_serial_asset_product immutable audit/event UPDATE DELETE rejection
+        // FK-PROOF: fk_inventory_receipt_serial_asset_actor immutable audit/event UPDATE DELETE rejection
         ImmutableTenantAuditAssertions.assertAppendOnly(db, "inventory_receipt_serial_assets",
             "tenant_id=? AND serial_number=?", VENDOR_A_TENANT, "P005-A-SERIAL-001");
     }

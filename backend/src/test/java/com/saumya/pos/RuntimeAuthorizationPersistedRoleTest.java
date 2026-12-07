@@ -608,6 +608,134 @@ class RuntimeAuthorizationPersistedRoleTest {
     }
 
     @Test
+    @org.springframework.transaction.annotation.Transactional
+    void persistedWarrantyClaimAssignmentRestrictsSameRolePeersOnListAndIdSelectors() throws Exception {
+        String peer = "runtime.warranty-claim.peer@example.test";
+        String peerPassword = "RuntimeWarrantyClaimPeerPassword!2026";
+        long peerUserId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM users", Long.class);
+        db.update("INSERT INTO users(id,username,password_hash,enabled) VALUES(?,?,?,TRUE)",
+            peerUserId, peer, passwords.encode(peerPassword));
+        db.update("INSERT INTO employees(username,tenant_id,branch_id,enabled) VALUES(?,91001,91001,TRUE)",
+            peer);
+
+        long roleId = db.queryForObject(
+            "SELECT id FROM vendor_roles WHERE tenant_id=91001 AND role_key='runtime-matrix-viewer'",
+            Long.class);
+        db.update("""
+            INSERT INTO employee_role_assignments(tenant_id,branch_id,username,role_id,active,assigned_by)
+            VALUES(91001,91001,?,?,TRUE,?)
+            """, peer, roleId, USER);
+
+        assertThat(db.queryForObject("""
+            SELECT COUNT(*) FROM vendor_role_permissions
+            WHERE tenant_id=91001 AND role_id=? AND permission='SERVICE_VIEW'
+            """, Long.class, roleId)).isEqualTo(1L);
+        assertThat(db.queryForObject("""
+            SELECT COUNT(*) FROM vendor_role_permissions
+            WHERE tenant_id=91001 AND role_id=? AND permission='SERVICE_ASSIGN'
+            """, Long.class, roleId)).isZero();
+
+        String customerUsername = "runtime.warranty-claim.customer@example.test";
+        long customerUserId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM users", Long.class);
+        db.update("INSERT INTO users(id,username,password_hash,enabled) VALUES(?,?,?,TRUE)",
+            customerUserId, customerUsername, passwords.encode("RuntimeWarrantyClaimCustomerPassword!2026"));
+        long customerId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM customer_profiles", Long.class);
+        db.update("INSERT INTO customer_profiles(id,user_id,display_name) VALUES(?,?,?)",
+            customerId, customerUserId, "Runtime warranty claim matrix customer");
+
+        long productId = 919091L;
+        db.update("""
+            INSERT INTO products(id,tenant_id,sku,name,price,tax_rate,published,version)
+            VALUES(?,91001,'RUNTIME-WARRANTY-CLAIM','Runtime warranty claim product',100.00,0.00,TRUE,0)
+            """, productId);
+
+        String orderId = UUID.randomUUID().toString();
+        db.update("""
+            INSERT INTO orders(id,tenant_id,customer_id,sales_channel,idempotency_key,
+                request_hash,total,tax_invoice,status,payment_method,created_at)
+            VALUES(?,91001,?,'ONLINE',?, ?,100.00,FALSE,'PAID','MOCK_UPI',CURRENT_TIMESTAMP)
+            """, orderId, customerId, "runtime-warranty-claim-" + UUID.randomUUID(), "e".repeat(64));
+        db.update("""
+            INSERT INTO order_items(tenant_id,order_id,product_id,name,quantity,price,tax_rate,tax,total,
+                list_price,discount,discount_percent,manual_discount)
+            VALUES(91001,?,?,?,1,100.00,0.00,0.00,100.00,100.00,0.00,0.00,0.00)
+            """, orderId, productId, "Runtime warranty claim product");
+
+        java.time.LocalDate coverageStart = java.time.LocalDate.now(java.time.ZoneOffset.UTC).minusDays(1);
+        java.time.LocalDate coverageEnd = coverageStart.plusYears(5);
+        db.update("""
+            INSERT INTO warranty_records(tenant_id,order_id,product_id,coverage_start_date,
+                coverage_end_date,terms_summary,registration_reason,registered_by,registered_at)
+            VALUES(91001,?,?,?,?,?,?,?,CURRENT_TIMESTAMP)
+            """, orderId, productId, java.sql.Date.valueOf(coverageStart),
+            java.sql.Date.valueOf(coverageEnd), "Runtime warranty claim coverage",
+            "Persisted assignment authorization probe", USER);
+        long warrantyId = db.queryForObject(
+            "SELECT id FROM warranty_records WHERE tenant_id=91001 AND order_id=? AND product_id=?",
+            Long.class, orderId, productId);
+
+        String primaryClaimKey = UUID.randomUUID().toString();
+        String peerClaimKey = UUID.randomUUID().toString();
+        String unassignedClaimKey = UUID.randomUUID().toString();
+        String insertClaim = """
+            INSERT INTO warranty_claims(tenant_id,warranty_id,submitted_by,claim_key,subject,description,
+                status,assigned_to,submitted_at,updated_at,version)
+            VALUES(91001,?,?,?,? ,?,'SUBMITTED',?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,0)
+            """;
+        db.update(insertClaim, warrantyId, customerUsername, primaryClaimKey,
+            "Primary assigned warranty claim", "Primary employee assignment probe", USER);
+        db.update(insertClaim, warrantyId, customerUsername, peerClaimKey,
+            "Peer assigned warranty claim", "Peer employee assignment probe", peer);
+        db.update(insertClaim, warrantyId, customerUsername, unassignedClaimKey,
+            "Unassigned warranty claim", "Unassigned visibility probe", null);
+
+        long primaryClaimId = db.queryForObject(
+            "SELECT id FROM warranty_claims WHERE tenant_id=91001 AND claim_key=?",
+            Long.class, primaryClaimKey);
+        long peerClaimId = db.queryForObject(
+            "SELECT id FROM warranty_claims WHERE tenant_id=91001 AND claim_key=?",
+            Long.class, peerClaimKey);
+        long unassignedClaimId = db.queryForObject(
+            "SELECT id FROM warranty_claims WHERE tenant_id=91001 AND claim_key=?",
+            Long.class, unassignedClaimKey);
+
+        String primaryToken = bearerToken();
+        String peerToken = bearerToken(peer, peerPassword);
+
+        JsonNode primaryList = json.readTree(mvc.perform(get("/api/v1/vendor/warranty-claims")
+                .header("Authorization", "Bearer " + primaryToken))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(primaryList).hasSize(1);
+        assertThat(primaryList.get(0).path("id").asLong()).isEqualTo(primaryClaimId);
+
+        JsonNode peerList = json.readTree(mvc.perform(get("/api/v1/vendor/warranty-claims")
+                .header("Authorization", "Bearer " + peerToken))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(peerList).hasSize(1);
+        assertThat(peerList.get(0).path("id").asLong()).isEqualTo(peerClaimId);
+
+        mvc.perform(get("/api/v1/vendor/warranty-claims/" + primaryClaimId)
+                .header("Authorization", "Bearer " + primaryToken))
+            .andExpect(status().isOk());
+        mvc.perform(get("/api/v1/vendor/warranty-claims/" + peerClaimId)
+                .header("Authorization", "Bearer " + primaryToken))
+            .andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/vendor/warranty-claims/" + unassignedClaimId)
+                .header("Authorization", "Bearer " + primaryToken))
+            .andExpect(status().isNotFound());
+
+        mvc.perform(get("/api/v1/vendor/warranty-claims/" + peerClaimId)
+                .header("Authorization", "Bearer " + peerToken))
+            .andExpect(status().isOk());
+        mvc.perform(get("/api/v1/vendor/warranty-claims/" + primaryClaimId)
+                .header("Authorization", "Bearer " + peerToken))
+            .andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/vendor/warranty-claims/" + unassignedClaimId)
+                .header("Authorization", "Bearer " + peerToken))
+            .andExpect(status().isNotFound());
+    }
+
+    @Test
     void logoutWithRefreshCookieRevokesRefreshAndBearerButLeavesPublicApiAvailable() throws Exception {
         String body=json.writeValueAsString(Map.of("username",USER,"password",PASSWORD));
         var login=mvc.perform(post("/api/v1/auth/login").with(csrf()).contentType(APPLICATION_JSON).content(body))

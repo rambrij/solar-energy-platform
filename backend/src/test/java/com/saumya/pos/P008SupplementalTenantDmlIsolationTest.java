@@ -1,6 +1,7 @@
 package com.saumya.pos;
 
 import com.saumya.pos.isolation.TenantIsolationFixture;
+import com.saumya.pos.isolation.ImmutableTenantAuditAssertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -446,6 +447,8 @@ class P008SupplementalTenantDmlIsolationTest {
             "UPDATE warehouse_audit_events SET actor_username=? WHERE id=?", VENDOR_B, "p008-warehouse-audit-a"));
         rejects("warehouse audit UPDATE tenant substitution", () -> db.update(
             "UPDATE warehouse_audit_events SET tenant_id=? WHERE id=?", VENDOR_B_TENANT, "p008-warehouse-audit-a"));
+        ImmutableTenantAuditAssertions.assertAppendOnly(db, "warehouse_audit_events",
+            "tenant_id=? AND id=?", VENDOR_A_TENANT, "p008-warehouse-audit-a");
 
         String returnPolicy = """
             INSERT INTO online_return_policies(tenant_id,return_window_days,version,updated_by,updated_at)
@@ -468,6 +471,8 @@ class P008SupplementalTenantDmlIsolationTest {
             "UPDATE online_return_policy_events SET actor_username=? WHERE tenant_id=?", VENDOR_B, VENDOR_A_TENANT));
         rejects("online return policy event UPDATE tenant substitution", () -> db.update(
             "UPDATE online_return_policy_events SET tenant_id=? WHERE tenant_id=?", VENDOR_B_TENANT, VENDOR_A_TENANT));
+        ImmutableTenantAuditAssertions.assertAppendOnly(db, "online_return_policy_events",
+            "tenant_id=? AND actor_username=?", VENDOR_A_TENANT, VENDOR_A);
 
         long requestA = createServiceRequest(VENDOR_A_TENANT, ONLINE_A, VENDOR_A, "p008-service-a");
         long requestB = createServiceRequest(VENDOR_B_TENANT, ONLINE_B, VENDOR_B, "p008-service-b");
@@ -521,6 +526,8 @@ class P008SupplementalTenantDmlIsolationTest {
         rejects("SLA escalation event UPDATE foreign parent", () -> db.update(
             "UPDATE service_sla_escalation_events SET escalation_id=? WHERE tenant_id=? AND id=?",
             escalationB, VENDOR_A_TENANT, eventA));
+        ImmutableTenantAuditAssertions.assertAppendOnly(db, "service_sla_escalation_events",
+            "tenant_id=? AND id=?", VENDOR_A_TENANT, eventA);
 
         String policyAudit = """
             INSERT INTO service_sla_escalation_policy_audit(tenant_id,policy_id,case_type,priority,breach_type,
@@ -546,6 +553,8 @@ class P008SupplementalTenantDmlIsolationTest {
         rejects("SLA escalation policy audit UPDATE tenant substitution", () -> db.update(
             "UPDATE service_sla_escalation_policy_audit SET tenant_id=? WHERE tenant_id=? AND id=?",
             VENDOR_B_TENANT, VENDOR_A_TENANT, policyAuditA));
+        ImmutableTenantAuditAssertions.assertAppendOnly(db, "service_sla_escalation_policy_audit",
+            "tenant_id=? AND id=?", VENDOR_A_TENANT, policyAuditA);
 
         assertThat(db.queryForObject("SELECT COUNT(*) FROM service_sla_escalations WHERE tenant_id IN (?,?)",
             Integer.class, VENDOR_A_TENANT, VENDOR_B_TENANT)).isEqualTo(2);

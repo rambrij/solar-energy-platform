@@ -4027,6 +4027,9 @@ class PosTest {
 
  @Test void p006VendorWarrantyRegistrationIsTenantScopedOverPersistedHttpActor() throws Exception {
   multiVendorDemo();
+  // Warranty rows/events are append-only in production; isolate this probe with rollback instead of DELETE cleanup.
+  var testTransaction=transactions.getTransaction(new org.springframework.transaction.support.DefaultTransactionDefinition());
+  try {
 
   String customer="asha@customer.demo.test";
   asCustomer(customer,()->marketplace.put(949001,new CartService.Item(910301,1)));
@@ -4083,6 +4086,9 @@ class PosTest {
       Integer.class,draft.id())).isZero();
   assertThat(db.queryForObject(
       "SELECT COUNT(*) FROM warranty_events WHERE tenant_id=920001",Integer.class)).isZero();
+  } finally {
+    transactions.rollback(testTransaction);
+  }
  }
  @Test void p006CashierHttpChecksSameBranchUnassignedRegisterAndForeignSession() throws Exception {
   multiVendorDemo();

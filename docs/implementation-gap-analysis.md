@@ -479,3 +479,13 @@ No production authorization policy, tenant boundary, migration, FK definition or
 - Added direct denial/no-side-effect tests for `CheckoutReceiptService.receipt` and `CheckoutReceiptService.reprint`.
 - Missing receipt permissions and missing active register assignment are rejected before order, line, invoice, tender and buyer lookups. Reprint denial occurs before receipt read or audit append.
 - GAP-01 remains IN PROGRESS; this targeted increment does not close the exhaustive direct-denial/trusted-caller classification or persisted resource-selector matrix.
+
+
+## 29. GAP-01 DraftRecoveryService direct-denial increment — 2026-12-07
+
+- Extended `DraftRecoveryServiceTest` with direct denial cases for both public recovery entry points: POS recovery and customer recovery.
+- A denied POS actor receives 403 before the draft repository is queried. A denied customer actor receives 403 before customer identity resolution or draft repository access.
+- Existing positive-path tests retain evidence that POS draft recovery uses the server-resolved tenant, branch and cashier scope, while customer recovery resolves the authenticated customer identity.
+- This is a focused service-method increment, not GAP-01 acceptance. The complete persisted role × tenant × branch × assigned-resource matrix and the per-method direct-denial or explicit source-backed public/trusted caller classification remain outstanding.
+
+No production authorization, tenant boundary, repository query, schema, API or business rule was changed in this increment.

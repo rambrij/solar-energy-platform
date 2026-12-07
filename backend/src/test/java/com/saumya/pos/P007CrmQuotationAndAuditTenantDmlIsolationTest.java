@@ -398,6 +398,21 @@ class P007CrmQuotationAndAuditTenantDmlIsolationTest {
             VENDOR_A_TENANT, enquiryA, CUSTOMER_A_ID, VENDOR_B, VENDOR_A));
         rejects("quotation foreign updater INSERT", () -> db.update(quotationInsert,
             VENDOR_A_TENANT, enquiryA, CUSTOMER_A_ID, VENDOR_A, VENDOR_B));
+        // Positive control for the nullable tenant-qualified converted-order
+        // relationship: a CONVERTED quotation may point to its own tenant's
+        // existing POS order. Keep this distinct from the foreign-order probes.
+        db.update("""
+            INSERT INTO quotations(tenant_id,enquiry_id,customer_id,accepted_revision_number,
+                accepted_by_customer_id,accepted_at,converted_order_id,status,latest_revision_number,
+                created_by,updated_by,created_at,updated_at)
+            VALUES(?,?,?,?,?,CURRENT_TIMESTAMP,?,'CONVERTED',1,?,?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)
+            """, VENDOR_A_TENANT, enquiryA, CUSTOMER_A_ID, 1, CUSTOMER_A_ID,
+            POS_ORDER_A, VENDOR_A, VENDOR_A);
+        assertThat(db.queryForObject("""
+            SELECT converted_order_id FROM quotations
+            WHERE tenant_id=? AND converted_order_id=?
+            """, String.class, VENDOR_A_TENANT, POS_ORDER_A)).isEqualTo(POS_ORDER_A);
+
         rejects("quotation cross-tenant update", () -> db.update("""
             UPDATE quotations SET tenant_id=? WHERE tenant_id=? AND id=?
             """, VENDOR_B_TENANT, VENDOR_A_TENANT, quotationA));

@@ -23,6 +23,43 @@ class ShipmentServiceAuthorizationBoundaryTest {
   assertThatThrownBy(()->service.vendorSerialAssets(1)).isInstanceOf(ResponseStatusException.class);
   verifyNoInteractions(db);
  }
+
+ @Test void forgedCustomerShipmentPermissionsCannotEnterVendorMethods(){
+  var db=mock(JdbcTemplate.class);var auth=mock(AuthorizationContext.class);
+  when(auth.current()).thenReturn(new AuthorizationContext.Context("buyer@test",null,null,null,
+   Set.of("SHIPMENT_VIEW","SHIPMENT_UPDATE"),false,true,false));
+  var service=new ShipmentService(db,auth,mock(OrderHistoryService.class));
+
+  assertThatThrownBy(service::eligibleOrders).isInstanceOf(ResponseStatusException.class);
+  assertThatThrownBy(service::shipments).isInstanceOf(ResponseStatusException.class);
+  assertThatThrownBy(()->service.createShipment("owned-order","Carrier","TRACK",null,"reason"))
+   .isInstanceOf(ResponseStatusException.class);
+  assertThatThrownBy(()->service.addEvent(1L,"IN_TRANSIT","On the way","reason"))
+   .isInstanceOf(ResponseStatusException.class);
+  assertThatThrownBy(()->service.captureSerialAssets(1L,55L,List.of("SERIAL-1"),"reason"))
+   .isInstanceOf(ResponseStatusException.class);
+  assertThatThrownBy(()->service.vendorSerialAssets(1L)).isInstanceOf(ResponseStatusException.class);
+
+  verify(auth,times(6)).current();
+  verifyNoInteractions(db);
+ }
+
+ @Test void customerShipmentMethodsPropagateAuthenticatedOrderOwnershipDenialBeforeJdbc(){
+  var db=mock(JdbcTemplate.class);var history=mock(OrderHistoryService.class);
+  var denied=new ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN,"Authenticated customer identity required");
+  when(history.customerPaidOnlineOrderReferences("vendor@test")).thenThrow(denied);
+  when(history.customerOrderTenant("vendor@test","owned-order")).thenThrow(denied);
+  var service=new ShipmentService(db,mock(AuthorizationContext.class),history);
+
+  assertThatThrownBy(()->service.customerShipmentFeed("vendor@test")).isSameAs(denied);
+  assertThatThrownBy(()->service.customerShipments("vendor@test","owned-order")).isSameAs(denied);
+  assertThatThrownBy(()->service.customerSerialAssets("vendor@test","owned-order")).isSameAs(denied);
+
+  verify(history).customerPaidOnlineOrderReferences("vendor@test");
+  verify(history,times(2)).customerOrderTenant("vendor@test","owned-order");
+  verifyNoInteractions(db);
+ }
+
  @Test void customerTrackingUsesOnlyTheTenantFromAuthenticatedOwnedOrder(){
   var db=mock(JdbcTemplate.class);var auth=mock(AuthorizationContext.class);var orderHistory=mock(OrderHistoryService.class);
   when(orderHistory.customerOrderTenant("buyer@test","owned")).thenReturn(7L);

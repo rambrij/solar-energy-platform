@@ -467,8 +467,8 @@
       "permission": "SERVICE_CREATE",
       "scope": "AUTHENTICATED_VENDOR_TENANT_PAID_ONLINE_ORDER_ITEM",
       "expected": 201,
-      "test": "WarrantyControllerAuthorizationTest#serviceCreateCanRegisterWarranty",
-      "sideEffect": "Controller SERVICE_CREATE gate is tested with a mocked service; WarrantyServiceAuthorizationBoundaryTest#vendorRegistersPaidOrderItemWithImmutableAuditAndOutbox verifies tenant-qualified order locking, one immutable registration/event and outbox append. Persisted-actor HTTP registration remains a follow-up acceptance probe."
+      "test": "PosTest#p006VendorWarrantyRegistrationIsTenantScopedOverPersistedHttpActor",
+      "sideEffect": "A persisted Vendor A administrator JWT registers coverage for a real paid online order item (201), creating exactly one tenant-owned warranty and REGISTERED event. An authenticated accountant without SERVICE_CREATE is denied before any event append (403). A persisted Vendor B administrator with SERVICE_CREATE cannot register Vendor A's order (404); Vendor B warranty/event rows remain unchanged."
     },
     {
       "id": "P006-CUSTOMER-OWN-WARRANTY",

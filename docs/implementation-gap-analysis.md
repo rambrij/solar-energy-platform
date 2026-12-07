@@ -518,3 +518,13 @@ No production authorization policy, permission grant, tenant boundary, query, sc
 - GAP-01 remains IN PROGRESS. The new checks close only these named method slices; they do not complete INV-SVC-007's full persisted role × tenant × branch × assigned-resource selector matrix or INV-SVC-008's remaining method-level caller/denial reconciliation.
 
 No production authorization, tenant boundary, permission grant, schema, API or business workflow was changed in this increment.
+
+
+## 33. GAP-01 persisted-actor warranty registration increment — 2026-12-07
+
+- Added a real HTTP integration path in `PosTest#p006VendorWarrantyRegistrationIsTenantScopedOverPersistedHttpActor`. The fixture creates and pays an online customer order through the existing mock-payment flow, then calls the warranty registration route with JWTs issued from persisted vendor accounts.
+- Vendor A's persisted administrator registers the paid order item successfully (201), with one tenant-owned warranty record and one REGISTERED event. Vendor A's accountant without `SERVICE_CREATE` is rejected with 403 and cannot append an event. Vendor B's persisted administrator, despite having `SERVICE_CREATE`, receives 404 when attempting to register Vendor A's order; no Vendor B warranty or event is created.
+- Updated `P006-VENDOR-WARRANTY-TENANT-REGISTER` in the runtime authorization matrix to reference this integration test and describe its positive, missing-permission and cross-tenant outcomes.
+- GAP-01 remains IN PROGRESS. This closes one explicit persisted-actor route gap, not the full 407-method source classification or the persisted role × tenant × branch × assigned-resource selector matrix.
+
+No production authorization policy, tenant boundary, permission grant, schema, API or warranty business rule was changed in this increment.

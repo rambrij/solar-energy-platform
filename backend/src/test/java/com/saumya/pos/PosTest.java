@@ -4025,6 +4025,65 @@ class PosTest {
     .andExpect(status().isForbidden());
  }
 
+ @Test void p006VendorWarrantyRegistrationIsTenantScopedOverPersistedHttpActor() throws Exception {
+  multiVendorDemo();
+
+  String customer="asha@customer.demo.test";
+  asCustomer(customer,()->marketplace.put(949001,new CartService.Item(910301,1)));
+  var cart=asCustomer(customer,()->marketplace.cart(949001));
+  var draft=asCustomer(customer,()->checkout.online(customer,"p006-warranty-tenant-order",
+      new CheckoutService.OnlineDraft(cart.id())));
+  var attempt=asCustomer(customer,()->payments.start(customer,draft.id(),"UPI"));
+  asCustomer(customer,()->payments.confirm(customer,draft.id(),attempt.attemptId()));
+
+  assertThat(db.queryForObject(
+      "SELECT COUNT(*) FROM orders WHERE tenant_id=910001 AND id=? AND sales_channel='ONLINE' AND status='PAID' AND customer_id IS NOT NULL",
+      Integer.class,draft.id())).isEqualTo(1);
+
+  java.time.LocalDate start=java.time.LocalDate.now(java.time.ZoneOffset.UTC);
+  String request=json.writeValueAsString(new com.saumya.pos.warranty.WarrantyController.RegisterRequest(
+      draft.id(),910301L,start,start.plusYears(5),"Five-year solar module warranty",
+      "Persisted-actor tenant ownership acceptance probe"));
+
+  String vendorAToken=demoToken("admin@saumya.demo.test","SaumyaAdmin2026!");
+  var registered=mvc.perform(post("/api/v1/vendor/warranties")
+      .header("Authorization","Bearer "+vendorAToken).with(csrf())
+      .contentType("application/json").content(request))
+    .andExpect(status().isCreated())
+    .andExpect(jsonPath("$.orderId").value(draft.id()))
+    .andExpect(jsonPath("$.productId").value(910301))
+    .andReturn();
+  long warrantyId=json.readTree(registered.getResponse().getContentAsString()).get("id").asLong();
+
+  assertThat(db.queryForObject(
+      "SELECT COUNT(*) FROM warranty_records WHERE tenant_id=910001 AND id=? AND order_id=? AND product_id=910301",
+      Integer.class,warrantyId,draft.id())).isEqualTo(1);
+  assertThat(db.queryForObject(
+      "SELECT COUNT(*) FROM warranty_events WHERE tenant_id=910001 AND warranty_id=? AND event_type='REGISTERED'",
+      Integer.class,warrantyId)).isEqualTo(1);
+
+  int vendorAEventsBeforeDenied=db.queryForObject(
+      "SELECT COUNT(*) FROM warranty_events WHERE tenant_id=910001",Integer.class);
+  String accountantToken=demoToken("finance@saumya.demo.test","SaumyaFinance2026!");
+  mvc.perform(post("/api/v1/vendor/warranties")
+      .header("Authorization","Bearer "+accountantToken).with(csrf())
+      .contentType("application/json").content(request))
+    .andExpect(status().isForbidden());
+  assertThat(db.queryForObject(
+      "SELECT COUNT(*) FROM warranty_events WHERE tenant_id=910001",Integer.class))
+    .isEqualTo(vendorAEventsBeforeDenied);
+
+  String vendorBToken=demoToken("admin@helio.demo.test","HelioAdmin2026!");
+  mvc.perform(post("/api/v1/vendor/warranties")
+      .header("Authorization","Bearer "+vendorBToken).with(csrf())
+      .contentType("application/json").content(request))
+    .andExpect(status().isNotFound());
+  assertThat(db.queryForObject(
+      "SELECT COUNT(*) FROM warranty_records WHERE tenant_id=920001 AND order_id=? AND product_id=910301",
+      Integer.class,draft.id())).isZero();
+  assertThat(db.queryForObject(
+      "SELECT COUNT(*) FROM warranty_events WHERE tenant_id=920001",Integer.class)).isZero();
+ }
  @Test void p006CashierHttpChecksSameBranchUnassignedRegisterAndForeignSession() throws Exception {
   multiVendorDemo();
   long secondRegister=db.queryForObject("SELECT COALESCE(MAX(id),0)+100 FROM registers WHERE tenant_id=930001 AND branch_id=930001",Long.class);

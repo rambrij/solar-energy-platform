@@ -542,3 +542,11 @@ No production authorization behavior, schema, migration, FK definition or busine
 - Added `ReturnServiceAuthorizationBoundaryTest` for all five public return entry points: `eligibility`, `create`, `review`, `inspect` and `get`. A vendor context with only `POS_VIEW` is denied with 403 before return, item, event, sale-access or inventory collaborators are touched.
 - Extended `StockReceivingServiceTest` so the public receipt-list method also rejects a vendor actor without `INVENTORY_VIEW` before querying the receipt repository. Existing direct denial for `receive` without `INVENTORY_RECEIVE` remains in place.
 - These checks extend direct service-boundary evidence and do not replace controller authorization, tenant/branch ownership checks, register requirements or inventory transaction rules. GAP-01's full persisted actor/resource matrix and remaining method classifications remain open.
+
+
+### 10.23 Persisted-actor warranty registration / cross-tenant denial increment — 2026-12-07
+
+- Added `PosTest#p006VendorWarrantyRegistrationIsTenantScopedOverPersistedHttpActor` as a real HTTP integration probe for `POST /api/v1/vendor/warranties`. The test builds a paid online order through the existing customer checkout and mock-payment flow, then authenticates vendor actors through persisted users, tenant membership, roles and permissions.
+- The Vendor A administrator can register the warranty for the paid order item (201); the test verifies one tenant-owned warranty row and one `REGISTERED` warranty event. A Vendor A accountant without `SERVICE_CREATE` is denied (403) without an event append. A Vendor B administrator has `SERVICE_CREATE` but receives a non-disclosing 404 for Vendor A's order; Vendor B warranty/event rows remain unchanged.
+- The runtime authorization matrix now points `P006-VENDOR-WARRANTY-TENANT-REGISTER` to this persisted-actor HTTP test rather than relying only on a mocked controller test and separate service unit test.
+- This closes the named warranty-registration HTTP scenario only. GAP-01's complete role × tenant × branch × assigned-resource cross-product and remaining public-method direct-denial/trusted-caller reconciliation are still open.

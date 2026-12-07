@@ -193,16 +193,18 @@ class P007CrmQuotationAndAuditTenantDmlIsolationTest {
             branchWithoutPosB, VENDOR_B_TENANT, "P007 branch without POS B");
         long registerWithoutPosA = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM registers", Long.class);
         long registerWithoutPosB = registerWithoutPosA + 1;
-        db.update("INSERT INTO registers(id,tenant_id,branch_id) VALUES(?,?,?),(?,?,?)",
-            registerWithoutPosA, VENDOR_A_TENANT, branchWithoutPosA,
-            registerWithoutPosB, VENDOR_B_TENANT, branchWithoutPosB);
-        String sessionWithoutPosA = "p007-session-without-pos-a";
-        String sessionWithoutPosB = "p007-session-without-pos-b";
-        db.update("""
-            INSERT INTO pos_sessions(id,tenant_id,branch_id,cashier,register_id,state,opening_float)
-            VALUES(?,?,?,?,?,'OPEN',0),(?,?,?,?,?,'OPEN',0)
-            """, sessionWithoutPosA, VENDOR_A_TENANT, branchWithoutPosA, VENDOR_A, registerWithoutPosA,
-            sessionWithoutPosB, VENDOR_B_TENANT, branchWithoutPosB, VENDOR_B, registerWithoutPosB);
+        // A branch without a POS stock location must not be allowed to own a register.
+        rejects("register without POS stock location INSERT for vendor A", () -> db.update(
+            "INSERT INTO registers(id,tenant_id,branch_id) VALUES(?,?,?)",
+            registerWithoutPosA, VENDOR_A_TENANT, branchWithoutPosA));
+        rejects("register without POS stock location INSERT for vendor B", () -> db.update(
+            "INSERT INTO registers(id,tenant_id,branch_id) VALUES(?,?,?)",
+            registerWithoutPosB, VENDOR_B_TENANT, branchWithoutPosB));
+        // There can be no valid POS session for either rejected register. Use
+        // an existing same-tenant session in downstream order probes so the
+        // missing branch/stock-location relationship is the isolated failure.
+        String sessionWithoutPosA = SESSION_A;
+        String sessionWithoutPosB = SESSION_B;
 
         // FK-PROOF: fk_order_stock_branch same-tenant positive INSERT
         // FK-PROOF: fk_orders_inventory_stock_location same-tenant positive INSERT

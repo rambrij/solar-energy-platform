@@ -2,10 +2,22 @@ package com.saumya.pos.retail;
 
 import com.saumya.pos.retail.internal.BranchConfiguration;
 import com.saumya.pos.retail.internal.BranchConfigurationRepository;
+import com.saumya.pos.identity.AuthenticationService;
 import com.saumya.pos.security.AuthorizationContext;
 import com.saumya.pos.security.VendorWorkspaceDisplay;
 import com.saumya.pos.tenant.TenantLifecycleService;
 import java.util.Optional;
+import java.util.Arrays;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.regex.Pattern;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.stream.Stream;
+import org.springframework.beans.factory.config.BeanDefinition;
+import org.springframework.context.annotation.ClassPathScanningCandidateComponentProvider;
+import org.springframework.core.type.filter.AnnotationTypeFilter;
+import org.springframework.stereotype.Component;
 import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.*;
@@ -71,5 +83,41 @@ class VendorWorkspaceDisplayServiceTest {
         verify(authorization).current();
         verifyNoInteractions(branches, tenants);
     }
+
+    @Test
+    void displayPortHasOnlyTheAuthenticatedAccountPresentationConsumer() throws Exception {
+        var scanner = new ClassPathScanningCandidateComponentProvider(false);
+        scanner.addIncludeFilter(new AnnotationTypeFilter(Component.class, true));
+
+        Set<String> consumers = new TreeSet<>();
+        for (BeanDefinition candidate : scanner.findCandidateComponents("com.saumya.pos")) {
+            Class<?> component = Class.forName(candidate.getBeanClassName());
+            boolean fieldInjection = Arrays.stream(component.getDeclaredFields())
+                .anyMatch(field -> field.getType().equals(VendorWorkspaceDisplay.class));
+            boolean constructorInjection = Arrays.stream(component.getDeclaredConstructors())
+                .anyMatch(constructor -> Arrays.asList(constructor.getParameterTypes())
+                    .contains(VendorWorkspaceDisplay.class));
+            if (fieldInjection || constructorInjection) consumers.add(component.getName());
+        }
+
+        assertThat(consumers).containsExactly(AuthenticationService.class.getName());
+
+        Path sourceRoot = Set.of(Path.of("backend/src/main/java"), Path.of("src/main/java")).stream()
+            .filter(Files::isDirectory).findFirst()
+            .orElseThrow(() -> new AssertionError("Cannot locate backend production Java source root"));
+        Pattern invocation = Pattern.compile("\\\\bworkspaceDisplay\\\\s*\\\\.\\\\s*display\\\\s*\\\\(");
+        Set<String> callSites = new TreeSet<>();
+        try (Stream<Path> sources = Files.walk(sourceRoot)) {
+            for (Path source : sources.filter(Files::isRegularFile)
+                    .filter(file -> file.toString().endsWith(".java")).toList()) {
+                if (invocation.matcher(Files.readString(source)).find()) {
+                    callSites.add(sourceRoot.relativize(source).toString().replace(
+                        java.io.File.separatorChar, '/'));
+                }
+            }
+        }
+        assertThat(callSites).containsExactly("com/saumya/pos/identity/AuthenticationService.java");
+    }
+
 
 }

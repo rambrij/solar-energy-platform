@@ -12427,7 +12427,7 @@
         "foreignParentUpdateRejected": "NOT_APPLICABLE",
         "tenantSubstitutionUpdateRejected": "NOT_APPLICABLE",
         "nullableReferenceAccepted": "NOT_APPLICABLE",
-        "immutableAuditOrEventUpdateDeleteRejected": "PENDING"
+        "immutableAuditOrEventUpdateDeleteRejected": "PROVEN"
       },
       "acceptanceStatus": "NOT_ACCEPTED",
       "dmlEvidence": {
@@ -12435,6 +12435,11 @@
           "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
           "method": "shipmentSerialInstallationServiceAndWarrantyChildrenRejectForeignOwners",
           "marker": "FK-PROOF: fk_shipment_serial_asset_order same-tenant positive INSERT"
+        },
+        "immutableAuditOrEventUpdateDeleteRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "shipmentSerialInstallationServiceAndWarrantyChildrenRejectForeignOwners",
+          "marker": "FK-PROOF: fk_shipment_serial_asset_order immutable audit/event UPDATE DELETE rejection"
         }
       },
       "nonApplicableEvidence": {
@@ -12562,7 +12567,7 @@
         "foreignParentUpdateRejected": "NOT_APPLICABLE",
         "tenantSubstitutionUpdateRejected": "NOT_APPLICABLE",
         "nullableReferenceAccepted": "NOT_APPLICABLE",
-        "immutableAuditOrEventUpdateDeleteRejected": "PENDING"
+        "immutableAuditOrEventUpdateDeleteRejected": "PROVEN"
       },
       "acceptanceStatus": "NOT_ACCEPTED",
       "dmlEvidence": {
@@ -12570,6 +12575,11 @@
           "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
           "method": "shipmentSerialInstallationServiceAndWarrantyChildrenRejectForeignOwners",
           "marker": "FK-PROOF: fk_shipment_serial_asset_product same-tenant positive INSERT"
+        },
+        "immutableAuditOrEventUpdateDeleteRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "shipmentSerialInstallationServiceAndWarrantyChildrenRejectForeignOwners",
+          "marker": "FK-PROOF: fk_shipment_serial_asset_product immutable audit/event UPDATE DELETE rejection"
         }
       },
       "nonApplicableEvidence": {

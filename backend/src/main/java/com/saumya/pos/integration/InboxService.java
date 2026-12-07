@@ -12,7 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
  public record Inbound(String consumer,String providerId,Long tenant,String type,String payload){}
  private final InboxMessageRepository rows;private final ObjectMapper mapper;private final Clock clock;private final TenantLifecycleService tenants;
  public InboxService(InboxMessageRepository rows,ObjectMapper mapper,Clock clock,TenantLifecycleService tenants){this.rows=rows;this.mapper=mapper;this.clock=clock;this.tenants=tenants;}
- @Transactional public boolean consume(String consumer,String providerId,Long tenant,String type,Map<String,Object> payload,Consumer<Inbound> handler){
+ @Transactional boolean consume(String consumer,String providerId,Long tenant,String type,Map<String,Object> payload,Consumer<Inbound> handler){
   if(consumer==null||consumer.isBlank()||consumer.length()>100||providerId==null||providerId.isBlank()||providerId.length()>160||type==null||type.isBlank()||type.length()>120||payload==null||handler==null)throw new IllegalArgumentException("Invalid inbound event");
   if(tenant!=null&&(tenant<=0||!tenants.isActive(tenant)))throw new IllegalStateException("Tenant is not active");
   String json;try{json=mapper.writeValueAsString(payload);}catch(JsonProcessingException e){throw new IllegalArgumentException("Invalid inbound payload",e);}

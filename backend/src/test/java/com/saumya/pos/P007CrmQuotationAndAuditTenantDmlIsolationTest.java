@@ -390,6 +390,10 @@ class P007CrmQuotationAndAuditTenantDmlIsolationTest {
                 updated_by,created_at,updated_at)
             VALUES(?,?,?, ?, 'SCHEDULED',NULL,NULL,NULL,NULL,NULL,?,?,?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)
             """;
+        // FK-PROOF: fk_site_survey_enquiry same-tenant positive INSERT
+        // FK-PROOF: fk_site_survey_assignee same-tenant positive INSERT
+        // FK-PROOF: fk_site_survey_creator same-tenant positive INSERT
+        // FK-PROOF: fk_site_survey_updater same-tenant positive INSERT
         db.update(survey, VENDOR_A_TENANT, enquiryA, "Vendor A site", futureTimestamp(), VENDOR_A, VENDOR_A, VENDOR_A);
         db.update(survey, VENDOR_B_TENANT, enquiryB, "Vendor B site", futureTimestamp(), VENDOR_B, VENDOR_B, VENDOR_B);
         surveyA = db.queryForObject("SELECT id FROM site_surveys WHERE tenant_id=? AND enquiry_id=?",
@@ -399,22 +403,51 @@ class P007CrmQuotationAndAuditTenantDmlIsolationTest {
         rejects("site survey cross-tenant update", () -> db.update("""
             UPDATE site_surveys SET tenant_id=? WHERE tenant_id=? AND id=?
             """, VENDOR_B_TENANT, VENDOR_A_TENANT, surveyA));
+        // FK-PROOF: fk_site_survey_enquiry foreign-parent INSERT
         rejects("site survey foreign enquiry", () -> db.update(survey,
             VENDOR_A_TENANT, enquiryB, "foreign enquiry site", futureTimestamp(), VENDOR_A, VENDOR_A, VENDOR_A));
+        // FK-PROOF: fk_site_survey_assignee foreign-parent INSERT
         rejects("site survey foreign assigned employee", () -> db.update(survey,
             VENDOR_A_TENANT, enquiryA, "foreign assignee site", futureTimestamp(), VENDOR_B, VENDOR_A, VENDOR_A));
+        // FK-PROOF: fk_site_survey_creator foreign-parent INSERT
         rejects("site survey foreign creator", () -> db.update(survey,
             VENDOR_A_TENANT, enquiryA, "foreign creator site", futureTimestamp(), VENDOR_A, VENDOR_B, VENDOR_A));
+        // FK-PROOF: fk_site_survey_updater foreign-parent INSERT
         rejects("site survey foreign updater", () -> db.update(survey,
             VENDOR_A_TENANT, enquiryA, "foreign updater site", futureTimestamp(), VENDOR_A, VENDOR_A, VENDOR_B));
+        // FK-PROOF: fk_site_survey_enquiry foreign-parent UPDATE
         rejects("site survey UPDATE foreign enquiry", () -> db.update(
             "UPDATE site_surveys SET enquiry_id=? WHERE tenant_id=? AND id=?", enquiryB, VENDOR_A_TENANT, surveyA));
+        // FK-PROOF: fk_site_survey_assignee foreign-parent UPDATE
         rejects("site survey UPDATE foreign assignee", () -> db.update(
             "UPDATE site_surveys SET assigned_to=? WHERE tenant_id=? AND id=?", VENDOR_B, VENDOR_A_TENANT, surveyA));
+        // FK-PROOF: fk_site_survey_creator foreign-parent UPDATE
         rejects("site survey UPDATE foreign creator", () -> db.update(
             "UPDATE site_surveys SET created_by=? WHERE tenant_id=? AND id=?", VENDOR_B, VENDOR_A_TENANT, surveyA));
+        // FK-PROOF: fk_site_survey_updater foreign-parent UPDATE
         rejects("site survey UPDATE foreign updater", () -> db.update(
             "UPDATE site_surveys SET updated_by=? WHERE tenant_id=? AND id=?", VENDOR_B, VENDOR_A_TENANT, surveyA));
+        // Preserve the sibling parent tuples for each tenant substitution.
+        // FK-PROOF: fk_site_survey_enquiry tenant-substitution UPDATE
+        rejects("site survey enquiry tenant-substitution UPDATE", () -> db.update("""
+            UPDATE site_surveys SET tenant_id=?,assigned_to=?,created_by=?,updated_by=?
+             WHERE tenant_id=? AND id=?
+            """, VENDOR_B_TENANT, VENDOR_B, VENDOR_B, VENDOR_B, VENDOR_A_TENANT, surveyA));
+        // FK-PROOF: fk_site_survey_assignee tenant-substitution UPDATE
+        rejects("site survey assignee tenant-substitution UPDATE", () -> db.update("""
+            UPDATE site_surveys SET tenant_id=?,enquiry_id=?,created_by=?,updated_by=?
+             WHERE tenant_id=? AND id=?
+            """, VENDOR_B_TENANT, enquiryB, VENDOR_B, VENDOR_B, VENDOR_A_TENANT, surveyA));
+        // FK-PROOF: fk_site_survey_creator tenant-substitution UPDATE
+        rejects("site survey creator tenant-substitution UPDATE", () -> db.update("""
+            UPDATE site_surveys SET tenant_id=?,enquiry_id=?,assigned_to=?,updated_by=?
+             WHERE tenant_id=? AND id=?
+            """, VENDOR_B_TENANT, enquiryB, VENDOR_B, VENDOR_B, VENDOR_A_TENANT, surveyA));
+        // FK-PROOF: fk_site_survey_updater tenant-substitution UPDATE
+        rejects("site survey updater tenant-substitution UPDATE", () -> db.update("""
+            UPDATE site_surveys SET tenant_id=?,enquiry_id=?,assigned_to=?,created_by=?
+             WHERE tenant_id=? AND id=?
+            """, VENDOR_B_TENANT, enquiryB, VENDOR_B, VENDOR_B, VENDOR_A_TENANT, surveyA));
         rejects("site survey UPDATE tenant substitution", () -> db.update(
             "UPDATE site_surveys SET tenant_id=? WHERE tenant_id=? AND id=?", VENDOR_B_TENANT, VENDOR_A_TENANT, surveyA));
         rejects("site survey orphan enquiry", () -> db.update(survey,

@@ -681,3 +681,9 @@ No production authorization behavior, schema, migration, FK definition or busine
 - The source-call inventory requires policy/dashboard HTTP calls to remain in the controller; service-request and warranty-claim clock creation to remain in their respective authorized case-creation services; actor-bound first-response/closure calls to remain in their service-domain callers; and `processDueForTenant` to remain exclusive to the scheduled worker.
 - This classifies the service's public methods that accept tenant IDs, actor contexts or worker tenant summaries as trusted internal ports rather than independently exposed routes. Existing service-level vendor/permission checks and worker active-tenant selection remain unchanged.
 - No production authorization behavior, role grants, tenant scope, schema or lifecycle behavior changed. GAP-01 remains **IN PROGRESS** for the remaining method-level proofs and full persisted actor/resource matrix.
+
+### 10.41 CI startup-failure recovery checkpoint — 2026-12-08
+
+- The push-triggered workflow run `47900195689` for commit `18ea86782286aa7efeb8efadd6a2a850ff9db2c4` concluded with GitHub Actions `startup_failure` and created no jobs. This is a runner/workflow-startup failure; it produced no application test results and is not evidence of a passing or failing GAP-01 check.
+- GitHub rejected the failed-job retry request because the run was not retryable. A new push-triggered run is required to verify the current branch head.
+- This checkpoint changes no application code, authorization policy, role grant, tenant/branch boundary, schema or business workflow. GAP-01 remains **IN PROGRESS** pending fresh CI validation and the outstanding method-level and persisted actor/resource evidence.

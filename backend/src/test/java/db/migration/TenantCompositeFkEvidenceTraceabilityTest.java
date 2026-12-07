@@ -30,7 +30,6 @@ class TenantCompositeFkEvidenceTraceabilityTest {
 
         int provenClaims = 0;
         int edgesWithProof = 0;
-        int distinctChildTables = 0;
         java.util.Set<String> childTables = new java.util.HashSet<>();
         for (JsonNode edge : edges) {
             String edgeId = edge.path("id").asText();

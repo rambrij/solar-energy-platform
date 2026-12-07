@@ -98,6 +98,22 @@ class WarrantyServiceAuthorizationBoundaryTest {
             eq("WARRANTY.REGISTERED"),isNull(),anyMap());
     }
 
+    @Test void customerListAndDetailPropagateIdentityDenialBeforeWarrantyDatabaseAccess() {
+        when(orders.customerPaidOnlineOrderReferences("other@example.test"))
+            .thenThrow(new ResponseStatusException(
+                org.springframework.http.HttpStatus.FORBIDDEN, "Authenticated customer identity required"));
+
+        assertThatThrownBy(() -> service().customerList("other@example.test"))
+            .isInstanceOfSatisfying(ResponseStatusException.class,error ->
+                assertThat(error.getStatusCode()).isEqualTo(org.springframework.http.HttpStatus.FORBIDDEN));
+        assertThatThrownBy(() -> service().customerGet("other@example.test",88L))
+            .isInstanceOfSatisfying(ResponseStatusException.class,error ->
+                assertThat(error.getStatusCode()).isEqualTo(org.springframework.http.HttpStatus.FORBIDDEN));
+
+        verify(orders,times(2)).customerPaidOnlineOrderReferences("other@example.test");
+        verifyNoInteractions(db,outbox);
+    }
+
     @Test void customerListOnlyQueriesTenantOrderReferencesFromItsOwnPaidHistory() {
         when(orders.customerPaidOnlineOrderReferences("customer@example.test")).thenReturn(List.of(
             new OrderHistoryService.CustomerOrderReference("own-order",7L,"Vendor A")));

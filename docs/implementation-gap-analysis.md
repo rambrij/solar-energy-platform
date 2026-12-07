@@ -652,3 +652,11 @@ No new permission grant, role change, tenant-boundary change, database schema ch
 - Each employee receives exactly their own survey. This proves the service's list selector does not widen assigned-resource visibility when a user has LEAD_VIEW without LEAD_ASSIGN.
 - The fixture is transactional and rolls back. No production code, grant, tenant boundary, API contract, survey workflow or schema changed.
 - GAP-01 remains **IN PROGRESS**; this adds one persisted resource-family evidence slice but does not complete the exhaustive role × tenant × branch × assigned-resource matrix or the 407-method INV-SVC-008 classification. GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema.
+
+
+## 46. GAP-01 warranty customer-selector identity denial — 2026-12-08
+
+- Added a direct boundary test for `WarrantyService.customerList` and `WarrantyService.customerGet` where the supplied username is not the authenticated customer identity.
+- The guarded `OrderHistoryService.customerPaidOnlineOrderReferences` ownership port returns 403, and WarrantyService propagates the denial without touching its database or event outbox. Existing positive behavior remains limited to returned customer-owned tenant/order references.
+- No production authorization rule, customer identity policy, API contract, schema or warranty workflow changed.
+- GAP-01 remains **IN PROGRESS**; this closes two delegated-denial method slices only and does not complete the 407-method INV-SVC-008 classification or exhaustive persisted role/resource matrix. GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema.

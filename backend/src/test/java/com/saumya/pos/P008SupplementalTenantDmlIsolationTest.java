@@ -568,10 +568,14 @@ class P008SupplementalTenantDmlIsolationTest {
                 before_state,after_state,occurred_at)
             VALUES(?,?,?,?,'CREATED','P008 audit','{}','{}',CURRENT_TIMESTAMP(6))
             """;
+        // FK-PROOF: fk_warehouse_audit_warehouse same-tenant positive INSERT
+        // FK-PROOF: fk_warehouse_audit_actor same-tenant positive INSERT
         db.update(warehouseEvent, "p008-warehouse-audit-a", VENDOR_A_TENANT, warehouseA, VENDOR_A);
         db.update(warehouseEvent, "p008-warehouse-audit-b", VENDOR_B_TENANT, warehouseB, VENDOR_B);
+        // FK-PROOF: fk_warehouse_audit_warehouse foreign-parent INSERT
         rejects("warehouse audit foreign warehouse", () -> db.update(warehouseEvent,
             "p008-warehouse-audit-a-foreign", VENDOR_A_TENANT, warehouseB, VENDOR_A));
+        // FK-PROOF: fk_warehouse_audit_actor foreign-parent INSERT
         rejects("warehouse audit foreign employee", () -> db.update(warehouseEvent,
             "p008-warehouse-audit-a-actor", VENDOR_A_TENANT, warehouseA, VENDOR_B));
         rejects("warehouse audit UPDATE foreign warehouse", () -> db.update(
@@ -580,6 +584,8 @@ class P008SupplementalTenantDmlIsolationTest {
             "UPDATE warehouse_audit_events SET actor_username=? WHERE id=?", VENDOR_B, "p008-warehouse-audit-a"));
         rejects("warehouse audit UPDATE tenant substitution", () -> db.update(
             "UPDATE warehouse_audit_events SET tenant_id=? WHERE id=?", VENDOR_B_TENANT, "p008-warehouse-audit-a"));
+        // FK-PROOF: fk_warehouse_audit_warehouse immutable audit/event UPDATE DELETE rejection
+        // FK-PROOF: fk_warehouse_audit_actor immutable audit/event UPDATE DELETE rejection
         ImmutableTenantAuditAssertions.assertAppendOnly(db, "warehouse_audit_events",
             "tenant_id=? AND id=?", VENDOR_A_TENANT, "p008-warehouse-audit-a");
 
@@ -604,13 +610,16 @@ class P008SupplementalTenantDmlIsolationTest {
             INSERT INTO online_return_policy_events(tenant_id,actor_username,before_days,after_days,reason,occurred_at)
             VALUES(?,?,30,45,'P008 policy update',CURRENT_TIMESTAMP(6))
             """;
+        // FK-PROOF: fk_online_return_policy_event_actor same-tenant positive INSERT
         db.update(returnPolicyEvent, VENDOR_A_TENANT, VENDOR_A);
         db.update(returnPolicyEvent, VENDOR_B_TENANT, VENDOR_B);
+        // FK-PROOF: fk_online_return_policy_event_actor foreign-parent INSERT
         rejects("online return policy event foreign employee", () -> db.update(returnPolicyEvent, VENDOR_A_TENANT, VENDOR_B));
         rejects("online return policy event UPDATE foreign actor", () -> db.update(
             "UPDATE online_return_policy_events SET actor_username=? WHERE tenant_id=?", VENDOR_B, VENDOR_A_TENANT));
         rejects("online return policy event UPDATE tenant substitution", () -> db.update(
             "UPDATE online_return_policy_events SET tenant_id=? WHERE tenant_id=?", VENDOR_B_TENANT, VENDOR_A_TENANT));
+        // FK-PROOF: fk_online_return_policy_event_actor immutable audit/event UPDATE DELETE rejection
         ImmutableTenantAuditAssertions.assertAppendOnly(db, "online_return_policy_events",
             "tenant_id=? AND actor_username=?", VENDOR_A_TENANT, VENDOR_A);
 
@@ -731,14 +740,17 @@ class P008SupplementalTenantDmlIsolationTest {
                 detail,occurred_at)
             VALUES(?,?,'CREATED','SYSTEM','p008-scheduler','P008 escalation event',CURRENT_TIMESTAMP(6))
             """;
+        // FK-PROOF: fk_service_sla_escalation_event same-tenant positive INSERT
         db.update(escalationEvent, VENDOR_A_TENANT, escalationA);
         db.update(escalationEvent, VENDOR_B_TENANT, escalationB);
+        // FK-PROOF: fk_service_sla_escalation_event foreign-parent INSERT
         rejects("SLA escalation event foreign parent", () -> db.update(escalationEvent, VENDOR_A_TENANT, escalationB));
         Long eventA = db.queryForObject("SELECT id FROM service_sla_escalation_events WHERE tenant_id=? AND escalation_id=?",
             Long.class, VENDOR_A_TENANT, escalationA);
         rejects("SLA escalation event UPDATE foreign parent", () -> db.update(
             "UPDATE service_sla_escalation_events SET escalation_id=? WHERE tenant_id=? AND id=?",
             escalationB, VENDOR_A_TENANT, eventA));
+        // FK-PROOF: fk_service_sla_escalation_event immutable audit/event UPDATE DELETE rejection
         ImmutableTenantAuditAssertions.assertAppendOnly(db, "service_sla_escalation_events",
             "tenant_id=? AND id=?", VENDOR_A_TENANT, eventA);
 
@@ -749,10 +761,14 @@ class P008SupplementalTenantDmlIsolationTest {
             VALUES(?,?,'SERVICE_REQUEST','NORMAL','RESPONSE',1,'CREATED',NULL,NULL,NULL,
                 60,'SERVICE_MANAGER',TRUE,?,'P008 policy audit',CURRENT_TIMESTAMP(6))
             """;
+        // FK-PROOF: fk_service_sla_escalation_policy_audit_policy same-tenant positive INSERT
+        // FK-PROOF: fk_service_sla_escalation_policy_audit_actor same-tenant positive INSERT
         db.update(policyAudit, VENDOR_A_TENANT, policyA, VENDOR_A);
         db.update(policyAudit, VENDOR_B_TENANT, policyB, VENDOR_B);
+        // FK-PROOF: fk_service_sla_escalation_policy_audit_policy foreign-parent INSERT
         rejects("SLA escalation policy audit foreign policy", () -> db.update(policyAudit,
             VENDOR_A_TENANT, policyB, VENDOR_A));
+        // FK-PROOF: fk_service_sla_escalation_policy_audit_actor foreign-parent INSERT
         rejects("SLA escalation policy audit foreign employee", () -> db.update(policyAudit,
             VENDOR_A_TENANT, policyA, VENDOR_B));
         Long policyAuditA = db.queryForObject("SELECT id FROM service_sla_escalation_policy_audit WHERE tenant_id=? AND policy_id=? ORDER BY id DESC LIMIT 1",
@@ -766,6 +782,8 @@ class P008SupplementalTenantDmlIsolationTest {
         rejects("SLA escalation policy audit UPDATE tenant substitution", () -> db.update(
             "UPDATE service_sla_escalation_policy_audit SET tenant_id=? WHERE tenant_id=? AND id=?",
             VENDOR_B_TENANT, VENDOR_A_TENANT, policyAuditA));
+        // FK-PROOF: fk_service_sla_escalation_policy_audit_policy immutable audit/event UPDATE DELETE rejection
+        // FK-PROOF: fk_service_sla_escalation_policy_audit_actor immutable audit/event UPDATE DELETE rejection
         ImmutableTenantAuditAssertions.assertAppendOnly(db, "service_sla_escalation_policy_audit",
             "tenant_id=? AND id=?", VENDOR_A_TENANT, policyAuditA);
 

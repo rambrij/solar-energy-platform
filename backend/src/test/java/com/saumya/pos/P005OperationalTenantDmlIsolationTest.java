@@ -145,6 +145,8 @@ class P005OperationalTenantDmlIsolationTest {
             null, VENDOR_B);
         assertThat(db.queryForObject("SELECT installation_id FROM warranty_records WHERE tenant_id=? AND id=?",
             Long.class, VENDOR_B_TENANT, warrantyB)).isNull();
+        // FK-PROOF: fk_warranty_claim_coverage same-tenant positive INSERT
+        // FK-PROOF: fk_warranty_claim_assignee same-tenant positive INSERT
         long claimA = createWarrantyClaim(VENDOR_A_TENANT, warrantyA, VENDOR_A);
         long claimB = createWarrantyClaim(VENDOR_B_TENANT, warrantyB, null);
         assertThat(db.queryForObject("SELECT assigned_to FROM warranty_claims WHERE tenant_id=? AND id=?",
@@ -759,6 +761,9 @@ class P005OperationalTenantDmlIsolationTest {
         ImmutableTenantAuditAssertions.assertAppendOnly(db, "installation_checklist_events",
             "tenant_id=? AND installation_id=? AND item_key=?", VENDOR_A_TENANT, installationA, "P005-SAFETY");
 
+        // FK-PROOF: fk_service_request_order same-tenant positive INSERT
+        // FK-PROOF: fk_service_request_installation same-tenant positive INSERT
+        // FK-PROOF: fk_service_request_assignee same-tenant positive INSERT
         long requestA = createServiceRequest(VENDOR_A_TENANT, onlineOrderA, installationA, VENDOR_A, "p005-request-a");
         long requestB = createServiceRequest(VENDOR_B_TENANT, onlineOrderB, installationB, VENDOR_B, "p005-request-b");
         String serviceRequestInsert = """
@@ -766,27 +771,45 @@ class P005OperationalTenantDmlIsolationTest {
                 priority,status,assigned_to,created_by,created_by_actor,updated_by,updated_by_actor,created_at,updated_at)
             VALUES(?,?,?,?,'P005 FK probe','P005 FK probe','NORMAL','OPEN',?,?,'VENDOR',?,'VENDOR',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)
             """;
+        // FK-PROOF: fk_service_request_order foreign-parent INSERT
         rejects("service request foreign order INSERT", () -> db.update(serviceRequestInsert,
             "p005-fk-request-order", VENDOR_A_TENANT, onlineOrderB, installationA,
             VENDOR_A, VENDOR_A, VENDOR_A));
+        // FK-PROOF: fk_service_request_installation foreign-parent INSERT
         rejects("service request foreign installation INSERT", () -> db.update(serviceRequestInsert,
             "p005-fk-request-install", VENDOR_A_TENANT, onlineOrderA, installationB,
             VENDOR_A, VENDOR_A, VENDOR_A));
+        // FK-PROOF: fk_service_request_assignee foreign-parent INSERT
         rejects("service request foreign assignee INSERT", () -> db.update(serviceRequestInsert,
             "p005-fk-request-assignee", VENDOR_A_TENANT, onlineOrderA, installationA,
             VENDOR_B, VENDOR_A, VENDOR_A));
+        // FK-PROOF: fk_service_request_order foreign-parent UPDATE
         rejects("service request UPDATE foreign order", () -> db.update(
             "UPDATE service_requests SET order_id=? WHERE tenant_id=? AND id=?",
             onlineOrderB, VENDOR_A_TENANT, requestA));
+        // FK-PROOF: fk_service_request_installation foreign-parent UPDATE
         rejects("service request UPDATE foreign installation", () -> db.update(
             "UPDATE service_requests SET installation_id=? WHERE tenant_id=? AND id=?",
             installationB, VENDOR_A_TENANT, requestA));
+        // FK-PROOF: fk_service_request_assignee foreign-parent UPDATE
         rejects("service request UPDATE foreign assignee", () -> db.update(
             "UPDATE service_requests SET assigned_to=? WHERE tenant_id=? AND id=?",
             VENDOR_B, VENDOR_A_TENANT, requestA));
-        rejects("service request cross-tenant update", () -> db.update("""
-            UPDATE service_requests SET tenant_id=? WHERE tenant_id=? AND id=?
-            """, VENDOR_B_TENANT, VENDOR_A_TENANT, requestA));
+        // FK-PROOF: fk_service_request_order tenant-substitution UPDATE
+        rejects("service request order tenant substitution", () -> db.update("""
+            UPDATE service_requests SET tenant_id=?,installation_id=?,assigned_to=?
+            WHERE tenant_id=? AND id=?
+            """, VENDOR_B_TENANT, installationB, VENDOR_B, VENDOR_A_TENANT, requestA));
+        // FK-PROOF: fk_service_request_installation tenant-substitution UPDATE
+        rejects("service request installation tenant substitution", () -> db.update("""
+            UPDATE service_requests SET tenant_id=?,order_id=?,assigned_to=?
+            WHERE tenant_id=? AND id=?
+            """, VENDOR_B_TENANT, onlineOrderB, VENDOR_B, VENDOR_A_TENANT, requestA));
+        // FK-PROOF: fk_service_request_assignee tenant-substitution UPDATE
+        rejects("service request assignee tenant substitution", () -> db.update("""
+            UPDATE service_requests SET tenant_id=?,order_id=?,installation_id=?
+            WHERE tenant_id=? AND id=?
+            """, VENDOR_B_TENANT, onlineOrderB, installationB, VENDOR_A_TENANT, requestA));
         String requestEvent = """
             INSERT INTO service_request_events(tenant_id,service_request_id,actor_type,actor_id,event_type,
                 to_status,note,customer_visible,occurred_at)
@@ -805,6 +828,7 @@ class P005OperationalTenantDmlIsolationTest {
         ImmutableTenantAuditAssertions.assertAppendOnly(db, "service_request_events",
             "tenant_id=? AND id=?", VENDOR_A_TENANT, requestEventA);
 
+        // FK-PROOF: fk_service_case_sla_request same-tenant positive INSERT
         long slaA = createSla(VENDOR_A_TENANT, requestA);
         long slaB = createSla(VENDOR_B_TENANT, requestB);
         java.sql.Timestamp slaOpened = java.sql.Timestamp.from(java.time.Instant.now());
@@ -816,11 +840,17 @@ class P005OperationalTenantDmlIsolationTest {
                 created_at,updated_at)
             VALUES(?,'SERVICE_REQUEST',?,NULL,'NORMAL',60,240,?,?,?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)
             """;
+        // FK-PROOF: fk_service_case_sla_request foreign-parent INSERT
         rejects("service case SLA foreign request INSERT", () -> db.update(slaRequestInsert,
             VENDOR_A_TENANT, requestB, slaOpened, slaResponseDue, slaResolutionDue));
+        // FK-PROOF: fk_service_case_sla_request foreign-parent UPDATE
         rejects("service case SLA UPDATE foreign request", () -> db.update(
             "UPDATE service_case_sla SET service_request_id=? WHERE tenant_id=? AND id=?",
             requestB, VENDOR_A_TENANT, slaA));
+        // FK-PROOF: fk_service_case_sla_request tenant-substitution UPDATE
+        rejects("service case SLA request tenant substitution", () -> db.update(
+            "UPDATE service_case_sla SET tenant_id=? WHERE tenant_id=? AND id=?",
+            VENDOR_B_TENANT, VENDOR_A_TENANT, slaA));
         String slaEvent = """
             INSERT INTO service_sla_events(tenant_id,service_case_sla_id,event_type,actor_type,actor_id,detail,occurred_at)
             VALUES(?,?,'SLA_STARTED','SYSTEM','p005-test-worker','P005 SLA event',CURRENT_TIMESTAMP)
@@ -903,16 +933,30 @@ class P005OperationalTenantDmlIsolationTest {
                 assigned_to,submitted_at,updated_at)
             VALUES(?,?,'p005-customer@example.test',?,'P005 FK claim','P005 FK claim',?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)
             """;
+        // FK-PROOF: fk_warranty_claim_coverage foreign-parent INSERT
         rejects("warranty claim foreign coverage INSERT", () -> db.update(claimInsert,
             VENDOR_A_TENANT, warrantyB, "p005-fk-claim-coverage", VENDOR_A));
+        // FK-PROOF: fk_warranty_claim_assignee foreign-parent INSERT
         rejects("warranty claim foreign assignee INSERT", () -> db.update(claimInsert,
             VENDOR_A_TENANT, warrantyA, "p005-fk-claim-assignee", VENDOR_B));
+        // FK-PROOF: fk_warranty_claim_coverage foreign-parent UPDATE
         rejects("warranty claim UPDATE foreign coverage", () -> db.update(
             "UPDATE warranty_claims SET warranty_id=? WHERE tenant_id=? AND id=?",
             warrantyB, VENDOR_A_TENANT, claimA));
+        // FK-PROOF: fk_warranty_claim_assignee foreign-parent UPDATE
         rejects("warranty claim UPDATE foreign assignee", () -> db.update(
             "UPDATE warranty_claims SET assigned_to=? WHERE tenant_id=? AND id=?",
             VENDOR_B, VENDOR_A_TENANT, claimA));
+        // FK-PROOF: fk_warranty_claim_coverage tenant-substitution UPDATE
+        rejects("warranty claim coverage tenant substitution", () -> db.update("""
+            UPDATE warranty_claims SET tenant_id=?,assigned_to=?
+            WHERE tenant_id=? AND id=?
+            """, VENDOR_B_TENANT, VENDOR_B, VENDOR_A_TENANT, claimA));
+        // FK-PROOF: fk_warranty_claim_assignee tenant-substitution UPDATE
+        rejects("warranty claim assignee tenant substitution", () -> db.update("""
+            UPDATE warranty_claims SET tenant_id=?,warranty_id=?
+            WHERE tenant_id=? AND id=?
+            """, VENDOR_B_TENANT, warrantyB, VENDOR_A_TENANT, claimA));
         String claimEvent = """
             INSERT INTO warranty_claim_events(tenant_id,claim_id,actor_type,actor_id,event_type,to_status,note,customer_visible,occurred_at)
             VALUES(?,?,'VENDOR',?,'ASSIGNED','ASSIGNED','P005 claim event',TRUE,CURRENT_TIMESTAMP)
@@ -930,6 +974,7 @@ class P005OperationalTenantDmlIsolationTest {
         ImmutableTenantAuditAssertions.assertAppendOnly(db, "warranty_claim_events",
             "tenant_id=? AND id=?", VENDOR_A_TENANT, claimEventA);
 
+        // FK-PROOF: fk_service_case_sla_claim same-tenant positive INSERT
         Long claimSlaA = createClaimSla(VENDOR_A_TENANT, claimA);
         Long claimSlaB = createClaimSla(VENDOR_B_TENANT, claimB);
         assertThat(db.queryForObject("SELECT service_request_id FROM service_case_sla WHERE tenant_id=? AND id=?",
@@ -945,11 +990,17 @@ class P005OperationalTenantDmlIsolationTest {
                 created_at,updated_at)
             VALUES(?,'WARRANTY_CLAIM',NULL,?,'NORMAL',60,240,?,?,?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)
             """;
+        // FK-PROOF: fk_service_case_sla_claim foreign-parent INSERT
         rejects("service case SLA foreign claim INSERT", () -> db.update(claimSlaInsert,
             VENDOR_A_TENANT, claimB, claimSlaOpened, claimSlaResponseDue, claimSlaResolutionDue));
+        // FK-PROOF: fk_service_case_sla_claim foreign-parent UPDATE
         rejects("service case SLA UPDATE foreign claim", () -> db.update(
             "UPDATE service_case_sla SET warranty_claim_id=? WHERE tenant_id=? AND id=?",
             claimB, VENDOR_A_TENANT, claimSlaA));
+        // FK-PROOF: fk_service_case_sla_claim tenant-substitution UPDATE
+        rejects("service case SLA claim tenant substitution", () -> db.update(
+            "UPDATE service_case_sla SET tenant_id=? WHERE tenant_id=? AND id=?",
+            VENDOR_B_TENANT, VENDOR_A_TENANT, claimSlaA));
 
         String evidence = """
             INSERT INTO warranty_claim_evidence(id,tenant_id,claim_id,object_key,original_file_name,

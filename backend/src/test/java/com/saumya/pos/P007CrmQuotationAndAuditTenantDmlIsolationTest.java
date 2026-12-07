@@ -692,6 +692,11 @@ class P007CrmQuotationAndAuditTenantDmlIsolationTest {
         Long slaPolicyAuditA = db.queryForObject(
             "SELECT id FROM service_sla_policy_audit WHERE tenant_id=? AND actor_username=? ORDER BY id DESC LIMIT 1",
             Long.class, VENDOR_A_TENANT, VENDOR_A);
+        // This audit row is append-only: its composite policy parent and actor
+        // cannot be rewritten after creation, even to another same-tenant value.
+        rejects("SLA policy audit immutable policy-key UPDATE", () -> db.update(
+            "UPDATE service_sla_policy_audit SET priority='HIGH' WHERE tenant_id=? AND id=?",
+            VENDOR_A_TENANT, slaPolicyAuditA));
         rejects("SLA policy audit immutable UPDATE", () -> db.update(
             "UPDATE service_sla_policy_audit SET actor_username=? WHERE tenant_id=? AND id=?",
             VENDOR_B, VENDOR_A_TENANT, slaPolicyAuditA));

@@ -1063,8 +1063,10 @@ class P007CrmQuotationAndAuditTenantDmlIsolationTest {
                 before_version,after_version,occurred_at)
             VALUES(?,?, 'PROFILE_UPDATED','name',0,1,CURRENT_TIMESTAMP(6))
             """;
+        // FK-PROOF: fk_tenant_profile_audit_actor same-tenant positive INSERT
         db.update(profileAudit, VENDOR_A_TENANT, VENDOR_A);
         db.update(profileAudit, VENDOR_B_TENANT, VENDOR_B);
+        // FK-PROOF: fk_tenant_profile_audit_actor foreign-parent INSERT
         rejects("tenant profile audit foreign employee", () -> db.update(profileAudit,
             VENDOR_A_TENANT, VENDOR_B));
         rejects("tenant profile audit invalid version", () -> db.update("""
@@ -1079,6 +1081,7 @@ class P007CrmQuotationAndAuditTenantDmlIsolationTest {
         rejects("tenant profile audit immutable UPDATE", () -> db.update(
             "UPDATE tenant_profile_audit_events SET actor_username=? WHERE tenant_id=? AND id=?",
             VENDOR_B, VENDOR_A_TENANT, profileAuditA));
+        // FK-PROOF: fk_tenant_profile_audit_actor immutable audit/event UPDATE DELETE rejection
         ImmutableTenantAuditAssertions.assertAppendOnly(db, "tenant_profile_audit_events",
             "tenant_id=? AND id=?", VENDOR_A_TENANT, profileAuditA);
 
@@ -1150,8 +1153,11 @@ class P007CrmQuotationAndAuditTenantDmlIsolationTest {
                 resolution_target_minutes,actor_username,reason,occurred_at)
             VALUES(?,'SERVICE_REQUEST','NORMAL','UPDATED',60,240,60,240,?,'P007 audit',CURRENT_TIMESTAMP(6))
             """;
+        // FK-PROOF: fk_service_sla_policy_audit_policy same-tenant positive INSERT
+        // FK-PROOF: fk_service_sla_policy_audit_actor same-tenant positive INSERT
         db.update(slaPolicyAudit, VENDOR_A_TENANT, VENDOR_A);
         db.update(slaPolicyAudit, VENDOR_B_TENANT, VENDOR_B);
+        // FK-PROOF: fk_service_sla_policy_audit_policy foreign-parent INSERT
         rejects("SLA policy audit foreign policy", () -> db.update("""
             INSERT INTO service_sla_policy_audit(tenant_id,case_type,priority,change_type,
                 previous_response_target_minutes,previous_resolution_target_minutes,response_target_minutes,
@@ -1169,8 +1175,11 @@ class P007CrmQuotationAndAuditTenantDmlIsolationTest {
         rejects("SLA policy audit immutable UPDATE", () -> db.update(
             "UPDATE service_sla_policy_audit SET actor_username=? WHERE tenant_id=? AND id=?",
             VENDOR_B, VENDOR_A_TENANT, slaPolicyAuditA));
+        // FK-PROOF: fk_service_sla_policy_audit_policy immutable audit/event UPDATE DELETE rejection
+        // FK-PROOF: fk_service_sla_policy_audit_actor immutable audit/event UPDATE DELETE rejection
         ImmutableTenantAuditAssertions.assertAppendOnly(db, "service_sla_policy_audit",
             "tenant_id=? AND id=?", VENDOR_A_TENANT, slaPolicyAuditA);
+        // FK-PROOF: fk_service_sla_policy_audit_actor foreign-parent INSERT
         rejects("SLA policy audit foreign actor", () -> db.update(slaPolicyAudit, VENDOR_A_TENANT, VENDOR_B));
         assertThat(db.queryForObject("SELECT COUNT(*) FROM report_export_audit WHERE tenant_id IN (?,?)",
             Integer.class, VENDOR_A_TENANT, VENDOR_B_TENANT)).isEqualTo(2);

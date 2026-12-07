@@ -535,3 +535,10 @@ No production authorization behavior, schema, migration, FK definition or busine
 - Each method is invoked with a valid same-tenant/branch scope but without the required refund/report/return permission. The direct service call returns 403 before the corresponding refund aggregate, return-case or return-event repository is queried.
 - Existing positive-path tests continue to assert the canonical tenant/branch predicates and assigned-register checks. No controller authorization or service policy was removed or relaxed.
 - This closes only these four read-service method slices; it does not close the exhaustive protected-resource selector matrix or remaining public-method classification in GAP-01.
+
+
+### 10.22 Return lifecycle and stock-receipt direct-denial increment — 2026-12-07
+
+- Added `ReturnServiceAuthorizationBoundaryTest` for all five public return entry points: `eligibility`, `create`, `review`, `inspect` and `get`. A vendor context with only `POS_VIEW` is denied with 403 before return, item, event, sale-access or inventory collaborators are touched.
+- Extended `StockReceivingServiceTest` so the public receipt-list method also rejects a vendor actor without `INVENTORY_VIEW` before querying the receipt repository. Existing direct denial for `receive` without `INVENTORY_RECEIVE` remains in place.
+- These checks extend direct service-boundary evidence and do not replace controller authorization, tenant/branch ownership checks, register requirements or inventory transaction rules. GAP-01's full persisted actor/resource matrix and remaining method classifications remain open.

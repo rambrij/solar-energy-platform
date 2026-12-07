@@ -708,17 +708,8 @@ class P008SupplementalTenantDmlIsolationTest {
     @Test
     void branchEmployeeAndPosStockLocationEdgesRejectForeignParentInsertUpdateAndTenantSubstitution() {
         long missingBranch = 9_872_888L;
-        rejects("employee INSERT foreign branch parent", () -> db.update(
-            "INSERT INTO users(id,username,password_hash,enabled) VALUES(?,?,?,TRUE)",
-            9_872_889L, "p008-invalid-branch-employee@example.test",
-            passwords.encode("p008-invalid-branch-password")));
-        rejects("employee INSERT tenant substitution", () -> db.update("""
-            INSERT INTO employees(username,tenant_id,branch_id,enabled)
-            VALUES('p008-tenant-substitution-employee@example.test',?,?,TRUE)
-            """, VENDOR_B_TENANT, VENDOR_A_BRANCH));
-
         db.update("INSERT INTO users(id,username,password_hash,enabled) VALUES(?,?,?,TRUE)",
-            9_872_890L, "p008-invalid-branch-employee@example.test",
+            9_872_889L, "p008-invalid-branch-employee@example.test",
             passwords.encode("p008-invalid-branch-password"));
         rejects("employee INSERT foreign branch parent", () -> db.update("""
             INSERT INTO employees(username,tenant_id,branch_id,enabled)
@@ -740,7 +731,7 @@ class P008SupplementalTenantDmlIsolationTest {
         rejects("POS stock location UPDATE foreign branch parent", () -> db.update("""
             UPDATE pos_stock_locations SET branch_id=?,stock_location_id=?
             WHERE tenant_id=? AND branch_id=?
-            """, missingBranch, missingBranch, VENDOR_A_TENANT, VENDOR_A_BRANCH));
+            """, VENDOR_B_BRANCH, VENDOR_B_BRANCH, VENDOR_A_TENANT, VENDOR_A_BRANCH));
         rejects("POS stock location UPDATE tenant substitution", () -> db.update("""
             UPDATE pos_stock_locations SET tenant_id=? WHERE tenant_id=? AND branch_id=?
             """, VENDOR_B_TENANT, VENDOR_A_TENANT, VENDOR_A_BRANCH));

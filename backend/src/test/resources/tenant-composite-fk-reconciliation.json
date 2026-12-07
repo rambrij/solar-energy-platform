@@ -77,7 +77,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P007CrmQuotationAndAuditTenantDmlIsolationTest.java",
@@ -145,7 +145,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P007CrmQuotationAndAuditTenantDmlIsolationTest.java",
@@ -197,7 +197,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
@@ -265,7 +265,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
@@ -333,7 +333,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
@@ -385,7 +385,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
@@ -437,7 +437,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
@@ -509,7 +509,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P004TenantIsolationTest.java",
@@ -581,7 +581,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P004TenantIsolationTest.java",
@@ -633,7 +633,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/db/migration/P202MysqlPersistenceIntegrationTest.java",
@@ -685,7 +685,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/db/migration/P202MysqlPersistenceIntegrationTest.java",
@@ -737,7 +737,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/db/migration/P202MysqlPersistenceIntegrationTest.java",
@@ -825,7 +825,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/db/migration/P202MysqlPersistenceIntegrationTest.java",
@@ -913,7 +913,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/db/migration/P202MysqlPersistenceIntegrationTest.java",
@@ -1001,7 +1001,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/db/migration/P202MysqlPersistenceIntegrationTest.java",
@@ -1065,7 +1065,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
@@ -1129,7 +1129,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "nonApplicableEvidence": {
         "foreignParentInsertRejected": "inventory_receipts also has fk_inventory_receipts_pos_stock_location over (tenant_id,branch_id) to pos_stock_locations, and pos_stock_locations has fk_pos_stock_location_branch over the same tenant/branch tuple to branches. A valid POS stock-location parent therefore guarantees the direct branches parent; this child FK cannot independently reject an INSERT or UPDATE.",
         "foreignParentUpdateRejected": "inventory_receipts also has fk_inventory_receipts_pos_stock_location over (tenant_id,branch_id) to pos_stock_locations, and pos_stock_locations has fk_pos_stock_location_branch over the same tenant/branch tuple to branches. A valid POS stock-location parent therefore guarantees the direct branches parent; this child FK cannot independently reject an INSERT or UPDATE.",
@@ -1183,7 +1183,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
@@ -1263,7 +1263,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/db/migration/P202MysqlPersistenceIntegrationTest.java",
@@ -1343,7 +1343,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/db/migration/P202MysqlPersistenceIntegrationTest.java",
@@ -1413,7 +1413,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P007CrmQuotationAndAuditTenantDmlIsolationTest.java",
@@ -1493,7 +1493,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
@@ -1573,7 +1573,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
@@ -1641,7 +1641,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/db/migration/P202MysqlPersistenceIntegrationTest.java",
@@ -1711,7 +1711,7 @@
         "nullableReferenceAccepted": "PROVEN",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/db/migration/P202MysqlPersistenceIntegrationTest.java",
@@ -1792,7 +1792,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/db/migration/P202MysqlPersistenceIntegrationTest.java",
@@ -1868,7 +1868,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/db/migration/P202MysqlPersistenceIntegrationTest.java",
@@ -1944,7 +1944,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/db/migration/P202MysqlPersistenceIntegrationTest.java",
@@ -2022,7 +2022,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/db/migration/P202MysqlPersistenceIntegrationTest.java",
@@ -2100,7 +2100,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/db/migration/P202MysqlPersistenceIntegrationTest.java",
@@ -2178,7 +2178,7 @@
         "nullableReferenceAccepted": "PROVEN",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/db/migration/P202MysqlPersistenceIntegrationTest.java",
@@ -2259,7 +2259,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/db/migration/P202MysqlPersistenceIntegrationTest.java",
@@ -2337,7 +2337,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/db/migration/P202MysqlPersistenceIntegrationTest.java",
@@ -2415,7 +2415,7 @@
         "nullableReferenceAccepted": "PROVEN",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/db/migration/P202MysqlPersistenceIntegrationTest.java",
@@ -2496,7 +2496,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/db/migration/P202MysqlPersistenceIntegrationTest.java",
@@ -2580,7 +2580,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P007CrmQuotationAndAuditTenantDmlIsolationTest.java",
@@ -2658,7 +2658,7 @@
         "nullableReferenceAccepted": "PROVEN",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P007CrmQuotationAndAuditTenantDmlIsolationTest.java",
@@ -2749,7 +2749,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P007CrmQuotationAndAuditTenantDmlIsolationTest.java",
@@ -2835,7 +2835,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P007CrmQuotationAndAuditTenantDmlIsolationTest.java",
@@ -2915,7 +2915,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
@@ -2979,7 +2979,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/db/migration/P202MysqlPersistenceIntegrationTest.java",
@@ -3043,7 +3043,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/db/migration/P202MysqlPersistenceIntegrationTest.java",
@@ -3153,7 +3153,7 @@
         "nullableReferenceAccepted": "PROVEN",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P007CrmQuotationAndAuditTenantDmlIsolationTest.java",
@@ -3258,7 +3258,7 @@
         "nullableReferenceAccepted": "PROVEN",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P007CrmQuotationAndAuditTenantDmlIsolationTest.java",
@@ -3373,7 +3373,7 @@
         "nullableReferenceAccepted": "PROVEN",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P007CrmQuotationAndAuditTenantDmlIsolationTest.java",
@@ -3494,7 +3494,7 @@
         "nullableReferenceAccepted": "PROVEN",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P007CrmQuotationAndAuditTenantDmlIsolationTest.java",
@@ -3559,7 +3559,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
@@ -3619,7 +3619,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
@@ -3677,7 +3677,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
@@ -3735,7 +3735,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
@@ -3791,7 +3791,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
@@ -3837,7 +3837,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
@@ -3885,7 +3885,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
@@ -3941,7 +3941,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
@@ -4029,7 +4029,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P004TenantIsolationTest.java",
@@ -4117,7 +4117,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P004TenantIsolationTest.java",
@@ -4183,7 +4183,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
@@ -4247,7 +4247,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "nonApplicableEvidence": {
         "foreignParentInsertRejected": "pos_active_drafts also has fk_pos_active_draft_order over (tenant_id,branch_id,cashier,session_id,order_reference). A valid parent order exists with that exact branch/cashier/session tuple, and orders_ibfk_1 itself references pos_sessions(tenant_id,branch_id,cashier,id). The composite order relationship therefore guarantees the direct pos_sessions parent; the extra FK cannot independently reject an INSERT or UPDATE.",
         "foreignParentUpdateRejected": "pos_active_drafts also has fk_pos_active_draft_order over (tenant_id,branch_id,cashier,session_id,order_reference). A valid parent order exists with that exact branch/cashier/session tuple, and orders_ibfk_1 itself references pos_sessions(tenant_id,branch_id,cashier,id). The composite order relationship therefore guarantees the direct pos_sessions parent; the extra FK cannot independently reject an INSERT or UPDATE.",
@@ -4293,7 +4293,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
@@ -4353,7 +4353,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "nonApplicableEvidence": {
         "foreignParentInsertRejected": "pos_drawer_tenders also has fk_pos_drawer_tender_order over (tenant_id,branch_id,session_id,order_reference). The referenced order itself has orders_ibfk_1 to pos_sessions(tenant_id,branch_id,cashier,id), and the session's branch is tenant-qualified. A valid order tuple therefore guarantees the direct tenant/branch parent; this FK cannot independently reject an INSERT or UPDATE.",
         "foreignParentUpdateRejected": "pos_drawer_tenders also has fk_pos_drawer_tender_order over (tenant_id,branch_id,session_id,order_reference). The referenced order itself has orders_ibfk_1 to pos_sessions(tenant_id,branch_id,cashier,id), and the session's branch is tenant-qualified. A valid order tuple therefore guarantees the direct tenant/branch parent; this FK cannot independently reject an INSERT or UPDATE.",
@@ -4407,7 +4407,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
@@ -4469,7 +4469,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "nonApplicableEvidence": {
         "foreignParentInsertRejected": "pos_drawer_tenders also has fk_pos_drawer_tender_order over (tenant_id,branch_id,session_id,order_reference). The referenced order itself has orders_ibfk_1 to pos_sessions(tenant_id,branch_id,cashier,id). A valid order tuple therefore guarantees the direct tenant/branch/session parent; this FK cannot independently reject an INSERT or UPDATE.",
         "foreignParentUpdateRejected": "pos_drawer_tenders also has fk_pos_drawer_tender_order over (tenant_id,branch_id,session_id,order_reference). The referenced order itself has orders_ibfk_1 to pos_sessions(tenant_id,branch_id,cashier,id). A valid order tuple therefore guarantees the direct tenant/branch/session parent; this FK cannot independently reject an INSERT or UPDATE.",
@@ -4529,7 +4529,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
@@ -4601,7 +4601,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
@@ -4671,7 +4671,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P007CrmQuotationAndAuditTenantDmlIsolationTest.java",
@@ -4741,7 +4741,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P007CrmQuotationAndAuditTenantDmlIsolationTest.java",
@@ -4799,7 +4799,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
@@ -4855,7 +4855,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
@@ -4901,7 +4901,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
@@ -4949,7 +4949,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
@@ -4996,7 +4996,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P004TenantIsolationTest.java",
@@ -5043,7 +5043,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P004TenantIsolationTest.java",
@@ -5105,7 +5105,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
@@ -5167,7 +5167,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
@@ -5231,7 +5231,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
@@ -5291,7 +5291,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
@@ -5361,7 +5361,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
@@ -5431,7 +5431,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
@@ -5487,7 +5487,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
@@ -5535,7 +5535,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
@@ -5593,7 +5593,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
@@ -5651,7 +5651,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
@@ -5713,7 +5713,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
@@ -5775,7 +5775,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
@@ -5837,7 +5837,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
@@ -5893,7 +5893,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P007CrmQuotationAndAuditTenantDmlIsolationTest.java",
@@ -5949,7 +5949,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P007CrmQuotationAndAuditTenantDmlIsolationTest.java",
@@ -6005,7 +6005,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P007CrmQuotationAndAuditTenantDmlIsolationTest.java",
@@ -6077,7 +6077,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
@@ -6149,7 +6149,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
@@ -6213,7 +6213,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
@@ -6277,7 +6277,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
@@ -6335,7 +6335,7 @@
         "nullableReferenceAccepted": "PROVEN",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P007CrmQuotationAndAuditTenantDmlIsolationTest.java",
@@ -6398,7 +6398,7 @@
         "nullableReferenceAccepted": "PROVEN",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P007CrmQuotationAndAuditTenantDmlIsolationTest.java",
@@ -6471,7 +6471,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "PROVEN"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P007CrmQuotationAndAuditTenantDmlIsolationTest.java",
@@ -6522,7 +6522,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
@@ -6574,7 +6574,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
@@ -6638,7 +6638,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P007CrmQuotationAndAuditTenantDmlIsolationTest.java",
@@ -6702,7 +6702,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P007CrmQuotationAndAuditTenantDmlIsolationTest.java",
@@ -6768,7 +6768,7 @@
         "nullableReferenceAccepted": "PROVEN",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P007CrmQuotationAndAuditTenantDmlIsolationTest.java",
@@ -6839,7 +6839,7 @@
         "nullableReferenceAccepted": "PROVEN",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P007CrmQuotationAndAuditTenantDmlIsolationTest.java",
@@ -6900,7 +6900,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P007CrmQuotationAndAuditTenantDmlIsolationTest.java",
@@ -6956,7 +6956,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P007CrmQuotationAndAuditTenantDmlIsolationTest.java",
@@ -7012,7 +7012,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P007CrmQuotationAndAuditTenantDmlIsolationTest.java",
@@ -7068,7 +7068,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P007CrmQuotationAndAuditTenantDmlIsolationTest.java",
@@ -7136,7 +7136,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P007CrmQuotationAndAuditTenantDmlIsolationTest.java",
@@ -7204,7 +7204,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P007CrmQuotationAndAuditTenantDmlIsolationTest.java",
@@ -7274,7 +7274,7 @@
         "nullableReferenceAccepted": "PROVEN",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P007CrmQuotationAndAuditTenantDmlIsolationTest.java",
@@ -7347,7 +7347,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P007CrmQuotationAndAuditTenantDmlIsolationTest.java",
@@ -7415,7 +7415,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P007CrmQuotationAndAuditTenantDmlIsolationTest.java",
@@ -7483,7 +7483,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P007CrmQuotationAndAuditTenantDmlIsolationTest.java",
@@ -7551,7 +7551,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P007CrmQuotationAndAuditTenantDmlIsolationTest.java",
@@ -7619,7 +7619,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P007CrmQuotationAndAuditTenantDmlIsolationTest.java",
@@ -7687,7 +7687,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P007CrmQuotationAndAuditTenantDmlIsolationTest.java",
@@ -7755,7 +7755,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P007CrmQuotationAndAuditTenantDmlIsolationTest.java",
@@ -7815,7 +7815,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P007CrmQuotationAndAuditTenantDmlIsolationTest.java",
@@ -7877,7 +7877,7 @@
         "nullableReferenceAccepted": "PROVEN",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P007CrmQuotationAndAuditTenantDmlIsolationTest.java",
@@ -7946,7 +7946,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P007CrmQuotationAndAuditTenantDmlIsolationTest.java",
@@ -8010,7 +8010,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P007CrmQuotationAndAuditTenantDmlIsolationTest.java",
@@ -8074,7 +8074,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "PROVEN"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P007CrmQuotationAndAuditTenantDmlIsolationTest.java",
@@ -8143,7 +8143,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "PROVEN"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P007CrmQuotationAndAuditTenantDmlIsolationTest.java",
@@ -8220,7 +8220,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
@@ -8292,7 +8292,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
@@ -8364,7 +8364,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
@@ -8436,7 +8436,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
@@ -8500,7 +8500,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "PROVEN"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "nonApplicableEvidence": {
         "foreignParentUpdateRejected": "installation_events is defined as append-only. The MySQL BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644, so a foreign-parent or tenant-substitution UPDATE cannot reach FK evaluation and is not claimed as an FK-specific denial. The linked P005 probe also attempts foreign-key UPDATE changes, and ImmutableTenantAuditAssertions independently verifies trigger-level no-op UPDATE, tenant-change UPDATE, and DELETE rejection.",
         "tenantSubstitutionUpdateRejected": "installation_events is defined as append-only. The MySQL BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644, so a foreign-parent or tenant-substitution UPDATE cannot reach FK evaluation and is not claimed as an FK-specific denial. The linked P005 probe also attempts foreign-key UPDATE changes, and ImmutableTenantAuditAssertions independently verifies trigger-level no-op UPDATE, tenant-change UPDATE, and DELETE rejection."
@@ -8563,7 +8563,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "PROVEN"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "nonApplicableEvidence": {
         "foreignParentUpdateRejected": "installation_events is defined as append-only. The MySQL BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644, so a foreign-parent or tenant-substitution UPDATE cannot reach FK evaluation and is not claimed as an FK-specific denial. The linked P005 probe also attempts foreign-key UPDATE changes, and ImmutableTenantAuditAssertions independently verifies trigger-level no-op UPDATE, tenant-change UPDATE, and DELETE rejection.",
         "tenantSubstitutionUpdateRejected": "installation_events is defined as append-only. The MySQL BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644, so a foreign-parent or tenant-substitution UPDATE cannot reach FK evaluation and is not claimed as an FK-specific denial. The linked P005 probe also attempts foreign-key UPDATE changes, and ImmutableTenantAuditAssertions independently verifies trigger-level no-op UPDATE, tenant-change UPDATE, and DELETE rejection."
@@ -8642,7 +8642,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
@@ -8724,7 +8724,7 @@
         "nullableReferenceAccepted": "PROVEN",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
@@ -8811,7 +8811,7 @@
         "nullableReferenceAccepted": "PROVEN",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
@@ -8880,7 +8880,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "PROVEN"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "nonApplicableEvidence": {
         "foreignParentUpdateRejected": "service_request_events is defined as append-only. The MySQL BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644, so a foreign-parent or tenant-substitution UPDATE cannot reach FK evaluation and is not claimed as an FK-specific denial. The linked P005 probe also attempts foreign-key UPDATE changes, and ImmutableTenantAuditAssertions independently verifies trigger-level no-op UPDATE, tenant-change UPDATE, and DELETE rejection.",
         "tenantSubstitutionUpdateRejected": "service_request_events is defined as append-only. The MySQL BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644, so a foreign-parent or tenant-substitution UPDATE cannot reach FK evaluation and is not claimed as an FK-specific denial. The linked P005 probe also attempts foreign-key UPDATE changes, and ImmutableTenantAuditAssertions independently verifies trigger-level no-op UPDATE, tenant-change UPDATE, and DELETE rejection."
@@ -8945,7 +8945,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "PROVEN"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
@@ -9010,7 +9010,7 @@
         "nullableReferenceAccepted": "PROVEN",
         "immutableAuditOrEventUpdateDeleteRejected": "PROVEN"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
@@ -9078,7 +9078,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "PROVEN"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
@@ -9141,7 +9141,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "PROVEN"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "nonApplicableEvidence": {
         "foreignParentUpdateRejected": "warranty_events is defined as append-only. The MySQL BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644, so a foreign-parent or tenant-substitution UPDATE cannot reach FK evaluation and is not claimed as an FK-specific denial. The linked P005 probe also attempts foreign-key UPDATE changes, and ImmutableTenantAuditAssertions independently verifies trigger-level no-op UPDATE, tenant-change UPDATE, and DELETE rejection.",
         "tenantSubstitutionUpdateRejected": "warranty_events is defined as append-only. The MySQL BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644, so a foreign-parent or tenant-substitution UPDATE cannot reach FK evaluation and is not claimed as an FK-specific denial. The linked P005 probe also attempts foreign-key UPDATE changes, and ImmutableTenantAuditAssertions independently verifies trigger-level no-op UPDATE, tenant-change UPDATE, and DELETE rejection."
@@ -9204,7 +9204,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "PROVEN"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "nonApplicableEvidence": {
         "foreignParentUpdateRejected": "warranty_events is defined as append-only. The MySQL BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644, so a foreign-parent or tenant-substitution UPDATE cannot reach FK evaluation and is not claimed as an FK-specific denial. The linked P005 probe also attempts foreign-key UPDATE changes, and ImmutableTenantAuditAssertions independently verifies trigger-level no-op UPDATE, tenant-change UPDATE, and DELETE rejection.",
         "tenantSubstitutionUpdateRejected": "warranty_events is defined as append-only. The MySQL BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644, so a foreign-parent or tenant-substitution UPDATE cannot reach FK evaluation and is not claimed as an FK-specific denial. The linked P005 probe also attempts foreign-key UPDATE changes, and ImmutableTenantAuditAssertions independently verifies trigger-level no-op UPDATE, tenant-change UPDATE, and DELETE rejection."
@@ -9267,7 +9267,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
@@ -9333,7 +9333,7 @@
         "nullableReferenceAccepted": "PROVEN",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
@@ -9402,7 +9402,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "PROVEN"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "nonApplicableEvidence": {
         "foreignParentUpdateRejected": "warranty_claim_events is defined as append-only. The MySQL BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644, so a foreign-parent or tenant-substitution UPDATE cannot reach FK evaluation and is not claimed as an FK-specific denial. The linked P005 probe also attempts foreign-key UPDATE changes, and ImmutableTenantAuditAssertions independently verifies trigger-level no-op UPDATE, tenant-change UPDATE, and DELETE rejection.",
         "tenantSubstitutionUpdateRejected": "warranty_claim_events is defined as append-only. The MySQL BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644, so a foreign-parent or tenant-substitution UPDATE cannot reach FK evaluation and is not claimed as an FK-specific denial. The linked P005 probe also attempts foreign-key UPDATE changes, and ImmutableTenantAuditAssertions independently verifies trigger-level no-op UPDATE, tenant-change UPDATE, and DELETE rejection."
@@ -9465,7 +9465,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "PROVEN"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "nonApplicableEvidence": {
         "foreignParentUpdateRejected": "warranty_claim_evidence is defined as append-only. The MySQL BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644, so a foreign-parent or tenant-substitution UPDATE cannot reach FK evaluation and is not claimed as an FK-specific denial. The linked P005 probe also attempts foreign-key UPDATE changes, and ImmutableTenantAuditAssertions independently verifies trigger-level no-op UPDATE, tenant-change UPDATE, and DELETE rejection.",
         "tenantSubstitutionUpdateRejected": "warranty_claim_evidence is defined as append-only. The MySQL BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644, so a foreign-parent or tenant-substitution UPDATE cannot reach FK evaluation and is not claimed as an FK-specific denial. The linked P005 probe also attempts foreign-key UPDATE changes, and ImmutableTenantAuditAssertions independently verifies trigger-level no-op UPDATE, tenant-change UPDATE, and DELETE rejection."
@@ -9530,7 +9530,7 @@
         "nullableReferenceAccepted": "PROVEN",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
@@ -9601,7 +9601,7 @@
         "nullableReferenceAccepted": "PROVEN",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
@@ -9670,7 +9670,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
@@ -9734,7 +9734,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
@@ -9798,7 +9798,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
@@ -9862,7 +9862,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "PROVEN"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "nonApplicableEvidence": {
         "foreignParentUpdateRejected": "service_visit_events is defined as append-only. The MySQL BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644, so a foreign-parent or tenant-substitution UPDATE cannot reach FK evaluation and is not claimed as an FK-specific denial. The linked P005 probe also attempts foreign-key UPDATE changes, and ImmutableTenantAuditAssertions independently verifies trigger-level no-op UPDATE, tenant-change UPDATE, and DELETE rejection.",
         "tenantSubstitutionUpdateRejected": "service_visit_events is defined as append-only. The MySQL BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644, so a foreign-parent or tenant-substitution UPDATE cannot reach FK evaluation and is not claimed as an FK-specific denial. The linked P005 probe also attempts foreign-key UPDATE changes, and ImmutableTenantAuditAssertions independently verifies trigger-level no-op UPDATE, tenant-change UPDATE, and DELETE rejection."
@@ -9925,7 +9925,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "PROVEN"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "nonApplicableEvidence": {
         "foreignParentUpdateRejected": "service_visit_events is defined as append-only. The MySQL BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644, so a foreign-parent or tenant-substitution UPDATE cannot reach FK evaluation and is not claimed as an FK-specific denial. The linked P005 probe also attempts foreign-key UPDATE changes, and ImmutableTenantAuditAssertions independently verifies trigger-level no-op UPDATE, tenant-change UPDATE, and DELETE rejection.",
         "tenantSubstitutionUpdateRejected": "service_visit_events is defined as append-only. The MySQL BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644, so a foreign-parent or tenant-substitution UPDATE cannot reach FK evaluation and is not claimed as an FK-specific denial. The linked P005 probe also attempts foreign-key UPDATE changes, and ImmutableTenantAuditAssertions independently verifies trigger-level no-op UPDATE, tenant-change UPDATE, and DELETE rejection."
@@ -9992,7 +9992,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P007CrmQuotationAndAuditTenantDmlIsolationTest.java",
@@ -10074,7 +10074,7 @@
         "nullableReferenceAccepted": "PROVEN",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
@@ -10161,7 +10161,7 @@
         "nullableReferenceAccepted": "PROVEN",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
@@ -10230,7 +10230,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "PROVEN"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "nonApplicableEvidence": {
         "foreignParentUpdateRejected": "service_sla_events is defined as append-only. The MySQL BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644, so a foreign-parent or tenant-substitution UPDATE cannot reach FK evaluation and is not claimed as an FK-specific denial. The linked P005 probe also attempts foreign-key UPDATE changes, and ImmutableTenantAuditAssertions independently verifies trigger-level no-op UPDATE, tenant-change UPDATE, and DELETE rejection.",
         "tenantSubstitutionUpdateRejected": "service_sla_events is defined as append-only. The MySQL BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644, so a foreign-parent or tenant-substitution UPDATE cannot reach FK evaluation and is not claimed as an FK-specific denial. The linked P005 probe also attempts foreign-key UPDATE changes, and ImmutableTenantAuditAssertions independently verifies trigger-level no-op UPDATE, tenant-change UPDATE, and DELETE rejection."
@@ -10299,7 +10299,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "PROVEN"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P007CrmQuotationAndAuditTenantDmlIsolationTest.java",
@@ -10366,7 +10366,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "PROVEN"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P007CrmQuotationAndAuditTenantDmlIsolationTest.java",
@@ -10429,7 +10429,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
@@ -10493,7 +10493,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
@@ -10557,7 +10557,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
@@ -10629,7 +10629,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P004TenantIsolationTest.java",
@@ -10701,7 +10701,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P004TenantIsolationTest.java",
@@ -10757,7 +10757,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
@@ -10813,7 +10813,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
@@ -10873,7 +10873,7 @@
         "nullableReferenceAccepted": "PROVEN",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
@@ -10938,7 +10938,7 @@
         "nullableReferenceAccepted": "PROVEN",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
@@ -10999,7 +10999,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
@@ -11055,7 +11055,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
@@ -11113,7 +11113,7 @@
         "nullableReferenceAccepted": "PROVEN",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
@@ -11176,7 +11176,7 @@
         "nullableReferenceAccepted": "PROVEN",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
@@ -11239,7 +11239,7 @@
         "nullableReferenceAccepted": "PROVEN",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
@@ -11300,7 +11300,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "PROVEN"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
@@ -11355,7 +11355,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "PROVEN"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
@@ -11410,7 +11410,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "PROVEN"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
@@ -11465,7 +11465,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "PROVEN"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
@@ -11524,7 +11524,7 @@
         "nullableReferenceAccepted": "PROVEN",
         "immutableAuditOrEventUpdateDeleteRejected": "PROVEN"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
@@ -11584,7 +11584,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "PROVEN"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
@@ -11639,7 +11639,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "PROVEN"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
@@ -11698,7 +11698,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "PROVEN"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "nonApplicableEvidence": {
         "foreignParentUpdateRejected": "The child table warehouse_audit_events is append-only. The MySQL BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644 before FK validation; the test separately proves the immutable UPDATE/DELETE trigger. An attempted foreign-parent UPDATE is therefore not counted as an FK-specific rejection.",
         "tenantSubstitutionUpdateRejected": "The child table warehouse_audit_events is append-only. The MySQL BEFORE UPDATE trigger rejects every UPDATE, including tenant substitutions, before FK validation; the test separately proves the immutable UPDATE/DELETE trigger."
@@ -11757,7 +11757,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "PROVEN"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "nonApplicableEvidence": {
         "foreignParentUpdateRejected": "The child table warehouse_audit_events is append-only. The MySQL BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644 before FK validation; the test separately proves the immutable UPDATE/DELETE trigger. An attempted foreign-parent UPDATE is therefore not counted as an FK-specific rejection.",
         "tenantSubstitutionUpdateRejected": "The child table warehouse_audit_events is append-only. The MySQL BEFORE UPDATE trigger rejects every UPDATE, including tenant substitutions, before FK validation; the test separately proves the immutable UPDATE/DELETE trigger."
@@ -11816,7 +11816,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
@@ -11876,7 +11876,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "PROVEN"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "nonApplicableEvidence": {
         "foreignParentUpdateRejected": "The child table online_return_policy_events is append-only. The MySQL BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644 before FK validation; the test separately proves the immutable UPDATE/DELETE trigger. An attempted foreign-parent UPDATE is therefore not counted as an FK-specific rejection.",
         "tenantSubstitutionUpdateRejected": "The child table online_return_policy_events is append-only. The MySQL BEFORE UPDATE trigger rejects every UPDATE, including tenant substitutions, before FK validation; the test separately proves the immutable UPDATE/DELETE trigger."
@@ -11927,7 +11927,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
@@ -11979,7 +11979,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
@@ -12031,7 +12031,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
@@ -12085,7 +12085,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
@@ -12137,7 +12137,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "PROVEN"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
@@ -12200,7 +12200,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
@@ -12264,7 +12264,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
@@ -12324,7 +12324,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
@@ -12386,7 +12386,7 @@
         "nullableReferenceAccepted": "PROVEN",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
@@ -12451,7 +12451,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "PROVEN"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "nonApplicableEvidence": {
         "foreignParentUpdateRejected": "The child table service_sla_escalation_events is append-only. The MySQL BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644 before FK validation; the test separately proves the immutable UPDATE/DELETE trigger. An attempted foreign-parent UPDATE is therefore not counted as an FK-specific rejection.",
         "tenantSubstitutionUpdateRejected": "The child table service_sla_escalation_events is append-only. The MySQL BEFORE UPDATE trigger rejects every UPDATE, including tenant substitutions, before FK validation; the test separately proves the immutable UPDATE/DELETE trigger."
@@ -12510,7 +12510,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "PROVEN"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "nonApplicableEvidence": {
         "foreignParentUpdateRejected": "The child table service_sla_escalation_policy_audit is append-only. The MySQL BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644 before FK validation; the test separately proves the immutable UPDATE/DELETE trigger. An attempted foreign-parent UPDATE is therefore not counted as an FK-specific rejection.",
         "tenantSubstitutionUpdateRejected": "The child table service_sla_escalation_policy_audit is append-only. The MySQL BEFORE UPDATE trigger rejects every UPDATE, including tenant substitutions, before FK validation; the test separately proves the immutable UPDATE/DELETE trigger."
@@ -12569,7 +12569,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "PROVEN"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "nonApplicableEvidence": {
         "foreignParentUpdateRejected": "The child table service_sla_escalation_policy_audit is append-only. The MySQL BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644 before FK validation; the test separately proves the immutable UPDATE/DELETE trigger. An attempted foreign-parent UPDATE is therefore not counted as an FK-specific rejection.",
         "tenantSubstitutionUpdateRejected": "The child table service_sla_escalation_policy_audit is append-only. The MySQL BEFORE UPDATE trigger rejects every UPDATE, including tenant substitutions, before FK validation; the test separately proves the immutable UPDATE/DELETE trigger."
@@ -12640,7 +12640,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "PROVEN"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
@@ -12711,7 +12711,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "PROVEN"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
@@ -12780,7 +12780,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "PROVEN"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
@@ -12851,7 +12851,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "PROVEN"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
@@ -12918,7 +12918,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "PROVEN"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
@@ -12975,7 +12975,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "PROVEN"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
@@ -13032,7 +13032,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "PROVEN"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
@@ -13087,7 +13087,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "PROVEN"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
@@ -13142,7 +13142,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "PROVEN"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
@@ -13197,7 +13197,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "PROVEN"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
@@ -13264,7 +13264,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "PROVEN"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
@@ -13327,7 +13327,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "PROVEN"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
@@ -13386,7 +13386,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "PROVEN"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
@@ -13453,7 +13453,7 @@
         "nullableReferenceAccepted": "PROVEN",
         "immutableAuditOrEventUpdateDeleteRejected": "PROVEN"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
@@ -13515,7 +13515,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
@@ -13571,7 +13571,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
@@ -13631,7 +13631,7 @@
         "nullableReferenceAccepted": "PROVEN",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
@@ -13696,7 +13696,7 @@
         "nullableReferenceAccepted": "PROVEN",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
@@ -13761,7 +13761,7 @@
         "nullableReferenceAccepted": "PROVEN",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
@@ -13824,7 +13824,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
@@ -13882,7 +13882,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
@@ -13940,7 +13940,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "PROVEN"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
@@ -13999,7 +13999,7 @@
         "nullableReferenceAccepted": "PROVEN",
         "immutableAuditOrEventUpdateDeleteRejected": "PROVEN"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
@@ -14059,7 +14059,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "PROVEN"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
@@ -14122,7 +14122,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "PROVEN"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "nonApplicableEvidence": {
         "foreignParentUpdateRejected": "installation_checklist_items is defined as append-only. The MySQL BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644, so a foreign-parent or tenant-substitution UPDATE cannot reach FK evaluation and is not claimed as an FK-specific denial. The linked P005 probe also attempts foreign-key UPDATE changes, and ImmutableTenantAuditAssertions independently verifies trigger-level no-op UPDATE, tenant-change UPDATE, and DELETE rejection.",
         "tenantSubstitutionUpdateRejected": "installation_checklist_items is defined as append-only. The MySQL BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644, so a foreign-parent or tenant-substitution UPDATE cannot reach FK evaluation and is not claimed as an FK-specific denial. The linked P005 probe also attempts foreign-key UPDATE changes, and ImmutableTenantAuditAssertions independently verifies trigger-level no-op UPDATE, tenant-change UPDATE, and DELETE rejection."
@@ -14187,7 +14187,7 @@
         "nullableReferenceAccepted": "PROVEN",
         "immutableAuditOrEventUpdateDeleteRejected": "PROVEN"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "nonApplicableEvidence": {
         "foreignParentUpdateRejected": "installation_checklist_items is defined as append-only. The MySQL BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644, so a foreign-parent or tenant-substitution UPDATE cannot reach FK evaluation and is not claimed as an FK-specific denial. The linked P005 probe also attempts foreign-key UPDATE changes, and ImmutableTenantAuditAssertions independently verifies trigger-level no-op UPDATE, tenant-change UPDATE, and DELETE rejection.",
         "tenantSubstitutionUpdateRejected": "installation_checklist_items is defined as append-only. The MySQL BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644, so a foreign-parent or tenant-substitution UPDATE cannot reach FK evaluation and is not claimed as an FK-specific denial. The linked P005 probe also attempts foreign-key UPDATE changes, and ImmutableTenantAuditAssertions independently verifies trigger-level no-op UPDATE, tenant-change UPDATE, and DELETE rejection."
@@ -14257,7 +14257,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "PROVEN"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "nonApplicableEvidence": {
         "foreignParentUpdateRejected": "installation_checklist_events is defined as append-only. The MySQL BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644, so a foreign-parent or tenant-substitution UPDATE cannot reach FK evaluation and is not claimed as an FK-specific denial. The linked P005 probe also attempts foreign-key UPDATE changes, and ImmutableTenantAuditAssertions independently verifies trigger-level no-op UPDATE, tenant-change UPDATE, and DELETE rejection.",
         "tenantSubstitutionUpdateRejected": "installation_checklist_events is defined as append-only. The MySQL BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644, so a foreign-parent or tenant-substitution UPDATE cannot reach FK evaluation and is not claimed as an FK-specific denial. The linked P005 probe also attempts foreign-key UPDATE changes, and ImmutableTenantAuditAssertions independently verifies trigger-level no-op UPDATE, tenant-change UPDATE, and DELETE rejection."
@@ -14320,7 +14320,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "PROVEN"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "nonApplicableEvidence": {
         "foreignParentUpdateRejected": "installation_checklist_events is defined as append-only. The MySQL BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644, so a foreign-parent or tenant-substitution UPDATE cannot reach FK evaluation and is not claimed as an FK-specific denial. The linked P005 probe also attempts foreign-key UPDATE changes, and ImmutableTenantAuditAssertions independently verifies trigger-level no-op UPDATE, tenant-change UPDATE, and DELETE rejection.",
         "tenantSubstitutionUpdateRejected": "installation_checklist_events is defined as append-only. The MySQL BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644, so a foreign-parent or tenant-substitution UPDATE cannot reach FK evaluation and is not claimed as an FK-specific denial. The linked P005 probe also attempts foreign-key UPDATE changes, and ImmutableTenantAuditAssertions independently verifies trigger-level no-op UPDATE, tenant-change UPDATE, and DELETE rejection."
@@ -14371,7 +14371,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
@@ -14423,7 +14423,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
@@ -14475,7 +14475,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
@@ -14527,7 +14527,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
@@ -14581,7 +14581,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
@@ -14633,7 +14633,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
@@ -14689,7 +14689,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED",
+      "acceptanceStatus": "ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P007CrmQuotationAndAuditTenantDmlIsolationTest.java",

@@ -17,7 +17,7 @@ import static org.assertj.core.api.Assertions.*;
 /** Lightweight repository doubles keep service units independent of Spring, a DB or bytecode agents. */
 class OrderHistoryServiceTest {
     int reads, vendorReads, lineReads;String resolved;Pageable requestedPage;List<PaymentAttempt> paymentRows=List.of();
-    List<DraftOrder> results=List.of();boolean disabled;
+    List<DraftOrder> results=List.of();boolean disabled;boolean deniedCustomer;
     OrderHistoryService service;
     @BeforeEach void setup(){
         paymentRows = List.of();
@@ -54,7 +54,7 @@ class OrderHistoryServiceTest {
             }
             @Override public void authorize(Scope scope,String actor,String... permissions){if(disabled)throw new ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN);}
             @Override public void requireAssignedRegisterScope(Scope scope,String permission){if(disabled)throw new ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN);}
-            @Override public void authorizeCustomer(String actor){}
+            @Override public void authorizeCustomer(String actor){if(deniedCustomer)throw new ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN);}
         };
         var catalog = new CatalogService(null, null, null) {
             @Override
@@ -97,9 +97,31 @@ class OrderHistoryServiceTest {
         assertThatThrownBy(()->service.posDetail("cashier","foreign-order")).isInstanceOfSatisfying(ResponseStatusException.class,e->assertThat(e.getStatusCode().value()).isEqualTo(404));
         assertThat(reads).isEqualTo(1);assertThat(lineReads).isZero();assertThat(vendorReads).isZero();
     }
+    @Test void customerAuthorizationDenialStopsBeforeIdentityResolutionAndOrderReads(){
+        deniedCustomer=true;
+        var filter=new OrderHistoryService.Filter("ALL","",null,null,0,20);
+        assertThatThrownBy(()->service.customer("buyer",filter))
+            .isInstanceOfSatisfying(ResponseStatusException.class,e->assertThat(e.getStatusCode().value()).isEqualTo(403));
+        assertThatThrownBy(()->service.customerPaidOnlineOrderReferences("buyer"))
+            .isInstanceOfSatisfying(ResponseStatusException.class,e->assertThat(e.getStatusCode().value()).isEqualTo(403));
+        assertThatThrownBy(()->service.customerOrderTenant("buyer","foreign-order"))
+            .isInstanceOfSatisfying(ResponseStatusException.class,e->assertThat(e.getStatusCode().value()).isEqualTo(403));
+        assertThatThrownBy(()->service.customerDetail("buyer","foreign-order"))
+            .isInstanceOfSatisfying(ResponseStatusException.class,e->assertThat(e.getStatusCode().value()).isEqualTo(403));
+        assertThat(resolved).isNull();
+        assertThat(reads).isZero();
+        assertThat(lineReads).isZero();
+        assertThat(vendorReads).isZero();
+    }
+
     @Test void unavailableEmployeeStopsBeforeOrderAccess(){
         disabled=true;
-        assertThatThrownBy(()->service.pos("disabled",new OrderHistoryService.Filter("ALL","",null,null,0,20))).isInstanceOf(ResponseStatusException.class);
-        assertThat(reads).isZero();assertThat(lineReads).isZero();
+        assertThatThrownBy(()->service.pos("disabled",new OrderHistoryService.Filter("ALL","",null,null,0,20)))
+            .isInstanceOfSatisfying(ResponseStatusException.class,e->assertThat(e.getStatusCode().value()).isEqualTo(403));
+        assertThatThrownBy(()->service.posDetail("disabled","foreign-order"))
+            .isInstanceOfSatisfying(ResponseStatusException.class,e->assertThat(e.getStatusCode().value()).isEqualTo(403));
+        assertThat(reads).isZero();
+        assertThat(lineReads).isZero();
+        assertThat(vendorReads).isZero();
     }
 }

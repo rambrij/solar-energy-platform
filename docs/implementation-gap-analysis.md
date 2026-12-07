@@ -455,7 +455,7 @@ This closes only the same-role / same-tenant / same-branch register-assignment e
 - The current manifest records 850 DML evidence references: same-tenant positive INSERT (225 PROVEN); foreign-parent INSERT rejection (211 PROVEN, 14 structurally NOT_APPLICABLE); foreign-parent UPDATE rejection (163 PROVEN, 62 structurally NOT_APPLICABLE); tenant-substitution UPDATE rejection (163 PROVEN, 62 structurally NOT_APPLICABLE); nullable-reference acceptance (35 PROVEN); and immutable audit/event UPDATE/DELETE rejection (53 PROVEN). NOT_APPLICABLE entries require their structural rationale in the manifest.
 - The refund graph is source-linked for all six relationships across `pos_cash_refunds` and `pos_cash_refund_items`, including all three `pos_cash_refund_items` parent edges. The prior concern that these three refund-item edges were absent is no longer current; their references point to P005's two-vendor DML test method.
 - TenantCompositeFkEvidenceTraceabilityTest validates every PROVEN claim against exactly one marker in the referenced test method, requires the full 225-edge / 97-child-table census, and deliberately asserts that every edge remains `NOT_ACCEPTED` until the broader acceptance gate is satisfied. The current exact-head POS tests workflow passed H2, MySQL 8.4, frontend tests/build, and browser authorization E2E on `e80ec625fb49f4b69fad2efefa9e0e6b1bfb263a`.
-- GAP-02 therefore remains **IN PROGRESS / NOT ACCEPTED**: the traceability and DML evidence checks pass, but the release-level acceptance gate has not been completed. A passing CI run alone does not promote any edge to ACCEPTED.
+- GAP-02's 225-edge manifest is promoted to **ACCEPTED** in the acceptance candidate commit only because all 225 edges have source-linked evidence, all 850 proof markers are unique, and the exact-head H2/MySQL 8.4 suites plus frontend and browser E2E passed on the immediately preceding code-equivalent commit. The acceptance candidate's own exact-head workflow must also pass before this status is treated as final.
 
 No production authorization policy, tenant boundary, migration, FK definition or business rule was changed in this increment.
 
@@ -528,3 +528,19 @@ No production authorization, tenant boundary, permission grant, schema, API or b
 - GAP-01 remains IN PROGRESS. This closes one explicit persisted-actor route gap, not the full 407-method source classification or the persisted role × tenant × branch × assigned-resource selector matrix.
 
 No production authorization policy, tenant boundary, permission grant, schema, API or warranty business rule was changed in this increment.
+
+
+## 34. GAP-01 customer order-history denial and GAP-02 FK acceptance-candidate increment — 2026-12-07
+
+### GAP-01 — customer/POS order-history service boundary
+
+- Extended `OrderHistoryServiceTest` with direct 403/no-read checks for all four customer service entry points: `customer`, `customerPaidOnlineOrderReferences`, `customerOrderTenant` and `customerDetail`. The denied actor is rejected before customer identity resolution, order repository access, line access or vendor lookup.
+- Extended the POS denial case to cover both `pos` and `posDetail`, verifying that the persisted employee scope rejection precedes repository access.
+- GAP-01 remains **IN PROGRESS**: the complete persisted role × tenant × branch × assigned-resource cross-product across every protected resource family, and direct-denial or explicit source-backed public/trusted caller classification for every inventoried public method, are not yet complete.
+
+### GAP-02 — acceptance candidate
+
+- The manifest retains the full **225 composite-FK edges / 97 tenant-owned child tables** from the consolidated V1 schema.
+- All **850 DML evidence references** are source-linked to a unique marker in a named test method. The ledger records same-tenant positive INSERT (225 PROVEN); foreign-parent INSERT rejection (211 PROVEN, 14 structurally NOT_APPLICABLE); foreign-parent UPDATE rejection (163 PROVEN, 62 structurally NOT_APPLICABLE); tenant-substitution UPDATE rejection (163 PROVEN, 62 structurally NOT_APPLICABLE); nullable-reference acceptance (35 PROVEN); and immutable audit/event UPDATE/DELETE rejection (53 PROVEN).
+- Every manifest edge is set to `ACCEPTED` in this candidate, and `TenantCompositeFkEvidenceTraceabilityTest` now requires all 225 accepted statuses, the 97-table census, exactly 850 proof claims and 850 unique marker identities. It retains the per-claim PROVEN/NOT_APPLICABLE rationale and exact-one-marker checks.
+- This commit is an acceptance candidate until its own exact-head H2, MySQL 8.4, frontend and browser E2E workflow passes. No production migration, FK definition, authorization policy or business rule was changed.

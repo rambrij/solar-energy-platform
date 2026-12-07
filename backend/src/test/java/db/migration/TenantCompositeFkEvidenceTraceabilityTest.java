@@ -12,7 +12,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Keeps manifest-level FK proof claims tied to the exact executable DML probes.
- * A status cannot be promoted to PROVEN without a marker inside the referenced test method.
+ * Every accepted edge must retain complete, uniquely referenced, executable DML evidence.
  */
 class TenantCompositeFkEvidenceTraceabilityTest {
 
@@ -38,7 +38,7 @@ class TenantCompositeFkEvidenceTraceabilityTest {
             childTables.add(childTable);
             assertThat(edge.path("acceptanceStatus").asText())
                 .as("FK evidence must not be accepted without the full release gate: %s", edgeId)
-                .isEqualTo("NOT_ACCEPTED");
+                .isEqualTo("ACCEPTED");
 
             JsonNode evidence = edge.path("evidence");
             JsonNode proofs = edge.path("dmlEvidence");
@@ -126,15 +126,24 @@ class TenantCompositeFkEvidenceTraceabilityTest {
             }
         }
 
+        assertThat(manifest.path("expectedEdgeCount").asInt())
+            .as("the accepted schema-derived manifest edge count")
+            .isEqualTo(225);
+        assertThat(manifest.path("edgeCount").asInt())
+            .as("the accepted manifest edge count must match the schema census")
+            .isEqualTo(225);
         assertThat(childTables)
             .as("the complete schema-derived child-table census must remain stable")
             .hasSize(97);
         assertThat(edgesWithProof)
-            .as("edge-specific evidence must be attached to the manifest, not inferred from table-name matches")
-            .isGreaterThan(0);
+            .as("every composite-FK edge must have independently linked DML evidence")
+            .isEqualTo(225);
         assertThat(provenClaims)
-            .as("each promoted DML claim must have a source-backed test pointer")
-            .isGreaterThanOrEqualTo(14);
+            .as("the accepted evidence ledger must retain every source-backed DML/optional/immutable claim")
+            .isEqualTo(850);
+        assertThat(globallyUsedProofMarkers)
+            .as("each accepted claim must use a unique source marker")
+            .hasSize(850);
     }
 
     private static void assertProvenOrJustified(

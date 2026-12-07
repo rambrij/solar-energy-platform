@@ -550,3 +550,11 @@ No production authorization behavior, schema, migration, FK definition or busine
 - The Vendor A administrator can register the warranty for the paid order item (201); the test verifies one tenant-owned warranty row and one `REGISTERED` warranty event. A Vendor A accountant without `SERVICE_CREATE` is denied (403) without an event append. A Vendor B administrator has `SERVICE_CREATE` but receives a non-disclosing 404 for Vendor A's order; Vendor B warranty/event rows remain unchanged.
 - The runtime authorization matrix now points `P006-VENDOR-WARRANTY-TENANT-REGISTER` to this persisted-actor HTTP test rather than relying only on a mocked controller test and separate service unit test.
 - This closes the named warranty-registration HTTP scenario only. GAP-01's complete role × tenant × branch × assigned-resource cross-product and remaining public-method direct-denial/trusted-caller reconciliation are still open.
+
+
+### 10.24 Customer order-history direct-denial / no-read increment — 2026-12-07
+
+- Extended `OrderHistoryServiceTest` to deny all four customer entry points—`customer`, `customerPaidOnlineOrderReferences`, `customerOrderTenant` and `customerDetail`—when the caller is not in an authenticated Customer actor context.
+- Each direct call must return 403 before `CustomerAccess.resolve`, order repository access, line reads or vendor-name resolution. The existing customer positive-path test continues to prove that the authenticated username is resolved to the global customer profile.
+- Extended the denied-employee test to cover both POS order history and POS order detail; both reject before repository access.
+- This closes the named order-history method slices only. INV-SVC-007's complete persisted role × tenant × branch × assigned-resource selector matrix and INV-SVC-008's remaining method-level denial/trusted-caller classification remain open.

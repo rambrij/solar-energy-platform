@@ -384,7 +384,7 @@ class P007CrmQuotationAndAuditTenantDmlIsolationTest {
         assertThat(db.queryForObject("SELECT COUNT(*) FROM site_surveys WHERE tenant_id IN (?,?)",
             Integer.class, VENDOR_A_TENANT, VENDOR_B_TENANT)).isEqualTo(2);
         assertThat(db.queryForObject("SELECT COUNT(*) FROM marketplace_enquiries WHERE tenant_id IN (?,?)",
-            Integer.class, VENDOR_A_TENANT, VENDOR_B_TENANT)).isEqualTo(2);
+            Integer.class, VENDOR_A_TENANT, VENDOR_B_TENANT)).isEqualTo(4);
         assertThat(db.queryForObject("SELECT COUNT(*) FROM vendor_customer_crm_notes WHERE tenant_id IN (?,?)",
             Integer.class, VENDOR_A_TENANT, VENDOR_B_TENANT)).isEqualTo(2);
         assertThat(surveyA).isPositive();

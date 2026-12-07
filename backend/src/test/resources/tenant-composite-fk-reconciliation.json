@@ -479,7 +479,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "ACCEPTED",
+      "acceptanceStatus": "NOT_ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/db/migration/P202MysqlPersistenceIntegrationTest.java",
@@ -847,7 +847,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "ACCEPTED",
+      "acceptanceStatus": "NOT_ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/db/migration/P202MysqlPersistenceIntegrationTest.java",

@@ -1399,11 +1399,20 @@ class P202MysqlPersistenceIntegrationTest {
                     REFERENCES pos_stock_locations(tenant_id,branch_id)
                     """);
             db.update("ALTER TABLE orders DROP FOREIGN KEY fk_order_stock_branch");
-            assertForeignKeyRejected("orders -> pos_stock_locations stock-branch foreign-parent UPDATE",
-                    () -> db.update("""
-                            UPDATE orders SET stock_branch_id=996012
-                            WHERE id='p2-nullable-online-order'
-                            """));
+            try {
+                assertForeignKeyRejected("orders -> pos_stock_locations stock-branch foreign-parent UPDATE",
+                        () -> db.update("""
+                                UPDATE orders SET stock_branch_id=996012
+                                WHERE id='p2-nullable-online-order'
+                                """));
+            } finally {
+                db.update("""
+                        ALTER TABLE orders
+                        ADD CONSTRAINT fk_order_stock_branch
+                        FOREIGN KEY (tenant_id,stock_branch_id)
+                        REFERENCES branches(tenant_id,id)
+                        """);
+            }
 
             // The same branch tuple participates in two independent foreign
             // keys on these child tables. Temporarily remove only the sibling FK

@@ -242,6 +242,100 @@ class RuntimeAuthorizationPersistedRoleTest {
     }
 
     @Test
+    @org.springframework.transaction.annotation.Transactional
+    void persistedLeadAssignmentRestrictsSameRolePeersOnInboxAndIdSelectors() throws Exception {
+        String peer = "runtime.lead.peer@example.test";
+        String peerPassword = "RuntimeLeadPeerPassword!2026";
+        long peerUserId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM users", Long.class);
+        db.update("INSERT INTO users(id,username,password_hash,enabled) VALUES(?,?,?,TRUE)",
+            peerUserId, peer, passwords.encode(peerPassword));
+        db.update("INSERT INTO employees(username,tenant_id,branch_id,enabled) VALUES(?,91001,91001,TRUE)",
+            peer);
+
+        long roleId = db.queryForObject(
+            "SELECT id FROM vendor_roles WHERE tenant_id=91001 AND role_key='runtime-matrix-viewer'",
+            Long.class);
+        db.update("""
+            INSERT INTO employee_role_assignments(tenant_id,branch_id,username,role_id,active,assigned_by)
+            VALUES(91001,91001,?,?,TRUE,?)
+            """, peer, roleId, USER);
+
+        assertThat(db.queryForObject("""
+            SELECT COUNT(*) FROM vendor_role_permissions
+            WHERE tenant_id=91001 AND role_id=? AND permission='LEAD_VIEW'
+            """, Long.class, roleId)).isEqualTo(1L);
+        assertThat(db.queryForObject("""
+            SELECT COUNT(*) FROM vendor_role_permissions
+            WHERE tenant_id=91001 AND role_id=? AND permission='LEAD_ASSIGN'
+            """, Long.class, roleId)).isZero();
+
+        String primaryLeadEmail = "runtime.lead.primary@runtime.test";
+        String peerLeadEmail = "runtime.lead.peer@runtime.test";
+        String unassignedLeadEmail = "runtime.lead.unassigned@runtime.test";
+        String insertLead = """
+            INSERT INTO marketplace_enquiries
+                (tenant_id,contact_name,contact_email,message,consent_at,requester_hash,assigned_to)
+            VALUES(91001,?,?,?,CURRENT_TIMESTAMP,?,?)
+            """;
+        db.update(insertLead, "Primary assigned lead", primaryLeadEmail,
+            "Primary employee lead assignment probe", "a".repeat(64), USER);
+        db.update(insertLead, "Peer assigned lead", peerLeadEmail,
+            "Peer employee lead assignment probe", "b".repeat(64), peer);
+        db.update(insertLead, "Unassigned lead", unassignedLeadEmail,
+            "Unassigned lead visibility probe", "c".repeat(64), null);
+
+        long primaryLeadId = db.queryForObject(
+            "SELECT id FROM marketplace_enquiries WHERE tenant_id=91001 AND contact_email=?",
+            Long.class, primaryLeadEmail);
+        long peerLeadId = db.queryForObject(
+            "SELECT id FROM marketplace_enquiries WHERE tenant_id=91001 AND contact_email=?",
+            Long.class, peerLeadEmail);
+        long unassignedLeadId = db.queryForObject(
+            "SELECT id FROM marketplace_enquiries WHERE tenant_id=91001 AND contact_email=?",
+            Long.class, unassignedLeadEmail);
+
+        String primaryToken = bearerToken();
+        String peerToken = bearerToken(peer, peerPassword);
+
+        JsonNode primaryInbox = json.readTree(mvc.perform(get("/api/v1/vendor/leads")
+                .header("Authorization", "Bearer " + primaryToken))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(primaryInbox.isArray()).isTrue();
+        assertThat(primaryInbox).hasSize(1);
+        assertThat(primaryInbox.get(0).path("id").asLong()).isEqualTo(primaryLeadId);
+        assertThat(primaryInbox.get(0).path("assignedTo").asText()).isEqualTo(USER);
+
+        JsonNode peerInbox = json.readTree(mvc.perform(get("/api/v1/vendor/leads")
+                .header("Authorization", "Bearer " + peerToken))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(peerInbox.isArray()).isTrue();
+        assertThat(peerInbox).hasSize(1);
+        assertThat(peerInbox.get(0).path("id").asLong()).isEqualTo(peerLeadId);
+        assertThat(peerInbox.get(0).path("assignedTo").asText()).isEqualTo(peer);
+
+        JsonNode primaryOwnSelector = json.readTree(mvc.perform(get("/api/v1/vendor/leads")
+                .param("request", Long.toString(primaryLeadId))
+                .header("Authorization", "Bearer " + primaryToken))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(primaryOwnSelector).hasSize(1);
+        assertThat(primaryOwnSelector.get(0).path("id").asLong()).isEqualTo(primaryLeadId);
+
+        for (long hiddenLeadId : new long[] {peerLeadId, unassignedLeadId}) {
+            JsonNode hidden = json.readTree(mvc.perform(get("/api/v1/vendor/leads")
+                    .param("request", Long.toString(hiddenLeadId))
+                    .header("Authorization", "Bearer " + primaryToken))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+            assertThat(hidden).as("unassigned or peer-owned lead must be non-disclosing").isEmpty();
+        }
+
+        JsonNode peerCannotSelectPrimaryLead = json.readTree(mvc.perform(get("/api/v1/vendor/leads")
+                .param("request", Long.toString(primaryLeadId))
+                .header("Authorization", "Bearer " + peerToken))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(peerCannotSelectPrimaryLead).isEmpty();
+    }
+
+    @Test
     void logoutWithRefreshCookieRevokesRefreshAndBearerButLeavesPublicApiAvailable() throws Exception {
         String body=json.writeValueAsString(Map.of("username",USER,"password",PASSWORD));
         var login=mvc.perform(post("/api/v1/auth/login").with(csrf()).contentType(APPLICATION_JSON).content(body))

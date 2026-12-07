@@ -88,23 +88,36 @@ class P008SupplementalTenantDmlIsolationTest {
         String productCategory = """
             INSERT INTO product_categories(tenant_id,product_id,category_id) VALUES(?,?,?)
             """;
+        // FK-PROOF: product_categories_ibfk_1 same-tenant positive INSERT
+        // FK-PROOF: product_categories_ibfk_2 same-tenant positive INSERT
         db.update(productCategory, VENDOR_A_TENANT, VENDOR_A_PRODUCT_ID, CATEGORY_A);
         db.update(productCategory, VENDOR_B_TENANT, VENDOR_B_PRODUCT_ID, CATEGORY_B);
+        // FK-PROOF: product_categories_ibfk_1 foreign-parent INSERT
         rejects("product category foreign product", () -> db.update(productCategory,
             VENDOR_A_TENANT, VENDOR_B_PRODUCT_ID, CATEGORY_A));
+        // FK-PROOF: product_categories_ibfk_2 foreign-parent INSERT
         rejects("product category foreign category", () -> db.update(productCategory,
             VENDOR_A_TENANT, VENDOR_A_PRODUCT_ID, CATEGORY_B));
         rejects("product category orphan category", () -> db.update(productCategory,
             VENDOR_A_TENANT, VENDOR_A_PRODUCT_ID, 9_879_920L));
+        // FK-PROOF: product_categories_ibfk_1 foreign-parent UPDATE
         rejects("product category UPDATE foreign product", () -> db.update(
             "UPDATE product_categories SET product_id=? WHERE tenant_id=? AND product_id=? AND category_id=?",
             VENDOR_B_PRODUCT_ID, VENDOR_A_TENANT, VENDOR_A_PRODUCT_ID, CATEGORY_A));
+        // FK-PROOF: product_categories_ibfk_2 foreign-parent UPDATE
         rejects("product category UPDATE foreign category", () -> db.update(
             "UPDATE product_categories SET category_id=? WHERE tenant_id=? AND product_id=? AND category_id=?",
             CATEGORY_B, VENDOR_A_TENANT, VENDOR_A_PRODUCT_ID, CATEGORY_A));
-        rejects("product category UPDATE tenant substitution", () -> db.update(
-            "UPDATE product_categories SET tenant_id=? WHERE tenant_id=? AND product_id=? AND category_id=?",
-            VENDOR_B_TENANT, VENDOR_A_TENANT, VENDOR_A_PRODUCT_ID, CATEGORY_A));
+        // FK-PROOF: product_categories_ibfk_1 tenant-substitution UPDATE
+        rejects("product category product tenant substitution", () -> db.update("""
+            UPDATE product_categories SET tenant_id=?,category_id=?
+            WHERE tenant_id=? AND product_id=? AND category_id=?
+            """, VENDOR_B_TENANT, CATEGORY_B, VENDOR_A_TENANT, VENDOR_A_PRODUCT_ID, CATEGORY_A));
+        // FK-PROOF: product_categories_ibfk_2 tenant-substitution UPDATE
+        rejects("product category category tenant substitution", () -> db.update("""
+            UPDATE product_categories SET tenant_id=?,product_id=?
+            WHERE tenant_id=? AND product_id=? AND category_id=?
+            """, VENDOR_B_TENANT, VENDOR_B_PRODUCT_ID, VENDOR_A_TENANT, VENDOR_A_PRODUCT_ID, CATEGORY_A));
 
         String promotion = """
             INSERT INTO catalog_promotions(tenant_id,product_id,percent,updated_by,reason,updated_at)
@@ -168,44 +181,70 @@ class P008SupplementalTenantDmlIsolationTest {
                 product_sku_snapshot,product_name_snapshot,unit_price_snapshot,tax_rate_snapshot)
             VALUES(?,?,?,1,?,?,100.00,0.00)
             """;
+        // FK-PROOF: fk_solar_package_item_package same-tenant positive INSERT
+        // FK-PROOF: fk_solar_package_item_product same-tenant positive INSERT
         db.update(packageItem, VENDOR_A_TENANT, PACKAGE_A, VENDOR_A_PRODUCT_ID,
             "P008-A-ITEM", "Vendor A component");
         db.update(packageItem, VENDOR_B_TENANT, PACKAGE_B, VENDOR_B_PRODUCT_ID,
             "P008-B-ITEM", "Vendor B component");
+        // FK-PROOF: fk_solar_package_item_package foreign-parent INSERT
         rejects("package item foreign package", () -> db.update(packageItem,
             VENDOR_A_TENANT, PACKAGE_B, VENDOR_A_PRODUCT_ID, "P008-A-FOREIGN", "Foreign package"));
+        // FK-PROOF: fk_solar_package_item_product foreign-parent INSERT
         rejects("package item foreign product", () -> db.update(packageItem,
             VENDOR_A_TENANT, PACKAGE_A, VENDOR_B_PRODUCT_ID, "P008-A-FOREIGN", "Foreign product"));
+        // FK-PROOF: fk_solar_package_item_package foreign-parent UPDATE
         rejects("package item UPDATE foreign package", () -> db.update(
             "UPDATE solar_package_items SET package_id=? WHERE tenant_id=? AND package_id=? AND product_id=?",
             PACKAGE_B, VENDOR_A_TENANT, PACKAGE_A, VENDOR_A_PRODUCT_ID));
+        // FK-PROOF: fk_solar_package_item_product foreign-parent UPDATE
         rejects("package item UPDATE foreign product", () -> db.update(
             "UPDATE solar_package_items SET product_id=? WHERE tenant_id=? AND package_id=? AND product_id=?",
             VENDOR_B_PRODUCT_ID, VENDOR_A_TENANT, PACKAGE_A, VENDOR_A_PRODUCT_ID));
-        rejects("package item UPDATE tenant substitution", () -> db.update(
-            "UPDATE solar_package_items SET tenant_id=? WHERE tenant_id=? AND package_id=? AND product_id=?",
-            VENDOR_B_TENANT, VENDOR_A_TENANT, PACKAGE_A, VENDOR_A_PRODUCT_ID));
+        // FK-PROOF: fk_solar_package_item_package tenant-substitution UPDATE
+        rejects("package item package tenant substitution", () -> db.update("""
+            UPDATE solar_package_items SET tenant_id=?,product_id=?
+            WHERE tenant_id=? AND package_id=? AND product_id=?
+            """, VENDOR_B_TENANT, VENDOR_B_PRODUCT_ID, VENDOR_A_TENANT, PACKAGE_A, VENDOR_A_PRODUCT_ID));
+        // FK-PROOF: fk_solar_package_item_product tenant-substitution UPDATE
+        rejects("package item product tenant substitution", () -> db.update("""
+            UPDATE solar_package_items SET tenant_id=?,package_id=?
+            WHERE tenant_id=? AND package_id=? AND product_id=?
+            """, VENDOR_B_TENANT, PACKAGE_B, VENDOR_A_TENANT, PACKAGE_A, VENDOR_A_PRODUCT_ID));
 
         String cartPackage = """
             INSERT INTO cart_package_items(tenant_id,cart_id,package_id,quantity,package_version_snapshot,
                 package_sku_snapshot,package_name_snapshot,package_price_snapshot,tax_rate_snapshot)
             VALUES(?,?,?,1,1,?,?,100000.00,5.00)
             """;
+        // FK-PROOF: fk_cart_package_cart same-tenant positive INSERT
+        // FK-PROOF: fk_cart_package_package same-tenant positive INSERT
         db.update(cartPackage, VENDOR_A_TENANT, CART_A, PACKAGE_A, "P008-A-PACK", "Vendor A Solar Package");
         db.update(cartPackage, VENDOR_B_TENANT, CART_B, PACKAGE_B, "P008-B-PACK", "Vendor B Solar Package");
+        // FK-PROOF: fk_cart_package_cart foreign-parent INSERT
         rejects("cart package foreign cart", () -> db.update(cartPackage,
             VENDOR_A_TENANT, CART_B, PACKAGE_A, "P008-A-PACK-FOREIGN", "Foreign cart"));
+        // FK-PROOF: fk_cart_package_package foreign-parent INSERT
         rejects("cart package foreign package", () -> db.update(cartPackage,
             VENDOR_A_TENANT, CART_A, PACKAGE_B, "P008-A-PACK-FOREIGN", "Foreign package"));
+        // FK-PROOF: fk_cart_package_cart foreign-parent UPDATE
         rejects("cart package UPDATE foreign cart", () -> db.update(
             "UPDATE cart_package_items SET cart_id=? WHERE tenant_id=? AND cart_id=? AND package_id=?",
             CART_B, VENDOR_A_TENANT, CART_A, PACKAGE_A));
+        // FK-PROOF: fk_cart_package_package foreign-parent UPDATE
         rejects("cart package UPDATE foreign package", () -> db.update(
             "UPDATE cart_package_items SET package_id=? WHERE tenant_id=? AND cart_id=? AND package_id=?",
             PACKAGE_B, VENDOR_A_TENANT, CART_A, PACKAGE_A));
-        rejects("cart package UPDATE tenant substitution", () -> db.update(
-            "UPDATE cart_package_items SET tenant_id=? WHERE tenant_id=? AND cart_id=? AND package_id=?",
-            VENDOR_B_TENANT, VENDOR_A_TENANT, CART_A, PACKAGE_A));
+        // FK-PROOF: fk_cart_package_cart tenant-substitution UPDATE
+        rejects("cart package cart tenant substitution", () -> db.update("""
+            UPDATE cart_package_items SET tenant_id=?,package_id=?
+            WHERE tenant_id=? AND cart_id=? AND package_id=?
+            """, VENDOR_B_TENANT, PACKAGE_B, VENDOR_A_TENANT, CART_A, PACKAGE_A));
+        // FK-PROOF: fk_cart_package_package tenant-substitution UPDATE
+        rejects("cart package package tenant substitution", () -> db.update("""
+            UPDATE cart_package_items SET tenant_id=?,cart_id=?
+            WHERE tenant_id=? AND cart_id=? AND package_id=?
+            """, VENDOR_B_TENANT, CART_B, VENDOR_A_TENANT, CART_A, PACKAGE_A));
 
         String packageLine = """
             INSERT INTO order_package_lines(tenant_id,order_id,package_id,package_version,sku,name,brand,

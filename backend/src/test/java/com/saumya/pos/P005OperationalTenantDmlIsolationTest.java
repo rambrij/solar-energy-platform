@@ -546,21 +546,34 @@ class P005OperationalTenantDmlIsolationTest {
             INSERT INTO shipments(tenant_id,order_id,carrier,tracking_reference,created_by)
             VALUES(?,?, 'P005 Carrier', ?,?)
             """;
+        // FK-PROOF: fk_shipments_order same-tenant positive INSERT
+        // FK-PROOF: fk_shipments_actor same-tenant positive INSERT
         db.update(shipment, VENDOR_A_TENANT, onlineOrderA, "P005-TRACK-A", VENDOR_A);
         db.update(shipment, VENDOR_B_TENANT, onlineOrderB, "P005-TRACK-B", VENDOR_B);
         Long shipmentA = db.queryForObject("SELECT id FROM shipments WHERE tenant_id=? AND tracking_reference=?",
             Long.class, VENDOR_A_TENANT, "P005-TRACK-A");
         Long shipmentB = db.queryForObject("SELECT id FROM shipments WHERE tenant_id=? AND tracking_reference=?",
             Long.class, VENDOR_B_TENANT, "P005-TRACK-B");
-        rejects("shipment cross-tenant update", () -> db.update("""
-            UPDATE shipments SET tenant_id=? WHERE tenant_id=? AND id=?
-            """, VENDOR_B_TENANT, VENDOR_A_TENANT, shipmentA));
+        // FK-PROOF: fk_shipments_order tenant-substitution UPDATE
+        rejects("shipment order tenant substitution", () -> db.update("""
+            UPDATE shipments SET tenant_id=?,created_by=?
+            WHERE tenant_id=? AND id=?
+            """, VENDOR_B_TENANT, VENDOR_B, VENDOR_A_TENANT, shipmentA));
+        // FK-PROOF: fk_shipments_actor tenant-substitution UPDATE
+        rejects("shipment actor tenant substitution", () -> db.update("""
+            UPDATE shipments SET tenant_id=?,order_id=?
+            WHERE tenant_id=? AND id=?
+            """, VENDOR_B_TENANT, onlineOrderB, VENDOR_A_TENANT, shipmentA));
+        // FK-PROOF: fk_shipments_order foreign-parent INSERT
         rejects("shipment foreign order", () -> db.update(shipment,
             VENDOR_A_TENANT, onlineOrderB, "P005-TRACK-A-FOREIGN", VENDOR_A));
+        // FK-PROOF: fk_shipments_actor foreign-parent INSERT
         rejects("shipment foreign actor", () -> db.update(shipment,
             VENDOR_A_TENANT, onlineOrderA, "P005-TRACK-A-FOREIGN-ACTOR", VENDOR_B));
+        // FK-PROOF: fk_shipments_order foreign-parent UPDATE
         rejects("shipment UPDATE foreign order", () -> db.update(
             "UPDATE shipments SET order_id=? WHERE tenant_id=? AND id=?", onlineOrderB, VENDOR_A_TENANT, shipmentA));
+        // FK-PROOF: fk_shipments_actor foreign-parent UPDATE
         rejects("shipment UPDATE foreign creator", () -> db.update(
             "UPDATE shipments SET created_by=? WHERE tenant_id=? AND id=?", VENDOR_B, VENDOR_A_TENANT, shipmentA));
         rejects("shipment duplicate tenant order", () -> db.update(shipment,
@@ -570,22 +583,35 @@ class P005OperationalTenantDmlIsolationTest {
             INSERT INTO shipment_events(tenant_id,shipment_id,event_code,description,reason,actor_username)
             VALUES(?,?,'DISPATCHED','P005 shipment event','P005 tenant probe',?)
             """;
+        // FK-PROOF: fk_shipment_events_shipment same-tenant positive INSERT
+        // FK-PROOF: fk_shipment_events_actor same-tenant positive INSERT
         db.update(shipmentEvent, VENDOR_A_TENANT, shipmentA, VENDOR_A);
         db.update(shipmentEvent, VENDOR_B_TENANT, shipmentB, VENDOR_B);
+        // FK-PROOF: fk_shipment_events_shipment foreign-parent INSERT
         rejects("shipment event foreign parent", () -> db.update(shipmentEvent,
             VENDOR_A_TENANT, shipmentB, VENDOR_A));
+        // FK-PROOF: fk_shipment_events_actor foreign-parent INSERT
         rejects("shipment event foreign actor", () -> db.update(shipmentEvent,
             VENDOR_A_TENANT, shipmentA, VENDOR_B));
         Long shipmentEventA = db.queryForObject(
             "SELECT id FROM shipment_events WHERE tenant_id=? AND shipment_id=? ORDER BY id LIMIT 1",
             Long.class, VENDOR_A_TENANT, shipmentA);
+        // FK-PROOF: fk_shipment_events_shipment foreign-parent UPDATE
         rejects("shipment event UPDATE foreign parent", () -> db.update(
             "UPDATE shipment_events SET shipment_id=? WHERE tenant_id=? AND id=?", shipmentB, VENDOR_A_TENANT, shipmentEventA));
+        // FK-PROOF: fk_shipment_events_actor foreign-parent UPDATE
         rejects("shipment event UPDATE foreign actor", () -> db.update(
             "UPDATE shipment_events SET actor_username=? WHERE tenant_id=? AND id=?", VENDOR_B, VENDOR_A_TENANT, shipmentEventA));
-        rejects("shipment event UPDATE tenant substitution", () -> db.update(
-            "UPDATE shipment_events SET tenant_id=? WHERE tenant_id=? AND id=?",
-            VENDOR_B_TENANT, VENDOR_A_TENANT, shipmentEventA));
+        // FK-PROOF: fk_shipment_events_shipment tenant-substitution UPDATE
+        rejects("shipment event parent tenant substitution", () -> db.update("""
+            UPDATE shipment_events SET tenant_id=?,actor_username=?
+            WHERE tenant_id=? AND id=?
+            """, VENDOR_B_TENANT, VENDOR_B, VENDOR_A_TENANT, shipmentEventA));
+        // FK-PROOF: fk_shipment_events_actor tenant-substitution UPDATE
+        rejects("shipment event actor tenant substitution", () -> db.update("""
+            UPDATE shipment_events SET tenant_id=?,shipment_id=?
+            WHERE tenant_id=? AND id=?
+            """, VENDOR_B_TENANT, shipmentB, VENDOR_A_TENANT, shipmentEventA));
 
         String shipmentSerial = """
             INSERT INTO shipment_serial_assets(tenant_id,shipment_id,order_id,product_id,serial_number,recorded_by,reason)

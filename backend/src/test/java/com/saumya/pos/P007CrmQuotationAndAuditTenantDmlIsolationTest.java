@@ -856,6 +856,8 @@ class P007CrmQuotationAndAuditTenantDmlIsolationTest {
                 sha256,alt_text,created_by,created_at)
             VALUES(?,?,?,?,?,20,?,?,?,CURRENT_TIMESTAMP)
             """;
+        // FK-PROOF: fk_product_image_product same-tenant positive INSERT
+        // FK-PROOF: fk_product_image_actor same-tenant positive INSERT
         db.update(image, "p007-image-a", VENDOR_A_TENANT, VENDOR_A_PRODUCT_ID,
             "p007/vendor-a/image.png", "image/png", "2".repeat(64), "Vendor A product", VENDOR_A);
         db.update(image, "p007-image-b", VENDOR_B_TENANT, VENDOR_B_PRODUCT_ID,
@@ -863,9 +865,11 @@ class P007CrmQuotationAndAuditTenantDmlIsolationTest {
         rejects("product image metadata cross-tenant update", () -> db.update("""
             UPDATE product_image_metadata SET tenant_id=? WHERE tenant_id=? AND id=?
             """, VENDOR_B_TENANT, VENDOR_A_TENANT, "p007-image-a"));
+        // FK-PROOF: fk_product_image_product foreign-parent INSERT
         rejects("product image foreign product", () -> db.update(image,
             "p007-image-a-foreign-product", VENDOR_A_TENANT, VENDOR_B_PRODUCT_ID,
             "p007/vendor-a/foreign-product.png", "image/png", "4".repeat(64), "foreign product", VENDOR_A));
+        // FK-PROOF: fk_product_image_actor foreign-parent INSERT
         rejects("product image foreign actor", () -> db.update(image,
             "p007-image-a-foreign-actor", VENDOR_A_TENANT, VENDOR_A_PRODUCT_ID,
             "p007/vendor-a/foreign-actor.png", "image/png", "5".repeat(64), "foreign actor", VENDOR_B));
@@ -884,15 +888,24 @@ class P007CrmQuotationAndAuditTenantDmlIsolationTest {
             VALUES(?,?,?,?,?,5242881,?,?,?,CURRENT_TIMESTAMP)
             """, "p007-image-a-too-large", VENDOR_A_TENANT, VENDOR_A_PRODUCT_ID,
             "p007/vendor-a/too-large.png", "image/png", "8".repeat(64), "oversized", VENDOR_A));
+        // FK-PROOF: fk_product_image_product foreign-parent UPDATE
         rejects("product image UPDATE foreign product", () -> db.update(
             "UPDATE product_image_metadata SET product_id=? WHERE tenant_id=? AND id=?",
             VENDOR_B_PRODUCT_ID, VENDOR_A_TENANT, "p007-image-a"));
+        // FK-PROOF: fk_product_image_actor foreign-parent UPDATE
         rejects("product image UPDATE foreign creator", () -> db.update(
             "UPDATE product_image_metadata SET created_by=? WHERE tenant_id=? AND id=?",
             VENDOR_B, VENDOR_A_TENANT, "p007-image-a"));
-        rejects("product image UPDATE tenant substitution", () -> db.update(
-            "UPDATE product_image_metadata SET tenant_id=? WHERE tenant_id=? AND id=?",
-            VENDOR_B_TENANT, VENDOR_A_TENANT, "p007-image-a"));
+        // FK-PROOF: fk_product_image_product tenant-substitution UPDATE
+        rejects("product image product tenant substitution", () -> db.update("""
+            UPDATE product_image_metadata SET tenant_id=?,created_by=?
+            WHERE tenant_id=? AND id=?
+            """, VENDOR_B_TENANT, VENDOR_B, VENDOR_A_TENANT, "p007-image-a"));
+        // FK-PROOF: fk_product_image_actor tenant-substitution UPDATE
+        rejects("product image actor tenant substitution", () -> db.update("""
+            UPDATE product_image_metadata SET tenant_id=?,product_id=?
+            WHERE tenant_id=? AND id=?
+            """, VENDOR_B_TENANT, VENDOR_B_PRODUCT_ID, VENDOR_A_TENANT, "p007-image-a"));
         assertThat(db.queryForObject("SELECT COUNT(*) FROM product_image_metadata WHERE tenant_id IN (?,?)",
             Integer.class, VENDOR_A_TENANT, VENDOR_B_TENANT)).isEqualTo(2);
     }

@@ -458,6 +458,20 @@ class P004TenantIsolationTest {
         assertThatThrownBy(() -> db.update(insertOrderItem,
             VENDOR_A_TENANT, orderA, VENDOR_A_PRODUCT_ID, "Duplicate order item"))
             .isInstanceOf(DataIntegrityViolationException.class);
+        // Keep the sibling FK valid while substituting tenant so each
+        // tenant-qualified relationship is independently responsible.
+        // FK-PROOF: order_items_ibfk_1 tenant-substitution UPDATE
+        assertThatThrownBy(() -> db.update(
+            "UPDATE order_items SET tenant_id=?,product_id=? WHERE tenant_id=? AND order_id=? AND product_id=?",
+            VENDOR_B_TENANT, VENDOR_B_PRODUCT_ID, VENDOR_A_TENANT, orderA, VENDOR_A_PRODUCT_ID))
+            .as("order_items_ibfk_1 rejects tenant substitution while product ownership remains valid")
+            .isInstanceOf(DataIntegrityViolationException.class);
+        // FK-PROOF: order_items_ibfk_2 tenant-substitution UPDATE
+        assertThatThrownBy(() -> db.update(
+            "UPDATE order_items SET tenant_id=?,order_id=? WHERE tenant_id=? AND order_id=? AND product_id=?",
+            VENDOR_B_TENANT, orderB, VENDOR_A_TENANT, orderA, VENDOR_A_PRODUCT_ID))
+            .as("order_items_ibfk_2 rejects tenant substitution while order ownership remains valid")
+            .isInstanceOf(DataIntegrityViolationException.class);
         assertThatThrownBy(() -> db.update(
             "UPDATE order_items SET tenant_id=? WHERE tenant_id=? AND order_id=? AND product_id=?",
             VENDOR_B_TENANT, VENDOR_A_TENANT, orderA, VENDOR_A_PRODUCT_ID))

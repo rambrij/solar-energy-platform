@@ -813,6 +813,12 @@ class P202MysqlPersistenceIntegrationTest {
             assertThatThrownBy(() -> db.update("""
                     UPDATE platform_audit_events SET reason='tampered' WHERE id=?
                     """, auditId)).hasMessageContaining("immutable");
+            assertThatThrownBy(() -> db.update("""
+                    UPDATE platform_audit_events SET tenant_id=993012 WHERE id=?
+                    """, auditId)).hasMessageContaining("immutable");
+            assertThat(db.queryForObject("""
+                    SELECT tenant_id FROM platform_audit_events WHERE id=?
+                    """, Long.class, auditId)).isEqualTo(993011L);
             assertThatThrownBy(() -> db.update("DELETE FROM platform_audit_events WHERE id=?", auditId))
                     .hasMessageContaining("cannot be deleted");
             assertThat(db.queryForObject("""

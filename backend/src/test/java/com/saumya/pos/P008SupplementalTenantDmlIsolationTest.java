@@ -479,6 +479,16 @@ class P008SupplementalTenantDmlIsolationTest {
         long slaA = createSla(VENDOR_A_TENANT, requestA);
         long slaB = createSla(VENDOR_B_TENANT, requestB);
         long policyA = createEscalationPolicy(VENDOR_A_TENANT, VENDOR_A);
+        String policyInsert = """
+            INSERT INTO service_sla_escalation_policies(tenant_id,case_type,priority,breach_type,
+                escalation_level,after_minutes,recipient_role_key,enabled,created_by,updated_by,created_at,updated_at)
+            VALUES(?,'SERVICE_REQUEST','HIGH','RESPONSE',5,90,'SERVICE_MANAGER',TRUE,?,?,CURRENT_TIMESTAMP(6),CURRENT_TIMESTAMP(6))
+            """;
+        db.update(policyInsert, VENDOR_A_TENANT, VENDOR_A, VENDOR_A);
+        rejects("SLA escalation policy foreign creator INSERT", () -> db.update(policyInsert,
+            VENDOR_A_TENANT, VENDOR_B, VENDOR_A));
+        rejects("SLA escalation policy foreign updater INSERT", () -> db.update(policyInsert,
+            VENDOR_A_TENANT, VENDOR_A, VENDOR_B));
         rejects("SLA escalation policy UPDATE foreign creator", () -> db.update(
             "UPDATE service_sla_escalation_policies SET created_by=? WHERE tenant_id=? AND id=?",
             VENDOR_B, VENDOR_A_TENANT, policyA));
@@ -500,6 +510,17 @@ class P008SupplementalTenantDmlIsolationTest {
         Long escalationB = db.queryForObject("""
             SELECT id FROM service_sla_escalations WHERE tenant_id=? AND service_case_sla_id=?
             """, Long.class, VENDOR_B_TENANT, slaB);
+        String acknowledgedEscalationInsert = """
+            INSERT INTO service_sla_escalations(tenant_id,service_case_sla_id,breach_type,escalation_level,
+                recipient_role_key,status,escalated_at,acknowledged_by,acknowledged_at,acknowledgement_note)
+            VALUES(?,?,'RESOLUTION',2,'SERVICE_MANAGER','ACKNOWLEDGED',CURRENT_TIMESTAMP(6),?,CURRENT_TIMESTAMP(6),'P008 accepted acknowledgement')
+            """;
+        db.update(acknowledgedEscalationInsert, VENDOR_A_TENANT, slaA, VENDOR_A);
+        rejects("SLA escalation foreign acknowledgement actor INSERT", () -> db.update("""
+            INSERT INTO service_sla_escalations(tenant_id,service_case_sla_id,breach_type,escalation_level,
+                recipient_role_key,status,escalated_at,acknowledged_by,acknowledged_at,acknowledgement_note)
+            VALUES(?,?,'RESOLUTION',3,'SERVICE_MANAGER','ACKNOWLEDGED',CURRENT_TIMESTAMP(6),?,CURRENT_TIMESTAMP(6),'P008 foreign acknowledgement')
+            """, VENDOR_A_TENANT, slaA, VENDOR_B));
         rejects("SLA escalation foreign service clock", () -> db.update(escalation, VENDOR_A_TENANT, slaB));
         // The nullable acknowledgement FK accepts NULL for OPEN rows and a
         // valid same-tenant employee for an ACKNOWLEDGED row.

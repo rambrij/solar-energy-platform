@@ -213,6 +213,21 @@ class P007CrmQuotationAndAuditTenantDmlIsolationTest {
             "UPDATE marketplace_enquiry_status_events SET tenant_id=? WHERE tenant_id=? AND id=?",
             VENDOR_B_TENANT, VENDOR_A_TENANT, enquiryEventA));
 
+        String enquiryWithActors = """
+            INSERT INTO marketplace_enquiries(tenant_id,customer_id,product_id,product_name_snapshot,
+                contact_name,contact_email,message,consent_at,status,requester_hash,assigned_to,updated_by)
+            VALUES(?,?,?,?,?,?,?,CURRENT_TIMESTAMP,'NEW',?,?,?)
+            """;
+        db.update(enquiryWithActors, VENDOR_A_TENANT, CUSTOMER_A_ID, VENDOR_A_PRODUCT_ID,
+            "Vendor A product", "Customer A", "p007-actors-a@example.test", "same-tenant actor insert",
+            "a".repeat(64), VENDOR_A, VENDOR_A);
+        rejects("marketplace enquiry foreign assignee INSERT", () -> db.update(enquiryWithActors,
+            VENDOR_A_TENANT, CUSTOMER_A_ID, VENDOR_A_PRODUCT_ID, "Vendor A product",
+            "p007-foreign-assignee@example.test", "foreign assignee insert", "b".repeat(64), VENDOR_B, VENDOR_A));
+        rejects("marketplace enquiry foreign updater INSERT", () -> db.update(enquiryWithActors,
+            VENDOR_A_TENANT, CUSTOMER_A_ID, VENDOR_A_PRODUCT_ID, "Vendor A product",
+            "p007-foreign-updater@example.test", "foreign updater insert", "c".repeat(64), VENDOR_A, VENDOR_B));
+
         rejects("marketplace enquiry foreign product", () -> db.update("""
             INSERT INTO marketplace_enquiries(tenant_id,customer_id,product_id,product_name_snapshot,
                 contact_name,contact_email,message,consent_at,status,requester_hash)

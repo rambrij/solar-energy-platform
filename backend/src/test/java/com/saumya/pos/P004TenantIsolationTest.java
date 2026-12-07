@@ -283,6 +283,10 @@ class P004TenantIsolationTest {
         long registerWithoutStockLocation = 9_881_121L;
         db.update("INSERT INTO registers(id,tenant_id,branch_id) VALUES(?,?,?)",
             registerWithoutStockLocation, VENDOR_A_TENANT, VENDOR_A_BRANCH);
+        assertThatThrownBy(() -> db.update("INSERT INTO registers(id,tenant_id,branch_id) VALUES(?,?,?)",
+            9_881_122L, VENDOR_A_TENANT, stocklessBranch))
+            .as("register insert requires an owned POS stock location")
+            .isInstanceOf(DataIntegrityViolationException.class);
         assertThatThrownBy(() -> db.update(
             "UPDATE registers SET branch_id=? WHERE tenant_id=? AND id=?",
             stocklessBranch, VENDOR_A_TENANT, registerWithoutStockLocation))
@@ -442,6 +446,24 @@ class P004TenantIsolationTest {
                 (tenant_id,branch_id,code,name,active,created_by,updated_by,created_at,updated_at)
             VALUES(?,?,?, ?,TRUE,?,?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)
             """, VENDOR_B_TENANT, VENDOR_B_BRANCH, "P004-WH-B", "Vendor B warehouse", VENDOR_B, VENDOR_B);
+        assertThatThrownBy(() -> db.update("""
+            INSERT INTO warehouses(tenant_id,branch_id,code,name,active,created_by,updated_by,created_at,updated_at)
+            VALUES(?,?,?,'P004 invalid foreign branch',TRUE,?,?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)
+            """, VENDOR_A_TENANT, VENDOR_B_BRANCH, "P004-WH-FOREIGN-BRANCH", VENDOR_A, VENDOR_A))
+            .as("warehouse branch parent is tenant-scoped")
+            .isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> db.update("""
+            INSERT INTO warehouses(tenant_id,branch_id,code,name,active,created_by,updated_by,created_at,updated_at)
+            VALUES(?,?,?,'P004 invalid foreign creator',TRUE,?,?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)
+            """, VENDOR_A_TENANT, VENDOR_A_BRANCH, "P004-WH-FOREIGN-CREATOR", VENDOR_B, VENDOR_A))
+            .as("warehouse creator must belong to the tenant")
+            .isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> db.update("""
+            INSERT INTO warehouses(tenant_id,branch_id,code,name,active,created_by,updated_by,created_at,updated_at)
+            VALUES(?,?,?,'P004 invalid foreign updater',TRUE,?,?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)
+            """, VENDOR_A_TENANT, VENDOR_A_BRANCH, "P004-WH-FOREIGN-UPDATER", VENDOR_A, VENDOR_B))
+            .as("warehouse updater must belong to the tenant")
+            .isInstanceOf(DataIntegrityViolationException.class);
         Long warehouseA = db.queryForObject(
             "SELECT id FROM warehouses WHERE tenant_id=? AND code='P004-WH-A'", Long.class, VENDOR_A_TENANT);
         Long warehouseB = db.queryForObject(

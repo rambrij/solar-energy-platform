@@ -108,7 +108,7 @@ class ServiceSlaTrustedCallerInventoryTest {
     @Test
     void tenantEscalationProcessingRemainsExclusiveToScheduledActiveTenantWorker() throws Exception {
         assertCallSites(Pattern.compile(
-            "\\bescalations\\s*\\.\\s*processDueEscalationsForTenant\\s*\\("),
+            "\\.\\s*processDueEscalationsForTenant\\s*\\("),
             "com/saumya/pos/service/ServiceSlaEscalationWorker.java");
     }
 

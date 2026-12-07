@@ -427,7 +427,7 @@ class P006AdvancedTenantDmlIsolationTest {
         db.update(warehouseMovementSql, "p006-transfer-movement-warehouse-a", VENDOR_A_TENANT,
             TRANSFER_A, warehouseA, VENDOR_A_BRANCH, VENDOR_A_PRODUCT_ID, "p006-wh-movement-a", VENDOR_A);
         rejects("transfer movement foreign warehouse INSERT", () -> db.update(warehouseMovementSql,
-            "p006-transfer-movement-warehouse-foreign", VENDOR_A_TENANT, TRANSFER_A, warehouseB,
+            "p006-wh-move-foreign", VENDOR_A_TENANT, TRANSFER_A, warehouseB,
             VENDOR_A_BRANCH, VENDOR_A_PRODUCT_ID, "p006-wh-movement-foreign", VENDOR_A));
         rejects("transfer movement foreign aggregate", () -> db.update(movementSql,
             "p006-transfer-movement-a-foreign", VENDOR_A_TENANT, TRANSFER_B,

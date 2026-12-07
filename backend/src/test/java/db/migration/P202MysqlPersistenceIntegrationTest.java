@@ -1293,6 +1293,57 @@ class P202MysqlPersistenceIntegrationTest {
                     (tenant_id,actor_username,subject_username,resource_type,action,reason)
                     VALUES(996001,'p2-composite-a','p2-composite-a','ROLE','P2_COMPOSITE_FIXTURE','same-tenant positive control')
                     """);
+            // The audit subject is optional. NULL must remain a valid value
+            // for the tenant-qualified employee FK; a non-NULL foreign subject
+            // is rejected independently below.
+            db.update("""
+                    INSERT INTO vendor_access_audit_events
+                    (tenant_id,actor_username,subject_username,resource_type,action,reason)
+                    VALUES(996001,'p2-composite-a',NULL,'ROLE','P2_NULLABLE_SUBJECT','optional subject')
+                    """);
+            Long nullableSubjectAuditId = db.queryForObject("""
+                    SELECT MAX(id) FROM vendor_access_audit_events
+                    WHERE action='P2_NULLABLE_SUBJECT'
+                    """, Long.class);
+            assertThat(db.queryForObject("""
+                    SELECT subject_username FROM vendor_access_audit_events WHERE id=?
+                    """, String.class, nullableSubjectAuditId)).isNull();
+
+            // Online orders have no branch/cashier/session context. The
+            // nullable stock-branch FK must also accept NULL, and a valid
+            // same-tenant stock branch can be set and cleared again.
+            db.update("""
+                    INSERT INTO users(id,username,password_hash,enabled)
+                    VALUES(996004,'p2-composite-customer','not-a-login-secret',TRUE)
+                    """);
+            db.update("INSERT INTO customer_profiles(id,user_id) VALUES(996004,996004)");
+            db.update("""
+                    INSERT INTO orders
+                    (id,tenant_id,customer_id,sales_channel,idempotency_key,request_hash,total,tax_invoice,stock_branch_id)
+                    VALUES('p2-nullable-online-order',996001,996004,'ONLINE',
+                           'p2-nullable-online-order-key',REPEAT('f',64),100.00,FALSE,NULL)
+                    """);
+            assertThat(db.queryForList("""
+                    SELECT branch_id,cashier,session_id,stock_branch_id
+                    FROM orders WHERE id='p2-nullable-online-order'
+                    """).getFirst().values()).containsOnlyNulls();
+            assertThat(db.update("""
+                    UPDATE orders SET stock_branch_id=996013 WHERE id='p2-nullable-online-order'
+                    """)).isEqualTo(1);
+            assertThat(db.queryForObject("""
+                    SELECT stock_branch_id FROM orders WHERE id='p2-nullable-online-order'
+                    """, Long.class)).isEqualTo(996013L);
+            assertThat(db.update("""
+                    UPDATE orders SET stock_branch_id=NULL WHERE id='p2-nullable-online-order'
+                    """)).isEqualTo(1);
+            assertThat(db.queryForObject("""
+                    SELECT stock_branch_id FROM orders WHERE id='p2-nullable-online-order'
+                    """, Long.class)).isNull();
+            assertForeignKeyRejected("orders stock-branch foreign-parent UPDATE",
+                    () -> db.update("""
+                            UPDATE orders SET stock_branch_id=996012
+                            WHERE id='p2-nullable-online-order'
+                            """));
 
             // Positive controls above prove each child relationship accepts a
             // complete, same-tenant tuple before the negative probes are run.
@@ -1530,8 +1581,26 @@ class P202MysqlPersistenceIntegrationTest {
 
     private static void assertForeignKeyRejected(String relationship, Runnable operation) {
         assertThatThrownBy(operation::run)
-                .as("%s must reject a foreign-parent or tenant/branch-substitution INSERT or UPDATE", relationship)
-                .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+                .as("%s must be rejected by a MySQL foreign-key constraint, not an unrelated check or trigger", relationship)
+                .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class)
+                .satisfies(error -> {
+                    java.sql.SQLException sql = null;
+                    Throwable cause = error.getCause();
+                    while (cause != null) {
+                        if (cause instanceof java.sql.SQLException found) {
+                            sql = found;
+                            break;
+                        }
+                        cause = cause.getCause();
+                    }
+                    assertThat(sql)
+                            .as("the JDBC driver must expose the database FK violation for %s", relationship)
+                            .isNotNull();
+                    assertThat(sql.getErrorCode())
+                            .as("MySQL must report ER_NO_REFERENCED_ROW_2 (1452) for %s", relationship)
+                            .isEqualTo(1452);
+                    assertThat(sql.getSQLState()).isEqualTo("23000");
+                });
     }
 
     private static void assertConstraint(JdbcTemplate db, String schema, String table,

@@ -1116,8 +1116,11 @@ class P007CrmQuotationAndAuditTenantDmlIsolationTest {
                 created_by,updated_by,created_at,updated_at)
             VALUES(?,?,?,1,'OPEN',?,?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)
             """, tenant, enquiry, customer, actor, actor);
-        return db.queryForObject("SELECT id FROM quotations WHERE tenant_id=? AND enquiry_id=?",
-            Long.class, tenant, enquiry);
+        return db.queryForObject("""
+            SELECT id FROM quotations
+            WHERE tenant_id=? AND enquiry_id=? AND customer_id=?
+            ORDER BY id DESC LIMIT 1
+            """, Long.class, tenant, enquiry, customer);
     }
 
     private long createRevision(long tenant, long quotation, String actor) {

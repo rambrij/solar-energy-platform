@@ -5451,14 +5451,36 @@
         }
       ],
       "evidence": {
-        "sameTenantPositiveInsert": "PENDING",
-        "foreignParentInsertRejected": "PENDING",
-        "foreignParentUpdateRejected": "PENDING",
-        "tenantSubstitutionUpdateRejected": "PENDING",
+        "sameTenantPositiveInsert": "PROVEN",
+        "foreignParentInsertRejected": "PROVEN",
+        "foreignParentUpdateRejected": "PROVEN",
+        "tenantSubstitutionUpdateRejected": "PROVEN",
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED"
+      "acceptanceStatus": "NOT_ACCEPTED",
+      "dmlEvidence": {
+        "sameTenantPositiveInsert": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P007CrmQuotationAndAuditTenantDmlIsolationTest.java",
+          "method": "crmNotesEnquiriesAndSiteSurveysRejectForeignRelationshipAndActorRows",
+          "marker": "FK-PROOF: fk_site_survey_enquiry same-tenant positive INSERT"
+        },
+        "foreignParentInsertRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P007CrmQuotationAndAuditTenantDmlIsolationTest.java",
+          "method": "crmNotesEnquiriesAndSiteSurveysRejectForeignRelationshipAndActorRows",
+          "marker": "FK-PROOF: fk_site_survey_enquiry foreign-parent INSERT"
+        },
+        "foreignParentUpdateRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P007CrmQuotationAndAuditTenantDmlIsolationTest.java",
+          "method": "crmNotesEnquiriesAndSiteSurveysRejectForeignRelationshipAndActorRows",
+          "marker": "FK-PROOF: fk_site_survey_enquiry foreign-parent UPDATE"
+        },
+        "tenantSubstitutionUpdateRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P007CrmQuotationAndAuditTenantDmlIsolationTest.java",
+          "method": "crmNotesEnquiriesAndSiteSurveysRejectForeignRelationshipAndActorRows",
+          "marker": "FK-PROOF: fk_site_survey_enquiry tenant-substitution UPDATE"
+        }
+      }
     },
     {
       "id": "fk_site_survey_assignee",
@@ -5485,14 +5507,36 @@
         }
       ],
       "evidence": {
-        "sameTenantPositiveInsert": "PENDING",
-        "foreignParentInsertRejected": "PENDING",
-        "foreignParentUpdateRejected": "PENDING",
-        "tenantSubstitutionUpdateRejected": "PENDING",
+        "sameTenantPositiveInsert": "PROVEN",
+        "foreignParentInsertRejected": "PROVEN",
+        "foreignParentUpdateRejected": "PROVEN",
+        "tenantSubstitutionUpdateRejected": "PROVEN",
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED"
+      "acceptanceStatus": "NOT_ACCEPTED",
+      "dmlEvidence": {
+        "sameTenantPositiveInsert": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P007CrmQuotationAndAuditTenantDmlIsolationTest.java",
+          "method": "crmNotesEnquiriesAndSiteSurveysRejectForeignRelationshipAndActorRows",
+          "marker": "FK-PROOF: fk_site_survey_assignee same-tenant positive INSERT"
+        },
+        "foreignParentInsertRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P007CrmQuotationAndAuditTenantDmlIsolationTest.java",
+          "method": "crmNotesEnquiriesAndSiteSurveysRejectForeignRelationshipAndActorRows",
+          "marker": "FK-PROOF: fk_site_survey_assignee foreign-parent INSERT"
+        },
+        "foreignParentUpdateRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P007CrmQuotationAndAuditTenantDmlIsolationTest.java",
+          "method": "crmNotesEnquiriesAndSiteSurveysRejectForeignRelationshipAndActorRows",
+          "marker": "FK-PROOF: fk_site_survey_assignee foreign-parent UPDATE"
+        },
+        "tenantSubstitutionUpdateRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P007CrmQuotationAndAuditTenantDmlIsolationTest.java",
+          "method": "crmNotesEnquiriesAndSiteSurveysRejectForeignRelationshipAndActorRows",
+          "marker": "FK-PROOF: fk_site_survey_assignee tenant-substitution UPDATE"
+        }
+      }
     },
     {
       "id": "fk_site_survey_creator",
@@ -5519,14 +5563,36 @@
         }
       ],
       "evidence": {
-        "sameTenantPositiveInsert": "PENDING",
-        "foreignParentInsertRejected": "PENDING",
-        "foreignParentUpdateRejected": "PENDING",
-        "tenantSubstitutionUpdateRejected": "PENDING",
+        "sameTenantPositiveInsert": "PROVEN",
+        "foreignParentInsertRejected": "PROVEN",
+        "foreignParentUpdateRejected": "PROVEN",
+        "tenantSubstitutionUpdateRejected": "PROVEN",
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED"
+      "acceptanceStatus": "NOT_ACCEPTED",
+      "dmlEvidence": {
+        "sameTenantPositiveInsert": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P007CrmQuotationAndAuditTenantDmlIsolationTest.java",
+          "method": "crmNotesEnquiriesAndSiteSurveysRejectForeignRelationshipAndActorRows",
+          "marker": "FK-PROOF: fk_site_survey_creator same-tenant positive INSERT"
+        },
+        "foreignParentInsertRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P007CrmQuotationAndAuditTenantDmlIsolationTest.java",
+          "method": "crmNotesEnquiriesAndSiteSurveysRejectForeignRelationshipAndActorRows",
+          "marker": "FK-PROOF: fk_site_survey_creator foreign-parent INSERT"
+        },
+        "foreignParentUpdateRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P007CrmQuotationAndAuditTenantDmlIsolationTest.java",
+          "method": "crmNotesEnquiriesAndSiteSurveysRejectForeignRelationshipAndActorRows",
+          "marker": "FK-PROOF: fk_site_survey_creator foreign-parent UPDATE"
+        },
+        "tenantSubstitutionUpdateRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P007CrmQuotationAndAuditTenantDmlIsolationTest.java",
+          "method": "crmNotesEnquiriesAndSiteSurveysRejectForeignRelationshipAndActorRows",
+          "marker": "FK-PROOF: fk_site_survey_creator tenant-substitution UPDATE"
+        }
+      }
     },
     {
       "id": "fk_site_survey_updater",
@@ -5553,14 +5619,36 @@
         }
       ],
       "evidence": {
-        "sameTenantPositiveInsert": "PENDING",
-        "foreignParentInsertRejected": "PENDING",
-        "foreignParentUpdateRejected": "PENDING",
-        "tenantSubstitutionUpdateRejected": "PENDING",
+        "sameTenantPositiveInsert": "PROVEN",
+        "foreignParentInsertRejected": "PROVEN",
+        "foreignParentUpdateRejected": "PROVEN",
+        "tenantSubstitutionUpdateRejected": "PROVEN",
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED"
+      "acceptanceStatus": "NOT_ACCEPTED",
+      "dmlEvidence": {
+        "sameTenantPositiveInsert": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P007CrmQuotationAndAuditTenantDmlIsolationTest.java",
+          "method": "crmNotesEnquiriesAndSiteSurveysRejectForeignRelationshipAndActorRows",
+          "marker": "FK-PROOF: fk_site_survey_updater same-tenant positive INSERT"
+        },
+        "foreignParentInsertRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P007CrmQuotationAndAuditTenantDmlIsolationTest.java",
+          "method": "crmNotesEnquiriesAndSiteSurveysRejectForeignRelationshipAndActorRows",
+          "marker": "FK-PROOF: fk_site_survey_updater foreign-parent INSERT"
+        },
+        "foreignParentUpdateRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P007CrmQuotationAndAuditTenantDmlIsolationTest.java",
+          "method": "crmNotesEnquiriesAndSiteSurveysRejectForeignRelationshipAndActorRows",
+          "marker": "FK-PROOF: fk_site_survey_updater foreign-parent UPDATE"
+        },
+        "tenantSubstitutionUpdateRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P007CrmQuotationAndAuditTenantDmlIsolationTest.java",
+          "method": "crmNotesEnquiriesAndSiteSurveysRejectForeignRelationshipAndActorRows",
+          "marker": "FK-PROOF: fk_site_survey_updater tenant-substitution UPDATE"
+        }
+      }
     },
     {
       "id": "fk_quotation_enquiry",

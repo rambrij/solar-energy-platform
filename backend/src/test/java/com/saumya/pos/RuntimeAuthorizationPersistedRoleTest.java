@@ -75,6 +75,20 @@ class RuntimeAuthorizationPersistedRoleTest {
 
     @BeforeEach
     void seedPersistedViewOnlyActor() {
+        // Remove the prior branch/resource fixture before rebuilding the base tenant.
+        db.update("DELETE FROM pos_sessions WHERE id IN ('runtime-assigned-session','runtime-unassigned-session')");
+        db.update("DELETE FROM employee_register_assignments WHERE tenant_id=91001 AND register_id IN (910910011,910910012)");
+        db.update("DELETE FROM registers WHERE id IN (910910011,910910012)");
+        db.update("DELETE FROM pos_stock_locations WHERE tenant_id=91001 AND branch_id=91001");
+        db.update("DELETE FROM warehouse_inventory WHERE tenant_id=91001 AND warehouse_id IN (SELECT id FROM warehouses WHERE tenant_id=91001 AND branch_id=91003)");
+        db.update("DELETE FROM warehouses WHERE tenant_id=91001 AND branch_id=91003");
+        db.update("DELETE FROM employee_role_assignments WHERE username='runtime.branch.viewer@example.test'");
+        db.update("DELETE FROM employees WHERE username='runtime.branch.viewer@example.test'");
+        db.update("DELETE FROM users WHERE username='runtime.branch.viewer@example.test'");
+        db.update("DELETE FROM vendor_role_permissions WHERE role_id IN (SELECT id FROM vendor_roles WHERE tenant_id=91001 AND role_key='runtime-branch-viewer')");
+        db.update("DELETE FROM vendor_roles WHERE tenant_id=91001 AND role_key='runtime-branch-viewer'");
+        db.update("DELETE FROM branches WHERE tenant_id=91001 AND id=91003");
+
         db.update("DELETE FROM identity_refresh_tokens WHERE username=?", USER);
         db.update("DELETE FROM employee_register_assignments WHERE username=?", USER);
         db.update("DELETE FROM employee_role_assignments WHERE username=?", USER);
@@ -117,13 +131,87 @@ class RuntimeAuthorizationPersistedRoleTest {
     }
 
     private String bearerToken() throws Exception {
-        String body = json.writeValueAsString(Map.of("username", USER, "password", PASSWORD));
+        return bearerToken(USER, PASSWORD);
+    }
+
+    private String bearerToken(String username, String password) throws Exception {
+        String body = json.writeValueAsString(Map.of("username", username, "password", password));
         String response = mvc.perform(post("/api/v1/auth/login").with(csrf())
                 .contentType(APPLICATION_JSON).content(body))
             .andExpect(status().isOk())
             .andReturn().getResponse().getContentAsString();
         JsonNode parsed = json.readTree(response);
         return parsed.path("accessToken").asText();
+    }
+
+    @Test
+    void persistedRoleIsBoundToSameTenantBranchAndAssignedRegisterResources() throws Exception {
+        // Create a second branch and a real persisted INVENTORY_VIEW actor in
+        // that branch. The same role permission must not cross the branch boundary.
+        db.update("INSERT INTO branches(id,tenant_id,name) VALUES(91003,91001,'Runtime Matrix Second Branch')");
+        String branchUser = "runtime.branch.viewer@example.test";
+        String branchPassword = "RuntimeBranchPassword!2026";
+        long branchUserId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM users", Long.class);
+        db.update("INSERT INTO users(id,username,password_hash,enabled) VALUES(?,?,?,TRUE)",
+            branchUserId, branchUser, passwords.encode(branchPassword));
+        db.update("INSERT INTO employees(username,tenant_id,branch_id,enabled) VALUES(?,91001,91003,TRUE)",
+            branchUser);
+        db.update("""
+            INSERT INTO vendor_roles(tenant_id,role_key,display_name,active,created_by,updated_by)
+            VALUES(91001,'runtime-branch-viewer','Runtime branch INVENTORY_VIEW',TRUE,?,?)
+            """, USER, USER);
+        long branchRoleId = db.queryForObject(
+            "SELECT id FROM vendor_roles WHERE tenant_id=91001 AND role_key='runtime-branch-viewer'",
+            Long.class);
+        db.update("""
+            INSERT INTO vendor_role_permissions(tenant_id,role_id,permission,created_by)
+            VALUES(91001,?,'INVENTORY_VIEW',?)
+            """, branchRoleId, USER);
+        db.update("""
+            INSERT INTO employee_role_assignments(tenant_id,branch_id,username,role_id,active,assigned_by)
+            VALUES(91001,91003,?,?,TRUE,?)
+            """, branchUser, branchRoleId, USER);
+
+        db.update("""
+            INSERT INTO warehouses(tenant_id,branch_id,code,name,active,created_by,updated_by,created_at,updated_at,version)
+            VALUES(91001,91003,'BRANCH-03','Branch 03 Warehouse',TRUE,?,?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,0)
+            """, USER, USER);
+        long branchWarehouseId = db.queryForObject(
+            "SELECT id FROM warehouses WHERE tenant_id=91001 AND branch_id=91003 AND code='BRANCH-03'",
+            Long.class);
+
+        String tenantBranchToken = bearerToken();
+        String secondBranchToken = bearerToken(branchUser, branchPassword);
+        mvc.perform(get("/api/v1/vendor/inventory/warehouses/" + branchWarehouseId + "/stock")
+                .header("Authorization", "Bearer " + tenantBranchToken))
+            .andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/vendor/inventory/warehouses/" + branchWarehouseId + "/stock")
+                .header("Authorization", "Bearer " + secondBranchToken))
+            .andExpect(status().isOk());
+
+        // A persisted POS_VIEW employee assigned to exactly one register may
+        // inspect that register's session, but not a peer register's session
+        // in the same tenant and branch.
+        db.update("""
+            INSERT INTO pos_stock_locations(tenant_id,branch_id,stock_location_id,location_code,display_name,active)
+            VALUES(91001,91001,91001,'POS_DEFAULT','Runtime default POS stock location',TRUE)
+            """);
+        db.update("INSERT INTO registers(id,tenant_id,branch_id) VALUES(910910011,91001,91001),(910910012,91001,91001)");
+        db.update("""
+            INSERT INTO employee_register_assignments(tenant_id,branch_id,username,register_id,active,assigned_by)
+            VALUES(91001,91001,?,910910011,TRUE,?)
+            """, USER, USER);
+        db.update("""
+            INSERT INTO pos_sessions(id,tenant_id,branch_id,cashier,register_id,state,opening_float)
+            VALUES('runtime-assigned-session',91001,91001,?,910910011,'OPEN',0.00),
+                  ('runtime-unassigned-session',91001,91001,?,910910012,'OPEN',0.00)
+            """, USER, USER);
+        mvc.perform(get("/api/v1/vendor/pos/sessions/runtime-assigned-session")
+                .header("Authorization", "Bearer " + tenantBranchToken))
+            .andExpect(status().isOk());
+        mvc.perform(get("/api/v1/vendor/pos/sessions/runtime-unassigned-session")
+                .header("Authorization", "Bearer " + tenantBranchToken))
+            .andExpect(status().isNotFound());
     }
 
     @Test

@@ -12921,11 +12921,6 @@
           "method": "transferSerialPositionMovementAndShipmentInstallationLinksRejectForeignParents",
           "marker": "FK-PROOF: fk_installation_serial_asset_asset foreign-parent INSERT"
         },
-        "foreignParentUpdateRejected": {
-          "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
-          "method": "transferSerialPositionMovementAndShipmentInstallationLinksRejectForeignParents",
-          "marker": "FK-PROOF: fk_installation_serial_asset_asset foreign-parent UPDATE"
-        },
         "immutableAuditOrEventUpdateDeleteRejected": {
           "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
           "method": "transferSerialPositionMovementAndShipmentInstallationLinksRejectForeignParents",

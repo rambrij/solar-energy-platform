@@ -736,6 +736,129 @@ class RuntimeAuthorizationPersistedRoleTest {
     }
 
     @Test
+    @org.springframework.transaction.annotation.Transactional
+    void persistedCustomerShipmentFeedTrackingAndSerialSelectorsStayInsideOwnedOrders() throws Exception {
+        String customerA = "runtime.shipment.customer.a@example.test";
+        String customerB = "runtime.shipment.customer.b@example.test";
+        String passwordA = "RuntimeShipmentCustomerPasswordA!2026";
+        String passwordB = "RuntimeShipmentCustomerPasswordB!2026";
+
+        long userAId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM users", Long.class);
+        db.update("INSERT INTO users(id,username,password_hash,enabled) VALUES(?,?,?,TRUE)",
+            userAId, customerA, passwords.encode(passwordA));
+        long profileAId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM customer_profiles", Long.class);
+        db.update("INSERT INTO customer_profiles(id,user_id,display_name) VALUES(?,?,?)",
+            profileAId, userAId, "Runtime shipment customer A");
+
+        long userBId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM users", Long.class);
+        db.update("INSERT INTO users(id,username,password_hash,enabled) VALUES(?,?,?,TRUE)",
+            userBId, customerB, passwords.encode(passwordB));
+        long profileBId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM customer_profiles", Long.class);
+        db.update("INSERT INTO customer_profiles(id,user_id,display_name) VALUES(?,?,?)",
+            profileBId, userBId, "Runtime shipment customer B");
+
+        long productId = 919092L;
+        db.update("""
+            INSERT INTO products(id,tenant_id,sku,name,price,tax_rate,published,version)
+            VALUES(?,91001,'RUNTIME-SHIPMENT-MATRIX','Runtime shipment product',125.00,0.00,TRUE,0)
+            """, productId);
+
+        String orderA = UUID.randomUUID().toString();
+        String orderB = UUID.randomUUID().toString();
+        String insertOrder = """
+            INSERT INTO orders(id,tenant_id,customer_id,sales_channel,idempotency_key,
+                request_hash,total,tax_invoice,status,payment_method,created_at)
+            VALUES(?,91001,?,'ONLINE',?,?,125.00,FALSE,'PAID','MOCK_UPI',CURRENT_TIMESTAMP)
+            """;
+        db.update(insertOrder, orderA, profileAId, "runtime-shipment-a-" + UUID.randomUUID(), "a".repeat(64));
+        db.update(insertOrder, orderB, profileBId, "runtime-shipment-b-" + UUID.randomUUID(), "b".repeat(64));
+
+        String insertItem = """
+            INSERT INTO order_items(tenant_id,order_id,product_id,name,quantity,price,tax_rate,tax,total,
+                list_price,discount,discount_percent,manual_discount)
+            VALUES(91001,?,?,?,1,125.00,0.00,0.00,125.00,125.00,0.00,0.00,0.00)
+            """;
+        db.update(insertItem, orderA, productId, "Runtime shipment product");
+        db.update(insertItem, orderB, productId, "Runtime shipment product");
+
+        db.update("""
+            INSERT INTO shipments(tenant_id,order_id,carrier,tracking_reference,tracking_url,created_by)
+            VALUES(91001,?,'Carrier A','TRACK-A','https://carrier.test/a',?),
+                  (91001,?,'Carrier B','TRACK-B','https://carrier.test/b',?)
+            """, orderA, USER, orderB, USER);
+        long shipmentA = db.queryForObject(
+            "SELECT id FROM shipments WHERE tenant_id=91001 AND order_id=?", Long.class, orderA);
+        long shipmentB = db.queryForObject(
+            "SELECT id FROM shipments WHERE tenant_id=91001 AND order_id=?", Long.class, orderB);
+
+        db.update("""
+            INSERT INTO shipment_events(tenant_id,shipment_id,event_code,description,reason,actor_username)
+            VALUES(?,?, 'IN_TRANSIT','Customer A shipment in transit','A-only internal reason',?),
+                  (?,?,'DELIVERED','Customer B shipment delivered','B-only internal reason',?)
+            """, 91001L, shipmentA, USER, 91001L, shipmentB, USER);
+
+        db.update("""
+            INSERT INTO shipment_serial_assets(tenant_id,shipment_id,order_id,product_id,serial_number,
+                recorded_by,reason)
+            VALUES(91001,?,?,?,'SERIAL-A',?,'A-only serial record'),
+                  (91001,?,?,?,'SERIAL-B',?,'B-only serial record')
+            """, shipmentA, orderA, productId, USER, shipmentB, orderB, productId, USER);
+
+        String tokenA = bearerToken(customerA, passwordA);
+        String tokenB = bearerToken(customerB, passwordB);
+
+        JsonNode feedA = json.readTree(mvc.perform(get("/api/v1/customer/shipments")
+                .header("Authorization", "Bearer " + tokenA))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(feedA).hasSize(1);
+        assertThat(feedA.get(0).path("orderId").asText()).isEqualTo(orderA);
+        assertThat(feedA.get(0).path("trackingReference").asText()).isEqualTo("TRACK-A");
+        assertThat(feedA.toString()).doesNotContain(orderB, "TRACK-B", "SERIAL-B", "A-only internal reason");
+
+        JsonNode feedB = json.readTree(mvc.perform(get("/api/v1/customer/shipments")
+                .header("Authorization", "Bearer " + tokenB))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(feedB).hasSize(1);
+        assertThat(feedB.get(0).path("orderId").asText()).isEqualTo(orderB);
+        assertThat(feedB.get(0).path("trackingReference").asText()).isEqualTo("TRACK-B");
+        assertThat(feedB.toString()).doesNotContain(orderA, "TRACK-A", "SERIAL-A", "B-only internal reason");
+
+        JsonNode shipmentsA = json.readTree(mvc.perform(get("/api/v1/customer/orders/" + orderA + "/shipments")
+                .header("Authorization", "Bearer " + tokenA))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(shipmentsA).hasSize(1);
+        assertThat(shipmentsA.get(0).path("id").asLong()).isEqualTo(shipmentA);
+        assertThat(shipmentsA.get(0).path("events").get(0).path("eventCode").asText()).isEqualTo("IN_TRANSIT");
+        assertThat(shipmentsA.toString()).doesNotContain("reason", "actorUsername", "A-only internal reason");
+
+        mvc.perform(get("/api/v1/customer/orders/" + orderA + "/shipments")
+                .header("Authorization", "Bearer " + tokenB))
+            .andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/customer/orders/" + orderB + "/shipments")
+                .header("Authorization", "Bearer " + tokenA))
+            .andExpect(status().isNotFound());
+
+        JsonNode serialsA = json.readTree(mvc.perform(get("/api/v1/customer/orders/" + orderA + "/serial-assets")
+                .header("Authorization", "Bearer " + tokenA))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(serialsA).hasSize(1);
+        assertThat(serialsA.get(0).path("serialNumber").asText()).isEqualTo("SERIAL-A");
+
+        JsonNode serialsB = json.readTree(mvc.perform(get("/api/v1/customer/orders/" + orderB + "/serial-assets")
+                .header("Authorization", "Bearer " + tokenB))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(serialsB).hasSize(1);
+        assertThat(serialsB.get(0).path("serialNumber").asText()).isEqualTo("SERIAL-B");
+
+        mvc.perform(get("/api/v1/customer/orders/" + orderA + "/serial-assets")
+                .header("Authorization", "Bearer " + tokenB))
+            .andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/customer/orders/" + orderB + "/serial-assets")
+                .header("Authorization", "Bearer " + tokenA))
+            .andExpect(status().isNotFound());
+    }
+
+    @Test
     void logoutWithRefreshCookieRevokesRefreshAndBearerButLeavesPublicApiAvailable() throws Exception {
         String body=json.writeValueAsString(Map.of("username",USER,"password",PASSWORD));
         var login=mvc.perform(post("/api/v1/auth/login").with(csrf()).contentType(APPLICATION_JSON).content(body))

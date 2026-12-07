@@ -774,10 +774,14 @@ class P005OperationalTenantDmlIsolationTest {
             INSERT INTO installation_events(tenant_id,installation_id,actor_username,event_type,status,note,reason,occurred_at)
             VALUES(?,?,?,'CREATED','ASSIGNED','P005 event','P005 tenant probe',CURRENT_TIMESTAMP)
             """;
+        // FK-PROOF: fk_installation_event_job same-tenant positive INSERT
+        // FK-PROOF: fk_installation_event_actor same-tenant positive INSERT
         db.update(installationEvent, VENDOR_A_TENANT, installationA, VENDOR_A);
         db.update(installationEvent, VENDOR_B_TENANT, installationB, VENDOR_B);
+        // FK-PROOF: fk_installation_event_job foreign-parent INSERT
         rejects("installation event foreign parent", () -> db.update(installationEvent,
             VENDOR_A_TENANT, installationB, VENDOR_A));
+        // FK-PROOF: fk_installation_event_actor foreign-parent INSERT
         rejects("installation event foreign actor", () -> db.update(installationEvent,
             VENDOR_A_TENANT, installationA, VENDOR_B));
         Long installationEventA = db.queryForObject(
@@ -789,6 +793,8 @@ class P005OperationalTenantDmlIsolationTest {
         rejects("installation event UPDATE foreign actor", () -> db.update(
             "UPDATE installation_events SET actor_username=? WHERE tenant_id=? AND id=?",
             VENDOR_B, VENDOR_A_TENANT, installationEventA));
+        // FK-PROOF: fk_installation_event_job immutable audit/event UPDATE DELETE rejection
+        // FK-PROOF: fk_installation_event_actor immutable audit/event UPDATE DELETE rejection
         ImmutableTenantAuditAssertions.assertAppendOnly(db, "installation_events",
             "tenant_id=? AND id=?", VENDOR_A_TENANT, installationEventA);
 
@@ -796,6 +802,9 @@ class P005OperationalTenantDmlIsolationTest {
             INSERT INTO installation_checklist_items(tenant_id,installation_id,item_key,label,sort_order,required,completed)
             VALUES(?,?, 'P005-SAFETY','P005 safety check',1,TRUE,FALSE)
             """;
+        // FK-PROOF: fk_installation_checklist_job same-tenant positive INSERT
+        // FK-PROOF: fk_installation_checklist_actor same-tenant positive INSERT
+        // FK-PROOF: fk_installation_checklist_actor nullable-reference accepted
         db.update(checklist, VENDOR_A_TENANT, installationA);
         db.update(checklist, VENDOR_B_TENANT, installationB);
         assertThat(db.queryForObject("SELECT completed_by FROM installation_checklist_items WHERE tenant_id=? AND installation_id=? AND item_key='P005-SAFETY'",
@@ -812,11 +821,13 @@ class P005OperationalTenantDmlIsolationTest {
             SELECT completed_by FROM installation_checklist_items
             WHERE tenant_id=? AND installation_id=? AND item_key='P005-SAFETY-DONE'
             """, String.class, VENDOR_A_TENANT, installationA)).isEqualTo(VENDOR_A);
+        // FK-PROOF: fk_installation_checklist_actor foreign-parent INSERT
         rejects("checklist foreign completed-by employee", () -> db.update("""
             INSERT INTO installation_checklist_items(tenant_id,installation_id,item_key,label,sort_order,
                 required,completed,completed_by,completed_at,evidence_note)
             VALUES(?,?,'P005-FOREIGN-ACTOR','P005 actor probe',90,TRUE,TRUE,?,CURRENT_TIMESTAMP(6),'P005 evidence')
             """, VENDOR_A_TENANT, installationA, VENDOR_B));
+        // FK-PROOF: fk_installation_checklist_job foreign-parent INSERT
         rejects("checklist foreign installation", () -> db.update(checklist, VENDOR_A_TENANT, installationB));
         rejects("checklist orphan installation", () -> db.update(checklist, VENDOR_A_TENANT, 9_879_997L));
         rejects("checklist UPDATE foreign installation", () -> db.update(
@@ -830,16 +841,22 @@ class P005OperationalTenantDmlIsolationTest {
         rejects("checklist item UPDATE foreign completed-by employee", () -> db.update(
             "UPDATE installation_checklist_items SET completed_by=? WHERE tenant_id=? AND installation_id=? AND item_key='P005-SAFETY'",
             VENDOR_B, VENDOR_A_TENANT, installationA));
+        // FK-PROOF: fk_installation_checklist_job immutable audit/event UPDATE DELETE rejection
+        // FK-PROOF: fk_installation_checklist_actor immutable audit/event UPDATE DELETE rejection
         ImmutableTenantAuditAssertions.assertAppendOnly(db, "installation_checklist_items",
             "tenant_id=? AND installation_id=? AND item_key=?", VENDOR_A_TENANT, installationA, "P005-SAFETY");
         String checklistEvent = """
             INSERT INTO installation_checklist_events(tenant_id,installation_id,item_key,actor_username,event_type,evidence_note,occurred_at)
             VALUES(?,?, 'P005-SAFETY',?,'ITEM_COMPLETED','P005 evidence',CURRENT_TIMESTAMP)
             """;
+        // FK-PROOF: fk_installation_checklist_event_item same-tenant positive INSERT
+        // FK-PROOF: fk_installation_checklist_event_actor same-tenant positive INSERT
         db.update(checklistEvent, VENDOR_A_TENANT, installationA, VENDOR_A);
         db.update(checklistEvent, VENDOR_B_TENANT, installationB, VENDOR_B);
+        // FK-PROOF: fk_installation_checklist_event_actor foreign-parent INSERT
         rejects("checklist event foreign actor", () -> db.update(checklistEvent,
             VENDOR_A_TENANT, installationA, VENDOR_B));
+        // FK-PROOF: fk_installation_checklist_event_item foreign-parent INSERT
         rejects("checklist event foreign installation", () -> db.update(checklistEvent,
             VENDOR_A_TENANT, installationB, VENDOR_A));
         rejects("checklist event UPDATE foreign item parent", () -> db.update(
@@ -852,6 +869,8 @@ class P005OperationalTenantDmlIsolationTest {
             "Installation checklist events are immutable", () -> db.update(
                 "UPDATE installation_checklist_events SET actor_username=? WHERE tenant_id=? AND installation_id=? AND item_key=?",
                 VENDOR_B, VENDOR_A_TENANT, installationA, "P005-SAFETY"));
+        // FK-PROOF: fk_installation_checklist_event_item immutable audit/event UPDATE DELETE rejection
+        // FK-PROOF: fk_installation_checklist_event_actor immutable audit/event UPDATE DELETE rejection
         ImmutableTenantAuditAssertions.assertAppendOnly(db, "installation_checklist_events",
             "tenant_id=? AND installation_id=? AND item_key=?", VENDOR_A_TENANT, installationA, "P005-SAFETY");
 
@@ -909,8 +928,10 @@ class P005OperationalTenantDmlIsolationTest {
                 to_status,note,customer_visible,occurred_at)
             VALUES(?,?,'VENDOR',?,'CREATED','OPEN','P005 service event',TRUE,CURRENT_TIMESTAMP)
             """;
+        // FK-PROOF: fk_service_request_event_request same-tenant positive INSERT
         db.update(requestEvent, VENDOR_A_TENANT, requestA, VENDOR_A);
         db.update(requestEvent, VENDOR_B_TENANT, requestB, VENDOR_B);
+        // FK-PROOF: fk_service_request_event_request foreign-parent INSERT
         rejects("service request event foreign parent", () -> db.update(requestEvent,
             VENDOR_A_TENANT, requestB, VENDOR_A));
         Long requestEventA = db.queryForObject(
@@ -919,6 +940,7 @@ class P005OperationalTenantDmlIsolationTest {
         rejects("service request event UPDATE foreign parent", () -> db.update(
             "UPDATE service_request_events SET service_request_id=? WHERE tenant_id=? AND id=?",
             requestB, VENDOR_A_TENANT, requestEventA));
+        // FK-PROOF: fk_service_request_event_request immutable audit/event UPDATE DELETE rejection
         ImmutableTenantAuditAssertions.assertAppendOnly(db, "service_request_events",
             "tenant_id=? AND id=?", VENDOR_A_TENANT, requestEventA);
 
@@ -949,8 +971,10 @@ class P005OperationalTenantDmlIsolationTest {
             INSERT INTO service_sla_events(tenant_id,service_case_sla_id,event_type,actor_type,actor_id,detail,occurred_at)
             VALUES(?,?,'SLA_STARTED','SYSTEM','p005-test-worker','P005 SLA event',CURRENT_TIMESTAMP)
             """;
+        // FK-PROOF: fk_service_sla_event_clock same-tenant positive INSERT
         db.update(slaEvent, VENDOR_A_TENANT, slaA);
         db.update(slaEvent, VENDOR_B_TENANT, slaB);
+        // FK-PROOF: fk_service_sla_event_clock foreign-parent INSERT
         rejects("SLA event foreign parent", () -> db.update(slaEvent, VENDOR_A_TENANT, slaB));
         Long slaEventA = db.queryForObject(
             "SELECT id FROM service_sla_events WHERE tenant_id=? AND service_case_sla_id=? ORDER BY id LIMIT 1",
@@ -958,6 +982,7 @@ class P005OperationalTenantDmlIsolationTest {
         rejects("SLA event UPDATE foreign parent", () -> db.update(
             "UPDATE service_sla_events SET service_case_sla_id=? WHERE tenant_id=? AND id=?",
             slaB, VENDOR_A_TENANT, slaEventA));
+        // FK-PROOF: fk_service_sla_event_clock immutable audit/event UPDATE DELETE rejection
         ImmutableTenantAuditAssertions.assertAppendOnly(db, "service_sla_events",
             "tenant_id=? AND id=?", VENDOR_A_TENANT, slaEventA);
 
@@ -1001,10 +1026,14 @@ class P005OperationalTenantDmlIsolationTest {
             INSERT INTO warranty_events(tenant_id,warranty_id,event_type,actor_type,actor_id,note,occurred_at)
             VALUES(?,?,'REGISTERED','VENDOR',?,'P005 warranty event',CURRENT_TIMESTAMP)
             """;
+        // FK-PROOF: fk_warranty_event_record same-tenant positive INSERT
+        // FK-PROOF: fk_warranty_event_actor same-tenant positive INSERT
         db.update(warrantyEvent, VENDOR_A_TENANT, warrantyA, VENDOR_A);
         db.update(warrantyEvent, VENDOR_B_TENANT, warrantyB, VENDOR_B);
+        // FK-PROOF: fk_warranty_event_actor foreign-parent INSERT
         rejects("warranty event foreign actor", () -> db.update(warrantyEvent,
             VENDOR_A_TENANT, warrantyA, VENDOR_B));
+        // FK-PROOF: fk_warranty_event_record foreign-parent INSERT
         rejects("warranty event foreign record", () -> db.update(warrantyEvent,
             VENDOR_A_TENANT, warrantyB, VENDOR_A));
         Long warrantyEventA = db.queryForObject(
@@ -1017,6 +1046,8 @@ class P005OperationalTenantDmlIsolationTest {
         rejects("warranty event UPDATE foreign record", () -> db.update(
             "UPDATE warranty_events SET warranty_id=? WHERE tenant_id=? AND id=?",
             warrantyB, VENDOR_A_TENANT, warrantyEventA));
+        // FK-PROOF: fk_warranty_event_record immutable audit/event UPDATE DELETE rejection
+        // FK-PROOF: fk_warranty_event_actor immutable audit/event UPDATE DELETE rejection
         ImmutableTenantAuditAssertions.assertAppendOnly(db, "warranty_events",
             "tenant_id=? AND id=?", VENDOR_A_TENANT, warrantyEventA);
 
@@ -1057,8 +1088,10 @@ class P005OperationalTenantDmlIsolationTest {
             INSERT INTO warranty_claim_events(tenant_id,claim_id,actor_type,actor_id,event_type,to_status,note,customer_visible,occurred_at)
             VALUES(?,?,'VENDOR',?,'ASSIGNED','ASSIGNED','P005 claim event',TRUE,CURRENT_TIMESTAMP)
             """;
+        // FK-PROOF: fk_warranty_claim_event_claim same-tenant positive INSERT
         db.update(claimEvent, VENDOR_A_TENANT, claimA, VENDOR_A);
         db.update(claimEvent, VENDOR_B_TENANT, claimB, VENDOR_B);
+        // FK-PROOF: fk_warranty_claim_event_claim foreign-parent INSERT
         rejects("claim event foreign parent", () -> db.update(claimEvent,
             VENDOR_A_TENANT, claimB, VENDOR_A));
         Long claimEventA = db.queryForObject(
@@ -1067,6 +1100,7 @@ class P005OperationalTenantDmlIsolationTest {
         rejects("claim event UPDATE foreign parent", () -> db.update(
             "UPDATE warranty_claim_events SET claim_id=? WHERE tenant_id=? AND id=?",
             claimB, VENDOR_A_TENANT, claimEventA));
+        // FK-PROOF: fk_warranty_claim_event_claim immutable audit/event UPDATE DELETE rejection
         ImmutableTenantAuditAssertions.assertAppendOnly(db, "warranty_claim_events",
             "tenant_id=? AND id=?", VENDOR_A_TENANT, claimEventA);
 
@@ -1103,16 +1137,19 @@ class P005OperationalTenantDmlIsolationTest {
                 content_type,byte_size,sha256,uploaded_by,uploader_type,customer_visible,created_at)
             VALUES(?,?,?,?,?,'application/pdf',10,?,?, 'VENDOR',TRUE,CURRENT_TIMESTAMP)
             """;
+        // FK-PROOF: fk_warranty_claim_evidence_claim same-tenant positive INSERT
         db.update(evidence, "p005-evidence-a", VENDOR_A_TENANT, claimA, "p005/a.pdf",
             "p005-a.pdf", "1".repeat(64), VENDOR_A);
         db.update(evidence, "p005-evidence-b", VENDOR_B_TENANT, claimB, "p005/b.pdf",
             "p005-b.pdf", "2".repeat(64), VENDOR_B);
+        // FK-PROOF: fk_warranty_claim_evidence_claim foreign-parent INSERT
         rejects("claim evidence foreign claim", () -> db.update(evidence,
             "p005-evidence-a-foreign", VENDOR_A_TENANT, claimB, "p005/a-foreign.pdf",
             "p005-a-foreign.pdf", "3".repeat(64), VENDOR_A));
         rejects("claim evidence UPDATE foreign claim", () -> db.update(
             "UPDATE warranty_claim_evidence SET claim_id=? WHERE tenant_id=? AND id=?",
             claimB, VENDOR_A_TENANT, "p005-evidence-a"));
+        // FK-PROOF: fk_warranty_claim_evidence_claim immutable audit/event UPDATE DELETE rejection
         ImmutableTenantAuditAssertions.assertAppendOnly(db, "warranty_claim_evidence",
             "tenant_id=? AND id=?", VENDOR_A_TENANT, "p005-evidence-a");
 
@@ -1181,8 +1218,11 @@ class P005OperationalTenantDmlIsolationTest {
             INSERT INTO service_visit_events(tenant_id,service_visit_id,actor_username,event_type,to_status,note,reason,customer_visible,occurred_at)
             VALUES(?,?,?,'SCHEDULED','SCHEDULED','P005 event','P005 tenant probe',TRUE,CURRENT_TIMESTAMP)
             """;
+        // FK-PROOF: fk_service_visit_event_visit same-tenant positive INSERT
+        // FK-PROOF: fk_service_visit_event_actor same-tenant positive INSERT
         db.update(visitEvent, VENDOR_A_TENANT, visitA, VENDOR_A);
         db.update(visitEvent, VENDOR_B_TENANT, visitB, VENDOR_B);
+        // FK-PROOF: fk_service_visit_event_visit foreign-parent INSERT
         rejects("service visit event foreign parent", () -> db.update(visitEvent,
             VENDOR_A_TENANT, visitB, VENDOR_A));
         // FK-PROOF: fk_service_visit_request foreign-parent UPDATE
@@ -1218,6 +1258,9 @@ class P005OperationalTenantDmlIsolationTest {
             UPDATE service_visits SET tenant_id=?,warranty_claim_id=?,assigned_to=?,created_by=?
             WHERE tenant_id=? AND id=?
             """, VENDOR_B_TENANT, claimB, VENDOR_B, VENDOR_B, VENDOR_A_TENANT, claimVisitA));
+        // FK-PROOF: fk_service_visit_event_actor foreign-parent INSERT
+        rejects("service visit event foreign actor INSERT", () -> db.update(visitEvent,
+            VENDOR_A_TENANT, visitA, VENDOR_B));
         Long visitEventA = db.queryForObject(
             "SELECT id FROM service_visit_events WHERE tenant_id=? AND service_visit_id=? ORDER BY id LIMIT 1",
             Long.class, VENDOR_A_TENANT, visitA);
@@ -1227,6 +1270,8 @@ class P005OperationalTenantDmlIsolationTest {
         rejects("service visit event UPDATE foreign actor", () -> db.update(
             "UPDATE service_visit_events SET actor_username=? WHERE tenant_id=? AND id=?",
             VENDOR_B, VENDOR_A_TENANT, visitEventA));
+        // FK-PROOF: fk_service_visit_event_visit immutable audit/event UPDATE DELETE rejection
+        // FK-PROOF: fk_service_visit_event_actor immutable audit/event UPDATE DELETE rejection
         ImmutableTenantAuditAssertions.assertAppendOnly(db, "service_visit_events",
             "tenant_id=? AND id=?", VENDOR_A_TENANT, visitEventA);
 

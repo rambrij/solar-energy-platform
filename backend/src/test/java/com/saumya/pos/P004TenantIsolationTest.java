@@ -398,6 +398,16 @@ class P004TenantIsolationTest {
         assertThatThrownBy(() -> db.update(insertVendorInvoice,VENDOR_B_TENANT,orderA,
             "P004-B-FOREIGN-INVOICE","Vendor B","Outlet B"))
             .isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> db.update(
+            "UPDATE vendor_payment_attempts SET tenant_id=? WHERE tenant_id=? AND id=?",
+            VENDOR_B_TENANT, VENDOR_A_TENANT, "p004-payment-a"))
+            .as("payment attempt tenant substitution must not detach its order")
+            .isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> db.update(
+            "UPDATE vendor_invoices SET tenant_id=? WHERE tenant_id=? AND invoice_number=?",
+            VENDOR_B_TENANT, VENDOR_A_TENANT, "P004-A-INVOICE"))
+            .as("invoice tenant substitution must not detach its order")
+            .isInstanceOf(DataIntegrityViolationException.class);
 
         String insertOrderItem = """
             INSERT INTO order_items
@@ -435,6 +445,11 @@ class P004TenantIsolationTest {
         assertThatThrownBy(() -> db.update(insertOrderItem,
             VENDOR_A_TENANT, orderA, VENDOR_A_PRODUCT_ID, "Duplicate order item"))
             .isInstanceOf(DataIntegrityViolationException.class);
+        assertThatThrownBy(() -> db.update(
+            "UPDATE order_items SET tenant_id=? WHERE tenant_id=? AND order_id=? AND product_id=?",
+            VENDOR_B_TENANT, VENDOR_A_TENANT, orderA, VENDOR_A_PRODUCT_ID))
+            .as("order line tenant substitution must not detach its order or product")
+            .isInstanceOf(DataIntegrityViolationException.class);
 
         db.update("""
             INSERT INTO warehouses
@@ -468,6 +483,11 @@ class P004TenantIsolationTest {
             "SELECT id FROM warehouses WHERE tenant_id=? AND code='P004-WH-A'", Long.class, VENDOR_A_TENANT);
         Long warehouseB = db.queryForObject(
             "SELECT id FROM warehouses WHERE tenant_id=? AND code='P004-WH-B'", Long.class, VENDOR_B_TENANT);
+        assertThatThrownBy(() -> db.update(
+            "UPDATE warehouses SET tenant_id=? WHERE tenant_id=? AND id=?",
+            VENDOR_B_TENANT, VENDOR_A_TENANT, warehouseA))
+            .as("warehouse tenant substitution must not detach its branch and employee parents")
+            .isInstanceOf(DataIntegrityViolationException.class);
 
         String insertWarehouseStock = """
             INSERT INTO warehouse_inventory(tenant_id,warehouse_id,product_id,on_hand,reserved,damaged)

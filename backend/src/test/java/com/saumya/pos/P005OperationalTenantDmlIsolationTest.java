@@ -579,6 +579,9 @@ class P005OperationalTenantDmlIsolationTest {
             "UPDATE shipment_events SET shipment_id=? WHERE tenant_id=? AND id=?", shipmentB, VENDOR_A_TENANT, shipmentEventA));
         rejects("shipment event UPDATE foreign actor", () -> db.update(
             "UPDATE shipment_events SET actor_username=? WHERE tenant_id=? AND id=?", VENDOR_B, VENDOR_A_TENANT, shipmentEventA));
+        rejects("shipment event UPDATE tenant substitution", () -> db.update(
+            "UPDATE shipment_events SET tenant_id=? WHERE tenant_id=? AND id=?",
+            VENDOR_B_TENANT, VENDOR_A_TENANT, shipmentEventA));
 
         String shipmentSerial = """
             INSERT INTO shipment_serial_assets(tenant_id,shipment_id,order_id,product_id,serial_number,recorded_by,reason)

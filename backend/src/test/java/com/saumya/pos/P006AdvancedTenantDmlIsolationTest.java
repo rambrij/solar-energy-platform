@@ -281,6 +281,9 @@ class P006AdvancedTenantDmlIsolationTest {
         rejects("inventory transfer UPDATE foreign product", () -> db.update(
             "UPDATE inventory_transfers SET product_id=? WHERE tenant_id=? AND id=?",
             VENDOR_B_PRODUCT_ID, VENDOR_A_TENANT, TRANSFER_A));
+        rejects("inventory transfer UPDATE tenant substitution", () -> db.update(
+            "UPDATE inventory_transfers SET tenant_id=? WHERE tenant_id=? AND id=?",
+            VENDOR_B_TENANT, VENDOR_A_TENANT, TRANSFER_A));
         rejects("inventory transfer UPDATE foreign creator", () -> db.update(
             "UPDATE inventory_transfers SET created_by=? WHERE tenant_id=? AND id=?",
             VENDOR_B, VENDOR_A_TENANT, TRANSFER_A));

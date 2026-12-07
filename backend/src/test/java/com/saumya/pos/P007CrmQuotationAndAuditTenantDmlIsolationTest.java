@@ -322,6 +322,9 @@ class P007CrmQuotationAndAuditTenantDmlIsolationTest {
         rejects("marketplace enquiry UPDATE foreign updater", () -> db.update(
             "UPDATE marketplace_enquiries SET updated_by=? WHERE tenant_id=? AND id=?",
             VENDOR_B, VENDOR_A_TENANT, enquiryA));
+        rejects("marketplace enquiry UPDATE tenant substitution", () -> db.update(
+            "UPDATE marketplace_enquiries SET tenant_id=? WHERE tenant_id=? AND id=?",
+            VENDOR_B_TENANT, VENDOR_A_TENANT, enquiryA));
         // Optional assigned_to / updated_by references accept NULL and
         // valid same-tenant employees, but reject foreign-tenant employees below.
         db.update("UPDATE marketplace_enquiries SET assigned_to=?,updated_by=? WHERE tenant_id=? AND id=?",
@@ -673,6 +676,9 @@ class P007CrmQuotationAndAuditTenantDmlIsolationTest {
         rejects("report audit UPDATE foreign actor", () -> db.update(
             "UPDATE report_export_audit SET actor=? WHERE id=?",
             VENDOR_B, "p007-report-a"));
+        rejects("report audit UPDATE tenant substitution", () -> db.update(
+            "UPDATE report_export_audit SET tenant_id=? WHERE id=?",
+            VENDOR_B_TENANT, "p007-report-a"));
         rejects("report audit null tenant", () -> db.update("""
             INSERT INTO report_export_audit(id,tenant_id,branch_id,actor,report_kind,from_date,to_date,
                 channel,row_count,content_sha256,reason,created_at)
@@ -708,6 +714,9 @@ class P007CrmQuotationAndAuditTenantDmlIsolationTest {
         rejects("receipt document UPDATE foreign branch", () -> db.update(
             "UPDATE receipt_document_audit SET branch_id=? WHERE id=?",
             VENDOR_B_BRANCH, "p007-receipt-a"));
+        rejects("receipt document UPDATE tenant substitution", () -> db.update(
+            "UPDATE receipt_document_audit SET tenant_id=? WHERE id=?",
+            VENDOR_B_TENANT, "p007-receipt-a"));
 
         String accessAudit = """
             INSERT INTO vendor_access_audit_events(tenant_id,actor_username,subject_username,resource_type,

@@ -1272,6 +1272,8 @@ class P202MysqlPersistenceIntegrationTest {
                           ('p2-composite-branch14',996001,996014,TRUE),
                           ('p2-composite-branch16',996002,996016,TRUE)
                     """);
+            // FK-PROOF: registers_ibfk_1 same-tenant positive INSERT
+            // FK-PROOF: fk_registers_pos_stock_location same-tenant positive INSERT
             db.update("""
                     INSERT INTO registers(id,tenant_id,branch_id)
                     VALUES(996021,996001,996011),(996022,996002,996012),
@@ -1284,11 +1286,15 @@ class P202MysqlPersistenceIntegrationTest {
                           (996102,996002,'P2-COMPOSITE-B','P2 Composite Product B',100.00,0.00,TRUE)
                     """);
             // FK-PROOF: inventory_ibfk_2 same-tenant positive INSERT
+            // FK-PROOF: inventory_ibfk_1 same-tenant positive INSERT
+            // FK-PROOF: fk_inventory_pos_stock_location same-tenant positive INSERT
             db.update("""
                     INSERT INTO inventory(tenant_id,branch_id,product_id,quantity,reserved)
                     VALUES(996001,996011,996101,10,0),(996002,996012,996102,10,0)
                     """);
             // FK-PROOF: catalog_stock_ibfk_1 same-tenant positive INSERT
+            // FK-PROOF: catalog_stock_ibfk_2 same-tenant positive INSERT
+            // FK-PROOF: fk_catalog_stock_pos_stock_location same-tenant positive INSERT
             db.update("""
                     INSERT INTO catalog_stock(tenant_id,branch_id,product_id,available)
                     VALUES(996001,996011,996101,10),(996002,996012,996102,10)
@@ -1426,6 +1432,9 @@ class P202MysqlPersistenceIntegrationTest {
             db.update("""
                     UPDATE registers SET branch_id=996011 WHERE tenant_id=996001 AND id=996023
                     """);
+            // FK-PROOF: registers_ibfk_1 foreign-parent INSERT
+            // FK-PROOF: registers_ibfk_1 foreign-parent UPDATE
+            // FK-PROOF: registers_ibfk_1 tenant-substitution UPDATE
             assertIsolatedBranchForeignKeyRejects(db, "registers", "fk_registers_pos_stock_location",
                     "ALTER TABLE registers ADD CONSTRAINT fk_registers_pos_stock_location "
                     + "FOREIGN KEY (tenant_id,branch_id) REFERENCES pos_stock_locations(tenant_id,branch_id)",
@@ -1433,6 +1442,9 @@ class P202MysqlPersistenceIntegrationTest {
                     () -> db.update("INSERT INTO registers(id,tenant_id,branch_id) VALUES(996051,996001,996012)"),
                     () -> db.update("UPDATE registers SET branch_id=996012 WHERE tenant_id=996001 AND id=996023"),
                     () -> db.update("UPDATE registers SET tenant_id=996002 WHERE tenant_id=996001 AND id=996023"));
+            // FK-PROOF: fk_registers_pos_stock_location foreign-parent INSERT
+            // FK-PROOF: fk_registers_pos_stock_location foreign-parent UPDATE
+            // FK-PROOF: fk_registers_pos_stock_location tenant-substitution UPDATE
             assertIsolatedBranchForeignKeyRejects(db, "registers", "registers_ibfk_1",
                     "ALTER TABLE registers ADD CONSTRAINT registers_ibfk_1 "
                     + "FOREIGN KEY (tenant_id,branch_id) REFERENCES branches(tenant_id,id)",
@@ -1449,6 +1461,9 @@ class P202MysqlPersistenceIntegrationTest {
                     UPDATE inventory SET branch_id=996011
                     WHERE tenant_id=996001 AND branch_id=996013 AND product_id=996101
                     """);
+            // FK-PROOF: inventory_ibfk_1 foreign-parent INSERT
+            // FK-PROOF: inventory_ibfk_1 foreign-parent UPDATE
+            // FK-PROOF: inventory_ibfk_1 tenant-substitution UPDATE
             assertIsolatedBranchForeignKeyRejects(db, "inventory", "fk_inventory_pos_stock_location",
                     "ALTER TABLE inventory ADD CONSTRAINT fk_inventory_pos_stock_location "
                     + "FOREIGN KEY (tenant_id,branch_id) REFERENCES pos_stock_locations(tenant_id,branch_id)",
@@ -1456,6 +1471,9 @@ class P202MysqlPersistenceIntegrationTest {
                     () -> db.update("INSERT INTO inventory(tenant_id,branch_id,product_id,quantity,reserved) VALUES(996001,996012,996101,1,0)"),
                     () -> db.update("UPDATE inventory SET branch_id=996012 WHERE tenant_id=996001 AND branch_id=996011 AND product_id=996101"),
                     () -> db.update("UPDATE inventory SET tenant_id=996002,product_id=996102 WHERE tenant_id=996001 AND branch_id=996011 AND product_id=996101"));
+            // FK-PROOF: fk_inventory_pos_stock_location foreign-parent INSERT
+            // FK-PROOF: fk_inventory_pos_stock_location foreign-parent UPDATE
+            // FK-PROOF: fk_inventory_pos_stock_location tenant-substitution UPDATE
             assertIsolatedBranchForeignKeyRejects(db, "inventory", "inventory_ibfk_1",
                     "ALTER TABLE inventory ADD CONSTRAINT inventory_ibfk_1 "
                     + "FOREIGN KEY (tenant_id,branch_id) REFERENCES branches(tenant_id,id)",
@@ -1484,6 +1502,9 @@ class P202MysqlPersistenceIntegrationTest {
                     UPDATE catalog_stock SET branch_id=996011
                     WHERE tenant_id=996001 AND branch_id=996013 AND product_id=996101
                     """);
+            // FK-PROOF: catalog_stock_ibfk_2 foreign-parent INSERT
+            // FK-PROOF: catalog_stock_ibfk_2 foreign-parent UPDATE
+            // FK-PROOF: catalog_stock_ibfk_2 tenant-substitution UPDATE
             assertIsolatedBranchForeignKeyRejects(db, "catalog_stock", "fk_catalog_stock_pos_stock_location",
                     "ALTER TABLE catalog_stock ADD CONSTRAINT fk_catalog_stock_pos_stock_location "
                     + "FOREIGN KEY (tenant_id,branch_id) REFERENCES pos_stock_locations(tenant_id,branch_id)",
@@ -1491,6 +1512,9 @@ class P202MysqlPersistenceIntegrationTest {
                     () -> db.update("INSERT INTO catalog_stock(tenant_id,branch_id,product_id,available) VALUES(996001,996012,996101,1)"),
                     () -> db.update("UPDATE catalog_stock SET branch_id=996012 WHERE tenant_id=996001 AND branch_id=996011 AND product_id=996101"),
                     () -> db.update("UPDATE catalog_stock SET tenant_id=996002,product_id=996102 WHERE tenant_id=996001 AND branch_id=996011 AND product_id=996101"));
+            // FK-PROOF: fk_catalog_stock_pos_stock_location foreign-parent INSERT
+            // FK-PROOF: fk_catalog_stock_pos_stock_location foreign-parent UPDATE
+            // FK-PROOF: fk_catalog_stock_pos_stock_location tenant-substitution UPDATE
             assertIsolatedBranchForeignKeyRejects(db, "catalog_stock", "catalog_stock_ibfk_2",
                     "ALTER TABLE catalog_stock ADD CONSTRAINT catalog_stock_ibfk_2 "
                     + "FOREIGN KEY (tenant_id,branch_id) REFERENCES branches(tenant_id,id)",

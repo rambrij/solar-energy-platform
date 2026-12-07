@@ -690,9 +690,10 @@ class P005OperationalTenantDmlIsolationTest {
         rejects("checklist event UPDATE tenant substitution", () -> db.update(
             "UPDATE installation_checklist_events SET tenant_id=? WHERE tenant_id=? AND installation_id=?",
             VENDOR_B_TENANT, VENDOR_A_TENANT, installationA));
-        rejectsDatabaseConstraintOrImmutableTrigger("checklist event UPDATE foreign actor is rejected", () -> db.update(
-            "UPDATE installation_checklist_events SET actor_username=? WHERE tenant_id=? AND installation_id=? AND item_key=?",
-            VENDOR_B, VENDOR_A_TENANT, installationA, "P005-SAFETY"));
+        rejectsDatabaseConstraintOrImmutableTrigger("checklist event UPDATE foreign actor is rejected",
+            "Installation checklist events are immutable", () -> db.update(
+                "UPDATE installation_checklist_events SET actor_username=? WHERE tenant_id=? AND installation_id=? AND item_key=?",
+                VENDOR_B, VENDOR_A_TENANT, installationA, "P005-SAFETY"));
         ImmutableTenantAuditAssertions.assertAppendOnly(db, "installation_checklist_events",
             "tenant_id=? AND installation_id=? AND item_key=?", VENDOR_A_TENANT, installationA, "P005-SAFETY");
 
@@ -823,9 +824,10 @@ class P005OperationalTenantDmlIsolationTest {
         Long warrantyEventA = db.queryForObject(
             "SELECT id FROM warranty_events WHERE tenant_id=? AND warranty_id=? ORDER BY id LIMIT 1",
             Long.class, VENDOR_A_TENANT, warrantyA);
-        rejectsDatabaseConstraintOrImmutableTrigger("warranty event UPDATE foreign actor is rejected", () -> db.update(
-            "UPDATE warranty_events SET actor_id=? WHERE tenant_id=? AND id=?",
-            VENDOR_B, VENDOR_A_TENANT, warrantyEventA));
+        rejectsDatabaseConstraintOrImmutableTrigger("warranty event UPDATE foreign actor is rejected",
+            "Warranty events are immutable", () -> db.update(
+                "UPDATE warranty_events SET actor_id=? WHERE tenant_id=? AND id=?",
+                VENDOR_B, VENDOR_A_TENANT, warrantyEventA));
         rejects("warranty event UPDATE foreign record", () -> db.update(
             "UPDATE warranty_events SET warranty_id=? WHERE tenant_id=? AND id=?",
             warrantyB, VENDOR_A_TENANT, warrantyEventA));
@@ -1152,13 +1154,20 @@ class P005OperationalTenantDmlIsolationTest {
 
     private static void rejectsDatabaseConstraintOrImmutableTrigger(String assertion,
             org.assertj.core.api.ThrowableAssert.ThrowingCallable operation) {
+        rejectsDatabaseConstraintOrImmutableTrigger(assertion,
+            "Registered warranty terms are immutable", operation);
+    }
+
+    private static void rejectsDatabaseConstraintOrImmutableTrigger(String assertion,
+            String expectedTriggerMessage,
+            org.assertj.core.api.ThrowableAssert.ThrowingCallable operation) {
         assertThatThrownBy(operation).as(assertion)
             .satisfies(actual -> {
                 if (actual instanceof DataIntegrityViolationException) return;
                 assertThat(actual).isInstanceOf(org.springframework.jdbc.UncategorizedSQLException.class);
                 var sql = ((org.springframework.jdbc.UncategorizedSQLException) actual).getSQLException();
                 assertThat(sql.getSQLState()).isEqualTo("45000");
-                assertThat(sql.getMessage()).contains("Registered warranty terms are immutable");
+                assertThat(sql.getMessage()).contains(expectedTriggerMessage);
             });
     }
 }

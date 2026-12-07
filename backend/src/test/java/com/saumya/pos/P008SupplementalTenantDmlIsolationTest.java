@@ -501,6 +501,21 @@ class P008SupplementalTenantDmlIsolationTest {
             SELECT id FROM service_sla_escalations WHERE tenant_id=? AND service_case_sla_id=?
             """, Long.class, VENDOR_B_TENANT, slaB);
         rejects("SLA escalation foreign service clock", () -> db.update(escalation, VENDOR_A_TENANT, slaB));
+        // The nullable acknowledgement FK accepts NULL for OPEN rows and a
+        // valid same-tenant employee for an ACKNOWLEDGED row.
+        db.update("""
+            UPDATE service_sla_escalations SET status='ACKNOWLEDGED',acknowledged_by=?,
+                acknowledged_at=CURRENT_TIMESTAMP(6),acknowledgement_note='P008 same-tenant acknowledgement'
+            WHERE tenant_id=? AND id=?
+            """, VENDOR_A, VENDOR_A_TENANT, escalationA);
+        assertThat(db.queryForObject("SELECT acknowledged_by FROM service_sla_escalations WHERE tenant_id=? AND id=?",
+            String.class, VENDOR_A_TENANT, escalationA)).isEqualTo(VENDOR_A);
+        db.update("""
+            UPDATE service_sla_escalations SET status='OPEN',acknowledged_by=NULL,
+                acknowledged_at=NULL,acknowledgement_note=NULL WHERE tenant_id=? AND id=?
+            """, VENDOR_A_TENANT, escalationA);
+        assertThat(db.queryForObject("SELECT acknowledged_by FROM service_sla_escalations WHERE tenant_id=? AND id=?",
+            String.class, VENDOR_A_TENANT, escalationA)).isNull();
         rejects("SLA escalation UPDATE foreign acknowledgement actor", () -> db.update("""
             UPDATE service_sla_escalations SET status='ACKNOWLEDGED',acknowledged_by=?,
                 acknowledged_at=CURRENT_TIMESTAMP(6),acknowledgement_note='P008 foreign actor'

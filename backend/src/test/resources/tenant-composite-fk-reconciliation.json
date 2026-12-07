@@ -10613,14 +10613,35 @@
         }
       ],
       "evidence": {
-        "sameTenantPositiveInsert": "PENDING",
-        "foreignParentInsertRejected": "PENDING",
-        "foreignParentUpdateRejected": "PENDING",
-        "tenantSubstitutionUpdateRejected": "PENDING",
+        "sameTenantPositiveInsert": "PROVEN",
+        "foreignParentInsertRejected": "PROVEN",
+        "foreignParentUpdateRejected": "NOT_APPLICABLE",
+        "tenantSubstitutionUpdateRejected": "NOT_APPLICABLE",
         "nullableReferenceAccepted": "NOT_APPLICABLE",
-        "immutableAuditOrEventUpdateDeleteRejected": "PENDING"
+        "immutableAuditOrEventUpdateDeleteRejected": "PROVEN"
       },
-      "acceptanceStatus": "NOT_ACCEPTED"
+      "acceptanceStatus": "NOT_ACCEPTED",
+      "dmlEvidence": {
+        "sameTenantPositiveInsert": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
+          "method": "transferSerialPositionMovementAndShipmentInstallationLinksRejectForeignParents",
+          "marker": "FK-PROOF: fk_inventory_transfer_event_transfer same-tenant positive INSERT"
+        },
+        "foreignParentInsertRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
+          "method": "transferSerialPositionMovementAndShipmentInstallationLinksRejectForeignParents",
+          "marker": "FK-PROOF: fk_inventory_transfer_event_transfer foreign-parent INSERT"
+        },
+        "immutableAuditOrEventUpdateDeleteRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
+          "method": "transferSerialPositionMovementAndShipmentInstallationLinksRejectForeignParents",
+          "marker": "FK-PROOF: fk_inventory_transfer_event_transfer immutable audit/event UPDATE DELETE rejection"
+        }
+      },
+      "nonApplicableEvidence": {
+        "foreignParentUpdateRejected": "The child table inventory_transfer_events is append-only. MySQL's BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644 before FK validation, so an attempted foreign-parent or tenant-substitution UPDATE cannot isolate this FK. The linked method separately invokes ImmutableTenantAuditAssertions to prove no-op UPDATE, tenant-changing UPDATE, and DELETE are rejected by the trigger.",
+        "tenantSubstitutionUpdateRejected": "The child table inventory_transfer_events is append-only. MySQL's BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644 before FK validation, so an attempted foreign-parent or tenant-substitution UPDATE cannot isolate this FK. The linked method separately invokes ImmutableTenantAuditAssertions to prove no-op UPDATE, tenant-changing UPDATE, and DELETE are rejected by the trigger."
+      }
     },
     {
       "id": "fk_inventory_transfer_event_actor",
@@ -10647,14 +10668,35 @@
         }
       ],
       "evidence": {
-        "sameTenantPositiveInsert": "PENDING",
-        "foreignParentInsertRejected": "PENDING",
-        "foreignParentUpdateRejected": "PENDING",
-        "tenantSubstitutionUpdateRejected": "PENDING",
+        "sameTenantPositiveInsert": "PROVEN",
+        "foreignParentInsertRejected": "PROVEN",
+        "foreignParentUpdateRejected": "NOT_APPLICABLE",
+        "tenantSubstitutionUpdateRejected": "NOT_APPLICABLE",
         "nullableReferenceAccepted": "NOT_APPLICABLE",
-        "immutableAuditOrEventUpdateDeleteRejected": "PENDING"
+        "immutableAuditOrEventUpdateDeleteRejected": "PROVEN"
       },
-      "acceptanceStatus": "NOT_ACCEPTED"
+      "acceptanceStatus": "NOT_ACCEPTED",
+      "dmlEvidence": {
+        "sameTenantPositiveInsert": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
+          "method": "transferSerialPositionMovementAndShipmentInstallationLinksRejectForeignParents",
+          "marker": "FK-PROOF: fk_inventory_transfer_event_actor same-tenant positive INSERT"
+        },
+        "foreignParentInsertRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
+          "method": "transferSerialPositionMovementAndShipmentInstallationLinksRejectForeignParents",
+          "marker": "FK-PROOF: fk_inventory_transfer_event_actor foreign-parent INSERT"
+        },
+        "immutableAuditOrEventUpdateDeleteRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
+          "method": "transferSerialPositionMovementAndShipmentInstallationLinksRejectForeignParents",
+          "marker": "FK-PROOF: fk_inventory_transfer_event_actor immutable audit/event UPDATE DELETE rejection"
+        }
+      },
+      "nonApplicableEvidence": {
+        "foreignParentUpdateRejected": "The child table inventory_transfer_events is append-only. MySQL's BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644 before FK validation, so an attempted foreign-parent or tenant-substitution UPDATE cannot isolate this FK. The linked method separately invokes ImmutableTenantAuditAssertions to prove no-op UPDATE, tenant-changing UPDATE, and DELETE are rejected by the trigger.",
+        "tenantSubstitutionUpdateRejected": "The child table inventory_transfer_events is append-only. MySQL's BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644 before FK validation, so an attempted foreign-parent or tenant-substitution UPDATE cannot isolate this FK. The linked method separately invokes ImmutableTenantAuditAssertions to prove no-op UPDATE, tenant-changing UPDATE, and DELETE are rejected by the trigger."
+      }
     },
     {
       "id": "fk_inventory_transfer_movement_transfer",
@@ -10681,14 +10723,35 @@
         }
       ],
       "evidence": {
-        "sameTenantPositiveInsert": "PENDING",
-        "foreignParentInsertRejected": "PENDING",
-        "foreignParentUpdateRejected": "PENDING",
-        "tenantSubstitutionUpdateRejected": "PENDING",
+        "sameTenantPositiveInsert": "PROVEN",
+        "foreignParentInsertRejected": "PROVEN",
+        "foreignParentUpdateRejected": "NOT_APPLICABLE",
+        "tenantSubstitutionUpdateRejected": "NOT_APPLICABLE",
         "nullableReferenceAccepted": "NOT_APPLICABLE",
-        "immutableAuditOrEventUpdateDeleteRejected": "PENDING"
+        "immutableAuditOrEventUpdateDeleteRejected": "PROVEN"
       },
-      "acceptanceStatus": "NOT_ACCEPTED"
+      "acceptanceStatus": "NOT_ACCEPTED",
+      "dmlEvidence": {
+        "sameTenantPositiveInsert": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
+          "method": "transferSerialPositionMovementAndShipmentInstallationLinksRejectForeignParents",
+          "marker": "FK-PROOF: fk_inventory_transfer_movement_transfer same-tenant positive INSERT"
+        },
+        "foreignParentInsertRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
+          "method": "transferSerialPositionMovementAndShipmentInstallationLinksRejectForeignParents",
+          "marker": "FK-PROOF: fk_inventory_transfer_movement_transfer foreign-parent INSERT"
+        },
+        "immutableAuditOrEventUpdateDeleteRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
+          "method": "transferSerialPositionMovementAndShipmentInstallationLinksRejectForeignParents",
+          "marker": "FK-PROOF: fk_inventory_transfer_movement_transfer immutable audit/event UPDATE DELETE rejection"
+        }
+      },
+      "nonApplicableEvidence": {
+        "foreignParentUpdateRejected": "The child table inventory_transfer_movements is append-only. MySQL's BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644 before FK validation, so an attempted foreign-parent or tenant-substitution UPDATE cannot isolate this FK. The linked method separately invokes ImmutableTenantAuditAssertions to prove no-op UPDATE, tenant-changing UPDATE, and DELETE are rejected by the trigger.",
+        "tenantSubstitutionUpdateRejected": "The child table inventory_transfer_movements is append-only. MySQL's BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644 before FK validation, so an attempted foreign-parent or tenant-substitution UPDATE cannot isolate this FK. The linked method separately invokes ImmutableTenantAuditAssertions to prove no-op UPDATE, tenant-changing UPDATE, and DELETE are rejected by the trigger."
+      }
     },
     {
       "id": "fk_inventory_transfer_movement_branch",
@@ -10715,14 +10778,35 @@
         }
       ],
       "evidence": {
-        "sameTenantPositiveInsert": "PENDING",
-        "foreignParentInsertRejected": "PENDING",
-        "foreignParentUpdateRejected": "PENDING",
-        "tenantSubstitutionUpdateRejected": "PENDING",
+        "sameTenantPositiveInsert": "PROVEN",
+        "foreignParentInsertRejected": "PROVEN",
+        "foreignParentUpdateRejected": "NOT_APPLICABLE",
+        "tenantSubstitutionUpdateRejected": "NOT_APPLICABLE",
         "nullableReferenceAccepted": "NOT_APPLICABLE",
-        "immutableAuditOrEventUpdateDeleteRejected": "PENDING"
+        "immutableAuditOrEventUpdateDeleteRejected": "PROVEN"
       },
-      "acceptanceStatus": "NOT_ACCEPTED"
+      "acceptanceStatus": "NOT_ACCEPTED",
+      "dmlEvidence": {
+        "sameTenantPositiveInsert": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
+          "method": "transferSerialPositionMovementAndShipmentInstallationLinksRejectForeignParents",
+          "marker": "FK-PROOF: fk_inventory_transfer_movement_branch same-tenant positive INSERT"
+        },
+        "foreignParentInsertRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
+          "method": "transferSerialPositionMovementAndShipmentInstallationLinksRejectForeignParents",
+          "marker": "FK-PROOF: fk_inventory_transfer_movement_branch foreign-parent INSERT"
+        },
+        "immutableAuditOrEventUpdateDeleteRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
+          "method": "transferSerialPositionMovementAndShipmentInstallationLinksRejectForeignParents",
+          "marker": "FK-PROOF: fk_inventory_transfer_movement_branch immutable audit/event UPDATE DELETE rejection"
+        }
+      },
+      "nonApplicableEvidence": {
+        "foreignParentUpdateRejected": "The child table inventory_transfer_movements is append-only. MySQL's BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644 before FK validation, so an attempted foreign-parent or tenant-substitution UPDATE cannot isolate this FK. The linked method separately invokes ImmutableTenantAuditAssertions to prove no-op UPDATE, tenant-changing UPDATE, and DELETE are rejected by the trigger.",
+        "tenantSubstitutionUpdateRejected": "The child table inventory_transfer_movements is append-only. MySQL's BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644 before FK validation, so an attempted foreign-parent or tenant-substitution UPDATE cannot isolate this FK. The linked method separately invokes ImmutableTenantAuditAssertions to prove no-op UPDATE, tenant-changing UPDATE, and DELETE are rejected by the trigger."
+      }
     },
     {
       "id": "fk_inventory_transfer_movement_warehouse",
@@ -10753,14 +10837,40 @@
         }
       ],
       "evidence": {
-        "sameTenantPositiveInsert": "PENDING",
-        "foreignParentInsertRejected": "PENDING",
-        "foreignParentUpdateRejected": "PENDING",
-        "tenantSubstitutionUpdateRejected": "PENDING",
-        "nullableReferenceAccepted": "PENDING",
-        "immutableAuditOrEventUpdateDeleteRejected": "PENDING"
+        "sameTenantPositiveInsert": "PROVEN",
+        "foreignParentInsertRejected": "PROVEN",
+        "foreignParentUpdateRejected": "NOT_APPLICABLE",
+        "tenantSubstitutionUpdateRejected": "NOT_APPLICABLE",
+        "nullableReferenceAccepted": "PROVEN",
+        "immutableAuditOrEventUpdateDeleteRejected": "PROVEN"
       },
-      "acceptanceStatus": "NOT_ACCEPTED"
+      "acceptanceStatus": "NOT_ACCEPTED",
+      "dmlEvidence": {
+        "sameTenantPositiveInsert": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
+          "method": "transferSerialPositionMovementAndShipmentInstallationLinksRejectForeignParents",
+          "marker": "FK-PROOF: fk_inventory_transfer_movement_warehouse same-tenant positive INSERT"
+        },
+        "foreignParentInsertRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
+          "method": "transferSerialPositionMovementAndShipmentInstallationLinksRejectForeignParents",
+          "marker": "FK-PROOF: fk_inventory_transfer_movement_warehouse foreign-parent INSERT"
+        },
+        "nullableReferenceAccepted": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
+          "method": "transferSerialPositionMovementAndShipmentInstallationLinksRejectForeignParents",
+          "marker": "FK-PROOF: fk_inventory_transfer_movement_warehouse nullable-reference accepted"
+        },
+        "immutableAuditOrEventUpdateDeleteRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
+          "method": "transferSerialPositionMovementAndShipmentInstallationLinksRejectForeignParents",
+          "marker": "FK-PROOF: fk_inventory_transfer_movement_warehouse immutable audit/event UPDATE DELETE rejection"
+        }
+      },
+      "nonApplicableEvidence": {
+        "foreignParentUpdateRejected": "The child table inventory_transfer_movements is append-only. MySQL's BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644 before FK validation, so an attempted foreign-parent or tenant-substitution UPDATE cannot isolate this FK. The linked method separately invokes ImmutableTenantAuditAssertions to prove no-op UPDATE, tenant-changing UPDATE, and DELETE are rejected by the trigger.",
+        "tenantSubstitutionUpdateRejected": "The child table inventory_transfer_movements is append-only. MySQL's BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644 before FK validation, so an attempted foreign-parent or tenant-substitution UPDATE cannot isolate this FK. The linked method separately invokes ImmutableTenantAuditAssertions to prove no-op UPDATE, tenant-changing UPDATE, and DELETE are rejected by the trigger."
+      }
     },
     {
       "id": "fk_inventory_transfer_movement_product",
@@ -10787,14 +10897,35 @@
         }
       ],
       "evidence": {
-        "sameTenantPositiveInsert": "PENDING",
-        "foreignParentInsertRejected": "PENDING",
-        "foreignParentUpdateRejected": "PENDING",
-        "tenantSubstitutionUpdateRejected": "PENDING",
+        "sameTenantPositiveInsert": "PROVEN",
+        "foreignParentInsertRejected": "PROVEN",
+        "foreignParentUpdateRejected": "NOT_APPLICABLE",
+        "tenantSubstitutionUpdateRejected": "NOT_APPLICABLE",
         "nullableReferenceAccepted": "NOT_APPLICABLE",
-        "immutableAuditOrEventUpdateDeleteRejected": "PENDING"
+        "immutableAuditOrEventUpdateDeleteRejected": "PROVEN"
       },
-      "acceptanceStatus": "NOT_ACCEPTED"
+      "acceptanceStatus": "NOT_ACCEPTED",
+      "dmlEvidence": {
+        "sameTenantPositiveInsert": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
+          "method": "transferSerialPositionMovementAndShipmentInstallationLinksRejectForeignParents",
+          "marker": "FK-PROOF: fk_inventory_transfer_movement_product same-tenant positive INSERT"
+        },
+        "foreignParentInsertRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
+          "method": "transferSerialPositionMovementAndShipmentInstallationLinksRejectForeignParents",
+          "marker": "FK-PROOF: fk_inventory_transfer_movement_product foreign-parent INSERT"
+        },
+        "immutableAuditOrEventUpdateDeleteRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
+          "method": "transferSerialPositionMovementAndShipmentInstallationLinksRejectForeignParents",
+          "marker": "FK-PROOF: fk_inventory_transfer_movement_product immutable audit/event UPDATE DELETE rejection"
+        }
+      },
+      "nonApplicableEvidence": {
+        "foreignParentUpdateRejected": "The child table inventory_transfer_movements is append-only. MySQL's BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644 before FK validation, so an attempted foreign-parent or tenant-substitution UPDATE cannot isolate this FK. The linked method separately invokes ImmutableTenantAuditAssertions to prove no-op UPDATE, tenant-changing UPDATE, and DELETE are rejected by the trigger.",
+        "tenantSubstitutionUpdateRejected": "The child table inventory_transfer_movements is append-only. MySQL's BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644 before FK validation, so an attempted foreign-parent or tenant-substitution UPDATE cannot isolate this FK. The linked method separately invokes ImmutableTenantAuditAssertions to prove no-op UPDATE, tenant-changing UPDATE, and DELETE are rejected by the trigger."
+      }
     },
     {
       "id": "fk_inventory_transfer_movement_actor",
@@ -10821,14 +10952,35 @@
         }
       ],
       "evidence": {
-        "sameTenantPositiveInsert": "PENDING",
-        "foreignParentInsertRejected": "PENDING",
-        "foreignParentUpdateRejected": "PENDING",
-        "tenantSubstitutionUpdateRejected": "PENDING",
+        "sameTenantPositiveInsert": "PROVEN",
+        "foreignParentInsertRejected": "PROVEN",
+        "foreignParentUpdateRejected": "NOT_APPLICABLE",
+        "tenantSubstitutionUpdateRejected": "NOT_APPLICABLE",
         "nullableReferenceAccepted": "NOT_APPLICABLE",
-        "immutableAuditOrEventUpdateDeleteRejected": "PENDING"
+        "immutableAuditOrEventUpdateDeleteRejected": "PROVEN"
       },
-      "acceptanceStatus": "NOT_ACCEPTED"
+      "acceptanceStatus": "NOT_ACCEPTED",
+      "dmlEvidence": {
+        "sameTenantPositiveInsert": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
+          "method": "transferSerialPositionMovementAndShipmentInstallationLinksRejectForeignParents",
+          "marker": "FK-PROOF: fk_inventory_transfer_movement_actor same-tenant positive INSERT"
+        },
+        "foreignParentInsertRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
+          "method": "transferSerialPositionMovementAndShipmentInstallationLinksRejectForeignParents",
+          "marker": "FK-PROOF: fk_inventory_transfer_movement_actor foreign-parent INSERT"
+        },
+        "immutableAuditOrEventUpdateDeleteRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
+          "method": "transferSerialPositionMovementAndShipmentInstallationLinksRejectForeignParents",
+          "marker": "FK-PROOF: fk_inventory_transfer_movement_actor immutable audit/event UPDATE DELETE rejection"
+        }
+      },
+      "nonApplicableEvidence": {
+        "foreignParentUpdateRejected": "The child table inventory_transfer_movements is append-only. MySQL's BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644 before FK validation, so an attempted foreign-parent or tenant-substitution UPDATE cannot isolate this FK. The linked method separately invokes ImmutableTenantAuditAssertions to prove no-op UPDATE, tenant-changing UPDATE, and DELETE are rejected by the trigger.",
+        "tenantSubstitutionUpdateRejected": "The child table inventory_transfer_movements is append-only. MySQL's BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644 before FK validation, so an attempted foreign-parent or tenant-substitution UPDATE cannot isolate this FK. The linked method separately invokes ImmutableTenantAuditAssertions to prove no-op UPDATE, tenant-changing UPDATE, and DELETE are rejected by the trigger."
+      }
     },
     {
       "id": "fk_warehouse_audit_warehouse",
@@ -12672,14 +12824,36 @@
         }
       ],
       "evidence": {
-        "sameTenantPositiveInsert": "PENDING",
-        "foreignParentInsertRejected": "PENDING",
-        "foreignParentUpdateRejected": "PENDING",
-        "tenantSubstitutionUpdateRejected": "PENDING",
+        "sameTenantPositiveInsert": "PROVEN",
+        "foreignParentInsertRejected": "PROVEN",
+        "foreignParentUpdateRejected": "PROVEN",
+        "tenantSubstitutionUpdateRejected": "PROVEN",
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED"
+      "acceptanceStatus": "NOT_ACCEPTED",
+      "dmlEvidence": {
+        "sameTenantPositiveInsert": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
+          "method": "transferSerialPositionMovementAndShipmentInstallationLinksRejectForeignParents",
+          "marker": "FK-PROOF: fk_inventory_transfer_serial_transfer same-tenant positive INSERT"
+        },
+        "foreignParentInsertRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
+          "method": "transferSerialPositionMovementAndShipmentInstallationLinksRejectForeignParents",
+          "marker": "FK-PROOF: fk_inventory_transfer_serial_transfer foreign-parent INSERT"
+        },
+        "foreignParentUpdateRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
+          "method": "transferSerialPositionMovementAndShipmentInstallationLinksRejectForeignParents",
+          "marker": "FK-PROOF: fk_inventory_transfer_serial_transfer foreign-parent UPDATE"
+        },
+        "tenantSubstitutionUpdateRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
+          "method": "transferSerialPositionMovementAndShipmentInstallationLinksRejectForeignParents",
+          "marker": "FK-PROOF: fk_inventory_transfer_serial_transfer tenant-substitution UPDATE"
+        }
+      }
     },
     {
       "id": "fk_inventory_transfer_serial_source",
@@ -12708,14 +12882,36 @@
         }
       ],
       "evidence": {
-        "sameTenantPositiveInsert": "PENDING",
-        "foreignParentInsertRejected": "PENDING",
-        "foreignParentUpdateRejected": "PENDING",
-        "tenantSubstitutionUpdateRejected": "PENDING",
+        "sameTenantPositiveInsert": "PROVEN",
+        "foreignParentInsertRejected": "PROVEN",
+        "foreignParentUpdateRejected": "PROVEN",
+        "tenantSubstitutionUpdateRejected": "PROVEN",
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED"
+      "acceptanceStatus": "NOT_ACCEPTED",
+      "dmlEvidence": {
+        "sameTenantPositiveInsert": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
+          "method": "transferSerialPositionMovementAndShipmentInstallationLinksRejectForeignParents",
+          "marker": "FK-PROOF: fk_inventory_transfer_serial_source same-tenant positive INSERT"
+        },
+        "foreignParentInsertRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
+          "method": "transferSerialPositionMovementAndShipmentInstallationLinksRejectForeignParents",
+          "marker": "FK-PROOF: fk_inventory_transfer_serial_source foreign-parent INSERT"
+        },
+        "foreignParentUpdateRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
+          "method": "transferSerialPositionMovementAndShipmentInstallationLinksRejectForeignParents",
+          "marker": "FK-PROOF: fk_inventory_transfer_serial_source foreign-parent UPDATE"
+        },
+        "tenantSubstitutionUpdateRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
+          "method": "transferSerialPositionMovementAndShipmentInstallationLinksRejectForeignParents",
+          "marker": "FK-PROOF: fk_inventory_transfer_serial_source tenant-substitution UPDATE"
+        }
+      }
     },
     {
       "id": "fk_inventory_serial_asset_movement_source",
@@ -12744,14 +12940,35 @@
         }
       ],
       "evidence": {
-        "sameTenantPositiveInsert": "PENDING",
-        "foreignParentInsertRejected": "PENDING",
-        "foreignParentUpdateRejected": "PENDING",
-        "tenantSubstitutionUpdateRejected": "PENDING",
+        "sameTenantPositiveInsert": "PROVEN",
+        "foreignParentInsertRejected": "PROVEN",
+        "foreignParentUpdateRejected": "NOT_APPLICABLE",
+        "tenantSubstitutionUpdateRejected": "NOT_APPLICABLE",
         "nullableReferenceAccepted": "NOT_APPLICABLE",
-        "immutableAuditOrEventUpdateDeleteRejected": "PENDING"
+        "immutableAuditOrEventUpdateDeleteRejected": "PROVEN"
       },
-      "acceptanceStatus": "NOT_ACCEPTED"
+      "acceptanceStatus": "NOT_ACCEPTED",
+      "dmlEvidence": {
+        "sameTenantPositiveInsert": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
+          "method": "transferSerialPositionMovementAndShipmentInstallationLinksRejectForeignParents",
+          "marker": "FK-PROOF: fk_inventory_serial_asset_movement_source same-tenant positive INSERT"
+        },
+        "foreignParentInsertRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
+          "method": "transferSerialPositionMovementAndShipmentInstallationLinksRejectForeignParents",
+          "marker": "FK-PROOF: fk_inventory_serial_asset_movement_source foreign-parent INSERT"
+        },
+        "immutableAuditOrEventUpdateDeleteRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
+          "method": "transferSerialPositionMovementAndShipmentInstallationLinksRejectForeignParents",
+          "marker": "FK-PROOF: fk_inventory_serial_asset_movement_source immutable audit/event UPDATE DELETE rejection"
+        }
+      },
+      "nonApplicableEvidence": {
+        "foreignParentUpdateRejected": "The child table inventory_serial_asset_movements is append-only. MySQL's BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644 before FK validation, so an attempted foreign-parent or tenant-substitution UPDATE cannot isolate this FK. The linked method separately invokes ImmutableTenantAuditAssertions to prove no-op UPDATE, tenant-changing UPDATE, and DELETE are rejected by the trigger.",
+        "tenantSubstitutionUpdateRejected": "The child table inventory_serial_asset_movements is append-only. MySQL's BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644 before FK validation, so an attempted foreign-parent or tenant-substitution UPDATE cannot isolate this FK. The linked method separately invokes ImmutableTenantAuditAssertions to prove no-op UPDATE, tenant-changing UPDATE, and DELETE are rejected by the trigger."
+      }
     },
     {
       "id": "fk_inventory_serial_asset_movement_transfer",
@@ -12782,14 +12999,40 @@
         }
       ],
       "evidence": {
-        "sameTenantPositiveInsert": "PENDING",
-        "foreignParentInsertRejected": "PENDING",
-        "foreignParentUpdateRejected": "PENDING",
-        "tenantSubstitutionUpdateRejected": "PENDING",
-        "nullableReferenceAccepted": "PENDING",
-        "immutableAuditOrEventUpdateDeleteRejected": "PENDING"
+        "sameTenantPositiveInsert": "PROVEN",
+        "foreignParentInsertRejected": "PROVEN",
+        "foreignParentUpdateRejected": "NOT_APPLICABLE",
+        "tenantSubstitutionUpdateRejected": "NOT_APPLICABLE",
+        "nullableReferenceAccepted": "PROVEN",
+        "immutableAuditOrEventUpdateDeleteRejected": "PROVEN"
       },
-      "acceptanceStatus": "NOT_ACCEPTED"
+      "acceptanceStatus": "NOT_ACCEPTED",
+      "dmlEvidence": {
+        "sameTenantPositiveInsert": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
+          "method": "transferSerialPositionMovementAndShipmentInstallationLinksRejectForeignParents",
+          "marker": "FK-PROOF: fk_inventory_serial_asset_movement_transfer same-tenant positive INSERT"
+        },
+        "foreignParentInsertRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
+          "method": "transferSerialPositionMovementAndShipmentInstallationLinksRejectForeignParents",
+          "marker": "FK-PROOF: fk_inventory_serial_asset_movement_transfer foreign-parent INSERT"
+        },
+        "nullableReferenceAccepted": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
+          "method": "transferSerialPositionMovementAndShipmentInstallationLinksRejectForeignParents",
+          "marker": "FK-PROOF: fk_inventory_serial_asset_movement_transfer nullable-reference accepted"
+        },
+        "immutableAuditOrEventUpdateDeleteRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
+          "method": "transferSerialPositionMovementAndShipmentInstallationLinksRejectForeignParents",
+          "marker": "FK-PROOF: fk_inventory_serial_asset_movement_transfer immutable audit/event UPDATE DELETE rejection"
+        }
+      },
+      "nonApplicableEvidence": {
+        "foreignParentUpdateRejected": "The child table inventory_serial_asset_movements is append-only. MySQL's BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644 before FK validation, so an attempted foreign-parent or tenant-substitution UPDATE cannot isolate this FK. The linked method separately invokes ImmutableTenantAuditAssertions to prove no-op UPDATE, tenant-changing UPDATE, and DELETE are rejected by the trigger.",
+        "tenantSubstitutionUpdateRejected": "The child table inventory_serial_asset_movements is append-only. MySQL's BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644 before FK validation, so an attempted foreign-parent or tenant-substitution UPDATE cannot isolate this FK. The linked method separately invokes ImmutableTenantAuditAssertions to prove no-op UPDATE, tenant-changing UPDATE, and DELETE are rejected by the trigger."
+      }
     },
     {
       "id": "fk_inventory_serial_asset_movement_actor",
@@ -12816,14 +13059,35 @@
         }
       ],
       "evidence": {
-        "sameTenantPositiveInsert": "PENDING",
-        "foreignParentInsertRejected": "PENDING",
-        "foreignParentUpdateRejected": "PENDING",
-        "tenantSubstitutionUpdateRejected": "PENDING",
+        "sameTenantPositiveInsert": "PROVEN",
+        "foreignParentInsertRejected": "PROVEN",
+        "foreignParentUpdateRejected": "NOT_APPLICABLE",
+        "tenantSubstitutionUpdateRejected": "NOT_APPLICABLE",
         "nullableReferenceAccepted": "NOT_APPLICABLE",
-        "immutableAuditOrEventUpdateDeleteRejected": "PENDING"
+        "immutableAuditOrEventUpdateDeleteRejected": "PROVEN"
       },
-      "acceptanceStatus": "NOT_ACCEPTED"
+      "acceptanceStatus": "NOT_ACCEPTED",
+      "dmlEvidence": {
+        "sameTenantPositiveInsert": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
+          "method": "transferSerialPositionMovementAndShipmentInstallationLinksRejectForeignParents",
+          "marker": "FK-PROOF: fk_inventory_serial_asset_movement_actor same-tenant positive INSERT"
+        },
+        "foreignParentInsertRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
+          "method": "transferSerialPositionMovementAndShipmentInstallationLinksRejectForeignParents",
+          "marker": "FK-PROOF: fk_inventory_serial_asset_movement_actor foreign-parent INSERT"
+        },
+        "immutableAuditOrEventUpdateDeleteRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
+          "method": "transferSerialPositionMovementAndShipmentInstallationLinksRejectForeignParents",
+          "marker": "FK-PROOF: fk_inventory_serial_asset_movement_actor immutable audit/event UPDATE DELETE rejection"
+        }
+      },
+      "nonApplicableEvidence": {
+        "foreignParentUpdateRejected": "The child table inventory_serial_asset_movements is append-only. MySQL's BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644 before FK validation, so an attempted foreign-parent or tenant-substitution UPDATE cannot isolate this FK. The linked method separately invokes ImmutableTenantAuditAssertions to prove no-op UPDATE, tenant-changing UPDATE, and DELETE are rejected by the trigger.",
+        "tenantSubstitutionUpdateRejected": "The child table inventory_serial_asset_movements is append-only. MySQL's BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644 before FK validation, so an attempted foreign-parent or tenant-substitution UPDATE cannot isolate this FK. The linked method separately invokes ImmutableTenantAuditAssertions to prove no-op UPDATE, tenant-changing UPDATE, and DELETE are rejected by the trigger."
+      }
     },
     {
       "id": "fk_installation_checklist_job",

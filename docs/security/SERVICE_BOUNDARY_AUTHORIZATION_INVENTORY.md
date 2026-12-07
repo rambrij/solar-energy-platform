@@ -519,3 +519,11 @@ No production authorization behavior, schema, migration, FK definition or busine
 - The POS denial returns 403 before `DraftRepository` is queried. The customer denial returns 403 before either `CustomerAccess.resolve` or `DraftRepository` is called.
 - Existing positive-path tests continue to verify that POS recovery binds tenant, branch and cashier from the server-side POS scope and that customer recovery resolves the authenticated customer identity rather than trusting a supplied customer ID.
 - This closes only the two direct-denial slices. GAP-01's full persisted role × tenant × branch × assigned-resource matrix and the direct-denial or explicit source-backed public/trusted caller classification for every inventoried method remain open.
+
+
+### 10.20 Cash refund direct-denial / no-side-effect increment — 2026-12-07
+
+- Added `CashRefundServiceAuthorizationBoundaryTest` covering all six public methods: `quote`, `pay`, `get`, `byReturn`, `list` and `copy`.
+- The test invokes each method directly with an authenticated vendor context that has `POS_VIEW` but lacks refund-specific permissions. Each method must return 403 before refund, return, return-item, amount, event, sale-access or allocation collaborators are touched.
+- The controller-level authorization tests remain in place; this adds the missing service-boundary/no-side-effect layer rather than replacing controller enforcement.
+- This closes the six named method slices only. The full persisted role × tenant × branch × assigned-resource matrix and the direct-denial or source-backed public/trusted caller classification for every inventoried method remain open.

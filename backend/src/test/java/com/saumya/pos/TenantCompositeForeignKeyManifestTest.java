@@ -23,7 +23,7 @@ class TenantCompositeForeignKeyManifestTest {
     private static final Pattern CREATE_TABLE =
         Pattern.compile("CREATE TABLE\\s+`?([A-Za-z0-9_]+)`?\\s*\\(", Pattern.CASE_INSENSITIVE);
     private static final Pattern FOREIGN_KEY = Pattern.compile(
-        "CONSTRAINT\\s+`?([^\\`\\s]+)`?\\s+FOREIGN KEY\\s*\\(([^)]+)\\)\\s*REFERENCES\\s+`?([^\\`\\s(]+)`?\\s*\\(([^)]+)\\)",
+        "CONSTRAINT\\s+`?([^`\\s]+)`?\\s+FOREIGN KEY\\s*\\(([^)]+)\\)\\s*REFERENCES\\s+`?([^`\\s(]+)`?\\s*\\(([^)]+)\\)",
         Pattern.CASE_INSENSITIVE);
 
     @Test
@@ -125,7 +125,7 @@ class TenantCompositeForeignKeyManifestTest {
             }
         }
         assertThat(start).as("CREATE TABLE %s exists", table).isGreaterThanOrEqualTo(0);
-        int end = schema.indexOf("\\n);", start);
+        int end = schema.indexOf("\n);", start);
         assertThat(end).as("CREATE TABLE %s terminates", table).isGreaterThan(start);
         String ddl = schema.substring(start, end);
         Set<String> nullable = new LinkedHashSet<>();

@@ -1344,6 +1344,8 @@ class P202MysqlPersistenceIntegrationTest {
                     VALUES(996001,996011,'p2-composite-a',996021,TRUE,'p2-composite-a'),
                           (996001,996013,'p2-composite-branch',996025,TRUE,'p2-composite-a')
                     """);
+            // FK-PROOF: fk_vendor_access_audit_actor same-tenant positive INSERT
+            // FK-PROOF: fk_vendor_access_audit_subject same-tenant positive INSERT
             db.update("""
                     INSERT INTO vendor_access_audit_events
                     (tenant_id,actor_username,subject_username,resource_type,action,reason)
@@ -1822,11 +1824,15 @@ class P202MysqlPersistenceIntegrationTest {
 
             // Vendor-access audit actors and subjects cannot be borrowed from
             // another tenant, on either INSERT or UPDATE.
+            // vendor_access_audit_events has independent tenant-qualified actor
+            // and optional subject relationships.
+            // FK-PROOF: fk_vendor_access_audit_actor foreign-parent INSERT
             assertForeignKeyRejected("vendor_access_audit_events.actor INSERT", () -> db.update("""
                     INSERT INTO vendor_access_audit_events
                     (tenant_id,actor_username,subject_username,resource_type,action,reason)
                     VALUES(996001,'p2-composite-b','p2-composite-a','ROLE','P2_BAD_ACTOR','must reject')
                     """));
+            // FK-PROOF: fk_vendor_access_audit_subject foreign-parent INSERT
             assertForeignKeyRejected("vendor_access_audit_events.subject INSERT", () -> db.update("""
                     INSERT INTO vendor_access_audit_events
                     (tenant_id,actor_username,subject_username,resource_type,action,reason)
@@ -1835,10 +1841,20 @@ class P202MysqlPersistenceIntegrationTest {
             Long auditId = db.queryForObject("""
                     SELECT MAX(id) FROM vendor_access_audit_events WHERE action='P2_COMPOSITE_FIXTURE'
                     """, Long.class);
+            // FK-PROOF: fk_vendor_access_audit_actor foreign-parent UPDATE
             assertForeignKeyRejected("vendor_access_audit_events.actor UPDATE",
                     () -> db.update("UPDATE vendor_access_audit_events SET actor_username='p2-composite-b' WHERE id=?", auditId));
+            // FK-PROOF: fk_vendor_access_audit_subject foreign-parent UPDATE
             assertForeignKeyRejected("vendor_access_audit_events.subject UPDATE",
                     () -> db.update("UPDATE vendor_access_audit_events SET subject_username='p2-composite-b' WHERE id=?", auditId));
+            // Tenant substitution while keeping the sibling actor reference
+            // valid isolates the actor edge.
+            // FK-PROOF: fk_vendor_access_audit_actor tenant-substitution UPDATE
+            assertForeignKeyRejected("vendor_access_audit_events.actor tenant-substitution UPDATE",
+                    () -> db.update("UPDATE vendor_access_audit_events SET tenant_id=996002,subject_username='p2-composite-b' WHERE id=?", auditId));
+            // FK-PROOF: fk_vendor_access_audit_subject tenant-substitution UPDATE
+            assertForeignKeyRejected("vendor_access_audit_events.subject tenant-substitution UPDATE",
+                    () -> db.update("UPDATE vendor_access_audit_events SET tenant_id=996002,actor_username='p2-composite-b' WHERE id=?", auditId));
 
             // Every failed UPDATE is statement-atomic; verify the original
             // same-tenant rows are still intact after all negative probes.

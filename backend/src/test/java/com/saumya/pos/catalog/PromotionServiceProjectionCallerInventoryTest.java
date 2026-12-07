@@ -13,17 +13,18 @@ import org.springframework.beans.factory.config.BeanDefinition;
 import org.springframework.context.annotation.ClassPathScanningCandidateComponentProvider;
 import org.springframework.core.type.filter.AnnotationTypeFilter;
 import org.springframework.stereotype.Component;
+import com.saumya.pos.marketplace.PromotionController;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Keeps PromotionService.price as a private catalogue projection port.
- * Its public Java visibility does not make it a public HTTP/service selector.
+ * Keeps PromotionService.price behind CatalogService and PromotionService.approve
+ * behind the authenticated promotion controller and the service's own authorization checks.
  */
 class PromotionServiceProjectionCallerInventoryTest {
 
     @Test
-    void promotionServiceIsInjectedOnlyByCatalogService() throws Exception {
+    void promotionServiceHasOnlyTheCatalogueProjectionAndApprovalControllerConsumers() throws Exception {
         var scanner = new ClassPathScanningCandidateComponentProvider(false);
         scanner.addIncludeFilter(new AnnotationTypeFilter(Component.class, true));
 
@@ -39,8 +40,8 @@ class PromotionServiceProjectionCallerInventoryTest {
         }
 
         assertThat(consumers)
-            .as("promotion pricing must remain behind the catalogue's selected-seller and actor-scoped entry points")
-            .containsExactly(CatalogService.class.getName());
+            .as("only the catalogue projection and guarded approval route may inject PromotionService")
+            .containsExactly(CatalogService.class.getName(), PromotionController.class.getName());
     }
 
     @Test
@@ -61,6 +62,26 @@ class PromotionServiceProjectionCallerInventoryTest {
         assertThat(callSites)
             .as("only CatalogService.info may call the promotion pricing projection")
             .containsExactly("com/saumya/pos/catalog/CatalogService.java");
+    }
+
+    @Test
+    void promotionApprovalInvocationRemainsInsidePromotionController() throws Exception {
+        Path sourceRoot = sourceRoot();
+        Pattern invocation = Pattern.compile("\\bpromotions\\s*\\.\\s*approve\\s*\\(");
+        Set<String> callSites = new TreeSet<>();
+
+        try (Stream<Path> paths = Files.walk(sourceRoot)) {
+            for (Path source : paths.filter(Files::isRegularFile)
+                    .filter(path -> path.toString().endsWith(".java")).toList()) {
+                if (invocation.matcher(Files.readString(source)).find()) {
+                    callSites.add(sourceRoot.relativize(source).toString().replace(File.separatorChar, '/'));
+                }
+            }
+        }
+
+        assertThat(callSites)
+            .as("only PromotionController may expose the guarded approval command")
+            .containsExactly("com/saumya/pos/marketplace/PromotionController.java");
     }
 
     private static Path sourceRoot() {

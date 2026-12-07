@@ -1332,6 +1332,9 @@ class P202MysqlPersistenceIntegrationTest {
                     INSERT INTO vendor_role_permissions(tenant_id,role_id,permission,created_by)
                     VALUES(996001,996031,'INVENTORY_VIEW','p2-composite-a')
                     """);
+            // FK-PROOF: fk_employee_role_employee same-tenant positive INSERT
+            // FK-PROOF: fk_employee_role_role same-tenant positive INSERT
+            // FK-PROOF: fk_employee_role_assigned_by same-tenant positive INSERT
             db.update("""
                     INSERT INTO employee_role_assignments
                     (tenant_id,branch_id,username,role_id,active,assigned_by)
@@ -1739,31 +1742,54 @@ class P202MysqlPersistenceIntegrationTest {
 
             // Employee-role assignment covers employee, role, assigned_by and
             // nullable revoked_by as independent composite ownership edges.
+            // FK-PROOF: fk_employee_role_employee foreign-parent INSERT
             assertForeignKeyRejected("employee_role_assignments.employee INSERT", () -> db.update("""
                     INSERT INTO employee_role_assignments(tenant_id,branch_id,username,role_id,active,assigned_by)
                     VALUES(996001,996011,'p2-composite-b',996031,TRUE,'p2-composite-a')
                     """));
+            // FK-PROOF: fk_employee_role_role foreign-parent INSERT
             assertForeignKeyRejected("employee_role_assignments.role INSERT", () -> db.update("""
                     INSERT INTO employee_role_assignments(tenant_id,branch_id,username,role_id,active,assigned_by)
                     VALUES(996001,996011,'p2-composite-a',996032,TRUE,'p2-composite-a')
                     """));
+            // FK-PROOF: fk_employee_role_assigned_by foreign-parent INSERT
             assertForeignKeyRejected("employee_role_assignments.assigned_by INSERT", () -> db.update("""
                     INSERT INTO employee_role_assignments(tenant_id,branch_id,username,role_id,active,assigned_by)
                     VALUES(996001,996011,'p2-composite-a',996033,TRUE,'p2-composite-b')
                     """));
+            // FK-PROOF: fk_employee_role_revoked_by foreign-parent INSERT
             assertForeignKeyRejected("employee_role_assignments.revoked_by INSERT", () -> db.update("""
                     INSERT INTO employee_role_assignments
                     (tenant_id,branch_id,username,role_id,active,assigned_by,revoked_by,revoked_at)
                     VALUES(996001,996011,'p2-composite-a',996033,FALSE,'p2-composite-a','p2-composite-b',CURRENT_TIMESTAMP)
                     """));
+            // FK-PROOF: fk_employee_role_employee foreign-parent UPDATE
             assertForeignKeyRejected("employee_role_assignments.employee UPDATE",
                     () -> db.update("UPDATE employee_role_assignments SET username='p2-composite-b' WHERE tenant_id=996001 AND role_id=996031"));
+            // FK-PROOF: fk_employee_role_role foreign-parent UPDATE
             assertForeignKeyRejected("employee_role_assignments.role UPDATE",
                     () -> db.update("UPDATE employee_role_assignments SET role_id=996032 WHERE tenant_id=996001 AND username='p2-composite-a'"));
+            // FK-PROOF: fk_employee_role_assigned_by foreign-parent UPDATE
             assertForeignKeyRejected("employee_role_assignments.assigned_by UPDATE",
                     () -> db.update("UPDATE employee_role_assignments SET assigned_by='p2-composite-b' WHERE tenant_id=996001 AND role_id=996031"));
+            // FK-PROOF: fk_employee_role_revoked_by foreign-parent UPDATE
             assertForeignKeyRejected("employee_role_assignments.revoked_by UPDATE",
                     () -> db.update("UPDATE employee_role_assignments SET revoked_by='p2-composite-b',revoked_at=CURRENT_TIMESTAMP WHERE tenant_id=996001 AND role_id=996031"));
+
+            // Tenant substitution cases change every sibling reference to a
+            // valid tenant-B tuple and leave only the named FK pointed at A.
+            // FK-PROOF: fk_employee_role_employee tenant-substitution UPDATE
+            assertForeignKeyRejected("employee_role_assignments.employee tenant-substitution UPDATE",
+                    () -> db.update("UPDATE employee_role_assignments SET tenant_id=996002,branch_id=996012,role_id=996032,assigned_by='p2-composite-b' WHERE tenant_id=996001 AND username='p2-composite-a' AND role_id=996031"));
+            // FK-PROOF: fk_employee_role_role tenant-substitution UPDATE
+            assertForeignKeyRejected("employee_role_assignments.role tenant-substitution UPDATE",
+                    () -> db.update("UPDATE employee_role_assignments SET tenant_id=996002,branch_id=996012,username='p2-composite-b',assigned_by='p2-composite-b' WHERE tenant_id=996001 AND username='p2-composite-a' AND role_id=996031"));
+            // FK-PROOF: fk_employee_role_assigned_by tenant-substitution UPDATE
+            assertForeignKeyRejected("employee_role_assignments.assigned_by tenant-substitution UPDATE",
+                    () -> db.update("UPDATE employee_role_assignments SET tenant_id=996002,branch_id=996012,username='p2-composite-b',role_id=996032 WHERE tenant_id=996001 AND username='p2-composite-a' AND role_id=996031"));
+            // FK-PROOF: fk_employee_role_revoked_by tenant-substitution UPDATE
+            assertForeignKeyRejected("employee_role_assignments.revoked_by tenant-substitution UPDATE",
+                    () -> db.update("UPDATE employee_role_assignments SET tenant_id=996002,branch_id=996012,username='p2-composite-b',role_id=996032,assigned_by='p2-composite-b',active=FALSE,revoked_by='p2-composite-a',revoked_at=CURRENT_TIMESTAMP WHERE tenant_id=996001 AND username='p2-composite-a' AND role_id=996031"));
             // Branch is part of the persisted resource tuple, even when both
             // branches belong to the same tenant. Tenant-only joins would
             // incorrectly accept these employee-to-role substitutions.

@@ -82,6 +82,7 @@ class RuntimeAuthorizationPersistedRoleTest {
         db.update("DELETE FROM pos_stock_locations WHERE tenant_id=91001 AND branch_id=91001");
         db.update("DELETE FROM warehouse_inventory WHERE tenant_id=91001 AND warehouse_id IN (SELECT id FROM warehouses WHERE tenant_id=91001 AND branch_id=91003)");
         db.update("DELETE FROM warehouses WHERE tenant_id=91001 AND branch_id=91003");
+        db.update("DELETE FROM identity_refresh_tokens WHERE username='runtime.branch.viewer@example.test'");
         db.update("DELETE FROM employee_role_assignments WHERE username='runtime.branch.viewer@example.test'");
         db.update("DELETE FROM employees WHERE username='runtime.branch.viewer@example.test'");
         db.update("DELETE FROM users WHERE username='runtime.branch.viewer@example.test'");

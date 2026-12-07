@@ -517,19 +517,51 @@ class P008SupplementalTenantDmlIsolationTest {
 
     @Test
     void warehouseOnlineReturnAndServiceSlaChildrenRejectForeignTenantParentsAndActors() {
+        String warehouseInsert = """
+            INSERT INTO warehouses(tenant_id,branch_id,code,name,active,created_by,updated_by,
+                created_at,updated_at,version)
+            VALUES(?,?,?,'P008 warehouse DML probe',TRUE,?,?,CURRENT_TIMESTAMP(6),CURRENT_TIMESTAMP(6),0)
+            """;
+        // FK-PROOF: fk_warehouses_branch foreign-parent INSERT
+        rejects("warehouse foreign branch INSERT", () -> db.update(warehouseInsert,
+            VENDOR_A_TENANT, VENDOR_B_BRANCH, "P008-WH-FOREIGN-BRANCH", VENDOR_A, VENDOR_A));
+        // FK-PROOF: fk_warehouses_created_by foreign-parent INSERT
+        rejects("warehouse foreign creator INSERT", () -> db.update(warehouseInsert,
+            VENDOR_A_TENANT, VENDOR_A_BRANCH, "P008-WH-FOREIGN-CREATOR", VENDOR_B, VENDOR_A));
+        // FK-PROOF: fk_warehouses_updated_by foreign-parent INSERT
+        rejects("warehouse foreign updater INSERT", () -> db.update(warehouseInsert,
+            VENDOR_A_TENANT, VENDOR_A_BRANCH, "P008-WH-FOREIGN-UPDATER", VENDOR_A, VENDOR_B));
+        // FK-PROOF: fk_warehouses_branch same-tenant positive INSERT
+        // FK-PROOF: fk_warehouses_created_by same-tenant positive INSERT
+        // FK-PROOF: fk_warehouses_updated_by same-tenant positive INSERT
         long warehouseA = createWarehouse(VENDOR_A_TENANT, VENDOR_A_BRANCH, VENDOR_A, "P008-WH-A");
+        // FK-PROOF: fk_warehouses_branch foreign-parent UPDATE
         rejects("warehouse UPDATE foreign branch", () -> db.update(
             "UPDATE warehouses SET branch_id=? WHERE tenant_id=? AND id=?",
             VENDOR_B_BRANCH, VENDOR_A_TENANT, warehouseA));
+        // FK-PROOF: fk_warehouses_created_by foreign-parent UPDATE
         rejects("warehouse UPDATE foreign creator", () -> db.update(
             "UPDATE warehouses SET created_by=? WHERE tenant_id=? AND id=?",
             VENDOR_B, VENDOR_A_TENANT, warehouseA));
+        // FK-PROOF: fk_warehouses_updated_by foreign-parent UPDATE
         rejects("warehouse UPDATE foreign updater", () -> db.update(
             "UPDATE warehouses SET updated_by=? WHERE tenant_id=? AND id=?",
             VENDOR_B, VENDOR_A_TENANT, warehouseA));
-        rejects("warehouse UPDATE tenant substitution", () -> db.update(
-            "UPDATE warehouses SET tenant_id=? WHERE tenant_id=? AND id=?",
-            VENDOR_B_TENANT, VENDOR_A_TENANT, warehouseA));
+        // FK-PROOF: fk_warehouses_branch tenant-substitution UPDATE
+        rejects("warehouse branch tenant substitution", () -> db.update("""
+            UPDATE warehouses SET tenant_id=?,created_by=?,updated_by=?
+            WHERE tenant_id=? AND id=?
+            """, VENDOR_B_TENANT, VENDOR_B, VENDOR_B, VENDOR_A_TENANT, warehouseA));
+        // FK-PROOF: fk_warehouses_created_by tenant-substitution UPDATE
+        rejects("warehouse creator tenant substitution", () -> db.update("""
+            UPDATE warehouses SET tenant_id=?,branch_id=?,updated_by=?
+            WHERE tenant_id=? AND id=?
+            """, VENDOR_B_TENANT, VENDOR_B_BRANCH, VENDOR_B, VENDOR_A_TENANT, warehouseA));
+        // FK-PROOF: fk_warehouses_updated_by tenant-substitution UPDATE
+        rejects("warehouse updater tenant substitution", () -> db.update("""
+            UPDATE warehouses SET tenant_id=?,branch_id=?,created_by=?
+            WHERE tenant_id=? AND id=?
+            """, VENDOR_B_TENANT, VENDOR_B_BRANCH, VENDOR_B, VENDOR_A_TENANT, warehouseA));
         long warehouseB = createWarehouse(VENDOR_B_TENANT, VENDOR_B_BRANCH, VENDOR_B, "P008-WH-B");
         String warehouseEvent = """
             INSERT INTO warehouse_audit_events(id,tenant_id,warehouse_id,actor_username,action,reason,

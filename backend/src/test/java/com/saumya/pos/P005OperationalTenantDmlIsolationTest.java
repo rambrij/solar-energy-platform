@@ -257,11 +257,32 @@ class P005OperationalTenantDmlIsolationTest {
                 command_key,available_after,created_at)
             VALUES(?,?,?,?,1,?,?,?,6,CURRENT_TIMESTAMP)
             """;
+        long branchAWithoutPos = db.queryForObject(
+            "SELECT COALESCE(MAX(id),0)+1 FROM branches", Long.class);
+        long branchBWithoutPos = branchAWithoutPos + 1;
+        db.update("INSERT INTO branches(id,tenant_id,name) VALUES(?,?,?),(?,?,?)",
+            branchAWithoutPos, VENDOR_A_TENANT, "P005 branch without POS stock A",
+            branchBWithoutPos, VENDOR_B_TENANT, "P005 branch without POS stock B");
+        // FK-PROOF: fk_inventory_receipts_pos_stock_location same-tenant positive INSERT
         // FK-PROOF: inventory_receipts_ibfk_2 same-tenant positive INSERT
         db.update(receipt, "p005-receipt-a", VENDOR_A_TENANT, VENDOR_A_BRANCH,
             VENDOR_A_PRODUCT_ID, VENDOR_A, "P005 tenant receipt", "p005-receipt-a-key");
         db.update(receipt, "p005-receipt-b", VENDOR_B_TENANT, VENDOR_B_BRANCH,
             VENDOR_B_PRODUCT_ID, VENDOR_B, "P005 tenant receipt", "p005-receipt-b-key");
+        // FK-PROOF: fk_inventory_receipts_pos_stock_location foreign-parent INSERT
+        rejects("inventory receipt without POS stock location INSERT", () -> db.update(receipt,
+            "p005-receipt-a-no-pos", VENDOR_A_TENANT, branchAWithoutPos,
+            VENDOR_A_PRODUCT_ID, VENDOR_A, "P005 missing POS stock row", "p005-receipt-a-no-pos-key"));
+        // FK-PROOF: fk_inventory_receipts_pos_stock_location foreign-parent UPDATE
+        rejects("inventory receipt without POS stock location UPDATE", () -> db.update(
+            "UPDATE inventory_receipts SET branch_id=? WHERE tenant_id=? AND id=?",
+            branchAWithoutPos, VENDOR_A_TENANT, "p005-receipt-a"));
+        // FK-PROOF: fk_inventory_receipts_pos_stock_location tenant-substitution UPDATE
+        rejects("inventory receipt POS location tenant substitution", () -> db.update("""
+            UPDATE inventory_receipts SET tenant_id=?,branch_id=?,product_id=?,actor=?
+            WHERE tenant_id=? AND id=?
+            """, VENDOR_B_TENANT, branchBWithoutPos, VENDOR_B_PRODUCT_ID, VENDOR_B,
+            VENDOR_A_TENANT, "p005-receipt-a"));
         // FK-PROOF: inventory_receipts_ibfk_2 tenant-substitution UPDATE
         rejects("inventory receipt product tenant substitution", () -> db.update("""
             UPDATE inventory_receipts SET tenant_id=?,branch_id=?,actor=?
@@ -1100,6 +1121,7 @@ class P005OperationalTenantDmlIsolationTest {
                 site_address,scheduled_at,status,assigned_to,created_by,updated_by,created_at,updated_at)
             VALUES(?,?,'SERVICE_REQUEST',NULL,?,'P005 DML visit',CURRENT_TIMESTAMP,'SCHEDULED',?,?,?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)
             """;
+        // FK-PROOF: fk_service_visit_request same-tenant positive INSERT
         db.update(visit, "p005-dml-visit-a", VENDOR_A_TENANT, requestA, VENDOR_A, VENDOR_A, VENDOR_A);
         db.update(visit, "p005-dml-visit-b", VENDOR_B_TENANT, requestB, VENDOR_B, VENDOR_B, VENDOR_B);
         Long visitA = db.queryForObject("SELECT id FROM service_visits WHERE tenant_id=? AND visit_key=?",
@@ -1111,33 +1133,47 @@ class P005OperationalTenantDmlIsolationTest {
                 site_address,scheduled_at,status,assigned_to,created_by,updated_by,created_at,updated_at)
             VALUES(?,?,'WARRANTY_CLAIM',?,NULL,'P005 warranty visit',CURRENT_TIMESTAMP,'SCHEDULED',?,?,?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)
             """;
+        // FK-PROOF: fk_service_visit_claim same-tenant positive INSERT
+        // FK-PROOF: fk_service_visit_assignee same-tenant positive INSERT
+        // FK-PROOF: fk_service_visit_created_by same-tenant positive INSERT
+        // FK-PROOF: fk_service_visit_updated_by same-tenant positive INSERT
         db.update(claimVisit, "p005-claim-visit-a", VENDOR_A_TENANT, claimA, VENDOR_A, VENDOR_A, VENDOR_A);
         db.update(claimVisit, "p005-claim-visit-b", VENDOR_B_TENANT, claimB, VENDOR_B, VENDOR_B, VENDOR_B);
+        // FK-PROOF: fk_service_visit_request nullable-reference accepted
         assertThat(db.queryForObject("SELECT service_request_id FROM service_visits WHERE tenant_id=? AND visit_key=?",
             Long.class, VENDOR_A_TENANT, "p005-claim-visit-a")).isNull();
+        // FK-PROOF: fk_service_visit_claim nullable-reference accepted
         assertThat(db.queryForObject("SELECT warranty_claim_id FROM service_visits WHERE tenant_id=? AND visit_key=?",
             Long.class, VENDOR_A_TENANT, "p005-dml-visit-a")).isNull();
+        // FK-PROOF: fk_service_visit_claim foreign-parent INSERT
         rejects("service visit foreign warranty claim INSERT", () -> db.update(claimVisit,
             "p005-claim-visit-foreign-claim", VENDOR_A_TENANT, claimB, VENDOR_A, VENDOR_A, VENDOR_A));
+        // FK-PROOF: fk_service_visit_assignee foreign-parent INSERT
         rejects("service visit foreign assignee INSERT", () -> db.update(claimVisit,
             "p005-claim-visit-foreign-assignee", VENDOR_A_TENANT, claimA, VENDOR_B, VENDOR_A, VENDOR_A));
+        // FK-PROOF: fk_service_visit_created_by foreign-parent INSERT
         rejects("service visit foreign creator INSERT", () -> db.update(claimVisit,
             "p005-claim-visit-foreign-creator", VENDOR_A_TENANT, claimA, VENDOR_A, VENDOR_B, VENDOR_A));
+        // FK-PROOF: fk_service_visit_updated_by foreign-parent INSERT
         rejects("service visit foreign updater INSERT", () -> db.update(claimVisit,
             "p005-claim-visit-foreign-updater", VENDOR_A_TENANT, claimA, VENDOR_A, VENDOR_A, VENDOR_B));
         Long claimVisitA = db.queryForObject(
             "SELECT id FROM service_visits WHERE tenant_id=? AND visit_key=?",
             Long.class, VENDOR_A_TENANT, "p005-claim-visit-a");
+        // FK-PROOF: fk_service_visit_claim foreign-parent UPDATE
         rejects("service visit UPDATE foreign warranty claim", () -> db.update(
             "UPDATE service_visits SET warranty_claim_id=? WHERE tenant_id=? AND id=?",
             claimB, VENDOR_A_TENANT, claimVisitA));
+        // FK-PROOF: fk_service_visit_created_by foreign-parent UPDATE
         rejects("service visit UPDATE foreign creator", () -> db.update(
             "UPDATE service_visits SET created_by=? WHERE tenant_id=? AND id=?",
             VENDOR_B, VENDOR_A_TENANT, claimVisitA));
+        // FK-PROOF: fk_service_visit_updated_by foreign-parent UPDATE
         rejects("service visit UPDATE foreign updater", () -> db.update(
             "UPDATE service_visits SET updated_by=? WHERE tenant_id=? AND id=?",
             VENDOR_B, VENDOR_A_TENANT, claimVisitA));
 
+        // FK-PROOF: fk_service_visit_request foreign-parent INSERT
         rejects("service visit foreign request", () -> db.update(visit,
             "p005-visit-a-foreign", VENDOR_A_TENANT, requestB, VENDOR_A, VENDOR_A, VENDOR_A));
 
@@ -1149,15 +1185,39 @@ class P005OperationalTenantDmlIsolationTest {
         db.update(visitEvent, VENDOR_B_TENANT, visitB, VENDOR_B);
         rejects("service visit event foreign parent", () -> db.update(visitEvent,
             VENDOR_A_TENANT, visitB, VENDOR_A));
+        // FK-PROOF: fk_service_visit_request foreign-parent UPDATE
         rejects("service visit UPDATE foreign request", () -> db.update(
             "UPDATE service_visits SET service_request_id=? WHERE tenant_id=? AND id=?",
             requestB, VENDOR_A_TENANT, visitA));
+        // FK-PROOF: fk_service_visit_assignee foreign-parent UPDATE
         rejects("service visit UPDATE foreign assignee", () -> db.update(
             "UPDATE service_visits SET assigned_to=? WHERE tenant_id=? AND id=?",
             VENDOR_B, VENDOR_A_TENANT, visitA));
-        rejects("service visit UPDATE tenant substitution", () -> db.update(
-            "UPDATE service_visits SET tenant_id=? WHERE tenant_id=? AND id=?",
-            VENDOR_B_TENANT, VENDOR_A_TENANT, visitA));
+        // FK-PROOF: fk_service_visit_request tenant-substitution UPDATE
+        rejects("service visit request tenant substitution", () -> db.update("""
+            UPDATE service_visits SET tenant_id=?,assigned_to=?,created_by=?,updated_by=?
+            WHERE tenant_id=? AND id=?
+            """, VENDOR_B_TENANT, VENDOR_B, VENDOR_B, VENDOR_B, VENDOR_A_TENANT, visitA));
+        // FK-PROOF: fk_service_visit_claim tenant-substitution UPDATE
+        rejects("service visit claim tenant substitution", () -> db.update("""
+            UPDATE service_visits SET tenant_id=?,assigned_to=?,created_by=?,updated_by=?
+            WHERE tenant_id=? AND id=?
+            """, VENDOR_B_TENANT, VENDOR_B, VENDOR_B, VENDOR_B, VENDOR_A_TENANT, claimVisitA));
+        // FK-PROOF: fk_service_visit_assignee tenant-substitution UPDATE
+        rejects("service visit assignee tenant substitution", () -> db.update("""
+            UPDATE service_visits SET tenant_id=?,warranty_claim_id=?,created_by=?,updated_by=?
+            WHERE tenant_id=? AND id=?
+            """, VENDOR_B_TENANT, claimB, VENDOR_B, VENDOR_B, VENDOR_A_TENANT, claimVisitA));
+        // FK-PROOF: fk_service_visit_created_by tenant-substitution UPDATE
+        rejects("service visit creator tenant substitution", () -> db.update("""
+            UPDATE service_visits SET tenant_id=?,warranty_claim_id=?,assigned_to=?,updated_by=?
+            WHERE tenant_id=? AND id=?
+            """, VENDOR_B_TENANT, claimB, VENDOR_B, VENDOR_B, VENDOR_A_TENANT, claimVisitA));
+        // FK-PROOF: fk_service_visit_updated_by tenant-substitution UPDATE
+        rejects("service visit updater tenant substitution", () -> db.update("""
+            UPDATE service_visits SET tenant_id=?,warranty_claim_id=?,assigned_to=?,created_by=?
+            WHERE tenant_id=? AND id=?
+            """, VENDOR_B_TENANT, claimB, VENDOR_B, VENDOR_B, VENDOR_A_TENANT, claimVisitA));
         Long visitEventA = db.queryForObject(
             "SELECT id FROM service_visit_events WHERE tenant_id=? AND service_visit_id=? ORDER BY id LIMIT 1",
             Long.class, VENDOR_A_TENANT, visitA);

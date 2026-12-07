@@ -227,7 +227,7 @@ The source inventory contains **66 service-type Java source files** (58 concrete
 | ProductDetailService | detail | Public published-product projection |
 | PromotionHistoryService | history | POS_VIEW, CATALOG_PROMOTION_MANAGE and POS_DISCOUNT_APPROVE. `PromotionHistoryServiceAuthorizationBoundaryTest` directly denies missing grants and tenant substitution before product or audit repository access. |
 | PromotionService | price, approve | price is scoped catalogue projection; approve requires vendor tenant, actor, CATALOG_PROMOTION_MANAGE and POS_DISCOUNT_APPROVE |
-| CashierSalesService | report | POS_VIEW, POS_REPORT_VIEW and POS_CASHIER_REPORT_VIEW |
+| CashierSalesService | report | POS_VIEW, POS_REPORT_VIEW and POS_CASHIER_REPORT_VIEW; assigned register is required. `CashierAndSalesReportServiceAuthorizationBoundaryTest` directly denies missing permission and missing register assignment before aggregate repository access. |
 | CheckoutReceiptService | receipt, reprint | POS_RECEIPT_VIEW; reprint also POS_RECEIPT_REPRINT; buyer snapshot audit uses POS_RECEIPT_VIEW |
 | CheckoutService | online, fromAcceptedQuotation, pos, cashSale, onlineList, posList, cancelOnline, cancelPos, finalizeCash, expire | `fromAcceptedQuotation` is an internal accepted-quotation conversion port. It re-resolves the authenticated global customer, verifies the customer ID, validates immutable line/total snapshots, uses the quotation-derived tenant for idempotent existing-order lookup and reserves stock through the existing InventoryService. It is called only from the customer-owned quotation decision transaction. Other methods retain their customer or POS actor/resource guards; `expire` accepts SYSTEM_DRAFT_EXPIRY only. |
 | VendorPaymentAccountService | list, submit | Vendor-owned account references are tenant-scoped by active AuthorizationContext and TENANT_PROFILE_VIEW/UPDATE; references are masked on read, optimistic versions protect resubmission, and append-only events record changes. Vendor requests cannot set verification status; only a future signature-verified provider integration may mark an account VERIFIED. |
@@ -253,7 +253,7 @@ The source inventory contains **66 service-type Java source files** (58 concrete
 | CustomerReturnHistoryService | history | CUSTOMER actor; order loaded through OrderHistoryService.customerDetail; only owned, paid IN_STORE purchases are queried; tenant derived from the returned owned Order entity; customer-safe projection only. |
 | PaymentCheckoutService | tenderStatus, tender, finalizeTenders, status, start, confirm, unknown, reviewStatus, awaitingReview, finalizeVerified, verifyEvidence | Owned order plus customer/POS actor and operation-specific tender permissions |
 | SaleDiscountService | calculate | Internal checkout calculation; applied discounts require POS_DISCOUNT_APPLY, reason and tenant policy |
-| SalesReportService | report | POS_VIEW and POS_REPORT_VIEW |
+| SalesReportService | report | POS_VIEW and POS_REPORT_VIEW; assigned register is required. `CashierAndSalesReportServiceAuthorizationBoundaryTest` directly denies missing permission and missing register assignment before aggregate repository access. |
 
 | VendorTenantReportService | report | POS_REPORT_VIEW; direct service guard; tenant-wide overview derives only the authenticated vendor membership tenant and performs separate order, item, tender, outlet and customer aggregates; no client tenant/branch selector |
 | VendorTenantRefundAnalyticsService | report | POS_REPORT_VIEW + POS_REFUND_VIEW; direct service guard; derives tenant only from authenticated membership and aggregates immutable POS cash-refund headers and lines separately |
@@ -490,3 +490,10 @@ GAP-02:
 - `TenantCompositeFkEvidenceTraceabilityTest` now rejects reuse of the same source-file/method/marker identity across different FK evidence claims, in addition to requiring exactly one marker occurrence inside the referenced method. This turns global marker uniqueness into a regression-tested invariant.
 
 No production authorization behavior, schema, migration, FK definition or business rule changed in this increment.
+
+
+### 10.16 Persisted report permission and register-assignment denial increment — 2026-12-07
+
+- Added `CashierAndSalesReportServiceAuthorizationBoundaryTest` for `CashierSalesService.report` and `SalesReportService.report`.
+- Each service now has direct invocation checks for a missing operation grant and for an actor with the operation grant but without the required active register assignment. All four denial paths assert that the corresponding aggregate repository is not queried.
+- This is limited service-method and register-assignment evidence; it does not complete the role × tenant × branch × assigned-resource matrix or the remaining public-method classification work.

@@ -4648,7 +4648,7 @@
         "foreignParentInsertRejected": "PENDING",
         "foreignParentUpdateRejected": "PENDING",
         "tenantSubstitutionUpdateRejected": "PENDING",
-        "nullableReferenceAccepted": "NOT_APPLICABLE",
+        "nullableReferenceAccepted": "PENDING",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
       "acceptanceStatus": "NOT_ACCEPTED"
@@ -4692,7 +4692,7 @@
         "foreignParentInsertRejected": "PENDING",
         "foreignParentUpdateRejected": "PENDING",
         "tenantSubstitutionUpdateRejected": "PENDING",
-        "nullableReferenceAccepted": "NOT_APPLICABLE",
+        "nullableReferenceAccepted": "PENDING",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
       "acceptanceStatus": "NOT_ACCEPTED"
@@ -8994,7 +8994,7 @@
         "foreignParentInsertRejected": "PENDING",
         "foreignParentUpdateRejected": "PENDING",
         "tenantSubstitutionUpdateRejected": "PENDING",
-        "nullableReferenceAccepted": "NOT_APPLICABLE",
+        "nullableReferenceAccepted": "PENDING",
         "immutableAuditOrEventUpdateDeleteRejected": "PENDING"
       },
       "acceptanceStatus": "NOT_ACCEPTED"

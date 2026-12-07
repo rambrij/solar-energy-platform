@@ -552,7 +552,7 @@ class P007CrmQuotationAndAuditTenantDmlIsolationTest {
              WHERE tenant_id=? AND id=?
             """, VENDOR_B_TENANT, enquiryB, CUSTOMER_B_ID, VENDOR_B, VENDOR_B,
             VENDOR_A_TENANT, convertedQuotationA));
-                rejects("quotation cross-tenant update", () -> db.update("""
+        rejects("quotation cross-tenant update", () -> db.update("""
             UPDATE quotations SET tenant_id=? WHERE tenant_id=? AND id=?
             """, VENDOR_B_TENANT, VENDOR_A_TENANT, quotationA));
         // FK-PROOF: fk_quotation_revision_root same-tenant positive INSERT
@@ -608,7 +608,6 @@ class P007CrmQuotationAndAuditTenantDmlIsolationTest {
                 product_id,product_name_snapshot,quantity,list_price,unit_price,discount_percent,tax_rate,tax_amount,line_total)
             VALUES(NULL,?,?,?,?,?, ?,1,100.00,100.00,0.00,0.00,0.00,100.00)
             """, revisionA, quotationA, 1, 2, VENDOR_A_PRODUCT_ID, "null tenant"));
-        // FK-PROOF: fk_quotation_revision_root foreign-parent UPDATE
         // FK-PROOF: fk_quotation_revision_root foreign-parent UPDATE
         rejects("quotation revision UPDATE foreign quotation", () -> db.update(
             "UPDATE quotation_revisions SET quotation_id=? WHERE tenant_id=? AND id=?",

@@ -72,6 +72,24 @@ class CatalogPromotionAuthorizationBoundaryTest {
     }
 
     @Test
+    void promotionApprovalRejectsCrossTenantActorBeforeProductPromotionOrAuditRepositories() {
+        var promotions=mock(PromotionRepository.class);
+        var audit=mock(PromotionAuditRepository.class);
+        var products=mock(ProductRepository.class);
+        var pricing=mock(PromotionPricing.class);
+        var auth=vendorWithout(Set.of("CATALOG_PROMOTION_MANAGE","POS_DISCOUNT_APPROVE"));
+        var service=new PromotionService(promotions,audit,products,pricing,Clock.systemUTC());
+        org.springframework.test.util.ReflectionTestUtils.setField(service,"authorization",auth);
+
+        denied(()->service.approve(8L,"cashier",11L,
+            new PromotionService.Change(new BigDecimal("10"),"Approved reason")));
+        denied(()->service.approve(7L,"different-cashier",11L,
+            new PromotionService.Change(new BigDecimal("10"),"Approved reason")));
+
+        verifyNoInteractions(promotions,audit,products,pricing);
+    }
+
+    @Test
     void promotionHistoryRejectsMissingApprovalGrantsBeforeProductOrAuditLookup() {
         var audit=mock(PromotionAuditRepository.class);
         var products=mock(ProductRepository.class);

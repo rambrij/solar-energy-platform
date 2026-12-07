@@ -105,7 +105,7 @@ class VendorWorkspaceDisplayServiceTest {
         Path sourceRoot = Set.of(Path.of("backend/src/main/java"), Path.of("src/main/java")).stream()
             .filter(Files::isDirectory).findFirst()
             .orElseThrow(() -> new AssertionError("Cannot locate backend production Java source root"));
-        Pattern invocation = Pattern.compile("\\\\bworkspaceDisplay\\\\s*\\\\.\\\\s*display\\\\s*\\\\(");
+        Pattern invocation = Pattern.compile("\\bworkspaceDisplay\\s*\\.\\s*display\\s*\\(");
         Set<String> callSites = new TreeSet<>();
         try (Stream<Path> sources = Files.walk(sourceRoot)) {
             for (Path source : sources.filter(Files::isRegularFile)

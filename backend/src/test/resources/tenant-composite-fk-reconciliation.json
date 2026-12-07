@@ -5480,14 +5480,26 @@
         }
       ],
       "evidence": {
-        "sameTenantPositiveInsert": "PENDING",
-        "foreignParentInsertRejected": "PENDING",
-        "foreignParentUpdateRejected": "PENDING",
-        "tenantSubstitutionUpdateRejected": "PENDING",
+        "sameTenantPositiveInsert": "PROVEN",
+        "foreignParentInsertRejected": "NOT_APPLICABLE",
+        "foreignParentUpdateRejected": "NOT_APPLICABLE",
+        "tenantSubstitutionUpdateRejected": "NOT_APPLICABLE",
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED"
+      "acceptanceStatus": "NOT_ACCEPTED",
+      "dmlEvidence": {
+        "sameTenantPositiveInsert": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
+          "method": "posCashShiftInventoryLedgerBuyerSnapshotChallengesAndReturnDispositionAreTenantScoped",
+          "marker": "FK-PROOF: fk_return_dispositions_pos_stock_location same-tenant positive INSERT"
+        }
+      },
+      "nonApplicableEvidence": {
+        "foreignParentInsertRejected": "The child row also has inventory_return_dispositions_ibfk_3 to inventory(tenant_id,branch_id,product_id). A valid inventory row itself has fk_inventory_pos_stock_location on (tenant_id,branch_id), so the same child branch must already have the POS stock-location parent. This direct FK cannot independently reject an INSERT or UPDATE.",
+        "foreignParentUpdateRejected": "The child row also has inventory_return_dispositions_ibfk_3 to inventory(tenant_id,branch_id,product_id). A valid inventory row itself has fk_inventory_pos_stock_location on (tenant_id,branch_id), so the same child branch must already have the POS stock-location parent. This direct FK cannot independently reject an INSERT or UPDATE.",
+        "tenantSubstitutionUpdateRejected": "The child row also has inventory_return_dispositions_ibfk_3 to inventory(tenant_id,branch_id,product_id). A valid inventory row itself has fk_inventory_pos_stock_location on (tenant_id,branch_id), so the same child branch must already have the POS stock-location parent. This direct FK cannot independently reject an INSERT or UPDATE."
+      }
     },
     {
       "id": "inventory_return_dispositions_ibfk_1",
@@ -5516,14 +5528,36 @@
         }
       ],
       "evidence": {
-        "sameTenantPositiveInsert": "PENDING",
-        "foreignParentInsertRejected": "PENDING",
-        "foreignParentUpdateRejected": "PENDING",
-        "tenantSubstitutionUpdateRejected": "PENDING",
+        "sameTenantPositiveInsert": "PROVEN",
+        "foreignParentInsertRejected": "PROVEN",
+        "foreignParentUpdateRejected": "PROVEN",
+        "tenantSubstitutionUpdateRejected": "PROVEN",
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED"
+      "acceptanceStatus": "NOT_ACCEPTED",
+      "dmlEvidence": {
+        "sameTenantPositiveInsert": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
+          "method": "posCashShiftInventoryLedgerBuyerSnapshotChallengesAndReturnDispositionAreTenantScoped",
+          "marker": "FK-PROOF: inventory_return_dispositions_ibfk_1 same-tenant positive INSERT"
+        },
+        "foreignParentInsertRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
+          "method": "posCashShiftInventoryLedgerBuyerSnapshotChallengesAndReturnDispositionAreTenantScoped",
+          "marker": "FK-PROOF: inventory_return_dispositions_ibfk_1 foreign-parent INSERT"
+        },
+        "foreignParentUpdateRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
+          "method": "posCashShiftInventoryLedgerBuyerSnapshotChallengesAndReturnDispositionAreTenantScoped",
+          "marker": "FK-PROOF: inventory_return_dispositions_ibfk_1 foreign-parent UPDATE"
+        },
+        "tenantSubstitutionUpdateRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
+          "method": "posCashShiftInventoryLedgerBuyerSnapshotChallengesAndReturnDispositionAreTenantScoped",
+          "marker": "FK-PROOF: inventory_return_dispositions_ibfk_1 tenant-substitution UPDATE"
+        }
+      }
     },
     {
       "id": "inventory_return_dispositions_ibfk_2",
@@ -5552,14 +5586,36 @@
         }
       ],
       "evidence": {
-        "sameTenantPositiveInsert": "PENDING",
-        "foreignParentInsertRejected": "PENDING",
-        "foreignParentUpdateRejected": "PENDING",
-        "tenantSubstitutionUpdateRejected": "PENDING",
+        "sameTenantPositiveInsert": "PROVEN",
+        "foreignParentInsertRejected": "PROVEN",
+        "foreignParentUpdateRejected": "PROVEN",
+        "tenantSubstitutionUpdateRejected": "PROVEN",
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED"
+      "acceptanceStatus": "NOT_ACCEPTED",
+      "dmlEvidence": {
+        "sameTenantPositiveInsert": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
+          "method": "posCashShiftInventoryLedgerBuyerSnapshotChallengesAndReturnDispositionAreTenantScoped",
+          "marker": "FK-PROOF: inventory_return_dispositions_ibfk_2 same-tenant positive INSERT"
+        },
+        "foreignParentInsertRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
+          "method": "posCashShiftInventoryLedgerBuyerSnapshotChallengesAndReturnDispositionAreTenantScoped",
+          "marker": "FK-PROOF: inventory_return_dispositions_ibfk_2 foreign-parent INSERT"
+        },
+        "foreignParentUpdateRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
+          "method": "posCashShiftInventoryLedgerBuyerSnapshotChallengesAndReturnDispositionAreTenantScoped",
+          "marker": "FK-PROOF: inventory_return_dispositions_ibfk_2 foreign-parent UPDATE"
+        },
+        "tenantSubstitutionUpdateRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
+          "method": "posCashShiftInventoryLedgerBuyerSnapshotChallengesAndReturnDispositionAreTenantScoped",
+          "marker": "FK-PROOF: inventory_return_dispositions_ibfk_2 tenant-substitution UPDATE"
+        }
+      }
     },
     {
       "id": "inventory_return_dispositions_ibfk_3",
@@ -5588,14 +5644,36 @@
         }
       ],
       "evidence": {
-        "sameTenantPositiveInsert": "PENDING",
-        "foreignParentInsertRejected": "PENDING",
-        "foreignParentUpdateRejected": "PENDING",
-        "tenantSubstitutionUpdateRejected": "PENDING",
+        "sameTenantPositiveInsert": "PROVEN",
+        "foreignParentInsertRejected": "PROVEN",
+        "foreignParentUpdateRejected": "PROVEN",
+        "tenantSubstitutionUpdateRejected": "PROVEN",
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED"
+      "acceptanceStatus": "NOT_ACCEPTED",
+      "dmlEvidence": {
+        "sameTenantPositiveInsert": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
+          "method": "posCashShiftInventoryLedgerBuyerSnapshotChallengesAndReturnDispositionAreTenantScoped",
+          "marker": "FK-PROOF: inventory_return_dispositions_ibfk_3 same-tenant positive INSERT"
+        },
+        "foreignParentInsertRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
+          "method": "posCashShiftInventoryLedgerBuyerSnapshotChallengesAndReturnDispositionAreTenantScoped",
+          "marker": "FK-PROOF: inventory_return_dispositions_ibfk_3 foreign-parent INSERT"
+        },
+        "foreignParentUpdateRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
+          "method": "posCashShiftInventoryLedgerBuyerSnapshotChallengesAndReturnDispositionAreTenantScoped",
+          "marker": "FK-PROOF: inventory_return_dispositions_ibfk_3 foreign-parent UPDATE"
+        },
+        "tenantSubstitutionUpdateRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
+          "method": "posCashShiftInventoryLedgerBuyerSnapshotChallengesAndReturnDispositionAreTenantScoped",
+          "marker": "FK-PROOF: inventory_return_dispositions_ibfk_3 tenant-substitution UPDATE"
+        }
+      }
     },
     {
       "id": "pos_cash_refund_items_ibfk_1",

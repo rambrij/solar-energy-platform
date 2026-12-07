@@ -687,6 +687,10 @@ class P006AdvancedTenantDmlIsolationTest {
             "p006-transfer-movement-a-foreign", VENDOR_A_TENANT, TRANSFER_B,
             VENDOR_A_BRANCH, VENDOR_A_PRODUCT_ID, "p006-movement-a-foreign", VENDOR_A));
         // FK-PROOF: fk_inventory_transfer_movement_branch foreign-parent INSERT
+        // FK-PROOF: fk_inventory_transfer_movement_product foreign-parent INSERT
+        rejects("transfer movement foreign product", () -> db.update(movementSql,
+            "p006-transfer-movement-a-product", VENDOR_A_TENANT, TRANSFER_A,
+            VENDOR_A_BRANCH, VENDOR_B_PRODUCT_ID, "p006-movement-a-product", VENDOR_A));
         rejects("transfer movement foreign branch/product", () -> db.update(movementSql,
             "p006-transfer-movement-a-location", VENDOR_A_TENANT, TRANSFER_A,
             VENDOR_B_BRANCH, VENDOR_A_PRODUCT_ID, "p006-movement-a-location", VENDOR_A));

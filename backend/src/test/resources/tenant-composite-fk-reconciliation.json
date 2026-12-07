@@ -12655,17 +12655,17 @@
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
-          "method": "shipmentSerialInstallationServiceAndWarrantyChildrenRejectForeignOwners",
+          "method": "reservationsReceiptsAndSerializedInboundChildrenRejectForeignParents",
           "marker": "FK-PROOF: fk_inventory_receipt_serial_asset_receipt same-tenant positive INSERT"
         },
         "foreignParentInsertRejected": {
           "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
-          "method": "shipmentSerialInstallationServiceAndWarrantyChildrenRejectForeignOwners",
+          "method": "reservationsReceiptsAndSerializedInboundChildrenRejectForeignParents",
           "marker": "FK-PROOF: fk_inventory_receipt_serial_asset_receipt foreign-parent INSERT"
         },
         "immutableAuditOrEventUpdateDeleteRejected": {
           "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
-          "method": "shipmentSerialInstallationServiceAndWarrantyChildrenRejectForeignOwners",
+          "method": "reservationsReceiptsAndSerializedInboundChildrenRejectForeignParents",
           "marker": "FK-PROOF: fk_inventory_receipt_serial_asset_receipt immutable audit/event UPDATE DELETE rejection"
         }
       },
@@ -12718,12 +12718,12 @@
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
-          "method": "shipmentSerialInstallationServiceAndWarrantyChildrenRejectForeignOwners",
+          "method": "reservationsReceiptsAndSerializedInboundChildrenRejectForeignParents",
           "marker": "FK-PROOF: fk_inventory_receipt_serial_asset_product same-tenant positive INSERT"
         },
         "immutableAuditOrEventUpdateDeleteRejected": {
           "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
-          "method": "shipmentSerialInstallationServiceAndWarrantyChildrenRejectForeignOwners",
+          "method": "reservationsReceiptsAndSerializedInboundChildrenRejectForeignParents",
           "marker": "FK-PROOF: fk_inventory_receipt_serial_asset_product immutable audit/event UPDATE DELETE rejection"
         }
       },
@@ -12777,17 +12777,17 @@
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
-          "method": "shipmentSerialInstallationServiceAndWarrantyChildrenRejectForeignOwners",
+          "method": "reservationsReceiptsAndSerializedInboundChildrenRejectForeignParents",
           "marker": "FK-PROOF: fk_inventory_receipt_serial_asset_actor same-tenant positive INSERT"
         },
         "foreignParentInsertRejected": {
           "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
-          "method": "shipmentSerialInstallationServiceAndWarrantyChildrenRejectForeignOwners",
+          "method": "reservationsReceiptsAndSerializedInboundChildrenRejectForeignParents",
           "marker": "FK-PROOF: fk_inventory_receipt_serial_asset_actor foreign-parent INSERT"
         },
         "immutableAuditOrEventUpdateDeleteRejected": {
           "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
-          "method": "shipmentSerialInstallationServiceAndWarrantyChildrenRejectForeignOwners",
+          "method": "reservationsReceiptsAndSerializedInboundChildrenRejectForeignParents",
           "marker": "FK-PROOF: fk_inventory_receipt_serial_asset_actor immutable audit/event UPDATE DELETE rejection"
         }
       },

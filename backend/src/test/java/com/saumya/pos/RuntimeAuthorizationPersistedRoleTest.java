@@ -966,6 +966,7 @@ class RuntimeAuthorizationPersistedRoleTest {
     }
 
     @Test
+    @org.springframework.transaction.annotation.Transactional
     void persistedProductListSearchAndIdSelectorStayInsideAuthenticatedTenant() throws Exception {
         db.update("INSERT INTO tenants(id,name,slug,legal_name,lifecycle_status) VALUES(91002,'Foreign Product Tenant','foreign-product-tenant','Foreign Product Tenant','ACTIVE')");
         db.update("INSERT INTO branches(id,tenant_id,name) VALUES(91002,91002,'Foreign Product Branch')");

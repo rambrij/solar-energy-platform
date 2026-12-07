@@ -713,19 +713,40 @@ class P005OperationalTenantDmlIsolationTest {
             INSERT INTO shipment_serial_assets(tenant_id,shipment_id,order_id,product_id,serial_number,recorded_by,reason)
             VALUES(?,?,?,?,?,?,?)
             """;
+        // FK-PROOF: fk_shipment_serial_asset_shipment same-tenant positive INSERT
+        // FK-PROOF: fk_shipment_serial_asset_order same-tenant positive INSERT
+        // FK-PROOF: fk_shipment_serial_asset_order_item same-tenant positive INSERT
+        // FK-PROOF: fk_shipment_serial_asset_product same-tenant positive INSERT
+        // FK-PROOF: fk_shipment_serial_asset_actor same-tenant positive INSERT
         db.update(shipmentSerial, VENDOR_A_TENANT, shipmentA, onlineOrderA,
             VENDOR_A_PRODUCT_ID, "P005-SHIP-A-001", VENDOR_A, "P005 serial dispatch");
         db.update(shipmentSerial, VENDOR_B_TENANT, shipmentB, onlineOrderB,
             VENDOR_B_PRODUCT_ID, "P005-SHIP-B-001", VENDOR_B, "P005 serial dispatch");
+        // FK-PROOF: fk_shipment_serial_asset_shipment foreign-parent INSERT
         rejects("shipment serial foreign shipment/order/product", () -> db.update(shipmentSerial,
             VENDOR_A_TENANT, shipmentB, onlineOrderA, VENDOR_A_PRODUCT_ID,
             "P005-SHIP-A-FOREIGN", VENDOR_A, "P005 foreign shipment"));
+        // The order-item FK is tested with a valid same-tenant product that is not
+        // present on this order, isolating the composite order-item relationship.
+        Long unlistedOrderProductA = db.queryForObject(
+            "SELECT COALESCE(MAX(id),0)+1 FROM products", Long.class);
+        db.update("""
+            INSERT INTO products(id,tenant_id,sku,name,price,tax_rate,published,version)
+            VALUES(?,?,?,'P005 unlisted order product',1.00,0.00,TRUE,0)
+            """, unlistedOrderProductA, VENDOR_A_TENANT, "P005-SERIAL-ORDER-ITEM-PROBE");
+        // FK-PROOF: fk_shipment_serial_asset_order_item foreign-parent INSERT
+        rejects("shipment serial foreign order item INSERT", () -> db.update(shipmentSerial,
+            VENDOR_A_TENANT, shipmentA, onlineOrderA, unlistedOrderProductA,
+            "P005-SHIP-A-FOREIGN-ORDER-ITEM", VENDOR_A, "P005 missing order-item relationship"));
+        // The separate product and order FKs are implied by the stronger
+        // (tenant,order,product) order_items FK and the order_items parent FKs.
         rejects("shipment serial foreign product", () -> db.update(shipmentSerial,
             VENDOR_A_TENANT, shipmentA, onlineOrderA, VENDOR_B_PRODUCT_ID,
             "P005-SHIP-A-FOREIGN-PRODUCT", VENDOR_A, "P005 foreign product"));
         rejects("shipment serial foreign order parent INSERT", () -> db.update(shipmentSerial,
             VENDOR_A_TENANT, shipmentA, onlineOrderB, VENDOR_B_PRODUCT_ID,
             "P005-SHIP-A-FOREIGN-ORDER", VENDOR_A, "P005 foreign order"));
+        // FK-PROOF: fk_shipment_serial_asset_actor foreign-parent INSERT
         rejects("shipment serial foreign actor INSERT", () -> db.update(shipmentSerial,
             VENDOR_A_TENANT, shipmentA, onlineOrderA, VENDOR_A_PRODUCT_ID,
             "P005-SHIP-A-FOREIGN-ACTOR", VENDOR_B, "P005 foreign actor"));
@@ -747,6 +768,11 @@ class P005OperationalTenantDmlIsolationTest {
         rejects("shipment serial UPDATE tenant substitution", () -> db.update(
             "UPDATE shipment_serial_assets SET tenant_id=? WHERE tenant_id=? AND serial_number=?",
             VENDOR_B_TENANT, VENDOR_A_TENANT, "P005-SHIP-A-001"));
+        // FK-PROOF: fk_shipment_serial_asset_shipment immutable audit/event UPDATE DELETE rejection
+        // FK-PROOF: fk_shipment_serial_asset_order immutable audit/event UPDATE DELETE rejection
+        // FK-PROOF: fk_shipment_serial_asset_order_item immutable audit/event UPDATE DELETE rejection
+        // FK-PROOF: fk_shipment_serial_asset_product immutable audit/event UPDATE DELETE rejection
+        // FK-PROOF: fk_shipment_serial_asset_actor immutable audit/event UPDATE DELETE rejection
         ImmutableTenantAuditAssertions.assertAppendOnly(db, "shipment_serial_assets",
             "tenant_id=? AND serial_number=?", VENDOR_A_TENANT, "P005-SHIP-A-001");
 

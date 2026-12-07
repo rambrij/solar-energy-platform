@@ -94,6 +94,18 @@ class CustomerReturnHistoryServiceTest {
         verifyNoInteractions(returns, items, refunds);
     }
 
+    @Test void mismatchedCustomerIdentityStopsBeforeReturnRepositoryAccess() {
+        when(orders.customerDetail("other@example.test", "owned-order"))
+            .thenThrow(new ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN,
+                "Authenticated customer identity required"));
+        assertThatThrownBy(() -> service.history("other@example.test", "owned-order"))
+            .isInstanceOfSatisfying(ResponseStatusException.class,
+                error -> assertThat(error.getStatusCode().value()).isEqualTo(403));
+        verify(orders).customerDetail("other@example.test", "owned-order");
+        verifyNoMoreInteractions(orders);
+        verifyNoInteractions(returns, items, refunds);
+    }
+
     @Test void foreignOrderRejectionStopsBeforeReturnRepositories() {
         when(orders.customerDetail("buyer@example.test", "foreign-order"))
             .thenThrow(new ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND, "Order unavailable"));

@@ -660,3 +660,11 @@ No new permission grant, role change, tenant-boundary change, database schema ch
 - The guarded `OrderHistoryService.customerPaidOnlineOrderReferences` ownership port returns 403, and WarrantyService propagates the denial without touching its database or event outbox. Existing positive behavior remains limited to returned customer-owned tenant/order references.
 - No production authorization rule, customer identity policy, API contract, schema or warranty workflow changed.
 - GAP-01 remains **IN PROGRESS**; this closes two delegated-denial method slices only and does not complete the 407-method INV-SVC-008 classification or exhaustive persisted role/resource matrix. GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema.
+
+
+## 47. GAP-01 customer return-history identity mismatch denial — 2026-12-08
+
+- Added a regression for `CustomerReturnHistoryService.history` with a customer username different from the authenticated identity.
+- The delegated owned-order boundary returns 403 and the service does not access return, return-item or cash-refund repositories.
+- Existing positive behavior remains limited to a customer's own PAID IN_STORE order and returns a restricted projection. No policy, workflow, API or schema changed.
+- GAP-01 remains **IN PROGRESS** because this addresses one delegated denial path only; INV-SVC-008 still requires complete 407-method classification/evidence and INV-SVC-007 still requires the exhaustive persisted actor/resource matrix. GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema.

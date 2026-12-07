@@ -31,6 +31,7 @@ class TenantCompositeFkEvidenceTraceabilityTest {
         int provenClaims = 0;
         int edgesWithProof = 0;
         java.util.Set<String> childTables = new java.util.HashSet<>();
+        java.util.Set<String> globallyUsedProofMarkers = new java.util.HashSet<>();
         for (JsonNode edge : edges) {
             String edgeId = edge.path("id").asText();
             String childTable = edge.path("childTable").asText();
@@ -101,6 +102,11 @@ class TenantCompositeFkEvidenceTraceabilityTest {
                 assertThat(file).as("proof test file").startsWith("backend/src/test/java/");
                 assertThat(method).as("proof method").matches("[A-Za-z_$][A-Za-z0-9_$]*");
                 assertThat(marker).as("proof marker").startsWith("FK-PROOF: ");
+                String markerIdentity = file + "#" + method + "#" + marker;
+                assertThat(globallyUsedProofMarkers.add(markerIdentity))
+                    .as("one source marker must not be reused for different FK evidence claims: %s / %s",
+                        edgeId, key)
+                    .isTrue();
 
                 Path relative = Path.of(file).normalize();
                 assertThat(relative.isAbsolute()).isFalse();

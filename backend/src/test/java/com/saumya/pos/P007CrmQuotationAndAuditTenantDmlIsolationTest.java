@@ -987,6 +987,7 @@ class P007CrmQuotationAndAuditTenantDmlIsolationTest {
             "UPDATE vendor_payment_account_events SET tenant_id=? WHERE tenant_id=? AND id=?",
             VENDOR_B_TENANT, VENDOR_A_TENANT, accountEventA));
         // FK-PROOF: fk_vendor_payment_account_event_account immutable audit update/delete rejection
+        // FK-PROOF: fk_vendor_payment_account_event_actor immutable audit update/delete rejection
         ImmutableTenantAuditAssertions.assertAppendOnly(db, "vendor_payment_account_events",
             "tenant_id=? AND id=?", VENDOR_A_TENANT, accountEventA);
 

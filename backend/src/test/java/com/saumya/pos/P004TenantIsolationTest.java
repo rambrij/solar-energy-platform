@@ -437,7 +437,8 @@ class P004TenantIsolationTest {
             .as("invoice tenant substitution must not detach its order")
             .isInstanceOf(DataIntegrityViolationException.class);
 
-        // FK-PROOF: order_items same-tenant positive INSERT (both order and product edges)
+        // FK-PROOF: order_items_ibfk_1 same-tenant positive INSERT
+        // FK-PROOF: order_items_ibfk_2 same-tenant positive INSERT
         String insertOrderItem = """
             INSERT INTO order_items
                 (tenant_id,order_id,product_id,name,quantity,price,tax_rate,tax,total,

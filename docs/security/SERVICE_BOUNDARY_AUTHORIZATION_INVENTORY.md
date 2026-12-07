@@ -221,11 +221,11 @@ The source inventory contains **66 service-type Java source files** (58 concrete
 | SolarPackageService | list, publicList, publicPackage, publicPackageForCheckout, publicPackageForPaymentValidation, create, update | Vendor operations require active Vendor membership and derive tenant from AuthorizationContext. New public/customer views resolve only the Platform-selected active online seller and require a published package with all components still published in the same tenant. `publicPackage` validates package publication and quantity-aware component availability; `publicPackageForCheckout` locks the selected seller's package and rechecks quantity-aware stock before reservation. Payment-time validation receives the original tenant from the already-owned order, locks/rechecks the original package and component configuration without depending on the currently selected public storefront or treating the order's own stock reservation as unavailability. Existing vendor create/update permissions, pricing guard, expected-version and audit rules remain intact. `SolarPackageServiceAuthorizationBoundaryTest` verifies view/create/update grants and selected-seller rejection before package/component repositories. |
 | ProductImageService | listVendor, upload, deactivate, vendorImage, publicList, publicImage | Vendor metadata/object access requires active membership and PRODUCT_VIEW/UPDATE; image content signature is validated (PNG/JPEG/WebP, 5 MB max), object keys include tenant/product; public reads require an active vendor slug and published product; deactivation is soft-delete and audited. `ProductImageServiceAuthorizationBoundaryTest` covers each direct vendor operation before repository/object-storage access and rejects a non-selected seller before public image reads. |
 | CategoryAdminService | list, create, update | Vendor membership, tenant, actor and PRODUCT_* permissions; archive sub-permission. `CategoryAdminServiceAuthorizationBoundaryTest` denies list/create/update before category, assignment, sequence or audit repository access and rejects a client-selected foreign tenant. |
-| DiscountPolicyService | maximum, configure | Vendor membership, tenant and POS_VIEW/POS_DISCOUNT_OVERRIDE |
+| DiscountPolicyService | maximum, configure | Vendor membership, tenant and POS_VIEW/POS_DISCOUNT_OVERRIDE. `DiscountPolicyServiceAuthorizationBoundaryTest` directly denies missing operation grants and tenant substitution before repository, pricing or persistence interaction. |
 | PosCatalogService | search, scan | POS_VIEW plus exact tenant/branch match; PosCatalogServiceAuthorizationBoundaryTest directly denies both methods for missing POS_VIEW, foreign tenant/branch selectors and unavailable assigned stock scope before product/catalogue reads |
 | ProductAdminService | list, search, create, update | Vendor membership, tenant, actor and PRODUCT_*; archive and PRICE_UPDATE sub-permissions. `ProductAdminServiceAuthorizationBoundaryTest` denies list/search/create/update before product/category/assignment/sequence/audit access and rejects a client-selected foreign tenant. |
 | ProductDetailService | detail | Public published-product projection |
-| PromotionHistoryService | history | POS_VIEW, CATALOG_PROMOTION_MANAGE and POS_DISCOUNT_APPROVE |
+| PromotionHistoryService | history | POS_VIEW, CATALOG_PROMOTION_MANAGE and POS_DISCOUNT_APPROVE. `PromotionHistoryServiceAuthorizationBoundaryTest` directly denies missing grants and tenant substitution before product or audit repository access. |
 | PromotionService | price, approve | price is scoped catalogue projection; approve requires vendor tenant, actor, CATALOG_PROMOTION_MANAGE and POS_DISCOUNT_APPROVE |
 | CashierSalesService | report | POS_VIEW, POS_REPORT_VIEW and POS_CASHIER_REPORT_VIEW |
 | CheckoutReceiptService | receipt, reprint | POS_RECEIPT_VIEW; reprint also POS_RECEIPT_REPRINT; buyer snapshot audit uses POS_RECEIPT_VIEW |
@@ -476,3 +476,17 @@ GAP-02:
 - Extended `RuntimeAuthorizationPersistedRoleTest#persistedRoleIsBoundToSameTenantBranchAndAssignedRegisterResources` with a second real user in the same tenant and branch, assigned the exact same persisted `runtime-matrix-viewer` role and view permissions.
 - The assigned user reads the assigned register session (200). The same-role peer, with no `employee_register_assignments` row for that register, receives a non-disclosing 404 for the exact same session. Existing assertions continue to reject an unassigned peer session for the assigned user.
 - This proves one additional persisted role × tenant × branch × assigned-resource combination. It does not close INV-SVC-007's exhaustive resource-selector cross-product.
+
+
+### 10.15 Direct-denial and FK marker-uniqueness increment — 2026-12-07
+
+GAP-01:
+- Added `DiscountPolicyServiceAuthorizationBoundaryTest` for both public methods: `maximum` rejects missing POS_VIEW; `configure` rejects missing POS_DISCOUNT_OVERRIDE. Both checks assert denial before repository, pricing or persistence interaction. Both methods also reject a caller-supplied foreign tenant before those collaborators are touched.
+- Added `PromotionHistoryServiceAuthorizationBoundaryTest` for its public `history` method. It directly verifies missing promotion-read grants and tenant substitution are rejected before product or audit repository access.
+- These tests close only the named direct-service method slices. The complete persisted role × tenant × branch × assigned-resource matrix and source-backed classification/denial evidence for every other inventoried method remain open.
+
+GAP-02:
+- Corrected two reused source-marker references in the 225-edge manifest: the two `order_items` parent edges now have distinct same-tenant positive-INSERT markers, and each `vendor_payment_account_events` parent edge now has a distinct immutable-trigger marker.
+- `TenantCompositeFkEvidenceTraceabilityTest` now rejects reuse of the same source-file/method/marker identity across different FK evidence claims, in addition to requiring exactly one marker occurrence inside the referenced method. This turns global marker uniqueness into a regression-tested invariant.
+
+No production authorization behavior, schema, migration, FK definition or business rule changed in this increment.

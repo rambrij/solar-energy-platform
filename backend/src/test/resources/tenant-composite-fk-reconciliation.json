@@ -4034,7 +4034,7 @@
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P004TenantIsolationTest.java",
           "method": "criticalTenantChildFamiliesEnforceDatabaseOwnershipInBothDirections",
-          "marker": "FK-PROOF: order_items same-tenant positive INSERT (both order and product edges)"
+          "marker": "FK-PROOF: order_items_ibfk_1 same-tenant positive INSERT"
         },
         "foreignParentInsertRejected": {
           "testFile": "backend/src/test/java/com/saumya/pos/P004TenantIsolationTest.java",
@@ -4122,7 +4122,7 @@
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P004TenantIsolationTest.java",
           "method": "criticalTenantChildFamiliesEnforceDatabaseOwnershipInBothDirections",
-          "marker": "FK-PROOF: order_items same-tenant positive INSERT (both order and product edges)"
+          "marker": "FK-PROOF: order_items_ibfk_2 same-tenant positive INSERT"
         },
         "foreignParentInsertRejected": {
           "testFile": "backend/src/test/java/com/saumya/pos/P004TenantIsolationTest.java",
@@ -8168,7 +8168,7 @@
         "immutableAuditOrEventUpdateDeleteRejected": {
           "testFile": "backend/src/test/java/com/saumya/pos/P007CrmQuotationAndAuditTenantDmlIsolationTest.java",
           "method": "vendorPaymentAccountsAndProductImageMetadataRejectForeignTenantParentsAndActors",
-          "marker": "FK-PROOF: fk_vendor_payment_account_event_account immutable audit update/delete rejection"
+          "marker": "FK-PROOF: fk_vendor_payment_account_event_actor immutable audit update/delete rejection"
         }
       }
     },

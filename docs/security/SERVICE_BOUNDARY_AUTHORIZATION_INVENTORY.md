@@ -558,3 +558,17 @@ No production authorization behavior, schema, migration, FK definition or busine
 - Each direct call must return 403 before `CustomerAccess.resolve`, order repository access, line reads or vendor-name resolution. The existing customer positive-path test continues to prove that the authenticated username is resolved to the global customer profile.
 - Extended the denied-employee test to cover both POS order history and POS order detail; both reject before repository access.
 - This closes the named order-history method slices only. INV-SVC-007's complete persisted role × tenant × branch × assigned-resource selector matrix and INV-SVC-008's remaining method-level denial/trusted-caller classification remain open.
+
+### 10.25 Promotion approval cross-tenant and actor-substitution direct denial — 2026-12-07
+
+- Extended `CatalogPromotionAuthorizationBoundaryTest` with tenant-substitution and actor-substitution denial paths for `PromotionService.approve`.
+- The calls carry both required promotion grants so the test reaches the service's tenant and authenticated-actor comparisons. Both receive 403 before product, promotion, pricing or audit collaborators are touched.
+- `PromotionService.price` remains a catalogue projection port invoked by `CatalogService.info`; seller selection and product visibility remain enforced by existing catalogue entry points. No public route or new caller was introduced.
+- This closes two additional denial cases for one method only. GAP-01's exhaustive public-method and persisted actor/resource matrices remain open.
+
+### 10.26 GAP-02 composite-FK evidence acceptance — 2026-12-07
+
+- All 225 edges across the 97 tenant-owned child tables are recorded as `ACCEPTED`. The manifest contains 850 unique source-linked DML proof references, including explicit structural justifications for every `NOT_APPLICABLE` dimension.
+- `TenantCompositeFkEvidenceTraceabilityTest` enforces accepted status, source file/method/marker references, exactly one occurrence per marker, global marker uniqueness, the complete edge/table census and immutable/nullable constraints.
+- The exact-head workflow [#47865954731](https://github.com/rambrij/solar-energy-platform/actions/runs/47865954731) passed H2, MySQL 8.4, frontend and Browser E2E on `b4e37a272f53df521069d7b283d6b01bd29b85a4`.
+- GAP-02 / INV-DB-005 is **ACCEPTED** for the consolidated V1 schema at the recorded schema blob SHA in the manifest. A schema change must regenerate and revalidate the edge ledger; this acceptance does not waive future migration review.

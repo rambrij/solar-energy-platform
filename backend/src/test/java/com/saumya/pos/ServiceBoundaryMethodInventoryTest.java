@@ -8,66 +8,92 @@ import java.util.*;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.annotation.ClassPathScanningCandidateComponentProvider;
 import org.springframework.core.type.filter.AnnotationTypeFilter;
+import org.springframework.stereotype.Component;
 import org.springframework.stereotype.Service;
+
 import static org.assertj.core.api.Assertions.*;
 
 class ServiceBoundaryMethodInventoryTest {
     private record Entry(Set<String> methods, String policy) {}
 
     @Test
-    void documentedInventoryMatchesEveryPublicMethodDeclaredByEveryServiceBean() throws Exception {
+    void documentedInventoryMatchesManagedPublicMethodsAndIncludesEveryPublicService() throws Exception {
         Map<String, Entry> inventory = readInventory();
-        var scanner = new ClassPathScanningCandidateComponentProvider(false);
-        scanner.addIncludeFilter(new AnnotationTypeFilter(Service.class, true));
 
-        int checkedServices = 0;
-        Set<String> inspectedNames = new HashSet<>();
-        Set<String> publicServiceNames = new HashSet<>();
-        for (var candidate : scanner.findCandidateComponents("com.saumya.pos")) {
-            Class<?> service = Class.forName(candidate.getBeanClassName());
-            String simpleName = service.getSimpleName();
-            if (!inspectedNames.add(simpleName)) {
-                throw new AssertionError("Duplicate service simple name: " + simpleName);
-            }
-            Set<String> actual = new TreeSet<>();
-            for (Method method : service.getDeclaredMethods()) {
-                int modifiers = method.getModifiers();
-                if (Modifier.isPublic(modifiers)
-                    && !Modifier.isStatic(modifiers)
-                    && !method.isSynthetic()
-                    && !method.isBridge()) {
-                    actual.add(method.getName());
-                }
-            }
-            // Some @Service collaborators intentionally expose no public
-            // methods. Package-private hooks are documented outside §9 and
-            // must not inflate the public-method inventory.
-            if (actual.isEmpty()) continue;
-            publicServiceNames.add(simpleName);
-
-            Entry entry = requireInventoryEntry(inventory, simpleName, service.getName());
-            assertThat(actual)
-                .as("public methods on %s must match its explicit inventory row", service.getName())
-                .containsExactlyInAnyOrderElementsOf(entry.methods());
-
-            assertThat(entry.policy())
-                .as("authorization policy or trusted/public justification for %s", simpleName)
-                .isNotBlank();
-            checkedServices++;
+        // §9 deliberately includes public service implementations plus trusted
+        // scheduled workers and event projections. Scan Spring components for
+        // every documented row, rather than treating every row as @Service.
+        var componentScanner = new ClassPathScanningCandidateComponentProvider(false);
+        componentScanner.addIncludeFilter(new AnnotationTypeFilter(Component.class, true));
+        Map<String, Class<?>> managedComponents = new HashMap<>();
+        for (var candidate : componentScanner.findCandidateComponents("com.saumya.pos")) {
+            Class<?> type = Class.forName(candidate.getBeanClassName());
+            String name = type.getSimpleName();
+            Class<?> previous = managedComponents.putIfAbsent(name, type);
+            assertThat(previous)
+                .as("managed component simple names must be unambiguous: %s", name)
+                .isNull();
         }
 
+        // Service implementations are a required subset of the complete
+        // public-method inventory; a new public @Service cannot be omitted.
+        var serviceScanner = new ClassPathScanningCandidateComponentProvider(false);
+        serviceScanner.addIncludeFilter(new AnnotationTypeFilter(Service.class, true));
+        Set<String> publicServiceNames = new TreeSet<>();
+        for (var candidate : serviceScanner.findCandidateComponents("com.saumya.pos")) {
+            Class<?> service = Class.forName(candidate.getBeanClassName());
+            Set<String> actual = publicMethods(service);
+            if (!actual.isEmpty()) publicServiceNames.add(service.getSimpleName());
+        }
         assertThat(inventory.keySet())
-            .as("the inventory must not contain package-private hooks or service rows with no public methods")
-            .containsExactlyInAnyOrderElementsOf(publicServiceNames);
-        assertThat(checkedServices)
-            .as("all concrete Spring service implementations with public methods must participate in the inventory regression")
-            .isEqualTo(publicServiceNames.size())
-            .isGreaterThan(40);
+            .as("every public @Service implementation must have a §9 inventory row")
+            .containsAll(publicServiceNames);
+
+        // Conversely, every §9 entry must resolve to an actual Spring-managed
+        // component with exactly the documented public methods. This includes
+        // scheduled workers and event projections as well as @Service beans.
+        for (var entry : inventory.entrySet()) {
+            String simpleName = entry.getKey();
+            Class<?> component = managedComponents.get(simpleName);
+            assertThat(component)
+                .as("inventory row %s must resolve to a Spring-managed component", simpleName)
+                .isNotNull();
+
+            Set<String> actual = publicMethods(component);
+            assertThat(actual)
+                .as("public methods on %s must match the method-by-method inventory row", component.getName())
+                .containsExactlyInAnyOrderElementsOf(entry.getValue().methods());
+
+            assertThat(entry.getValue().policy())
+                .as("authorization policy or trusted/public caller classification for %s", simpleName)
+                .isNotBlank();
+        }
+
+        assertThat(publicServiceNames)
+            .as("all concrete Spring service implementations with public methods are reconciled")
+            .hasSizeGreaterThan(40);
+        assertThat(inventory)
+            .as("the inventory must reconcile all listed service, worker and projection entry points")
+            .hasSize(88);
+    }
+
+    private static Set<String> publicMethods(Class<?> type) {
+        Set<String> actual = new TreeSet<>();
+        for (Method method : type.getDeclaredMethods()) {
+            int modifiers = method.getModifiers();
+            if (Modifier.isPublic(modifiers)
+                && !Modifier.isStatic(modifiers)
+                && !method.isSynthetic()
+                && !method.isBridge()) {
+                actual.add(method.getName());
+            }
+        }
+        return actual;
     }
 
     private static Entry requireInventoryEntry(Map<String, Entry> inventory, String simpleName, String qualifiedName) {
         Entry entry = inventory.get(simpleName);
-        assertThat(entry).as("method-by-method inventory row for @Service %s", qualifiedName).isNotNull();
+        assertThat(entry).as("method inventory row for %s", qualifiedName).isNotNull();
         return entry;
     }
 
@@ -82,7 +108,7 @@ class ServiceBoundaryMethodInventoryTest {
         Path document = locateInventory();
         String markdown = Files.readString(document);
         int start = markdown.indexOf("## 9. Complete public business-method inventory");
-        assertThat(start).as("method inventory section in " + document).isGreaterThanOrEqualTo(0);
+        assertThat(start).as("method inventory section in %s", document).isGreaterThanOrEqualTo(0);
         int end = markdown.indexOf("### 9.1", start);
         if (end < 0) end = markdown.length();
 
@@ -104,7 +130,7 @@ class ServiceBoundaryMethodInventoryTest {
                 if (!name.isBlank()) methods.add(name);
             }
             assertThat(result.put(service, new Entry(Set.copyOf(methods), policy)))
-                .as("one method inventory row per service: %s", service)
+                .as("one method inventory row per component: %s", service)
                 .isNull();
         }
         return result;

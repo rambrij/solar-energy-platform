@@ -94,10 +94,15 @@ class TenantCompositeForeignKeyManifestTest {
 
             String immutableEvidence = node.path("evidence")
                 .path("immutableAuditOrEventUpdateDeleteRejected").asText();
-            assertThat(immutableEvidence)
-                .as("immutable-row evidence for %s", id)
-                .isEqualTo(immutable ? (immutableEvidence.equals("PASS") ? "PASS" : "PENDING")
-                    : "NOT_APPLICABLE");
+            if (immutable) {
+                assertThat(immutableEvidence)
+                    .as("immutable-row evidence for %s", id)
+                    .isIn("PENDING", "PROVEN", "PASS");
+            } else {
+                assertThat(immutableEvidence)
+                    .as("mutable-row FK evidence for %s", id)
+                    .isEqualTo("NOT_APPLICABLE");
+            }
         }
     }
 

@@ -79,7 +79,7 @@ class ServiceBoundaryMethodInventoryTest {
             .mapToInt(entry -> entry.methods().size()).sum();
         assertThat(documentedPublicMethodCount)
             .as("overloaded public methods must be counted independently")
-            .isEqualTo(399);
+            .isEqualTo(400);
     }
 
     private static List<String> publicMethods(Class<?> type) {

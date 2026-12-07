@@ -638,11 +638,6 @@ class P008SupplementalTenantDmlIsolationTest {
         Long escalationB = db.queryForObject("""
             SELECT id FROM service_sla_escalations WHERE tenant_id=? AND service_case_sla_id=?
             """, Long.class, VENDOR_B_TENANT, slaB);
-        Long acknowledgedEscalationA = db.queryForObject("""
-            SELECT id FROM service_sla_escalations
-            WHERE tenant_id=? AND service_case_sla_id=? AND acknowledged_by=?
-            ORDER BY id DESC LIMIT 1
-            """, Long.class, VENDOR_A_TENANT, slaA, VENDOR_A);
         String acknowledgedEscalationInsert = """
             INSERT INTO service_sla_escalations(tenant_id,service_case_sla_id,breach_type,escalation_level,
                 recipient_role_key,status,escalated_at,acknowledged_by,acknowledged_at,acknowledgement_note)
@@ -650,6 +645,11 @@ class P008SupplementalTenantDmlIsolationTest {
             """;
         // FK-PROOF: fk_service_sla_escalation_ack_actor same-tenant positive INSERT
         db.update(acknowledgedEscalationInsert, VENDOR_A_TENANT, slaA, VENDOR_A);
+        Long acknowledgedEscalationA = db.queryForObject("""
+            SELECT id FROM service_sla_escalations
+            WHERE tenant_id=? AND service_case_sla_id=? AND acknowledged_by=?
+            ORDER BY id DESC LIMIT 1
+            """, Long.class, VENDOR_A_TENANT, slaA, VENDOR_A);
         // FK-PROOF: fk_service_sla_escalation_ack_actor foreign-parent INSERT
         rejects("SLA escalation foreign acknowledgement actor INSERT", () -> db.update("""
             INSERT INTO service_sla_escalations(tenant_id,service_case_sla_id,breach_type,escalation_level,

@@ -145,8 +145,6 @@ class P005OperationalTenantDmlIsolationTest {
             null, VENDOR_B);
         assertThat(db.queryForObject("SELECT installation_id FROM warranty_records WHERE tenant_id=? AND id=?",
             Long.class, VENDOR_B_TENANT, warrantyB)).isNull();
-        // FK-PROOF: fk_warranty_claim_coverage same-tenant positive INSERT
-        // FK-PROOF: fk_warranty_claim_assignee same-tenant positive INSERT
         long claimA = createWarrantyClaim(VENDOR_A_TENANT, warrantyA, VENDOR_A);
         long claimB = createWarrantyClaim(VENDOR_B_TENANT, warrantyB, null);
         assertThat(db.queryForObject("SELECT assigned_to FROM warranty_claims WHERE tenant_id=? AND id=?",
@@ -1001,6 +999,8 @@ class P005OperationalTenantDmlIsolationTest {
         ImmutableTenantAuditAssertions.assertAppendOnly(db, "warranty_events",
             "tenant_id=? AND id=?", VENDOR_A_TENANT, warrantyEventA);
 
+        // FK-PROOF: fk_warranty_claim_coverage same-tenant positive INSERT
+        // FK-PROOF: fk_warranty_claim_assignee same-tenant positive INSERT
         long claimA = createWarrantyClaim(VENDOR_A_TENANT, warrantyA, VENDOR_A);
         long claimB = createWarrantyClaim(VENDOR_B_TENANT, warrantyB, VENDOR_B);
         String claimInsert = """

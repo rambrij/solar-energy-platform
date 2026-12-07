@@ -667,6 +667,7 @@ class P006AdvancedTenantDmlIsolationTest {
             VENDOR_A_BRANCH, VENDOR_A_PRODUCT_ID, "p006-movement-a", VENDOR_A);
         db.update(movementSql, "p006-transfer-movement-b", VENDOR_B_TENANT, TRANSFER_B,
             VENDOR_B_BRANCH, VENDOR_B_PRODUCT_ID, "p006-movement-b", VENDOR_B);
+        // FK-PROOF: fk_inventory_transfer_movement_warehouse nullable-reference accepted
         assertThat(db.queryForObject("SELECT warehouse_id FROM inventory_transfer_movements WHERE tenant_id=? AND id=?",
             Long.class, VENDOR_A_TENANT, "p006-transfer-movement-a")).isNull();
         String warehouseMovementSql = """
@@ -720,6 +721,8 @@ class P006AdvancedTenantDmlIsolationTest {
             """;
         // FK-PROOF: fk_inventory_transfer_serial_transfer same-tenant positive INSERT
         // FK-PROOF: fk_inventory_transfer_serial_source same-tenant positive INSERT
+        // FK-PROOF: fk_inventory_transfer_serial_transfer same-tenant positive INSERT
+        // FK-PROOF: fk_inventory_transfer_serial_source same-tenant positive INSERT
         db.update(transferSerialSql, VENDOR_A_TENANT, TRANSFER_A, serialA,
             VENDOR_A_PRODUCT_ID, "P006-RECEIVED-A-001", "p006-receipt-a-key");
         db.update(transferSerialSql, VENDOR_B_TENANT, TRANSFER_B, serialB,
@@ -742,6 +745,16 @@ class P006AdvancedTenantDmlIsolationTest {
         rejects("transfer serial UPDATE foreign receipt asset", () -> db.update(
             "UPDATE inventory_transfer_serial_assets SET receipt_serial_asset_id=? WHERE tenant_id=? AND transfer_id=?",
             serialB, VENDOR_A_TENANT, TRANSFER_A));
+        // FK-PROOF: fk_inventory_transfer_serial_transfer tenant-substitution UPDATE
+        rejects("transfer serial tenant substitution isolating transfer parent", () -> db.update("""
+            UPDATE inventory_transfer_serial_assets SET tenant_id=?,receipt_serial_asset_id=?,product_id=?
+            WHERE tenant_id=? AND transfer_id=? AND receipt_serial_asset_id=?
+            """, VENDOR_B_TENANT, serialB, VENDOR_B_PRODUCT_ID, VENDOR_A_TENANT, TRANSFER_A, serialA));
+        // FK-PROOF: fk_inventory_transfer_serial_source tenant-substitution UPDATE
+        rejects("transfer serial tenant substitution isolating receipt parent", () -> db.update("""
+            UPDATE inventory_transfer_serial_assets SET tenant_id=?,transfer_id=?,product_id=?
+            WHERE tenant_id=? AND transfer_id=? AND receipt_serial_asset_id=?
+            """, VENDOR_B_TENANT, TRANSFER_B, VENDOR_B_PRODUCT_ID, VENDOR_A_TENANT, TRANSFER_A, serialA));
         rejects("transfer serial UPDATE foreign product", () -> db.update(
             "UPDATE inventory_transfer_serial_assets SET product_id=? WHERE tenant_id=? AND transfer_id=?",
             VENDOR_B_PRODUCT_ID, VENDOR_A_TENANT, TRANSFER_A));

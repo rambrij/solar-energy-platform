@@ -83,6 +83,34 @@ class ServiceSlaTrustedCallerInventoryTest {
             "com/saumya/pos/service/ServiceSlaEscalationWorker.java");
     }
 
+    @Test
+    void escalationServiceHasOnlyReviewedControllerAndScheduledWorkerConsumers() throws Exception {
+        var scanner = new ClassPathScanningCandidateComponentProvider(false);
+        scanner.addIncludeFilter(new AnnotationTypeFilter(Component.class, true));
+
+        Set<String> consumers = new TreeSet<>();
+        for (BeanDefinition candidate : scanner.findCandidateComponents("com.saumya.pos")) {
+            Class<?> component = Class.forName(candidate.getBeanClassName());
+            boolean fieldInjection = Arrays.stream(component.getDeclaredFields())
+                .anyMatch(field -> field.getType().equals(ServiceSlaEscalationService.class));
+            boolean constructorInjection = Arrays.stream(component.getDeclaredConstructors())
+                .anyMatch(constructor -> Arrays.asList(constructor.getParameterTypes())
+                    .contains(ServiceSlaEscalationService.class));
+            if (fieldInjection || constructorInjection) consumers.add(component.getName());
+        }
+
+        assertThat(consumers).containsExactlyInAnyOrder(
+            ServiceSlaEscalationController.class.getName(),
+            ServiceSlaEscalationWorker.class.getName());
+    }
+
+    @Test
+    void tenantEscalationProcessingRemainsExclusiveToScheduledActiveTenantWorker() throws Exception {
+        assertCallSites(Pattern.compile(
+            "\\bescalations\\s*\\.\\s*processDueEscalationsForTenant\\s*\\("),
+            "com/saumya/pos/service/ServiceSlaEscalationWorker.java");
+    }
+
     private static void assertCallSites(Pattern invocation, String... expected) throws Exception {
         Path sourceRoot = sourceRoot();
         Set<String> callSites = new TreeSet<>();

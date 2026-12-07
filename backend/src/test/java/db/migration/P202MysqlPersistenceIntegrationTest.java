@@ -1339,7 +1339,23 @@ class P202MysqlPersistenceIntegrationTest {
             assertThat(db.queryForObject("""
                     SELECT stock_branch_id FROM orders WHERE id='p2-nullable-online-order'
                     """, Long.class)).isNull();
-            assertForeignKeyRejected("orders stock-branch foreign-parent UPDATE",
+            // The order column participates in two distinct composite FKs.
+            // Disable only the sibling edge in this disposable schema for each
+            // probe so an error from one cannot masquerade as evidence for the other.
+            db.update("ALTER TABLE orders DROP FOREIGN KEY fk_orders_inventory_stock_location");
+            assertForeignKeyRejected("orders -> branches stock-branch foreign-parent UPDATE",
+                    () -> db.update("""
+                            UPDATE orders SET stock_branch_id=996012
+                            WHERE id='p2-nullable-online-order'
+                            """));
+            db.update("""
+                    ALTER TABLE orders
+                    ADD CONSTRAINT fk_orders_inventory_stock_location
+                    FOREIGN KEY (tenant_id,stock_branch_id)
+                    REFERENCES pos_stock_locations(tenant_id,branch_id)
+                    """);
+            db.update("ALTER TABLE orders DROP FOREIGN KEY fk_order_stock_branch");
+            assertForeignKeyRejected("orders -> pos_stock_locations stock-branch foreign-parent UPDATE",
                     () -> db.update("""
                             UPDATE orders SET stock_branch_id=996012
                             WHERE id='p2-nullable-online-order'

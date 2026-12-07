@@ -202,6 +202,9 @@ class P007CrmQuotationAndAuditTenantDmlIsolationTest {
             INSERT INTO vendor_customer_crm_notes(tenant_id,tenant_customer_id,note_text,created_by,updated_by)
             VALUES(?,?,?, ?,?)
             """;
+        // FK-PROOF: fk_vendor_crm_note_relationship same-tenant positive INSERT
+        // FK-PROOF: fk_vendor_crm_note_created_by same-tenant positive INSERT
+        // FK-PROOF: fk_vendor_crm_note_updated_by same-tenant positive INSERT
         db.update(crmNote, VENDOR_A_TENANT, "p004-a-customer-a", "Vendor A private note", VENDOR_A, VENDOR_A);
         db.update(crmNote, VENDOR_B_TENANT, "p004-b-customer-b", "Vendor B private note", VENDOR_B, VENDOR_B);
         Long crmNoteA = db.queryForObject("""
@@ -210,24 +213,42 @@ class P007CrmQuotationAndAuditTenantDmlIsolationTest {
         rejects("CRM note cross-tenant update", () -> db.update("""
             UPDATE vendor_customer_crm_notes SET tenant_id=? WHERE tenant_id=? AND id=?
             """, VENDOR_B_TENANT, VENDOR_A_TENANT, crmNoteA));
+        // FK-PROOF: fk_vendor_crm_note_relationship foreign-parent INSERT
         rejects("CRM note foreign customer relationship", () -> db.update(crmNote,
             VENDOR_A_TENANT, "p004-b-customer-b", "must not attach to Vendor B relationship", VENDOR_A, VENDOR_A));
+        // FK-PROOF: fk_vendor_crm_note_created_by foreign-parent INSERT
         rejects("CRM note foreign created-by employee", () -> db.update(crmNote,
             VENDOR_A_TENANT, "p004-a-customer-a", "must not use Vendor B actor", VENDOR_B, VENDOR_A));
+        // FK-PROOF: fk_vendor_crm_note_updated_by foreign-parent INSERT
         rejects("CRM note foreign updated-by employee", () -> db.update(crmNote,
             VENDOR_A_TENANT, "p004-a-customer-a", "must not be updated by Vendor B", VENDOR_A, VENDOR_B));
+        // FK-PROOF: fk_vendor_crm_note_relationship foreign-parent UPDATE
         rejects("CRM note UPDATE foreign customer relationship", () -> db.update(
             "UPDATE vendor_customer_crm_notes SET tenant_customer_id=? WHERE tenant_id=? AND id=?",
             "p004-b-customer-b", VENDOR_A_TENANT, crmNoteA));
+        // FK-PROOF: fk_vendor_crm_note_created_by foreign-parent UPDATE
         rejects("CRM note UPDATE foreign creator", () -> db.update(
             "UPDATE vendor_customer_crm_notes SET created_by=? WHERE tenant_id=? AND id=?",
             VENDOR_B, VENDOR_A_TENANT, crmNoteA));
+        // FK-PROOF: fk_vendor_crm_note_updated_by foreign-parent UPDATE
         rejects("CRM note UPDATE foreign updater", () -> db.update(
             "UPDATE vendor_customer_crm_notes SET updated_by=? WHERE tenant_id=? AND id=?",
             VENDOR_B, VENDOR_A_TENANT, crmNoteA));
-        rejects("CRM note UPDATE tenant substitution", () -> db.update(
-            "UPDATE vendor_customer_crm_notes SET tenant_id=? WHERE tenant_id=? AND id=?",
-            VENDOR_B_TENANT, VENDOR_A_TENANT, crmNoteA));
+        // FK-PROOF: fk_vendor_crm_note_relationship tenant-substitution UPDATE
+        rejects("CRM note relationship tenant substitution", () -> db.update("""
+            UPDATE vendor_customer_crm_notes SET tenant_id=?,created_by=?,updated_by=?
+            WHERE tenant_id=? AND id=?
+            """, VENDOR_B_TENANT, VENDOR_B, VENDOR_B, VENDOR_A_TENANT, crmNoteA));
+        // FK-PROOF: fk_vendor_crm_note_created_by tenant-substitution UPDATE
+        rejects("CRM note creator tenant substitution", () -> db.update("""
+            UPDATE vendor_customer_crm_notes SET tenant_id=?,tenant_customer_id=?,updated_by=?
+            WHERE tenant_id=? AND id=?
+            """, VENDOR_B_TENANT, "p004-b-customer-b", VENDOR_B, VENDOR_A_TENANT, crmNoteA));
+        // FK-PROOF: fk_vendor_crm_note_updated_by tenant-substitution UPDATE
+        rejects("CRM note updater tenant substitution", () -> db.update("""
+            UPDATE vendor_customer_crm_notes SET tenant_id=?,tenant_customer_id=?,created_by=?
+            WHERE tenant_id=? AND id=?
+            """, VENDOR_B_TENANT, "p004-b-customer-b", VENDOR_B, VENDOR_A_TENANT, crmNoteA));
         rejects("CRM note null tenant", () -> db.update("""
             INSERT INTO vendor_customer_crm_notes(tenant_id,tenant_customer_id,note_text,created_by,updated_by)
             VALUES(NULL,?,?,?,?)

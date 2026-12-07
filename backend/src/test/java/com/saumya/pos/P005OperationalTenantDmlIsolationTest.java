@@ -481,11 +481,14 @@ class P005OperationalTenantDmlIsolationTest {
             UPDATE pos_return_items SET tenant_id=?,order_id=?,product_id=?
             WHERE tenant_id=? AND return_id=?
             """, VENDOR_B_TENANT, posPaidB, VENDOR_B_PRODUCT_ID, VENDOR_A_TENANT, "p005-return-a"));
-        // FK-PROOF: pos_return_items_ibfk_2 tenant-substitution UPDATE
+        // FK-PROOF: pos_return_items_ibfk_2 tenant-substitution UPDATE.
+        // Keep the return parent tuple valid in tenant B; only its order-item
+        // product reference remains tenant A, isolating this composite edge.
         rejects("return item order-item tenant substitution", () -> db.update("""
-            UPDATE pos_return_items SET tenant_id=?,return_id=?
+            UPDATE pos_return_items SET tenant_id=?,return_id=?,order_id=?
             WHERE tenant_id=? AND return_id=?
-            """, VENDOR_B_TENANT, "p005-return-b", VENDOR_A_TENANT, "p005-return-a"));
+            """, VENDOR_B_TENANT, "p005-return-b", posPaidB,
+            VENDOR_A_TENANT, "p005-return-a"));
 
         String returnEvent = """
             INSERT INTO pos_return_events(id,tenant_id,return_id,actor,action,note,created_at)

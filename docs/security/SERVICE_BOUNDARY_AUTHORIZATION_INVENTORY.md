@@ -294,7 +294,7 @@ The source inventory contains **66 service-type Java source files** (58 concrete
 | VendorTenantProfileService | read, update | Both operations derive tenant scope only from `AuthorizationContext.current()` after `requireVendorMembership()` and require TENANT_PROFILE_VIEW or TENANT_PROFILE_UPDATE before repository access; update locks the membership tenant, checks the expected @Version value, excludes slug/lifecycle fields, and writes a transactional append-only audit containing changed field names only. `VendorTenantProfileServiceAuthorizationBoundaryTest` denies read/update before tenant/audit repository interaction and rejects Customer actors carrying forged profile grants. |
 | TenantService | create, updateProfile, transition, assignOnlineBranch, get, findBySlug, selectedOnlineVendor, activeVendor, activeVendors, isActive, lockActive, onlineBranch, statusCounts, search, allowsOnline | Mutations require platform identity and specific tenant lifecycle permission. `isActive` is consumed by MembershipService.access during identity resolution; `get` is consumed by platform-admin/onboarding/subscription orchestration after platform authorization, CatalogService/cart/checkout flows after customer or vendor scope is established, and VendorWorkspaceDisplayService after AuthenticationService has verified the active authenticated vendor membership. `selectedOnlineVendor` resolves the sole public seller from the fixed platform configuration key and requires ACTIVE lifecycle status; `activeVendor(slug)` rejects every other slug. `activeVendors` is an internal bounded enumeration for the scheduled SLA worker, not a public directory. `onlineBranch` is called after customer checkout authorization. |
 | DraftExpiryJob | scheduledCleanup, runBatch | Trusted system worker; installs SYSTEM_DRAFT_EXPIRY only around CheckoutService.expire; processes persisted due drafts in bounded batches |
-| ReservationCleanup | sweep | Unscheduled compatibility facade in checkout.internal; delegates to DraftExpiryJob.scheduledCleanup and installs no authority itself |
+| ReservationCleanup | sweep | Unscheduled compatibility facade in checkout.internal; delegates to DraftExpiryJob.scheduledCleanup and installs no authority itself. `ReservationCleanupTest` verifies the compatibility entry point delegates exactly once to `DraftExpiryJob.scheduledCleanup` and performs no independent work |
 
 | PlatformIdentityQueryService | list | PLATFORM_IDENTITY_MANAGE; platform actor only; read-only identity inventory; repositories remain inside identity module |
 
@@ -460,3 +460,10 @@ GAP-02:
 - Added `CatalogProductSerialTrackingPolicyAuthorizationBoundaryTest` with direct calls to the public `serialTrackingRequired` port method.
 - The test covers missing `INVENTORY_RECEIVE`, tenant substitution, branch substitution, actor mismatch and a non-vendor/customer context carrying a forged receive grant. Every denial must be HTTP 403 and the product repository must remain untouched.
 - This closes only the serial-tracking policy method slice. It does not close INV-SVC-007's exhaustive persisted role × tenant × branch × assigned-resource matrix or INV-SVC-008's complete method-by-method direct-denial / source-backed caller classification.
+
+
+### 10.13 Reservation cleanup trusted-facade contract — 2026-12-07
+
+- Added `ReservationCleanupTest` for the public compatibility `sweep` method.
+- The test verifies that the facade delegates exactly once to the single trusted `DraftExpiryJob.scheduledCleanup` boundary and performs no independent cleanup work or authority installation.
+- This is source-backed trusted-caller evidence for the facade, not a direct-denial test. The complete GAP-01 public-method and persisted actor/resource matrix remains open.

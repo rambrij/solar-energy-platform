@@ -582,3 +582,15 @@ No production authorization rule, pricing behavior, tenant boundary, API, schema
 - GAP-01 remains **IN PROGRESS**: the full resource-family/selector cross-product and source-backed denial or public/trusted caller classification for all 407 public methods are still outstanding.
 
 No production authorization policy, role grant, tenant boundary, lead workflow, API contract or business rule was changed.
+
+
+## 38. GAP-01 persisted installation-assignment selector evidence — 2026-12-07
+
+- Added `RuntimeAuthorizationPersistedRoleTest#persistedInstallationAssignmentRestrictsSameRolePeersOnListAndIdSelectors`. The test authenticates two persisted employees in tenant 91001 / branch 91001 through JWT login and assigns the exact same persisted `runtime-matrix-viewer` role to both.
+- The role grants `INSTALLATION_VIEW` but not `INSTALLATION_ASSIGN`. Two valid tenant-owned PAID ONLINE order parents and installation jobs are created, each assigned to one employee.
+- The vendor installation list returns only the current employee's assigned job. The direct ID selector returns 200 for the employee's own job and a non-disclosing 404 for the peer's job, verified in both directions.
+- Fixtures run in a transaction and roll back. No production policy, role permission, tenant boundary, installation assignment, business workflow, API or schema changed.
+- GAP-01 remains **IN PROGRESS**: this adds one persisted installation resource/selector slice only. The complete role × tenant × branch × assigned-resource cross-product and direct-denial/no-side-effect or explicit source-backed public/trusted-caller classification for all 407 methods are outstanding.
+- GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema and the previously recorded 225-edge / 97-table / 850-marker evidence. This increment changes no migration or FK definition; the normal exact-head workflow must still complete before the new GAP-01 evidence is considered verified.
+
+No production authorization rule, tenant boundary, role grant, database schema, API contract or business rule was changed.

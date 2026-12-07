@@ -6621,7 +6621,7 @@
         "foreignParentInsertRejected": "PROVEN",
         "foreignParentUpdateRejected": "PROVEN",
         "tenantSubstitutionUpdateRejected": "PROVEN",
-        "nullableReferenceAccepted": "PENDING",
+        "nullableReferenceAccepted": "PROVEN",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
       "acceptanceStatus": "NOT_ACCEPTED",
@@ -6645,6 +6645,11 @@
           "testFile": "backend/src/test/java/com/saumya/pos/P007CrmQuotationAndAuditTenantDmlIsolationTest.java",
           "method": "crmNotesEnquiriesAndSiteSurveysRejectForeignRelationshipAndActorRows",
           "marker": "FK-PROOF: fk_marketplace_enquiry_assignee tenant-substitution UPDATE"
+        },
+        "nullableReferenceAccepted": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P007CrmQuotationAndAuditTenantDmlIsolationTest.java",
+          "method": "crmNotesEnquiriesAndSiteSurveysRejectForeignRelationshipAndActorRows",
+          "marker": "FK-PROOF: fk_marketplace_enquiry_assignee nullable-reference accepted"
         }
       }
     },
@@ -6687,7 +6692,7 @@
         "foreignParentInsertRejected": "PROVEN",
         "foreignParentUpdateRejected": "PROVEN",
         "tenantSubstitutionUpdateRejected": "PROVEN",
-        "nullableReferenceAccepted": "PENDING",
+        "nullableReferenceAccepted": "PROVEN",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
       "acceptanceStatus": "NOT_ACCEPTED",
@@ -6711,6 +6716,11 @@
           "testFile": "backend/src/test/java/com/saumya/pos/P007CrmQuotationAndAuditTenantDmlIsolationTest.java",
           "method": "crmNotesEnquiriesAndSiteSurveysRejectForeignRelationshipAndActorRows",
           "marker": "FK-PROOF: fk_marketplace_enquiry_updated_by tenant-substitution UPDATE"
+        },
+        "nullableReferenceAccepted": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P007CrmQuotationAndAuditTenantDmlIsolationTest.java",
+          "method": "crmNotesEnquiriesAndSiteSurveysRejectForeignRelationshipAndActorRows",
+          "marker": "FK-PROOF: fk_marketplace_enquiry_updated_by nullable-reference accepted"
         }
       }
     },
@@ -8567,7 +8577,7 @@
         "foreignParentInsertRejected": "PROVEN",
         "foreignParentUpdateRejected": "PROVEN",
         "tenantSubstitutionUpdateRejected": "PROVEN",
-        "nullableReferenceAccepted": "PENDING",
+        "nullableReferenceAccepted": "PROVEN",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
       "acceptanceStatus": "NOT_ACCEPTED",
@@ -8591,6 +8601,11 @@
           "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
           "method": "shipmentSerialInstallationServiceAndWarrantyChildrenRejectForeignOwners",
           "marker": "FK-PROOF: fk_service_request_installation tenant-substitution UPDATE"
+        },
+        "nullableReferenceAccepted": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "operationalServiceMethodsRemainTenantScopedForPersistedVendorContexts",
+          "marker": "FK-PROOF: fk_service_request_installation nullable-reference accepted"
         }
       }
     },
@@ -8649,7 +8664,7 @@
         "foreignParentInsertRejected": "PROVEN",
         "foreignParentUpdateRejected": "PROVEN",
         "tenantSubstitutionUpdateRejected": "PROVEN",
-        "nullableReferenceAccepted": "PENDING",
+        "nullableReferenceAccepted": "PROVEN",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
       "acceptanceStatus": "NOT_ACCEPTED",
@@ -8673,6 +8688,11 @@
           "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
           "method": "shipmentSerialInstallationServiceAndWarrantyChildrenRejectForeignOwners",
           "marker": "FK-PROOF: fk_service_request_assignee tenant-substitution UPDATE"
+        },
+        "nullableReferenceAccepted": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "operationalServiceMethodsRemainTenantScopedForPersistedVendorContexts",
+          "marker": "FK-PROOF: fk_service_request_assignee nullable-reference accepted"
         }
       }
     },
@@ -9166,7 +9186,7 @@
         "foreignParentInsertRejected": "PROVEN",
         "foreignParentUpdateRejected": "PROVEN",
         "tenantSubstitutionUpdateRejected": "PROVEN",
-        "nullableReferenceAccepted": "PENDING",
+        "nullableReferenceAccepted": "PROVEN",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
       "acceptanceStatus": "NOT_ACCEPTED",
@@ -9190,6 +9210,11 @@
           "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
           "method": "shipmentSerialInstallationServiceAndWarrantyChildrenRejectForeignOwners",
           "marker": "FK-PROOF: fk_warranty_claim_assignee tenant-substitution UPDATE"
+        },
+        "nullableReferenceAccepted": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "operationalServiceMethodsRemainTenantScopedForPersistedVendorContexts",
+          "marker": "FK-PROOF: fk_warranty_claim_assignee nullable-reference accepted"
         }
       }
     },
@@ -9902,7 +9927,7 @@
         "foreignParentInsertRejected": "PROVEN",
         "foreignParentUpdateRejected": "PROVEN",
         "tenantSubstitutionUpdateRejected": "PROVEN",
-        "nullableReferenceAccepted": "PENDING",
+        "nullableReferenceAccepted": "PROVEN",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
       "acceptanceStatus": "NOT_ACCEPTED",
@@ -9926,6 +9951,11 @@
           "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
           "method": "shipmentSerialInstallationServiceAndWarrantyChildrenRejectForeignOwners",
           "marker": "FK-PROOF: fk_service_case_sla_request tenant-substitution UPDATE"
+        },
+        "nullableReferenceAccepted": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
+          "method": "warehouseOnlineReturnAndServiceSlaChildrenRejectForeignTenantParentsAndActors",
+          "marker": "FK-PROOF: fk_service_case_sla_request nullable-reference accepted"
         }
       }
     },
@@ -9984,7 +10014,7 @@
         "foreignParentInsertRejected": "PROVEN",
         "foreignParentUpdateRejected": "PROVEN",
         "tenantSubstitutionUpdateRejected": "PROVEN",
-        "nullableReferenceAccepted": "PENDING",
+        "nullableReferenceAccepted": "PROVEN",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
       "acceptanceStatus": "NOT_ACCEPTED",
@@ -10008,6 +10038,11 @@
           "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
           "method": "shipmentSerialInstallationServiceAndWarrantyChildrenRejectForeignOwners",
           "marker": "FK-PROOF: fk_service_case_sla_claim tenant-substitution UPDATE"
+        },
+        "nullableReferenceAccepted": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
+          "method": "warehouseOnlineReturnAndServiceSlaChildrenRejectForeignTenantParentsAndActors",
+          "marker": "FK-PROOF: fk_service_case_sla_claim nullable-reference accepted"
         }
       }
     },
@@ -12204,7 +12239,7 @@
         "foreignParentInsertRejected": "PROVEN",
         "foreignParentUpdateRejected": "PROVEN",
         "tenantSubstitutionUpdateRejected": "PROVEN",
-        "nullableReferenceAccepted": "PENDING",
+        "nullableReferenceAccepted": "PROVEN",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
       "acceptanceStatus": "NOT_ACCEPTED",
@@ -12228,6 +12263,11 @@
           "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
           "method": "warehouseOnlineReturnAndServiceSlaChildrenRejectForeignTenantParentsAndActors",
           "marker": "FK-PROOF: fk_service_sla_escalation_ack_actor tenant-substitution UPDATE"
+        },
+        "nullableReferenceAccepted": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
+          "method": "warehouseOnlineReturnAndServiceSlaChildrenRejectForeignTenantParentsAndActors",
+          "marker": "FK-PROOF: fk_service_sla_escalation_ack_actor nullable-reference accepted"
         }
       }
     },

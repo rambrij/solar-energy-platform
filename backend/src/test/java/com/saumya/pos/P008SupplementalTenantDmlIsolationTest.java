@@ -593,7 +593,7 @@ class P008SupplementalTenantDmlIsolationTest {
             VENDOR_A_TENANT, policyB, VENDOR_A));
         rejects("SLA escalation policy audit foreign employee", () -> db.update(policyAudit,
             VENDOR_A_TENANT, policyA, VENDOR_B));
-        Long policyAuditA = db.queryForObject("SELECT id FROM service_sla_escalation_policy_audit WHERE tenant_id=? AND policy_id=?",
+        Long policyAuditA = db.queryForObject("SELECT id FROM service_sla_escalation_policy_audit WHERE tenant_id=? AND policy_id=? ORDER BY id DESC LIMIT 1",
             Long.class, VENDOR_A_TENANT, policyA);
         rejects("SLA escalation policy audit UPDATE foreign policy", () -> db.update(
             "UPDATE service_sla_escalation_policy_audit SET policy_id=? WHERE tenant_id=? AND id=?",

@@ -67,10 +67,19 @@ class TenantCompositeForeignKeyManifestTest {
             assertThat(edge).as("schema FK %s must exist", id).isNotNull();
             assertThat(node.path("childColumns").isArray()).isTrue();
             assertThat(node.path("parentColumns").isArray()).isTrue();
-            assertThat(node.path("evidence").path("sameTenantPositiveInsert").asText()).isIn("PENDING", "PROVEN", "PASS");
-            assertThat(node.path("evidence").path("foreignParentInsertRejected").asText()).isIn("PENDING", "PROVEN", "PASS");
-            assertThat(node.path("evidence").path("foreignParentUpdateRejected").asText()).isIn("PENDING", "PROVEN", "PASS");
-            assertThat(node.path("evidence").path("tenantSubstitutionUpdateRejected").asText()).isIn("PENDING", "PROVEN", "PASS");
+            for (String claim : List.of("sameTenantPositiveInsert", "foreignParentInsertRejected",
+                    "foreignParentUpdateRejected", "tenantSubstitutionUpdateRejected")) {
+                String status = node.path("evidence").path(claim).asText();
+                if ("NOT_APPLICABLE".equals(status)) {
+                    assertThat(node.path("nonApplicableEvidence").path(claim).asText())
+                        .as("edge-specific structural N/A rationale for %s on %s", claim, id)
+                        .isNotBlank();
+                } else {
+                    assertThat(status)
+                        .as("independent evidence state for %s on %s", claim, id)
+                        .isIn("PENDING", "PROVEN", "PASS");
+                }
+            }
             assertThat(node.path("nullableChildColumns").isArray()).isTrue();
 
             Set<String> recordedNullable = strings(node.path("nullableChildColumns"));

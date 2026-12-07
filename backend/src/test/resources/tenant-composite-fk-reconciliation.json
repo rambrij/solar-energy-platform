@@ -2562,9 +2562,9 @@
       ],
       "evidence": {
         "sameTenantPositiveInsert": "PROVEN",
-        "foreignParentInsertRejected": "PROVEN",
-        "foreignParentUpdateRejected": "PROVEN",
-        "tenantSubstitutionUpdateRejected": "PROVEN",
+        "foreignParentInsertRejected": "NOT_APPLICABLE",
+        "foreignParentUpdateRejected": "NOT_APPLICABLE",
+        "tenantSubstitutionUpdateRejected": "NOT_APPLICABLE",
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
@@ -2574,22 +2574,12 @@
           "testFile": "backend/src/test/java/com/saumya/pos/P007CrmQuotationAndAuditTenantDmlIsolationTest.java",
           "method": "posSessionAndOrderChildrenRejectForeignCashierReviewerRegisterAndSessionTuples",
           "marker": "FK-PROOF: fk_pos_sessions_stock_location same-tenant positive INSERT"
-        },
-        "foreignParentInsertRejected": {
-          "testFile": "backend/src/test/java/com/saumya/pos/P007CrmQuotationAndAuditTenantDmlIsolationTest.java",
-          "method": "posSessionAndOrderChildrenRejectForeignCashierReviewerRegisterAndSessionTuples",
-          "marker": "FK-PROOF: fk_pos_sessions_stock_location foreign-parent INSERT"
-        },
-        "foreignParentUpdateRejected": {
-          "testFile": "backend/src/test/java/com/saumya/pos/P007CrmQuotationAndAuditTenantDmlIsolationTest.java",
-          "method": "posSessionAndOrderChildrenRejectForeignCashierReviewerRegisterAndSessionTuples",
-          "marker": "FK-PROOF: fk_pos_sessions_stock_location foreign-parent UPDATE"
-        },
-        "tenantSubstitutionUpdateRejected": {
-          "testFile": "backend/src/test/java/com/saumya/pos/P007CrmQuotationAndAuditTenantDmlIsolationTest.java",
-          "method": "posSessionAndOrderChildrenRejectForeignCashierReviewerRegisterAndSessionTuples",
-          "marker": "FK-PROOF: fk_pos_sessions_stock_location tenant-substitution UPDATE"
         }
+      },
+      "nonApplicableEvidence": {
+        "foreignParentInsertRejected": "The child key is exactly (tenant_id, branch_id), also required by pos_sessions_ibfk_2 to reference a tenant/branch-qualified register. A register cannot exist for a branch without the same pos_stock_locations (tenant_id, branch_id) parent because the register schema independently enforces that tuple. No INSERT can make only this FK fail while the register FK remains valid.",
+        "foreignParentUpdateRejected": "Any UPDATE changing (tenant_id, branch_id) so this stock-location parent is absent also invalidates pos_sessions_ibfk_2 because registers are constrained to the same tenant/branch stock-location tuple. The FK is structurally implied by the register parent relationship.",
+        "tenantSubstitutionUpdateRejected": "A tenant/branch substitution that invalidates this stock-location parent also invalidates the same-key pos_sessions_ibfk_2 register relationship. The register FK is a stronger, co-key parent constraint; an edge-specific failing UPDATE cannot isolate this redundant edge."
       }
     },
     {

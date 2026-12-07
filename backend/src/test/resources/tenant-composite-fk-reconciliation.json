@@ -8519,14 +8519,35 @@
         }
       ],
       "evidence": {
-        "sameTenantPositiveInsert": "PENDING",
-        "foreignParentInsertRejected": "PENDING",
-        "foreignParentUpdateRejected": "PENDING",
-        "tenantSubstitutionUpdateRejected": "PENDING",
+        "sameTenantPositiveInsert": "PROVEN",
+        "foreignParentInsertRejected": "PROVEN",
+        "foreignParentUpdateRejected": "NOT_APPLICABLE",
+        "tenantSubstitutionUpdateRejected": "NOT_APPLICABLE",
         "nullableReferenceAccepted": "NOT_APPLICABLE",
-        "immutableAuditOrEventUpdateDeleteRejected": "PENDING"
+        "immutableAuditOrEventUpdateDeleteRejected": "PROVEN"
       },
-      "acceptanceStatus": "NOT_ACCEPTED"
+      "acceptanceStatus": "NOT_ACCEPTED",
+      "dmlEvidence": {
+        "sameTenantPositiveInsert": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "shipmentSerialInstallationServiceAndWarrantyChildrenRejectForeignOwners",
+          "marker": "FK-PROOF: fk_warranty_order_item same-tenant positive INSERT"
+        },
+        "foreignParentInsertRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "shipmentSerialInstallationServiceAndWarrantyChildrenRejectForeignOwners",
+          "marker": "FK-PROOF: fk_warranty_order_item foreign-parent INSERT"
+        },
+        "immutableAuditOrEventUpdateDeleteRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "shipmentSerialInstallationServiceAndWarrantyChildrenRejectForeignOwners",
+          "marker": "FK-PROOF: fk_warranty_order_item immutable audit/event UPDATE DELETE rejection"
+        }
+      },
+      "nonApplicableEvidence": {
+        "foreignParentUpdateRejected": "warranty_records is an append-only table. Its MySQL BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644 before FK validation, so FK-specific foreign-parent and tenant-substitution UPDATE claims cannot be isolated. The linked test independently invokes ImmutableTenantAuditAssertions.assertAppendOnly to verify no-op UPDATE, tenant-changing UPDATE and DELETE rejection.",
+        "tenantSubstitutionUpdateRejected": "warranty_records is an append-only table. Its MySQL BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644 before FK validation, so FK-specific foreign-parent and tenant-substitution UPDATE claims cannot be isolated. The linked test independently invokes ImmutableTenantAuditAssertions.assertAppendOnly to verify no-op UPDATE, tenant-changing UPDATE and DELETE rejection."
+      }
     },
     {
       "id": "fk_warranty_installation",
@@ -8563,14 +8584,40 @@
         }
       ],
       "evidence": {
-        "sameTenantPositiveInsert": "PENDING",
-        "foreignParentInsertRejected": "PENDING",
-        "foreignParentUpdateRejected": "PENDING",
-        "tenantSubstitutionUpdateRejected": "PENDING",
-        "nullableReferenceAccepted": "PENDING",
-        "immutableAuditOrEventUpdateDeleteRejected": "PENDING"
+        "sameTenantPositiveInsert": "PROVEN",
+        "foreignParentInsertRejected": "PROVEN",
+        "foreignParentUpdateRejected": "NOT_APPLICABLE",
+        "tenantSubstitutionUpdateRejected": "NOT_APPLICABLE",
+        "nullableReferenceAccepted": "PROVEN",
+        "immutableAuditOrEventUpdateDeleteRejected": "PROVEN"
       },
-      "acceptanceStatus": "NOT_ACCEPTED"
+      "acceptanceStatus": "NOT_ACCEPTED",
+      "dmlEvidence": {
+        "sameTenantPositiveInsert": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "shipmentSerialInstallationServiceAndWarrantyChildrenRejectForeignOwners",
+          "marker": "FK-PROOF: fk_warranty_installation same-tenant positive INSERT"
+        },
+        "foreignParentInsertRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "shipmentSerialInstallationServiceAndWarrantyChildrenRejectForeignOwners",
+          "marker": "FK-PROOF: fk_warranty_installation foreign-parent INSERT"
+        },
+        "immutableAuditOrEventUpdateDeleteRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "shipmentSerialInstallationServiceAndWarrantyChildrenRejectForeignOwners",
+          "marker": "FK-PROOF: fk_warranty_installation immutable audit/event UPDATE DELETE rejection"
+        },
+        "nullableReferenceAccepted": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "operationalServiceMethodsRemainTenantScopedForPersistedVendorContexts",
+          "marker": "FK-PROOF: fk_warranty_installation nullable-reference accepted"
+        }
+      },
+      "nonApplicableEvidence": {
+        "foreignParentUpdateRejected": "warranty_records is an append-only table. Its MySQL BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644 before FK validation, so FK-specific foreign-parent and tenant-substitution UPDATE claims cannot be isolated. The linked test independently invokes ImmutableTenantAuditAssertions.assertAppendOnly to verify no-op UPDATE, tenant-changing UPDATE and DELETE rejection.",
+        "tenantSubstitutionUpdateRejected": "warranty_records is an append-only table. Its MySQL BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644 before FK validation, so FK-specific foreign-parent and tenant-substitution UPDATE claims cannot be isolated. The linked test independently invokes ImmutableTenantAuditAssertions.assertAppendOnly to verify no-op UPDATE, tenant-changing UPDATE and DELETE rejection."
+      }
     },
     {
       "id": "fk_warranty_registered_by",
@@ -8605,14 +8652,35 @@
         }
       ],
       "evidence": {
-        "sameTenantPositiveInsert": "PENDING",
-        "foreignParentInsertRejected": "PENDING",
-        "foreignParentUpdateRejected": "PENDING",
-        "tenantSubstitutionUpdateRejected": "PENDING",
+        "sameTenantPositiveInsert": "PROVEN",
+        "foreignParentInsertRejected": "PROVEN",
+        "foreignParentUpdateRejected": "NOT_APPLICABLE",
+        "tenantSubstitutionUpdateRejected": "NOT_APPLICABLE",
         "nullableReferenceAccepted": "NOT_APPLICABLE",
-        "immutableAuditOrEventUpdateDeleteRejected": "PENDING"
+        "immutableAuditOrEventUpdateDeleteRejected": "PROVEN"
       },
-      "acceptanceStatus": "NOT_ACCEPTED"
+      "acceptanceStatus": "NOT_ACCEPTED",
+      "dmlEvidence": {
+        "sameTenantPositiveInsert": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "shipmentSerialInstallationServiceAndWarrantyChildrenRejectForeignOwners",
+          "marker": "FK-PROOF: fk_warranty_registered_by same-tenant positive INSERT"
+        },
+        "foreignParentInsertRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "shipmentSerialInstallationServiceAndWarrantyChildrenRejectForeignOwners",
+          "marker": "FK-PROOF: fk_warranty_registered_by foreign-parent INSERT"
+        },
+        "immutableAuditOrEventUpdateDeleteRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "shipmentSerialInstallationServiceAndWarrantyChildrenRejectForeignOwners",
+          "marker": "FK-PROOF: fk_warranty_registered_by immutable audit/event UPDATE DELETE rejection"
+        }
+      },
+      "nonApplicableEvidence": {
+        "foreignParentUpdateRejected": "warranty_records is an append-only table. Its MySQL BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644 before FK validation, so FK-specific foreign-parent and tenant-substitution UPDATE claims cannot be isolated. The linked test independently invokes ImmutableTenantAuditAssertions.assertAppendOnly to verify no-op UPDATE, tenant-changing UPDATE and DELETE rejection.",
+        "tenantSubstitutionUpdateRejected": "warranty_records is an append-only table. Its MySQL BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644 before FK validation, so FK-specific foreign-parent and tenant-substitution UPDATE claims cannot be isolated. The linked test independently invokes ImmutableTenantAuditAssertions.assertAppendOnly to verify no-op UPDATE, tenant-changing UPDATE and DELETE rejection."
+      }
     },
     {
       "id": "fk_warranty_event_record",

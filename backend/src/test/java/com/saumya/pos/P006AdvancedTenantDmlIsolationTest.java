@@ -721,8 +721,6 @@ class P006AdvancedTenantDmlIsolationTest {
             """;
         // FK-PROOF: fk_inventory_transfer_serial_transfer same-tenant positive INSERT
         // FK-PROOF: fk_inventory_transfer_serial_source same-tenant positive INSERT
-        // FK-PROOF: fk_inventory_transfer_serial_transfer same-tenant positive INSERT
-        // FK-PROOF: fk_inventory_transfer_serial_source same-tenant positive INSERT
         db.update(transferSerialSql, VENDOR_A_TENANT, TRANSFER_A, serialA,
             VENDOR_A_PRODUCT_ID, "P006-RECEIVED-A-001", "p006-receipt-a-key");
         db.update(transferSerialSql, VENDOR_B_TENANT, TRANSFER_B, serialB,

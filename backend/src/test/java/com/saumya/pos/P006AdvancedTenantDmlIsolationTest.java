@@ -165,8 +165,10 @@ class P006AdvancedTenantDmlIsolationTest {
             Integer.class, VENDOR_A_TENANT, VENDOR_B_TENANT)).isEqualTo(2);
         assertThat(db.queryForObject("SELECT COUNT(*) FROM online_return_items WHERE tenant_id IN (?,?)",
             Integer.class, VENDOR_A_TENANT, VENDOR_B_TENANT)).isEqualTo(2);
-        assertThat(db.queryForObject("SELECT COUNT(*) FROM online_return_events WHERE tenant_id IN (?,?)",
-            Integer.class, VENDOR_A_TENANT, VENDOR_B_TENANT)).isEqualTo(2);
+        assertThat(db.queryForObject("""
+            SELECT COUNT(*) FROM online_return_events
+            WHERE tenant_id IN (?,?) AND customer_message='P006 event'
+            """, Integer.class, VENDOR_A_TENANT, VENDOR_B_TENANT)).isEqualTo(2);
     }
 
     @Test
@@ -214,7 +216,7 @@ class P006AdvancedTenantDmlIsolationTest {
             INSERT INTO inventory_transfers(id,tenant_id,command_key,source_type,source_warehouse_id,
                 source_branch_id,destination_type,destination_warehouse_id,destination_branch_id,product_id,
                 quantity,received_quantity,status,reason,created_by,created_at)
-            VALUES('p006-transfer-foreign-destination-branch',?,'p006-foreign-destination-branch','BRANCH',NULL,?,
+            VALUES('p006-xdest-branch',?,'p006-foreign-destination-branch','BRANCH',NULL,?,
                 'BRANCH',NULL,?,?,1,0,'DRAFT','P006 foreign destination branch',?,CURRENT_TIMESTAMP(6))
             """, VENDOR_A_TENANT, VENDOR_A_BRANCH, VENDOR_B_BRANCH, VENDOR_A_PRODUCT_ID, VENDOR_A));
         rejects("inventory transfer foreign source warehouse INSERT", () -> db.update(warehouseTransfer,

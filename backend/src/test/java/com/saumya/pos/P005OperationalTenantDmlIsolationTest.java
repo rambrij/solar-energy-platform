@@ -750,25 +750,67 @@ class P005OperationalTenantDmlIsolationTest {
         ImmutableTenantAuditAssertions.assertAppendOnly(db, "shipment_serial_assets",
             "tenant_id=? AND serial_number=?", VENDOR_A_TENANT, "P005-SHIP-A-001");
 
+        // FK-PROOF: fk_installation_job_order same-tenant positive INSERT
+        // FK-PROOF: fk_installation_job_assignee same-tenant positive INSERT
+        // FK-PROOF: fk_installation_job_created_by same-tenant positive INSERT
+        // FK-PROOF: fk_installation_job_updated_by same-tenant positive INSERT
         long installationA = createInstallation(VENDOR_A_TENANT, onlineOrderA, VENDOR_A);
         long installationB = createInstallation(VENDOR_B_TENANT, onlineOrderB, VENDOR_B);
+        // FK-PROOF: fk_installation_job_order foreign-parent UPDATE
         rejects("installation job UPDATE foreign order", () -> db.update(
             "UPDATE installation_jobs SET order_id=? WHERE tenant_id=? AND id=?",
             onlineOrderB, VENDOR_A_TENANT, installationA));
+        // FK-PROOF: fk_installation_job_assignee foreign-parent UPDATE
         rejects("installation job UPDATE foreign assignee", () -> db.update(
             "UPDATE installation_jobs SET assigned_to=? WHERE tenant_id=? AND id=?",
             VENDOR_B, VENDOR_A_TENANT, installationA));
+        // FK-PROOF: fk_installation_job_created_by foreign-parent UPDATE
         rejects("installation job UPDATE foreign creator", () -> db.update(
             "UPDATE installation_jobs SET created_by=? WHERE tenant_id=? AND id=?",
             VENDOR_B, VENDOR_A_TENANT, installationA));
+        // FK-PROOF: fk_installation_job_updated_by foreign-parent UPDATE
         rejects("installation job UPDATE foreign updater", () -> db.update(
             "UPDATE installation_jobs SET updated_by=? WHERE tenant_id=? AND id=?",
             VENDOR_B, VENDOR_A_TENANT, installationA));
-        rejects("installation job foreign order INSERT", () -> db.update("""
+        // FK-PROOF: fk_installation_job_order foreign-parent INSERT
+        String installationInsert = """
             INSERT INTO installation_jobs(tenant_id,order_id,site_address,scheduled_at,status,assigned_to,
                 created_by,updated_by,created_at,updated_at)
-            VALUES(?,?,'P005 foreign order',CURRENT_TIMESTAMP,'ASSIGNED',?,?,?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)
-            """, VENDOR_A_TENANT, onlineOrderB, VENDOR_A, VENDOR_A, VENDOR_A));
+            VALUES(?,?,'P005 foreign parent',CURRENT_TIMESTAMP,'ASSIGNED',?,?,?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)
+            """;
+        rejects("installation job foreign order INSERT", () -> db.update(installationInsert,
+            VENDOR_A_TENANT, onlineOrderB, VENDOR_A, VENDOR_A, VENDOR_A));
+        // FK-PROOF: fk_installation_job_assignee foreign-parent INSERT
+        rejects("installation job foreign assignee INSERT", () -> db.update(installationInsert,
+            VENDOR_A_TENANT, onlineOrderA, VENDOR_B, VENDOR_A, VENDOR_A));
+        // FK-PROOF: fk_installation_job_created_by foreign-parent INSERT
+        rejects("installation job foreign creator INSERT", () -> db.update(installationInsert,
+            VENDOR_A_TENANT, onlineOrderA, VENDOR_A, VENDOR_B, VENDOR_A));
+        // FK-PROOF: fk_installation_job_updated_by foreign-parent INSERT
+        rejects("installation job foreign updater INSERT", () -> db.update(installationInsert,
+            VENDOR_A_TENANT, onlineOrderA, VENDOR_A, VENDOR_A, VENDOR_B));
+        // Each tenant-substitution probe keeps unrelated parent references valid
+        // for tenant B so that only the selected tenant-A parent edge rejects.
+        // FK-PROOF: fk_installation_job_order tenant-substitution UPDATE
+        rejects("installation job order tenant substitution", () -> db.update("""
+            UPDATE installation_jobs SET tenant_id=?,assigned_to=?,created_by=?,updated_by=?
+            WHERE tenant_id=? AND id=?
+            """, VENDOR_B_TENANT, VENDOR_B, VENDOR_B, VENDOR_B, VENDOR_A_TENANT, installationA));
+        // FK-PROOF: fk_installation_job_assignee tenant-substitution UPDATE
+        rejects("installation job assignee tenant substitution", () -> db.update("""
+            UPDATE installation_jobs SET tenant_id=?,order_id=?,created_by=?,updated_by=?
+            WHERE tenant_id=? AND id=?
+            """, VENDOR_B_TENANT, onlineOrderB, VENDOR_B, VENDOR_B, VENDOR_A_TENANT, installationA));
+        // FK-PROOF: fk_installation_job_created_by tenant-substitution UPDATE
+        rejects("installation job creator tenant substitution", () -> db.update("""
+            UPDATE installation_jobs SET tenant_id=?,order_id=?,assigned_to=?,updated_by=?
+            WHERE tenant_id=? AND id=?
+            """, VENDOR_B_TENANT, onlineOrderB, VENDOR_B, VENDOR_B, VENDOR_A_TENANT, installationA));
+        // FK-PROOF: fk_installation_job_updated_by tenant-substitution UPDATE
+        rejects("installation job updater tenant substitution", () -> db.update("""
+            UPDATE installation_jobs SET tenant_id=?,order_id=?,assigned_to=?,created_by=?
+            WHERE tenant_id=? AND id=?
+            """, VENDOR_B_TENANT, onlineOrderB, VENDOR_B, VENDOR_B, VENDOR_A_TENANT, installationA));
 
         String installationEvent = """
             INSERT INTO installation_events(tenant_id,installation_id,actor_username,event_type,status,note,reason,occurred_at)

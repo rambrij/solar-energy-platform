@@ -360,6 +360,7 @@ class P004TenantIsolationTest {
             """, orderB, VENDOR_B_TENANT, CUSTOMER_B_ID, "p004-order-b-key", "b".repeat(64));
 
         // Financial records must remain attached to the vendor-owned order in both tenants.
+        // FK-PROOF: vendor_payment_attempts_ibfk_1 same-tenant positive INSERT
         String insertPaymentAttempt = """
             INSERT INTO vendor_payment_attempts
                 (id,tenant_id,order_id,method,merchant_account,state,amount,created_at,confirmed_at,
@@ -371,9 +372,11 @@ class P004TenantIsolationTest {
             "mock-vendor-"+VENDOR_A_TENANT,"p004-payment-a-key","d".repeat(64));
         db.update(insertPaymentAttempt,"p004-payment-b",VENDOR_B_TENANT,orderB,
             "mock-vendor-"+VENDOR_B_TENANT,"p004-payment-b-key","e".repeat(64));
+        // FK-PROOF: vendor_payment_attempts_ibfk_1 foreign-parent INSERT
         assertThatThrownBy(() -> db.update(insertPaymentAttempt,"p004-payment-a-foreign",VENDOR_A_TENANT,orderB,
             "mock-vendor-"+VENDOR_A_TENANT,"p004-payment-a-foreign-key","f".repeat(64)))
             .isInstanceOf(DataIntegrityViolationException.class);
+        // FK-PROOF: vendor_payment_attempts_ibfk_1 foreign-parent UPDATE
         assertThatThrownBy(() -> db.update(
             "UPDATE vendor_payment_attempts SET order_id=? WHERE tenant_id=? AND id=?",
             orderB, VENDOR_A_TENANT, "p004-payment-a"))
@@ -382,15 +385,18 @@ class P004TenantIsolationTest {
             "mock-vendor-"+VENDOR_B_TENANT,"p004-payment-b-foreign-key","g".repeat(64)))
             .isInstanceOf(DataIntegrityViolationException.class);
 
+        // FK-PROOF: vendor_invoices_ibfk_1 same-tenant positive INSERT
         String insertVendorInvoice = """
             INSERT INTO vendor_invoices(tenant_id,order_id,invoice_number,seller_name,outlet_name,total)
             VALUES(?,?,?,?,?,100.00)
             """;
         db.update(insertVendorInvoice,VENDOR_A_TENANT,orderA,"P004-A-INVOICE","Vendor A","Outlet A");
         db.update(insertVendorInvoice,VENDOR_B_TENANT,orderB,"P004-B-INVOICE","Vendor B","Outlet B");
+        // FK-PROOF: vendor_invoices_ibfk_1 foreign-parent INSERT
         assertThatThrownBy(() -> db.update(insertVendorInvoice,VENDOR_A_TENANT,orderB,
             "P004-A-FOREIGN-INVOICE","Vendor A","Outlet A"))
             .isInstanceOf(DataIntegrityViolationException.class);
+        // FK-PROOF: vendor_invoices_ibfk_1 foreign-parent UPDATE
         assertThatThrownBy(() -> db.update(
             "UPDATE vendor_invoices SET order_id=? WHERE tenant_id=? AND invoice_number=?",
             orderB, VENDOR_A_TENANT, "P004-A-INVOICE"))
@@ -398,17 +404,20 @@ class P004TenantIsolationTest {
         assertThatThrownBy(() -> db.update(insertVendorInvoice,VENDOR_B_TENANT,orderA,
             "P004-B-FOREIGN-INVOICE","Vendor B","Outlet B"))
             .isInstanceOf(DataIntegrityViolationException.class);
+        // FK-PROOF: vendor_payment_attempts_ibfk_1 tenant-substitution UPDATE
         assertThatThrownBy(() -> db.update(
             "UPDATE vendor_payment_attempts SET tenant_id=? WHERE tenant_id=? AND id=?",
             VENDOR_B_TENANT, VENDOR_A_TENANT, "p004-payment-a"))
             .as("payment attempt tenant substitution must not detach its order")
             .isInstanceOf(DataIntegrityViolationException.class);
+        // FK-PROOF: vendor_invoices_ibfk_1 tenant-substitution UPDATE
         assertThatThrownBy(() -> db.update(
             "UPDATE vendor_invoices SET tenant_id=? WHERE tenant_id=? AND invoice_number=?",
             VENDOR_B_TENANT, VENDOR_A_TENANT, "P004-A-INVOICE"))
             .as("invoice tenant substitution must not detach its order")
             .isInstanceOf(DataIntegrityViolationException.class);
 
+        // FK-PROOF: order_items same-tenant positive INSERT (both order and product edges)
         String insertOrderItem = """
             INSERT INTO order_items
                 (tenant_id,order_id,product_id,name,quantity,price,tax_rate,tax,total,
@@ -418,9 +427,11 @@ class P004TenantIsolationTest {
         db.update(insertOrderItem, VENDOR_A_TENANT, orderA, VENDOR_A_PRODUCT_ID, "Vendor A item");
         db.update(insertOrderItem, VENDOR_B_TENANT, orderB, VENDOR_B_PRODUCT_ID, "Vendor B item");
 
+        // FK-PROOF: order_items_ibfk_2 foreign-parent INSERT; the order edge remains valid
         assertThatThrownBy(() -> db.update(insertOrderItem,
             VENDOR_A_TENANT, orderA, VENDOR_B_PRODUCT_ID, "Foreign product"))
             .isInstanceOf(DataIntegrityViolationException.class);
+        // FK-PROOF: order_items_ibfk_1 foreign-parent INSERT; the product edge remains valid
         assertThatThrownBy(() -> db.update(insertOrderItem,
             VENDOR_A_TENANT, orderB, VENDOR_A_PRODUCT_ID, "Foreign order"))
             .isInstanceOf(DataIntegrityViolationException.class);
@@ -434,10 +445,12 @@ class P004TenantIsolationTest {
             VALUES(NULL,?,?,?,1,100.00,0.00,0.00,100.00,100.00,0.00,0.00,0.00)
             """, orderA, VENDOR_A_PRODUCT_ID, "Null tenant"))
             .isInstanceOf(DataIntegrityViolationException.class);
+        // FK-PROOF: order_items_ibfk_1 foreign-parent UPDATE
         assertThatThrownBy(() -> db.update(
             "UPDATE order_items SET order_id=? WHERE tenant_id=? AND order_id=? AND product_id=?",
             orderB, VENDOR_A_TENANT, orderA, VENDOR_A_PRODUCT_ID))
             .isInstanceOf(DataIntegrityViolationException.class);
+        // FK-PROOF: order_items_ibfk_2 foreign-parent UPDATE
         assertThatThrownBy(() -> db.update(
             "UPDATE order_items SET product_id=? WHERE tenant_id=? AND order_id=? AND product_id=?",
             VENDOR_B_PRODUCT_ID, VENDOR_A_TENANT, orderA, VENDOR_A_PRODUCT_ID))

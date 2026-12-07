@@ -10649,14 +10649,35 @@
         }
       ],
       "evidence": {
-        "sameTenantPositiveInsert": "PENDING",
-        "foreignParentInsertRejected": "PENDING",
-        "foreignParentUpdateRejected": "PENDING",
-        "tenantSubstitutionUpdateRejected": "PENDING",
+        "sameTenantPositiveInsert": "PROVEN",
+        "foreignParentInsertRejected": "PROVEN",
+        "foreignParentUpdateRejected": "NOT_APPLICABLE",
+        "tenantSubstitutionUpdateRejected": "NOT_APPLICABLE",
         "nullableReferenceAccepted": "NOT_APPLICABLE",
-        "immutableAuditOrEventUpdateDeleteRejected": "PENDING"
+        "immutableAuditOrEventUpdateDeleteRejected": "PROVEN"
       },
-      "acceptanceStatus": "NOT_ACCEPTED"
+      "acceptanceStatus": "NOT_ACCEPTED",
+      "nonApplicableEvidence": {
+        "foreignParentUpdateRejected": "The child table warehouse_audit_events is append-only. The MySQL BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644 before FK validation; the test separately proves the immutable UPDATE/DELETE trigger. An attempted foreign-parent UPDATE is therefore not counted as an FK-specific rejection.",
+        "tenantSubstitutionUpdateRejected": "The child table warehouse_audit_events is append-only. The MySQL BEFORE UPDATE trigger rejects every UPDATE, including tenant substitutions, before FK validation; the test separately proves the immutable UPDATE/DELETE trigger."
+      },
+      "dmlEvidence": {
+        "sameTenantPositiveInsert": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
+          "method": "warehouseOnlineReturnAndServiceSlaChildrenRejectForeignTenantParentsAndActors",
+          "marker": "FK-PROOF: fk_warehouse_audit_warehouse same-tenant positive INSERT"
+        },
+        "foreignParentInsertRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
+          "method": "warehouseOnlineReturnAndServiceSlaChildrenRejectForeignTenantParentsAndActors",
+          "marker": "FK-PROOF: fk_warehouse_audit_warehouse foreign-parent INSERT"
+        },
+        "immutableAuditOrEventUpdateDeleteRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
+          "method": "warehouseOnlineReturnAndServiceSlaChildrenRejectForeignTenantParentsAndActors",
+          "marker": "FK-PROOF: fk_warehouse_audit_warehouse immutable audit/event UPDATE DELETE rejection"
+        }
+      }
     },
     {
       "id": "fk_warehouse_audit_actor",
@@ -10687,14 +10708,35 @@
         }
       ],
       "evidence": {
-        "sameTenantPositiveInsert": "PENDING",
-        "foreignParentInsertRejected": "PENDING",
-        "foreignParentUpdateRejected": "PENDING",
-        "tenantSubstitutionUpdateRejected": "PENDING",
+        "sameTenantPositiveInsert": "PROVEN",
+        "foreignParentInsertRejected": "PROVEN",
+        "foreignParentUpdateRejected": "NOT_APPLICABLE",
+        "tenantSubstitutionUpdateRejected": "NOT_APPLICABLE",
         "nullableReferenceAccepted": "NOT_APPLICABLE",
-        "immutableAuditOrEventUpdateDeleteRejected": "PENDING"
+        "immutableAuditOrEventUpdateDeleteRejected": "PROVEN"
       },
-      "acceptanceStatus": "NOT_ACCEPTED"
+      "acceptanceStatus": "NOT_ACCEPTED",
+      "nonApplicableEvidence": {
+        "foreignParentUpdateRejected": "The child table warehouse_audit_events is append-only. The MySQL BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644 before FK validation; the test separately proves the immutable UPDATE/DELETE trigger. An attempted foreign-parent UPDATE is therefore not counted as an FK-specific rejection.",
+        "tenantSubstitutionUpdateRejected": "The child table warehouse_audit_events is append-only. The MySQL BEFORE UPDATE trigger rejects every UPDATE, including tenant substitutions, before FK validation; the test separately proves the immutable UPDATE/DELETE trigger."
+      },
+      "dmlEvidence": {
+        "sameTenantPositiveInsert": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
+          "method": "warehouseOnlineReturnAndServiceSlaChildrenRejectForeignTenantParentsAndActors",
+          "marker": "FK-PROOF: fk_warehouse_audit_actor same-tenant positive INSERT"
+        },
+        "foreignParentInsertRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
+          "method": "warehouseOnlineReturnAndServiceSlaChildrenRejectForeignTenantParentsAndActors",
+          "marker": "FK-PROOF: fk_warehouse_audit_actor foreign-parent INSERT"
+        },
+        "immutableAuditOrEventUpdateDeleteRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
+          "method": "warehouseOnlineReturnAndServiceSlaChildrenRejectForeignTenantParentsAndActors",
+          "marker": "FK-PROOF: fk_warehouse_audit_actor immutable audit/event UPDATE DELETE rejection"
+        }
+      }
     },
     {
       "id": "fk_online_return_policy_actor",
@@ -10785,14 +10827,35 @@
         }
       ],
       "evidence": {
-        "sameTenantPositiveInsert": "PENDING",
-        "foreignParentInsertRejected": "PENDING",
-        "foreignParentUpdateRejected": "PENDING",
-        "tenantSubstitutionUpdateRejected": "PENDING",
+        "sameTenantPositiveInsert": "PROVEN",
+        "foreignParentInsertRejected": "PROVEN",
+        "foreignParentUpdateRejected": "NOT_APPLICABLE",
+        "tenantSubstitutionUpdateRejected": "NOT_APPLICABLE",
         "nullableReferenceAccepted": "NOT_APPLICABLE",
-        "immutableAuditOrEventUpdateDeleteRejected": "PENDING"
+        "immutableAuditOrEventUpdateDeleteRejected": "PROVEN"
       },
-      "acceptanceStatus": "NOT_ACCEPTED"
+      "acceptanceStatus": "NOT_ACCEPTED",
+      "nonApplicableEvidence": {
+        "foreignParentUpdateRejected": "The child table online_return_policy_events is append-only. The MySQL BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644 before FK validation; the test separately proves the immutable UPDATE/DELETE trigger. An attempted foreign-parent UPDATE is therefore not counted as an FK-specific rejection.",
+        "tenantSubstitutionUpdateRejected": "The child table online_return_policy_events is append-only. The MySQL BEFORE UPDATE trigger rejects every UPDATE, including tenant substitutions, before FK validation; the test separately proves the immutable UPDATE/DELETE trigger."
+      },
+      "dmlEvidence": {
+        "sameTenantPositiveInsert": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
+          "method": "warehouseOnlineReturnAndServiceSlaChildrenRejectForeignTenantParentsAndActors",
+          "marker": "FK-PROOF: fk_online_return_policy_event_actor same-tenant positive INSERT"
+        },
+        "foreignParentInsertRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
+          "method": "warehouseOnlineReturnAndServiceSlaChildrenRejectForeignTenantParentsAndActors",
+          "marker": "FK-PROOF: fk_online_return_policy_event_actor foreign-parent INSERT"
+        },
+        "immutableAuditOrEventUpdateDeleteRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
+          "method": "warehouseOnlineReturnAndServiceSlaChildrenRejectForeignTenantParentsAndActors",
+          "marker": "FK-PROOF: fk_online_return_policy_event_actor immutable audit/event UPDATE DELETE rejection"
+        }
+      }
     },
     {
       "id": "fk_online_return_order",
@@ -11313,14 +11376,35 @@
         }
       ],
       "evidence": {
-        "sameTenantPositiveInsert": "PENDING",
-        "foreignParentInsertRejected": "PENDING",
-        "foreignParentUpdateRejected": "PENDING",
-        "tenantSubstitutionUpdateRejected": "PENDING",
+        "sameTenantPositiveInsert": "PROVEN",
+        "foreignParentInsertRejected": "PROVEN",
+        "foreignParentUpdateRejected": "NOT_APPLICABLE",
+        "tenantSubstitutionUpdateRejected": "NOT_APPLICABLE",
         "nullableReferenceAccepted": "NOT_APPLICABLE",
-        "immutableAuditOrEventUpdateDeleteRejected": "PENDING"
+        "immutableAuditOrEventUpdateDeleteRejected": "PROVEN"
       },
-      "acceptanceStatus": "NOT_ACCEPTED"
+      "acceptanceStatus": "NOT_ACCEPTED",
+      "nonApplicableEvidence": {
+        "foreignParentUpdateRejected": "The child table service_sla_escalation_events is append-only. The MySQL BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644 before FK validation; the test separately proves the immutable UPDATE/DELETE trigger. An attempted foreign-parent UPDATE is therefore not counted as an FK-specific rejection.",
+        "tenantSubstitutionUpdateRejected": "The child table service_sla_escalation_events is append-only. The MySQL BEFORE UPDATE trigger rejects every UPDATE, including tenant substitutions, before FK validation; the test separately proves the immutable UPDATE/DELETE trigger."
+      },
+      "dmlEvidence": {
+        "sameTenantPositiveInsert": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
+          "method": "warehouseOnlineReturnAndServiceSlaChildrenRejectForeignTenantParentsAndActors",
+          "marker": "FK-PROOF: fk_service_sla_escalation_event same-tenant positive INSERT"
+        },
+        "foreignParentInsertRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
+          "method": "warehouseOnlineReturnAndServiceSlaChildrenRejectForeignTenantParentsAndActors",
+          "marker": "FK-PROOF: fk_service_sla_escalation_event foreign-parent INSERT"
+        },
+        "immutableAuditOrEventUpdateDeleteRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
+          "method": "warehouseOnlineReturnAndServiceSlaChildrenRejectForeignTenantParentsAndActors",
+          "marker": "FK-PROOF: fk_service_sla_escalation_event immutable audit/event UPDATE DELETE rejection"
+        }
+      }
     },
     {
       "id": "fk_service_sla_escalation_policy_audit_policy",
@@ -11351,14 +11435,35 @@
         }
       ],
       "evidence": {
-        "sameTenantPositiveInsert": "PENDING",
-        "foreignParentInsertRejected": "PENDING",
-        "foreignParentUpdateRejected": "PENDING",
-        "tenantSubstitutionUpdateRejected": "PENDING",
+        "sameTenantPositiveInsert": "PROVEN",
+        "foreignParentInsertRejected": "PROVEN",
+        "foreignParentUpdateRejected": "NOT_APPLICABLE",
+        "tenantSubstitutionUpdateRejected": "NOT_APPLICABLE",
         "nullableReferenceAccepted": "NOT_APPLICABLE",
-        "immutableAuditOrEventUpdateDeleteRejected": "PENDING"
+        "immutableAuditOrEventUpdateDeleteRejected": "PROVEN"
       },
-      "acceptanceStatus": "NOT_ACCEPTED"
+      "acceptanceStatus": "NOT_ACCEPTED",
+      "nonApplicableEvidence": {
+        "foreignParentUpdateRejected": "The child table service_sla_escalation_policy_audit is append-only. The MySQL BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644 before FK validation; the test separately proves the immutable UPDATE/DELETE trigger. An attempted foreign-parent UPDATE is therefore not counted as an FK-specific rejection.",
+        "tenantSubstitutionUpdateRejected": "The child table service_sla_escalation_policy_audit is append-only. The MySQL BEFORE UPDATE trigger rejects every UPDATE, including tenant substitutions, before FK validation; the test separately proves the immutable UPDATE/DELETE trigger."
+      },
+      "dmlEvidence": {
+        "sameTenantPositiveInsert": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
+          "method": "warehouseOnlineReturnAndServiceSlaChildrenRejectForeignTenantParentsAndActors",
+          "marker": "FK-PROOF: fk_service_sla_escalation_policy_audit_policy same-tenant positive INSERT"
+        },
+        "foreignParentInsertRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
+          "method": "warehouseOnlineReturnAndServiceSlaChildrenRejectForeignTenantParentsAndActors",
+          "marker": "FK-PROOF: fk_service_sla_escalation_policy_audit_policy foreign-parent INSERT"
+        },
+        "immutableAuditOrEventUpdateDeleteRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
+          "method": "warehouseOnlineReturnAndServiceSlaChildrenRejectForeignTenantParentsAndActors",
+          "marker": "FK-PROOF: fk_service_sla_escalation_policy_audit_policy immutable audit/event UPDATE DELETE rejection"
+        }
+      }
     },
     {
       "id": "fk_service_sla_escalation_policy_audit_actor",
@@ -11389,14 +11494,35 @@
         }
       ],
       "evidence": {
-        "sameTenantPositiveInsert": "PENDING",
-        "foreignParentInsertRejected": "PENDING",
-        "foreignParentUpdateRejected": "PENDING",
-        "tenantSubstitutionUpdateRejected": "PENDING",
+        "sameTenantPositiveInsert": "PROVEN",
+        "foreignParentInsertRejected": "PROVEN",
+        "foreignParentUpdateRejected": "NOT_APPLICABLE",
+        "tenantSubstitutionUpdateRejected": "NOT_APPLICABLE",
         "nullableReferenceAccepted": "NOT_APPLICABLE",
-        "immutableAuditOrEventUpdateDeleteRejected": "PENDING"
+        "immutableAuditOrEventUpdateDeleteRejected": "PROVEN"
       },
-      "acceptanceStatus": "NOT_ACCEPTED"
+      "acceptanceStatus": "NOT_ACCEPTED",
+      "nonApplicableEvidence": {
+        "foreignParentUpdateRejected": "The child table service_sla_escalation_policy_audit is append-only. The MySQL BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644 before FK validation; the test separately proves the immutable UPDATE/DELETE trigger. An attempted foreign-parent UPDATE is therefore not counted as an FK-specific rejection.",
+        "tenantSubstitutionUpdateRejected": "The child table service_sla_escalation_policy_audit is append-only. The MySQL BEFORE UPDATE trigger rejects every UPDATE, including tenant substitutions, before FK validation; the test separately proves the immutable UPDATE/DELETE trigger."
+      },
+      "dmlEvidence": {
+        "sameTenantPositiveInsert": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
+          "method": "warehouseOnlineReturnAndServiceSlaChildrenRejectForeignTenantParentsAndActors",
+          "marker": "FK-PROOF: fk_service_sla_escalation_policy_audit_actor same-tenant positive INSERT"
+        },
+        "foreignParentInsertRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
+          "method": "warehouseOnlineReturnAndServiceSlaChildrenRejectForeignTenantParentsAndActors",
+          "marker": "FK-PROOF: fk_service_sla_escalation_policy_audit_actor foreign-parent INSERT"
+        },
+        "immutableAuditOrEventUpdateDeleteRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
+          "method": "warehouseOnlineReturnAndServiceSlaChildrenRejectForeignTenantParentsAndActors",
+          "marker": "FK-PROOF: fk_service_sla_escalation_policy_audit_actor immutable audit/event UPDATE DELETE rejection"
+        }
+      }
     },
     {
       "id": "fk_shipment_serial_asset_shipment",

@@ -280,10 +280,10 @@ class P007CrmQuotationAndAuditTenantDmlIsolationTest {
         assertThat(db.queryForObject("SELECT product_id FROM marketplace_enquiries WHERE tenant_id=? AND id=?",
             Long.class, VENDOR_A_TENANT, optionalEnquiry)).isNull();
         rejects("marketplace enquiry foreign assignee INSERT", () -> db.update(enquiryWithActors,
-            VENDOR_A_TENANT, CUSTOMER_A_ID, VENDOR_A_PRODUCT_ID, "Vendor A product",
+            VENDOR_A_TENANT, CUSTOMER_A_ID, VENDOR_A_PRODUCT_ID, "Vendor A product", "Customer A",
             "p007-foreign-assignee@example.test", "foreign assignee insert", "b".repeat(64), VENDOR_B, VENDOR_A));
         rejects("marketplace enquiry foreign updater INSERT", () -> db.update(enquiryWithActors,
-            VENDOR_A_TENANT, CUSTOMER_A_ID, VENDOR_A_PRODUCT_ID, "Vendor A product",
+            VENDOR_A_TENANT, CUSTOMER_A_ID, VENDOR_A_PRODUCT_ID, "Vendor A product", "Customer A",
             "p007-foreign-updater@example.test", "foreign updater insert", "c".repeat(64), VENDOR_A, VENDOR_B));
 
         rejects("marketplace enquiry foreign product", () -> db.update("""

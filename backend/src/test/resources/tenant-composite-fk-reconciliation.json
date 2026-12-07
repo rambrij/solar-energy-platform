@@ -5713,7 +5713,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "IN_PROGRESS",
+      "acceptanceStatus": "NOT_ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
@@ -5775,7 +5775,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "IN_PROGRESS",
+      "acceptanceStatus": "NOT_ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
@@ -5837,7 +5837,7 @@
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "IN_PROGRESS",
+      "acceptanceStatus": "NOT_ACCEPTED",
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",

@@ -67,10 +67,10 @@ class TenantCompositeForeignKeyManifestTest {
             assertThat(edge).as("schema FK %s must exist", id).isNotNull();
             assertThat(node.path("childColumns").isArray()).isTrue();
             assertThat(node.path("parentColumns").isArray()).isTrue();
-            assertThat(node.path("evidence").path("sameTenantPositiveInsert").asText()).isIn("PENDING", "PASS");
-            assertThat(node.path("evidence").path("foreignParentInsertRejected").asText()).isIn("PENDING", "PASS");
-            assertThat(node.path("evidence").path("foreignParentUpdateRejected").asText()).isIn("PENDING", "PASS");
-            assertThat(node.path("evidence").path("tenantSubstitutionUpdateRejected").asText()).isIn("PENDING", "PASS");
+            assertThat(node.path("evidence").path("sameTenantPositiveInsert").asText()).isIn("PENDING", "PROVEN", "PASS");
+            assertThat(node.path("evidence").path("foreignParentInsertRejected").asText()).isIn("PENDING", "PROVEN", "PASS");
+            assertThat(node.path("evidence").path("foreignParentUpdateRejected").asText()).isIn("PENDING", "PROVEN", "PASS");
+            assertThat(node.path("evidence").path("tenantSubstitutionUpdateRejected").asText()).isIn("PENDING", "PROVEN", "PASS");
             assertThat(node.path("nullableChildColumns").isArray()).isTrue();
 
             Set<String> recordedNullable = strings(node.path("nullableChildColumns"));

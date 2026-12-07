@@ -935,7 +935,7 @@
       "actor": "CUSTOMER",
       "scope": "CUSTOMER_OWNED_PAID_ORDER",
       "assignment": "NONE",
-      "runtimeTest": "PosTest#onlineReceiptApiEnforcesCustomerOwnershipAndAuditedCopyCsrf; CustomerReceiptDocumentServiceTest"
+      "runtimeTest": "PosTest#onlineReceiptApiEnforcesCustomerOwnershipAndAuditedCopyCsrf; CustomerReceiptDocumentServiceAuthorizationBoundaryTest"
     },
     "CustomerReturnController#read": {
       "actor": "CUSTOMER",

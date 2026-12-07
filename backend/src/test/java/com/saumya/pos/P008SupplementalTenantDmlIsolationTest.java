@@ -811,16 +811,19 @@ class P008SupplementalTenantDmlIsolationTest {
             UPDATE employees SET tenant_id=? WHERE tenant_id=? AND username=?
             """, VENDOR_B_TENANT, VENDOR_A_TENANT, VENDOR_A));
 
+        long validBranch = 9_872_891L;
+        db.update("INSERT INTO branches(id,tenant_id,name) VALUES(?,?,?)",
+            validBranch, VENDOR_A_TENANT, "P008 valid stock-location branch");
         String stockLocation = """
             INSERT INTO pos_stock_locations(tenant_id,branch_id,stock_location_id,location_code,display_name,active)
             VALUES(?,?,?,?,?,TRUE)
             """;
         // FK-PROOF: fk_pos_stock_location_branch same-tenant positive INSERT
-        db.update(stockLocation, VENDOR_A_TENANT, VENDOR_A_BRANCH, 9_872_891L,
-            "P008_ALT", "P008 valid branch location");
+        db.update(stockLocation, VENDOR_A_TENANT, validBranch, validBranch,
+            "POS_DEFAULT", "P008 valid branch location");
         // FK-PROOF: fk_pos_stock_location_branch foreign-parent INSERT
         rejects("POS stock location INSERT foreign branch parent", () -> db.update(stockLocation,
-            VENDOR_A_TENANT, missingBranch, missingBranch, "P008_FOREIGN", "P008 foreign branch location"));
+            VENDOR_A_TENANT, missingBranch, missingBranch, "POS_DEFAULT", "P008 foreign branch location"));
         // FK-PROOF: fk_pos_stock_location_branch foreign-parent UPDATE
         rejects("POS stock location UPDATE foreign branch parent", () -> db.update("""
             UPDATE pos_stock_locations SET branch_id=?,stock_location_id=?

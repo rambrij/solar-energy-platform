@@ -1061,6 +1061,29 @@ class P008SupplementalTenantDmlIsolationTest {
     }
 
     private void seedPosContext(long tenant, long branch, String cashier, long register, String session) {
+        // Keep the fixture self-contained: both the cashier and register must
+        // resolve through their tenant/branch composite parents.
+        Integer employeeCount = db.queryForObject(
+            "SELECT COUNT(*) FROM employees WHERE tenant_id=? AND branch_id=? AND username=?",
+            Integer.class, tenant, branch, cashier);
+        if (employeeCount == null || employeeCount == 0) {
+            Integer userCount = db.queryForObject(
+                "SELECT COUNT(*) FROM users WHERE username=?", Integer.class, cashier);
+            if (userCount == null || userCount == 0) {
+                long userId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM users", Long.class);
+                db.update("INSERT INTO users(id,username,password_hash,enabled) VALUES(?,?,?,TRUE)",
+                    userId, cashier, passwords.encode("p008-pos-cashier-password"));
+            }
+            db.update("INSERT INTO employees(username,tenant_id,branch_id,enabled) VALUES(?,?,?,TRUE)",
+                cashier, tenant, branch);
+        }
+        db.update("""
+            INSERT INTO pos_stock_locations(tenant_id,branch_id,stock_location_id,location_code,display_name,active)
+            SELECT ?,?,?,?, ?,TRUE WHERE NOT EXISTS (
+                SELECT 1 FROM pos_stock_locations WHERE tenant_id=? AND branch_id=?
+            )
+            """, tenant, branch, branch, "P008_SESSION_" + branch, "P008 session stock location",
+            tenant, branch);
         db.update("INSERT INTO registers(id,tenant_id,branch_id) VALUES(?,?,?)", register, tenant, branch);
         db.update("""
             INSERT INTO pos_sessions(id,tenant_id,branch_id,cashier,register_id,state,opening_float)

@@ -4611,7 +4611,7 @@
     },
     {
       "id": "fk_marketplace_enquiry_assignee",
-      "childTable": "product_image_metadata",
+      "childTable": "marketplace_enquiries",
       "childColumns": [
         "tenant_id",
         "assigned_to"
@@ -4621,7 +4621,9 @@
         "tenant_id",
         "username"
       ],
-      "nullableChildColumns": [],
+      "nullableChildColumns": [
+        "assigned_to"
+      ],
       "immutableChildTable": false,
       "candidateExistingTests": [
         {
@@ -4653,7 +4655,7 @@
     },
     {
       "id": "fk_marketplace_enquiry_updated_by",
-      "childTable": "product_image_metadata",
+      "childTable": "marketplace_enquiries",
       "childColumns": [
         "tenant_id",
         "updated_by"
@@ -4663,7 +4665,9 @@
         "tenant_id",
         "username"
       ],
-      "nullableChildColumns": [],
+      "nullableChildColumns": [
+        "updated_by"
+      ],
       "immutableChildTable": false,
       "candidateExistingTests": [
         {
@@ -8951,7 +8955,7 @@
     },
     {
       "id": "fk_shipment_serial_asset_receipt_source",
-      "childTable": "inventory_receipt_serial_assets",
+      "childTable": "shipment_serial_assets",
       "childColumns": [
         "tenant_id",
         "receipt_serial_asset_id",
@@ -8963,7 +8967,9 @@
         "id",
         "product_id"
       ],
-      "nullableChildColumns": [],
+      "nullableChildColumns": [
+        "receipt_serial_asset_id"
+      ],
       "immutableChildTable": true,
       "candidateExistingTests": [
         {

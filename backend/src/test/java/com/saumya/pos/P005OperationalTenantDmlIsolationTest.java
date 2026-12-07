@@ -657,6 +657,18 @@ class P005OperationalTenantDmlIsolationTest {
             """;
         db.update(checklist, VENDOR_A_TENANT, installationA);
         db.update(checklist, VENDOR_B_TENANT, installationB);
+        // Positive control for the nullable tenant-qualified completion actor:
+        // a completed checklist item accepts an employee from the same tenant.
+        db.update("""
+            INSERT INTO installation_checklist_items(tenant_id,installation_id,item_key,label,
+                sort_order,required,completed,completed_by,completed_at,evidence_note)
+            VALUES(?,?,'P005-SAFETY-DONE','P005 completed safety check',2,TRUE,TRUE,?,
+                CURRENT_TIMESTAMP(6),'same-tenant completion evidence')
+            """, VENDOR_A_TENANT, installationA, VENDOR_A);
+        assertThat(db.queryForObject("""
+            SELECT completed_by FROM installation_checklist_items
+            WHERE tenant_id=? AND installation_id=? AND item_key='P005-SAFETY-DONE'
+            """, String.class, VENDOR_A_TENANT, installationA)).isEqualTo(VENDOR_A);
         rejects("checklist foreign completed-by employee", () -> db.update("""
             INSERT INTO installation_checklist_items(tenant_id,installation_id,item_key,label,sort_order,
                 required,completed,completed_by,completed_at,evidence_note)

@@ -611,8 +611,9 @@ class P006AdvancedTenantDmlIsolationTest {
         ImmutableTenantAuditAssertions.assertAppendOnly(db, "shipment_serial_assets",
             "tenant_id=? AND id=?", VENDOR_A_TENANT, shipmentSerialA);
 
+        // Two baseline transfers plus the valid warehouse-to-warehouse positive control above.
         assertThat(db.queryForObject("SELECT COUNT(*) FROM inventory_transfers WHERE tenant_id IN (?,?)",
-            Integer.class, VENDOR_A_TENANT, VENDOR_B_TENANT)).isEqualTo(2);
+            Integer.class, VENDOR_A_TENANT, VENDOR_B_TENANT)).isEqualTo(3);
         assertThat(db.queryForObject("SELECT COUNT(*) FROM inventory_transfer_serial_assets WHERE tenant_id IN (?,?)",
             Integer.class, VENDOR_A_TENANT, VENDOR_B_TENANT)).isEqualTo(2);
         assertThat(db.queryForObject("SELECT COUNT(*) FROM inventory_serial_asset_movements WHERE tenant_id IN (?,?)",

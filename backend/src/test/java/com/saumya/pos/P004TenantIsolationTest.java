@@ -540,11 +540,15 @@ class P004TenantIsolationTest {
             INSERT INTO warehouse_inventory(tenant_id,warehouse_id,product_id,on_hand,reserved,damaged)
             VALUES(?,?,?,10,0,0)
             """;
+        // FK-PROOF: fk_warehouse_inventory_warehouse same-tenant positive INSERT
+        // FK-PROOF: fk_warehouse_inventory_product same-tenant positive INSERT
         db.update(insertWarehouseStock, VENDOR_A_TENANT, warehouseA, VENDOR_A_PRODUCT_ID);
         db.update(insertWarehouseStock, VENDOR_B_TENANT, warehouseB, VENDOR_B_PRODUCT_ID);
+        // FK-PROOF: fk_warehouse_inventory_warehouse foreign-parent INSERT
         assertThatThrownBy(() -> db.update(insertWarehouseStock,
             VENDOR_A_TENANT, warehouseB, VENDOR_A_PRODUCT_ID))
             .isInstanceOf(DataIntegrityViolationException.class);
+        // FK-PROOF: fk_warehouse_inventory_product foreign-parent INSERT
         assertThatThrownBy(() -> db.update(insertWarehouseStock,
             VENDOR_A_TENANT, warehouseA, VENDOR_B_PRODUCT_ID))
             .isInstanceOf(DataIntegrityViolationException.class);
@@ -556,13 +560,28 @@ class P004TenantIsolationTest {
             VALUES(NULL,?,?,10,0,0)
             """, warehouseA, VENDOR_A_PRODUCT_ID))
             .isInstanceOf(DataIntegrityViolationException.class);
+        // FK-PROOF: fk_warehouse_inventory_warehouse foreign-parent UPDATE
         assertThatThrownBy(() -> db.update(
             "UPDATE warehouse_inventory SET warehouse_id=? WHERE tenant_id=? AND warehouse_id=? AND product_id=?",
             warehouseB, VENDOR_A_TENANT, warehouseA, VENDOR_A_PRODUCT_ID))
             .isInstanceOf(DataIntegrityViolationException.class);
+        // FK-PROOF: fk_warehouse_inventory_product foreign-parent UPDATE
         assertThatThrownBy(() -> db.update(
             "UPDATE warehouse_inventory SET product_id=? WHERE tenant_id=? AND warehouse_id=? AND product_id=?",
             VENDOR_B_PRODUCT_ID, VENDOR_A_TENANT, warehouseA, VENDOR_A_PRODUCT_ID))
+            .isInstanceOf(DataIntegrityViolationException.class);
+        // Tenant substitution probes keep the sibling parent valid.
+        // FK-PROOF: fk_warehouse_inventory_warehouse tenant-substitution UPDATE
+        assertThatThrownBy(() -> db.update(
+            "UPDATE warehouse_inventory SET tenant_id=?,product_id=? WHERE tenant_id=? AND warehouse_id=? AND product_id=?",
+            VENDOR_B_TENANT, VENDOR_B_PRODUCT_ID, VENDOR_A_TENANT, warehouseA, VENDOR_A_PRODUCT_ID))
+            .as("warehouse_inventory warehouse FK rejects tenant substitution independently")
+            .isInstanceOf(DataIntegrityViolationException.class);
+        // FK-PROOF: fk_warehouse_inventory_product tenant-substitution UPDATE
+        assertThatThrownBy(() -> db.update(
+            "UPDATE warehouse_inventory SET tenant_id=?,warehouse_id=? WHERE tenant_id=? AND warehouse_id=? AND product_id=?",
+            VENDOR_B_TENANT, warehouseB, VENDOR_A_TENANT, warehouseA, VENDOR_A_PRODUCT_ID))
+            .as("warehouse_inventory product FK rejects tenant substitution independently")
             .isInstanceOf(DataIntegrityViolationException.class);
         assertThatThrownBy(() -> db.update(insertWarehouseStock,
             VENDOR_A_TENANT, warehouseA, VENDOR_A_PRODUCT_ID))

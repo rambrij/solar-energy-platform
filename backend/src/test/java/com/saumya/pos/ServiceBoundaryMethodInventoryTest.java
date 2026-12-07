@@ -14,7 +14,7 @@ import org.springframework.stereotype.Service;
 import static org.assertj.core.api.Assertions.*;
 
 class ServiceBoundaryMethodInventoryTest {
-    private record Entry(Set<String> methods, String policy) {}
+    private record Entry(List<String> methods, String policy) {}
 
     @Test
     void documentedInventoryMatchesManagedPublicMethodsAndIncludesEveryPublicService() throws Exception {
@@ -42,7 +42,7 @@ class ServiceBoundaryMethodInventoryTest {
         Set<String> publicServiceNames = new TreeSet<>();
         for (var candidate : serviceScanner.findCandidateComponents("com.saumya.pos")) {
             Class<?> service = Class.forName(candidate.getBeanClassName());
-            Set<String> actual = publicMethods(service);
+            List<String> actual = publicMethods(service);
             if (!actual.isEmpty()) publicServiceNames.add(service.getSimpleName());
         }
         assertThat(inventory.keySet())
@@ -59,7 +59,7 @@ class ServiceBoundaryMethodInventoryTest {
                 .as("inventory row %s must resolve to a Spring-managed component", simpleName)
                 .isNotNull();
 
-            Set<String> actual = publicMethods(component);
+            List<String> actual = publicMethods(component);
             assertThat(actual)
                 .as("public methods on %s must match the method-by-method inventory row", component.getName())
                 .containsExactlyInAnyOrderElementsOf(entry.getValue().methods());
@@ -73,12 +73,17 @@ class ServiceBoundaryMethodInventoryTest {
             .as("all concrete Spring service implementations with public methods are reconciled")
             .hasSizeGreaterThan(40);
         assertThat(inventory)
-            .as("the inventory must reconcile the complete service, worker and projection entry-point set")
-            .hasSizeGreaterThan(40);
+            .as("the inventory must reconcile all 89 service entries, including internal-only entries")
+            .hasSize(89);
+        int documentedPublicMethodCount = inventory.values().stream()
+            .mapToInt(entry -> entry.methods().size()).sum();
+        assertThat(documentedPublicMethodCount)
+            .as("overloaded public methods must be counted independently")
+            .isEqualTo(399);
     }
 
-    private static Set<String> publicMethods(Class<?> type) {
-        Set<String> actual = new TreeSet<>();
+    private static List<String> publicMethods(Class<?> type) {
+        List<String> actual = new ArrayList<>();
         for (Method method : type.getDeclaredMethods()) {
             int modifiers = method.getModifiers();
             if (Modifier.isPublic(modifiers)
@@ -88,6 +93,7 @@ class ServiceBoundaryMethodInventoryTest {
                 actual.add(method.getName());
             }
         }
+        actual.sort(String::compareTo);
         return actual;
     }
 
@@ -124,12 +130,15 @@ class ServiceBoundaryMethodInventoryTest {
                 || service.equals("Service implementation")
                 || service.startsWith("---")) continue;
 
-            Set<String> methods = new TreeSet<>();
-            for (String method : methodList.split(",")) {
-                String name = method.trim();
-                if (!name.isBlank()) methods.add(name);
+            List<String> methods = new ArrayList<>();
+            if (!methodList.equals("—") && !methodList.equals("-")) {
+                for (String method : methodList.split(",")) {
+                    String name = method.trim();
+                    if (!name.isBlank()) methods.add(name);
+                }
             }
-            assertThat(result.put(service, new Entry(Set.copyOf(methods), policy)))
+            methods.sort(String::compareTo);
+            assertThat(result.put(service, new Entry(List.copyOf(methods), policy)))
                 .as("one method inventory row per component: %s", service)
                 .isNull();
         }

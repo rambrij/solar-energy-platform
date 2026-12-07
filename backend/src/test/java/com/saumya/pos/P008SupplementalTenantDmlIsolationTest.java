@@ -698,8 +698,44 @@ class P008SupplementalTenantDmlIsolationTest {
 
         long requestA = createServiceRequest(VENDOR_A_TENANT, ONLINE_A, VENDOR_A, "p008-service-a");
         long requestB = createServiceRequest(VENDOR_B_TENANT, ONLINE_B, VENDOR_B, "p008-service-b");
+        // FK-PROOF: fk_service_case_sla_claim nullable-reference accepted
         long slaA = createSla(VENDOR_A_TENANT, requestA);
         long slaB = createSla(VENDOR_B_TENANT, requestB);
+
+        // A warranty-claim SLA is the permitted case type with a NULL service
+        // request; it exercises the nullable request FK without violating the
+        // service_case_sla parent-shape check.
+        db.update("""
+            INSERT INTO warranty_records(tenant_id,order_id,product_id,coverage_start_date,coverage_end_date,
+                terms_summary,registration_reason,registered_by,registered_at)
+            VALUES(?,?,?,'2026-01-01','2027-01-01','P008 warranty coverage','P008 SLA fixture',?,CURRENT_TIMESTAMP(6))
+            """, VENDOR_A_TENANT, ONLINE_A, VENDOR_A_PRODUCT_ID, VENDOR_A);
+        Long warrantyId = db.queryForObject(
+            "SELECT id FROM warranty_records WHERE tenant_id=? AND order_id=? AND product_id=?",
+            Long.class, VENDOR_A_TENANT, ONLINE_A, VENDOR_A_PRODUCT_ID);
+        db.update("""
+            INSERT INTO warranty_claims(tenant_id,warranty_id,submitted_by,claim_key,subject,description,
+                submitted_at,updated_at)
+            VALUES(?,?,'customer-a@example.test','p008-warranty-claim-sla','P008 claim','P008 SLA fixture',
+                CURRENT_TIMESTAMP(6),CURRENT_TIMESTAMP(6))
+            """, VENDOR_A_TENANT, warrantyId);
+        Long warrantyClaimId = db.queryForObject(
+            "SELECT id FROM warranty_claims WHERE tenant_id=? AND claim_key=?",
+            Long.class, VENDOR_A_TENANT, "p008-warranty-claim-sla");
+        Timestamp slaOpened = Timestamp.from(Instant.now());
+        Timestamp slaResponseDue = Timestamp.from(Instant.now().plusSeconds(3600));
+        Timestamp slaResolutionDue = Timestamp.from(Instant.now().plusSeconds(14400));
+        // FK-PROOF: fk_service_case_sla_request nullable-reference accepted
+        db.update("""
+            INSERT INTO service_case_sla(tenant_id,case_type,service_request_id,warranty_claim_id,priority,
+                response_target_minutes,resolution_target_minutes,opened_at,response_due_at,resolution_due_at,
+                created_at,updated_at)
+            VALUES(?,'WARRANTY_CLAIM',NULL,?,'NORMAL',60,240,?,?,?,CURRENT_TIMESTAMP(6),CURRENT_TIMESTAMP(6))
+            """, VENDOR_A_TENANT, warrantyClaimId, slaOpened, slaResponseDue, slaResolutionDue);
+        assertThat(db.queryForObject("""
+            SELECT service_request_id FROM service_case_sla
+            WHERE tenant_id=? AND warranty_claim_id=?
+            """, Long.class, VENDOR_A_TENANT, warrantyClaimId)).isNull();
         rejects("service case SLA UPDATE tenant substitution", () -> db.update(
             "UPDATE service_case_sla SET tenant_id=? WHERE tenant_id=? AND id=?",
             VENDOR_B_TENANT, VENDOR_A_TENANT, slaA));

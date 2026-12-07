@@ -485,6 +485,20 @@ class P006AdvancedTenantDmlIsolationTest {
             VENDOR_A_PRODUCT_ID, TRANSFER_A, VENDOR_A_BRANCH, BRANCH_A2, "p006-serial-move-a", VENDOR_A);
         db.update(serialMovementSql, "p006-serial-movement-b", VENDOR_B_TENANT, serialB,
             VENDOR_B_PRODUCT_ID, TRANSFER_B, VENDOR_B_BRANCH, BRANCH_B2, "p006-serial-move-b", VENDOR_B);
+        // The transfer relationship is optional for non-transfer movement
+        // history (for example, the original RECEIVED movement). Exercise the
+        // NULL composite-key component with an otherwise valid same-tenant row.
+        db.update("""
+            INSERT INTO inventory_serial_asset_movements(id,tenant_id,serial_asset_id,product_id,transfer_id,
+                from_location_type,from_branch_id,from_warehouse_id,to_location_type,to_branch_id,to_warehouse_id,
+                movement_type,movement_key,actor_username,detail,occurred_at)
+            VALUES('p006-serial-movement-received-a',?,?,?,?,NULL,NULL,NULL,'BRANCH',?,NULL,
+                'RECEIVED','p006-serial-received-a',?,'P006 original receipt movement',CURRENT_TIMESTAMP(6))
+            """, VENDOR_A_TENANT, serialA, VENDOR_A_PRODUCT_ID, null, VENDOR_A_BRANCH, VENDOR_A);
+        assertThat(db.queryForObject("""
+            SELECT transfer_id FROM inventory_serial_asset_movements
+            WHERE tenant_id=? AND id='p006-serial-movement-received-a'
+            """, String.class, VENDOR_A_TENANT)).isNull();
         rejects("serial movement foreign asset", () -> db.update(serialMovementSql,
             "p006-serial-movement-a-foreign", VENDOR_A_TENANT, serialB,
             VENDOR_A_PRODUCT_ID, TRANSFER_A, VENDOR_A_BRANCH, BRANCH_A2, "p006-serial-move-a-foreign", VENDOR_A));

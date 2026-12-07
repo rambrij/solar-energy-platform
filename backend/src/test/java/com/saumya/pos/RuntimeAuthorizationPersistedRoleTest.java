@@ -303,7 +303,7 @@ class RuntimeAuthorizationPersistedRoleTest {
             VALUES(91001,?,?,?,'SCHEDULED',?,?,?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,0)
             """;
         java.sql.Timestamp surveyTime = java.sql.Timestamp.from(
-            Instant.parse("2099-01-01T00:00:00Z"));
+            Instant.parse("2037-01-01T00:00:00Z"));
         db.update(insertSurvey, primaryLeadId, "Primary employee site", surveyTime,
             USER, USER, USER);
         db.update(insertSurvey, peerLeadId, "Peer employee site", surveyTime,

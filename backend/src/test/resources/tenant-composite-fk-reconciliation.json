@@ -6497,14 +6497,36 @@
         }
       ],
       "evidence": {
-        "sameTenantPositiveInsert": "PENDING",
-        "foreignParentInsertRejected": "PENDING",
-        "foreignParentUpdateRejected": "PENDING",
-        "tenantSubstitutionUpdateRejected": "PENDING",
+        "sameTenantPositiveInsert": "PROVEN",
+        "foreignParentInsertRejected": "PROVEN",
+        "foreignParentUpdateRejected": "PROVEN",
+        "tenantSubstitutionUpdateRejected": "PROVEN",
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED"
+      "acceptanceStatus": "NOT_ACCEPTED",
+      "dmlEvidence": {
+        "sameTenantPositiveInsert": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P007CrmQuotationAndAuditTenantDmlIsolationTest.java",
+          "method": "vendorPaymentAccountsAndProductImageMetadataRejectForeignTenantParentsAndActors",
+          "marker": "FK-PROOF: fk_vendor_payment_account_submitted_by same-tenant positive INSERT"
+        },
+        "foreignParentInsertRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P007CrmQuotationAndAuditTenantDmlIsolationTest.java",
+          "method": "vendorPaymentAccountsAndProductImageMetadataRejectForeignTenantParentsAndActors",
+          "marker": "FK-PROOF: fk_vendor_payment_account_submitted_by foreign-parent INSERT"
+        },
+        "foreignParentUpdateRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P007CrmQuotationAndAuditTenantDmlIsolationTest.java",
+          "method": "vendorPaymentAccountsAndProductImageMetadataRejectForeignTenantParentsAndActors",
+          "marker": "FK-PROOF: fk_vendor_payment_account_submitted_by foreign-parent UPDATE"
+        },
+        "tenantSubstitutionUpdateRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P007CrmQuotationAndAuditTenantDmlIsolationTest.java",
+          "method": "vendorPaymentAccountsAndProductImageMetadataRejectForeignTenantParentsAndActors",
+          "marker": "FK-PROOF: fk_vendor_payment_account_submitted_by tenant-substitution UPDATE"
+        }
+      }
     },
     {
       "id": "fk_vendor_payment_account_updated_by",
@@ -6539,14 +6561,36 @@
         }
       ],
       "evidence": {
-        "sameTenantPositiveInsert": "PENDING",
-        "foreignParentInsertRejected": "PENDING",
-        "foreignParentUpdateRejected": "PENDING",
-        "tenantSubstitutionUpdateRejected": "PENDING",
+        "sameTenantPositiveInsert": "PROVEN",
+        "foreignParentInsertRejected": "PROVEN",
+        "foreignParentUpdateRejected": "PROVEN",
+        "tenantSubstitutionUpdateRejected": "PROVEN",
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED"
+      "acceptanceStatus": "NOT_ACCEPTED",
+      "dmlEvidence": {
+        "sameTenantPositiveInsert": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P007CrmQuotationAndAuditTenantDmlIsolationTest.java",
+          "method": "vendorPaymentAccountsAndProductImageMetadataRejectForeignTenantParentsAndActors",
+          "marker": "FK-PROOF: fk_vendor_payment_account_updated_by same-tenant positive INSERT"
+        },
+        "foreignParentInsertRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P007CrmQuotationAndAuditTenantDmlIsolationTest.java",
+          "method": "vendorPaymentAccountsAndProductImageMetadataRejectForeignTenantParentsAndActors",
+          "marker": "FK-PROOF: fk_vendor_payment_account_updated_by foreign-parent INSERT"
+        },
+        "foreignParentUpdateRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P007CrmQuotationAndAuditTenantDmlIsolationTest.java",
+          "method": "vendorPaymentAccountsAndProductImageMetadataRejectForeignTenantParentsAndActors",
+          "marker": "FK-PROOF: fk_vendor_payment_account_updated_by foreign-parent UPDATE"
+        },
+        "tenantSubstitutionUpdateRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P007CrmQuotationAndAuditTenantDmlIsolationTest.java",
+          "method": "vendorPaymentAccountsAndProductImageMetadataRejectForeignTenantParentsAndActors",
+          "marker": "FK-PROOF: fk_vendor_payment_account_updated_by tenant-substitution UPDATE"
+        }
+      }
     },
     {
       "id": "fk_vendor_payment_account_event_account",
@@ -6581,14 +6625,41 @@
         }
       ],
       "evidence": {
-        "sameTenantPositiveInsert": "PENDING",
-        "foreignParentInsertRejected": "PENDING",
-        "foreignParentUpdateRejected": "PENDING",
-        "tenantSubstitutionUpdateRejected": "PENDING",
+        "sameTenantPositiveInsert": "PROVEN",
+        "foreignParentInsertRejected": "PROVEN",
+        "foreignParentUpdateRejected": "PROVEN",
+        "tenantSubstitutionUpdateRejected": "PROVEN",
         "nullableReferenceAccepted": "NOT_APPLICABLE",
-        "immutableAuditOrEventUpdateDeleteRejected": "PENDING"
+        "immutableAuditOrEventUpdateDeleteRejected": "PROVEN"
       },
-      "acceptanceStatus": "NOT_ACCEPTED"
+      "acceptanceStatus": "NOT_ACCEPTED",
+      "dmlEvidence": {
+        "sameTenantPositiveInsert": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P007CrmQuotationAndAuditTenantDmlIsolationTest.java",
+          "method": "vendorPaymentAccountsAndProductImageMetadataRejectForeignTenantParentsAndActors",
+          "marker": "FK-PROOF: fk_vendor_payment_account_event_account same-tenant positive INSERT"
+        },
+        "foreignParentInsertRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P007CrmQuotationAndAuditTenantDmlIsolationTest.java",
+          "method": "vendorPaymentAccountsAndProductImageMetadataRejectForeignTenantParentsAndActors",
+          "marker": "FK-PROOF: fk_vendor_payment_account_event_account foreign-parent INSERT"
+        },
+        "foreignParentUpdateRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P007CrmQuotationAndAuditTenantDmlIsolationTest.java",
+          "method": "vendorPaymentAccountsAndProductImageMetadataRejectForeignTenantParentsAndActors",
+          "marker": "FK-PROOF: fk_vendor_payment_account_event_account foreign-parent UPDATE"
+        },
+        "tenantSubstitutionUpdateRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P007CrmQuotationAndAuditTenantDmlIsolationTest.java",
+          "method": "vendorPaymentAccountsAndProductImageMetadataRejectForeignTenantParentsAndActors",
+          "marker": "FK-PROOF: fk_vendor_payment_account_event_account tenant-substitution UPDATE"
+        },
+        "immutableAuditOrEventUpdateDeleteRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P007CrmQuotationAndAuditTenantDmlIsolationTest.java",
+          "method": "vendorPaymentAccountsAndProductImageMetadataRejectForeignTenantParentsAndActors",
+          "marker": "FK-PROOF: fk_vendor_payment_account_event_account immutable audit update/delete rejection"
+        }
+      }
     },
     {
       "id": "fk_vendor_payment_account_event_actor",
@@ -6623,14 +6694,41 @@
         }
       ],
       "evidence": {
-        "sameTenantPositiveInsert": "PENDING",
-        "foreignParentInsertRejected": "PENDING",
-        "foreignParentUpdateRejected": "PENDING",
-        "tenantSubstitutionUpdateRejected": "PENDING",
+        "sameTenantPositiveInsert": "PROVEN",
+        "foreignParentInsertRejected": "PROVEN",
+        "foreignParentUpdateRejected": "PROVEN",
+        "tenantSubstitutionUpdateRejected": "PROVEN",
         "nullableReferenceAccepted": "NOT_APPLICABLE",
-        "immutableAuditOrEventUpdateDeleteRejected": "PENDING"
+        "immutableAuditOrEventUpdateDeleteRejected": "PROVEN"
       },
-      "acceptanceStatus": "NOT_ACCEPTED"
+      "acceptanceStatus": "NOT_ACCEPTED",
+      "dmlEvidence": {
+        "sameTenantPositiveInsert": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P007CrmQuotationAndAuditTenantDmlIsolationTest.java",
+          "method": "vendorPaymentAccountsAndProductImageMetadataRejectForeignTenantParentsAndActors",
+          "marker": "FK-PROOF: fk_vendor_payment_account_event_actor same-tenant positive INSERT"
+        },
+        "foreignParentInsertRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P007CrmQuotationAndAuditTenantDmlIsolationTest.java",
+          "method": "vendorPaymentAccountsAndProductImageMetadataRejectForeignTenantParentsAndActors",
+          "marker": "FK-PROOF: fk_vendor_payment_account_event_actor foreign-parent INSERT"
+        },
+        "foreignParentUpdateRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P007CrmQuotationAndAuditTenantDmlIsolationTest.java",
+          "method": "vendorPaymentAccountsAndProductImageMetadataRejectForeignTenantParentsAndActors",
+          "marker": "FK-PROOF: fk_vendor_payment_account_event_actor foreign-parent UPDATE"
+        },
+        "tenantSubstitutionUpdateRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P007CrmQuotationAndAuditTenantDmlIsolationTest.java",
+          "method": "vendorPaymentAccountsAndProductImageMetadataRejectForeignTenantParentsAndActors",
+          "marker": "FK-PROOF: fk_vendor_payment_account_event_actor tenant-substitution UPDATE"
+        },
+        "immutableAuditOrEventUpdateDeleteRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P007CrmQuotationAndAuditTenantDmlIsolationTest.java",
+          "method": "vendorPaymentAccountsAndProductImageMetadataRejectForeignTenantParentsAndActors",
+          "marker": "FK-PROOF: fk_vendor_payment_account_event_account immutable audit update/delete rejection"
+        }
+      }
     },
     {
       "id": "fk_installation_job_order",

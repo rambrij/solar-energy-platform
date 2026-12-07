@@ -489,3 +489,13 @@ No production authorization policy, tenant boundary, migration, FK definition or
 - This is a focused service-method increment, not GAP-01 acceptance. The complete persisted role × tenant × branch × assigned-resource matrix and the per-method direct-denial or explicit source-backed public/trusted caller classification remain outstanding.
 
 No production authorization, tenant boundary, repository query, schema, API or business rule was changed in this increment.
+
+
+## 30. GAP-01 CashRefundService direct-denial increment — 2026-12-07
+
+- Added `CashRefundServiceAuthorizationBoundaryTest` for all six public cash-refund operations: `quote`, `pay`, `get`, `byReturn`, `list` and `copy`.
+- Each method is invoked directly using an authenticated vendor actor with only `POS_VIEW`. Refund-specific permission checks reject the call with 403 before any refund, return, return-item, amount, event, sale-access or refund-allocation collaborator is accessed.
+- Existing controller-level authorization coverage remains unchanged. This increment verifies the service guard even when a caller bypasses the HTTP controller.
+- GAP-01 remains IN PROGRESS: the full persisted role × tenant × branch × assigned-resource matrix and the direct-denial or explicit source-backed public/trusted caller classification for all inventoried public methods are still outstanding.
+
+No production authorization policy, tenant boundary, permission grant, repository query, schema, API or business rule was changed in this increment.

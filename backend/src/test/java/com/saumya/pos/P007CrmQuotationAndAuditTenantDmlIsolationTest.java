@@ -425,6 +425,8 @@ class P007CrmQuotationAndAuditTenantDmlIsolationTest {
             String.class, VENDOR_A_TENANT, enquiryA)).isEqualTo(VENDOR_A);
         assertThat(db.queryForObject("SELECT updated_by FROM marketplace_enquiries WHERE tenant_id=? AND id=?",
             String.class, VENDOR_A_TENANT, enquiryA)).isEqualTo(VENDOR_A);
+        // FK-PROOF: fk_marketplace_enquiry_assignee nullable-reference accepted
+        // FK-PROOF: fk_marketplace_enquiry_updated_by nullable-reference accepted
         db.update("UPDATE marketplace_enquiries SET assigned_to=NULL,updated_by=NULL WHERE tenant_id=? AND id=?",
             VENDOR_A_TENANT, enquiryA);
         assertThat(db.queryForObject("SELECT assigned_to FROM marketplace_enquiries WHERE tenant_id=? AND id=?",

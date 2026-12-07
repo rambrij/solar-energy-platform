@@ -30,9 +30,36 @@ class TenantCompositeFkEvidenceTraceabilityTest {
 
         int provenClaims = 0;
         int edgesWithProof = 0;
+        int distinctChildTables = 0;
+        java.util.Set<String> childTables = new java.util.HashSet<>();
         for (JsonNode edge : edges) {
+            String edgeId = edge.path("id").asText();
+            String childTable = edge.path("childTable").asText();
+            childTables.add(childTable);
+            assertThat(edge.path("acceptanceStatus").asText())
+                .as("FK evidence must not be accepted without the full release gate: %s", edgeId)
+                .isEqualTo("NOT_ACCEPTED");
+
             JsonNode evidence = edge.path("evidence");
             JsonNode proofs = edge.path("dmlEvidence");
+            JsonNode nonApplicable = edge.path("nonApplicableEvidence");
+            assertProvenOrJustified(edgeId, "sameTenantPositiveInsert", evidence, proofs, nonApplicable);
+            for (String claim : new String[] {
+                "foreignParentInsertRejected",
+                "foreignParentUpdateRejected",
+                "tenantSubstitutionUpdateRejected",
+                "nullableReferenceAccepted",
+                "immutableAuditOrEventUpdateDeleteRejected"
+            }) {
+                assertProvenOrJustified(edgeId, claim, evidence, proofs, nonApplicable);
+            }
+            if (edge.path("immutableChildTable").asBoolean()
+                && ("NOT_APPLICABLE".equals(evidence.path("foreignParentUpdateRejected").asText())
+                    || "NOT_APPLICABLE".equals(evidence.path("tenantSubstitutionUpdateRejected").asText()))) {
+                assertThat(evidence.path("immutableAuditOrEventUpdateDeleteRejected").asText())
+                    .as("append-only update N/A requires independent immutable trigger proof: %s", edgeId)
+                    .isEqualTo("PROVEN");
+            }
             if (!proofs.isObject()) {
                 for (String claim : new String[] {
                     "sameTenantPositiveInsert",
@@ -83,12 +110,40 @@ class TenantCompositeFkEvidenceTraceabilityTest {
             }
         }
 
+        assertThat(childTables)
+            .as("the complete schema-derived child-table census must remain stable")
+            .hasSize(97);
         assertThat(edgesWithProof)
             .as("edge-specific evidence must be attached to the manifest, not inferred from table-name matches")
             .isGreaterThan(0);
         assertThat(provenClaims)
             .as("each promoted DML claim must have a source-backed test pointer")
             .isGreaterThanOrEqualTo(14);
+    }
+
+    private static void assertProvenOrJustified(
+        String edgeId, String claim, JsonNode evidence, JsonNode proofs, JsonNode nonApplicable) {
+        String status = evidence.path(claim).asText();
+        if ("PROVEN".equals(status)) {
+            JsonNode proof = proofs.path(claim);
+            assertThat(proof.isObject())
+                .as("PROVEN claim %s on %s must have a source-linked DML marker", claim, edgeId)
+                .isTrue();
+            assertThat(proof.path("marker").asText())
+                .as("PROVEN claim %s on %s must identify its exact executable marker", claim, edgeId)
+                .startsWith("FK-PROOF: ");
+        } else if ("NOT_APPLICABLE".equals(status)) {
+            assertThat(nonApplicable.path(claim).asText())
+                .as("NOT_APPLICABLE claim %s on %s must explain the structural reason", claim, edgeId)
+                .isNotBlank();
+            assertThat(proofs.has(claim))
+                .as("NOT_APPLICABLE claim %s on %s must not retain a misleading PROVEN pointer", claim, edgeId)
+                .isFalse();
+        } else {
+            assertThat(status)
+                .as("every FK evidence dimension must be PROVEN or explicitly NOT_APPLICABLE: %s / %s", edgeId, claim)
+                .isIn("PROVEN", "NOT_APPLICABLE");
+        }
     }
 
     private static String methodBody(String source, String methodName) {

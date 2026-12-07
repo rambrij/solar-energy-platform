@@ -265,6 +265,20 @@ class P007CrmQuotationAndAuditTenantDmlIsolationTest {
         db.update(enquiryWithActors, VENDOR_A_TENANT, CUSTOMER_A_ID, VENDOR_A_PRODUCT_ID,
             "Vendor A product", "Customer A", "p007-actors-a@example.test", "same-tenant actor insert",
             "a".repeat(64), VENDOR_A, VENDOR_A);
+        db.update("""
+            INSERT INTO marketplace_enquiries(tenant_id,customer_id,product_id,product_name_snapshot,
+                contact_name,contact_email,message,consent_at,status,requester_hash)
+            VALUES(?,NULL,NULL,'Optional parent probe','P007 optional customer/product',
+                'p007-optional-parent@example.test','NULL customer and product are valid',
+                CURRENT_TIMESTAMP,'NEW',?)
+            """, VENDOR_A_TENANT, "d".repeat(64));
+        Long optionalEnquiry = db.queryForObject(
+            "SELECT id FROM marketplace_enquiries WHERE tenant_id=? AND requester_hash=?",
+            Long.class, VENDOR_A_TENANT, "d".repeat(64));
+        assertThat(db.queryForObject("SELECT customer_id FROM marketplace_enquiries WHERE tenant_id=? AND id=?",
+            Long.class, VENDOR_A_TENANT, optionalEnquiry)).isNull();
+        assertThat(db.queryForObject("SELECT product_id FROM marketplace_enquiries WHERE tenant_id=? AND id=?",
+            Long.class, VENDOR_A_TENANT, optionalEnquiry)).isNull();
         rejects("marketplace enquiry foreign assignee INSERT", () -> db.update(enquiryWithActors,
             VENDOR_A_TENANT, CUSTOMER_A_ID, VENDOR_A_PRODUCT_ID, "Vendor A product",
             "p007-foreign-assignee@example.test", "foreign assignee insert", "b".repeat(64), VENDOR_B, VENDOR_A));
@@ -378,6 +392,8 @@ class P007CrmQuotationAndAuditTenantDmlIsolationTest {
     void quotationsRevisionsLinesAndAuditEventsRejectForeignTenantParents() {
         quotationA = createQuotation(VENDOR_A_TENANT, enquiryA, CUSTOMER_A_ID, VENDOR_A);
         quotationB = createQuotation(VENDOR_B_TENANT, enquiryB, CUSTOMER_B_ID, VENDOR_B);
+        assertThat(db.queryForObject("SELECT converted_order_id FROM quotations WHERE tenant_id=? AND id=?",
+            String.class, VENDOR_A_TENANT, quotationA)).isNull();
         String quotationInsert = """
             INSERT INTO quotations(tenant_id,enquiry_id,customer_id,latest_revision_number,status,
                 created_by,updated_by,created_at,updated_at)
@@ -505,6 +521,9 @@ class P007CrmQuotationAndAuditTenantDmlIsolationTest {
             """;
         db.update(quotationAudit, VENDOR_A_TENANT, quotationA, revisionA, VENDOR_A);
         db.update(quotationAudit, VENDOR_B_TENANT, quotationB, revisionB, VENDOR_B);
+        db.update(quotationAudit, VENDOR_A_TENANT, quotationA, null, VENDOR_A);
+        assertThat(db.queryForObject("SELECT revision_id FROM quotation_audit_events WHERE tenant_id=? AND quotation_id=? AND revision_id IS NULL",
+            Long.class, VENDOR_A_TENANT, quotationA)).isNull();
         rejects("quotation audit foreign quotation", () -> db.update(quotationAudit,
             VENDOR_A_TENANT, quotationB, revisionA, VENDOR_A));
         rejects("quotation audit foreign revision", () -> db.update(quotationAudit,
@@ -526,7 +545,7 @@ class P007CrmQuotationAndAuditTenantDmlIsolationTest {
         assertThat(db.queryForObject("SELECT COUNT(*) FROM quotation_lines WHERE tenant_id IN (?,?)",
             Integer.class, VENDOR_A_TENANT, VENDOR_B_TENANT)).isEqualTo(2);
         assertThat(db.queryForObject("SELECT COUNT(*) FROM quotation_audit_events WHERE tenant_id IN (?,?)",
-            Integer.class, VENDOR_A_TENANT, VENDOR_B_TENANT)).isEqualTo(2);
+            Integer.class, VENDOR_A_TENANT, VENDOR_B_TENANT)).isEqualTo(3);
     }
 
     @Test

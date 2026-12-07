@@ -116,6 +116,14 @@ class P005OperationalTenantDmlIsolationTest {
             "p005-boundary-request-a");
         long requestB = createServiceRequest(VENDOR_B_TENANT, onlineOrderB, installationB, VENDOR_B,
             "p005-boundary-request-b");
+        db.update("UPDATE service_requests SET installation_id=NULL,assigned_to=NULL WHERE tenant_id=? AND id=?",
+            VENDOR_A_TENANT, requestA);
+        assertThat(db.queryForObject("SELECT installation_id FROM service_requests WHERE tenant_id=? AND id=?",
+            Long.class, VENDOR_A_TENANT, requestA)).isNull();
+        assertThat(db.queryForObject("SELECT assigned_to FROM service_requests WHERE tenant_id=? AND id=?",
+            String.class, VENDOR_A_TENANT, requestA)).isNull();
+        db.update("UPDATE service_requests SET installation_id=?,assigned_to=? WHERE tenant_id=? AND id=?",
+            installationA, VENDOR_A, VENDOR_A_TENANT, requestA);
 
         String visitSql = """
             INSERT INTO service_visits(visit_key,tenant_id,case_type,warranty_claim_id,service_request_id,
@@ -134,9 +142,13 @@ class P005OperationalTenantDmlIsolationTest {
         long warrantyA = createWarranty(VENDOR_A_TENANT, onlineOrderA, VENDOR_A_PRODUCT_ID,
             installationA, VENDOR_A);
         long warrantyB = createWarranty(VENDOR_B_TENANT, onlineOrderB, VENDOR_B_PRODUCT_ID,
-            installationB, VENDOR_B);
+            null, VENDOR_B);
+        assertThat(db.queryForObject("SELECT installation_id FROM warranty_records WHERE tenant_id=? AND id=?",
+            Long.class, VENDOR_B_TENANT, warrantyB)).isNull();
         long claimA = createWarrantyClaim(VENDOR_A_TENANT, warrantyA, VENDOR_A);
-        long claimB = createWarrantyClaim(VENDOR_B_TENANT, warrantyB, VENDOR_B);
+        long claimB = createWarrantyClaim(VENDOR_B_TENANT, warrantyB, null);
+        assertThat(db.queryForObject("SELECT assigned_to FROM warranty_claims WHERE tenant_id=? AND id=?",
+            String.class, VENDOR_B_TENANT, claimB)).isNull();
         rejects("warranty claim cross-tenant update", () -> db.update("""
             UPDATE warranty_claims SET tenant_id=? WHERE tenant_id=? AND id=?
             """, VENDOR_B_TENANT, VENDOR_A_TENANT, claimA));
@@ -657,6 +669,8 @@ class P005OperationalTenantDmlIsolationTest {
             """;
         db.update(checklist, VENDOR_A_TENANT, installationA);
         db.update(checklist, VENDOR_B_TENANT, installationB);
+        assertThat(db.queryForObject("SELECT completed_by FROM installation_checklist_items WHERE tenant_id=? AND installation_id=? AND item_key='P005-SAFETY'",
+            String.class, VENDOR_A_TENANT, installationA)).isNull();
         // Positive control for the nullable tenant-qualified completion actor:
         // a completed checklist item accepts an employee from the same tenant.
         db.update("""
@@ -885,6 +899,10 @@ class P005OperationalTenantDmlIsolationTest {
 
         Long claimSlaA = createClaimSla(VENDOR_A_TENANT, claimA);
         Long claimSlaB = createClaimSla(VENDOR_B_TENANT, claimB);
+        assertThat(db.queryForObject("SELECT service_request_id FROM service_case_sla WHERE tenant_id=? AND id=?",
+            Long.class, VENDOR_A_TENANT, claimSlaA)).isNull();
+        assertThat(db.queryForObject("SELECT warranty_claim_id FROM service_case_sla WHERE tenant_id=? AND id=?",
+            Long.class, VENDOR_A_TENANT, slaA)).isNull();
         java.sql.Timestamp claimSlaOpened = java.sql.Timestamp.from(java.time.Instant.now());
         java.sql.Timestamp claimSlaResponseDue = java.sql.Timestamp.from(java.time.Instant.now().plusSeconds(3600));
         java.sql.Timestamp claimSlaResolutionDue = java.sql.Timestamp.from(java.time.Instant.now().plusSeconds(14400));
@@ -936,6 +954,10 @@ class P005OperationalTenantDmlIsolationTest {
             """;
         db.update(claimVisit, "p005-claim-visit-a", VENDOR_A_TENANT, claimA, VENDOR_A, VENDOR_A, VENDOR_A);
         db.update(claimVisit, "p005-claim-visit-b", VENDOR_B_TENANT, claimB, VENDOR_B, VENDOR_B, VENDOR_B);
+        assertThat(db.queryForObject("SELECT service_request_id FROM service_visits WHERE tenant_id=? AND visit_key=?",
+            Long.class, VENDOR_A_TENANT, "p005-claim-visit-a")).isNull();
+        assertThat(db.queryForObject("SELECT warranty_claim_id FROM service_visits WHERE tenant_id=? AND visit_key=?",
+            Long.class, VENDOR_A_TENANT, "p005-dml-visit-a")).isNull();
         rejects("service visit foreign warranty claim INSERT", () -> db.update(claimVisit,
             "p005-claim-visit-foreign-claim", VENDOR_A_TENANT, claimB, VENDOR_A, VENDOR_A, VENDOR_A));
         rejects("service visit foreign assignee INSERT", () -> db.update(claimVisit,
@@ -1126,7 +1148,7 @@ class P005OperationalTenantDmlIsolationTest {
             Long.class, tenant, claim);
     }
 
-    private long createWarranty(long tenant, String order, long product, long installation, String actor) {
+    private long createWarranty(long tenant, String order, long product, Long installation, String actor) {
         db.update("""
             INSERT INTO warranty_records(tenant_id,order_id,product_id,installation_id,coverage_start_date,
                 coverage_end_date,terms_summary,registration_reason,registered_by,registered_at)

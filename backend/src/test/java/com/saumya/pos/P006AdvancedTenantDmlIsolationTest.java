@@ -173,6 +173,10 @@ class P006AdvancedTenantDmlIsolationTest {
     void transferSerialPositionMovementAndShipmentInstallationLinksRejectForeignParents() {
         seedTransfer(TRANSFER_A, VENDOR_A_TENANT, VENDOR_A_BRANCH, BRANCH_A2,
             VENDOR_A_PRODUCT_ID, VENDOR_A, "p006-transfer-a-key");
+        assertThat(db.queryForObject("SELECT source_warehouse_id FROM inventory_transfers WHERE tenant_id=? AND id=?",
+            Long.class, VENDOR_A_TENANT, TRANSFER_A)).isNull();
+        assertThat(db.queryForObject("SELECT destination_warehouse_id FROM inventory_transfers WHERE tenant_id=? AND id=?",
+            Long.class, VENDOR_A_TENANT, TRANSFER_A)).isNull();
 
         // Warehouse-to-warehouse transfer controls cover the composite
         // (tenant, branch, warehouse) parents independently of branch-only transfers.
@@ -262,6 +266,12 @@ class P006AdvancedTenantDmlIsolationTest {
             String.class, VENDOR_A_TENANT, TRANSFER_A)).isEqualTo(VENDOR_A);
         db.update("UPDATE inventory_transfers SET completed_by=NULL WHERE tenant_id=? AND id=?",
             VENDOR_A_TENANT, TRANSFER_A);
+        assertThat(db.queryForObject("SELECT approved_by FROM inventory_transfers WHERE tenant_id=? AND id=?",
+            String.class, VENDOR_A_TENANT, TRANSFER_A)).isNull();
+        assertThat(db.queryForObject("SELECT dispatched_by FROM inventory_transfers WHERE tenant_id=? AND id=?",
+            String.class, VENDOR_A_TENANT, TRANSFER_A)).isNull();
+        assertThat(db.queryForObject("SELECT completed_by FROM inventory_transfers WHERE tenant_id=? AND id=?",
+            String.class, VENDOR_A_TENANT, TRANSFER_A)).isNull();
         rejects("inventory transfer UPDATE foreign source branch", () -> db.update(
             "UPDATE inventory_transfers SET source_branch_id=? WHERE tenant_id=? AND id=?",
             VENDOR_B_BRANCH, VENDOR_A_TENANT, TRANSFER_A));
@@ -298,6 +308,12 @@ class P006AdvancedTenantDmlIsolationTest {
             """;
         db.update(positionSql, VENDOR_A_TENANT, serialA, VENDOR_A_PRODUCT_ID, VENDOR_A_BRANCH);
         db.update(positionSql, VENDOR_B_TENANT, serialB, VENDOR_B_PRODUCT_ID, VENDOR_B_BRANCH);
+        assertThat(db.queryForObject("SELECT warehouse_id FROM inventory_serial_asset_positions WHERE tenant_id=? AND serial_asset_id=?",
+            Long.class, VENDOR_A_TENANT, serialA)).isNull();
+        assertThat(db.queryForObject("SELECT reserved_transfer_id FROM inventory_serial_asset_positions WHERE tenant_id=? AND serial_asset_id=?",
+            String.class, VENDOR_A_TENANT, serialA)).isNull();
+        assertThat(db.queryForObject("SELECT in_transit_transfer_id FROM inventory_serial_asset_positions WHERE tenant_id=? AND serial_asset_id=?",
+            String.class, VENDOR_A_TENANT, serialA)).isNull();
 
         // A second received serial can be held in a tenant-owned warehouse.
         db.update("""
@@ -328,6 +344,8 @@ class P006AdvancedTenantDmlIsolationTest {
             String.class, VENDOR_A_TENANT, serialA)).isEqualTo(TRANSFER_A);
         db.update("UPDATE inventory_serial_asset_positions SET status='AVAILABLE',reserved_transfer_id=NULL WHERE tenant_id=? AND serial_asset_id=?",
             VENDOR_A_TENANT, serialA);
+        assertThat(db.queryForObject("SELECT reserved_transfer_id FROM inventory_serial_asset_positions WHERE tenant_id=? AND serial_asset_id=?",
+            String.class, VENDOR_A_TENANT, serialA)).isNull();
         db.update("UPDATE inventory_serial_asset_positions SET status='IN_TRANSIT',location_type='IN_TRANSIT',in_transit_transfer_id=? WHERE tenant_id=? AND serial_asset_id=?",
             TRANSFER_A, VENDOR_A_TENANT, serialA);
         assertThat(db.queryForObject("SELECT in_transit_transfer_id FROM inventory_serial_asset_positions WHERE tenant_id=? AND serial_asset_id=?",
@@ -394,6 +412,8 @@ class P006AdvancedTenantDmlIsolationTest {
             VENDOR_A_BRANCH, VENDOR_A_PRODUCT_ID, "p006-movement-a", VENDOR_A);
         db.update(movementSql, "p006-transfer-movement-b", VENDOR_B_TENANT, TRANSFER_B,
             VENDOR_B_BRANCH, VENDOR_B_PRODUCT_ID, "p006-movement-b", VENDOR_B);
+        assertThat(db.queryForObject("SELECT warehouse_id FROM inventory_transfer_movements WHERE tenant_id=? AND id=?",
+            Long.class, VENDOR_A_TENANT, "p006-transfer-movement-a")).isNull();
         String warehouseMovementSql = """
             INSERT INTO inventory_transfer_movements(id,tenant_id,transfer_id,location_type,warehouse_id,
                 branch_id,product_id,movement_type,quantity_delta,movement_key,actor_username,occurred_at)

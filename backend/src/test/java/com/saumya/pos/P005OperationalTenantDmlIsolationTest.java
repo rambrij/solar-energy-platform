@@ -341,11 +341,15 @@ class P005OperationalTenantDmlIsolationTest {
             INSERT INTO pos_active_drafts(tenant_id,branch_id,cashier,session_id,order_reference)
             VALUES(?,?,?,?,?)
             """;
+        // FK-PROOF: fk_pos_active_draft_order same-tenant positive INSERT
         db.update(activeDraft, VENDOR_A_TENANT, VENDOR_A_BRANCH, VENDOR_A, SESSION_A, posDraftA);
         db.update(activeDraft, VENDOR_B_TENANT, VENDOR_B_BRANCH, VENDOR_B, SESSION_B, posDraftB);
-        rejects("active draft cross-tenant update", () -> db.update("""
-            UPDATE pos_active_drafts SET tenant_id=? WHERE tenant_id=? AND order_reference=?
-            """, VENDOR_B_TENANT, VENDOR_A_TENANT, posDraftA));
+        // FK-PROOF: fk_pos_active_draft_order tenant-substitution UPDATE
+        rejects("active draft order tenant substitution", () -> db.update("""
+            UPDATE pos_active_drafts SET tenant_id=?,branch_id=?,cashier=?,session_id=?
+            WHERE tenant_id=? AND order_reference=?
+            """, VENDOR_B_TENANT, VENDOR_B_BRANCH, VENDOR_B, SESSION_B, VENDOR_A_TENANT, posDraftA));
+        // FK-PROOF: fk_pos_active_draft_order foreign-parent UPDATE
         rejects("active draft UPDATE foreign order", () -> db.update(
             "UPDATE pos_active_drafts SET order_reference=? WHERE tenant_id=? AND order_reference=?",
             posDraftB, VENDOR_A_TENANT, posDraftA));
@@ -355,6 +359,7 @@ class P005OperationalTenantDmlIsolationTest {
         rejects("active draft UPDATE foreign cashier", () -> db.update(
             "UPDATE pos_active_drafts SET cashier=? WHERE tenant_id=? AND order_reference=?",
             VENDOR_B, VENDOR_A_TENANT, posDraftA));
+        // FK-PROOF: fk_pos_active_draft_order foreign-parent INSERT
         rejects("active draft foreign order/session", () -> db.update(activeDraft,
             VENDOR_A_TENANT, VENDOR_A_BRANCH, VENDOR_A, SESSION_A, posDraftB));
         rejects("active draft orphan order", () -> db.update(activeDraft,
@@ -370,20 +375,25 @@ class P005OperationalTenantDmlIsolationTest {
             INSERT INTO pos_drawer_tenders(id,tenant_id,branch_id,session_id,order_reference,cash_received,change_given)
             VALUES(?,?,?,?,?,100,0)
             """;
+        // FK-PROOF: fk_pos_drawer_tender_order same-tenant positive INSERT
         db.update(drawer, "p005-drawer-a", VENDOR_A_TENANT, VENDOR_A_BRANCH, SESSION_A, posDraftA);
         db.update(drawer, "p005-drawer-b", VENDOR_B_TENANT, VENDOR_B_BRANCH, SESSION_B, posDraftB);
-        rejects("drawer tender cross-tenant update", () -> db.update("""
-            UPDATE pos_drawer_tenders SET tenant_id=? WHERE tenant_id=? AND id=?
-            """, VENDOR_B_TENANT, VENDOR_A_TENANT, "p005-drawer-a"));
+        // FK-PROOF: fk_pos_drawer_tender_order tenant-substitution UPDATE
+        rejects("drawer tender order tenant substitution", () -> db.update("""
+            UPDATE pos_drawer_tenders SET tenant_id=?,branch_id=?,session_id=?
+            WHERE tenant_id=? AND id=?
+            """, VENDOR_B_TENANT, VENDOR_B_BRANCH, SESSION_B, VENDOR_A_TENANT, "p005-drawer-a"));
         rejects("drawer tender UPDATE foreign branch", () -> db.update(
             "UPDATE pos_drawer_tenders SET branch_id=? WHERE tenant_id=? AND id=?",
             VENDOR_B_BRANCH, VENDOR_A_TENANT, "p005-drawer-a"));
         rejects("drawer tender UPDATE foreign session", () -> db.update(
             "UPDATE pos_drawer_tenders SET session_id=? WHERE tenant_id=? AND id=?",
             SESSION_B, VENDOR_A_TENANT, "p005-drawer-a"));
+        // FK-PROOF: fk_pos_drawer_tender_order foreign-parent UPDATE
         rejects("drawer tender UPDATE foreign order", () -> db.update(
             "UPDATE pos_drawer_tenders SET order_reference=? WHERE tenant_id=? AND id=?",
             posDraftB, VENDOR_A_TENANT, "p005-drawer-a"));
+        // FK-PROOF: fk_pos_drawer_tender_order foreign-parent INSERT
         rejects("drawer tender foreign session/order", () -> db.update(drawer,
             "p005-drawer-a-foreign", VENDOR_A_TENANT, VENDOR_A_BRANCH, SESSION_A, posDraftB));
         rejects("drawer tender orphan order", () -> db.update(drawer,
@@ -400,16 +410,35 @@ class P005OperationalTenantDmlIsolationTest {
                 request_hash,reason,proof,proof_note,state,created_at)
             VALUES(?,?,?,?,?,?,?,?,'P005 return','ORDER_AND_ITEM_VERIFIED','P005 verified item','REQUESTED',CURRENT_TIMESTAMP)
             """;
+        // FK-PROOF: pos_returns_ibfk_1 same-tenant positive INSERT
+        // FK-PROOF: pos_returns_ibfk_2 same-tenant positive INSERT
         db.update(posReturn, "p005-return-a", VENDOR_A_TENANT, VENDOR_A_BRANCH, posPaidA,
             VENDOR_A, SESSION_A, "p005-return-a-key", "1".repeat(64));
         db.update(posReturn, "p005-return-b", VENDOR_B_TENANT, VENDOR_B_BRANCH, posPaidB,
             VENDOR_B, SESSION_B, "p005-return-b-key", "2".repeat(64));
-        rejects("POS return cross-tenant update", () -> db.update("""
-            UPDATE pos_returns SET tenant_id=? WHERE tenant_id=? AND id=?
-            """, VENDOR_B_TENANT, VENDOR_A_TENANT, "p005-return-a"));
+        // FK-PROOF: pos_returns_ibfk_1 foreign-parent UPDATE
+        rejects("POS return UPDATE foreign order", () -> db.update(
+            "UPDATE pos_returns SET order_id=? WHERE tenant_id=? AND id=?",
+            posPaidB, VENDOR_A_TENANT, "p005-return-a"));
+        // FK-PROOF: pos_returns_ibfk_2 foreign-parent UPDATE
+        rejects("POS return UPDATE foreign session", () -> db.update(
+            "UPDATE pos_returns SET requester=?,session_id=? WHERE tenant_id=? AND id=?",
+            VENDOR_B, SESSION_B, VENDOR_A_TENANT, "p005-return-a"));
+        // FK-PROOF: pos_returns_ibfk_1 tenant-substitution UPDATE
+        rejects("POS return order tenant substitution", () -> db.update("""
+            UPDATE pos_returns SET tenant_id=?,branch_id=?,requester=?,session_id=?
+            WHERE tenant_id=? AND id=?
+            """, VENDOR_B_TENANT, VENDOR_B_BRANCH, VENDOR_B, SESSION_B, VENDOR_A_TENANT, "p005-return-a"));
+        // FK-PROOF: pos_returns_ibfk_2 tenant-substitution UPDATE
+        rejects("POS return session tenant substitution", () -> db.update("""
+            UPDATE pos_returns SET tenant_id=?,branch_id=?,order_id=?
+            WHERE tenant_id=? AND id=?
+            """, VENDOR_B_TENANT, VENDOR_B_BRANCH, posPaidB, VENDOR_A_TENANT, "p005-return-a"));
+        // FK-PROOF: pos_returns_ibfk_1 foreign-parent INSERT
         rejects("return foreign order", () -> db.update(posReturn,
             "p005-return-a-foreign", VENDOR_A_TENANT, VENDOR_A_BRANCH, posPaidB,
             VENDOR_A, SESSION_A, "p005-return-a-foreign-key", "3".repeat(64)));
+        // FK-PROOF: pos_returns_ibfk_2 foreign-parent INSERT
         rejects("return foreign session", () -> db.update(posReturn,
             "p005-return-a-foreign-session", VENDOR_A_TENANT, VENDOR_A_BRANCH, posPaidA,
             VENDOR_B, SESSION_B, "p005-return-a-foreign-session-key", "4".repeat(64)));
@@ -427,23 +456,36 @@ class P005OperationalTenantDmlIsolationTest {
             INSERT INTO pos_return_items(tenant_id,return_id,order_id,product_id,name,quantity)
             VALUES(?,?,?,?,?,1)
             """;
+        // FK-PROOF: pos_return_items_ibfk_1 same-tenant positive INSERT
+        // FK-PROOF: pos_return_items_ibfk_2 same-tenant positive INSERT
         db.update(returnItem, VENDOR_A_TENANT, "p005-return-a", posPaidA, VENDOR_A_PRODUCT_ID, "Vendor A returned item");
         db.update(returnItem, VENDOR_B_TENANT, "p005-return-b", posPaidB, VENDOR_B_PRODUCT_ID, "Vendor B returned item");
+        // FK-PROOF: pos_return_items_ibfk_1 foreign-parent INSERT
         rejects("return item foreign return/order/product", () -> db.update(returnItem,
             VENDOR_A_TENANT, "p005-return-b", posPaidA, VENDOR_A_PRODUCT_ID, "Foreign return"));
+        // FK-PROOF: pos_return_items_ibfk_2 foreign-parent INSERT
         rejects("return item foreign product", () -> db.update(returnItem,
             VENDOR_A_TENANT, "p005-return-a", posPaidA, VENDOR_B_PRODUCT_ID, "Foreign product"));
         rejects("return item orphan return", () -> db.update(returnItem,
             VENDOR_A_TENANT, "p005-missing-return", posPaidA, VENDOR_A_PRODUCT_ID, "Orphan return"));
+        // FK-PROOF: pos_return_items_ibfk_1 foreign-parent UPDATE
         rejects("return item UPDATE foreign return", () -> db.update(
             "UPDATE pos_return_items SET return_id=? WHERE tenant_id=? AND return_id=?",
             "p005-return-b", VENDOR_A_TENANT, "p005-return-a"));
+        // FK-PROOF: pos_return_items_ibfk_2 foreign-parent UPDATE
         rejects("return item UPDATE foreign order item", () -> db.update(
             "UPDATE pos_return_items SET product_id=? WHERE tenant_id=? AND return_id=?",
             VENDOR_B_PRODUCT_ID, VENDOR_A_TENANT, "p005-return-a"));
-        rejects("return item UPDATE tenant substitution", () -> db.update(
-            "UPDATE pos_return_items SET tenant_id=? WHERE tenant_id=? AND return_id=?",
-            VENDOR_B_TENANT, VENDOR_A_TENANT, "p005-return-a"));
+        // FK-PROOF: pos_return_items_ibfk_1 tenant-substitution UPDATE
+        rejects("return item parent tenant substitution", () -> db.update("""
+            UPDATE pos_return_items SET tenant_id=?,order_id=?,product_id=?
+            WHERE tenant_id=? AND return_id=?
+            """, VENDOR_B_TENANT, posPaidB, VENDOR_B_PRODUCT_ID, VENDOR_A_TENANT, "p005-return-a"));
+        // FK-PROOF: pos_return_items_ibfk_2 tenant-substitution UPDATE
+        rejects("return item order-item tenant substitution", () -> db.update("""
+            UPDATE pos_return_items SET tenant_id=?,return_id=?
+            WHERE tenant_id=? AND return_id=?
+            """, VENDOR_B_TENANT, "p005-return-b", VENDOR_A_TENANT, "p005-return-a"));
 
         String returnEvent = """
             INSERT INTO pos_return_events(id,tenant_id,return_id,actor,action,note,created_at)
@@ -471,19 +513,41 @@ class P005OperationalTenantDmlIsolationTest {
                 cashier,return_requester,session_id,idempotency_key,request_hash,quote_hash,amount,reason,paid_at)
             VALUES(?,?,?,?,?,? ,?,?,?, ?,?,?,10.00,'P005 refund',CURRENT_TIMESTAMP)
             """;
+        // FK-PROOF: pos_cash_refunds_ibfk_1 same-tenant positive INSERT
+        // FK-PROOF: pos_cash_refunds_ibfk_2 same-tenant positive INSERT
+        // FK-PROOF: pos_cash_refunds_ibfk_3 same-tenant positive INSERT
         db.update(refund, "p005-refund-a", VENDOR_A_TENANT, VENDOR_A_BRANCH, "p005-return-a",
             posPaidA, 5001L, VENDOR_A, CUSTOMER_A, SESSION_A,
             "p005-refund-a-key", "7".repeat(64), "8".repeat(64));
         db.update(refund, "p005-refund-b", VENDOR_B_TENANT, VENDOR_B_BRANCH, "p005-return-b",
             posPaidB, 5002L, VENDOR_B, CUSTOMER_B, SESSION_B,
             "p005-refund-b-key", "9".repeat(64), "a".repeat(64));
-        rejects("POS cash refund cross-tenant update", () -> db.update("""
-            UPDATE pos_cash_refunds SET tenant_id=? WHERE tenant_id=? AND id=?
-            """, VENDOR_B_TENANT, VENDOR_A_TENANT, "p005-refund-a"));
+        // FK-PROOF: pos_cash_refunds_ibfk_1 tenant-substitution UPDATE
+        rejects("cash refund return tenant substitution", () -> db.update("""
+            UPDATE pos_cash_refunds SET tenant_id=?,branch_id=?,order_id=?,cashier=?,session_id=?
+            WHERE tenant_id=? AND id=?
+            """, VENDOR_B_TENANT, VENDOR_B_BRANCH, posPaidB, VENDOR_B, SESSION_B, VENDOR_A_TENANT, "p005-refund-a"));
+        // FK-PROOF: pos_cash_refunds_ibfk_2 tenant-substitution UPDATE
+        rejects("cash refund order tenant substitution", () -> db.update("""
+            UPDATE pos_cash_refunds SET tenant_id=?,branch_id=?,return_id=?,cashier=?,session_id=?
+            WHERE tenant_id=? AND id=?
+            """, VENDOR_B_TENANT, VENDOR_B_BRANCH, "p005-return-b", VENDOR_B, SESSION_B, VENDOR_A_TENANT, "p005-refund-a"));
+        // FK-PROOF: pos_cash_refunds_ibfk_3 tenant-substitution UPDATE
+        rejects("cash refund session tenant substitution", () -> db.update("""
+            UPDATE pos_cash_refunds SET tenant_id=?,branch_id=?,return_id=?,order_id=?
+            WHERE tenant_id=? AND id=?
+            """, VENDOR_B_TENANT, VENDOR_B_BRANCH, "p005-return-b", posPaidB, VENDOR_A_TENANT, "p005-refund-a"));
+        // FK-PROOF: pos_cash_refunds_ibfk_1 foreign-parent INSERT
         rejects("refund foreign return/order", () -> db.update(refund,
             "p005-refund-a-foreign", VENDOR_A_TENANT, VENDOR_A_BRANCH, "p005-return-b",
             posPaidA, 5001L, VENDOR_A, CUSTOMER_A, SESSION_A,
             "p005-refund-a-foreign-key", "b".repeat(64), "c".repeat(64)));
+        // FK-PROOF: pos_cash_refunds_ibfk_2 foreign-parent INSERT
+        rejects("refund foreign order INSERT", () -> db.update(refund,
+            "p005-refund-a-foreign-order", VENDOR_A_TENANT, VENDOR_A_BRANCH, "p005-return-a",
+            posPaidB, 5001L, VENDOR_A, CUSTOMER_A, SESSION_A,
+            "p005-refund-a-foreign-order-key", "d".repeat(64), "e".repeat(64)));
+        // FK-PROOF: pos_cash_refunds_ibfk_3 foreign-parent INSERT
         rejects("refund foreign session", () -> db.update(refund,
             "p005-refund-a-foreign-session", VENDOR_A_TENANT, VENDOR_A_BRANCH, "p005-return-a",
             posPaidA, 5001L, VENDOR_B, CUSTOMER_A, SESSION_B,
@@ -492,12 +556,15 @@ class P005OperationalTenantDmlIsolationTest {
             "p005-refund-a-orphan", VENDOR_A_TENANT, VENDOR_A_BRANCH, "p005-missing-return",
             posPaidA, 5001L, VENDOR_A, CUSTOMER_A, SESSION_A,
             "p005-refund-a-orphan-key", "f".repeat(64), "0".repeat(64)));
+        // FK-PROOF: pos_cash_refunds_ibfk_1 foreign-parent UPDATE
         rejects("refund UPDATE foreign return", () -> db.update(
             "UPDATE pos_cash_refunds SET return_id=? WHERE tenant_id=? AND id=?",
             "p005-return-b", VENDOR_A_TENANT, "p005-refund-a"));
+        // FK-PROOF: pos_cash_refunds_ibfk_2 foreign-parent UPDATE
         rejects("refund UPDATE foreign order", () -> db.update(
             "UPDATE pos_cash_refunds SET order_id=? WHERE tenant_id=? AND id=?",
             posPaidB, VENDOR_A_TENANT, "p005-refund-a"));
+        // FK-PROOF: pos_cash_refunds_ibfk_3 foreign-parent UPDATE
         rejects("refund UPDATE foreign session", () -> db.update(
             "UPDATE pos_cash_refunds SET session_id=? WHERE tenant_id=? AND id=?",
             SESSION_B, VENDOR_A_TENANT, "p005-refund-a"));

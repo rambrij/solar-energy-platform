@@ -3827,14 +3827,36 @@
         }
       ],
       "evidence": {
-        "sameTenantPositiveInsert": "PENDING",
-        "foreignParentInsertRejected": "PENDING",
-        "foreignParentUpdateRejected": "PENDING",
-        "tenantSubstitutionUpdateRejected": "PENDING",
+        "sameTenantPositiveInsert": "PROVEN",
+        "foreignParentInsertRejected": "PROVEN",
+        "foreignParentUpdateRejected": "PROVEN",
+        "tenantSubstitutionUpdateRejected": "PROVEN",
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED"
+      "acceptanceStatus": "NOT_ACCEPTED",
+      "dmlEvidence": {
+        "sameTenantPositiveInsert": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "posProjectionsReturnsAndRefundChildrenRejectForeignSessionOrderAndReturn",
+          "marker": "FK-PROOF: fk_pos_active_draft_order same-tenant positive INSERT"
+        },
+        "foreignParentInsertRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "posProjectionsReturnsAndRefundChildrenRejectForeignSessionOrderAndReturn",
+          "marker": "FK-PROOF: fk_pos_active_draft_order foreign-parent INSERT"
+        },
+        "foreignParentUpdateRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "posProjectionsReturnsAndRefundChildrenRejectForeignSessionOrderAndReturn",
+          "marker": "FK-PROOF: fk_pos_active_draft_order foreign-parent UPDATE"
+        },
+        "tenantSubstitutionUpdateRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "posProjectionsReturnsAndRefundChildrenRejectForeignSessionOrderAndReturn",
+          "marker": "FK-PROOF: fk_pos_active_draft_order tenant-substitution UPDATE"
+        }
+      }
     },
     {
       "id": "pos_active_drafts_ibfk_1",
@@ -4005,14 +4027,36 @@
         }
       ],
       "evidence": {
-        "sameTenantPositiveInsert": "PENDING",
-        "foreignParentInsertRejected": "PENDING",
-        "foreignParentUpdateRejected": "PENDING",
-        "tenantSubstitutionUpdateRejected": "PENDING",
+        "sameTenantPositiveInsert": "PROVEN",
+        "foreignParentInsertRejected": "PROVEN",
+        "foreignParentUpdateRejected": "PROVEN",
+        "tenantSubstitutionUpdateRejected": "PROVEN",
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED"
+      "acceptanceStatus": "NOT_ACCEPTED",
+      "dmlEvidence": {
+        "sameTenantPositiveInsert": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "posProjectionsReturnsAndRefundChildrenRejectForeignSessionOrderAndReturn",
+          "marker": "FK-PROOF: fk_pos_drawer_tender_order same-tenant positive INSERT"
+        },
+        "foreignParentInsertRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "posProjectionsReturnsAndRefundChildrenRejectForeignSessionOrderAndReturn",
+          "marker": "FK-PROOF: fk_pos_drawer_tender_order foreign-parent INSERT"
+        },
+        "foreignParentUpdateRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "posProjectionsReturnsAndRefundChildrenRejectForeignSessionOrderAndReturn",
+          "marker": "FK-PROOF: fk_pos_drawer_tender_order foreign-parent UPDATE"
+        },
+        "tenantSubstitutionUpdateRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "posProjectionsReturnsAndRefundChildrenRejectForeignSessionOrderAndReturn",
+          "marker": "FK-PROOF: fk_pos_drawer_tender_order tenant-substitution UPDATE"
+        }
+      }
     },
     {
       "id": "fk_pos_drawer_tender_session",
@@ -4093,14 +4137,36 @@
         }
       ],
       "evidence": {
-        "sameTenantPositiveInsert": "PENDING",
-        "foreignParentInsertRejected": "PENDING",
-        "foreignParentUpdateRejected": "PENDING",
-        "tenantSubstitutionUpdateRejected": "PENDING",
+        "sameTenantPositiveInsert": "PROVEN",
+        "foreignParentInsertRejected": "PROVEN",
+        "foreignParentUpdateRejected": "PROVEN",
+        "tenantSubstitutionUpdateRejected": "PROVEN",
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED"
+      "acceptanceStatus": "NOT_ACCEPTED",
+      "dmlEvidence": {
+        "sameTenantPositiveInsert": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "posProjectionsReturnsAndRefundChildrenRejectForeignSessionOrderAndReturn",
+          "marker": "FK-PROOF: pos_returns_ibfk_1 same-tenant positive INSERT"
+        },
+        "foreignParentInsertRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "posProjectionsReturnsAndRefundChildrenRejectForeignSessionOrderAndReturn",
+          "marker": "FK-PROOF: pos_returns_ibfk_1 foreign-parent INSERT"
+        },
+        "foreignParentUpdateRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "posProjectionsReturnsAndRefundChildrenRejectForeignSessionOrderAndReturn",
+          "marker": "FK-PROOF: pos_returns_ibfk_1 foreign-parent UPDATE"
+        },
+        "tenantSubstitutionUpdateRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "posProjectionsReturnsAndRefundChildrenRejectForeignSessionOrderAndReturn",
+          "marker": "FK-PROOF: pos_returns_ibfk_1 tenant-substitution UPDATE"
+        }
+      }
     },
     {
       "id": "pos_returns_ibfk_2",
@@ -4143,14 +4209,36 @@
         }
       ],
       "evidence": {
-        "sameTenantPositiveInsert": "PENDING",
-        "foreignParentInsertRejected": "PENDING",
-        "foreignParentUpdateRejected": "PENDING",
-        "tenantSubstitutionUpdateRejected": "PENDING",
+        "sameTenantPositiveInsert": "PROVEN",
+        "foreignParentInsertRejected": "PROVEN",
+        "foreignParentUpdateRejected": "PROVEN",
+        "tenantSubstitutionUpdateRejected": "PROVEN",
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED"
+      "acceptanceStatus": "NOT_ACCEPTED",
+      "dmlEvidence": {
+        "sameTenantPositiveInsert": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "posProjectionsReturnsAndRefundChildrenRejectForeignSessionOrderAndReturn",
+          "marker": "FK-PROOF: pos_returns_ibfk_2 same-tenant positive INSERT"
+        },
+        "foreignParentInsertRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "posProjectionsReturnsAndRefundChildrenRejectForeignSessionOrderAndReturn",
+          "marker": "FK-PROOF: pos_returns_ibfk_2 foreign-parent INSERT"
+        },
+        "foreignParentUpdateRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "posProjectionsReturnsAndRefundChildrenRejectForeignSessionOrderAndReturn",
+          "marker": "FK-PROOF: pos_returns_ibfk_2 foreign-parent UPDATE"
+        },
+        "tenantSubstitutionUpdateRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "posProjectionsReturnsAndRefundChildrenRejectForeignSessionOrderAndReturn",
+          "marker": "FK-PROOF: pos_returns_ibfk_2 tenant-substitution UPDATE"
+        }
+      }
     },
     {
       "id": "receipt_document_audit_ibfk_1",
@@ -4513,14 +4601,36 @@
         }
       ],
       "evidence": {
-        "sameTenantPositiveInsert": "PENDING",
-        "foreignParentInsertRejected": "PENDING",
-        "foreignParentUpdateRejected": "PENDING",
-        "tenantSubstitutionUpdateRejected": "PENDING",
+        "sameTenantPositiveInsert": "PROVEN",
+        "foreignParentInsertRejected": "PROVEN",
+        "foreignParentUpdateRejected": "PROVEN",
+        "tenantSubstitutionUpdateRejected": "PROVEN",
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED"
+      "acceptanceStatus": "NOT_ACCEPTED",
+      "dmlEvidence": {
+        "sameTenantPositiveInsert": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "posProjectionsReturnsAndRefundChildrenRejectForeignSessionOrderAndReturn",
+          "marker": "FK-PROOF: pos_cash_refunds_ibfk_1 same-tenant positive INSERT"
+        },
+        "foreignParentInsertRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "posProjectionsReturnsAndRefundChildrenRejectForeignSessionOrderAndReturn",
+          "marker": "FK-PROOF: pos_cash_refunds_ibfk_1 foreign-parent INSERT"
+        },
+        "foreignParentUpdateRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "posProjectionsReturnsAndRefundChildrenRejectForeignSessionOrderAndReturn",
+          "marker": "FK-PROOF: pos_cash_refunds_ibfk_1 foreign-parent UPDATE"
+        },
+        "tenantSubstitutionUpdateRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "posProjectionsReturnsAndRefundChildrenRejectForeignSessionOrderAndReturn",
+          "marker": "FK-PROOF: pos_cash_refunds_ibfk_1 tenant-substitution UPDATE"
+        }
+      }
     },
     {
       "id": "pos_cash_refunds_ibfk_2",
@@ -4553,14 +4663,36 @@
         }
       ],
       "evidence": {
-        "sameTenantPositiveInsert": "PENDING",
-        "foreignParentInsertRejected": "PENDING",
-        "foreignParentUpdateRejected": "PENDING",
-        "tenantSubstitutionUpdateRejected": "PENDING",
+        "sameTenantPositiveInsert": "PROVEN",
+        "foreignParentInsertRejected": "PROVEN",
+        "foreignParentUpdateRejected": "PROVEN",
+        "tenantSubstitutionUpdateRejected": "PROVEN",
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED"
+      "acceptanceStatus": "NOT_ACCEPTED",
+      "dmlEvidence": {
+        "sameTenantPositiveInsert": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "posProjectionsReturnsAndRefundChildrenRejectForeignSessionOrderAndReturn",
+          "marker": "FK-PROOF: pos_cash_refunds_ibfk_2 same-tenant positive INSERT"
+        },
+        "foreignParentInsertRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "posProjectionsReturnsAndRefundChildrenRejectForeignSessionOrderAndReturn",
+          "marker": "FK-PROOF: pos_cash_refunds_ibfk_2 foreign-parent INSERT"
+        },
+        "foreignParentUpdateRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "posProjectionsReturnsAndRefundChildrenRejectForeignSessionOrderAndReturn",
+          "marker": "FK-PROOF: pos_cash_refunds_ibfk_2 foreign-parent UPDATE"
+        },
+        "tenantSubstitutionUpdateRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "posProjectionsReturnsAndRefundChildrenRejectForeignSessionOrderAndReturn",
+          "marker": "FK-PROOF: pos_cash_refunds_ibfk_2 tenant-substitution UPDATE"
+        }
+      }
     },
     {
       "id": "pos_cash_refunds_ibfk_3",
@@ -4595,14 +4727,36 @@
         }
       ],
       "evidence": {
-        "sameTenantPositiveInsert": "PENDING",
-        "foreignParentInsertRejected": "PENDING",
-        "foreignParentUpdateRejected": "PENDING",
-        "tenantSubstitutionUpdateRejected": "PENDING",
+        "sameTenantPositiveInsert": "PROVEN",
+        "foreignParentInsertRejected": "PROVEN",
+        "foreignParentUpdateRejected": "PROVEN",
+        "tenantSubstitutionUpdateRejected": "PROVEN",
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED"
+      "acceptanceStatus": "NOT_ACCEPTED",
+      "dmlEvidence": {
+        "sameTenantPositiveInsert": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "posProjectionsReturnsAndRefundChildrenRejectForeignSessionOrderAndReturn",
+          "marker": "FK-PROOF: pos_cash_refunds_ibfk_3 same-tenant positive INSERT"
+        },
+        "foreignParentInsertRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "posProjectionsReturnsAndRefundChildrenRejectForeignSessionOrderAndReturn",
+          "marker": "FK-PROOF: pos_cash_refunds_ibfk_3 foreign-parent INSERT"
+        },
+        "foreignParentUpdateRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "posProjectionsReturnsAndRefundChildrenRejectForeignSessionOrderAndReturn",
+          "marker": "FK-PROOF: pos_cash_refunds_ibfk_3 foreign-parent UPDATE"
+        },
+        "tenantSubstitutionUpdateRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "posProjectionsReturnsAndRefundChildrenRejectForeignSessionOrderAndReturn",
+          "marker": "FK-PROOF: pos_cash_refunds_ibfk_3 tenant-substitution UPDATE"
+        }
+      }
     },
     {
       "id": "pos_return_events_ibfk_1",
@@ -4703,14 +4857,36 @@
         }
       ],
       "evidence": {
-        "sameTenantPositiveInsert": "PENDING",
-        "foreignParentInsertRejected": "PENDING",
-        "foreignParentUpdateRejected": "PENDING",
-        "tenantSubstitutionUpdateRejected": "PENDING",
+        "sameTenantPositiveInsert": "PROVEN",
+        "foreignParentInsertRejected": "PROVEN",
+        "foreignParentUpdateRejected": "PROVEN",
+        "tenantSubstitutionUpdateRejected": "PROVEN",
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED"
+      "acceptanceStatus": "NOT_ACCEPTED",
+      "dmlEvidence": {
+        "sameTenantPositiveInsert": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "posProjectionsReturnsAndRefundChildrenRejectForeignSessionOrderAndReturn",
+          "marker": "FK-PROOF: pos_return_items_ibfk_1 same-tenant positive INSERT"
+        },
+        "foreignParentInsertRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "posProjectionsReturnsAndRefundChildrenRejectForeignSessionOrderAndReturn",
+          "marker": "FK-PROOF: pos_return_items_ibfk_1 foreign-parent INSERT"
+        },
+        "foreignParentUpdateRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "posProjectionsReturnsAndRefundChildrenRejectForeignSessionOrderAndReturn",
+          "marker": "FK-PROOF: pos_return_items_ibfk_1 foreign-parent UPDATE"
+        },
+        "tenantSubstitutionUpdateRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "posProjectionsReturnsAndRefundChildrenRejectForeignSessionOrderAndReturn",
+          "marker": "FK-PROOF: pos_return_items_ibfk_1 tenant-substitution UPDATE"
+        }
+      }
     },
     {
       "id": "pos_return_items_ibfk_2",
@@ -4751,14 +4927,36 @@
         }
       ],
       "evidence": {
-        "sameTenantPositiveInsert": "PENDING",
-        "foreignParentInsertRejected": "PENDING",
-        "foreignParentUpdateRejected": "PENDING",
-        "tenantSubstitutionUpdateRejected": "PENDING",
+        "sameTenantPositiveInsert": "PROVEN",
+        "foreignParentInsertRejected": "PROVEN",
+        "foreignParentUpdateRejected": "PROVEN",
+        "tenantSubstitutionUpdateRejected": "PROVEN",
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED"
+      "acceptanceStatus": "NOT_ACCEPTED",
+      "dmlEvidence": {
+        "sameTenantPositiveInsert": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "posProjectionsReturnsAndRefundChildrenRejectForeignSessionOrderAndReturn",
+          "marker": "FK-PROOF: pos_return_items_ibfk_2 same-tenant positive INSERT"
+        },
+        "foreignParentInsertRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "posProjectionsReturnsAndRefundChildrenRejectForeignSessionOrderAndReturn",
+          "marker": "FK-PROOF: pos_return_items_ibfk_2 foreign-parent INSERT"
+        },
+        "foreignParentUpdateRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "posProjectionsReturnsAndRefundChildrenRejectForeignSessionOrderAndReturn",
+          "marker": "FK-PROOF: pos_return_items_ibfk_2 foreign-parent UPDATE"
+        },
+        "tenantSubstitutionUpdateRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "posProjectionsReturnsAndRefundChildrenRejectForeignSessionOrderAndReturn",
+          "marker": "FK-PROOF: pos_return_items_ibfk_2 tenant-substitution UPDATE"
+        }
+      }
     },
     {
       "id": "fk_return_dispositions_pos_stock_location",

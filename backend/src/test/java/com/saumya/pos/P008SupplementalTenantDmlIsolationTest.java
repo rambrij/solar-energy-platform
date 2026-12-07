@@ -785,6 +785,7 @@ class P008SupplementalTenantDmlIsolationTest {
             UPDATE service_sla_escalations SET status='OPEN',acknowledged_by=NULL,
                 acknowledged_at=NULL,acknowledgement_note=NULL WHERE tenant_id=? AND id=?
             """, VENDOR_A_TENANT, escalationA);
+        // FK-PROOF: fk_service_sla_escalation_ack_actor nullable-reference accepted
         assertThat(db.queryForObject("SELECT acknowledged_by FROM service_sla_escalations WHERE tenant_id=? AND id=?",
             String.class, VENDOR_A_TENANT, escalationA)).isNull();
         // FK-PROOF: fk_service_sla_escalation_ack_actor foreign-parent UPDATE

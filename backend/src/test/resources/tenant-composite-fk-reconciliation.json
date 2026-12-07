@@ -12858,8 +12858,8 @@
           "marker": "FK-PROOF: fk_shipment_serial_asset_receipt_source nullable-reference accepted"
         },
         "immutableAuditOrEventUpdateDeleteRejected": {
-          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
-          "method": "shipmentSerialInstallationServiceAndWarrantyChildrenRejectForeignOwners",
+          "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
+          "method": "transferSerialPositionMovementAndShipmentInstallationLinksRejectForeignParents",
           "marker": "FK-PROOF: fk_shipment_serial_asset_receipt_source immutable audit/event UPDATE DELETE rejection"
         }
       },

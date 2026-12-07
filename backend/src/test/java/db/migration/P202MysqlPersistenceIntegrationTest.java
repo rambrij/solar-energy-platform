@@ -1803,7 +1803,7 @@ class P202MysqlPersistenceIntegrationTest {
             assertForeignKeyRejected("employee_role_assignments same-tenant foreign branch INSERT", () -> db.update("""
                     INSERT INTO employee_role_assignments
                     (tenant_id,branch_id,username,role_id,active,assigned_by)
-                    VALUES(996001,996011,'p2-composite-branch',996031,TRUE,'p2-composite-a')
+                    VALUES(996001,996011,'p2-composite-branch14',996031,TRUE,'p2-composite-a')
                     """));
             assertForeignKeyRejected("employee_role_assignments same-tenant branch UPDATE",
                     () -> db.update("UPDATE employee_role_assignments SET branch_id=996011 WHERE tenant_id=996001 AND username='p2-composite-branch' AND role_id=996031"));

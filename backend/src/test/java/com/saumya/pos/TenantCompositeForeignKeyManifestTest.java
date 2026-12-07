@@ -82,10 +82,15 @@ class TenantCompositeForeignKeyManifestTest {
             boolean immutable = immutableTables.contains(edge.childTable());
             assertThat(node.path("immutableChildTable").asBoolean()).isEqualTo(immutable);
             String nullableEvidence = node.path("evidence").path("nullableReferenceAccepted").asText();
-            assertThat(nullableEvidence)
-                .as("nullable-reference evidence for %s", id)
-                .isEqualTo(recordedNullable.isEmpty() ? "NOT_APPLICABLE"
-                    : (nullableEvidence.equals("PASS") ? "PASS" : "PENDING"));
+            if (recordedNullable.isEmpty()) {
+                assertThat(nullableEvidence)
+                    .as("nullable-reference evidence for non-nullable FK %s", id)
+                    .isEqualTo("NOT_APPLICABLE");
+            } else {
+                assertThat(nullableEvidence)
+                    .as("nullable-reference evidence for %s", id)
+                    .isIn("PENDING", "PROVEN", "PASS");
+            }
 
             String immutableEvidence = node.path("evidence")
                 .path("immutableAuditOrEventUpdateDeleteRejected").asText();

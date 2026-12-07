@@ -499,3 +499,13 @@ No production authorization, tenant boundary, repository query, schema, API or b
 - GAP-01 remains IN PROGRESS: the full persisted role × tenant × branch × assigned-resource matrix and the direct-denial or explicit source-backed public/trusted caller classification for all inventoried public methods are still outstanding.
 
 No production authorization policy, tenant boundary, permission grant, repository query, schema, API or business rule was changed in this increment.
+
+
+## 31. GAP-01 refund and return read-service denial increment — 2026-12-07
+
+- Extended `RefundHistoryServiceTest`, `RefundReportServiceTest`, `ReturnAuditServiceTest` and `ReturnQueueServiceTest` with direct missing-permission denial cases.
+- Each denied call retains a valid vendor tenant/branch actor scope, returns 403 from the service authorization boundary, and proves that no refund aggregate, return case or return event repository is read.
+- The existing positive-path and input-validation checks remain unchanged. Controller-level authorization, tenant/branch scoping and assigned-register requirements are preserved.
+- GAP-01 remains IN PROGRESS: these four service methods add targeted direct-denial evidence but do not complete the full persisted role × tenant × branch × assigned-resource selector matrix or the remaining 407-method evidence classification.
+
+No production authorization policy, permission grant, tenant boundary, query, schema, API or business rule was changed in this increment.

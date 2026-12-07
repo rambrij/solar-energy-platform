@@ -132,7 +132,7 @@ class TenantCompositeForeignKeyManifestTest {
         int start = -1;
         if (create.find()) start = create.start();
         assertThat(start).as("CREATE TABLE %s exists", table).isGreaterThanOrEqualTo(0);
-        int end = schema.indexOf("\\n);", start);
+        int end = schema.indexOf("\n);", start);
         assertThat(end).as("CREATE TABLE %s terminates", table).isGreaterThan(start);
         String ddl = schema.substring(start, end);
         Set<String> nullable = new LinkedHashSet<>();
@@ -151,8 +151,8 @@ class TenantCompositeForeignKeyManifestTest {
             }
             if (declaration == null) continue;
             String normalized = declaration.toUpperCase(Locale.ROOT);
-            if (normalized.matches(".*\\\\bNULL\\\\b.*")
-                && !normalized.matches(".*\\\\bNOT\\\\s+NULL\\\\b.*")) {
+            if (normalized.matches(".*\\bNULL\\b.*")
+                && !normalized.matches(".*\\bNOT\\s+NULL\\b.*")) {
                 nullable.add(column);
             }
         }

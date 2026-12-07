@@ -116,6 +116,8 @@ class P005OperationalTenantDmlIsolationTest {
             "p005-boundary-request-a");
         long requestB = createServiceRequest(VENDOR_B_TENANT, onlineOrderB, installationB, VENDOR_B,
             "p005-boundary-request-b");
+        // FK-PROOF: fk_service_request_installation nullable-reference accepted
+        // FK-PROOF: fk_service_request_assignee nullable-reference accepted
         db.update("UPDATE service_requests SET installation_id=NULL,assigned_to=NULL WHERE tenant_id=? AND id=?",
             VENDOR_A_TENANT, requestA);
         assertThat(db.queryForObject("SELECT installation_id FROM service_requests WHERE tenant_id=? AND id=?",
@@ -148,6 +150,7 @@ class P005OperationalTenantDmlIsolationTest {
             Long.class, VENDOR_B_TENANT, warrantyB)).isNull();
         long claimA = createWarrantyClaim(VENDOR_A_TENANT, warrantyA, VENDOR_A);
         long claimB = createWarrantyClaim(VENDOR_B_TENANT, warrantyB, null);
+        // FK-PROOF: fk_warranty_claim_assignee nullable-reference accepted
         assertThat(db.queryForObject("SELECT assigned_to FROM warranty_claims WHERE tenant_id=? AND id=?",
             String.class, VENDOR_B_TENANT, claimB)).isNull();
         rejects("warranty claim cross-tenant update", () -> db.update("""

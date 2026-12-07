@@ -507,6 +507,7 @@ class P007CrmQuotationAndAuditTenantDmlIsolationTest {
         // Positive control for the nullable tenant-qualified converted-order
         // relationship: a CONVERTED quotation may point to its own tenant's
         // existing POS order. Keep this distinct from the foreign-order probes.
+        // FK-PROOF: fk_quotation_order same-tenant positive INSERT
         db.update("""
             INSERT INTO quotations(tenant_id,enquiry_id,customer_id,accepted_revision_number,
                 accepted_by_customer_id,accepted_at,converted_order_id,status,latest_revision_number,

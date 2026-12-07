@@ -37,9 +37,9 @@ class TenantCompositeForeignKeyManifestTest {
             String id = node.path("id").asText();
             Edge edge = new Edge(
                 node.path("childTable").asText(),
-                strings(node.path("childColumns")),
+                stringList(node.path("childColumns")),
                 node.path("parentTable").asText(),
-                strings(node.path("parentColumns")));
+                stringList(node.path("parentColumns")));
             assertThat(recorded.put(id, edge))
                 .as("duplicate FK edge in reconciliation manifest: %s", id)
                 .isNull();
@@ -145,6 +145,12 @@ class TenantCompositeForeignKeyManifestTest {
     private static List<String> splitColumns(String value) {
         return Arrays.stream(value.replace("`", "").split(","))
             .map(String::trim).toList();
+    }
+
+    private static List<String> stringList(JsonNode node) {
+        List<String> values = new ArrayList<>();
+        if (node.isArray()) node.forEach(value -> values.add(value.asText()));
+        return values;
     }
 
     private static Set<String> strings(JsonNode node) {

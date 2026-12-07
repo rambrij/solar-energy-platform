@@ -816,8 +816,10 @@ class P006AdvancedTenantDmlIsolationTest {
         ImmutableTenantAuditAssertions.assertAppendOnly(db, "inventory_serial_asset_movements",
             "tenant_id=? AND id=?", VENDOR_A_TENANT, "p006-serial-movement-a");
 
+        // FK-PROOF: fk_shipment_serial_asset_receipt_source same-tenant positive INSERT
         seedShipmentAndInstallation(VENDOR_A_TENANT, ORDER_A, VENDOR_A_BRANCH, VENDOR_A,
             "P006-SHIP-A-001", "p006-shipment-a", "p006-installation-a", serialA);
+        // FK-PROOF: fk_shipment_serial_asset_receipt_source nullable-reference accepted
         // A NULL receipt source remains a valid optional relationship for B.
         seedShipmentAndInstallation(VENDOR_B_TENANT, ORDER_B, VENDOR_B_BRANCH, VENDOR_B,
             "P006-SHIP-B-001", "p006-shipment-b", "p006-installation-b", null);
@@ -831,6 +833,7 @@ class P006AdvancedTenantDmlIsolationTest {
             Long.class, VENDOR_A_TENANT, shipmentSerialA)).isEqualTo(serialA);
         assertThat(db.queryForObject("SELECT receipt_serial_asset_id FROM shipment_serial_assets WHERE tenant_id=? AND id=?",
             Long.class, VENDOR_B_TENANT, shipmentSerialB)).isNull();
+        // FK-PROOF: fk_shipment_serial_asset_receipt_source foreign-parent INSERT
         rejects("shipment serial asset INSERT foreign receipt source", () -> db.update("""
             INSERT INTO shipment_serial_assets(tenant_id,shipment_id,order_id,product_id,serial_number,
                 recorded_by,reason,receipt_serial_asset_id)
@@ -851,30 +854,42 @@ class P006AdvancedTenantDmlIsolationTest {
             INSERT INTO installation_serial_asset_links(tenant_id,serial_asset_id,order_id,installation_id,linked_by)
             VALUES(?,?,?,?,?)
             """;
+        // FK-PROOF: fk_installation_serial_asset_asset same-tenant positive INSERT
+        // FK-PROOF: fk_installation_serial_asset_job same-tenant positive INSERT
+        // FK-PROOF: fk_installation_serial_asset_actor same-tenant positive INSERT
         db.update(linkSql, VENDOR_A_TENANT, shipmentSerialA, ORDER_A, installationA, VENDOR_A);
         db.update(linkSql, VENDOR_B_TENANT, shipmentSerialB, ORDER_B, installationB, VENDOR_B);
+        // FK-PROOF: fk_installation_serial_asset_asset foreign-parent INSERT
         rejects("installation serial link foreign shipped asset", () -> db.update(linkSql,
             VENDOR_A_TENANT, shipmentSerialB, ORDER_A, installationA, VENDOR_A));
+        // FK-PROOF: fk_installation_serial_asset_job foreign-parent INSERT
         rejects("installation serial link foreign installation", () -> db.update(linkSql,
             VENDOR_A_TENANT, shipmentSerialA, ORDER_A, installationB, VENDOR_A));
+        // FK-PROOF: fk_installation_serial_asset_actor foreign-parent INSERT
         rejects("installation serial link foreign actor", () -> db.update(linkSql,
             VENDOR_A_TENANT, shipmentSerialA, ORDER_A, installationA, VENDOR_B));
         rejects("installation serial link null tenant", () -> db.update("""
             INSERT INTO installation_serial_asset_links(tenant_id,serial_asset_id,order_id,installation_id,linked_by)
             VALUES(NULL,?,?,?,?)
             """, shipmentSerialA, ORDER_A, installationA, VENDOR_A));
+        // FK-PROOF: fk_installation_serial_asset_asset foreign-parent UPDATE
         rejects("installation serial link UPDATE foreign asset", () -> db.update(
             "UPDATE installation_serial_asset_links SET serial_asset_id=? WHERE tenant_id=? AND installation_id=?",
             shipmentSerialB, VENDOR_A_TENANT, installationA));
         rejects("installation serial link UPDATE foreign order", () -> db.update(
             "UPDATE installation_serial_asset_links SET order_id=? WHERE tenant_id=? AND installation_id=?",
             ORDER_B, VENDOR_A_TENANT, installationA));
+        // FK-PROOF: fk_installation_serial_asset_job foreign-parent UPDATE
         rejects("installation serial link UPDATE foreign installation", () -> db.update(
             "UPDATE installation_serial_asset_links SET installation_id=? WHERE tenant_id=? AND serial_asset_id=?",
             installationB, VENDOR_A_TENANT, shipmentSerialA));
+        // FK-PROOF: fk_installation_serial_asset_actor foreign-parent UPDATE
         rejects("installation serial link UPDATE foreign actor", () -> db.update(
             "UPDATE installation_serial_asset_links SET linked_by=? WHERE tenant_id=? AND installation_id=?",
             VENDOR_B, VENDOR_A_TENANT, installationA));
+        // FK-PROOF: fk_installation_serial_asset_asset immutable audit/event UPDATE DELETE rejection
+        // FK-PROOF: fk_installation_serial_asset_job immutable audit/event UPDATE DELETE rejection
+        // FK-PROOF: fk_installation_serial_asset_actor immutable audit/event UPDATE DELETE rejection
         ImmutableTenantAuditAssertions.assertAppendOnly(db, "installation_serial_asset_links",
             "tenant_id=? AND serial_asset_id=?", VENDOR_A_TENANT, shipmentSerialA);
 
@@ -882,10 +897,14 @@ class P006AdvancedTenantDmlIsolationTest {
             INSERT INTO shipment_serial_asset_events(tenant_id,serial_asset_id,actor_username,event_type,detail,occurred_at)
             VALUES(?,?,?,'INSTALLATION_LINKED','P006 event',CURRENT_TIMESTAMP)
             """;
+        // FK-PROOF: fk_shipment_serial_asset_event_asset same-tenant positive INSERT
+        // FK-PROOF: fk_shipment_serial_asset_event_actor same-tenant positive INSERT
         db.update(shipmentEventSql, VENDOR_A_TENANT, shipmentSerialA, VENDOR_A);
         db.update(shipmentEventSql, VENDOR_B_TENANT, shipmentSerialB, VENDOR_B);
+        // FK-PROOF: fk_shipment_serial_asset_event_asset foreign-parent INSERT
         rejects("shipment serial event foreign asset", () -> db.update(shipmentEventSql,
             VENDOR_A_TENANT, shipmentSerialB, VENDOR_A));
+        // FK-PROOF: fk_shipment_serial_asset_event_actor foreign-parent INSERT
         rejects("shipment serial event foreign actor", () -> db.update(shipmentEventSql,
             VENDOR_A_TENANT, shipmentSerialA, VENDOR_B));
         Long shipmentEventA = db.queryForObject(
@@ -897,8 +916,11 @@ class P006AdvancedTenantDmlIsolationTest {
         rejects("shipment serial event UPDATE foreign actor", () -> db.update(
             "UPDATE shipment_serial_asset_events SET actor_username=? WHERE tenant_id=? AND id=?",
             VENDOR_B, VENDOR_A_TENANT, shipmentEventA));
+        // FK-PROOF: fk_shipment_serial_asset_event_asset immutable audit/event UPDATE DELETE rejection
+        // FK-PROOF: fk_shipment_serial_asset_event_actor immutable audit/event UPDATE DELETE rejection
         ImmutableTenantAuditAssertions.assertAppendOnly(db, "shipment_serial_asset_events",
             "tenant_id=? AND id=?", VENDOR_A_TENANT, shipmentEventA);
+        // FK-PROOF: fk_shipment_serial_asset_receipt_source immutable audit/event UPDATE DELETE rejection
         ImmutableTenantAuditAssertions.assertAppendOnly(db, "shipment_serial_assets",
             "tenant_id=? AND id=?", VENDOR_A_TENANT, shipmentSerialA);
 

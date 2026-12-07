@@ -109,6 +109,10 @@ class P007CrmQuotationAndAuditTenantDmlIsolationTest {
         long reviewerRegister = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM registers", Long.class);
         db.update("INSERT INTO registers(id,tenant_id,branch_id) VALUES(?,?,?)",
             reviewerRegister, VENDOR_A_TENANT, VENDOR_A_BRANCH);
+        // FK-PROOF: fk_pos_sessions_stock_location same-tenant positive INSERT
+        // FK-PROOF: pos_sessions_ibfk_1 same-tenant positive INSERT
+        // FK-PROOF: pos_sessions_ibfk_2 same-tenant positive INSERT
+        // FK-PROOF: fk_session_reviewer same-tenant positive INSERT
         db.update("""
             INSERT INTO pos_sessions(id,tenant_id,branch_id,cashier,register_id,state,opening_float,
                 reviewed_by,review_reason,reviewed_at)
@@ -117,22 +121,50 @@ class P007CrmQuotationAndAuditTenantDmlIsolationTest {
         long foreignReviewerRegister = reviewerRegister + 1;
         long foreignCashierRegister = reviewerRegister + 2;
         long foreignRegisterId = reviewerRegister + 3;
+        long branchAWithoutPos = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM branches", Long.class);
+        long branchBWithoutPos = branchAWithoutPos + 1;
+        db.update("INSERT INTO branches(id,tenant_id,name) VALUES(?,?,?),(?,?,?)",
+            branchAWithoutPos, VENDOR_A_TENANT, "P007 A branch without POS location",
+            branchBWithoutPos, VENDOR_B_TENANT, "P007 B branch without POS location");
+        long userAWithoutPosId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM users", Long.class);
+        long userBWithoutPosId = userAWithoutPosId + 1;
+        String userAWithoutPos = "p007-session-a-no-pos@example.test";
+        String userBWithoutPos = "p007-session-b-no-pos@example.test";
+        db.update("INSERT INTO users(id,username,password_hash,enabled) VALUES(?,?,?,TRUE),(?,?,?,TRUE)",
+            userAWithoutPosId, userAWithoutPos, passwords.encode("p007-session-a-no-pos-password"),
+            userBWithoutPosId, userBWithoutPos, passwords.encode("p007-session-b-no-pos-password"));
+        db.update("INSERT INTO employees(username,tenant_id,branch_id,enabled) VALUES(?,?,?,TRUE),(?,?,?,TRUE)",
+            userAWithoutPos, VENDOR_A_TENANT, branchAWithoutPos,
+            userBWithoutPos, VENDOR_B_TENANT, branchBWithoutPos);
+        long registerAWithoutPos = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM registers", Long.class);
+        long registerBWithoutPos = registerAWithoutPos + 1;
+        db.update("INSERT INTO registers(id,tenant_id,branch_id) VALUES(?,?,?),(?,?,?)",
+            registerAWithoutPos, VENDOR_A_TENANT, branchAWithoutPos,
+            registerBWithoutPos, VENDOR_B_TENANT, branchBWithoutPos);
         db.update("INSERT INTO registers(id,tenant_id,branch_id) VALUES(?,?,?),(?,?,?)",
             foreignReviewerRegister, VENDOR_A_TENANT, VENDOR_A_BRANCH,
             foreignCashierRegister, VENDOR_A_TENANT, VENDOR_A_BRANCH);
+        // FK-PROOF: fk_session_reviewer foreign-parent INSERT
         rejects("POS session foreign reviewer INSERT", () -> db.update("""
             INSERT INTO pos_sessions(id,tenant_id,branch_id,cashier,register_id,state,opening_float,
                 reviewed_by,review_reason,reviewed_at)
             VALUES('p007-reviewer-foreign-a',?,?,?,?,'CLOSED',0.00,?,'P007 foreign reviewer',CURRENT_TIMESTAMP(6))
             """, VENDOR_A_TENANT, VENDOR_A_BRANCH, VENDOR_A, foreignReviewerRegister, VENDOR_B));
+        // FK-PROOF: pos_sessions_ibfk_1 foreign-parent INSERT
         rejects("POS session foreign cashier INSERT", () -> db.update("""
             INSERT INTO pos_sessions(id,tenant_id,branch_id,cashier,register_id,state,opening_float)
             VALUES('p007-session-foreign-cashier',?,?,?,?,'CLOSED',0.00)
             """, VENDOR_A_TENANT, VENDOR_A_BRANCH, VENDOR_B, foreignCashierRegister));
+        // FK-PROOF: pos_sessions_ibfk_2 foreign-parent INSERT
         rejects("POS session foreign register INSERT", () -> db.update("""
             INSERT INTO pos_sessions(id,tenant_id,branch_id,cashier,register_id,state,opening_float)
             VALUES('p007-session-foreign-register',?,?,?,?,'CLOSED',0.00)
             """, VENDOR_A_TENANT, VENDOR_A_BRANCH, VENDOR_A, REGISTER_B));
+        // FK-PROOF: fk_pos_sessions_stock_location foreign-parent INSERT
+        rejects("POS session missing stock-location parent INSERT", () -> db.update("""
+            INSERT INTO pos_sessions(id,tenant_id,branch_id,cashier,register_id,state,opening_float)
+            VALUES('p007-session-no-stock-location',?,?,?,?,'CLOSED',0.00)
+            """, VENDOR_A_TENANT, branchAWithoutPos, userAWithoutPos, registerAWithoutPos));
 
         db.update("UPDATE pos_sessions SET reviewed_by=? WHERE tenant_id=? AND id=?",
             reviewer, VENDOR_A_TENANT, SESSION_A);
@@ -140,18 +172,27 @@ class P007CrmQuotationAndAuditTenantDmlIsolationTest {
             String.class, VENDOR_A_TENANT, SESSION_A)).isEqualTo(reviewer);
         db.update("UPDATE pos_sessions SET reviewed_by=NULL WHERE tenant_id=? AND id=?",
             VENDOR_A_TENANT, SESSION_A);
+        // FK-PROOF: fk_session_reviewer nullable-reference accepted
         assertThat(db.queryForObject("SELECT reviewed_by FROM pos_sessions WHERE tenant_id=? AND id=?",
             String.class, VENDOR_A_TENANT, SESSION_A)).isNull();
 
+        // FK-PROOF: pos_sessions_ibfk_1 foreign-parent UPDATE
         rejects("POS session UPDATE foreign cashier", () -> db.update(
             "UPDATE pos_sessions SET cashier=? WHERE tenant_id=? AND id=?",
             VENDOR_B, VENDOR_A_TENANT, SESSION_A));
+        // FK-PROOF: fk_session_reviewer foreign-parent UPDATE
         rejects("POS session UPDATE foreign reviewer", () -> db.update(
             "UPDATE pos_sessions SET reviewed_by=? WHERE tenant_id=? AND id=?",
             VENDOR_B, VENDOR_A_TENANT, SESSION_A));
+        // FK-PROOF: pos_sessions_ibfk_2 foreign-parent UPDATE
         rejects("POS session UPDATE foreign register", () -> db.update(
             "UPDATE pos_sessions SET register_id=? WHERE tenant_id=? AND id=?",
             REGISTER_B, VENDOR_A_TENANT, SESSION_A));
+        // FK-PROOF: fk_pos_sessions_stock_location foreign-parent UPDATE
+        rejects("POS session missing stock-location parent UPDATE", () -> db.update("""
+            UPDATE pos_sessions SET branch_id=?,cashier=?,register_id=?,reviewed_by=NULL
+            WHERE tenant_id=? AND id=?
+            """, branchAWithoutPos, userAWithoutPos, registerAWithoutPos, VENDOR_A_TENANT, SESSION_A));
         rejects("POS order UPDATE foreign session", () -> db.update(
             "UPDATE orders SET session_id=? WHERE tenant_id=? AND id=?",
             SESSION_B, VENDOR_A_TENANT, POS_ORDER_A));
@@ -186,10 +227,28 @@ class P007CrmQuotationAndAuditTenantDmlIsolationTest {
             "SELECT COUNT(*) FROM orders WHERE tenant_id=? AND id=?",
             Integer.class, VENDOR_B_TENANT, POS_ORDER_B)).isEqualTo(1);
 
-        rejects("POS session UPDATE foreign branch stock-location and employee tuple", () -> db.update("""
-            UPDATE pos_sessions SET branch_id=?,cashier=?,register_id=?
+        // FK-PROOF: fk_pos_sessions_stock_location tenant-substitution UPDATE
+        rejects("POS session stock-location tenant substitution", () -> db.update("""
+            UPDATE pos_sessions SET tenant_id=?,branch_id=?,cashier=?,register_id=?,reviewed_by=NULL
             WHERE tenant_id=? AND id=?
-            """, VENDOR_B_BRANCH, VENDOR_B, REGISTER_B, VENDOR_A_TENANT, SESSION_A));
+            """, VENDOR_B_TENANT, branchBWithoutPos, userBWithoutPos, registerBWithoutPos,
+            VENDOR_A_TENANT, SESSION_A));
+        // FK-PROOF: pos_sessions_ibfk_1 tenant-substitution UPDATE
+        rejects("POS session cashier tenant substitution", () -> db.update("""
+            UPDATE pos_sessions SET tenant_id=?,branch_id=?,cashier=?,register_id=?,reviewed_by=NULL
+            WHERE tenant_id=? AND id=?
+            """, VENDOR_B_TENANT, VENDOR_B_BRANCH, VENDOR_A, REGISTER_B, VENDOR_A_TENANT, SESSION_A));
+        // FK-PROOF: pos_sessions_ibfk_2 tenant-substitution UPDATE
+        rejects("POS session register tenant substitution", () -> db.update("""
+            UPDATE pos_sessions SET tenant_id=?,branch_id=?,cashier=?,register_id=?,reviewed_by=NULL
+            WHERE tenant_id=? AND id=?
+            """, VENDOR_B_TENANT, VENDOR_B_BRANCH, VENDOR_B, REGISTER_A, VENDOR_A_TENANT, SESSION_A));
+        // FK-PROOF: fk_session_reviewer tenant-substitution UPDATE
+        rejects("POS session reviewer tenant substitution", () -> db.update("""
+            UPDATE pos_sessions SET tenant_id=?,branch_id=?,cashier=?,register_id=?,reviewed_by=?
+            WHERE tenant_id=? AND id=?
+            """, VENDOR_B_TENANT, VENDOR_B_BRANCH, VENDOR_B, REGISTER_B, VENDOR_A,
+            VENDOR_A_TENANT, SESSION_A));
         rejects("POS order UPDATE foreign branch stock-location and session tuple", () -> db.update("""
             UPDATE orders SET branch_id=?,stock_branch_id=?,cashier=?,session_id=?
             WHERE tenant_id=? AND id=?

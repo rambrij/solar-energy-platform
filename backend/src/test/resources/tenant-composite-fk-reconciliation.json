@@ -480,14 +480,36 @@
         }
       ],
       "evidence": {
-        "sameTenantPositiveInsert": "PENDING",
-        "foreignParentInsertRejected": "PENDING",
-        "foreignParentUpdateRejected": "PENDING",
-        "tenantSubstitutionUpdateRejected": "PENDING",
+        "sameTenantPositiveInsert": "PROVEN",
+        "foreignParentInsertRejected": "PROVEN",
+        "foreignParentUpdateRejected": "PROVEN",
+        "tenantSubstitutionUpdateRejected": "PROVEN",
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED"
+      "acceptanceStatus": "NOT_ACCEPTED",
+      "dmlEvidence": {
+        "sameTenantPositiveInsert": {
+          "testFile": "backend/src/test/java/db/migration/P202MysqlPersistenceIntegrationTest.java",
+          "method": "tenantRoleAndResourceCompositeForeignKeysRejectCrossTenantInsertAndUpdateOnMysql",
+          "marker": "FK-PROOF: catalog_stock_ibfk_2 same-tenant positive INSERT"
+        },
+        "foreignParentInsertRejected": {
+          "testFile": "backend/src/test/java/db/migration/P202MysqlPersistenceIntegrationTest.java",
+          "method": "tenantRoleAndResourceCompositeForeignKeysRejectCrossTenantInsertAndUpdateOnMysql",
+          "marker": "FK-PROOF: catalog_stock_ibfk_2 foreign-parent INSERT"
+        },
+        "foreignParentUpdateRejected": {
+          "testFile": "backend/src/test/java/db/migration/P202MysqlPersistenceIntegrationTest.java",
+          "method": "tenantRoleAndResourceCompositeForeignKeysRejectCrossTenantInsertAndUpdateOnMysql",
+          "marker": "FK-PROOF: catalog_stock_ibfk_2 foreign-parent UPDATE"
+        },
+        "tenantSubstitutionUpdateRejected": {
+          "testFile": "backend/src/test/java/db/migration/P202MysqlPersistenceIntegrationTest.java",
+          "method": "tenantRoleAndResourceCompositeForeignKeysRejectCrossTenantInsertAndUpdateOnMysql",
+          "marker": "FK-PROOF: catalog_stock_ibfk_2 tenant-substitution UPDATE"
+        }
+      }
     },
     {
       "id": "fk_catalog_stock_pos_stock_location",
@@ -510,14 +532,36 @@
         }
       ],
       "evidence": {
-        "sameTenantPositiveInsert": "PENDING",
-        "foreignParentInsertRejected": "PENDING",
-        "foreignParentUpdateRejected": "PENDING",
-        "tenantSubstitutionUpdateRejected": "PENDING",
+        "sameTenantPositiveInsert": "PROVEN",
+        "foreignParentInsertRejected": "PROVEN",
+        "foreignParentUpdateRejected": "PROVEN",
+        "tenantSubstitutionUpdateRejected": "PROVEN",
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED"
+      "acceptanceStatus": "NOT_ACCEPTED",
+      "dmlEvidence": {
+        "sameTenantPositiveInsert": {
+          "testFile": "backend/src/test/java/db/migration/P202MysqlPersistenceIntegrationTest.java",
+          "method": "tenantRoleAndResourceCompositeForeignKeysRejectCrossTenantInsertAndUpdateOnMysql",
+          "marker": "FK-PROOF: fk_catalog_stock_pos_stock_location same-tenant positive INSERT"
+        },
+        "foreignParentInsertRejected": {
+          "testFile": "backend/src/test/java/db/migration/P202MysqlPersistenceIntegrationTest.java",
+          "method": "tenantRoleAndResourceCompositeForeignKeysRejectCrossTenantInsertAndUpdateOnMysql",
+          "marker": "FK-PROOF: fk_catalog_stock_pos_stock_location foreign-parent INSERT"
+        },
+        "foreignParentUpdateRejected": {
+          "testFile": "backend/src/test/java/db/migration/P202MysqlPersistenceIntegrationTest.java",
+          "method": "tenantRoleAndResourceCompositeForeignKeysRejectCrossTenantInsertAndUpdateOnMysql",
+          "marker": "FK-PROOF: fk_catalog_stock_pos_stock_location foreign-parent UPDATE"
+        },
+        "tenantSubstitutionUpdateRejected": {
+          "testFile": "backend/src/test/java/db/migration/P202MysqlPersistenceIntegrationTest.java",
+          "method": "tenantRoleAndResourceCompositeForeignKeysRejectCrossTenantInsertAndUpdateOnMysql",
+          "marker": "FK-PROOF: fk_catalog_stock_pos_stock_location tenant-substitution UPDATE"
+        }
+      }
     },
     {
       "id": "fk_inventory_pos_stock_location",
@@ -576,14 +620,36 @@
         }
       ],
       "evidence": {
-        "sameTenantPositiveInsert": "PENDING",
-        "foreignParentInsertRejected": "PENDING",
-        "foreignParentUpdateRejected": "PENDING",
-        "tenantSubstitutionUpdateRejected": "PENDING",
+        "sameTenantPositiveInsert": "PROVEN",
+        "foreignParentInsertRejected": "PROVEN",
+        "foreignParentUpdateRejected": "PROVEN",
+        "tenantSubstitutionUpdateRejected": "PROVEN",
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED"
+      "acceptanceStatus": "NOT_ACCEPTED",
+      "dmlEvidence": {
+        "sameTenantPositiveInsert": {
+          "testFile": "backend/src/test/java/db/migration/P202MysqlPersistenceIntegrationTest.java",
+          "method": "tenantRoleAndResourceCompositeForeignKeysRejectCrossTenantInsertAndUpdateOnMysql",
+          "marker": "FK-PROOF: fk_inventory_pos_stock_location same-tenant positive INSERT"
+        },
+        "foreignParentInsertRejected": {
+          "testFile": "backend/src/test/java/db/migration/P202MysqlPersistenceIntegrationTest.java",
+          "method": "tenantRoleAndResourceCompositeForeignKeysRejectCrossTenantInsertAndUpdateOnMysql",
+          "marker": "FK-PROOF: fk_inventory_pos_stock_location foreign-parent INSERT"
+        },
+        "foreignParentUpdateRejected": {
+          "testFile": "backend/src/test/java/db/migration/P202MysqlPersistenceIntegrationTest.java",
+          "method": "tenantRoleAndResourceCompositeForeignKeysRejectCrossTenantInsertAndUpdateOnMysql",
+          "marker": "FK-PROOF: fk_inventory_pos_stock_location foreign-parent UPDATE"
+        },
+        "tenantSubstitutionUpdateRejected": {
+          "testFile": "backend/src/test/java/db/migration/P202MysqlPersistenceIntegrationTest.java",
+          "method": "tenantRoleAndResourceCompositeForeignKeysRejectCrossTenantInsertAndUpdateOnMysql",
+          "marker": "FK-PROOF: fk_inventory_pos_stock_location tenant-substitution UPDATE"
+        }
+      }
     },
     {
       "id": "inventory_ibfk_1",
@@ -642,14 +708,36 @@
         }
       ],
       "evidence": {
-        "sameTenantPositiveInsert": "PENDING",
-        "foreignParentInsertRejected": "PENDING",
-        "foreignParentUpdateRejected": "PENDING",
-        "tenantSubstitutionUpdateRejected": "PENDING",
+        "sameTenantPositiveInsert": "PROVEN",
+        "foreignParentInsertRejected": "PROVEN",
+        "foreignParentUpdateRejected": "PROVEN",
+        "tenantSubstitutionUpdateRejected": "PROVEN",
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED"
+      "acceptanceStatus": "NOT_ACCEPTED",
+      "dmlEvidence": {
+        "sameTenantPositiveInsert": {
+          "testFile": "backend/src/test/java/db/migration/P202MysqlPersistenceIntegrationTest.java",
+          "method": "tenantRoleAndResourceCompositeForeignKeysRejectCrossTenantInsertAndUpdateOnMysql",
+          "marker": "FK-PROOF: inventory_ibfk_1 same-tenant positive INSERT"
+        },
+        "foreignParentInsertRejected": {
+          "testFile": "backend/src/test/java/db/migration/P202MysqlPersistenceIntegrationTest.java",
+          "method": "tenantRoleAndResourceCompositeForeignKeysRejectCrossTenantInsertAndUpdateOnMysql",
+          "marker": "FK-PROOF: inventory_ibfk_1 foreign-parent INSERT"
+        },
+        "foreignParentUpdateRejected": {
+          "testFile": "backend/src/test/java/db/migration/P202MysqlPersistenceIntegrationTest.java",
+          "method": "tenantRoleAndResourceCompositeForeignKeysRejectCrossTenantInsertAndUpdateOnMysql",
+          "marker": "FK-PROOF: inventory_ibfk_1 foreign-parent UPDATE"
+        },
+        "tenantSubstitutionUpdateRejected": {
+          "testFile": "backend/src/test/java/db/migration/P202MysqlPersistenceIntegrationTest.java",
+          "method": "tenantRoleAndResourceCompositeForeignKeysRejectCrossTenantInsertAndUpdateOnMysql",
+          "marker": "FK-PROOF: inventory_ibfk_1 tenant-substitution UPDATE"
+        }
+      }
     },
     {
       "id": "inventory_ibfk_2",
@@ -914,14 +1002,36 @@
         }
       ],
       "evidence": {
-        "sameTenantPositiveInsert": "PENDING",
-        "foreignParentInsertRejected": "PENDING",
-        "foreignParentUpdateRejected": "PENDING",
-        "tenantSubstitutionUpdateRejected": "PENDING",
+        "sameTenantPositiveInsert": "PROVEN",
+        "foreignParentInsertRejected": "PROVEN",
+        "foreignParentUpdateRejected": "PROVEN",
+        "tenantSubstitutionUpdateRejected": "PROVEN",
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED"
+      "acceptanceStatus": "NOT_ACCEPTED",
+      "dmlEvidence": {
+        "sameTenantPositiveInsert": {
+          "testFile": "backend/src/test/java/db/migration/P202MysqlPersistenceIntegrationTest.java",
+          "method": "tenantRoleAndResourceCompositeForeignKeysRejectCrossTenantInsertAndUpdateOnMysql",
+          "marker": "FK-PROOF: fk_registers_pos_stock_location same-tenant positive INSERT"
+        },
+        "foreignParentInsertRejected": {
+          "testFile": "backend/src/test/java/db/migration/P202MysqlPersistenceIntegrationTest.java",
+          "method": "tenantRoleAndResourceCompositeForeignKeysRejectCrossTenantInsertAndUpdateOnMysql",
+          "marker": "FK-PROOF: fk_registers_pos_stock_location foreign-parent INSERT"
+        },
+        "foreignParentUpdateRejected": {
+          "testFile": "backend/src/test/java/db/migration/P202MysqlPersistenceIntegrationTest.java",
+          "method": "tenantRoleAndResourceCompositeForeignKeysRejectCrossTenantInsertAndUpdateOnMysql",
+          "marker": "FK-PROOF: fk_registers_pos_stock_location foreign-parent UPDATE"
+        },
+        "tenantSubstitutionUpdateRejected": {
+          "testFile": "backend/src/test/java/db/migration/P202MysqlPersistenceIntegrationTest.java",
+          "method": "tenantRoleAndResourceCompositeForeignKeysRejectCrossTenantInsertAndUpdateOnMysql",
+          "marker": "FK-PROOF: fk_registers_pos_stock_location tenant-substitution UPDATE"
+        }
+      }
     },
     {
       "id": "registers_ibfk_1",
@@ -972,14 +1082,36 @@
         }
       ],
       "evidence": {
-        "sameTenantPositiveInsert": "PENDING",
-        "foreignParentInsertRejected": "PENDING",
-        "foreignParentUpdateRejected": "PENDING",
-        "tenantSubstitutionUpdateRejected": "PENDING",
+        "sameTenantPositiveInsert": "PROVEN",
+        "foreignParentInsertRejected": "PROVEN",
+        "foreignParentUpdateRejected": "PROVEN",
+        "tenantSubstitutionUpdateRejected": "PROVEN",
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED"
+      "acceptanceStatus": "NOT_ACCEPTED",
+      "dmlEvidence": {
+        "sameTenantPositiveInsert": {
+          "testFile": "backend/src/test/java/db/migration/P202MysqlPersistenceIntegrationTest.java",
+          "method": "tenantRoleAndResourceCompositeForeignKeysRejectCrossTenantInsertAndUpdateOnMysql",
+          "marker": "FK-PROOF: registers_ibfk_1 same-tenant positive INSERT"
+        },
+        "foreignParentInsertRejected": {
+          "testFile": "backend/src/test/java/db/migration/P202MysqlPersistenceIntegrationTest.java",
+          "method": "tenantRoleAndResourceCompositeForeignKeysRejectCrossTenantInsertAndUpdateOnMysql",
+          "marker": "FK-PROOF: registers_ibfk_1 foreign-parent INSERT"
+        },
+        "foreignParentUpdateRejected": {
+          "testFile": "backend/src/test/java/db/migration/P202MysqlPersistenceIntegrationTest.java",
+          "method": "tenantRoleAndResourceCompositeForeignKeysRejectCrossTenantInsertAndUpdateOnMysql",
+          "marker": "FK-PROOF: registers_ibfk_1 foreign-parent UPDATE"
+        },
+        "tenantSubstitutionUpdateRejected": {
+          "testFile": "backend/src/test/java/db/migration/P202MysqlPersistenceIntegrationTest.java",
+          "method": "tenantRoleAndResourceCompositeForeignKeysRejectCrossTenantInsertAndUpdateOnMysql",
+          "marker": "FK-PROOF: registers_ibfk_1 tenant-substitution UPDATE"
+        }
+      }
     },
     {
       "id": "report_export_audit_ibfk_1",

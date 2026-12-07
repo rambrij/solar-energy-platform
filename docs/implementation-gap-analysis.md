@@ -575,7 +575,7 @@ No production authorization rule, pricing behavior, tenant boundary, API, schema
 
 ## 37. GAP-01 persisted lead-assignment selector evidence — 2026-12-07
 
-- Added `RuntimeAuthorizationPersistedRoleTest#persistedLeadAssignmentRestrictsSameRolePeersOnInboxAndIdSelectors`. The test creates a second authenticated employee in tenant 91001 / branch 91001 and assigns the same persisted `runtime-matrix-viewer` role as the primary actor. The role grants `LEAD_VIEW` but not `LEAD_ASSIGN`.
+- Added `RuntimeAuthorizationPersistedRoleTest#persistedLeadAndSiteSurveyAssignmentRestrictSameRolePeersOnSelectors`. The test creates a second authenticated employee in tenant 91001 / branch 91001 and assigns the same persisted `runtime-matrix-viewer` role as the primary actor. The role grants `LEAD_VIEW` but not `LEAD_ASSIGN`.
 - The test inserts separate leads assigned to the primary actor, the peer actor and no employee. Through real JWT login and MockMvc, each actor sees only their own assigned lead in the inbox endpoint.
 - The optional `request` ID selector returns the lead to its assigned actor and an empty result to the other employee; an unassigned lead is also non-disclosing. The test runs transactionally so its extra identity and CRM fixtures roll back.
 - This closes one additional persisted role × tenant × branch × assigned-resource combination and verifies the selector path, not only the list query.

@@ -584,7 +584,7 @@ No production authorization behavior, schema, migration, FK definition or busine
 
 ### 10.28 Persisted lead-assignment selector and same-role peer evidence — 2026-12-07
 
-- Added `RuntimeAuthorizationPersistedRoleTest#persistedLeadAssignmentRestrictsSameRolePeersOnInboxAndIdSelectors` as a real HTTP integration test using the seeded tenant and persisted `runtime-matrix-viewer` role.
+- Added `RuntimeAuthorizationPersistedRoleTest#persistedLeadAndSiteSurveyAssignmentRestrictSameRolePeersOnSelectors` as a real HTTP integration test using the seeded tenant and persisted `runtime-matrix-viewer` role.
 - Two employees in the same tenant and branch receive the same persisted role with `LEAD_VIEW` and without `LEAD_ASSIGN`. Each employee sees exactly their own assigned lead in `GET /api/v1/vendor/leads`.
 - The optional `request` selector returns the assigned lead to its owner but returns an empty list for a peer-owned or unassigned lead. This verifies that the resource selector cannot bypass the inbox assignment restriction.
 - The test is transactional and leaves no persistent test records. It changes no role grants, tenant boundaries or lead workflow rules.

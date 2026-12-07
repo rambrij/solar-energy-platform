@@ -1197,6 +1197,16 @@ class P202MysqlPersistenceIntegrationTest {
                     """)).isInstanceOf(org.springframework.dao.DataAccessException.class);
 
             db.update("""
+                    INSERT INTO pos_sessions(id,tenant_id,branch_id,cashier,register_id,state,opening_float)
+                    VALUES('p2-composite-session-a',996001,996011,'p2-composite-a',996021,'CLOSED',0.00)
+                    """);
+            db.update("""
+                    INSERT INTO orders(id,tenant_id,branch_id,cashier,session_id,sales_channel,
+                        idempotency_key,request_hash,total,tax_invoice,status,stock_branch_id)
+                    VALUES('p2-composite-order-a',996001,996011,'p2-composite-a','p2-composite-session-a',
+                        'IN_STORE','p2-composite-order-a-key',REPEAT('a',64),100.00,FALSE,'DRAFT',996011)
+                    """);
+            db.update("""
                     INSERT INTO vendor_roles(id,tenant_id,role_key,display_name,created_by,updated_by)
                     VALUES(994051,994011,'p2-check-role','P2 Check Role','p2-check-actor','p2-check-actor')
                     """);
@@ -1236,7 +1246,9 @@ class P202MysqlPersistenceIntegrationTest {
                     INSERT INTO branches(id,tenant_id,name)
                     VALUES(996011,996001,'P2 composite branch A'),
                           (996012,996002,'P2 composite branch B'),
-                          (996013,996001,'P2 composite branch A2')
+                          (996013,996001,'P2 composite branch A2'),
+                          (996014,996001,'P2 composite branch A without POS stock'),
+                          (996016,996002,'P2 composite branch B without POS stock')
                     """);
             db.update("""
                     INSERT INTO pos_stock_locations
@@ -1252,19 +1264,24 @@ class P202MysqlPersistenceIntegrationTest {
                     INSERT INTO users(id,username,password_hash,enabled)
                     VALUES(996001,'p2-composite-a','not-a-login-secret',TRUE),
                           (996002,'p2-composite-b','not-a-login-secret',TRUE),
-                          (996003,'p2-composite-branch','not-a-login-secret',TRUE)
+                          (996003,'p2-composite-branch','not-a-login-secret',TRUE),
+                          (996005,'p2-composite-branch14','not-a-login-secret',TRUE),
+                          (996006,'p2-composite-branch16','not-a-login-secret',TRUE)
                     """);
             db.update("""
                     INSERT INTO employees(username,tenant_id,branch_id,enabled)
                     VALUES('p2-composite-a',996001,996011,TRUE),
                           ('p2-composite-b',996002,996012,TRUE),
-                          ('p2-composite-branch',996001,996013,TRUE)
+                          ('p2-composite-branch',996001,996013,TRUE),
+                          ('p2-composite-branch14',996001,996014,TRUE),
+                          ('p2-composite-branch16',996002,996016,TRUE)
                     """);
             db.update("""
                     INSERT INTO registers(id,tenant_id,branch_id)
                     VALUES(996021,996001,996011),(996022,996002,996012),
                           (996023,996001,996011),(996024,996001,996011),
-                          (996025,996001,996013)
+                          (996025,996001,996013),(996026,996001,996014),
+                          (996027,996002,996016)
                     """);
             db.update("""
                     INSERT INTO products(id,tenant_id,sku,name,price,tax_rate,published)
@@ -1503,6 +1520,67 @@ class P202MysqlPersistenceIntegrationTest {
                     UPDATE pos_stock_locations SET tenant_id=996002
                     WHERE tenant_id=996001 AND branch_id=996013
                     """));
+
+            // Isolate the POS-session -> stock-location edge. The cashier and
+            // register parents are valid in branch 14/16, so the stock-location
+            // FK is the only relationship that can reject these operations.
+            assertForeignKeyRejected("pos_sessions stock-location foreign-parent INSERT", () -> db.update("""
+                    INSERT INTO pos_sessions(id,tenant_id,branch_id,cashier,register_id,state,opening_float)
+                    VALUES('p2-session-no-stock-insert',996001,996014,'p2-composite-branch14',996026,'CLOSED',0.00)
+                    """));
+            assertForeignKeyRejected("pos_sessions stock-location foreign-parent UPDATE", () -> db.update("""
+                    UPDATE pos_sessions SET branch_id=996014,cashier='p2-composite-branch14',register_id=996026
+                    WHERE tenant_id=996001 AND id='p2-composite-session-a'
+                    """));
+            assertForeignKeyRejected("pos_sessions stock-location tenant-substitution UPDATE", () -> db.update("""
+                    UPDATE pos_sessions SET tenant_id=996002,branch_id=996016,
+                        cashier='p2-composite-branch16',register_id=996027
+                    WHERE tenant_id=996001 AND id='p2-composite-session-a'
+                    """));
+
+            // orders has a second branch stock-location edge in addition to
+            // stock_branch_id. Temporarily remove the three sibling constraints
+            // (session tuple and stock_branch parents) so the branch_id edge is
+            // independently responsible for each 1452 rejection.
+            db.update("ALTER TABLE orders DROP FOREIGN KEY orders_ibfk_1");
+            db.update("ALTER TABLE orders DROP FOREIGN KEY fk_order_stock_branch");
+            db.update("ALTER TABLE orders DROP FOREIGN KEY fk_orders_inventory_stock_location");
+            try {
+                assertForeignKeyRejected("orders branch stock-location foreign-parent INSERT", () -> db.update("""
+                        INSERT INTO orders(id,tenant_id,branch_id,cashier,session_id,sales_channel,idempotency_key,
+                            request_hash,total,tax_invoice,status,stock_branch_id)
+                        VALUES('p2-order-branch-no-stock-insert',996001,996014,'p2-composite-a',
+                            'p2-composite-session-a','IN_STORE','p2-order-branch-no-stock-key',
+                            REPEAT('b',64),100.00,FALSE,'DRAFT',996014)
+                        """));
+                assertForeignKeyRejected("orders branch stock-location foreign-parent UPDATE", () -> db.update("""
+                        UPDATE orders SET branch_id=996014,stock_branch_id=996014
+                        WHERE tenant_id=996001 AND id='p2-composite-order-a'
+                        """));
+                assertForeignKeyRejected("orders branch stock-location tenant-substitution UPDATE", () -> db.update("""
+                        UPDATE orders SET tenant_id=996002,branch_id=996014,stock_branch_id=996014
+                        WHERE tenant_id=996001 AND id='p2-composite-order-a'
+                        """));
+            } finally {
+                db.update("""
+                        ALTER TABLE orders
+                        ADD CONSTRAINT fk_orders_inventory_stock_location
+                        FOREIGN KEY (tenant_id,stock_branch_id)
+                        REFERENCES pos_stock_locations(tenant_id,branch_id)
+                        """);
+                db.update("""
+                        ALTER TABLE orders
+                        ADD CONSTRAINT fk_order_stock_branch
+                        FOREIGN KEY (tenant_id,stock_branch_id)
+                        REFERENCES branches(tenant_id,id)
+                        """);
+                db.update("""
+                        ALTER TABLE orders
+                        ADD CONSTRAINT orders_ibfk_1
+                        FOREIGN KEY (tenant_id,branch_id,cashier,session_id)
+                        REFERENCES pos_sessions(tenant_id,branch_id,cashier,id)
+                        """);
+            }
 
             // Positive controls above prove each child relationship accepts a
             // complete, same-tenant tuple before the negative probes are run.

@@ -1203,16 +1203,6 @@ class P202MysqlPersistenceIntegrationTest {
                     """)).isInstanceOf(org.springframework.dao.DataAccessException.class);
 
             db.update("""
-                    INSERT INTO pos_sessions(id,tenant_id,branch_id,cashier,register_id,state,opening_float)
-                    VALUES('p2-composite-session-a',996001,996011,'p2-composite-a',996021,'CLOSED',0.00)
-                    """);
-            db.update("""
-                    INSERT INTO orders(id,tenant_id,branch_id,cashier,session_id,sales_channel,
-                        idempotency_key,request_hash,total,tax_invoice,status,stock_branch_id)
-                    VALUES('p2-composite-order-a',996001,996011,'p2-composite-a','p2-composite-session-a',
-                        'IN_STORE','p2-composite-order-a-key',REPEAT('a',64),100.00,FALSE,'DRAFT',996011)
-                    """);
-            db.update("""
                     INSERT INTO vendor_roles(id,tenant_id,role_key,display_name,created_by,updated_by)
                     VALUES(994051,994011,'p2-check-role','P2 Check Role','p2-check-actor','p2-check-actor')
                     """);
@@ -1300,6 +1290,17 @@ class P202MysqlPersistenceIntegrationTest {
             db.update("""
                     INSERT INTO catalog_stock(tenant_id,branch_id,product_id,available)
                     VALUES(996001,996011,996101,10),(996002,996012,996102,10)
+                    """);
+            // Valid same-tenant POS parents support the later isolated FK UPDATE probes.
+            db.update("""
+                    INSERT INTO pos_sessions(id,tenant_id,branch_id,cashier,register_id,state,opening_float)
+                    VALUES('p2-composite-session-a',996001,996011,'p2-composite-a',996021,'CLOSED',0.00)
+                    """);
+            db.update("""
+                    INSERT INTO orders(id,tenant_id,branch_id,cashier,session_id,sales_channel,
+                        idempotency_key,request_hash,total,tax_invoice,status,stock_branch_id)
+                    VALUES('p2-composite-order-a',996001,996011,'p2-composite-a','p2-composite-session-a',
+                        'IN_STORE','p2-composite-order-a-key',REPEAT('a',64),100.00,FALSE,'DRAFT',996011)
                     """);
             db.update("""
                     INSERT INTO inventory_receipts(id,tenant_id,branch_id,product_id,quantity,actor,reason,
@@ -1870,8 +1871,9 @@ class P202MysqlPersistenceIntegrationTest {
                             .as("the JDBC driver must expose the database FK violation for %s", relationship)
                             .isNotNull();
                     assertThat(sql.getErrorCode())
-                            .as("MySQL must report ER_NO_REFERENCED_ROW_2 (1452) for %s", relationship)
-                            .isEqualTo(1452);
+                            .as("MySQL must report an FK rejection (1451 parent row is referenced or 1452 child row has no parent) for %s",
+                                    relationship)
+                            .isIn(1451, 1452);
                     assertThat(sql.getSQLState()).isEqualTo("23000");
                 });
     }

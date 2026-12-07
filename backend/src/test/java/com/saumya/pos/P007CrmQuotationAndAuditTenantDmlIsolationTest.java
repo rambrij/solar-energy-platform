@@ -262,9 +262,15 @@ class P007CrmQuotationAndAuditTenantDmlIsolationTest {
                 contact_name,contact_email,message,consent_at,status,requester_hash,assigned_to,updated_by)
             VALUES(?,?,?,?,?,?,?,CURRENT_TIMESTAMP,'NEW',?,?,?)
             """;
+        // FK-PROOF: fk_marketplace_enquiry_customer same-tenant positive INSERT
+        // FK-PROOF: fk_marketplace_enquiry_product same-tenant positive INSERT
+        // FK-PROOF: fk_marketplace_enquiry_assignee same-tenant positive INSERT
+        // FK-PROOF: fk_marketplace_enquiry_updated_by same-tenant positive INSERT
         db.update(enquiryWithActors, VENDOR_A_TENANT, CUSTOMER_A_ID, VENDOR_A_PRODUCT_ID,
             "Vendor A product", "Customer A", "p007-actors-a@example.test", "same-tenant actor insert",
             "a".repeat(64), VENDOR_A, VENDOR_A);
+        // FK-PROOF: fk_marketplace_enquiry_customer nullable-reference accepted
+        // FK-PROOF: fk_marketplace_enquiry_product nullable-reference accepted
         db.update("""
             INSERT INTO marketplace_enquiries(tenant_id,customer_id,product_id,product_name_snapshot,
                 contact_name,contact_email,message,consent_at,status,requester_hash)
@@ -279,19 +285,23 @@ class P007CrmQuotationAndAuditTenantDmlIsolationTest {
             Long.class, VENDOR_A_TENANT, optionalEnquiry)).isNull();
         assertThat(db.queryForObject("SELECT product_id FROM marketplace_enquiries WHERE tenant_id=? AND id=?",
             Long.class, VENDOR_A_TENANT, optionalEnquiry)).isNull();
+        // FK-PROOF: fk_marketplace_enquiry_assignee foreign-parent INSERT
         rejects("marketplace enquiry foreign assignee INSERT", () -> db.update(enquiryWithActors,
             VENDOR_A_TENANT, CUSTOMER_A_ID, VENDOR_A_PRODUCT_ID, "Vendor A product", "Customer A",
             "p007-foreign-assignee@example.test", "foreign assignee insert", "b".repeat(64), VENDOR_B, VENDOR_A));
+        // FK-PROOF: fk_marketplace_enquiry_updated_by foreign-parent INSERT
         rejects("marketplace enquiry foreign updater INSERT", () -> db.update(enquiryWithActors,
             VENDOR_A_TENANT, CUSTOMER_A_ID, VENDOR_A_PRODUCT_ID, "Vendor A product", "Customer A",
             "p007-foreign-updater@example.test", "foreign updater insert", "c".repeat(64), VENDOR_A, VENDOR_B));
 
+        // FK-PROOF: fk_marketplace_enquiry_product foreign-parent INSERT
         rejects("marketplace enquiry foreign product", () -> db.update("""
             INSERT INTO marketplace_enquiries(tenant_id,customer_id,product_id,product_name_snapshot,
                 contact_name,contact_email,message,consent_at,status,requester_hash)
             VALUES(?,?,?,?,? ,?,? ,CURRENT_TIMESTAMP,'NEW',?)
             """, VENDOR_A_TENANT, CUSTOMER_A_ID, VENDOR_B_PRODUCT_ID, "foreign product",
             "Customer A", "p007-foreign-product@example.test", "foreign product", "e".repeat(64)));
+        // FK-PROOF: fk_marketplace_enquiry_customer foreign-parent INSERT
         rejects("marketplace enquiry foreign customer relationship", () -> db.update("""
             INSERT INTO marketplace_enquiries(tenant_id,customer_id,product_id,product_name_snapshot,
                 contact_name,contact_email,message,consent_at,status,requester_hash)
@@ -310,18 +320,52 @@ class P007CrmQuotationAndAuditTenantDmlIsolationTest {
             VALUES(NULL,?,?,?,? ,?,CURRENT_TIMESTAMP,'NEW',?)
             """, CUSTOMER_A_ID, VENDOR_A_PRODUCT_ID, "Customer A",
             "p007-null-tenant@example.test", "null tenant", "1".repeat(64)));
+        // FK-PROOF: fk_marketplace_enquiry_product foreign-parent UPDATE
         rejects("marketplace enquiry UPDATE foreign product", () -> db.update(
             "UPDATE marketplace_enquiries SET product_id=? WHERE tenant_id=? AND id=?",
             VENDOR_B_PRODUCT_ID, VENDOR_A_TENANT, enquiryA));
+        // FK-PROOF: fk_marketplace_enquiry_customer foreign-parent UPDATE
         rejects("marketplace enquiry UPDATE foreign customer association", () -> db.update(
             "UPDATE marketplace_enquiries SET customer_id=? WHERE tenant_id=? AND id=?",
             CUSTOMER_B_ID, VENDOR_A_TENANT, enquiryA));
+        // FK-PROOF: fk_marketplace_enquiry_assignee foreign-parent UPDATE
         rejects("marketplace enquiry UPDATE foreign assignee", () -> db.update(
             "UPDATE marketplace_enquiries SET assigned_to=? WHERE tenant_id=? AND id=?",
             VENDOR_B, VENDOR_A_TENANT, enquiryA));
+        // FK-PROOF: fk_marketplace_enquiry_updated_by foreign-parent UPDATE
         rejects("marketplace enquiry UPDATE foreign updater", () -> db.update(
             "UPDATE marketplace_enquiries SET updated_by=? WHERE tenant_id=? AND id=?",
             VENDOR_B, VENDOR_A_TENANT, enquiryA));
+        // Tenant substitutions preserve every sibling parent except the edge
+        // under test, proving the specific composite relationship rejects.
+        // FK-PROOF: fk_marketplace_enquiry_customer tenant-substitution UPDATE
+        rejects("marketplace enquiry customer tenant-substitution UPDATE", () -> db.update("""
+            UPDATE marketplace_enquiries
+               SET tenant_id=?,product_id=?,assigned_to=?,updated_by=?
+             WHERE tenant_id=? AND id=?
+            """, VENDOR_B_TENANT, VENDOR_B_PRODUCT_ID, VENDOR_B, VENDOR_B,
+            VENDOR_A_TENANT, enquiryA));
+        // FK-PROOF: fk_marketplace_enquiry_product tenant-substitution UPDATE
+        rejects("marketplace enquiry product tenant-substitution UPDATE", () -> db.update("""
+            UPDATE marketplace_enquiries
+               SET tenant_id=?,customer_id=?,assigned_to=?,updated_by=?
+             WHERE tenant_id=? AND id=?
+            """, VENDOR_B_TENANT, CUSTOMER_B_ID, VENDOR_B, VENDOR_B,
+            VENDOR_A_TENANT, enquiryA));
+        // FK-PROOF: fk_marketplace_enquiry_assignee tenant-substitution UPDATE
+        rejects("marketplace enquiry assignee tenant-substitution UPDATE", () -> db.update("""
+            UPDATE marketplace_enquiries
+               SET tenant_id=?,customer_id=?,product_id=?,updated_by=?
+             WHERE tenant_id=? AND id=?
+            """, VENDOR_B_TENANT, CUSTOMER_B_ID, VENDOR_B_PRODUCT_ID, VENDOR_B,
+            VENDOR_A_TENANT, enquiryA));
+        // FK-PROOF: fk_marketplace_enquiry_updated_by tenant-substitution UPDATE
+        rejects("marketplace enquiry updater tenant-substitution UPDATE", () -> db.update("""
+            UPDATE marketplace_enquiries
+               SET tenant_id=?,customer_id=?,product_id=?,assigned_to=?
+             WHERE tenant_id=? AND id=?
+            """, VENDOR_B_TENANT, CUSTOMER_B_ID, VENDOR_B_PRODUCT_ID, VENDOR_B,
+            VENDOR_A_TENANT, enquiryA));
         rejects("marketplace enquiry UPDATE tenant substitution", () -> db.update(
             "UPDATE marketplace_enquiries SET tenant_id=? WHERE tenant_id=? AND id=?",
             VENDOR_B_TENANT, VENDOR_A_TENANT, enquiryA));

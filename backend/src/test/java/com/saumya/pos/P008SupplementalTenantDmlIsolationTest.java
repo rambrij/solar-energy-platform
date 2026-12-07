@@ -875,4 +875,78 @@ class P008SupplementalTenantDmlIsolationTest {
     }
 
 
+
+    @Test
+    void subscriptionEventsInvoicesAndPaymentsRejectForeignSubscriptionAndInvoiceParents() {
+        Long subscriptionA = db.queryForObject(
+            "SELECT id FROM tenant_subscriptions WHERE tenant_id=?", Long.class, VENDOR_A_TENANT);
+        Long subscriptionB = db.queryForObject(
+            "SELECT id FROM tenant_subscriptions WHERE tenant_id=?", Long.class, VENDOR_B_TENANT);
+
+        String eventSql = """
+            INSERT INTO subscription_events(tenant_id,subscription_id,old_status,new_status,actor_username,reason,occurred_at)
+            VALUES(?, ?, NULL, 'ACTIVE', ?, 'P008 subscription ownership probe', CURRENT_TIMESTAMP)
+            """;
+        db.update(eventSql, VENDOR_A_TENANT, subscriptionA, VENDOR_A);
+        db.update(eventSql, VENDOR_B_TENANT, subscriptionB, VENDOR_B);
+        Long eventA = db.queryForObject("""
+            SELECT id FROM subscription_events WHERE tenant_id=? AND subscription_id=?
+            ORDER BY id DESC LIMIT 1
+            """, Long.class, VENDOR_A_TENANT, subscriptionA);
+        rejects("subscription event INSERT foreign subscription", () -> db.update(
+            eventSql, VENDOR_A_TENANT, subscriptionB, VENDOR_A));
+        rejects("subscription event UPDATE foreign subscription", () -> db.update("""
+            UPDATE subscription_events SET subscription_id=? WHERE tenant_id=? AND id=?
+            """, subscriptionB, VENDOR_A_TENANT, eventA));
+        rejects("subscription event UPDATE tenant substitution", () -> db.update("""
+            UPDATE subscription_events SET tenant_id=? WHERE tenant_id=? AND id=?
+            """, VENDOR_B_TENANT, VENDOR_A_TENANT, eventA));
+
+        String invoiceSql = """
+            INSERT INTO subscription_invoices(tenant_id,subscription_id,invoice_number,
+                billing_period_start,billing_period_end,currency,plan_snapshot,subtotal,tax_amount,total,
+                status,due_at,issued_at)
+            VALUES(?,?,?,'2026-01-01','2026-12-31','INR',CAST('{}' AS JSON),100.00,18.00,118.00,
+                'OPEN',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)
+            """;
+        db.update(invoiceSql, VENDOR_A_TENANT, subscriptionA, "P008-SUB-A-INVOICE");
+        db.update(invoiceSql, VENDOR_B_TENANT, subscriptionB, "P008-SUB-B-INVOICE");
+        Long invoiceA = db.queryForObject("""
+            SELECT id FROM subscription_invoices WHERE tenant_id=? AND invoice_number=?
+            """, Long.class, VENDOR_A_TENANT, "P008-SUB-A-INVOICE");
+        Long invoiceB = db.queryForObject("""
+            SELECT id FROM subscription_invoices WHERE tenant_id=? AND invoice_number=?
+            """, Long.class, VENDOR_B_TENANT, "P008-SUB-B-INVOICE");
+        rejects("subscription invoice INSERT foreign subscription", () -> db.update(
+            invoiceSql, VENDOR_A_TENANT, subscriptionB, "P008-SUB-A-FOREIGN-INVOICE"));
+        rejects("subscription invoice UPDATE foreign subscription", () -> db.update("""
+            UPDATE subscription_invoices SET subscription_id=?
+            WHERE tenant_id=? AND id=?
+            """, subscriptionB, VENDOR_A_TENANT, invoiceA));
+        rejects("subscription invoice UPDATE tenant substitution", () -> db.update("""
+            UPDATE subscription_invoices SET tenant_id=? WHERE tenant_id=? AND id=?
+            """, VENDOR_B_TENANT, VENDOR_A_TENANT, invoiceA));
+
+        String paymentSql = """
+            INSERT INTO subscription_payments(tenant_id,subscription_invoice_id,provider,
+                platform_merchant_reference,provider_payment_reference,idempotency_key,amount,currency,status)
+            VALUES(?,?,'P008_TEST','P008_PLATFORM_MERCHANT',NULL,?,118.00,'INR','CREATED')
+            """;
+        db.update(paymentSql, VENDOR_A_TENANT, invoiceA, "P008-SUB-A-PAYMENT");
+        db.update(paymentSql, VENDOR_B_TENANT, invoiceB, "P008-SUB-B-PAYMENT");
+        Long paymentA = db.queryForObject("""
+            SELECT id FROM subscription_payments WHERE tenant_id=? AND idempotency_key=?
+            """, Long.class, VENDOR_A_TENANT, "P008-SUB-A-PAYMENT");
+        rejects("subscription payment INSERT foreign invoice", () -> db.update(
+            paymentSql, VENDOR_A_TENANT, invoiceB, "P008-SUB-A-FOREIGN-PAYMENT"));
+        rejects("subscription payment UPDATE foreign invoice", () -> db.update("""
+            UPDATE subscription_payments SET subscription_invoice_id=?
+            WHERE tenant_id=? AND id=?
+            """, invoiceB, VENDOR_A_TENANT, paymentA));
+        rejects("subscription payment UPDATE tenant substitution", () -> db.update("""
+            UPDATE subscription_payments SET tenant_id=? WHERE tenant_id=? AND id=?
+            """, VENDOR_B_TENANT, VENDOR_A_TENANT, paymentA));
+    }
+
+
 }

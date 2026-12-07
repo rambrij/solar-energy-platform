@@ -616,8 +616,9 @@ class P006AdvancedTenantDmlIsolationTest {
             Integer.class, VENDOR_A_TENANT, VENDOR_B_TENANT)).isEqualTo(3);
         assertThat(db.queryForObject("SELECT COUNT(*) FROM inventory_transfer_serial_assets WHERE tenant_id IN (?,?)",
             Integer.class, VENDOR_A_TENANT, VENDOR_B_TENANT)).isEqualTo(2);
+        // Two tenant baseline movement rows plus the warehouse positive-control movement above.
         assertThat(db.queryForObject("SELECT COUNT(*) FROM inventory_serial_asset_movements WHERE tenant_id IN (?,?)",
-            Integer.class, VENDOR_A_TENANT, VENDOR_B_TENANT)).isEqualTo(2);
+            Integer.class, VENDOR_A_TENANT, VENDOR_B_TENANT)).isEqualTo(3);
         assertThat(db.queryForObject("SELECT COUNT(*) FROM installation_serial_asset_links WHERE tenant_id IN (?,?)",
             Integer.class, VENDOR_A_TENANT, VENDOR_B_TENANT)).isEqualTo(2);
     }

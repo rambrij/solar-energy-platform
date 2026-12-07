@@ -33,6 +33,8 @@ public final class ImmutableTenantAuditAssertions {
         String predicate = " WHERE " + whereClause;
         assertTriggerSignal("append-only UPDATE must be rejected for " + table,
             () -> db.update("UPDATE " + table + " SET tenant_id=tenant_id" + predicate, parameters));
+        assertTriggerSignal("append-only tenant substitution must be rejected for " + table,
+            () -> db.update("UPDATE " + table + " SET tenant_id=tenant_id+1" + predicate, parameters));
         assertTriggerSignal("append-only DELETE must be rejected for " + table,
             () -> db.update("DELETE FROM " + table + predicate, parameters));
     }

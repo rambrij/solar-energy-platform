@@ -511,3 +511,11 @@ No production authorization behavior, schema, migration, FK definition or busine
 - Added `CheckoutReceiptServiceAuthorizationBoundaryTest` for both public methods, `receipt` and `reprint`.
 - Each method is exercised directly for missing operation permission and for a permission-bearing actor without an active assigned register. The four denial paths assert no order, line, invoice, tender or buyer repository access; receipt reprint is denied before the audit side effect.
 - This closes only the POS receipt service-method slice. GAP-01's other public methods and the exhaustive persisted role × tenant × branch × assigned-resource matrix remain open.
+
+
+### 10.19 Draft recovery direct-denial / no-read increment — 2026-12-07
+
+- Extended `DraftRecoveryServiceTest` with direct denied-call checks for `DraftRecoveryService.pos` and `DraftRecoveryService.customer`.
+- The POS denial returns 403 before `DraftRepository` is queried. The customer denial returns 403 before either `CustomerAccess.resolve` or `DraftRepository` is called.
+- Existing positive-path tests continue to verify that POS recovery binds tenant, branch and cashier from the server-side POS scope and that customer recovery resolves the authenticated customer identity rather than trusting a supplied customer ID.
+- This closes only the two direct-denial slices. GAP-01's full persisted role × tenant × branch × assigned-resource matrix and the direct-denial or explicit source-backed public/trusted caller classification for every inventoried method remain open.

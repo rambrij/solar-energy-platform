@@ -253,48 +253,74 @@ class P008SupplementalTenantDmlIsolationTest {
             VALUES(?,?,?,?,? ,?,'P008 Brand','ON_GRID',FALSE,'P008 warranty','P008 specifications',
                 'P008 snapshot',5.000,1,100000.00,5.00,5000.00,105000.00)
             """;
+        // FK-PROOF: fk_order_package_order same-tenant positive INSERT
+        // FK-PROOF: fk_order_package_catalogue same-tenant positive INSERT
         db.update(packageLine, VENDOR_A_TENANT, ONLINE_A, PACKAGE_A, 1, "P008-A-PACK",
             "Vendor A Solar Package");
         db.update(packageLine, VENDOR_B_TENANT, ONLINE_B, PACKAGE_B, 1, "P008-B-PACK",
             "Vendor B Solar Package");
+        // FK-PROOF: fk_order_package_order foreign-parent INSERT
         rejects("order package line foreign order", () -> db.update(packageLine,
             VENDOR_A_TENANT, ONLINE_B, PACKAGE_A, 1, "P008-A-PACK-X", "Foreign order"));
+        // FK-PROOF: fk_order_package_catalogue foreign-parent INSERT
         rejects("order package line foreign package", () -> db.update(packageLine,
             VENDOR_A_TENANT, ONLINE_A, PACKAGE_B, 1, "P008-A-PACK-X", "Foreign package"));
+        // FK-PROOF: fk_order_package_order foreign-parent UPDATE
         rejects("order package line UPDATE foreign order", () -> db.update(
             "UPDATE order_package_lines SET order_id=? WHERE tenant_id=? AND order_id=? AND package_id=?",
             ONLINE_B, VENDOR_A_TENANT, ONLINE_A, PACKAGE_A));
+        // FK-PROOF: fk_order_package_catalogue foreign-parent UPDATE
         rejects("order package line UPDATE foreign package", () -> db.update(
             "UPDATE order_package_lines SET package_id=? WHERE tenant_id=? AND order_id=? AND package_id=?",
             PACKAGE_B, VENDOR_A_TENANT, ONLINE_A, PACKAGE_A));
-        rejects("order package line UPDATE tenant substitution", () -> db.update(
-            "UPDATE order_package_lines SET tenant_id=? WHERE tenant_id=? AND order_id=? AND package_id=?",
-            VENDOR_B_TENANT, VENDOR_A_TENANT, ONLINE_A, PACKAGE_A));
+        // FK-PROOF: fk_order_package_order tenant-substitution UPDATE
+        rejects("order package order tenant substitution", () -> db.update("""
+            UPDATE order_package_lines SET tenant_id=?,package_id=?
+            WHERE tenant_id=? AND order_id=? AND package_id=?
+            """, VENDOR_B_TENANT, PACKAGE_B, VENDOR_A_TENANT, ONLINE_A, PACKAGE_A));
+        // FK-PROOF: fk_order_package_catalogue tenant-substitution UPDATE
+        rejects("order package catalogue tenant substitution", () -> db.update("""
+            UPDATE order_package_lines SET tenant_id=?,order_id=?
+            WHERE tenant_id=? AND order_id=? AND package_id=?
+            """, VENDOR_B_TENANT, ONLINE_B, VENDOR_A_TENANT, ONLINE_A, PACKAGE_A));
 
         String component = """
             INSERT INTO order_package_components(tenant_id,order_id,package_id,product_id,component_role,
                 product_sku_snapshot,product_name_snapshot,quantity_per_package,unit_price_snapshot,tax_rate_snapshot)
             VALUES(?,?,?,?,? ,?,?,1,100.00,0.00)
             """;
+        // FK-PROOF: fk_order_package_component_line same-tenant positive INSERT
+        // FK-PROOF: fk_order_package_component_product same-tenant positive INSERT
         db.update(component, VENDOR_A_TENANT, ONLINE_A, PACKAGE_A, VENDOR_A_PRODUCT_ID,
             "PANEL", "P008-A-ITEM", "Vendor A component");
         db.update(component, VENDOR_B_TENANT, ONLINE_B, PACKAGE_B, VENDOR_B_PRODUCT_ID,
             "PANEL", "P008-B-ITEM", "Vendor B component");
+        // FK-PROOF: fk_order_package_component_line foreign-parent INSERT
         rejects("order package component foreign package line", () -> db.update(component,
             VENDOR_A_TENANT, ONLINE_B, PACKAGE_A, VENDOR_A_PRODUCT_ID,
             "PANEL", "P008-A-FOREIGN", "Foreign order line"));
+        // FK-PROOF: fk_order_package_component_product foreign-parent INSERT
         rejects("order package component foreign product", () -> db.update(component,
             VENDOR_A_TENANT, ONLINE_A, PACKAGE_A, VENDOR_B_PRODUCT_ID,
             "PANEL", "P008-A-FOREIGN", "Foreign product"));
+        // FK-PROOF: fk_order_package_component_line foreign-parent UPDATE
         rejects("order package component UPDATE foreign order/package parent", () -> db.update(
             "UPDATE order_package_components SET order_id=? WHERE tenant_id=? AND order_id=? AND package_id=? AND product_id=?",
             ONLINE_B, VENDOR_A_TENANT, ONLINE_A, PACKAGE_A, VENDOR_A_PRODUCT_ID));
+        // FK-PROOF: fk_order_package_component_product foreign-parent UPDATE
         rejects("order package component UPDATE foreign product", () -> db.update(
             "UPDATE order_package_components SET product_id=? WHERE tenant_id=? AND order_id=? AND package_id=? AND product_id=?",
             VENDOR_B_PRODUCT_ID, VENDOR_A_TENANT, ONLINE_A, PACKAGE_A, VENDOR_A_PRODUCT_ID));
-        rejects("order package component UPDATE tenant substitution", () -> db.update(
-            "UPDATE order_package_components SET tenant_id=? WHERE tenant_id=? AND order_id=? AND package_id=? AND product_id=?",
-            VENDOR_B_TENANT, VENDOR_A_TENANT, ONLINE_A, PACKAGE_A, VENDOR_A_PRODUCT_ID));
+        // FK-PROOF: fk_order_package_component_line tenant-substitution UPDATE
+        rejects("order package component line tenant substitution", () -> db.update("""
+            UPDATE order_package_components SET tenant_id=?,product_id=?
+            WHERE tenant_id=? AND order_id=? AND package_id=? AND product_id=?
+            """, VENDOR_B_TENANT, VENDOR_B_PRODUCT_ID, VENDOR_A_TENANT, ONLINE_A, PACKAGE_A, VENDOR_A_PRODUCT_ID));
+        // FK-PROOF: fk_order_package_component_product tenant-substitution UPDATE
+        rejects("order package component product tenant substitution", () -> db.update("""
+            UPDATE order_package_components SET tenant_id=?,order_id=?,package_id=?
+            WHERE tenant_id=? AND order_id=? AND package_id=? AND product_id=?
+            """, VENDOR_B_TENANT, ONLINE_B, PACKAGE_B, VENDOR_A_TENANT, ONLINE_A, PACKAGE_A, VENDOR_A_PRODUCT_ID));
 
         assertThat(db.queryForObject("SELECT COUNT(*) FROM order_package_lines WHERE tenant_id IN (?,?)",
             Integer.class, VENDOR_A_TENANT, VENDOR_B_TENANT)).isEqualTo(2);

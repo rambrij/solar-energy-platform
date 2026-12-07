@@ -11443,14 +11443,36 @@
         }
       ],
       "evidence": {
-        "sameTenantPositiveInsert": "PENDING",
-        "foreignParentInsertRejected": "PENDING",
-        "foreignParentUpdateRejected": "PENDING",
-        "tenantSubstitutionUpdateRejected": "PENDING",
+        "sameTenantPositiveInsert": "PROVEN",
+        "foreignParentInsertRejected": "PROVEN",
+        "foreignParentUpdateRejected": "PROVEN",
+        "tenantSubstitutionUpdateRejected": "PROVEN",
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED"
+      "acceptanceStatus": "NOT_ACCEPTED",
+      "dmlEvidence": {
+        "sameTenantPositiveInsert": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
+          "method": "catalogPackageCartAndOrderSnapshotsRejectForeignTenantParents",
+          "marker": "FK-PROOF: fk_order_package_order same-tenant positive INSERT"
+        },
+        "foreignParentInsertRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
+          "method": "catalogPackageCartAndOrderSnapshotsRejectForeignTenantParents",
+          "marker": "FK-PROOF: fk_order_package_order foreign-parent INSERT"
+        },
+        "foreignParentUpdateRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
+          "method": "catalogPackageCartAndOrderSnapshotsRejectForeignTenantParents",
+          "marker": "FK-PROOF: fk_order_package_order foreign-parent UPDATE"
+        },
+        "tenantSubstitutionUpdateRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
+          "method": "catalogPackageCartAndOrderSnapshotsRejectForeignTenantParents",
+          "marker": "FK-PROOF: fk_order_package_order tenant-substitution UPDATE"
+        }
+      }
     },
     {
       "id": "fk_order_package_catalogue",
@@ -11473,14 +11495,36 @@
         }
       ],
       "evidence": {
-        "sameTenantPositiveInsert": "PENDING",
-        "foreignParentInsertRejected": "PENDING",
-        "foreignParentUpdateRejected": "PENDING",
-        "tenantSubstitutionUpdateRejected": "PENDING",
+        "sameTenantPositiveInsert": "PROVEN",
+        "foreignParentInsertRejected": "PROVEN",
+        "foreignParentUpdateRejected": "PROVEN",
+        "tenantSubstitutionUpdateRejected": "PROVEN",
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED"
+      "acceptanceStatus": "NOT_ACCEPTED",
+      "dmlEvidence": {
+        "sameTenantPositiveInsert": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
+          "method": "catalogPackageCartAndOrderSnapshotsRejectForeignTenantParents",
+          "marker": "FK-PROOF: fk_order_package_catalogue same-tenant positive INSERT"
+        },
+        "foreignParentInsertRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
+          "method": "catalogPackageCartAndOrderSnapshotsRejectForeignTenantParents",
+          "marker": "FK-PROOF: fk_order_package_catalogue foreign-parent INSERT"
+        },
+        "foreignParentUpdateRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
+          "method": "catalogPackageCartAndOrderSnapshotsRejectForeignTenantParents",
+          "marker": "FK-PROOF: fk_order_package_catalogue foreign-parent UPDATE"
+        },
+        "tenantSubstitutionUpdateRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
+          "method": "catalogPackageCartAndOrderSnapshotsRejectForeignTenantParents",
+          "marker": "FK-PROOF: fk_order_package_catalogue tenant-substitution UPDATE"
+        }
+      }
     },
     {
       "id": "fk_order_package_component_line",
@@ -11505,14 +11549,36 @@
         }
       ],
       "evidence": {
-        "sameTenantPositiveInsert": "PENDING",
-        "foreignParentInsertRejected": "PENDING",
-        "foreignParentUpdateRejected": "PENDING",
-        "tenantSubstitutionUpdateRejected": "PENDING",
+        "sameTenantPositiveInsert": "PROVEN",
+        "foreignParentInsertRejected": "PROVEN",
+        "foreignParentUpdateRejected": "PROVEN",
+        "tenantSubstitutionUpdateRejected": "PROVEN",
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED"
+      "acceptanceStatus": "NOT_ACCEPTED",
+      "dmlEvidence": {
+        "sameTenantPositiveInsert": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
+          "method": "catalogPackageCartAndOrderSnapshotsRejectForeignTenantParents",
+          "marker": "FK-PROOF: fk_order_package_component_line same-tenant positive INSERT"
+        },
+        "foreignParentInsertRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
+          "method": "catalogPackageCartAndOrderSnapshotsRejectForeignTenantParents",
+          "marker": "FK-PROOF: fk_order_package_component_line foreign-parent INSERT"
+        },
+        "foreignParentUpdateRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
+          "method": "catalogPackageCartAndOrderSnapshotsRejectForeignTenantParents",
+          "marker": "FK-PROOF: fk_order_package_component_line foreign-parent UPDATE"
+        },
+        "tenantSubstitutionUpdateRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
+          "method": "catalogPackageCartAndOrderSnapshotsRejectForeignTenantParents",
+          "marker": "FK-PROOF: fk_order_package_component_line tenant-substitution UPDATE"
+        }
+      }
     },
     {
       "id": "fk_order_package_component_product",
@@ -11535,14 +11601,36 @@
         }
       ],
       "evidence": {
-        "sameTenantPositiveInsert": "PENDING",
-        "foreignParentInsertRejected": "PENDING",
-        "foreignParentUpdateRejected": "PENDING",
-        "tenantSubstitutionUpdateRejected": "PENDING",
+        "sameTenantPositiveInsert": "PROVEN",
+        "foreignParentInsertRejected": "PROVEN",
+        "foreignParentUpdateRejected": "PROVEN",
+        "tenantSubstitutionUpdateRejected": "PROVEN",
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED"
+      "acceptanceStatus": "NOT_ACCEPTED",
+      "dmlEvidence": {
+        "sameTenantPositiveInsert": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
+          "method": "catalogPackageCartAndOrderSnapshotsRejectForeignTenantParents",
+          "marker": "FK-PROOF: fk_order_package_component_product same-tenant positive INSERT"
+        },
+        "foreignParentInsertRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
+          "method": "catalogPackageCartAndOrderSnapshotsRejectForeignTenantParents",
+          "marker": "FK-PROOF: fk_order_package_component_product foreign-parent INSERT"
+        },
+        "foreignParentUpdateRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
+          "method": "catalogPackageCartAndOrderSnapshotsRejectForeignTenantParents",
+          "marker": "FK-PROOF: fk_order_package_component_product foreign-parent UPDATE"
+        },
+        "tenantSubstitutionUpdateRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
+          "method": "catalogPackageCartAndOrderSnapshotsRejectForeignTenantParents",
+          "marker": "FK-PROOF: fk_order_package_component_product tenant-substitution UPDATE"
+        }
+      }
     },
     {
       "id": "fk_enquiry_status_event_owner",

@@ -1388,7 +1388,7 @@
         "foreignParentInsertRejected": "PROVEN",
         "foreignParentUpdateRejected": "PROVEN",
         "tenantSubstitutionUpdateRejected": "PROVEN",
-        "nullableReferenceAccepted": "PENDING",
+        "nullableReferenceAccepted": "PROVEN",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
       "acceptanceStatus": "NOT_ACCEPTED",
@@ -1412,6 +1412,11 @@
           "testFile": "backend/src/test/java/db/migration/P202MysqlPersistenceIntegrationTest.java",
           "method": "tenantRoleAndResourceCompositeForeignKeysRejectCrossTenantInsertAndUpdateOnMysql",
           "marker": "FK-PROOF: fk_vendor_access_audit_subject tenant-substitution UPDATE"
+        },
+        "nullableReferenceAccepted": {
+          "testFile": "backend/src/test/java/db/migration/P202MysqlPersistenceIntegrationTest.java",
+          "method": "tenantRoleAndResourceCompositeForeignKeysRejectCrossTenantInsertAndUpdateOnMysql",
+          "marker": "FK-PROOF: fk_vendor_access_audit_subject nullable-reference accepted"
         }
       }
     },

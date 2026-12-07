@@ -11,7 +11,7 @@ import org.springframework.data.domain.*;
 import org.springframework.web.server.ResponseStatusException;
 import static org.assertj.core.api.Assertions.*;
 class RefundHistoryServiceTest {
- int reads;Pageable pageable;boolean denied;RefundHistoryService service;
+ int reads;Pageable pageable;boolean denied;boolean denyPermission;RefundHistoryService service;
     
     @BeforeEach
     void setup() {
@@ -31,6 +31,7 @@ class RefundHistoryServiceTest {
                 return new Scope(7, 9, "user");
             }
             @Override public void authorize(Scope scope,String actor,String... permissions){
+                if(denyPermission)throw new ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN);
                 assertThat(scope.cashier()).isEqualTo(actor);
                 assertThat(permissions).containsExactly("POS_VIEW","POS_REFUND_VIEW");
             }
@@ -41,4 +42,5 @@ class RefundHistoryServiceTest {
  @Test void usesUtcDefaultsBoundedPagesAndStableOrder(){var r=service.history(null,null,null,null,0,24);assertThat(r.from()).isEqualTo(LocalDate.of(2026,11,7));assertThat(r.to()).isEqualTo(LocalDate.of(2026,11,13));assertThat(r.branchId()).isEqualTo(9);assertThat(pageable.getSort()).isEqualTo(Sort.by(Sort.Order.desc("paid"),Sort.Order.desc("id")));assertThat(r.items().getFirst().originalReceipt()).isEqualTo("9/4");assertThat(r.items().getFirst().amount()).isEqualByComparingTo("110");}
  @Test void invalidFiltersNeverReadData(){for(String ref:List.of("%","_","x".repeat(37)))assertThatThrownBy(()->service.history(null,null,ref,null,0,24)).isInstanceOf(ResponseStatusException.class);assertThatThrownBy(()->service.history(null,null,"",null,0,49)).isInstanceOf(ResponseStatusException.class);assertThatThrownBy(()->service.history(null,null,"",null,10001,24)).isInstanceOf(ResponseStatusException.class);assertThatThrownBy(()->service.history(LocalDate.of(2020,1,1),LocalDate.of(2026,11,13),"",null,0,24)).isInstanceOf(ResponseStatusException.class);assertThat(reads).isZero();}
  @Test void inactiveMembershipStopsLookup(){denied=true;assertThatThrownBy(()->service.history(null,null,"",null,0,24)).isInstanceOf(ResponseStatusException.class);assertThat(reads).isZero();}
+ @Test void missingRefundPermissionDeniesBeforeRepositoryRead(){denyPermission=true;assertThatThrownBy(()->service.history(null,null,"",null,0,24)).isInstanceOfSatisfying(ResponseStatusException.class,e->assertThat(e.getStatusCode().value()).isEqualTo(403));assertThat(reads).isZero();}
 }

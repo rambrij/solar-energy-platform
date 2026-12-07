@@ -10,12 +10,12 @@ import org.springframework.data.domain.*;
 import org.springframework.web.server.ResponseStatusException;
 import static org.assertj.core.api.Assertions.*;
 class ReturnQueueServiceTest {
- int reads;Object[] arguments;ReturnQueueService service;
+ int reads;boolean denyPermission;Object[] arguments;ReturnQueueService service;
  @BeforeEach void setup(){
   var cases=(ReturnRepository)Proxy.newProxyInstance(ReturnRepository.class.getClassLoader(),new Class<?>[]{ReturnRepository.class},(p,m,args)->{reads++;arguments=args;return new PageImpl<>(List.of(new ReturnQueueRow("return","order","REQUESTED",Instant.EPOCH)),(Pageable)args[6],1);});
   var retail=new PosService(null,null,null){
    @Override public Scope scope(){return new Scope(7,9,"test-user");}
-   @Override public void authorize(Scope scope,String actor,String... permissions){assertThat(scope.cashier()).isEqualTo(actor);assertThat(permissions).containsExactly("POS_VIEW","POS_RETURN_VIEW");}
+   @Override public void authorize(Scope scope,String actor,String... permissions){if(denyPermission)throw new ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN);assertThat(scope.cashier()).isEqualTo(actor);assertThat(permissions).containsExactly("POS_VIEW","POS_RETURN_VIEW");}
    @Override public void requireAssignedRegisterScope(Scope scope,String permission){}
   };
   service=new ReturnQueueService(cases,retail,Clock.fixed(Instant.parse("2026-11-13T12:00:00Z"),ZoneOffset.UTC));
@@ -29,4 +29,5 @@ class ReturnQueueServiceTest {
   assertThatThrownBy(()->service.queue("ALL",LocalDate.of(2024,1,1),LocalDate.of(2026,1,1),"",0,12)).isInstanceOf(ResponseStatusException.class);
   assertThatThrownBy(()->service.queue("ALL",LocalDate.of(2026,1,2),LocalDate.of(2026,1,1),"",0,12)).isInstanceOf(ResponseStatusException.class);assertThat(reads).isZero();
  }
+ @Test void missingReturnViewPermissionDeniesBeforeQueueRead(){denyPermission=true;assertThatThrownBy(()->service.queue("ALL",null,null,"",0,12)).isInstanceOfSatisfying(ResponseStatusException.class,e->assertThat(e.getStatusCode().value()).isEqualTo(403));assertThat(reads).isZero();}
 }

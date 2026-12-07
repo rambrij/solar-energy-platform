@@ -429,3 +429,11 @@ This closes only one public-method evidence slice. GAP-01 remains IN PROGRESS: t
 Added `ReservationCleanupTest` to verify the public compatibility `ReservationCleanup.sweep` method delegates exactly once to `DraftExpiryJob.scheduledCleanup`. It performs no independent cleanup or system-identity installation; the scheduled worker remains the sole trusted boundary that installs `SYSTEM_DRAFT_EXPIRY` around the authorized expiry operation.
 
 This supplies explicit trusted-caller evidence for the facade only. It does not close GAP-01's exhaustive method inventory, persisted role × tenant × branch × assigned-resource matrix, or remaining direct-denial evidence. No production source, permission, schema or business rule changed.
+
+
+
+## 24. GAP-01 same-role assigned-resource denial increment — 2026-12-07
+
+Extended `RuntimeAuthorizationPersistedRoleTest` to create a second persisted employee in the same tenant and branch, with the same view role and permission grants as the assigned employee but without a register assignment. The assigned employee reads the assigned register session (200); the same-role peer receives 404 for that same session. The existing assigned-versus-unassigned-register checks remain in place.
+
+This closes only the same-role / same-tenant / same-branch register-assignment evidence slice. The full role × tenant × branch × assigned-resource matrix remains open across all branch-bound resource families and selectors. No permission, tenant boundary, repository scope, or production business rule was changed.

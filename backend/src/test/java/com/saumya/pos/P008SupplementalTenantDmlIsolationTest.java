@@ -847,11 +847,11 @@ class P008SupplementalTenantDmlIsolationTest {
             VENDOR_A_TENANT, VENDOR_A_BRANCH, VENDOR_A, roleA, VENDOR_A, VENDOR_B));
         db.update(roleAssignment, VENDOR_A_TENANT, VENDOR_A_BRANCH, VENDOR_A, roleA, VENDOR_A, null);
         // revoker is optional: NULL and a same-tenant employee are both valid.
-        db.update("UPDATE employee_role_assignments SET revoked_by=? WHERE tenant_id=? AND username=? AND role_id=?",
+        db.update("UPDATE employee_role_assignments SET active=FALSE,revoked_by=?,revoked_at=CURRENT_TIMESTAMP WHERE tenant_id=? AND username=? AND role_id=?",
             VENDOR_A, VENDOR_A_TENANT, VENDOR_A, roleA);
         assertThat(db.queryForObject("SELECT revoked_by FROM employee_role_assignments WHERE tenant_id=? AND username=? AND role_id=?",
             String.class, VENDOR_A_TENANT, VENDOR_A, roleA)).isEqualTo(VENDOR_A);
-        db.update("UPDATE employee_role_assignments SET revoked_by=NULL WHERE tenant_id=? AND username=? AND role_id=?",
+        db.update("UPDATE employee_role_assignments SET active=TRUE,revoked_by=NULL,revoked_at=NULL WHERE tenant_id=? AND username=? AND role_id=?",
             VENDOR_A_TENANT, VENDOR_A, roleA);
         assertThat(db.queryForObject("SELECT revoked_by FROM employee_role_assignments WHERE tenant_id=? AND username=? AND role_id=?",
             String.class, VENDOR_A_TENANT, VENDOR_A, roleA)).isNull();
@@ -890,11 +890,11 @@ class P008SupplementalTenantDmlIsolationTest {
             VENDOR_A_TENANT, VENDOR_A_BRANCH, VENDOR_A, REGISTER_A, VENDOR_A, VENDOR_B));
         db.update(registerAssignment, VENDOR_A_TENANT, VENDOR_A_BRANCH, VENDOR_A, REGISTER_A, VENDOR_A, null);
         // The optional revoker has the same nullable / same-tenant contract.
-        db.update("UPDATE employee_register_assignments SET revoked_by=? WHERE tenant_id=? AND username=? AND register_id=?",
+        db.update("UPDATE employee_register_assignments SET active=FALSE,revoked_by=?,revoked_at=CURRENT_TIMESTAMP WHERE tenant_id=? AND username=? AND register_id=?",
             VENDOR_A, VENDOR_A_TENANT, VENDOR_A, REGISTER_A);
         assertThat(db.queryForObject("SELECT revoked_by FROM employee_register_assignments WHERE tenant_id=? AND username=? AND register_id=?",
             String.class, VENDOR_A_TENANT, VENDOR_A, REGISTER_A)).isEqualTo(VENDOR_A);
-        db.update("UPDATE employee_register_assignments SET revoked_by=NULL WHERE tenant_id=? AND username=? AND register_id=?",
+        db.update("UPDATE employee_register_assignments SET active=TRUE,revoked_by=NULL,revoked_at=NULL WHERE tenant_id=? AND username=? AND register_id=?",
             VENDOR_A_TENANT, VENDOR_A, REGISTER_A);
         assertThat(db.queryForObject("SELECT revoked_by FROM employee_register_assignments WHERE tenant_id=? AND username=? AND register_id=?",
             String.class, VENDOR_A_TENANT, VENDOR_A, REGISTER_A)).isNull();

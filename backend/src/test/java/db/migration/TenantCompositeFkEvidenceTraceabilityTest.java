@@ -47,18 +47,29 @@ class TenantCompositeFkEvidenceTraceabilityTest {
             for (String claim : new String[] {
                 "foreignParentInsertRejected",
                 "foreignParentUpdateRejected",
-                "tenantSubstitutionUpdateRejected",
-                "nullableReferenceAccepted",
-                "immutableAuditOrEventUpdateDeleteRejected"
+                "tenantSubstitutionUpdateRejected"
             }) {
                 assertProvenOrJustified(edgeId, claim, evidence, proofs, nonApplicable);
             }
-            if (edge.path("immutableChildTable").asBoolean()
-                && ("NOT_APPLICABLE".equals(evidence.path("foreignParentUpdateRejected").asText())
-                    || "NOT_APPLICABLE".equals(evidence.path("tenantSubstitutionUpdateRejected").asText()))) {
+            boolean immutableChild = edge.path("immutableChildTable").asBoolean();
+            if (immutableChild) {
+                assertProvenOrJustified(edgeId, "immutableAuditOrEventUpdateDeleteRejected",
+                    evidence, proofs, nonApplicable);
                 assertThat(evidence.path("immutableAuditOrEventUpdateDeleteRejected").asText())
-                    .as("append-only update N/A requires independent immutable trigger proof: %s", edgeId)
+                    .as("append-only child tables require trigger-level immutable DML proof: %s", edgeId)
                     .isEqualTo("PROVEN");
+            } else {
+                assertThat(evidence.path("immutableAuditOrEventUpdateDeleteRejected").asText())
+                    .as("mutable child tables must not claim append-only trigger proof: %s", edgeId)
+                    .isEqualTo("NOT_APPLICABLE");
+            }
+            if (edge.path("nullableChildColumns").isArray()
+                && edge.path("nullableChildColumns").isEmpty()) {
+                assertThat(evidence.path("nullableReferenceAccepted").asText())
+                    .as("non-nullable FK edges cannot claim nullable-reference acceptance: %s", edgeId)
+                    .isEqualTo("NOT_APPLICABLE");
+            } else {
+                assertProvenOrJustified(edgeId, "nullableReferenceAccepted", evidence, proofs, nonApplicable);
             }
             if (!proofs.isObject()) {
                 for (String claim : new String[] {

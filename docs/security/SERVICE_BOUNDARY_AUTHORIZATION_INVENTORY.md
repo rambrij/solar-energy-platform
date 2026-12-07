@@ -497,3 +497,10 @@ No production authorization behavior, schema, migration, FK definition or busine
 - Added `CashierAndSalesReportServiceAuthorizationBoundaryTest` for `CashierSalesService.report` and `SalesReportService.report`.
 - Each service now has direct invocation checks for a missing operation grant and for an actor with the operation grant but without the required active register assignment. All four denial paths assert that the corresponding aggregate repository is not queried.
 - This is limited service-method and register-assignment evidence; it does not complete the role × tenant × branch × assigned-resource matrix or the remaining public-method classification work.
+
+
+### 10.17 Same-role accountant report / unassigned-register runtime proof — 2026-12-07
+
+- Extended `PosTest#p006AccountantCanReadAssignedFinancialReportsButCannotReceiveInventory` with a second persisted employee in the same tenant and branch, assigned the exact same ACCOUNTANT role ID as the report-authorized accountant.
+- The assigned accountant continues to read the sales report successfully. The same-role peer has no active `employee_register_assignments` row and receives HTTP 403 for the same report selector.
+- The runtime matrix records this as a distinct same-tenant/same-branch/same-role resource-assignment case. This closes one more assignment-specific scenario only; the complete resource-family and selector cross-product remains open.

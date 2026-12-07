@@ -3882,6 +3882,38 @@ class PosTest {
       .param("from","2026-11-01").param("to","2026-11-20").param("channel","ALL"))
     .andExpect(status().isOk());
 
+  // The peer receives the exact same persisted Accountant role in the same
+  // tenant and branch, but no active register assignment. Branch membership
+  // and POS_REPORT_VIEW alone must not grant the branch report selector.
+  String unassignedAccountant="finance.unassigned@saumya.demo.test";
+  String unassignedPassword="FinanceUnassigned2026!";
+  long unassignedUserId=db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM users",Long.class);
+  db.update("INSERT INTO users(id,username,password_hash,enabled) VALUES(?,?,?,TRUE)",
+    unassignedUserId,unassignedAccountant,encoder.encode(unassignedPassword));
+  db.update("INSERT INTO employees(username,tenant_id,branch_id,enabled) VALUES(?,910001,910001,TRUE)",
+    unassignedAccountant);
+  Long accountantRoleId=db.queryForObject("""
+    SELECT role_id FROM employee_role_assignments
+    WHERE tenant_id=910001 AND username=? AND active=TRUE
+    """,Long.class,accountant);
+  db.update("""
+    INSERT INTO employee_role_assignments(tenant_id,branch_id,username,role_id,active,assigned_by)
+    VALUES(910001,910001,?,?,TRUE,?)
+    """,unassignedAccountant,accountantRoleId,accountant);
+  assertThat(db.queryForObject("""
+    SELECT role_id FROM employee_role_assignments
+    WHERE tenant_id=910001 AND username=? AND active=TRUE
+    """,Long.class,unassignedAccountant)).isEqualTo(accountantRoleId);
+  assertThat(db.queryForObject("""
+    SELECT COUNT(*) FROM employee_register_assignments
+    WHERE tenant_id=910001 AND branch_id=910001 AND username=? AND active=TRUE
+    """,Integer.class,unassignedAccountant)).isZero();
+  String unassignedAccountantToken=demoToken(unassignedAccountant,unassignedPassword);
+  mvc.perform(get("/api/v1/vendor/pos/reports/sales")
+      .header("Authorization","Bearer "+unassignedAccountantToken)
+      .param("from","2026-11-01").param("to","2026-11-20").param("channel","ALL"))
+    .andExpect(status().isForbidden());
+
   int receiptsBefore=db.queryForObject("SELECT COUNT(*) FROM inventory_receipts WHERE tenant_id=910001",Integer.class);
   int ledgerBefore=db.queryForObject("SELECT COUNT(*) FROM inventory_ledger WHERE tenant_id=910001",Integer.class);
   int quantityBefore=db.queryForObject("SELECT quantity FROM inventory WHERE tenant_id=910001 AND branch_id=910001 AND product_id=910301",Integer.class);

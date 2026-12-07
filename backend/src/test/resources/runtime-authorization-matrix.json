@@ -553,6 +553,16 @@
       "expected": 404,
       "test": "PosTest#p006CashierHttpChecksSameBranchUnassignedRegisterAndForeignSession",
       "sideEffect": "warehouse and inventory rows remain unchanged; same actor can read branch B warehouse"
+    },
+    {
+      "id": "P006-ACCOUNTANT-SAME-ROLE-UNASSIGNED-REGISTER",
+      "actor": "ACCOUNTANT",
+      "endpoint": "GET /api/v1/vendor/pos/reports/sales",
+      "permission": "POS_VIEW+POS_REPORT_VIEW",
+      "scope": "SAME_TENANT_BRANCH_SAME_ROLE_BUT_NO_REGISTER_ASSIGNMENT",
+      "expected": 403,
+      "test": "PosTest#p006AccountantCanReadAssignedFinancialReportsButCannotReceiveInventory",
+      "sideEffect": "peer has the exact same persisted role ID as the assigned accountant but no active employee_register_assignments row; report access is denied"
     }
   ],
   "notApplicableResources": [

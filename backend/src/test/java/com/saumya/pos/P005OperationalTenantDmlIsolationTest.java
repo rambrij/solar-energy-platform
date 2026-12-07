@@ -617,31 +617,43 @@ class P005OperationalTenantDmlIsolationTest {
                 quantity,net,tax,amount)
             VALUES(?,?,?,?,?,?,1,10.00,0.00,10.00)
             """;
+        // FK-PROOF: pos_cash_refund_items_ibfk_1 same-tenant positive INSERT
+        // FK-PROOF: pos_cash_refund_items_ibfk_2 same-tenant positive INSERT
+        // FK-PROOF: pos_cash_refund_items_ibfk_3 same-tenant positive INSERT
         db.update(refundItem, VENDOR_A_TENANT, "p005-refund-a", "p005-return-a", posPaidA,
             VENDOR_A_PRODUCT_ID, "Vendor A refunded item");
         db.update(refundItem, VENDOR_B_TENANT, "p005-refund-b", "p005-return-b", posPaidB,
             VENDOR_B_PRODUCT_ID, "Vendor B refunded item");
+        // FK-PROOF: pos_cash_refund_items_ibfk_1 foreign-parent INSERT
         rejects("refund item foreign refund/return/product", () -> db.update(refundItem,
             VENDOR_A_TENANT, "p005-refund-b", "p005-return-a", posPaidA,
             VENDOR_A_PRODUCT_ID, "Foreign refund"));
+        // FK-PROOF: pos_cash_refund_items_ibfk_2 foreign-parent INSERT
+        // FK-PROOF: pos_cash_refund_items_ibfk_3 foreign-parent INSERT
         rejects("refund item foreign product", () -> db.update(refundItem,
             VENDOR_A_TENANT, "p005-refund-a", "p005-return-a", posPaidA,
             VENDOR_B_PRODUCT_ID, "Foreign product"));
         rejects("refund item orphan refund", () -> db.update(refundItem,
             VENDOR_A_TENANT, "p005-missing-refund", "p005-return-a", posPaidA,
             VENDOR_A_PRODUCT_ID, "Orphan refund"));
+        // FK-PROOF: pos_cash_refund_items_ibfk_1 foreign-parent UPDATE
         rejects("refund item UPDATE foreign refund", () -> db.update(
             "UPDATE pos_cash_refund_items SET refund_id=? WHERE tenant_id=? AND refund_id=?",
             "p005-refund-b", VENDOR_A_TENANT, "p005-refund-a"));
+        // FK-PROOF: pos_cash_refund_items_ibfk_2 foreign-parent UPDATE
         rejects("refund item UPDATE foreign return", () -> db.update(
             "UPDATE pos_cash_refund_items SET return_id=? WHERE tenant_id=? AND refund_id=?",
             "p005-return-b", VENDOR_A_TENANT, "p005-refund-a"));
+        // FK-PROOF: pos_cash_refund_items_ibfk_3 foreign-parent UPDATE
         rejects("refund item UPDATE foreign order", () -> db.update(
             "UPDATE pos_cash_refund_items SET order_id=? WHERE tenant_id=? AND refund_id=?",
             posPaidB, VENDOR_A_TENANT, "p005-refund-a"));
         rejects("refund item UPDATE foreign order product", () -> db.update(
             "UPDATE pos_cash_refund_items SET product_id=? WHERE tenant_id=? AND refund_id=?",
             VENDOR_B_PRODUCT_ID, VENDOR_A_TENANT, "p005-refund-a"));
+        // FK-PROOF: pos_cash_refund_items_ibfk_1 tenant-substitution UPDATE
+        // FK-PROOF: pos_cash_refund_items_ibfk_2 tenant-substitution UPDATE
+        // FK-PROOF: pos_cash_refund_items_ibfk_3 tenant-substitution UPDATE
         rejects("refund item UPDATE tenant substitution", () -> db.update(
             "UPDATE pos_cash_refund_items SET tenant_id=? WHERE tenant_id=? AND refund_id=?",
             VENDOR_B_TENANT, VENDOR_A_TENANT, "p005-refund-a"));

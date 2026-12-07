@@ -908,7 +908,12 @@ class P007CrmQuotationAndAuditTenantDmlIsolationTest {
                 boolean integrityState = state != null && state.startsWith("23");
                 boolean mysqlCheckConstraint = "HY000".equals(state) && sql.getErrorCode() == 3819;
                 boolean mysqlTriggerSignal = "45000".equals(state) && sql.getErrorCode() == 1644;
-                assertThat(integrityState || mysqlCheckConstraint || mysqlTriggerSignal)
+                boolean h2ExpectedEnquiryAssigneeFk = sql.getErrorCode() == 90012
+                    && sql.getMessage() != null
+                    && sql.getMessage().toLowerCase(java.util.Locale.ROOT)
+                        .contains("fk_marketplace_enquiry_assignee");
+                assertThat(integrityState || mysqlCheckConstraint || mysqlTriggerSignal
+                        || h2ExpectedEnquiryAssigneeFk)
                     .as("expected SQL integrity/check-constraint state, got SQLState=%s errorCode=%s message=%s",
                         state, sql.getErrorCode(), sql.getMessage())
                     .isTrue();

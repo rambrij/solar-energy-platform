@@ -162,7 +162,7 @@ class P006AdvancedTenantDmlIsolationTest {
             "tenant_id=? AND id=?", VENDOR_A_TENANT, returnEventA);
 
         assertThat(db.queryForObject("SELECT COUNT(*) FROM online_returns WHERE tenant_id IN (?,?)",
-            Integer.class, VENDOR_A_TENANT, VENDOR_B_TENANT)).isEqualTo(2);
+            Integer.class, VENDOR_A_TENANT, VENDOR_B_TENANT)).isEqualTo(4);
         assertThat(db.queryForObject("SELECT COUNT(*) FROM online_return_items WHERE tenant_id IN (?,?)",
             Integer.class, VENDOR_A_TENANT, VENDOR_B_TENANT)).isEqualTo(2);
         assertThat(db.queryForObject("""

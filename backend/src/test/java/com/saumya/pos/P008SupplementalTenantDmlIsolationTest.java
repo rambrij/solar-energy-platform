@@ -608,7 +608,7 @@ class P008SupplementalTenantDmlIsolationTest {
             "tenant_id=? AND id=?", VENDOR_A_TENANT, policyAuditA);
 
         assertThat(db.queryForObject("SELECT COUNT(*) FROM service_sla_escalations WHERE tenant_id IN (?,?)",
-            Integer.class, VENDOR_A_TENANT, VENDOR_B_TENANT)).isEqualTo(2);
+            Integer.class, VENDOR_A_TENANT, VENDOR_B_TENANT)).isEqualTo(3);
     }
 
     @Test

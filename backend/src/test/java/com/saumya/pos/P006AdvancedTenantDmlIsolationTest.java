@@ -69,6 +69,24 @@ class P006AdvancedTenantDmlIsolationTest {
         db.update(returnSql, "p006-return-b", VENDOR_B_TENANT, CUSTOMER_B_ID, ORDER_B,
             "p006-return-b-key", "2".repeat(64), "P006 same-tenant return B");
 
+        // REQUESTED rows exercise the nullable reviewer FK; approved rows
+        // prove that a valid same-tenant reviewer can be persisted.
+        assertThat(db.queryForObject("SELECT reviewed_by FROM online_returns WHERE tenant_id=? AND id=?",
+            String.class, VENDOR_A_TENANT, "p006-return-a")).isNull();
+        String reviewedReturn = """
+            INSERT INTO online_returns(id,tenant_id,customer_id,order_id,idempotency_key,request_hash,reason,
+                status,reviewed_by,review_reason,customer_message,created_at,reviewed_at)
+            VALUES(?,?,?,?,?,?,'P006 reviewed return','APPROVED',?,? ,?,CURRENT_TIMESTAMP(6),CURRENT_TIMESTAMP(6))
+            """;
+        db.update(reviewedReturn, "p006-reviewed-return-a", VENDOR_A_TENANT, CUSTOMER_A_ID, ORDER_A,
+            "p006-reviewed-return-a-key", "7".repeat(64), VENDOR_A, "P006 same-tenant review", "P006 approved");
+        db.update(reviewedReturn, "p006-reviewed-return-b", VENDOR_B_TENANT, CUSTOMER_B_ID, ORDER_B,
+            "p006-reviewed-return-b-key", "8".repeat(64), VENDOR_B, "P006 same-tenant review", "P006 approved");
+        rejects("online return reviewer foreign-parent INSERT", () -> db.update(reviewedReturn,
+            "p006-reviewed-return-a-foreign", VENDOR_A_TENANT, CUSTOMER_A_ID, ORDER_A,
+            "p006-reviewed-return-a-foreign-key", "9".repeat(64), VENDOR_B,
+            "P006 foreign review", "P006 should reject foreign reviewer"));
+
         rejects("online return aggregate foreign order", () -> db.update(returnSql,
             "p006-return-a-foreign-order", VENDOR_A_TENANT, CUSTOMER_A_ID, ORDER_B,
             "p006-return-a-foreign-order-key", "3".repeat(64), "Foreign order"));
@@ -155,6 +173,75 @@ class P006AdvancedTenantDmlIsolationTest {
     void transferSerialPositionMovementAndShipmentInstallationLinksRejectForeignParents() {
         seedTransfer(TRANSFER_A, VENDOR_A_TENANT, VENDOR_A_BRANCH, BRANCH_A2,
             VENDOR_A_PRODUCT_ID, VENDOR_A, "p006-transfer-a-key");
+
+        // Warehouse-to-warehouse transfer controls cover the composite
+        // (tenant, branch, warehouse) parents independently of branch-only transfers.
+        String warehouseSql = """
+            INSERT INTO warehouses(tenant_id,branch_id,code,name,active,created_by,updated_by,
+                created_at,updated_at,version)
+            VALUES(?,?,?,'P006 FK warehouse',TRUE,?,?,CURRENT_TIMESTAMP(6),CURRENT_TIMESTAMP(6),0)
+            """;
+        db.update(warehouseSql, VENDOR_A_TENANT, VENDOR_A_BRANCH, "P006-WH-A", VENDOR_A, VENDOR_A);
+        db.update(warehouseSql, VENDOR_A_TENANT, BRANCH_A2, "P006-WH-A2", VENDOR_A, VENDOR_A);
+        db.update(warehouseSql, VENDOR_B_TENANT, VENDOR_B_BRANCH, "P006-WH-B", VENDOR_B, VENDOR_B);
+        Long warehouseA = db.queryForObject("SELECT id FROM warehouses WHERE tenant_id=? AND code='P006-WH-A'",
+            Long.class, VENDOR_A_TENANT);
+        Long warehouseA2 = db.queryForObject("SELECT id FROM warehouses WHERE tenant_id=? AND code='P006-WH-A2'",
+            Long.class, VENDOR_A_TENANT);
+        Long warehouseB = db.queryForObject("SELECT id FROM warehouses WHERE tenant_id=? AND code='P006-WH-B'",
+            Long.class, VENDOR_B_TENANT);
+        String warehouseTransfer = """
+            INSERT INTO inventory_transfers(id,tenant_id,command_key,source_type,source_warehouse_id,
+                source_branch_id,destination_type,destination_warehouse_id,destination_branch_id,product_id,
+                quantity,received_quantity,status,reason,created_by,approved_by,dispatched_by,completed_by,created_at)
+            VALUES(?,?,?,'WAREHOUSE',?,?,'WAREHOUSE',?,?,?,1,0,'DRAFT','P006 warehouse transfer',?,?,?,?,CURRENT_TIMESTAMP(6))
+            """;
+        db.update(warehouseTransfer, "p006-warehouse-transfer-a", VENDOR_A_TENANT, "p006-wh-transfer-a",
+            warehouseA, VENDOR_A_BRANCH, warehouseA2, BRANCH_A2, VENDOR_A_PRODUCT_ID,
+            VENDOR_A, VENDOR_A, VENDOR_A, VENDOR_A);
+        rejects("inventory transfer foreign source branch INSERT", () -> db.update("""
+            INSERT INTO inventory_transfers(id,tenant_id,command_key,source_type,source_warehouse_id,
+                source_branch_id,destination_type,destination_warehouse_id,destination_branch_id,product_id,
+                quantity,received_quantity,status,reason,created_by,created_at)
+            VALUES('p006-transfer-foreign-source-branch',?,'p006-foreign-source-branch','BRANCH',NULL,?,
+                'BRANCH',NULL,?,?,1,0,'DRAFT','P006 foreign source branch',?,CURRENT_TIMESTAMP(6))
+            """, VENDOR_A_TENANT, VENDOR_B_BRANCH, BRANCH_A2, VENDOR_A_PRODUCT_ID, VENDOR_A));
+        rejects("inventory transfer foreign destination branch INSERT", () -> db.update("""
+            INSERT INTO inventory_transfers(id,tenant_id,command_key,source_type,source_warehouse_id,
+                source_branch_id,destination_type,destination_warehouse_id,destination_branch_id,product_id,
+                quantity,received_quantity,status,reason,created_by,created_at)
+            VALUES('p006-transfer-foreign-destination-branch',?,'p006-foreign-destination-branch','BRANCH',NULL,?,
+                'BRANCH',NULL,?,?,1,0,'DRAFT','P006 foreign destination branch',?,CURRENT_TIMESTAMP(6))
+            """, VENDOR_A_TENANT, VENDOR_A_BRANCH, VENDOR_B_BRANCH, VENDOR_A_PRODUCT_ID, VENDOR_A));
+        rejects("inventory transfer foreign source warehouse INSERT", () -> db.update(warehouseTransfer,
+            "p006-transfer-foreign-source-warehouse", VENDOR_A_TENANT, "p006-foreign-source-warehouse",
+            warehouseB, VENDOR_A_BRANCH, warehouseA2, BRANCH_A2, VENDOR_A_PRODUCT_ID,
+            VENDOR_A, VENDOR_A, VENDOR_A, VENDOR_A));
+        rejects("inventory transfer foreign destination warehouse INSERT", () -> db.update(warehouseTransfer,
+            "p006-transfer-foreign-destination-warehouse", VENDOR_A_TENANT, "p006-foreign-destination-warehouse",
+            warehouseA, VENDOR_A_BRANCH, warehouseB, BRANCH_A2, VENDOR_A_PRODUCT_ID,
+            VENDOR_A, VENDOR_A, VENDOR_A, VENDOR_A));
+        rejects("inventory transfer foreign product INSERT", () -> db.update(warehouseTransfer,
+            "p006-transfer-foreign-product", VENDOR_A_TENANT, "p006-foreign-product",
+            warehouseA, VENDOR_A_BRANCH, warehouseA2, BRANCH_A2, VENDOR_B_PRODUCT_ID,
+            VENDOR_A, VENDOR_A, VENDOR_A, VENDOR_A));
+        rejects("inventory transfer foreign creator INSERT", () -> db.update(warehouseTransfer,
+            "p006-transfer-foreign-creator", VENDOR_A_TENANT, "p006-foreign-creator",
+            warehouseA, VENDOR_A_BRANCH, warehouseA2, BRANCH_A2, VENDOR_A_PRODUCT_ID,
+            VENDOR_B, VENDOR_A, VENDOR_A, VENDOR_A));
+        rejects("inventory transfer foreign approver INSERT", () -> db.update(warehouseTransfer,
+            "p006-transfer-foreign-approver", VENDOR_A_TENANT, "p006-foreign-approver",
+            warehouseA, VENDOR_A_BRANCH, warehouseA2, BRANCH_A2, VENDOR_A_PRODUCT_ID,
+            VENDOR_A, VENDOR_B, VENDOR_A, VENDOR_A));
+        rejects("inventory transfer foreign dispatcher INSERT", () -> db.update(warehouseTransfer,
+            "p006-transfer-foreign-dispatcher", VENDOR_A_TENANT, "p006-foreign-dispatcher",
+            warehouseA, VENDOR_A_BRANCH, warehouseA2, BRANCH_A2, VENDOR_A_PRODUCT_ID,
+            VENDOR_A, VENDOR_A, VENDOR_B, VENDOR_A));
+        rejects("inventory transfer foreign completer INSERT", () -> db.update(warehouseTransfer,
+            "p006-transfer-foreign-completer", VENDOR_A_TENANT, "p006-foreign-completer",
+            warehouseA, VENDOR_A_BRANCH, warehouseA2, BRANCH_A2, VENDOR_A_PRODUCT_ID,
+            VENDOR_A, VENDOR_A, VENDOR_A, VENDOR_B));
+
         // Optional approver/dispatcher/completer columns accept NULL and
         // same-tenant employees; foreign employees are rejected below.
         db.update("UPDATE inventory_transfers SET approved_by=? WHERE tenant_id=? AND id=?",
@@ -211,6 +298,45 @@ class P006AdvancedTenantDmlIsolationTest {
             """;
         db.update(positionSql, VENDOR_A_TENANT, serialA, VENDOR_A_PRODUCT_ID, VENDOR_A_BRANCH);
         db.update(positionSql, VENDOR_B_TENANT, serialB, VENDOR_B_PRODUCT_ID, VENDOR_B_BRANCH);
+
+        // A second received serial can be held in a tenant-owned warehouse.
+        db.update("""
+            INSERT INTO inventory_receipts(id,tenant_id,branch_id,product_id,quantity,actor,reason,
+                command_key,available_after,created_at)
+            VALUES('p006-receipt-a-warehouse',?,?,?,1,?,'P006 warehouse serial receipt',
+                'p006-receipt-a-warehouse-key',1,CURRENT_TIMESTAMP)
+            """, VENDOR_A_TENANT, VENDOR_A_BRANCH, VENDOR_A_PRODUCT_ID, VENDOR_A);
+        db.update("""
+            INSERT INTO inventory_receipt_serial_assets(tenant_id,branch_id,receipt_id,product_id,serial_number,recorded_by)
+            VALUES(?,?,?,?,?,?)
+            """, VENDOR_A_TENANT, VENDOR_A_BRANCH, "p006-receipt-a-warehouse",
+            VENDOR_A_PRODUCT_ID, "P006-RECEIVED-A-WH-001", VENDOR_A);
+        Long serialWarehouseA = serialAssetId(VENDOR_A_TENANT, "P006-RECEIVED-A-WH-001");
+        String warehousePositionSql = """
+            INSERT INTO inventory_serial_asset_positions(tenant_id,serial_asset_id,product_id,location_type,
+                branch_id,warehouse_id,status,reserved_transfer_id,in_transit_transfer_id,updated_at)
+            VALUES(?,?,?,'WAREHOUSE',?,?,'AVAILABLE',NULL,NULL,CURRENT_TIMESTAMP(6))
+            """;
+        db.update(warehousePositionSql, VENDOR_A_TENANT, serialWarehouseA, VENDOR_A_PRODUCT_ID,
+            VENDOR_A_BRANCH, warehouseA);
+        rejects("serial position foreign warehouse INSERT", () -> db.update(warehousePositionSql,
+            VENDOR_A_TENANT, serialWarehouseA + 1, VENDOR_A_PRODUCT_ID, VENDOR_A_BRANCH, warehouseB));
+        db.update("UPDATE inventory_serial_asset_positions SET status='RESERVED',reserved_transfer_id=? WHERE tenant_id=? AND serial_asset_id=?",
+            TRANSFER_A, VENDOR_A_TENANT, serialA);
+        assertThat(db.queryForObject("SELECT reserved_transfer_id FROM inventory_serial_asset_positions WHERE tenant_id=? AND serial_asset_id=?",
+            String.class, VENDOR_A_TENANT, serialA)).isEqualTo(TRANSFER_A);
+        db.update("UPDATE inventory_serial_asset_positions SET status='AVAILABLE',reserved_transfer_id=NULL WHERE tenant_id=? AND serial_asset_id=?",
+            VENDOR_A_TENANT, serialA);
+        db.update("UPDATE inventory_serial_asset_positions SET status='IN_TRANSIT',location_type='IN_TRANSIT',in_transit_transfer_id=? WHERE tenant_id=? AND serial_asset_id=?",
+            TRANSFER_A, VENDOR_A_TENANT, serialA);
+        assertThat(db.queryForObject("SELECT in_transit_transfer_id FROM inventory_serial_asset_positions WHERE tenant_id=? AND serial_asset_id=?",
+            String.class, VENDOR_A_TENANT, serialA)).isEqualTo(TRANSFER_A);
+        db.update("UPDATE inventory_serial_asset_positions SET status='AVAILABLE',location_type='BRANCH',in_transit_transfer_id=NULL WHERE tenant_id=? AND serial_asset_id=?",
+            VENDOR_A_TENANT, serialA);
+        rejects("serial position UPDATE foreign transit transfer", () -> db.update(
+            "UPDATE inventory_serial_asset_positions SET status='IN_TRANSIT',location_type='IN_TRANSIT',in_transit_transfer_id=? WHERE tenant_id=? AND serial_asset_id=?",
+            TRANSFER_B, VENDOR_A_TENANT, serialA));
+
         rejects("serial position foreign source asset", () -> db.update(positionSql,
             VENDOR_A_TENANT, serialB, VENDOR_A_PRODUCT_ID, VENDOR_A_BRANCH));
         rejects("serial position foreign branch", () -> db.update(positionSql,
@@ -267,6 +393,23 @@ class P006AdvancedTenantDmlIsolationTest {
             VENDOR_A_BRANCH, VENDOR_A_PRODUCT_ID, "p006-movement-a", VENDOR_A);
         db.update(movementSql, "p006-transfer-movement-b", VENDOR_B_TENANT, TRANSFER_B,
             VENDOR_B_BRANCH, VENDOR_B_PRODUCT_ID, "p006-movement-b", VENDOR_B);
+        String warehouseMovementSql = """
+            INSERT INTO inventory_transfer_movements(id,tenant_id,transfer_id,location_type,warehouse_id,
+                branch_id,product_id,movement_type,quantity_delta,movement_key,actor_username,occurred_at)
+            VALUES(?,?,?,'WAREHOUSE',?,?,?,'DISPATCH_OUT',-1,?,?,CURRENT_TIMESTAMP(6))
+            """;
+        db.update(warehouseMovementSql, "p006-transfer-movement-warehouse-a", VENDOR_A_TENANT,
+            TRANSFER_A, warehouseA, VENDOR_A_BRANCH, VENDOR_A_PRODUCT_ID, "p006-wh-movement-a", VENDOR_A);
+        rejects("transfer movement foreign warehouse INSERT", () -> db.update(warehouseMovementSql,
+            "p006-transfer-movement-warehouse-foreign", VENDOR_A_TENANT, TRANSFER_A, warehouseB,
+            VENDOR_A_BRANCH, VENDOR_A_PRODUCT_ID, "p006-wh-movement-foreign", VENDOR_A));
+        db.update("UPDATE inventory_transfer_movements SET location_type='WAREHOUSE',warehouse_id=? WHERE tenant_id=? AND id=?",
+            warehouseA, VENDOR_A_TENANT, "p006-transfer-movement-a");
+        db.update("UPDATE inventory_transfer_movements SET location_type='BRANCH',warehouse_id=NULL WHERE tenant_id=? AND id=?",
+            VENDOR_A_TENANT, "p006-transfer-movement-a");
+        rejects("transfer movement UPDATE foreign warehouse", () -> db.update(
+            "UPDATE inventory_transfer_movements SET location_type='WAREHOUSE',warehouse_id=? WHERE tenant_id=? AND id=?",
+            warehouseB, VENDOR_A_TENANT, "p006-transfer-movement-a"));
         rejects("transfer movement foreign aggregate", () -> db.update(movementSql,
             "p006-transfer-movement-a-foreign", VENDOR_A_TENANT, TRANSFER_B,
             VENDOR_A_BRANCH, VENDOR_A_PRODUCT_ID, "p006-movement-a-foreign", VENDOR_A));

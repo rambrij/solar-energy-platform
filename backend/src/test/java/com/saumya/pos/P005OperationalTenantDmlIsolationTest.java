@@ -143,6 +143,7 @@ class P005OperationalTenantDmlIsolationTest {
             installationA, VENDOR_A);
         long warrantyB = createWarranty(VENDOR_B_TENANT, onlineOrderB, VENDOR_B_PRODUCT_ID,
             null, VENDOR_B);
+        // FK-PROOF: fk_warranty_installation nullable-reference accepted
         assertThat(db.queryForObject("SELECT installation_id FROM warranty_records WHERE tenant_id=? AND id=?",
             Long.class, VENDOR_B_TENANT, warrantyB)).isNull();
         long claimA = createWarrantyClaim(VENDOR_A_TENANT, warrantyA, VENDOR_A);
@@ -1066,13 +1067,20 @@ class P005OperationalTenantDmlIsolationTest {
         ImmutableTenantAuditAssertions.assertAppendOnly(db, "service_sla_events",
             "tenant_id=? AND id=?", VENDOR_A_TENANT, slaEventA);
 
+        // FK-PROOF: fk_warranty_order_item same-tenant positive INSERT
+        // FK-PROOF: fk_warranty_installation same-tenant positive INSERT
+        // FK-PROOF: fk_warranty_registered_by same-tenant positive INSERT
         long warrantyA = createWarranty(VENDOR_A_TENANT, onlineOrderA, VENDOR_A_PRODUCT_ID, installationA, VENDOR_A);
         long warrantyB = createWarranty(VENDOR_B_TENANT, onlineOrderB, VENDOR_B_PRODUCT_ID, installationB, VENDOR_B);
+        // FK-PROOF: fk_warranty_order_item immutable audit/event UPDATE DELETE rejection
+        // FK-PROOF: fk_warranty_installation immutable audit/event UPDATE DELETE rejection
+        // FK-PROOF: fk_warranty_registered_by immutable audit/event UPDATE DELETE rejection
         ImmutableTenantAuditAssertions.assertAppendOnly(db, "warranty_records",
             "tenant_id=? AND id=?", VENDOR_A_TENANT, warrantyA);
         rejectsDatabaseConstraintOrImmutableTrigger("warranty record tenant mutation is rejected", () -> db.update("""
             UPDATE warranty_records SET tenant_id=? WHERE tenant_id=? AND id=?
             """, VENDOR_B_TENANT, VENDOR_A_TENANT, warrantyA));
+        // FK-PROOF: fk_warranty_order_item foreign-parent INSERT
         rejects("warranty foreign order line", () -> db.update("""
             INSERT INTO warranty_records(tenant_id,order_id,product_id,coverage_start_date,coverage_end_date,
                 terms_summary,registration_reason,registered_by,registered_at)
@@ -1080,6 +1088,7 @@ class P005OperationalTenantDmlIsolationTest {
             """, VENDOR_A_TENANT, onlineOrderB, VENDOR_A_PRODUCT_ID,
             java.sql.Date.valueOf("2026-01-01"), java.sql.Date.valueOf("2027-01-01"),
             "P005 warranty", "P005 foreign order", VENDOR_A));
+        // FK-PROOF: fk_warranty_registered_by foreign-parent INSERT
         rejects("warranty foreign actor", () -> db.update("""
             INSERT INTO warranty_records(tenant_id,order_id,product_id,coverage_start_date,coverage_end_date,
                 terms_summary,registration_reason,registered_by,registered_at)
@@ -1088,6 +1097,7 @@ class P005OperationalTenantDmlIsolationTest {
             java.sql.Date.valueOf("2026-01-01"), java.sql.Date.valueOf("2027-01-01"),
             "P005 warranty", "P005 foreign actor", VENDOR_B));
 
+        // FK-PROOF: fk_warranty_installation foreign-parent INSERT
         rejects("warranty foreign installation INSERT", () -> db.update("""
             INSERT INTO warranty_records(tenant_id,order_id,product_id,installation_id,coverage_start_date,
                 coverage_end_date,terms_summary,registration_reason,registered_by,registered_at)

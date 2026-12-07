@@ -643,3 +643,12 @@ No new permission grant, role change, tenant-boundary change, database schema ch
 - Added warranty-claim direct-denial tests for vendor claim detail, inspection, decision, resolution, evidence upload and evidence download, proving missing operation permissions prevent JDBC/object-storage/outbox calls. Mismatched customer identities are rejected for claim list/detail, submission and evidence operations before ownership lookup.
 - No role grants, tenant boundary, database schema, API route, claim lifecycle or service-request state-machine behavior for authorized callers changed.
 - GAP-01 remains **IN PROGRESS**: these are incremental method/resource slices, not the full 407-method authorization classification or exhaustive persisted actor/resource cross-product. GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema.
+
+
+## 45. GAP-01 persisted site-survey assignment selector evidence — 2026-12-08
+
+- Extended `RuntimeAuthorizationPersistedRoleTest#persistedLeadAndSiteSurveyAssignmentRestrictSameRolePeersOnSelectors` to create two employees with the same persisted role in tenant 91001 / branch 91001. Both have `LEAD_VIEW` and neither has `LEAD_ASSIGN`.
+- Inserted a tenant-owned lead and site survey assigned to each employee, then authenticated both employees through login/JWT and queried the actual `GET /api/v1/vendor/site-surveys` endpoint.
+- Each employee receives exactly their own survey. This proves the service's list selector does not widen assigned-resource visibility when a user has LEAD_VIEW without LEAD_ASSIGN.
+- The fixture is transactional and rolls back. No production code, grant, tenant boundary, API contract, survey workflow or schema changed.
+- GAP-01 remains **IN PROGRESS**; this adds one persisted resource-family evidence slice but does not complete the exhaustive role × tenant × branch × assigned-resource matrix or the 407-method INV-SVC-008 classification. GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema.

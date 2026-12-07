@@ -243,7 +243,7 @@ class RuntimeAuthorizationPersistedRoleTest {
 
     @Test
     @org.springframework.transaction.annotation.Transactional
-    void persistedLeadAssignmentRestrictsSameRolePeersOnInboxAndIdSelectors() throws Exception {
+    void persistedLeadAndSiteSurveyAssignmentRestrictSameRolePeersOnSelectors() throws Exception {
         String peer = "runtime.lead.peer@example.test";
         String peerPassword = "RuntimeLeadPeerPassword!2026";
         long peerUserId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM users", Long.class);
@@ -294,6 +294,27 @@ class RuntimeAuthorizationPersistedRoleTest {
             "SELECT id FROM marketplace_enquiries WHERE tenant_id=91001 AND contact_email=?",
             Long.class, unassignedLeadEmail);
 
+        // Site surveys inherit the owning lead's assignment. Persist one survey
+        // per same-role employee so the real HTTP list selector proves that
+        // LEAD_VIEW does not bypass LEAD_ASSIGN scoping.
+        String insertSurvey = """
+            INSERT INTO site_surveys(tenant_id,enquiry_id,site_address,scheduled_at,status,
+                assigned_to,created_by,updated_by,created_at,updated_at,version)
+            VALUES(91001,?,?,?,'SCHEDULED',?,?,?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,0)
+            """;
+        java.sql.Timestamp surveyTime = java.sql.Timestamp.from(
+            Instant.parse("2099-01-01T00:00:00Z"));
+        db.update(insertSurvey, primaryLeadId, "Primary employee site", surveyTime,
+            USER, USER, USER);
+        db.update(insertSurvey, peerLeadId, "Peer employee site", surveyTime,
+            peer, peer, peer);
+        long primarySurveyId = db.queryForObject(
+            "SELECT id FROM site_surveys WHERE tenant_id=91001 AND enquiry_id=?",
+            Long.class, primaryLeadId);
+        long peerSurveyId = db.queryForObject(
+            "SELECT id FROM site_surveys WHERE tenant_id=91001 AND enquiry_id=?",
+            Long.class, peerLeadId);
+
         String primaryToken = bearerToken();
         String peerToken = bearerToken(peer, peerPassword);
 
@@ -333,6 +354,20 @@ class RuntimeAuthorizationPersistedRoleTest {
                 .header("Authorization", "Bearer " + peerToken))
             .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
         assertThat(peerCannotSelectPrimaryLead).isEmpty();
+
+        JsonNode primarySurveys = json.readTree(mvc.perform(get("/api/v1/vendor/site-surveys")
+                .header("Authorization", "Bearer " + primaryToken))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(primarySurveys).hasSize(1);
+        assertThat(primarySurveys.get(0).path("id").asLong()).isEqualTo(primarySurveyId);
+        assertThat(primarySurveys.get(0).path("assignedTo").asText()).isEqualTo(USER);
+
+        JsonNode peerSurveys = json.readTree(mvc.perform(get("/api/v1/vendor/site-surveys")
+                .header("Authorization", "Bearer " + peerToken))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(peerSurveys).hasSize(1);
+        assertThat(peerSurveys.get(0).path("id").asLong()).isEqualTo(peerSurveyId);
+        assertThat(peerSurveys.get(0).path("assignedTo").asText()).isEqualTo(peer);
     }
 
     @Test

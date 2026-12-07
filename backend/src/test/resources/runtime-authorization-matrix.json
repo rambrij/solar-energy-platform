@@ -35,7 +35,8 @@
     "SAME_TENANT_OTHER_BRANCH": "Persisted vendor employee with INVENTORY_VIEW in a second branch of the same tenant; branch-qualified warehouse selectors must not expose resources owned by the first branch.",
     "SAME_ROLE_ASSIGNED_INSTALLATION": "Two persisted employees in the same tenant and branch share the exact role with INSTALLATION_VIEW but not INSTALLATION_ASSIGN; vendor list and ID selectors expose only the actor's assigned installation.",
     "SAME_ROLE_ASSIGNED_SERVICE_VISIT": "Two persisted employees in the same tenant and branch share the exact role with SERVICE_VIEW but not SERVICE_ASSIGN; the vendor service-visit list and ID selector expose only the authenticated employee's assigned visit.",
-    "SAME_ROLE_ASSIGNED_SERVICE_REQUEST": "Two persisted employees in the same tenant and branch share the exact role with SERVICE_VIEW but not SERVICE_ASSIGN; vendor service-request list and ID selectors expose only the authenticated employee's assigned request."
+    "SAME_ROLE_ASSIGNED_SERVICE_REQUEST": "Two persisted employees in the same tenant and branch share the exact role with SERVICE_VIEW but not SERVICE_ASSIGN; vendor service-request list and ID selectors expose only the authenticated employee's assigned request.",
+    "SAME_ROLE_ASSIGNED_SITE_SURVEY": "Two persisted employees in the same tenant and branch share the exact role with LEAD_VIEW but not LEAD_ASSIGN; the vendor site-survey list exposes only surveys assigned to the authenticated employee."
   },
   "runtimeScenarios": [
     {
@@ -596,6 +597,16 @@
       "expected": 200,
       "test": "RuntimeAuthorizationPersistedRoleTest#persistedServiceRequestAndVisitAssignmentsRestrictSameRolePeersOnListAndIdSelectors",
       "denial": "Peer-owned request ID returns non-disclosing 404; each list contains only the authenticated employee's assigned request."
+    },
+    {
+      "id": "P006-SAME-ROLE-SITE-SURVEY-ASSIGNMENT",
+      "actor": "SAME_ROLE_ASSIGNED_SITE_SURVEY",
+      "endpoint": "GET /api/v1/vendor/site-surveys",
+      "permission": "LEAD_VIEW",
+      "scope": "TENANT_BRANCH_AND_ASSIGNED_SITE_SURVEY",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedLeadAndSiteSurveyAssignmentRestrictSameRolePeersOnSelectors",
+      "denial": "Each same-role employee receives only their own assigned site survey; the peer-owned survey is not present in the list."
     }
   ],
   "notApplicableResources": [

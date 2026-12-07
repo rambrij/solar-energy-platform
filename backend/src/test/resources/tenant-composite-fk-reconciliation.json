@@ -11944,14 +11944,41 @@
         }
       ],
       "evidence": {
-        "sameTenantPositiveInsert": "PENDING",
-        "foreignParentInsertRejected": "PENDING",
-        "foreignParentUpdateRejected": "PENDING",
-        "tenantSubstitutionUpdateRejected": "PENDING",
-        "nullableReferenceAccepted": "NOT_APPLICABLE",
+        "sameTenantPositiveInsert": "PROVEN",
+        "foreignParentInsertRejected": "PROVEN",
+        "foreignParentUpdateRejected": "PROVEN",
+        "tenantSubstitutionUpdateRejected": "PROVEN",
+        "nullableReferenceAccepted": "PROVEN",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED"
+      "acceptanceStatus": "NOT_ACCEPTED",
+      "dmlEvidence": {
+        "sameTenantPositiveInsert": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
+          "method": "transferSerialPositionMovementAndShipmentInstallationLinksRejectForeignParents",
+          "marker": "FK-PROOF: fk_inventory_serial_asset_position_source same-tenant positive INSERT"
+        },
+        "foreignParentInsertRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
+          "method": "transferSerialPositionMovementAndShipmentInstallationLinksRejectForeignParents",
+          "marker": "FK-PROOF: fk_inventory_serial_asset_position_source foreign-parent INSERT"
+        },
+        "foreignParentUpdateRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
+          "method": "transferSerialPositionMovementAndShipmentInstallationLinksRejectForeignParents",
+          "marker": "FK-PROOF: fk_inventory_serial_asset_position_source foreign-parent UPDATE"
+        },
+        "tenantSubstitutionUpdateRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
+          "method": "transferSerialPositionMovementAndShipmentInstallationLinksRejectForeignParents",
+          "marker": "FK-PROOF: fk_inventory_serial_asset_position_source tenant-substitution UPDATE"
+        },
+        "nullableReferenceAccepted": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
+          "method": "transferSerialPositionMovementAndShipmentInstallationLinksRejectForeignParents",
+          "marker": "FK-PROOF: fk_inventory_serial_asset_position_source nullable-reference accepted"
+        }
+      }
     },
     {
       "id": "fk_inventory_serial_asset_position_branch",
@@ -11978,14 +12005,41 @@
         }
       ],
       "evidence": {
-        "sameTenantPositiveInsert": "PENDING",
-        "foreignParentInsertRejected": "PENDING",
-        "foreignParentUpdateRejected": "PENDING",
-        "tenantSubstitutionUpdateRejected": "PENDING",
-        "nullableReferenceAccepted": "NOT_APPLICABLE",
+        "sameTenantPositiveInsert": "PROVEN",
+        "foreignParentInsertRejected": "PROVEN",
+        "foreignParentUpdateRejected": "PROVEN",
+        "tenantSubstitutionUpdateRejected": "PROVEN",
+        "nullableReferenceAccepted": "PROVEN",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED"
+      "acceptanceStatus": "NOT_ACCEPTED",
+      "dmlEvidence": {
+        "sameTenantPositiveInsert": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
+          "method": "transferSerialPositionMovementAndShipmentInstallationLinksRejectForeignParents",
+          "marker": "FK-PROOF: fk_inventory_serial_asset_position_branch same-tenant positive INSERT"
+        },
+        "foreignParentInsertRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
+          "method": "transferSerialPositionMovementAndShipmentInstallationLinksRejectForeignParents",
+          "marker": "FK-PROOF: fk_inventory_serial_asset_position_branch foreign-parent INSERT"
+        },
+        "foreignParentUpdateRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
+          "method": "transferSerialPositionMovementAndShipmentInstallationLinksRejectForeignParents",
+          "marker": "FK-PROOF: fk_inventory_serial_asset_position_branch foreign-parent UPDATE"
+        },
+        "tenantSubstitutionUpdateRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
+          "method": "transferSerialPositionMovementAndShipmentInstallationLinksRejectForeignParents",
+          "marker": "FK-PROOF: fk_inventory_serial_asset_position_branch tenant-substitution UPDATE"
+        },
+        "nullableReferenceAccepted": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
+          "method": "transferSerialPositionMovementAndShipmentInstallationLinksRejectForeignParents",
+          "marker": "FK-PROOF: fk_inventory_serial_asset_position_branch nullable-reference accepted"
+        }
+      }
     },
     {
       "id": "fk_inventory_serial_asset_position_warehouse",
@@ -12016,14 +12070,41 @@
         }
       ],
       "evidence": {
-        "sameTenantPositiveInsert": "PENDING",
-        "foreignParentInsertRejected": "PENDING",
-        "foreignParentUpdateRejected": "PENDING",
-        "tenantSubstitutionUpdateRejected": "PENDING",
-        "nullableReferenceAccepted": "PENDING",
+        "sameTenantPositiveInsert": "PROVEN",
+        "foreignParentInsertRejected": "PROVEN",
+        "foreignParentUpdateRejected": "PROVEN",
+        "tenantSubstitutionUpdateRejected": "PROVEN",
+        "nullableReferenceAccepted": "PROVEN",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED"
+      "acceptanceStatus": "NOT_ACCEPTED",
+      "dmlEvidence": {
+        "sameTenantPositiveInsert": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
+          "method": "transferSerialPositionMovementAndShipmentInstallationLinksRejectForeignParents",
+          "marker": "FK-PROOF: fk_inventory_serial_asset_position_warehouse same-tenant positive INSERT"
+        },
+        "foreignParentInsertRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
+          "method": "transferSerialPositionMovementAndShipmentInstallationLinksRejectForeignParents",
+          "marker": "FK-PROOF: fk_inventory_serial_asset_position_warehouse foreign-parent INSERT"
+        },
+        "foreignParentUpdateRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
+          "method": "transferSerialPositionMovementAndShipmentInstallationLinksRejectForeignParents",
+          "marker": "FK-PROOF: fk_inventory_serial_asset_position_warehouse foreign-parent UPDATE"
+        },
+        "tenantSubstitutionUpdateRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
+          "method": "transferSerialPositionMovementAndShipmentInstallationLinksRejectForeignParents",
+          "marker": "FK-PROOF: fk_inventory_serial_asset_position_warehouse tenant-substitution UPDATE"
+        },
+        "nullableReferenceAccepted": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
+          "method": "transferSerialPositionMovementAndShipmentInstallationLinksRejectForeignParents",
+          "marker": "FK-PROOF: fk_inventory_serial_asset_position_warehouse nullable-reference accepted"
+        }
+      }
     },
     {
       "id": "fk_inventory_serial_asset_position_reserved_transfer",
@@ -12054,14 +12135,41 @@
         }
       ],
       "evidence": {
-        "sameTenantPositiveInsert": "PENDING",
-        "foreignParentInsertRejected": "PENDING",
-        "foreignParentUpdateRejected": "PENDING",
-        "tenantSubstitutionUpdateRejected": "PENDING",
-        "nullableReferenceAccepted": "PENDING",
+        "sameTenantPositiveInsert": "PROVEN",
+        "foreignParentInsertRejected": "PROVEN",
+        "foreignParentUpdateRejected": "PROVEN",
+        "tenantSubstitutionUpdateRejected": "PROVEN",
+        "nullableReferenceAccepted": "PROVEN",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED"
+      "acceptanceStatus": "NOT_ACCEPTED",
+      "dmlEvidence": {
+        "sameTenantPositiveInsert": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
+          "method": "transferSerialPositionMovementAndShipmentInstallationLinksRejectForeignParents",
+          "marker": "FK-PROOF: fk_inventory_serial_asset_position_reserved_transfer same-tenant positive INSERT"
+        },
+        "foreignParentInsertRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
+          "method": "transferSerialPositionMovementAndShipmentInstallationLinksRejectForeignParents",
+          "marker": "FK-PROOF: fk_inventory_serial_asset_position_reserved_transfer foreign-parent INSERT"
+        },
+        "foreignParentUpdateRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
+          "method": "transferSerialPositionMovementAndShipmentInstallationLinksRejectForeignParents",
+          "marker": "FK-PROOF: fk_inventory_serial_asset_position_reserved_transfer foreign-parent UPDATE"
+        },
+        "tenantSubstitutionUpdateRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
+          "method": "transferSerialPositionMovementAndShipmentInstallationLinksRejectForeignParents",
+          "marker": "FK-PROOF: fk_inventory_serial_asset_position_reserved_transfer tenant-substitution UPDATE"
+        },
+        "nullableReferenceAccepted": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
+          "method": "transferSerialPositionMovementAndShipmentInstallationLinksRejectForeignParents",
+          "marker": "FK-PROOF: fk_inventory_serial_asset_position_reserved_transfer nullable-reference accepted"
+        }
+      }
     },
     {
       "id": "fk_inventory_serial_asset_position_transit_transfer",
@@ -12092,14 +12200,41 @@
         }
       ],
       "evidence": {
-        "sameTenantPositiveInsert": "PENDING",
-        "foreignParentInsertRejected": "PENDING",
-        "foreignParentUpdateRejected": "PENDING",
-        "tenantSubstitutionUpdateRejected": "PENDING",
-        "nullableReferenceAccepted": "PENDING",
+        "sameTenantPositiveInsert": "PROVEN",
+        "foreignParentInsertRejected": "PROVEN",
+        "foreignParentUpdateRejected": "PROVEN",
+        "tenantSubstitutionUpdateRejected": "PROVEN",
+        "nullableReferenceAccepted": "PROVEN",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED"
+      "acceptanceStatus": "NOT_ACCEPTED",
+      "dmlEvidence": {
+        "sameTenantPositiveInsert": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
+          "method": "transferSerialPositionMovementAndShipmentInstallationLinksRejectForeignParents",
+          "marker": "FK-PROOF: fk_inventory_serial_asset_position_transit_transfer same-tenant positive INSERT"
+        },
+        "foreignParentInsertRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
+          "method": "transferSerialPositionMovementAndShipmentInstallationLinksRejectForeignParents",
+          "marker": "FK-PROOF: fk_inventory_serial_asset_position_transit_transfer foreign-parent INSERT"
+        },
+        "foreignParentUpdateRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
+          "method": "transferSerialPositionMovementAndShipmentInstallationLinksRejectForeignParents",
+          "marker": "FK-PROOF: fk_inventory_serial_asset_position_transit_transfer foreign-parent UPDATE"
+        },
+        "tenantSubstitutionUpdateRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
+          "method": "transferSerialPositionMovementAndShipmentInstallationLinksRejectForeignParents",
+          "marker": "FK-PROOF: fk_inventory_serial_asset_position_transit_transfer tenant-substitution UPDATE"
+        },
+        "nullableReferenceAccepted": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
+          "method": "transferSerialPositionMovementAndShipmentInstallationLinksRejectForeignParents",
+          "marker": "FK-PROOF: fk_inventory_serial_asset_position_transit_transfer nullable-reference accepted"
+        }
+      }
     },
     {
       "id": "fk_inventory_transfer_serial_transfer",

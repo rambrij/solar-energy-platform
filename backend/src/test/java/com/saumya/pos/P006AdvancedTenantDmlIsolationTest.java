@@ -444,12 +444,17 @@ class P006AdvancedTenantDmlIsolationTest {
                 branch_id,warehouse_id,status,reserved_transfer_id,in_transit_transfer_id,updated_at)
             VALUES(?,?,?,'BRANCH',?,NULL,'AVAILABLE',NULL,NULL,CURRENT_TIMESTAMP)
             """;
+        // FK-PROOF: fk_inventory_serial_asset_position_source same-tenant positive INSERT
+        // FK-PROOF: fk_inventory_serial_asset_position_branch same-tenant positive INSERT
         db.update(positionSql, VENDOR_A_TENANT, serialA, VENDOR_A_PRODUCT_ID, VENDOR_A_BRANCH);
         db.update(positionSql, VENDOR_B_TENANT, serialB, VENDOR_B_PRODUCT_ID, VENDOR_B_BRANCH);
+        // FK-PROOF: fk_inventory_serial_asset_position_warehouse nullable-reference accepted
         assertThat(db.queryForObject("SELECT warehouse_id FROM inventory_serial_asset_positions WHERE tenant_id=? AND serial_asset_id=?",
             Long.class, VENDOR_A_TENANT, serialA)).isNull();
+        // FK-PROOF: fk_inventory_serial_asset_position_reserved_transfer nullable-reference accepted
         assertThat(db.queryForObject("SELECT reserved_transfer_id FROM inventory_serial_asset_positions WHERE tenant_id=? AND serial_asset_id=?",
             String.class, VENDOR_A_TENANT, serialA)).isNull();
+        // FK-PROOF: fk_inventory_serial_asset_position_transit_transfer nullable-reference accepted
         assertThat(db.queryForObject("SELECT in_transit_transfer_id FROM inventory_serial_asset_positions WHERE tenant_id=? AND serial_asset_id=?",
             String.class, VENDOR_A_TENANT, serialA)).isNull();
 
@@ -466,16 +471,79 @@ class P006AdvancedTenantDmlIsolationTest {
             """, VENDOR_A_TENANT, VENDOR_A_BRANCH, "p006-receipt-a-warehouse",
             VENDOR_A_PRODUCT_ID, "P006-RECEIVED-A-WH-001", VENDOR_A);
         Long serialWarehouseA = serialAssetId(VENDOR_A_TENANT, "P006-RECEIVED-A-WH-001");
+        db.update("""
+            INSERT INTO inventory_receipts(id,tenant_id,branch_id,product_id,quantity,actor,reason,
+                command_key,available_after,created_at)
+            VALUES(?,?,?,?,1,?,'P006 serial-position FK controls',?,1,CURRENT_TIMESTAMP)
+            """, "p006-position-proof-a", VENDOR_A_TENANT, VENDOR_A_BRANCH, VENDOR_A_PRODUCT_ID,
+            VENDOR_A, "p006-position-proof-a-key");
+        db.update("""
+            INSERT INTO inventory_receipts(id,tenant_id,branch_id,product_id,quantity,actor,reason,
+                command_key,available_after,created_at)
+            VALUES(?,?,?,?,1,?,'P006 serial-position FK controls',?,1,CURRENT_TIMESTAMP)
+            """, "p006-position-proof-b", VENDOR_B_TENANT, VENDOR_B_BRANCH, VENDOR_B_PRODUCT_ID,
+            VENDOR_B, "p006-position-proof-b-key");
+        db.update("""
+            INSERT INTO inventory_receipt_serial_assets(tenant_id,branch_id,receipt_id,product_id,serial_number,recorded_by)
+            VALUES(?,?,?,?,?,?),(?,?,?,?,?,?),(?,?,?,?,?,?),(?,?,?,?,?,?),(?,?,?,?,?,?),(?,?,?,?,?,?),(?,?,?,?,?,?)
+            """,
+            VENDOR_A_TENANT, VENDOR_A_BRANCH, "p006-position-proof-a", VENDOR_A_PRODUCT_ID,
+                "P006-POS-BRANCH-INSERT-A", VENDOR_A,
+            VENDOR_A_TENANT, VENDOR_A_BRANCH, "p006-position-proof-a", VENDOR_A_PRODUCT_ID,
+                "P006-POS-WAREHOUSE-INSERT-A", VENDOR_A,
+            VENDOR_A_TENANT, VENDOR_A_BRANCH, "p006-position-proof-a", VENDOR_A_PRODUCT_ID,
+                "P006-POS-RESERVED-POSITIVE-A", VENDOR_A,
+            VENDOR_A_TENANT, VENDOR_A_BRANCH, "p006-position-proof-a", VENDOR_A_PRODUCT_ID,
+                "P006-POS-RESERVED-FOREIGN-A", VENDOR_A,
+            VENDOR_A_TENANT, VENDOR_A_BRANCH, "p006-position-proof-a", VENDOR_A_PRODUCT_ID,
+                "P006-POS-TRANSIT-POSITIVE-A", VENDOR_A,
+            VENDOR_A_TENANT, VENDOR_A_BRANCH, "p006-position-proof-a", VENDOR_A_PRODUCT_ID,
+                "P006-POS-TRANSIT-FOREIGN-A", VENDOR_A,
+            VENDOR_B_TENANT, VENDOR_B_BRANCH, "p006-position-proof-b", VENDOR_B_PRODUCT_ID,
+                "P006-POS-TENANT-SUB-B", VENDOR_B);
+        Long serialBranchInsertA = serialAssetId(VENDOR_A_TENANT, "P006-POS-BRANCH-INSERT-A");
+        Long serialWarehouseInsertA = serialAssetId(VENDOR_A_TENANT, "P006-POS-WAREHOUSE-INSERT-A");
+        Long serialReservedPositiveA = serialAssetId(VENDOR_A_TENANT, "P006-POS-RESERVED-POSITIVE-A");
+        Long serialReservedForeignA = serialAssetId(VENDOR_A_TENANT, "P006-POS-RESERVED-FOREIGN-A");
+        Long serialTransitPositiveA = serialAssetId(VENDOR_A_TENANT, "P006-POS-TRANSIT-POSITIVE-A");
+        Long serialTransitForeignA = serialAssetId(VENDOR_A_TENANT, "P006-POS-TRANSIT-FOREIGN-A");
+        Long serialPositionBSub = serialAssetId(VENDOR_B_TENANT, "P006-POS-TENANT-SUB-B");
         String warehousePositionSql = """
             INSERT INTO inventory_serial_asset_positions(tenant_id,serial_asset_id,product_id,location_type,
                 branch_id,warehouse_id,status,reserved_transfer_id,in_transit_transfer_id,updated_at)
             VALUES(?,?,?,'WAREHOUSE',?,?,'AVAILABLE',NULL,NULL,CURRENT_TIMESTAMP(6))
             """;
+        // FK-PROOF: fk_inventory_serial_asset_position_warehouse same-tenant positive INSERT
         db.update(warehousePositionSql, VENDOR_A_TENANT, serialWarehouseA, VENDOR_A_PRODUCT_ID,
             VENDOR_A_BRANCH, warehouseA);
         rejects("serial position UPDATE foreign warehouse", () -> db.update(
             "UPDATE inventory_serial_asset_positions SET warehouse_id=? WHERE tenant_id=? AND serial_asset_id=?",
             warehouseB, VENDOR_A_TENANT, serialWarehouseA));
+        String reservedPositionSql = """
+            INSERT INTO inventory_serial_asset_positions(tenant_id,serial_asset_id,product_id,location_type,
+                branch_id,warehouse_id,status,reserved_transfer_id,in_transit_transfer_id,updated_at)
+            VALUES(?,?,?,'BRANCH',?,NULL,'RESERVED',?,NULL,CURRENT_TIMESTAMP(6))
+            """;
+        // FK-PROOF: fk_inventory_serial_asset_position_reserved_transfer same-tenant positive INSERT
+        db.update(reservedPositionSql, VENDOR_A_TENANT, serialReservedPositiveA, VENDOR_A_PRODUCT_ID,
+            VENDOR_A_BRANCH, TRANSFER_A);
+        String transitPositionSql = """
+            INSERT INTO inventory_serial_asset_positions(tenant_id,serial_asset_id,product_id,location_type,
+                branch_id,warehouse_id,status,reserved_transfer_id,in_transit_transfer_id,updated_at)
+            VALUES(?,?,?,'IN_TRANSIT',?,NULL,'IN_TRANSIT',NULL,?,CURRENT_TIMESTAMP(6))
+            """;
+        // FK-PROOF: fk_inventory_serial_asset_position_transit_transfer same-tenant positive INSERT
+        db.update(transitPositionSql, VENDOR_A_TENANT, serialTransitPositiveA, VENDOR_A_PRODUCT_ID,
+            VENDOR_A_BRANCH, TRANSFER_A);
+        // FK-PROOF: fk_inventory_serial_asset_position_warehouse foreign-parent INSERT
+        rejects("serial position INSERT foreign warehouse", () -> db.update(warehousePositionSql,
+            VENDOR_A_TENANT, serialWarehouseInsertA, VENDOR_A_PRODUCT_ID, VENDOR_A_BRANCH, warehouseB));
+        // FK-PROOF: fk_inventory_serial_asset_position_reserved_transfer foreign-parent INSERT
+        rejects("serial position INSERT foreign reserved transfer", () -> db.update(reservedPositionSql,
+            VENDOR_A_TENANT, serialReservedForeignA, VENDOR_A_PRODUCT_ID, VENDOR_A_BRANCH, TRANSFER_B));
+        // FK-PROOF: fk_inventory_serial_asset_position_transit_transfer foreign-parent INSERT
+        rejects("serial position INSERT foreign transit transfer", () -> db.update(transitPositionSql,
+            VENDOR_A_TENANT, serialTransitForeignA, VENDOR_A_PRODUCT_ID, VENDOR_A_BRANCH, TRANSFER_B));
         db.update("UPDATE inventory_serial_asset_positions SET status='RESERVED',reserved_transfer_id=? WHERE tenant_id=? AND serial_asset_id=?",
             TRANSFER_A, VENDOR_A_TENANT, serialA);
         assertThat(db.queryForObject("SELECT reserved_transfer_id FROM inventory_serial_asset_positions WHERE tenant_id=? AND serial_asset_id=?",
@@ -490,14 +558,17 @@ class P006AdvancedTenantDmlIsolationTest {
             String.class, VENDOR_A_TENANT, serialA)).isEqualTo(TRANSFER_A);
         db.update("UPDATE inventory_serial_asset_positions SET status='AVAILABLE',location_type='BRANCH',in_transit_transfer_id=NULL WHERE tenant_id=? AND serial_asset_id=?",
             VENDOR_A_TENANT, serialA);
+        // FK-PROOF: fk_inventory_serial_asset_position_transit_transfer foreign-parent UPDATE
         rejects("serial position UPDATE foreign transit transfer", () -> db.update(
             "UPDATE inventory_serial_asset_positions SET status='IN_TRANSIT',location_type='IN_TRANSIT',in_transit_transfer_id=? WHERE tenant_id=? AND serial_asset_id=?",
             TRANSFER_B, VENDOR_A_TENANT, serialA));
 
+        // FK-PROOF: fk_inventory_serial_asset_position_source foreign-parent INSERT
         rejects("serial position foreign source asset", () -> db.update(positionSql,
             VENDOR_A_TENANT, serialB, VENDOR_A_PRODUCT_ID, VENDOR_A_BRANCH));
+        // FK-PROOF: fk_inventory_serial_asset_position_branch foreign-parent INSERT
         rejects("serial position foreign branch", () -> db.update(positionSql,
-            VENDOR_A_TENANT, serialA, VENDOR_A_PRODUCT_ID, VENDOR_B_BRANCH));
+            VENDOR_A_TENANT, serialBranchInsertA, VENDOR_A_PRODUCT_ID, VENDOR_B_BRANCH));
         rejects("serial position foreign product", () -> db.update(positionSql,
             VENDOR_A_TENANT, serialA, VENDOR_B_PRODUCT_ID, VENDOR_A_BRANCH));
         rejects("serial position null tenant", () -> db.update("""
@@ -505,21 +576,57 @@ class P006AdvancedTenantDmlIsolationTest {
                 branch_id,warehouse_id,status,reserved_transfer_id,in_transit_transfer_id,updated_at)
             VALUES(NULL,?,?, 'BRANCH',?,NULL,'AVAILABLE',NULL,NULL,CURRENT_TIMESTAMP)
             """, serialA, VENDOR_A_PRODUCT_ID, VENDOR_A_BRANCH));
-        rejects("serial position cross-tenant update", () -> db.update("""
-            UPDATE inventory_serial_asset_positions SET tenant_id=? WHERE tenant_id=? AND serial_asset_id=?
-            """, VENDOR_B_TENANT, VENDOR_A_TENANT, serialA));
+        // FK-PROOF: fk_inventory_serial_asset_position_source tenant-substitution UPDATE
+        rejects("serial position source tenant substitution", () -> db.update("""
+            UPDATE inventory_serial_asset_positions SET tenant_id=?,branch_id=?,location_type='BRANCH',
+                warehouse_id=NULL,status='AVAILABLE',reserved_transfer_id=NULL,in_transit_transfer_id=NULL
+            WHERE tenant_id=? AND serial_asset_id=?
+            """, VENDOR_B_TENANT, VENDOR_B_BRANCH, VENDOR_A_TENANT, serialA));
+        // FK-PROOF: fk_inventory_serial_asset_position_branch tenant-substitution UPDATE
+        rejects("serial position branch tenant substitution", () -> db.update("""
+            UPDATE inventory_serial_asset_positions SET tenant_id=?,serial_asset_id=?,product_id=?,branch_id=?,
+                location_type='BRANCH',warehouse_id=NULL,status='AVAILABLE',reserved_transfer_id=NULL,in_transit_transfer_id=NULL
+            WHERE tenant_id=? AND serial_asset_id=?
+            """, VENDOR_B_TENANT, serialPositionBSub, VENDOR_B_PRODUCT_ID, VENDOR_A_BRANCH,
+            VENDOR_A_TENANT, serialA));
+        // FK-PROOF: fk_inventory_serial_asset_position_warehouse tenant-substitution UPDATE
+        rejects("serial position warehouse tenant substitution", () -> db.update("""
+            UPDATE inventory_serial_asset_positions SET tenant_id=?,serial_asset_id=?,product_id=?,branch_id=?,
+                location_type='WAREHOUSE',warehouse_id=?,status='AVAILABLE',reserved_transfer_id=NULL,in_transit_transfer_id=NULL
+            WHERE tenant_id=? AND serial_asset_id=?
+            """, VENDOR_B_TENANT, serialPositionBSub, VENDOR_B_PRODUCT_ID, VENDOR_B_BRANCH, warehouseA,
+            VENDOR_A_TENANT, serialA));
+        // FK-PROOF: fk_inventory_serial_asset_position_reserved_transfer tenant-substitution UPDATE
+        rejects("serial position reserved transfer tenant substitution", () -> db.update("""
+            UPDATE inventory_serial_asset_positions SET tenant_id=?,serial_asset_id=?,product_id=?,branch_id=?,
+                location_type='BRANCH',warehouse_id=NULL,status='RESERVED',reserved_transfer_id=?,in_transit_transfer_id=NULL
+            WHERE tenant_id=? AND serial_asset_id=?
+            """, VENDOR_B_TENANT, serialPositionBSub, VENDOR_B_PRODUCT_ID, VENDOR_B_BRANCH, TRANSFER_A,
+            VENDOR_A_TENANT, serialA));
+        // FK-PROOF: fk_inventory_serial_asset_position_transit_transfer tenant-substitution UPDATE
+        rejects("serial position transit transfer tenant substitution", () -> db.update("""
+            UPDATE inventory_serial_asset_positions SET tenant_id=?,serial_asset_id=?,product_id=?,branch_id=?,
+                location_type='IN_TRANSIT',warehouse_id=NULL,status='IN_TRANSIT',reserved_transfer_id=NULL,in_transit_transfer_id=?
+            WHERE tenant_id=? AND serial_asset_id=?
+            """, VENDOR_B_TENANT, serialPositionBSub, VENDOR_B_PRODUCT_ID, VENDOR_B_BRANCH, TRANSFER_A,
+            VENDOR_A_TENANT, serialA));
+        // FK-PROOF: fk_inventory_serial_asset_position_source foreign-parent UPDATE
         rejects("serial position UPDATE foreign serial asset", () -> db.update(
             "UPDATE inventory_serial_asset_positions SET serial_asset_id=? WHERE tenant_id=? AND serial_asset_id=?",
             serialB, VENDOR_A_TENANT, serialA));
+        // FK-PROOF: fk_inventory_serial_asset_position_branch foreign-parent UPDATE
         rejects("serial position UPDATE foreign branch", () -> db.update(
             "UPDATE inventory_serial_asset_positions SET branch_id=? WHERE tenant_id=? AND serial_asset_id=?",
             VENDOR_B_BRANCH, VENDOR_A_TENANT, serialA));
+        // FK-PROOF: fk_inventory_serial_asset_position_source foreign-parent UPDATE
         rejects("serial position UPDATE foreign product", () -> db.update(
             "UPDATE inventory_serial_asset_positions SET product_id=? WHERE tenant_id=? AND serial_asset_id=?",
             VENDOR_B_PRODUCT_ID, VENDOR_A_TENANT, serialA));
-        rejects("serial position UPDATE foreign reserved transfer", () -> db.update(
-            "UPDATE inventory_serial_asset_positions SET reserved_transfer_id=? WHERE tenant_id=? AND serial_asset_id=?",
-            TRANSFER_B, VENDOR_A_TENANT, serialA));
+        // FK-PROOF: fk_inventory_serial_asset_position_reserved_transfer foreign-parent UPDATE
+        rejects("serial position UPDATE foreign reserved transfer", () -> db.update("""
+            UPDATE inventory_serial_asset_positions SET status='RESERVED',location_type='BRANCH',
+                reserved_transfer_id=? WHERE tenant_id=? AND serial_asset_id=?
+            """, TRANSFER_B, VENDOR_A_TENANT, serialA));
 
         String transferEventSql = """
             INSERT INTO inventory_transfer_events(id,tenant_id,transfer_id,event_type,actor_username,

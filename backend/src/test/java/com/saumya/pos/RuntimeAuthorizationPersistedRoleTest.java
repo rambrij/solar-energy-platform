@@ -433,6 +433,121 @@ class RuntimeAuthorizationPersistedRoleTest {
     }
 
     @Test
+    @org.springframework.transaction.annotation.Transactional
+    void persistedServiceVisitAssignmentRestrictsSameRolePeersOnListAndIdSelectors() throws Exception {
+        String peer = "runtime.service-visit.peer@example.test";
+        String peerPassword = "RuntimeServiceVisitPeerPassword!2026";
+        long peerUserId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM users", Long.class);
+        db.update("INSERT INTO users(id,username,password_hash,enabled) VALUES(?,?,?,TRUE)",
+            peerUserId, peer, passwords.encode(peerPassword));
+        db.update("INSERT INTO employees(username,tenant_id,branch_id,enabled) VALUES(?,91001,91001,TRUE)",
+            peer);
+
+        long roleId = db.queryForObject(
+            "SELECT id FROM vendor_roles WHERE tenant_id=91001 AND role_key='runtime-matrix-viewer'",
+            Long.class);
+        db.update("""
+            INSERT INTO employee_role_assignments(tenant_id,branch_id,username,role_id,active,assigned_by)
+            VALUES(91001,91001,?,?,TRUE,?)
+            """, peer, roleId, USER);
+
+        assertThat(db.queryForObject("""
+            SELECT COUNT(*) FROM vendor_role_permissions
+            WHERE tenant_id=91001 AND role_id=? AND permission='SERVICE_VIEW'
+            """, Long.class, roleId)).isEqualTo(1L);
+        assertThat(db.queryForObject("""
+            SELECT COUNT(*) FROM vendor_role_permissions
+            WHERE tenant_id=91001 AND role_id=? AND permission='SERVICE_ASSIGN'
+            """, Long.class, roleId)).isZero();
+
+        // Create legitimate global-customer and paid-online order parents for
+        // two tenant-owned service requests, then assign one visit to each peer.
+        String customerUsername = "runtime.service-visit.customer@example.test";
+        long customerUserId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM users", Long.class);
+        db.update("INSERT INTO users(id,username,password_hash,enabled) VALUES(?,?,?,TRUE)",
+            customerUserId, customerUsername, passwords.encode("RuntimeServiceVisitCustomerPassword!2026"));
+        long customerId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM customer_profiles", Long.class);
+        db.update("INSERT INTO customer_profiles(id,user_id,display_name) VALUES(?,?,?)",
+            customerId, customerUserId, "Runtime service visit acceptance customer");
+
+        String primaryOrderId = UUID.randomUUID().toString();
+        String peerOrderId = UUID.randomUUID().toString();
+        String insertOrder = """
+            INSERT INTO orders(id,tenant_id,customer_id,sales_channel,idempotency_key,
+                request_hash,total,tax_invoice,status,created_at)
+            VALUES(?,?,?,'ONLINE',?,?,1000.00,FALSE,'PAID',CURRENT_TIMESTAMP)
+            """;
+        db.update(insertOrder, primaryOrderId, 91001L, customerId,
+            "runtime-service-visit-primary", "c".repeat(64));
+        db.update(insertOrder, peerOrderId, 91001L, customerId,
+            "runtime-service-visit-peer", "d".repeat(64));
+
+        String insertRequest = """
+            INSERT INTO service_requests(request_key,tenant_id,order_id,subject,description,
+                created_by,created_by_actor,updated_by,updated_by_actor,created_at,updated_at)
+            VALUES(?,?,?,?,?,?, 'CUSTOMER',?, 'CUSTOMER',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)
+            """;
+        db.update(insertRequest, UUID.randomUUID().toString(), 91001L, primaryOrderId,
+            "Primary assigned service request", "Runtime service visit assignment probe",
+            customerUsername, customerUsername);
+        db.update(insertRequest, UUID.randomUUID().toString(), 91001L, peerOrderId,
+            "Peer assigned service request", "Runtime service visit assignment probe",
+            customerUsername, customerUsername);
+        long primaryRequestId = db.queryForObject(
+            "SELECT id FROM service_requests WHERE tenant_id=91001 AND order_id=?",
+            Long.class, primaryOrderId);
+        long peerRequestId = db.queryForObject(
+            "SELECT id FROM service_requests WHERE tenant_id=91001 AND order_id=?",
+            Long.class, peerOrderId);
+
+        String insertVisit = """
+            INSERT INTO service_visits(visit_key,tenant_id,case_type,service_request_id,
+                site_address,scheduled_at,status,assigned_to,created_by,updated_by,created_at,updated_at,version)
+            VALUES(?,?,'SERVICE_REQUEST',?,?,?,'SCHEDULED',?,?,?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,0)
+            """;
+        java.sql.Timestamp scheduled = java.sql.Timestamp.from(
+            Instant.parse("2026-12-21T10:00:00Z"));
+        db.update(insertVisit, UUID.randomUUID().toString(), 91001L, primaryRequestId,
+            "Primary employee service site", scheduled, USER, USER, USER);
+        db.update(insertVisit, UUID.randomUUID().toString(), 91001L, peerRequestId,
+            "Peer employee service site", scheduled, peer, USER, USER);
+        long primaryVisitId = db.queryForObject(
+            "SELECT id FROM service_visits WHERE tenant_id=91001 AND service_request_id=?",
+            Long.class, primaryRequestId);
+        long peerVisitId = db.queryForObject(
+            "SELECT id FROM service_visits WHERE tenant_id=91001 AND service_request_id=?",
+            Long.class, peerRequestId);
+
+        String primaryToken = bearerToken();
+        String peerToken = bearerToken(peer, peerPassword);
+
+        JsonNode primaryList = json.readTree(mvc.perform(get("/api/v1/vendor/service-visits")
+                .header("Authorization", "Bearer " + primaryToken))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(primaryList).hasSize(1);
+        assertThat(primaryList.get(0).path("id").asLong()).isEqualTo(primaryVisitId);
+
+        JsonNode peerList = json.readTree(mvc.perform(get("/api/v1/vendor/service-visits")
+                .header("Authorization", "Bearer " + peerToken))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(peerList).hasSize(1);
+        assertThat(peerList.get(0).path("id").asLong()).isEqualTo(peerVisitId);
+
+        mvc.perform(get("/api/v1/vendor/service-visits/" + primaryVisitId)
+                .header("Authorization", "Bearer " + primaryToken))
+            .andExpect(status().isOk());
+        mvc.perform(get("/api/v1/vendor/service-visits/" + peerVisitId)
+                .header("Authorization", "Bearer " + primaryToken))
+            .andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/vendor/service-visits/" + peerVisitId)
+                .header("Authorization", "Bearer " + peerToken))
+            .andExpect(status().isOk());
+        mvc.perform(get("/api/v1/vendor/service-visits/" + primaryVisitId)
+                .header("Authorization", "Bearer " + peerToken))
+            .andExpect(status().isNotFound());
+    }
+
+    @Test
     void logoutWithRefreshCookieRevokesRefreshAndBearerButLeavesPublicApiAvailable() throws Exception {
         String body=json.writeValueAsString(Map.of("username",USER,"password",PASSWORD));
         var login=mvc.perform(post("/api/v1/auth/login").with(csrf()).contentType(APPLICATION_JSON).content(body))

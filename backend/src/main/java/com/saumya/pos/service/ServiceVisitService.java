@@ -256,6 +256,13 @@ SELECT v.id,v.case_type,
         if(id<=0||input==null) throw bad("Visit status details are required");
         String next=input.status()==null?"":input.status().strip().toUpperCase(Locale.ROOT);
         String note=clean(input.note(),1000,"Visit progress note");
+        String requiredPermission=switch(next) {
+            case "IN_PROGRESS" -> "SERVICE_UPDATE";
+            case "COMPLETED" -> "SERVICE_RESOLVE";
+            case "CANCELLED" -> "SERVICE_ASSIGN";
+            default -> null;
+        };
+        if(requiredPermission!=null) actor.requirePermission(requiredPermission);
         Map<String,Object> row=lockVisit(actor.tenantId(),id);
         String current=(String)row.get("status");
         requireVisitScope(actor,(String)row.get("assigned_to"));
@@ -263,13 +270,10 @@ SELECT v.id,v.case_type,
 
         String eventType;
         if("IN_PROGRESS".equals(next)&&"SCHEDULED".equals(current)) {
-            actor.requirePermission("SERVICE_UPDATE");
             eventType="STATUS_CHANGED";
         } else if("COMPLETED".equals(next)&&"IN_PROGRESS".equals(current)) {
-            actor.requirePermission("SERVICE_RESOLVE");
             eventType="COMPLETED";
         } else if("CANCELLED".equals(next)&&Set.of("SCHEDULED","IN_PROGRESS").contains(current)) {
-            actor.requirePermission("SERVICE_ASSIGN");
             eventType="CANCELLED";
         } else {
             throw conflict("Invalid engineer visit transition: "+current+" to "+next);

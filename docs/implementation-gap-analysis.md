@@ -606,3 +606,15 @@ No production authorization rule, tenant boundary, role grant, database schema, 
 - GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema and its previously recorded 225-edge / 97-table / 850-marker evidence. This increment changes no migration or FK definition; exact-head workflow verification is still required for the new test and documentation snapshot.
 
 No production authorization rule, tenant boundary, role grant, database schema, API contract or business rule was changed.
+
+
+## 40. GAP-01 service-visit transition deny-before-read increment — 2026-12-07
+
+- Hardened `ServiceVisitService.updateStatus` so the existing permission corresponding to the requested transition is checked before the tenant-qualified visit row lock/read: `IN_PROGRESS` requires `SERVICE_UPDATE`, `COMPLETED` requires `SERVICE_RESOLVE`, and `CANCELLED` requires `SERVICE_ASSIGN`.
+- Added direct service tests proving a VIEW-only vendor receives 403 for each of those three operations before any visit repository, order history, event outbox or SLA collaborator is touched.
+- Added no-read tests for missing permission on `eligibleAssignees`, `vendorGet` and `recordNote`, and for a mismatched customer actor on both customer selectors.
+- Existing permission sets, tenant/assignment checks, valid state transitions, optimistic locking, audit events and outbox behavior remain unchanged; only authorization ordering was tightened.
+- GAP-01 remains **IN PROGRESS**: the increment closes additional ServiceVisitService denial-before-read cases, but the remaining public-method classifications and exhaustive persisted actor/resource cross-product remain outstanding.
+- GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema. No migration or FK definition was changed.
+
+No new permission grant, role change, tenant-boundary change, database schema change or business workflow was introduced.

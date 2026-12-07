@@ -45,6 +45,26 @@ class ServiceVisitServiceAuthorizationBoundaryTest {
         verifyNoInteractions(db,orders,outbox);
     }
 
+    @Test void assignmentAndDetailSelectorsRejectMissingServicePermissionsBeforeJdbc(){
+        vendor(Set.of("SHIPMENT_VIEW","SHIPMENT_UPDATE"));
+        assertThatThrownBy(service()::eligibleAssignees).isInstanceOf(ResponseStatusException.class);
+        assertThatThrownBy(()->service().vendorGet(81)).isInstanceOf(ResponseStatusException.class);
+        assertThatThrownBy(()->service().recordNote(81,new ServiceVisitService.VisitNote(
+            0,"Engineer progress note",true))).isInstanceOf(ResponseStatusException.class);
+        verifyNoInteractions(db,orders,outbox,serviceSla);
+    }
+
+    @Test void transitionSpecificPermissionIsRequiredBeforeVisitLockOrRead(){
+        vendor(Set.of("SERVICE_VIEW"));
+        for(String next:List.of("IN_PROGRESS","COMPLETED","CANCELLED")){
+            assertThatThrownBy(()->service().updateStatus(81,
+                new ServiceVisitService.StatusChange(0,next,"Runtime permission boundary probe")))
+                .isInstanceOfSatisfying(ResponseStatusException.class,e->
+                    assertThat(e.getStatusCode()).isEqualTo(org.springframework.http.HttpStatus.FORBIDDEN));
+        }
+        verifyNoInteractions(db,orders,outbox,serviceSla);
+    }
+
     @Test void customerVisitLookupUsesOnlyAuthenticatedPaidOrderReferences(){
         when(authorization.current()).thenReturn(new AuthorizationContext.Context(
             "customer@example.test",null,null,null,Set.of("CUSTOMER"),false,true,false));
@@ -60,6 +80,8 @@ class ServiceVisitServiceAuthorizationBoundaryTest {
         when(authorization.current()).thenReturn(new AuthorizationContext.Context(
             "someone-else@example.test",null,null,null,Set.of("CUSTOMER"),false,true,false));
         assertThatThrownBy(()->service().customerList("customer@example.test"))
+            .isInstanceOf(ResponseStatusException.class);
+        assertThatThrownBy(()->service().customerGet("customer@example.test",81))
             .isInstanceOf(ResponseStatusException.class);
         verifyNoInteractions(db,orders,outbox);
     }

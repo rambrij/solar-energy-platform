@@ -414,3 +414,10 @@ The predecessor validation snapshot is commit `b214b09e94a6c15bda92536299ea4aa63
 The grouped continuation adds direct service-denial/no-side-effect tests for VendorSiteSurveyService.create/update without LEAD_UPDATE and CustomerProfileService.read/update under a vendor actor. It also adds POS session/order foreign-tenant branch, stock-location, cashier, register and session tuple substitutions with valid tenant-A and tenant-B session/order controls.
 
 The changes add tests and evidence documentation only. They do not alter the production schema, authorization policy, tenant membership resolution, role grants or business rules. GAP-01 / INV-SVC-007 / INV-SVC-008 and GAP-02 / INV-DB-005 remain IN PROGRESS pending the exhaustive public-method and 225-edge evidence reconciliation and a successful CI run on the final grouped commit.
+
+
+## 22. GAP-01 serial-tracking policy direct-denial increment — 2026-12-07
+
+Added `CatalogProductSerialTrackingPolicyAuthorizationBoundaryTest` for the public catalogue-owned `ProductSerialTrackingPolicy.serialTrackingRequired` method. Direct service invocations now prove denial before the tenant-owned product lock for five invalid contexts: missing `INVENTORY_RECEIVE`, foreign tenant, foreign branch, mismatched actor, and customer/non-vendor context with a forged receive grant. Each denial must be HTTP 403 and leave the product repository untouched.
+
+This closes only one public-method evidence slice. GAP-01 remains IN PROGRESS: the persisted role × tenant × branch × assigned-resource matrix and direct-denial or explicit source-backed public/trusted caller evidence still need exhaustive reconciliation across the complete public service-method inventory. No production authorization, repository, schema or business rule was changed.

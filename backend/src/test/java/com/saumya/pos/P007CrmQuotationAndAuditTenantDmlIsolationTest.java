@@ -80,6 +80,22 @@ class P007CrmQuotationAndAuditTenantDmlIsolationTest {
         enquiryB = db.queryForObject("SELECT id FROM marketplace_enquiries WHERE tenant_id=? AND contact_email=?",
             Long.class, VENDOR_B_TENANT, ENQUIRY_B);
 
+        // Registers are scoped to a POS stock location as well as a branch.
+        // Seed the required same-tenant parents before creating either register.
+        db.update("""
+            INSERT INTO pos_stock_locations(tenant_id,branch_id,stock_location_id,location_code,display_name,active)
+            SELECT ?,?,?,?, ?,TRUE WHERE NOT EXISTS (
+                SELECT 1 FROM pos_stock_locations WHERE tenant_id=? AND branch_id=?
+            )
+            """, VENDOR_A_TENANT, VENDOR_A_BRANCH, VENDOR_A_BRANCH, "P007_REGISTER_A",
+            "P007 register stock location A", VENDOR_A_TENANT, VENDOR_A_BRANCH);
+        db.update("""
+            INSERT INTO pos_stock_locations(tenant_id,branch_id,stock_location_id,location_code,display_name,active)
+            SELECT ?,?,?,?, ?,TRUE WHERE NOT EXISTS (
+                SELECT 1 FROM pos_stock_locations WHERE tenant_id=? AND branch_id=?
+            )
+            """, VENDOR_B_TENANT, VENDOR_B_BRANCH, VENDOR_B_BRANCH, "P007_REGISTER_B",
+            "P007 register stock location B", VENDOR_B_TENANT, VENDOR_B_BRANCH);
         db.update("INSERT INTO registers(id,tenant_id,branch_id) VALUES(?,?,?),(?,?,?)",
             REGISTER_A, VENDOR_A_TENANT, VENDOR_A_BRANCH,
             REGISTER_B, VENDOR_B_TENANT, VENDOR_B_BRANCH);

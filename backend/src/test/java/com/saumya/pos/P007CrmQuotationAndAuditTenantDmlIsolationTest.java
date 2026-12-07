@@ -756,14 +756,14 @@ class P007CrmQuotationAndAuditTenantDmlIsolationTest {
             Long.class, VENDOR_B_TENANT, "P007_PROVIDER");
         // FK-PROOF: fk_vendor_payment_account_submitted_by tenant-substitution UPDATE
         rejects("payment account submitter tenant-substitution UPDATE", () -> db.update("""
-            UPDATE vendor_payment_accounts SET tenant_id=?,updated_by=?
+            UPDATE vendor_payment_accounts SET tenant_id=?,updated_by=?,provider_key=?
              WHERE tenant_id=? AND id=?
-            """, VENDOR_B_TENANT, VENDOR_B, VENDOR_A_TENANT, paymentAccountA));
+            """, VENDOR_B_TENANT, VENDOR_B, "P007_SUBMITTER_EDGE", VENDOR_A_TENANT, paymentAccountA));
         // FK-PROOF: fk_vendor_payment_account_updated_by tenant-substitution UPDATE
         rejects("payment account updater tenant-substitution UPDATE", () -> db.update("""
-            UPDATE vendor_payment_accounts SET tenant_id=?,submitted_by=?
+            UPDATE vendor_payment_accounts SET tenant_id=?,submitted_by=?,provider_key=?
              WHERE tenant_id=? AND id=?
-            """, VENDOR_B_TENANT, VENDOR_B, VENDOR_A_TENANT, paymentAccountA));
+            """, VENDOR_B_TENANT, VENDOR_B, "P007_UPDATER_EDGE", VENDOR_A_TENANT, paymentAccountA));
         rejects("vendor payment account cross-tenant update", () -> db.update("""
             UPDATE vendor_payment_accounts SET tenant_id=? WHERE tenant_id=? AND id=?
             """, VENDOR_B_TENANT, VENDOR_A_TENANT, paymentAccountA));

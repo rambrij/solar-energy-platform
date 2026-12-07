@@ -162,7 +162,7 @@ A vendor custom role cannot grant platform permissions or permissions the Vendor
 3. Vendor A cannot read, search, count, export or infer Vendor B's tenant-owned resources.
 4. Vendor employee role grants never include \`PLATFORM_*\` permissions.
 5. An employee cannot access a branch, warehouse, lead, order, service visit, POS session or cash drawer outside assigned scope even if the role has the feature permission.
-6. Sales Executive cannot read unassigned leads/customers when assignment restriction applies.
+6. Sales Executive cannot read unassigned leads/customers when assignment restriction applies. Runtime evidence: `RuntimeAuthorizationPersistedRoleTest#persistedLeadAssignmentRestrictsSameRolePeersOnInboxAndIdSelectors` verifies two same-role/same-tenant/same-branch persisted employees can read only their own assigned leads through both the inbox and optional `request` selector; peer-owned and unassigned records return an empty result.
 7. Engineer cannot read or mutate jobs outside their assignments without explicit elevation.
 8. Cashier cannot finalize POS sale for an inactive/different tenant, unassigned branch, closed session or another register.
 9. Cashier cannot mark external UPI/card tender confirmed from a typed reference alone.

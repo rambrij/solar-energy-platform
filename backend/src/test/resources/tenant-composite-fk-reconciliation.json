@@ -3630,14 +3630,36 @@
         }
       ],
       "evidence": {
-        "sameTenantPositiveInsert": "PENDING",
-        "foreignParentInsertRejected": "PENDING",
-        "foreignParentUpdateRejected": "PENDING",
-        "tenantSubstitutionUpdateRejected": "PENDING",
+        "sameTenantPositiveInsert": "PROVEN",
+        "foreignParentInsertRejected": "PROVEN",
+        "foreignParentUpdateRejected": "PROVEN",
+        "tenantSubstitutionUpdateRejected": "PROVEN",
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED"
+      "acceptanceStatus": "NOT_ACCEPTED",
+      "dmlEvidence": {
+        "sameTenantPositiveInsert": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
+          "method": "posCashShiftInventoryLedgerBuyerSnapshotChallengesAndReturnDispositionAreTenantScoped",
+          "marker": "FK-PROOF: fk_inventory_ledger_order_stock_branch same-tenant positive INSERT"
+        },
+        "foreignParentInsertRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
+          "method": "posCashShiftInventoryLedgerBuyerSnapshotChallengesAndReturnDispositionAreTenantScoped",
+          "marker": "FK-PROOF: fk_inventory_ledger_order_stock_branch foreign-parent INSERT"
+        },
+        "foreignParentUpdateRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
+          "method": "posCashShiftInventoryLedgerBuyerSnapshotChallengesAndReturnDispositionAreTenantScoped",
+          "marker": "FK-PROOF: fk_inventory_ledger_order_stock_branch foreign-parent UPDATE"
+        },
+        "tenantSubstitutionUpdateRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
+          "method": "posCashShiftInventoryLedgerBuyerSnapshotChallengesAndReturnDispositionAreTenantScoped",
+          "marker": "FK-PROOF: fk_inventory_ledger_order_stock_branch tenant-substitution UPDATE"
+        }
+      }
     },
     {
       "id": "fk_inventory_ledger_pos_stock_location",
@@ -3664,14 +3686,26 @@
         }
       ],
       "evidence": {
-        "sameTenantPositiveInsert": "PENDING",
-        "foreignParentInsertRejected": "PENDING",
-        "foreignParentUpdateRejected": "PENDING",
-        "tenantSubstitutionUpdateRejected": "PENDING",
+        "sameTenantPositiveInsert": "PROVEN",
+        "foreignParentInsertRejected": "NOT_APPLICABLE",
+        "foreignParentUpdateRejected": "NOT_APPLICABLE",
+        "tenantSubstitutionUpdateRejected": "NOT_APPLICABLE",
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED"
+      "acceptanceStatus": "NOT_ACCEPTED",
+      "dmlEvidence": {
+        "sameTenantPositiveInsert": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
+          "method": "posCashShiftInventoryLedgerBuyerSnapshotChallengesAndReturnDispositionAreTenantScoped",
+          "marker": "FK-PROOF: fk_inventory_ledger_pos_stock_location same-tenant positive INSERT"
+        }
+      },
+      "nonApplicableEvidence": {
+        "foreignParentInsertRejected": "This child edge is structurally implied by the sibling inventory-parent FK: the same (tenant_id,branch_id,product_id) row must exist in inventory, and inventory itself has a tenant-qualified FK to pos_stock_locations(tenant_id,branch_id). If the inventory edge is valid, this direct POS stock-location edge is necessarily valid and cannot independently reject a row.",
+        "foreignParentUpdateRejected": "This child edge is structurally implied by the sibling inventory-parent FK: the same (tenant_id,branch_id,product_id) row must exist in inventory, and inventory itself has a tenant-qualified FK to pos_stock_locations(tenant_id,branch_id). If the inventory edge is valid, this direct POS stock-location edge is necessarily valid and cannot independently reject a row.",
+        "tenantSubstitutionUpdateRejected": "This child edge is structurally implied by the sibling inventory-parent FK: the same (tenant_id,branch_id,product_id) row must exist in inventory, and inventory itself has a tenant-qualified FK to pos_stock_locations(tenant_id,branch_id). If the inventory edge is valid, this direct POS stock-location edge is necessarily valid and cannot independently reject a row."
+      }
     },
     {
       "id": "inventory_ledger_ibfk_1",
@@ -3698,14 +3732,26 @@
         }
       ],
       "evidence": {
-        "sameTenantPositiveInsert": "PENDING",
-        "foreignParentInsertRejected": "PENDING",
-        "foreignParentUpdateRejected": "PENDING",
-        "tenantSubstitutionUpdateRejected": "PENDING",
+        "sameTenantPositiveInsert": "PROVEN",
+        "foreignParentInsertRejected": "NOT_APPLICABLE",
+        "foreignParentUpdateRejected": "NOT_APPLICABLE",
+        "tenantSubstitutionUpdateRejected": "NOT_APPLICABLE",
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED"
+      "acceptanceStatus": "NOT_ACCEPTED",
+      "dmlEvidence": {
+        "sameTenantPositiveInsert": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
+          "method": "posCashShiftInventoryLedgerBuyerSnapshotChallengesAndReturnDispositionAreTenantScoped",
+          "marker": "FK-PROOF: inventory_ledger_ibfk_1 same-tenant positive INSERT"
+        }
+      },
+      "nonApplicableEvidence": {
+        "foreignParentInsertRejected": "This child edge is structurally implied by the more-specific order-stock-branch FK on the same row. A valid (tenant_id,branch_id,order_id) reference to orders(tenant_id,stock_branch_id,id) necessarily establishes the (tenant_id,order_id) parent as well.",
+        "foreignParentUpdateRejected": "This child edge is structurally implied by the more-specific order-stock-branch FK on the same row. A valid (tenant_id,branch_id,order_id) reference to orders(tenant_id,stock_branch_id,id) necessarily establishes the (tenant_id,order_id) parent as well.",
+        "tenantSubstitutionUpdateRejected": "This child edge is structurally implied by the more-specific order-stock-branch FK on the same row. A valid (tenant_id,branch_id,order_id) reference to orders(tenant_id,stock_branch_id,id) necessarily establishes the (tenant_id,order_id) parent as well."
+      }
     },
     {
       "id": "inventory_ledger_ibfk_2",
@@ -3734,14 +3780,36 @@
         }
       ],
       "evidence": {
-        "sameTenantPositiveInsert": "PENDING",
-        "foreignParentInsertRejected": "PENDING",
-        "foreignParentUpdateRejected": "PENDING",
-        "tenantSubstitutionUpdateRejected": "PENDING",
+        "sameTenantPositiveInsert": "PROVEN",
+        "foreignParentInsertRejected": "PROVEN",
+        "foreignParentUpdateRejected": "PROVEN",
+        "tenantSubstitutionUpdateRejected": "PROVEN",
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED"
+      "acceptanceStatus": "NOT_ACCEPTED",
+      "dmlEvidence": {
+        "sameTenantPositiveInsert": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
+          "method": "posCashShiftInventoryLedgerBuyerSnapshotChallengesAndReturnDispositionAreTenantScoped",
+          "marker": "FK-PROOF: inventory_ledger_ibfk_2 same-tenant positive INSERT"
+        },
+        "foreignParentInsertRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
+          "method": "posCashShiftInventoryLedgerBuyerSnapshotChallengesAndReturnDispositionAreTenantScoped",
+          "marker": "FK-PROOF: inventory_ledger_ibfk_2 foreign-parent INSERT"
+        },
+        "foreignParentUpdateRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
+          "method": "posCashShiftInventoryLedgerBuyerSnapshotChallengesAndReturnDispositionAreTenantScoped",
+          "marker": "FK-PROOF: inventory_ledger_ibfk_2 foreign-parent UPDATE"
+        },
+        "tenantSubstitutionUpdateRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
+          "method": "posCashShiftInventoryLedgerBuyerSnapshotChallengesAndReturnDispositionAreTenantScoped",
+          "marker": "FK-PROOF: inventory_ledger_ibfk_2 tenant-substitution UPDATE"
+        }
+      }
     },
     {
       "id": "order_buyer_snapshots_ibfk_1",
@@ -4626,14 +4694,36 @@
         }
       ],
       "evidence": {
-        "sameTenantPositiveInsert": "PENDING",
-        "foreignParentInsertRejected": "PENDING",
-        "foreignParentUpdateRejected": "PENDING",
-        "tenantSubstitutionUpdateRejected": "PENDING",
+        "sameTenantPositiveInsert": "PROVEN",
+        "foreignParentInsertRejected": "PROVEN",
+        "foreignParentUpdateRejected": "PROVEN",
+        "tenantSubstitutionUpdateRejected": "PROVEN",
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED"
+      "acceptanceStatus": "NOT_ACCEPTED",
+      "dmlEvidence": {
+        "sameTenantPositiveInsert": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
+          "method": "posCashShiftInventoryLedgerBuyerSnapshotChallengesAndReturnDispositionAreTenantScoped",
+          "marker": "FK-PROOF: fk_stock_reservations_order_stock_branch same-tenant positive INSERT"
+        },
+        "foreignParentInsertRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
+          "method": "posCashShiftInventoryLedgerBuyerSnapshotChallengesAndReturnDispositionAreTenantScoped",
+          "marker": "FK-PROOF: fk_stock_reservations_order_stock_branch foreign-parent INSERT"
+        },
+        "foreignParentUpdateRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
+          "method": "posCashShiftInventoryLedgerBuyerSnapshotChallengesAndReturnDispositionAreTenantScoped",
+          "marker": "FK-PROOF: fk_stock_reservations_order_stock_branch foreign-parent UPDATE"
+        },
+        "tenantSubstitutionUpdateRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
+          "method": "posCashShiftInventoryLedgerBuyerSnapshotChallengesAndReturnDispositionAreTenantScoped",
+          "marker": "FK-PROOF: fk_stock_reservations_order_stock_branch tenant-substitution UPDATE"
+        }
+      }
     },
     {
       "id": "fk_stock_reservations_pos_stock_location",
@@ -4660,14 +4750,26 @@
         }
       ],
       "evidence": {
-        "sameTenantPositiveInsert": "PENDING",
-        "foreignParentInsertRejected": "PENDING",
-        "foreignParentUpdateRejected": "PENDING",
-        "tenantSubstitutionUpdateRejected": "PENDING",
+        "sameTenantPositiveInsert": "PROVEN",
+        "foreignParentInsertRejected": "NOT_APPLICABLE",
+        "foreignParentUpdateRejected": "NOT_APPLICABLE",
+        "tenantSubstitutionUpdateRejected": "NOT_APPLICABLE",
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED"
+      "acceptanceStatus": "NOT_ACCEPTED",
+      "dmlEvidence": {
+        "sameTenantPositiveInsert": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
+          "method": "posCashShiftInventoryLedgerBuyerSnapshotChallengesAndReturnDispositionAreTenantScoped",
+          "marker": "FK-PROOF: fk_stock_reservations_pos_stock_location same-tenant positive INSERT"
+        }
+      },
+      "nonApplicableEvidence": {
+        "foreignParentInsertRejected": "This child edge is structurally implied by the sibling inventory-parent FK: the same (tenant_id,branch_id,product_id) row must exist in inventory, and inventory itself has a tenant-qualified FK to pos_stock_locations(tenant_id,branch_id). If the inventory edge is valid, this direct POS stock-location edge is necessarily valid and cannot independently reject a row.",
+        "foreignParentUpdateRejected": "This child edge is structurally implied by the sibling inventory-parent FK: the same (tenant_id,branch_id,product_id) row must exist in inventory, and inventory itself has a tenant-qualified FK to pos_stock_locations(tenant_id,branch_id). If the inventory edge is valid, this direct POS stock-location edge is necessarily valid and cannot independently reject a row.",
+        "tenantSubstitutionUpdateRejected": "This child edge is structurally implied by the sibling inventory-parent FK: the same (tenant_id,branch_id,product_id) row must exist in inventory, and inventory itself has a tenant-qualified FK to pos_stock_locations(tenant_id,branch_id). If the inventory edge is valid, this direct POS stock-location edge is necessarily valid and cannot independently reject a row."
+      }
     },
     {
       "id": "stock_reservations_ibfk_1",
@@ -4694,14 +4796,26 @@
         }
       ],
       "evidence": {
-        "sameTenantPositiveInsert": "PENDING",
-        "foreignParentInsertRejected": "PENDING",
-        "foreignParentUpdateRejected": "PENDING",
-        "tenantSubstitutionUpdateRejected": "PENDING",
+        "sameTenantPositiveInsert": "PROVEN",
+        "foreignParentInsertRejected": "NOT_APPLICABLE",
+        "foreignParentUpdateRejected": "NOT_APPLICABLE",
+        "tenantSubstitutionUpdateRejected": "NOT_APPLICABLE",
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED"
+      "acceptanceStatus": "NOT_ACCEPTED",
+      "dmlEvidence": {
+        "sameTenantPositiveInsert": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
+          "method": "posCashShiftInventoryLedgerBuyerSnapshotChallengesAndReturnDispositionAreTenantScoped",
+          "marker": "FK-PROOF: stock_reservations_ibfk_1 same-tenant positive INSERT"
+        }
+      },
+      "nonApplicableEvidence": {
+        "foreignParentInsertRejected": "This child edge is structurally implied by the more-specific order-stock-branch FK on the same row. A valid (tenant_id,branch_id,order_id) reference to orders(tenant_id,stock_branch_id,id) necessarily establishes the (tenant_id,order_id) parent as well.",
+        "foreignParentUpdateRejected": "This child edge is structurally implied by the more-specific order-stock-branch FK on the same row. A valid (tenant_id,branch_id,order_id) reference to orders(tenant_id,stock_branch_id,id) necessarily establishes the (tenant_id,order_id) parent as well.",
+        "tenantSubstitutionUpdateRejected": "This child edge is structurally implied by the more-specific order-stock-branch FK on the same row. A valid (tenant_id,branch_id,order_id) reference to orders(tenant_id,stock_branch_id,id) necessarily establishes the (tenant_id,order_id) parent as well."
+      }
     },
     {
       "id": "stock_reservations_ibfk_2",
@@ -4730,14 +4844,36 @@
         }
       ],
       "evidence": {
-        "sameTenantPositiveInsert": "PENDING",
-        "foreignParentInsertRejected": "PENDING",
-        "foreignParentUpdateRejected": "PENDING",
-        "tenantSubstitutionUpdateRejected": "PENDING",
+        "sameTenantPositiveInsert": "PROVEN",
+        "foreignParentInsertRejected": "PROVEN",
+        "foreignParentUpdateRejected": "PROVEN",
+        "tenantSubstitutionUpdateRejected": "PROVEN",
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED"
+      "acceptanceStatus": "NOT_ACCEPTED",
+      "dmlEvidence": {
+        "sameTenantPositiveInsert": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
+          "method": "posCashShiftInventoryLedgerBuyerSnapshotChallengesAndReturnDispositionAreTenantScoped",
+          "marker": "FK-PROOF: stock_reservations_ibfk_2 same-tenant positive INSERT"
+        },
+        "foreignParentInsertRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
+          "method": "posCashShiftInventoryLedgerBuyerSnapshotChallengesAndReturnDispositionAreTenantScoped",
+          "marker": "FK-PROOF: stock_reservations_ibfk_2 foreign-parent INSERT"
+        },
+        "foreignParentUpdateRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
+          "method": "posCashShiftInventoryLedgerBuyerSnapshotChallengesAndReturnDispositionAreTenantScoped",
+          "marker": "FK-PROOF: stock_reservations_ibfk_2 foreign-parent UPDATE"
+        },
+        "tenantSubstitutionUpdateRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P008SupplementalTenantDmlIsolationTest.java",
+          "method": "posCashShiftInventoryLedgerBuyerSnapshotChallengesAndReturnDispositionAreTenantScoped",
+          "marker": "FK-PROOF: stock_reservations_ibfk_2 tenant-substitution UPDATE"
+        }
+      }
     },
     {
       "id": "vendor_invoices_ibfk_1",

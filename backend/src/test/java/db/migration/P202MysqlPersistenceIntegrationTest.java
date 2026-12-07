@@ -1318,6 +1318,8 @@ class P202MysqlPersistenceIntegrationTest {
                           ('p2-composite-receipt-b',996002,996012,996102,2,'p2-composite-b',
                         'same-tenant receipt','p2-composite-receipt-b',12,CURRENT_TIMESTAMP)
                     """);
+            // FK-PROOF: fk_vendor_role_created_by same-tenant positive INSERT
+            // FK-PROOF: fk_vendor_role_updated_by same-tenant positive INSERT
             db.update("""
                     INSERT INTO vendor_roles(id,tenant_id,role_key,display_name,created_by,updated_by)
                     VALUES(996031,996001,'p2-role-a','P2 Role A','p2-composite-a','p2-composite-a'),
@@ -1679,19 +1681,30 @@ class P202MysqlPersistenceIntegrationTest {
             assertThat(db.queryForObject("SELECT COUNT(*) FROM vendor_access_audit_events WHERE tenant_id=996001", Integer.class))
                     .isEqualTo(2);
 
-            // vendor_roles -> employees(tenant_id, username)
+            // vendor_roles -> employees(tenant_id, username); keep the other
+            // actor FK valid for each edge-specific operation.
+            // FK-PROOF: fk_vendor_role_created_by foreign-parent INSERT
             assertForeignKeyRejected("vendor_roles.created_by INSERT", () -> db.update("""
                     INSERT INTO vendor_roles(id,tenant_id,role_key,display_name,created_by,updated_by)
                     VALUES(996041,996001,'p2-bad-created','Bad creator','p2-composite-b','p2-composite-a')
                     """));
+            // FK-PROOF: fk_vendor_role_updated_by foreign-parent INSERT
             assertForeignKeyRejected("vendor_roles.updated_by INSERT", () -> db.update("""
                     INSERT INTO vendor_roles(id,tenant_id,role_key,display_name,created_by,updated_by)
                     VALUES(996042,996001,'p2-bad-updated','Bad updater','p2-composite-a','p2-composite-b')
                     """));
+            // FK-PROOF: fk_vendor_role_created_by foreign-parent UPDATE
             assertForeignKeyRejected("vendor_roles.created_by UPDATE",
                     () -> db.update("UPDATE vendor_roles SET created_by='p2-composite-b' WHERE id=996031"));
+            // FK-PROOF: fk_vendor_role_updated_by foreign-parent UPDATE
             assertForeignKeyRejected("vendor_roles.updated_by UPDATE",
                     () -> db.update("UPDATE vendor_roles SET updated_by='p2-composite-b' WHERE id=996031"));
+            // FK-PROOF: fk_vendor_role_created_by tenant-substitution UPDATE
+            assertForeignKeyRejected("vendor_roles.created_by tenant-substitution UPDATE",
+                    () -> db.update("UPDATE vendor_roles SET tenant_id=996002,updated_by='p2-composite-b' WHERE id=996031"));
+            // FK-PROOF: fk_vendor_role_updated_by tenant-substitution UPDATE
+            assertForeignKeyRejected("vendor_roles.updated_by tenant-substitution UPDATE",
+                    () -> db.update("UPDATE vendor_roles SET tenant_id=996002,created_by='p2-composite-b' WHERE id=996031"));
 
             // vendor_role_permissions -> tenant-owned role and tenant-owned actor.
             // Keep the other FK's tuple valid on each probe.

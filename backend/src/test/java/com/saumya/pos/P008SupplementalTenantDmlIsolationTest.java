@@ -704,4 +704,184 @@ class P008SupplementalTenantDmlIsolationTest {
                     .isTrue();
             });
     }
+
+    @Test
+    void branchEmployeeAndPosStockLocationEdgesRejectForeignParentInsertUpdateAndTenantSubstitution() {
+        long missingBranch = 9_872_888L;
+        rejects("employee INSERT foreign branch parent", () -> db.update(
+            "INSERT INTO users(id,username,password_hash,enabled) VALUES(?,?,?,TRUE)",
+            9_872_889L, "p008-invalid-branch-employee@example.test",
+            passwords.encode("p008-invalid-branch-password")));
+        rejects("employee INSERT tenant substitution", () -> db.update("""
+            INSERT INTO employees(username,tenant_id,branch_id,enabled)
+            VALUES('p008-tenant-substitution-employee@example.test',?,?,TRUE)
+            """, VENDOR_B_TENANT, VENDOR_A_BRANCH));
+
+        db.update("INSERT INTO users(id,username,password_hash,enabled) VALUES(?,?,?,TRUE)",
+            9_872_890L, "p008-invalid-branch-employee@example.test",
+            passwords.encode("p008-invalid-branch-password"));
+        rejects("employee INSERT foreign branch parent", () -> db.update("""
+            INSERT INTO employees(username,tenant_id,branch_id,enabled)
+            VALUES('p008-invalid-branch-employee@example.test',?,?,TRUE)
+            """, VENDOR_A_TENANT, VENDOR_B_BRANCH));
+        rejects("employee UPDATE foreign branch parent", () -> db.update("""
+            UPDATE employees SET branch_id=? WHERE tenant_id=? AND username=?
+            """, VENDOR_B_BRANCH, VENDOR_A_TENANT, VENDOR_A));
+        rejects("employee UPDATE tenant substitution", () -> db.update("""
+            UPDATE employees SET tenant_id=? WHERE tenant_id=? AND username=?
+            """, VENDOR_B_TENANT, VENDOR_A_TENANT, VENDOR_A));
+
+        String stockLocation = """
+            INSERT INTO pos_stock_locations(tenant_id,branch_id,stock_location_id,location_code,display_name,active)
+            VALUES(?,?,?,'POS_DEFAULT','P008 foreign branch location',TRUE)
+            """;
+        rejects("POS stock location INSERT foreign branch parent", () -> db.update(stockLocation,
+            VENDOR_A_TENANT, missingBranch, missingBranch));
+        rejects("POS stock location UPDATE foreign branch parent", () -> db.update("""
+            UPDATE pos_stock_locations SET branch_id=?,stock_location_id=?
+            WHERE tenant_id=? AND branch_id=?
+            """, missingBranch, missingBranch, VENDOR_A_TENANT, VENDOR_A_BRANCH));
+        rejects("POS stock location UPDATE tenant substitution", () -> db.update("""
+            UPDATE pos_stock_locations SET tenant_id=? WHERE tenant_id=? AND branch_id=?
+            """, VENDOR_B_TENANT, VENDOR_A_TENANT, VENDOR_A_BRANCH));
+    }
+
+    @Test
+    void cartItemAndWarehouseInventoryRelationshipsRejectForeignParentInsertAndUpdate() {
+        String cartItem = "INSERT INTO cart_items(tenant_id,cart_id,product_id,quantity) VALUES(?,?,?,1)";
+        db.update(cartItem, VENDOR_A_TENANT, CART_A, VENDOR_A_PRODUCT_ID);
+        db.update(cartItem, VENDOR_B_TENANT, CART_B, VENDOR_B_PRODUCT_ID);
+        rejects("cart item INSERT foreign cart parent", () -> db.update(cartItem,
+            VENDOR_A_TENANT, CART_B, VENDOR_A_PRODUCT_ID));
+        rejects("cart item INSERT foreign product parent", () -> db.update(cartItem,
+            VENDOR_A_TENANT, CART_A, VENDOR_B_PRODUCT_ID));
+        rejects("cart item INSERT orphan cart parent", () -> db.update(cartItem,
+            VENDOR_A_TENANT, "p008-missing-cart", VENDOR_A_PRODUCT_ID));
+        rejects("cart item UPDATE foreign cart parent", () -> db.update("""
+            UPDATE cart_items SET cart_id=? WHERE tenant_id=? AND cart_id=? AND product_id=?
+            """, CART_B, VENDOR_A_TENANT, CART_A, VENDOR_A_PRODUCT_ID));
+        rejects("cart item UPDATE foreign product parent", () -> db.update("""
+            UPDATE cart_items SET product_id=? WHERE tenant_id=? AND cart_id=? AND product_id=?
+            """, VENDOR_B_PRODUCT_ID, VENDOR_A_TENANT, CART_A, VENDOR_A_PRODUCT_ID));
+        rejects("cart item UPDATE tenant substitution", () -> db.update("""
+            UPDATE cart_items SET tenant_id=? WHERE tenant_id=? AND cart_id=? AND product_id=?
+            """, VENDOR_B_TENANT, VENDOR_A_TENANT, CART_A, VENDOR_A_PRODUCT_ID));
+
+        long warehouseA = createWarehouse(VENDOR_A_TENANT, VENDOR_A_BRANCH, VENDOR_A, "P008-A-WH-FK");
+        long warehouseB = createWarehouse(VENDOR_B_TENANT, VENDOR_B_BRANCH, VENDOR_B, "P008-B-WH-FK");
+        String warehouseStock = """
+            INSERT INTO warehouse_inventory(tenant_id,warehouse_id,product_id,on_hand,reserved,damaged)
+            VALUES(?,?,?,5,0,0)
+            """;
+        db.update(warehouseStock, VENDOR_A_TENANT, warehouseA, VENDOR_A_PRODUCT_ID);
+        db.update(warehouseStock, VENDOR_B_TENANT, warehouseB, VENDOR_B_PRODUCT_ID);
+        rejects("warehouse inventory INSERT foreign warehouse parent", () -> db.update(warehouseStock,
+            VENDOR_A_TENANT, warehouseB, VENDOR_A_PRODUCT_ID));
+        rejects("warehouse inventory INSERT foreign product parent", () -> db.update(warehouseStock,
+            VENDOR_A_TENANT, warehouseA, VENDOR_B_PRODUCT_ID));
+        rejects("warehouse inventory UPDATE foreign warehouse parent", () -> db.update("""
+            UPDATE warehouse_inventory SET warehouse_id=?
+            WHERE tenant_id=? AND warehouse_id=? AND product_id=?
+            """, warehouseB, VENDOR_A_TENANT, warehouseA, VENDOR_A_PRODUCT_ID));
+        rejects("warehouse inventory UPDATE foreign product parent", () -> db.update("""
+            UPDATE warehouse_inventory SET product_id=?
+            WHERE tenant_id=? AND warehouse_id=? AND product_id=?
+            """, VENDOR_B_PRODUCT_ID, VENDOR_A_TENANT, warehouseA, VENDOR_A_PRODUCT_ID));
+        rejects("warehouse inventory UPDATE tenant substitution", () -> db.update("""
+            UPDATE warehouse_inventory SET tenant_id=?
+            WHERE tenant_id=? AND warehouse_id=? AND product_id=?
+            """, VENDOR_B_TENANT, VENDOR_A_TENANT, warehouseA, VENDOR_A_PRODUCT_ID));
+    }
+
+    @Test
+    void roleAndEmployeeAssignmentsRejectForeignEmployeeRoleRegisterAndAuditActors() {
+        String roleSql = """
+            INSERT INTO vendor_roles(tenant_id,role_key,display_name,active,created_by,updated_by)
+            VALUES(?,?,?,TRUE,?,?)
+            """;
+        rejects("vendor role INSERT foreign creator", () -> db.update(roleSql,
+            VENDOR_A_TENANT, "p008-invalid-created-by", "Invalid creator", VENDOR_B, VENDOR_A));
+        rejects("vendor role INSERT foreign updater", () -> db.update(roleSql,
+            VENDOR_A_TENANT, "p008-invalid-updated-by", "Invalid updater", VENDOR_A, VENDOR_B));
+        db.update(roleSql, VENDOR_A_TENANT, "p008-valid-assignment-role", "Valid assignment role",
+            VENDOR_A, VENDOR_A);
+        long roleA = db.queryForObject("""
+            SELECT id FROM vendor_roles WHERE tenant_id=? AND role_key=?
+            """, Long.class, VENDOR_A_TENANT, "p008-valid-assignment-role");
+        long roleB = db.queryForObject("""
+            SELECT id FROM vendor_roles WHERE tenant_id=? AND role_key='p004-vendor-admin'
+            """, Long.class, VENDOR_B_TENANT);
+        rejects("vendor role UPDATE foreign creator", () -> db.update("""
+            UPDATE vendor_roles SET created_by=? WHERE tenant_id=? AND id=?
+            """, VENDOR_B, VENDOR_A_TENANT, roleA));
+        rejects("vendor role UPDATE foreign updater", () -> db.update("""
+            UPDATE vendor_roles SET updated_by=? WHERE tenant_id=? AND id=?
+            """, VENDOR_B, VENDOR_A_TENANT, roleA));
+
+        String roleAssignment = """
+            INSERT INTO employee_role_assignments(tenant_id,branch_id,username,role_id,active,assigned_by,revoked_by)
+            VALUES(?,?,?,?,TRUE,?,?)
+            """;
+        rejects("employee role assignment INSERT foreign employee", () -> db.update(roleAssignment,
+            VENDOR_A_TENANT, VENDOR_A_BRANCH, VENDOR_B, roleA, VENDOR_A, null));
+        rejects("employee role assignment INSERT foreign role", () -> db.update(roleAssignment,
+            VENDOR_A_TENANT, VENDOR_A_BRANCH, VENDOR_A, roleB, VENDOR_A, null));
+        rejects("employee role assignment INSERT foreign assigner", () -> db.update(roleAssignment,
+            VENDOR_A_TENANT, VENDOR_A_BRANCH, VENDOR_A, roleA, VENDOR_B, null));
+        rejects("employee role assignment INSERT foreign revoker", () -> db.update(roleAssignment,
+            VENDOR_A_TENANT, VENDOR_A_BRANCH, VENDOR_A, roleA, VENDOR_A, VENDOR_B));
+        db.update(roleAssignment, VENDOR_A_TENANT, VENDOR_A_BRANCH, VENDOR_A, roleA, VENDOR_A, null);
+        rejects("employee role assignment UPDATE foreign employee", () -> db.update("""
+            UPDATE employee_role_assignments SET username=?
+            WHERE tenant_id=? AND username=? AND role_id=?
+            """, VENDOR_B, VENDOR_A_TENANT, VENDOR_A, roleA));
+        rejects("employee role assignment UPDATE foreign role", () -> db.update("""
+            UPDATE employee_role_assignments SET role_id=?
+            WHERE tenant_id=? AND username=? AND role_id=?
+            """, roleB, VENDOR_A_TENANT, VENDOR_A, roleA));
+        rejects("employee role assignment UPDATE foreign assigner", () -> db.update("""
+            UPDATE employee_role_assignments SET assigned_by=?
+            WHERE tenant_id=? AND username=? AND role_id=?
+            """, VENDOR_B, VENDOR_A_TENANT, VENDOR_A, roleA));
+        rejects("employee role assignment UPDATE foreign revoker", () -> db.update("""
+            UPDATE employee_role_assignments SET revoked_by=?
+            WHERE tenant_id=? AND username=? AND role_id=?
+            """, VENDOR_B, VENDOR_A_TENANT, VENDOR_A, roleA));
+        rejects("employee role assignment UPDATE tenant substitution", () -> db.update("""
+            UPDATE employee_role_assignments SET tenant_id=?
+            WHERE tenant_id=? AND username=? AND role_id=?
+            """, VENDOR_B_TENANT, VENDOR_A_TENANT, VENDOR_A, roleA));
+
+        String registerAssignment = """
+            INSERT INTO employee_register_assignments(tenant_id,branch_id,username,register_id,active,assigned_by,revoked_by)
+            VALUES(?,?,?,?,TRUE,?,?)
+            """;
+        rejects("employee register assignment INSERT foreign employee", () -> db.update(registerAssignment,
+            VENDOR_A_TENANT, VENDOR_A_BRANCH, VENDOR_B, REGISTER_A, VENDOR_A, null));
+        rejects("employee register assignment INSERT foreign register", () -> db.update(registerAssignment,
+            VENDOR_A_TENANT, VENDOR_A_BRANCH, VENDOR_A, REGISTER_B, VENDOR_A, null));
+        rejects("employee register assignment INSERT foreign assigner", () -> db.update(registerAssignment,
+            VENDOR_A_TENANT, VENDOR_A_BRANCH, VENDOR_A, REGISTER_A, VENDOR_B, null));
+        rejects("employee register assignment INSERT foreign revoker", () -> db.update(registerAssignment,
+            VENDOR_A_TENANT, VENDOR_A_BRANCH, VENDOR_A, REGISTER_A, VENDOR_A, VENDOR_B));
+        db.update(registerAssignment, VENDOR_A_TENANT, VENDOR_A_BRANCH, VENDOR_A, REGISTER_A, VENDOR_A, null);
+        rejects("employee register assignment UPDATE foreign register", () -> db.update("""
+            UPDATE employee_register_assignments SET register_id=?
+            WHERE tenant_id=? AND username=? AND register_id=?
+            """, REGISTER_B, VENDOR_A_TENANT, VENDOR_A, REGISTER_A));
+        rejects("employee register assignment UPDATE foreign assigner", () -> db.update("""
+            UPDATE employee_register_assignments SET assigned_by=?
+            WHERE tenant_id=? AND username=? AND register_id=?
+            """, VENDOR_B, VENDOR_A_TENANT, VENDOR_A, REGISTER_A));
+        rejects("employee register assignment UPDATE foreign revoker", () -> db.update("""
+            UPDATE employee_register_assignments SET revoked_by=?
+            WHERE tenant_id=? AND username=? AND register_id=?
+            """, VENDOR_B, VENDOR_A_TENANT, VENDOR_A, REGISTER_A));
+        rejects("employee register assignment UPDATE tenant substitution", () -> db.update("""
+            UPDATE employee_register_assignments SET tenant_id=?
+            WHERE tenant_id=? AND username=? AND register_id=?
+            """, VENDOR_B_TENANT, VENDOR_A_TENANT, VENDOR_A, REGISTER_A));
+    }
+
+
 }

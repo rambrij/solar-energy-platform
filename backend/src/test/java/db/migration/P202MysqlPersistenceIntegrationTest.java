@@ -1267,6 +1267,27 @@ class P202MysqlPersistenceIntegrationTest {
                           (996025,996001,996013)
                     """);
             db.update("""
+                    INSERT INTO products(id,tenant_id,sku,name,price,tax_rate,published)
+                    VALUES(996101,996001,'P2-COMPOSITE-A','P2 Composite Product A',100.00,0.00,TRUE),
+                          (996102,996002,'P2-COMPOSITE-B','P2 Composite Product B',100.00,0.00,TRUE)
+                    """);
+            db.update("""
+                    INSERT INTO inventory(tenant_id,branch_id,product_id,quantity,reserved)
+                    VALUES(996001,996011,996101,10,0),(996002,996012,996102,10,0)
+                    """);
+            db.update("""
+                    INSERT INTO catalog_stock(tenant_id,branch_id,product_id,available)
+                    VALUES(996001,996011,996101,10),(996002,996012,996102,10)
+                    """);
+            db.update("""
+                    INSERT INTO inventory_receipts(id,tenant_id,branch_id,product_id,quantity,actor,reason,
+                        command_key,available_after,created_at)
+                    VALUES('p2-composite-receipt-a',996001,996011,996101,2,'p2-composite-a',
+                        'same-tenant receipt','p2-composite-receipt-a',12,CURRENT_TIMESTAMP),
+                          ('p2-composite-receipt-b',996002,996012,996102,2,'p2-composite-b',
+                        'same-tenant receipt','p2-composite-receipt-b',12,CURRENT_TIMESTAMP)
+                    """);
+            db.update("""
                     INSERT INTO vendor_roles(id,tenant_id,role_key,display_name,created_by,updated_by)
                     VALUES(996031,996001,'p2-role-a','P2 Role A','p2-composite-a','p2-composite-a'),
                           (996032,996002,'p2-role-b','P2 Role B','p2-composite-b','p2-composite-b'),
@@ -1360,6 +1381,128 @@ class P202MysqlPersistenceIntegrationTest {
                             UPDATE orders SET stock_branch_id=996012
                             WHERE id='p2-nullable-online-order'
                             """));
+
+            // The same branch tuple participates in two independent foreign
+            // keys on these child tables. Temporarily remove only the sibling FK
+            // in this disposable schema so each 1452 failure is attributable to
+            // the edge named in the probe rather than to an overlapping edge.
+            db.update("""
+                    UPDATE registers SET branch_id=996013 WHERE tenant_id=996001 AND id=996023
+                    """);
+            db.update("""
+                    UPDATE registers SET branch_id=996011 WHERE tenant_id=996001 AND id=996023
+                    """);
+            assertIsolatedBranchForeignKeyRejects(db, "registers", "fk_registers_pos_stock_location",
+                    "ALTER TABLE registers ADD CONSTRAINT fk_registers_pos_stock_location "
+                    + "FOREIGN KEY (tenant_id,branch_id) REFERENCES pos_stock_locations(tenant_id,branch_id)",
+                    "registers -> branches",
+                    () -> db.update("INSERT INTO registers(id,tenant_id,branch_id) VALUES(996051,996001,996012)"),
+                    () -> db.update("UPDATE registers SET branch_id=996012 WHERE tenant_id=996001 AND id=996023"),
+                    () -> db.update("UPDATE registers SET tenant_id=996002 WHERE tenant_id=996001 AND id=996023"));
+            assertIsolatedBranchForeignKeyRejects(db, "registers", "registers_ibfk_1",
+                    "ALTER TABLE registers ADD CONSTRAINT registers_ibfk_1 "
+                    + "FOREIGN KEY (tenant_id,branch_id) REFERENCES branches(tenant_id,id)",
+                    "registers -> pos_stock_locations",
+                    () -> db.update("INSERT INTO registers(id,tenant_id,branch_id) VALUES(996052,996001,996012)"),
+                    () -> db.update("UPDATE registers SET branch_id=996012 WHERE tenant_id=996001 AND id=996023"),
+                    () -> db.update("UPDATE registers SET tenant_id=996002 WHERE tenant_id=996001 AND id=996023"));
+
+            db.update("""
+                    UPDATE inventory SET branch_id=996013
+                    WHERE tenant_id=996001 AND branch_id=996011 AND product_id=996101
+                    """);
+            db.update("""
+                    UPDATE inventory SET branch_id=996011
+                    WHERE tenant_id=996001 AND branch_id=996013 AND product_id=996101
+                    """);
+            assertIsolatedBranchForeignKeyRejects(db, "inventory", "fk_inventory_pos_stock_location",
+                    "ALTER TABLE inventory ADD CONSTRAINT fk_inventory_pos_stock_location "
+                    + "FOREIGN KEY (tenant_id,branch_id) REFERENCES pos_stock_locations(tenant_id,branch_id)",
+                    "inventory -> branches",
+                    () -> db.update("INSERT INTO inventory(tenant_id,branch_id,product_id,quantity,reserved) VALUES(996001,996012,996101,1,0)"),
+                    () -> db.update("UPDATE inventory SET branch_id=996012 WHERE tenant_id=996001 AND branch_id=996011 AND product_id=996101"),
+                    () -> db.update("UPDATE inventory SET tenant_id=996002,product_id=996102 WHERE tenant_id=996001 AND branch_id=996011 AND product_id=996101"));
+            assertIsolatedBranchForeignKeyRejects(db, "inventory", "inventory_ibfk_1",
+                    "ALTER TABLE inventory ADD CONSTRAINT inventory_ibfk_1 "
+                    + "FOREIGN KEY (tenant_id,branch_id) REFERENCES branches(tenant_id,id)",
+                    "inventory -> pos_stock_locations",
+                    () -> db.update("INSERT INTO inventory(tenant_id,branch_id,product_id,quantity,reserved) VALUES(996001,996012,996101,1,0)"),
+                    () -> db.update("UPDATE inventory SET branch_id=996012 WHERE tenant_id=996001 AND branch_id=996011 AND product_id=996101"),
+                    () -> db.update("UPDATE inventory SET tenant_id=996002,product_id=996102 WHERE tenant_id=996001 AND branch_id=996011 AND product_id=996101"));
+
+            db.update("""
+                    UPDATE catalog_stock SET branch_id=996013
+                    WHERE tenant_id=996001 AND branch_id=996011 AND product_id=996101
+                    """);
+            db.update("""
+                    UPDATE catalog_stock SET branch_id=996011
+                    WHERE tenant_id=996001 AND branch_id=996013 AND product_id=996101
+                    """);
+            assertIsolatedBranchForeignKeyRejects(db, "catalog_stock", "fk_catalog_stock_pos_stock_location",
+                    "ALTER TABLE catalog_stock ADD CONSTRAINT fk_catalog_stock_pos_stock_location "
+                    + "FOREIGN KEY (tenant_id,branch_id) REFERENCES pos_stock_locations(tenant_id,branch_id)",
+                    "catalog_stock -> branches",
+                    () -> db.update("INSERT INTO catalog_stock(tenant_id,branch_id,product_id,available) VALUES(996001,996012,996101,1)"),
+                    () -> db.update("UPDATE catalog_stock SET branch_id=996012 WHERE tenant_id=996001 AND branch_id=996011 AND product_id=996101"),
+                    () -> db.update("UPDATE catalog_stock SET tenant_id=996002,product_id=996102 WHERE tenant_id=996001 AND branch_id=996011 AND product_id=996101"));
+            assertIsolatedBranchForeignKeyRejects(db, "catalog_stock", "catalog_stock_ibfk_2",
+                    "ALTER TABLE catalog_stock ADD CONSTRAINT catalog_stock_ibfk_2 "
+                    + "FOREIGN KEY (tenant_id,branch_id) REFERENCES branches(tenant_id,id)",
+                    "catalog_stock -> pos_stock_locations",
+                    () -> db.update("INSERT INTO catalog_stock(tenant_id,branch_id,product_id,available) VALUES(996001,996012,996101,1)"),
+                    () -> db.update("UPDATE catalog_stock SET branch_id=996012 WHERE tenant_id=996001 AND branch_id=996011 AND product_id=996101"),
+                    () -> db.update("UPDATE catalog_stock SET tenant_id=996002,product_id=996102 WHERE tenant_id=996001 AND branch_id=996011 AND product_id=996101"));
+
+            db.update("""
+                    UPDATE inventory_receipts SET branch_id=996013
+                    WHERE tenant_id=996001 AND id='p2-composite-receipt-a'
+                    """);
+            db.update("""
+                    UPDATE inventory_receipts SET branch_id=996011
+                    WHERE tenant_id=996001 AND id='p2-composite-receipt-a'
+                    """);
+            assertIsolatedBranchForeignKeyRejects(db, "inventory_receipts", "fk_inventory_receipts_pos_stock_location",
+                    "ALTER TABLE inventory_receipts ADD CONSTRAINT fk_inventory_receipts_pos_stock_location "
+                    + "FOREIGN KEY (tenant_id,branch_id) REFERENCES pos_stock_locations(tenant_id,branch_id)",
+                    "inventory_receipts -> branches",
+                    () -> db.update("""
+                            INSERT INTO inventory_receipts(id,tenant_id,branch_id,product_id,quantity,actor,reason,
+                                command_key,available_after,created_at)
+                            VALUES('p2-composite-receipt-x1',996001,996012,996101,1,'p2-composite-a',
+                                'foreign branch insert','p2-composite-receipt-x1',11,CURRENT_TIMESTAMP)
+                            """),
+                    () -> db.update("UPDATE inventory_receipts SET branch_id=996012 WHERE tenant_id=996001 AND id='p2-composite-receipt-a'"),
+                    () -> db.update("UPDATE inventory_receipts SET tenant_id=996002,product_id=996102 WHERE tenant_id=996001 AND id='p2-composite-receipt-a'"));
+            assertIsolatedBranchForeignKeyRejects(db, "inventory_receipts", "inventory_receipts_ibfk_1",
+                    "ALTER TABLE inventory_receipts ADD CONSTRAINT inventory_receipts_ibfk_1 "
+                    + "FOREIGN KEY (tenant_id,branch_id) REFERENCES branches(tenant_id,id)",
+                    "inventory_receipts -> pos_stock_locations",
+                    () -> db.update("""
+                            INSERT INTO inventory_receipts(id,tenant_id,branch_id,product_id,quantity,actor,reason,
+                                command_key,available_after,created_at)
+                            VALUES('p2-composite-receipt-x2',996001,996012,996101,1,'p2-composite-a',
+                                'foreign branch insert','p2-composite-receipt-x2',11,CURRENT_TIMESTAMP)
+                            """),
+                    () -> db.update("UPDATE inventory_receipts SET branch_id=996012 WHERE tenant_id=996001 AND id='p2-composite-receipt-a'"),
+                    () -> db.update("UPDATE inventory_receipts SET tenant_id=996002,product_id=996102 WHERE tenant_id=996001 AND id='p2-composite-receipt-a'"));
+
+            // The stock-location table itself has a single tenant-qualified
+            // branch parent. Keep the generated/check columns internally
+            // consistent so only its FK is the expected rejection.
+            db.update("INSERT INTO branches(id,tenant_id,name) VALUES(996015,996002,'P2 composite foreign branch') ");
+            assertForeignKeyRejected("pos_stock_locations foreign-parent INSERT", () -> db.update("""
+                    INSERT INTO pos_stock_locations
+                    (tenant_id,branch_id,stock_location_id,location_code,display_name,active)
+                    VALUES(996001,996015,996015,'POS_DEFAULT','foreign branch stock',TRUE)
+                    """));
+            assertForeignKeyRejected("pos_stock_locations foreign-parent UPDATE", () -> db.update("""
+                    UPDATE pos_stock_locations SET branch_id=996015,stock_location_id=996015
+                    WHERE tenant_id=996001 AND branch_id=996013
+                    """));
+            assertForeignKeyRejected("pos_stock_locations tenant-substitution UPDATE", () -> db.update("""
+                    UPDATE pos_stock_locations SET tenant_id=996002
+                    WHERE tenant_id=996001 AND branch_id=996013
+                    """));
 
             // Positive controls above prove each child relationship accepts a
             // complete, same-tenant tuple before the negative probes are run.
@@ -1593,6 +1736,19 @@ class P202MysqlPersistenceIntegrationTest {
             assertThat(db.queryForObject("SELECT COUNT(*) FROM subscription_plan_versions WHERE plan_id=997011", Integer.class))
                     .isEqualTo(1);
         });
+    }
+
+    private static void assertIsolatedBranchForeignKeyRejects(JdbcTemplate db, String table,
+            String siblingConstraint, String restoreSiblingSql, String relationship,
+            Runnable foreignParentInsert, Runnable foreignParentUpdate, Runnable tenantSubstitutionUpdate) {
+        db.update("ALTER TABLE " + table + " DROP FOREIGN KEY " + siblingConstraint);
+        try {
+            assertForeignKeyRejected(relationship + " foreign-parent INSERT", foreignParentInsert);
+            assertForeignKeyRejected(relationship + " foreign-parent UPDATE", foreignParentUpdate);
+            assertForeignKeyRejected(relationship + " tenant-substitution UPDATE", tenantSubstitutionUpdate);
+        } finally {
+            db.update(restoreSiblingSql);
+        }
     }
 
     private static void assertForeignKeyRejected(String relationship, Runnable operation) {

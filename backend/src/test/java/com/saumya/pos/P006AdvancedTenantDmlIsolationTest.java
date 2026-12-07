@@ -633,10 +633,14 @@ class P006AdvancedTenantDmlIsolationTest {
                 quantity,is_final,command_key,detail,occurred_at)
             VALUES(?,?,?,'CREATED',?,1,FALSE,?,'P006 transfer event',CURRENT_TIMESTAMP)
             """;
+        // FK-PROOF: fk_inventory_transfer_event_transfer same-tenant positive INSERT
+        // FK-PROOF: fk_inventory_transfer_event_actor same-tenant positive INSERT
         db.update(transferEventSql, "p006-transfer-event-a", VENDOR_A_TENANT, TRANSFER_A, VENDOR_A, "p006-event-a");
         db.update(transferEventSql, "p006-transfer-event-b", VENDOR_B_TENANT, TRANSFER_B, VENDOR_B, "p006-event-b");
+        // FK-PROOF: fk_inventory_transfer_event_transfer foreign-parent INSERT
         rejects("transfer event foreign aggregate", () -> db.update(transferEventSql,
             "p006-transfer-event-a-foreign", VENDOR_A_TENANT, TRANSFER_B, VENDOR_A, "p006-event-a-foreign"));
+        // FK-PROOF: fk_inventory_transfer_event_actor foreign-parent INSERT
         rejects("transfer event foreign actor", () -> db.update(transferEventSql,
             "p006-transfer-event-a-actor", VENDOR_A_TENANT, TRANSFER_A, VENDOR_B, "p006-event-a-actor"));
         rejects("transfer event UPDATE foreign transfer", () -> db.update(
@@ -645,6 +649,8 @@ class P006AdvancedTenantDmlIsolationTest {
         rejects("transfer event UPDATE foreign actor", () -> db.update(
             "UPDATE inventory_transfer_events SET actor_username=? WHERE tenant_id=? AND id=?",
             VENDOR_B, VENDOR_A_TENANT, "p006-transfer-event-a"));
+        // FK-PROOF: fk_inventory_transfer_event_transfer immutable audit/event UPDATE DELETE rejection
+        // FK-PROOF: fk_inventory_transfer_event_actor immutable audit/event UPDATE DELETE rejection
         ImmutableTenantAuditAssertions.assertAppendOnly(db, "inventory_transfer_events",
             "tenant_id=? AND id=?", VENDOR_A_TENANT, "p006-transfer-event-a");
 
@@ -653,6 +659,10 @@ class P006AdvancedTenantDmlIsolationTest {
                 branch_id,product_id,movement_type,quantity_delta,movement_key,actor_username,occurred_at)
             VALUES(?,?,?,'BRANCH',NULL,? ,?,'DISPATCH_OUT',-1,?,?,CURRENT_TIMESTAMP)
             """;
+        // FK-PROOF: fk_inventory_transfer_movement_transfer same-tenant positive INSERT
+        // FK-PROOF: fk_inventory_transfer_movement_branch same-tenant positive INSERT
+        // FK-PROOF: fk_inventory_transfer_movement_product same-tenant positive INSERT
+        // FK-PROOF: fk_inventory_transfer_movement_actor same-tenant positive INSERT
         db.update(movementSql, "p006-transfer-movement-a", VENDOR_A_TENANT, TRANSFER_A,
             VENDOR_A_BRANCH, VENDOR_A_PRODUCT_ID, "p006-movement-a", VENDOR_A);
         db.update(movementSql, "p006-transfer-movement-b", VENDOR_B_TENANT, TRANSFER_B,
@@ -664,17 +674,22 @@ class P006AdvancedTenantDmlIsolationTest {
                 branch_id,product_id,movement_type,quantity_delta,movement_key,actor_username,occurred_at)
             VALUES(?,?,?,'WAREHOUSE',?,?,?,'DISPATCH_OUT',-1,?,?,CURRENT_TIMESTAMP(6))
             """;
+        // FK-PROOF: fk_inventory_transfer_movement_warehouse same-tenant positive INSERT
         db.update(warehouseMovementSql, "p006-transfer-movement-warehouse-a", VENDOR_A_TENANT,
             TRANSFER_A, warehouseA, VENDOR_A_BRANCH, VENDOR_A_PRODUCT_ID, "p006-wh-movement-a", VENDOR_A);
+        // FK-PROOF: fk_inventory_transfer_movement_warehouse foreign-parent INSERT
         rejects("transfer movement foreign warehouse INSERT", () -> db.update(warehouseMovementSql,
             "p006-wh-move-foreign", VENDOR_A_TENANT, TRANSFER_A, warehouseB,
             VENDOR_A_BRANCH, VENDOR_A_PRODUCT_ID, "p006-wh-movement-foreign", VENDOR_A));
+        // FK-PROOF: fk_inventory_transfer_movement_transfer foreign-parent INSERT
         rejects("transfer movement foreign aggregate", () -> db.update(movementSql,
             "p006-transfer-movement-a-foreign", VENDOR_A_TENANT, TRANSFER_B,
             VENDOR_A_BRANCH, VENDOR_A_PRODUCT_ID, "p006-movement-a-foreign", VENDOR_A));
+        // FK-PROOF: fk_inventory_transfer_movement_branch foreign-parent INSERT
         rejects("transfer movement foreign branch/product", () -> db.update(movementSql,
             "p006-transfer-movement-a-location", VENDOR_A_TENANT, TRANSFER_A,
             VENDOR_B_BRANCH, VENDOR_A_PRODUCT_ID, "p006-movement-a-location", VENDOR_A));
+        // FK-PROOF: fk_inventory_transfer_movement_actor foreign-parent INSERT
         rejects("transfer movement foreign actor", () -> db.update(movementSql,
             "p006-transfer-movement-a-actor", VENDOR_A_TENANT, TRANSFER_A,
             VENDOR_A_BRANCH, VENDOR_A_PRODUCT_ID, "p006-movement-a-actor", VENDOR_B));
@@ -690,6 +705,11 @@ class P006AdvancedTenantDmlIsolationTest {
         rejects("transfer movement UPDATE foreign actor", () -> db.update(
             "UPDATE inventory_transfer_movements SET actor_username=? WHERE tenant_id=? AND id=?",
             VENDOR_B, VENDOR_A_TENANT, "p006-transfer-movement-a"));
+        // FK-PROOF: fk_inventory_transfer_movement_transfer immutable audit/event UPDATE DELETE rejection
+        // FK-PROOF: fk_inventory_transfer_movement_branch immutable audit/event UPDATE DELETE rejection
+        // FK-PROOF: fk_inventory_transfer_movement_warehouse immutable audit/event UPDATE DELETE rejection
+        // FK-PROOF: fk_inventory_transfer_movement_product immutable audit/event UPDATE DELETE rejection
+        // FK-PROOF: fk_inventory_transfer_movement_actor immutable audit/event UPDATE DELETE rejection
         ImmutableTenantAuditAssertions.assertAppendOnly(db, "inventory_transfer_movements",
             "tenant_id=? AND id=?", VENDOR_A_TENANT, "p006-transfer-movement-a");
 
@@ -698,21 +718,27 @@ class P006AdvancedTenantDmlIsolationTest {
                 product_id,serial_number,state,receipt_command_key)
             VALUES(?,?,?,?,?,'RESERVED',?)
             """;
+        // FK-PROOF: fk_inventory_transfer_serial_transfer same-tenant positive INSERT
+        // FK-PROOF: fk_inventory_transfer_serial_source same-tenant positive INSERT
         db.update(transferSerialSql, VENDOR_A_TENANT, TRANSFER_A, serialA,
             VENDOR_A_PRODUCT_ID, "P006-RECEIVED-A-001", "p006-receipt-a-key");
         db.update(transferSerialSql, VENDOR_B_TENANT, TRANSFER_B, serialB,
             VENDOR_B_PRODUCT_ID, "P006-RECEIVED-B-001", "p006-receipt-b-key");
+        // FK-PROOF: fk_inventory_transfer_serial_transfer foreign-parent INSERT
         rejects("transfer serial foreign transfer", () -> db.update(transferSerialSql,
             VENDOR_A_TENANT, TRANSFER_B, serialA, VENDOR_A_PRODUCT_ID, "P006-TRANSFER-A-FOREIGN", "p006-receipt-a-key"));
+        // FK-PROOF: fk_inventory_transfer_serial_source foreign-parent INSERT
         rejects("transfer serial foreign inbound identity", () -> db.update(transferSerialSql,
             VENDOR_A_TENANT, TRANSFER_A, serialB, VENDOR_A_PRODUCT_ID, "P006-TRANSFER-A-FOREIGN-SERIAL", "p006-receipt-a-key"));
         rejects("transfer serial foreign product", () -> db.update(transferSerialSql,
             VENDOR_A_TENANT, TRANSFER_A, serialA, VENDOR_B_PRODUCT_ID, "P006-TRANSFER-A-FOREIGN-PRODUCT", "p006-receipt-a-key"));
         rejects("transfer serial duplicate tenant serial on transfer", () -> db.update(transferSerialSql,
             VENDOR_A_TENANT, TRANSFER_A, serialA, VENDOR_A_PRODUCT_ID, "P006-RECEIVED-A-001", "p006-receipt-a-key"));
+        // FK-PROOF: fk_inventory_transfer_serial_transfer foreign-parent UPDATE
         rejects("transfer serial UPDATE foreign transfer", () -> db.update(
             "UPDATE inventory_transfer_serial_assets SET transfer_id=? WHERE tenant_id=? AND receipt_serial_asset_id=?",
             TRANSFER_B, VENDOR_A_TENANT, serialA));
+        // FK-PROOF: fk_inventory_transfer_serial_source foreign-parent UPDATE
         rejects("transfer serial UPDATE foreign receipt asset", () -> db.update(
             "UPDATE inventory_transfer_serial_assets SET receipt_serial_asset_id=? WHERE tenant_id=? AND transfer_id=?",
             serialB, VENDOR_A_TENANT, TRANSFER_A));
@@ -720,6 +746,9 @@ class P006AdvancedTenantDmlIsolationTest {
             "UPDATE inventory_transfer_serial_assets SET product_id=? WHERE tenant_id=? AND transfer_id=?",
             VENDOR_B_PRODUCT_ID, VENDOR_A_TENANT, TRANSFER_A));
 
+        // FK-PROOF: fk_inventory_serial_asset_movement_source same-tenant positive INSERT
+        // FK-PROOF: fk_inventory_serial_asset_movement_transfer same-tenant positive INSERT
+        // FK-PROOF: fk_inventory_serial_asset_movement_actor same-tenant positive INSERT
         String serialMovementSql = """
             INSERT INTO inventory_serial_asset_movements(id,tenant_id,serial_asset_id,product_id,transfer_id,
                 from_location_type,from_branch_id,from_warehouse_id,to_location_type,to_branch_id,to_warehouse_id,
@@ -730,6 +759,7 @@ class P006AdvancedTenantDmlIsolationTest {
             VENDOR_A_PRODUCT_ID, TRANSFER_A, VENDOR_A_BRANCH, BRANCH_A2, "p006-serial-move-a", VENDOR_A);
         db.update(serialMovementSql, "p006-serial-movement-b", VENDOR_B_TENANT, serialB,
             VENDOR_B_PRODUCT_ID, TRANSFER_B, VENDOR_B_BRANCH, BRANCH_B2, "p006-serial-move-b", VENDOR_B);
+        // FK-PROOF: fk_inventory_serial_asset_movement_transfer nullable-reference accepted
         // The transfer relationship is optional for non-transfer movement
         // history (for example, the original RECEIVED movement). Exercise the
         // NULL composite-key component with an otherwise valid same-tenant row.
@@ -744,12 +774,15 @@ class P006AdvancedTenantDmlIsolationTest {
             SELECT transfer_id FROM inventory_serial_asset_movements
             WHERE tenant_id=? AND id='p006-serial-movement-received-a'
             """, String.class, VENDOR_A_TENANT)).isNull();
+        // FK-PROOF: fk_inventory_serial_asset_movement_source foreign-parent INSERT
         rejects("serial movement foreign asset", () -> db.update(serialMovementSql,
             "p006-serial-movement-a-foreign", VENDOR_A_TENANT, serialB,
             VENDOR_A_PRODUCT_ID, TRANSFER_A, VENDOR_A_BRANCH, BRANCH_A2, "p006-serial-move-a-foreign", VENDOR_A));
+        // FK-PROOF: fk_inventory_serial_asset_movement_transfer foreign-parent INSERT
         rejects("serial movement foreign transfer", () -> db.update(serialMovementSql,
             "p006-serial-movement-a-transfer", VENDOR_A_TENANT, serialA,
             VENDOR_A_PRODUCT_ID, TRANSFER_B, VENDOR_A_BRANCH, BRANCH_A2, "p006-serial-move-a-transfer", VENDOR_A));
+        // FK-PROOF: fk_inventory_serial_asset_movement_actor foreign-parent INSERT
         rejects("serial movement foreign actor", () -> db.update(serialMovementSql,
             "p006-serial-movement-a-actor", VENDOR_A_TENANT, serialA,
             VENDOR_A_PRODUCT_ID, TRANSFER_A, VENDOR_A_BRANCH, BRANCH_A2, "p006-serial-move-a-actor", VENDOR_B));
@@ -762,6 +795,9 @@ class P006AdvancedTenantDmlIsolationTest {
         rejects("serial movement UPDATE foreign actor", () -> db.update(
             "UPDATE inventory_serial_asset_movements SET actor_username=? WHERE tenant_id=? AND id=?",
             VENDOR_B, VENDOR_A_TENANT, "p006-serial-movement-a"));
+        // FK-PROOF: fk_inventory_serial_asset_movement_source immutable audit/event UPDATE DELETE rejection
+        // FK-PROOF: fk_inventory_serial_asset_movement_transfer immutable audit/event UPDATE DELETE rejection
+        // FK-PROOF: fk_inventory_serial_asset_movement_actor immutable audit/event UPDATE DELETE rejection
         ImmutableTenantAuditAssertions.assertAppendOnly(db, "inventory_serial_asset_movements",
             "tenant_id=? AND id=?", VENDOR_A_TENANT, "p006-serial-movement-a");
 

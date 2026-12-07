@@ -20,8 +20,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  * separately gated by the evidence statuses recorded for each edge.
  */
 class TenantCompositeForeignKeyManifestTest {
-    private static final Pattern CREATE_TABLE =
-        Pattern.compile("CREATE TABLE\\s+`?([A-Za-z0-9_]+)`?\\s*\\(", Pattern.CASE_INSENSITIVE);
+    private static final Pattern TABLE_CONTEXT =
+        Pattern.compile("(?:CREATE TABLE|ALTER TABLE)\\s+`?([A-Za-z0-9_]+)`?", Pattern.CASE_INSENSITIVE);
     private static final Pattern FOREIGN_KEY = Pattern.compile(
         "CONSTRAINT\\s+`?([^`\\s]+)`?\\s+FOREIGN KEY\\s*\\(([^)]+)\\)\\s*REFERENCES\\s+`?([^`\\s(]+)`?\\s*\\(([^)]+)\\)",
         Pattern.CASE_INSENSITIVE);
@@ -81,14 +81,24 @@ class TenantCompositeForeignKeyManifestTest {
 
             boolean immutable = immutableTables.contains(edge.childTable());
             assertThat(node.path("immutableChildTable").asBoolean()).isEqualTo(immutable);
-            assertThat(node.path("evidence").path("immutableAuditOrEventUpdateDeleteRejected").asText())
-                .isEqualTo(immutable ? "PENDING" : "NOT_APPLICABLE");
+            String nullableEvidence = node.path("evidence").path("nullableReferenceAccepted").asText();
+            assertThat(nullableEvidence)
+                .as("nullable-reference evidence for %s", id)
+                .isEqualTo(recordedNullable.isEmpty() ? "NOT_APPLICABLE"
+                    : (nullableEvidence.equals("PASS") ? "PASS" : "PENDING"));
+
+            String immutableEvidence = node.path("evidence")
+                .path("immutableAuditOrEventUpdateDeleteRejected").asText();
+            assertThat(immutableEvidence)
+                .as("immutable-row evidence for %s", id)
+                .isEqualTo(immutable ? (immutableEvidence.equals("PASS") ? "PASS" : "PENDING")
+                    : "NOT_APPLICABLE");
         }
     }
 
     private static Map<String, Edge> parseTenantCompositeEdges(String schema) {
         List<Map.Entry<Integer, String>> tables = new ArrayList<>();
-        Matcher create = CREATE_TABLE.matcher(schema);
+        Matcher create = TABLE_CONTEXT.matcher(schema);
         while (create.find()) tables.add(Map.entry(create.start(), create.group(1)));
 
         Map<String, Edge> edges = new LinkedHashMap<>();
@@ -116,32 +126,38 @@ class TenantCompositeForeignKeyManifestTest {
     }
 
     private static Set<String> nullableChildColumns(String schema, String table, List<String> columns) {
-        Matcher create = CREATE_TABLE.matcher(schema);
+        Pattern createTable = Pattern.compile("CREATE TABLE\\s+`?" + Pattern.quote(table) + "`?\\s*\\(",
+            Pattern.CASE_INSENSITIVE);
+        Matcher create = createTable.matcher(schema);
         int start = -1;
-        while (create.find()) {
-            if (create.group(1).equals(table)) {
-                start = create.start();
-                break;
-            }
-        }
+        if (create.find()) start = create.start();
         assertThat(start).as("CREATE TABLE %s exists", table).isGreaterThanOrEqualTo(0);
-        int end = schema.indexOf("\n);", start);
+        int end = schema.indexOf("\\n);", start);
         assertThat(end).as("CREATE TABLE %s terminates", table).isGreaterThan(start);
         String ddl = schema.substring(start, end);
         Set<String> nullable = new LinkedHashSet<>();
         for (String column : columns) {
-            for (String line : ddl.split("\\R")) {
-                if (!line.trim().matches("`?" + Pattern.quote(column) + "`?\\s+.*")) continue;
-                String declaration = line.toUpperCase(Locale.ROOT);
-                if (declaration.matches(".*\\bNULL\\b.*") && !declaration.matches(".*\\bNOT\\s+NULL\\b.*")) {
-                    nullable.add(column);
-                }
-                break;
+            String declaration = null;
+            Pattern baseColumn = Pattern.compile("(?m)^\\s*`?" + Pattern.quote(column)
+                + "`?\\s+([^,\\n]+)", Pattern.CASE_INSENSITIVE);
+            Matcher base = baseColumn.matcher(ddl);
+            if (base.find()) declaration = base.group(1);
+            if (declaration == null) {
+                Pattern addedColumn = Pattern.compile("ALTER TABLE\\s+`?" + Pattern.quote(table)
+                    + "`?\\s+ADD COLUMN\\s+`?" + Pattern.quote(column)
+                    + "`?\\s+([^;]+);", Pattern.CASE_INSENSITIVE);
+                Matcher added = addedColumn.matcher(schema);
+                while (added.find()) declaration = added.group(1);
+            }
+            if (declaration == null) continue;
+            String normalized = declaration.toUpperCase(Locale.ROOT);
+            if (normalized.matches(".*\\\\bNULL\\\\b.*")
+                && !normalized.matches(".*\\\\bNOT\\\\s+NULL\\\\b.*")) {
+                nullable.add(column);
             }
         }
         return nullable;
     }
-
     private static List<String> splitColumns(String value) {
         return Arrays.stream(value.replace("`", "").split(","))
             .map(String::trim).toList();

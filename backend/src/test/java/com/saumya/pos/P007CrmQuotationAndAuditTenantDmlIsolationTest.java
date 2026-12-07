@@ -746,24 +746,40 @@ class P007CrmQuotationAndAuditTenantDmlIsolationTest {
                 verification_reference,verified_at,rejection_reason,submitted_by,updated_by,submitted_at,updated_at)
             VALUES(?,?,?,'PENDING_VERIFICATION',NULL,NULL,NULL,?,?,CURRENT_TIMESTAMP(6),CURRENT_TIMESTAMP(6))
             """;
+        // FK-PROOF: fk_vendor_payment_account_submitted_by same-tenant positive INSERT
+        // FK-PROOF: fk_vendor_payment_account_updated_by same-tenant positive INSERT
         db.update(account, VENDOR_A_TENANT, "P007_PROVIDER", "p007-vendor-a-merchant", VENDOR_A, VENDOR_A);
         db.update(account, VENDOR_B_TENANT, "P007_PROVIDER", "p007-vendor-b-merchant", VENDOR_B, VENDOR_B);
         paymentAccountA = db.queryForObject("SELECT id FROM vendor_payment_accounts WHERE tenant_id=? AND provider_key=?",
             Long.class, VENDOR_A_TENANT, "P007_PROVIDER");
         paymentAccountB = db.queryForObject("SELECT id FROM vendor_payment_accounts WHERE tenant_id=? AND provider_key=?",
             Long.class, VENDOR_B_TENANT, "P007_PROVIDER");
+        // FK-PROOF: fk_vendor_payment_account_submitted_by tenant-substitution UPDATE
+        rejects("payment account submitter tenant-substitution UPDATE", () -> db.update("""
+            UPDATE vendor_payment_accounts SET tenant_id=?,updated_by=?
+             WHERE tenant_id=? AND id=?
+            """, VENDOR_B_TENANT, VENDOR_B, VENDOR_A_TENANT, paymentAccountA));
+        // FK-PROOF: fk_vendor_payment_account_updated_by tenant-substitution UPDATE
+        rejects("payment account updater tenant-substitution UPDATE", () -> db.update("""
+            UPDATE vendor_payment_accounts SET tenant_id=?,submitted_by=?
+             WHERE tenant_id=? AND id=?
+            """, VENDOR_B_TENANT, VENDOR_B, VENDOR_A_TENANT, paymentAccountA));
         rejects("vendor payment account cross-tenant update", () -> db.update("""
             UPDATE vendor_payment_accounts SET tenant_id=? WHERE tenant_id=? AND id=?
             """, VENDOR_B_TENANT, VENDOR_A_TENANT, paymentAccountA));
+        // FK-PROOF: fk_vendor_payment_account_submitted_by foreign-parent INSERT
         rejects("payment account foreign submitter", () -> db.update(account,
             VENDOR_A_TENANT, "P007_FOREIGN_SUBMITTER", "p007-a-foreign-submit", VENDOR_B, VENDOR_A));
+        // FK-PROOF: fk_vendor_payment_account_updated_by foreign-parent INSERT
         rejects("payment account foreign updater", () -> db.update(account,
             VENDOR_A_TENANT, "P007_FOREIGN_UPDATER", "p007-a-foreign-update", VENDOR_A, VENDOR_B));
         rejects("payment account duplicate tenant provider", () -> db.update(account,
             VENDOR_A_TENANT, "P007_PROVIDER", "p007-a-duplicate", VENDOR_A, VENDOR_A));
+        // FK-PROOF: fk_vendor_payment_account_submitted_by foreign-parent UPDATE
         rejects("payment account UPDATE foreign submitter", () -> db.update(
             "UPDATE vendor_payment_accounts SET submitted_by=? WHERE tenant_id=? AND id=?",
             VENDOR_B, VENDOR_A_TENANT, paymentAccountA));
+        // FK-PROOF: fk_vendor_payment_account_updated_by foreign-parent UPDATE
         rejects("payment account UPDATE foreign updater", () -> db.update(
             "UPDATE vendor_payment_accounts SET updated_by=? WHERE tenant_id=? AND id=?",
             VENDOR_B, VENDOR_A_TENANT, paymentAccountA));
@@ -772,10 +788,14 @@ class P007CrmQuotationAndAuditTenantDmlIsolationTest {
             INSERT INTO vendor_payment_account_events(tenant_id,account_id,actor_username,action,reason,occurred_at)
             VALUES(?,?,?,'SUBMITTED','P007 account event',CURRENT_TIMESTAMP(6))
             """;
+        // FK-PROOF: fk_vendor_payment_account_event_account same-tenant positive INSERT
+        // FK-PROOF: fk_vendor_payment_account_event_actor same-tenant positive INSERT
         db.update(accountEvent, VENDOR_A_TENANT, paymentAccountA, VENDOR_A);
         db.update(accountEvent, VENDOR_B_TENANT, paymentAccountB, VENDOR_B);
+        // FK-PROOF: fk_vendor_payment_account_event_account foreign-parent INSERT
         rejects("payment account event foreign account", () -> db.update(accountEvent,
             VENDOR_A_TENANT, paymentAccountB, VENDOR_A));
+        // FK-PROOF: fk_vendor_payment_account_event_actor foreign-parent INSERT
         rejects("payment account event foreign actor", () -> db.update(accountEvent,
             VENDOR_A_TENANT, paymentAccountA, VENDOR_B));
         rejects("payment account event orphan account", () -> db.update(accountEvent,
@@ -783,15 +803,29 @@ class P007CrmQuotationAndAuditTenantDmlIsolationTest {
         Long accountEventA = db.queryForObject(
             "SELECT id FROM vendor_payment_account_events WHERE tenant_id=? AND account_id=? ORDER BY id LIMIT 1",
             Long.class, VENDOR_A_TENANT, paymentAccountA);
+        // FK-PROOF: fk_vendor_payment_account_event_account foreign-parent UPDATE
         rejects("payment account event UPDATE foreign account", () -> db.update(
             "UPDATE vendor_payment_account_events SET account_id=? WHERE tenant_id=? AND id=?",
             paymentAccountB, VENDOR_A_TENANT, accountEventA));
+        // FK-PROOF: fk_vendor_payment_account_event_actor foreign-parent UPDATE
         rejects("payment account event UPDATE foreign actor", () -> db.update(
             "UPDATE vendor_payment_account_events SET actor_username=? WHERE tenant_id=? AND id=?",
             VENDOR_B, VENDOR_A_TENANT, accountEventA));
+        // Preserve the sibling parent tuple while substituting tenant.
+        // FK-PROOF: fk_vendor_payment_account_event_account tenant-substitution UPDATE
+        rejects("payment account event account tenant-substitution UPDATE", () -> db.update("""
+            UPDATE vendor_payment_account_events SET tenant_id=?,actor_username=?
+             WHERE tenant_id=? AND id=?
+            """, VENDOR_B_TENANT, VENDOR_B, VENDOR_A_TENANT, accountEventA));
+        // FK-PROOF: fk_vendor_payment_account_event_actor tenant-substitution UPDATE
+        rejects("payment account event actor tenant-substitution UPDATE", () -> db.update("""
+            UPDATE vendor_payment_account_events SET tenant_id=?,account_id=?
+             WHERE tenant_id=? AND id=?
+            """, VENDOR_B_TENANT, paymentAccountB, VENDOR_A_TENANT, accountEventA));
         rejects("payment account event UPDATE tenant substitution", () -> db.update(
             "UPDATE vendor_payment_account_events SET tenant_id=? WHERE tenant_id=? AND id=?",
             VENDOR_B_TENANT, VENDOR_A_TENANT, accountEventA));
+        // FK-PROOF: fk_vendor_payment_account_event_account immutable audit update/delete rejection
         ImmutableTenantAuditAssertions.assertAppendOnly(db, "vendor_payment_account_events",
             "tenant_id=? AND id=?", VENDOR_A_TENANT, accountEventA);
 

@@ -1138,7 +1138,7 @@
       "dmlEvidence": {
         "sameTenantPositiveInsert": {
           "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
-          "method": "posProjectionsReturnsAndRefundChildrenRejectForeignSessionOrderAndReturn",
+          "method": "reservationsReceiptsAndSerializedInboundChildrenRejectForeignParents",
           "marker": "FK-PROOF: inventory_receipts_ibfk_1 same-tenant positive INSERT"
         }
       }

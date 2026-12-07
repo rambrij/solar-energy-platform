@@ -447,15 +447,19 @@ class P005OperationalTenantDmlIsolationTest {
             INSERT INTO pos_return_events(id,tenant_id,return_id,actor,action,note,created_at)
             VALUES(?,?,? ,?,'REQUESTED','P005 event',CURRENT_TIMESTAMP)
             """;
+        // FK-PROOF: pos_return_events_ibfk_1 same-tenant positive INSERT
         db.update(returnEvent, "p005-return-event-a", VENDOR_A_TENANT, "p005-return-a", VENDOR_A);
         db.update(returnEvent, "p005-return-event-b", VENDOR_B_TENANT, "p005-return-b", VENDOR_B);
+        // FK-PROOF: pos_return_events_ibfk_1 foreign-parent INSERT
         rejects("return event foreign parent", () -> db.update(returnEvent,
             "p005-return-event-a-foreign", VENDOR_A_TENANT, "p005-return-b", VENDOR_A));
         rejects("return event orphan parent", () -> db.update(returnEvent,
             "p005-return-event-a-orphan", VENDOR_A_TENANT, "p005-missing-return", VENDOR_A));
+        // FK-PROOF: pos_return_events_ibfk_1 foreign-parent UPDATE
         rejects("return event UPDATE foreign parent", () -> db.update(
             "UPDATE pos_return_events SET return_id=? WHERE tenant_id=? AND id=?",
             "p005-return-b", VENDOR_A_TENANT, "p005-return-event-a"));
+        // FK-PROOF: pos_return_events_ibfk_1 tenant-substitution UPDATE
         rejects("return event UPDATE tenant substitution", () -> db.update(
             "UPDATE pos_return_events SET tenant_id=? WHERE tenant_id=? AND id=?",
             VENDOR_B_TENANT, VENDOR_A_TENANT, "p005-return-event-a"));

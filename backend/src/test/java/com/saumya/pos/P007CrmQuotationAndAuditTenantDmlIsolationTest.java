@@ -239,8 +239,10 @@ class P007CrmQuotationAndAuditTenantDmlIsolationTest {
             INSERT INTO marketplace_enquiry_status_events(tenant_id,enquiry_id,status,occurred_at)
             VALUES(?,?, 'NEW',CURRENT_TIMESTAMP)
             """;
+        // FK-PROOF: fk_enquiry_status_event_owner same-tenant positive INSERT
         db.update(enquiryEvent, VENDOR_A_TENANT, enquiryA);
         db.update(enquiryEvent, VENDOR_B_TENANT, enquiryB);
+        // FK-PROOF: fk_enquiry_status_event_owner foreign-parent INSERT
         rejects("enquiry event foreign enquiry", () -> db.update(enquiryEvent, VENDOR_A_TENANT, enquiryB));
         rejects("enquiry event orphan enquiry", () -> db.update(enquiryEvent, VENDOR_A_TENANT, 9_879_901L));
         rejects("enquiry event null tenant", () -> db.update("""
@@ -250,9 +252,11 @@ class P007CrmQuotationAndAuditTenantDmlIsolationTest {
         Long enquiryEventA = db.queryForObject(
             "SELECT id FROM marketplace_enquiry_status_events WHERE tenant_id=? AND enquiry_id=? ORDER BY id LIMIT 1",
             Long.class, VENDOR_A_TENANT, enquiryA);
+        // FK-PROOF: fk_enquiry_status_event_owner foreign-parent UPDATE
         rejects("enquiry event UPDATE foreign enquiry", () -> db.update(
             "UPDATE marketplace_enquiry_status_events SET enquiry_id=? WHERE tenant_id=? AND id=?",
             enquiryB, VENDOR_A_TENANT, enquiryEventA));
+        // FK-PROOF: fk_enquiry_status_event_owner tenant-substitution UPDATE
         rejects("enquiry event UPDATE tenant substitution", () -> db.update(
             "UPDATE marketplace_enquiry_status_events SET tenant_id=? WHERE tenant_id=? AND id=?",
             VENDOR_B_TENANT, VENDOR_A_TENANT, enquiryEventA));
@@ -900,22 +904,26 @@ class P007CrmQuotationAndAuditTenantDmlIsolationTest {
                 channel,row_count,content_sha256,reason,created_at)
             VALUES(?,?,?,?, 'SALES',DATE '2026-01-01',DATE '2026-12-31','ALL',1,?,?,CURRENT_TIMESTAMP)
             """;
+        // FK-PROOF: report_export_audit_ibfk_1 same-tenant positive INSERT
         db.update(report, "p007-report-a", VENDOR_A_TENANT, VENDOR_A_BRANCH, VENDOR_A,
             "9".repeat(64), "P007 export");
         db.update(report, "p007-report-b", VENDOR_B_TENANT, VENDOR_B_BRANCH, VENDOR_B,
             "a".repeat(64), "P007 export");
+        // FK-PROOF: report_export_audit_ibfk_1 foreign-parent INSERT
         rejects("report audit foreign branch", () -> db.update(report,
             "p007-report-a-foreign-branch", VENDOR_A_TENANT, VENDOR_B_BRANCH, VENDOR_A,
             "b".repeat(64), "foreign branch"));
         rejects("report audit foreign actor", () -> db.update(report,
             "p007-report-a-foreign-actor", VENDOR_A_TENANT, VENDOR_A_BRANCH, VENDOR_B,
             "c".repeat(64), "foreign actor"));
+        // FK-PROOF: report_export_audit_ibfk_1 foreign-parent UPDATE
         rejects("report audit UPDATE foreign branch", () -> db.update(
             "UPDATE report_export_audit SET branch_id=? WHERE id=?",
             VENDOR_B_BRANCH, "p007-report-a"));
         rejects("report audit UPDATE foreign actor", () -> db.update(
             "UPDATE report_export_audit SET actor=? WHERE id=?",
             VENDOR_B, "p007-report-a"));
+        // FK-PROOF: report_export_audit_ibfk_1 tenant-substitution UPDATE
         rejects("report audit UPDATE tenant substitution", () -> db.update(
             "UPDATE report_export_audit SET tenant_id=? WHERE id=?",
             VENDOR_B_TENANT, "p007-report-a"));
@@ -1052,13 +1060,17 @@ class P007CrmQuotationAndAuditTenantDmlIsolationTest {
                 resolution_target_minutes,updated_by,updated_reason,created_at,updated_at)
             VALUES(?,'SERVICE_REQUEST','NORMAL',60,240,?,'P007 policy',CURRENT_TIMESTAMP(6),CURRENT_TIMESTAMP(6))
             """;
+        // FK-PROOF: fk_service_sla_policy_actor same-tenant positive INSERT
         db.update(slaPolicy, VENDOR_A_TENANT, VENDOR_A);
         db.update(slaPolicy, VENDOR_B_TENANT, VENDOR_B);
+        // FK-PROOF: fk_service_sla_policy_actor foreign-parent INSERT
         rejects("SLA policy INSERT foreign updater", () -> db.update(slaPolicy,
             VENDOR_A_TENANT, VENDOR_B));
+        // FK-PROOF: fk_service_sla_policy_actor foreign-parent UPDATE
         rejects("SLA policy UPDATE foreign updater", () -> db.update(
             "UPDATE service_sla_policies SET updated_by=? WHERE tenant_id=? AND case_type='SERVICE_REQUEST' AND priority='NORMAL'",
             VENDOR_B, VENDOR_A_TENANT));
+        // FK-PROOF: fk_service_sla_policy_actor tenant-substitution UPDATE
         rejects("SLA policy UPDATE tenant substitution", () -> db.update(
             "UPDATE service_sla_policies SET tenant_id=? WHERE tenant_id=? AND case_type='SERVICE_REQUEST' AND priority='NORMAL'",
             VENDOR_B_TENANT, VENDOR_A_TENANT));

@@ -270,18 +270,22 @@ class P008SupplementalTenantDmlIsolationTest {
                 amount,reason,idempotency_key)
             VALUES(?,?,?,?,?,'CASH_IN',10.00,'P008 verified cash movement',?)
             """;
+        // FK-PROOF: fk_cash_movement_session same-tenant positive INSERT
         db.update(cashMovement, "p008-cash-a", VENDOR_A_TENANT, VENDOR_A_BRANCH, VENDOR_A, SESSION_A, "p008-cash-a-key");
         db.update(cashMovement, "p008-cash-b", VENDOR_B_TENANT, VENDOR_B_BRANCH, VENDOR_B, SESSION_B, "p008-cash-b-key");
+        // FK-PROOF: fk_cash_movement_session foreign-parent INSERT
         rejects("POS cash movement foreign session", () -> db.update(cashMovement,
             "p008-cash-a-foreign", VENDOR_A_TENANT, VENDOR_A_BRANCH, VENDOR_A, SESSION_B, "p008-cash-a-foreign-key"));
         rejects("POS cash movement foreign cashier", () -> db.update(cashMovement,
             "p008-cash-a-foreign-cashier", VENDOR_A_TENANT, VENDOR_A_BRANCH, VENDOR_B, SESSION_A, "p008-cash-a-foreign-cashier-key"));
         rejects("POS cash movement duplicate idempotency", () -> db.update(cashMovement,
             "p008-cash-a-duplicate", VENDOR_A_TENANT, VENDOR_A_BRANCH, VENDOR_A, SESSION_A, "p008-cash-a-key"));
+        // FK-PROOF: fk_cash_movement_session foreign-parent UPDATE
         rejects("POS cash movement UPDATE foreign session", () -> db.update(
             "UPDATE pos_cash_movements SET session_id=? WHERE id=?", SESSION_B, "p008-cash-a"));
         rejects("POS cash movement UPDATE foreign cashier", () -> db.update(
             "UPDATE pos_cash_movements SET cashier=? WHERE id=?", VENDOR_B, "p008-cash-a"));
+        // FK-PROOF: fk_cash_movement_session tenant-substitution UPDATE
         rejects("POS cash movement UPDATE tenant substitution", () -> db.update(
             "UPDATE pos_cash_movements SET tenant_id=? WHERE id=?", VENDOR_B_TENANT, "p008-cash-a"));
 
@@ -336,13 +340,17 @@ class P008SupplementalTenantDmlIsolationTest {
             INSERT INTO order_buyer_snapshots(tenant_id,order_id,name,contact,tax_id,address,captured_at)
             VALUES(?,?, 'P008 Customer','P008 Contact','P008-TAX','P008 Address',CURRENT_TIMESTAMP)
             """;
+        // FK-PROOF: order_buyer_snapshots_ibfk_1 same-tenant positive INSERT
         db.update(buyerSnapshot, VENDOR_A_TENANT, ONLINE_A);
         db.update(buyerSnapshot, VENDOR_B_TENANT, ONLINE_B);
+        // FK-PROOF: order_buyer_snapshots_ibfk_1 foreign-parent INSERT
         rejects("order buyer snapshot foreign order", () -> db.update(buyerSnapshot, VENDOR_A_TENANT, ONLINE_B));
         rejects("order buyer snapshot orphan", () -> db.update(buyerSnapshot, VENDOR_A_TENANT, "p008-missing-order"));
+        // FK-PROOF: order_buyer_snapshots_ibfk_1 foreign-parent UPDATE
         rejects("order buyer snapshot UPDATE foreign order", () -> db.update(
             "UPDATE order_buyer_snapshots SET order_id=? WHERE tenant_id=? AND order_id=?",
             ONLINE_B, VENDOR_A_TENANT, ONLINE_A));
+        // FK-PROOF: order_buyer_snapshots_ibfk_1 tenant-substitution UPDATE
         rejects("order buyer snapshot UPDATE tenant substitution", () -> db.update(
             "UPDATE order_buyer_snapshots SET tenant_id=? WHERE tenant_id=? AND order_id=?",
             VENDOR_B_TENANT, VENDOR_A_TENANT, ONLINE_A));
@@ -351,14 +359,18 @@ class P008SupplementalTenantDmlIsolationTest {
             INSERT INTO pos_customer_challenges(token_hash,tenant_id,order_id,expires_at,approved_customer_id)
             VALUES(?,?,?,CURRENT_TIMESTAMP,?)
             """;
+        // FK-PROOF: pos_customer_challenges_ibfk_1 same-tenant positive INSERT
         db.update(challenge, "a".repeat(64), VENDOR_A_TENANT, POS_A, CUSTOMER_A_ID);
         db.update(challenge, "b".repeat(64), VENDOR_B_TENANT, POS_B, CUSTOMER_B_ID);
+        // FK-PROOF: pos_customer_challenges_ibfk_1 foreign-parent INSERT
         rejects("POS customer challenge foreign order", () -> db.update(challenge,
             "c".repeat(64), VENDOR_A_TENANT, POS_B, CUSTOMER_A_ID));
         rejects("POS customer challenge orphan", () -> db.update(challenge,
             "d".repeat(64), VENDOR_A_TENANT, "p008-missing-pos-order", CUSTOMER_A_ID));
+        // FK-PROOF: pos_customer_challenges_ibfk_1 foreign-parent UPDATE
         rejects("POS customer challenge UPDATE foreign order", () -> db.update(
             "UPDATE pos_customer_challenges SET order_id=? WHERE token_hash=?", POS_B, "a".repeat(64)));
+        // FK-PROOF: pos_customer_challenges_ibfk_1 tenant-substitution UPDATE
         rejects("POS customer challenge UPDATE tenant substitution", () -> db.update(
             "UPDATE pos_customer_challenges SET tenant_id=? WHERE token_hash=?", VENDOR_B_TENANT, "a".repeat(64)));
 
@@ -464,11 +476,15 @@ class P008SupplementalTenantDmlIsolationTest {
             INSERT INTO online_return_policies(tenant_id,return_window_days,version,updated_by,updated_at)
             VALUES(?,30,1,?,CURRENT_TIMESTAMP(6))
             """;
+        // FK-PROOF: fk_online_return_policy_actor same-tenant positive INSERT
         db.update(returnPolicy, VENDOR_A_TENANT, VENDOR_A);
         db.update(returnPolicy, VENDOR_B_TENANT, VENDOR_B);
+        // FK-PROOF: fk_online_return_policy_actor foreign-parent INSERT
         rejects("online return policy foreign employee", () -> db.update(returnPolicy, VENDOR_A_TENANT, VENDOR_B));
+        // FK-PROOF: fk_online_return_policy_actor foreign-parent UPDATE
         rejects("online return policy UPDATE foreign actor", () -> db.update(
             "UPDATE online_return_policies SET updated_by=? WHERE tenant_id=?", VENDOR_B, VENDOR_A_TENANT));
+        // FK-PROOF: fk_online_return_policy_actor tenant-substitution UPDATE
         rejects("online return policy UPDATE tenant substitution", () -> db.update(
             "UPDATE online_return_policies SET tenant_id=? WHERE tenant_id=?",
             VENDOR_B_TENANT, VENDOR_A_TENANT));

@@ -155,6 +155,26 @@ class P006AdvancedTenantDmlIsolationTest {
     void transferSerialPositionMovementAndShipmentInstallationLinksRejectForeignParents() {
         seedTransfer(TRANSFER_A, VENDOR_A_TENANT, VENDOR_A_BRANCH, BRANCH_A2,
             VENDOR_A_PRODUCT_ID, VENDOR_A, "p006-transfer-a-key");
+        // Optional approver/dispatcher/completer columns accept NULL and
+        // same-tenant employees; foreign employees are rejected below.
+        db.update("UPDATE inventory_transfers SET approved_by=? WHERE tenant_id=? AND id=?",
+            VENDOR_A, VENDOR_A_TENANT, TRANSFER_A);
+        assertThat(db.queryForObject("SELECT approved_by FROM inventory_transfers WHERE tenant_id=? AND id=?",
+            String.class, VENDOR_A_TENANT, TRANSFER_A)).isEqualTo(VENDOR_A);
+        db.update("UPDATE inventory_transfers SET approved_by=NULL WHERE tenant_id=? AND id=?",
+            VENDOR_A_TENANT, TRANSFER_A);
+        db.update("UPDATE inventory_transfers SET dispatched_by=? WHERE tenant_id=? AND id=?",
+            VENDOR_A, VENDOR_A_TENANT, TRANSFER_A);
+        assertThat(db.queryForObject("SELECT dispatched_by FROM inventory_transfers WHERE tenant_id=? AND id=?",
+            String.class, VENDOR_A_TENANT, TRANSFER_A)).isEqualTo(VENDOR_A);
+        db.update("UPDATE inventory_transfers SET dispatched_by=NULL WHERE tenant_id=? AND id=?",
+            VENDOR_A_TENANT, TRANSFER_A);
+        db.update("UPDATE inventory_transfers SET completed_by=? WHERE tenant_id=? AND id=?",
+            VENDOR_A, VENDOR_A_TENANT, TRANSFER_A);
+        assertThat(db.queryForObject("SELECT completed_by FROM inventory_transfers WHERE tenant_id=? AND id=?",
+            String.class, VENDOR_A_TENANT, TRANSFER_A)).isEqualTo(VENDOR_A);
+        db.update("UPDATE inventory_transfers SET completed_by=NULL WHERE tenant_id=? AND id=?",
+            VENDOR_A_TENANT, TRANSFER_A);
         rejects("inventory transfer UPDATE foreign source branch", () -> db.update(
             "UPDATE inventory_transfers SET source_branch_id=? WHERE tenant_id=? AND id=?",
             VENDOR_B_BRANCH, VENDOR_A_TENANT, TRANSFER_A));
@@ -330,15 +350,29 @@ class P006AdvancedTenantDmlIsolationTest {
             "tenant_id=? AND id=?", VENDOR_A_TENANT, "p006-serial-movement-a");
 
         seedShipmentAndInstallation(VENDOR_A_TENANT, ORDER_A, VENDOR_A_BRANCH, VENDOR_A,
-            "P006-SHIP-A-001", "p006-shipment-a", "p006-installation-a");
+            "P006-SHIP-A-001", "p006-shipment-a", "p006-installation-a", serialA);
+        // A NULL receipt source remains a valid optional relationship for B.
         seedShipmentAndInstallation(VENDOR_B_TENANT, ORDER_B, VENDOR_B_BRANCH, VENDOR_B,
-            "P006-SHIP-B-001", "p006-shipment-b", "p006-installation-b");
+            "P006-SHIP-B-001", "p006-shipment-b", "p006-installation-b", null);
         Long shipmentSerialA = db.queryForObject("""
             SELECT id FROM shipment_serial_assets WHERE tenant_id=? AND serial_number=?
             """, Long.class, VENDOR_A_TENANT, "P006-SHIP-A-001");
         Long shipmentSerialB = db.queryForObject("""
             SELECT id FROM shipment_serial_assets WHERE tenant_id=? AND serial_number=?
             """, Long.class, VENDOR_B_TENANT, "P006-SHIP-B-001");
+        assertThat(db.queryForObject("SELECT receipt_serial_asset_id FROM shipment_serial_assets WHERE tenant_id=? AND id=?",
+            Long.class, VENDOR_A_TENANT, shipmentSerialA)).isEqualTo(serialA);
+        assertThat(db.queryForObject("SELECT receipt_serial_asset_id FROM shipment_serial_assets WHERE tenant_id=? AND id=?",
+            Long.class, VENDOR_B_TENANT, shipmentSerialB)).isNull();
+        rejects("shipment serial asset INSERT foreign receipt source", () -> db.update("""
+            INSERT INTO shipment_serial_assets(tenant_id,shipment_id,order_id,product_id,serial_number,
+                recorded_by,reason,receipt_serial_asset_id)
+            VALUES(?,?,?,?,?,?,?,?)
+            """, VENDOR_A_TENANT,
+            db.queryForObject("SELECT id FROM shipments WHERE tenant_id=? AND order_id=?",
+                Long.class, VENDOR_A_TENANT, ORDER_A),
+            ORDER_A, VENDOR_A_PRODUCT_ID, "P006-SHIP-A-FOREIGN-SOURCE", VENDOR_A,
+            "P006 foreign receipt-source probe", serialB));
         Long installationA = db.queryForObject("""
             SELECT id FROM installation_jobs WHERE tenant_id=? AND order_id=?
             """, Long.class, VENDOR_A_TENANT, ORDER_A);
@@ -456,7 +490,7 @@ class P006AdvancedTenantDmlIsolationTest {
     }
 
     private void seedShipmentAndInstallation(long tenant, String order, long branch, String actor,
-            String serial, String tracking, String installationKey) {
+            String serial, String tracking, String installationKey, Long receiptSerialAssetId) {
         db.update("""
             INSERT INTO shipments(tenant_id,order_id,carrier,tracking_reference,created_by)
             VALUES(?,?, 'P006 carrier', ?,?)
@@ -464,10 +498,12 @@ class P006AdvancedTenantDmlIsolationTest {
         Long shipment = db.queryForObject("SELECT id FROM shipments WHERE tenant_id=? AND order_id=?",
             Long.class, tenant, order);
         db.update("""
-            INSERT INTO shipment_serial_assets(tenant_id,shipment_id,order_id,product_id,serial_number,recorded_by,reason)
-            VALUES(?,?,?,?,?,?, 'P006 shipment serial')
+            INSERT INTO shipment_serial_assets(tenant_id,shipment_id,order_id,product_id,serial_number,
+                recorded_by,reason,receipt_serial_asset_id)
+            VALUES(?,?,?,?,?,?, 'P006 shipment serial',?)
             """, tenant, shipment, order,
-            tenant == VENDOR_A_TENANT ? VENDOR_A_PRODUCT_ID : VENDOR_B_PRODUCT_ID, serial, actor);
+            tenant == VENDOR_A_TENANT ? VENDOR_A_PRODUCT_ID : VENDOR_B_PRODUCT_ID,
+            serial, actor, receiptSerialAssetId);
         db.update("""
             INSERT INTO installation_jobs(tenant_id,order_id,site_address,scheduled_at,status,assigned_to,
                 created_by,updated_by,created_at,updated_at)

@@ -202,8 +202,10 @@ class P006AdvancedTenantDmlIsolationTest {
     void transferSerialPositionMovementAndShipmentInstallationLinksRejectForeignParents() {
         seedTransfer(TRANSFER_A, VENDOR_A_TENANT, VENDOR_A_BRANCH, BRANCH_A2,
             VENDOR_A_PRODUCT_ID, VENDOR_A, "p006-transfer-a-key");
+        // FK-PROOF: fk_inventory_transfer_source_warehouse nullable-reference accepted
         assertThat(db.queryForObject("SELECT source_warehouse_id FROM inventory_transfers WHERE tenant_id=? AND id=?",
             Long.class, VENDOR_A_TENANT, TRANSFER_A)).isNull();
+        // FK-PROOF: fk_inventory_transfer_destination_warehouse nullable-reference accepted
         assertThat(db.queryForObject("SELECT destination_warehouse_id FROM inventory_transfers WHERE tenant_id=? AND id=?",
             Long.class, VENDOR_A_TENANT, TRANSFER_A)).isNull();
 
@@ -217,11 +219,14 @@ class P006AdvancedTenantDmlIsolationTest {
         db.update(warehouseSql, VENDOR_A_TENANT, VENDOR_A_BRANCH, "P006-WH-A", VENDOR_A, VENDOR_A);
         db.update(warehouseSql, VENDOR_A_TENANT, BRANCH_A2, "P006-WH-A2", VENDOR_A, VENDOR_A);
         db.update(warehouseSql, VENDOR_B_TENANT, VENDOR_B_BRANCH, "P006-WH-B", VENDOR_B, VENDOR_B);
+        db.update(warehouseSql, VENDOR_B_TENANT, BRANCH_B2, "P006-WH-B2", VENDOR_B, VENDOR_B);
         Long warehouseA = db.queryForObject("SELECT id FROM warehouses WHERE tenant_id=? AND code='P006-WH-A'",
             Long.class, VENDOR_A_TENANT);
         Long warehouseA2 = db.queryForObject("SELECT id FROM warehouses WHERE tenant_id=? AND code='P006-WH-A2'",
             Long.class, VENDOR_A_TENANT);
         Long warehouseB = db.queryForObject("SELECT id FROM warehouses WHERE tenant_id=? AND code='P006-WH-B'",
+            Long.class, VENDOR_B_TENANT);
+        Long warehouseB2 = db.queryForObject("SELECT id FROM warehouses WHERE tenant_id=? AND code='P006-WH-B2'",
             Long.class, VENDOR_B_TENANT);
         String warehouseTransfer = """
             INSERT INTO inventory_transfers(id,tenant_id,command_key,source_type,source_warehouse_id,
@@ -229,9 +234,19 @@ class P006AdvancedTenantDmlIsolationTest {
                 quantity,received_quantity,status,reason,created_by,approved_by,dispatched_by,completed_by,created_at)
             VALUES(?,?,?,'WAREHOUSE',?,?,'WAREHOUSE',?,?,?,1,0,'DRAFT','P006 warehouse transfer',?,?,?,?,CURRENT_TIMESTAMP(6))
             """;
+        // FK-PROOF: fk_inventory_transfer_source_branch same-tenant positive INSERT
+        // FK-PROOF: fk_inventory_transfer_destination_branch same-tenant positive INSERT
+        // FK-PROOF: fk_inventory_transfer_source_warehouse same-tenant positive INSERT
+        // FK-PROOF: fk_inventory_transfer_destination_warehouse same-tenant positive INSERT
+        // FK-PROOF: fk_inventory_transfer_product same-tenant positive INSERT
+        // FK-PROOF: fk_inventory_transfer_created_by same-tenant positive INSERT
+        // FK-PROOF: fk_inventory_transfer_approved_by same-tenant positive INSERT
+        // FK-PROOF: fk_inventory_transfer_dispatched_by same-tenant positive INSERT
+        // FK-PROOF: fk_inventory_transfer_completed_by same-tenant positive INSERT
         db.update(warehouseTransfer, "p006-warehouse-transfer-a", VENDOR_A_TENANT, "p006-wh-transfer-a",
             warehouseA, VENDOR_A_BRANCH, warehouseA2, BRANCH_A2, VENDOR_A_PRODUCT_ID,
             VENDOR_A, VENDOR_A, VENDOR_A, VENDOR_A);
+        // FK-PROOF: fk_inventory_transfer_source_branch foreign-parent INSERT
         rejects("inventory transfer foreign source branch INSERT", () -> db.update("""
             INSERT INTO inventory_transfers(id,tenant_id,command_key,source_type,source_warehouse_id,
                 source_branch_id,destination_type,destination_warehouse_id,destination_branch_id,product_id,
@@ -239,6 +254,7 @@ class P006AdvancedTenantDmlIsolationTest {
             VALUES('p006-transfer-foreign-source-branch',?,'p006-foreign-source-branch','BRANCH',NULL,?,
                 'BRANCH',NULL,?,?,1,0,'DRAFT','P006 foreign source branch',?,CURRENT_TIMESTAMP(6))
             """, VENDOR_A_TENANT, VENDOR_B_BRANCH, BRANCH_A2, VENDOR_A_PRODUCT_ID, VENDOR_A));
+        // FK-PROOF: fk_inventory_transfer_destination_branch foreign-parent INSERT
         rejects("inventory transfer foreign destination branch INSERT", () -> db.update("""
             INSERT INTO inventory_transfers(id,tenant_id,command_key,source_type,source_warehouse_id,
                 source_branch_id,destination_type,destination_warehouse_id,destination_branch_id,product_id,
@@ -246,30 +262,37 @@ class P006AdvancedTenantDmlIsolationTest {
             VALUES('p006-xdest-branch',?,'p006-foreign-destination-branch','BRANCH',NULL,?,
                 'BRANCH',NULL,?,?,1,0,'DRAFT','P006 foreign destination branch',?,CURRENT_TIMESTAMP(6))
             """, VENDOR_A_TENANT, VENDOR_A_BRANCH, VENDOR_B_BRANCH, VENDOR_A_PRODUCT_ID, VENDOR_A));
+        // FK-PROOF: fk_inventory_transfer_source_warehouse foreign-parent INSERT
         rejects("inventory transfer foreign source warehouse INSERT", () -> db.update(warehouseTransfer,
             "p006-x-src-wh", VENDOR_A_TENANT, "p006-foreign-source-warehouse",
             warehouseB, VENDOR_A_BRANCH, warehouseA2, BRANCH_A2, VENDOR_A_PRODUCT_ID,
             VENDOR_A, VENDOR_A, VENDOR_A, VENDOR_A));
+        // FK-PROOF: fk_inventory_transfer_destination_warehouse foreign-parent INSERT
         rejects("inventory transfer foreign destination warehouse INSERT", () -> db.update(warehouseTransfer,
             "p006-x-dst-wh", VENDOR_A_TENANT, "p006-foreign-destination-warehouse",
             warehouseA, VENDOR_A_BRANCH, warehouseB, BRANCH_A2, VENDOR_A_PRODUCT_ID,
             VENDOR_A, VENDOR_A, VENDOR_A, VENDOR_A));
+        // FK-PROOF: fk_inventory_transfer_product foreign-parent INSERT
         rejects("inventory transfer foreign product INSERT", () -> db.update(warehouseTransfer,
             "p006-transfer-foreign-product", VENDOR_A_TENANT, "p006-foreign-product",
             warehouseA, VENDOR_A_BRANCH, warehouseA2, BRANCH_A2, VENDOR_B_PRODUCT_ID,
             VENDOR_A, VENDOR_A, VENDOR_A, VENDOR_A));
+        // FK-PROOF: fk_inventory_transfer_created_by foreign-parent INSERT
         rejects("inventory transfer foreign creator INSERT", () -> db.update(warehouseTransfer,
             "p006-transfer-foreign-creator", VENDOR_A_TENANT, "p006-foreign-creator",
             warehouseA, VENDOR_A_BRANCH, warehouseA2, BRANCH_A2, VENDOR_A_PRODUCT_ID,
             VENDOR_B, VENDOR_A, VENDOR_A, VENDOR_A));
+        // FK-PROOF: fk_inventory_transfer_approved_by foreign-parent INSERT
         rejects("inventory transfer foreign approver INSERT", () -> db.update(warehouseTransfer,
             "p006-transfer-foreign-approver", VENDOR_A_TENANT, "p006-foreign-approver",
             warehouseA, VENDOR_A_BRANCH, warehouseA2, BRANCH_A2, VENDOR_A_PRODUCT_ID,
             VENDOR_A, VENDOR_B, VENDOR_A, VENDOR_A));
+        // FK-PROOF: fk_inventory_transfer_dispatched_by foreign-parent INSERT
         rejects("inventory transfer foreign dispatcher INSERT", () -> db.update(warehouseTransfer,
             "p006-transfer-foreign-dispatcher", VENDOR_A_TENANT, "p006-foreign-dispatcher",
             warehouseA, VENDOR_A_BRANCH, warehouseA2, BRANCH_A2, VENDOR_A_PRODUCT_ID,
             VENDOR_A, VENDOR_A, VENDOR_B, VENDOR_A));
+        // FK-PROOF: fk_inventory_transfer_completed_by foreign-parent INSERT
         rejects("inventory transfer foreign completer INSERT", () -> db.update(warehouseTransfer,
             "p006-transfer-foreign-completer", VENDOR_A_TENANT, "p006-foreign-completer",
             warehouseA, VENDOR_A_BRANCH, warehouseA2, BRANCH_A2, VENDOR_A_PRODUCT_ID,
@@ -295,36 +318,119 @@ class P006AdvancedTenantDmlIsolationTest {
             String.class, VENDOR_A_TENANT, TRANSFER_A)).isEqualTo(VENDOR_A);
         db.update("UPDATE inventory_transfers SET completed_by=NULL WHERE tenant_id=? AND id=?",
             VENDOR_A_TENANT, TRANSFER_A);
+        // FK-PROOF: fk_inventory_transfer_approved_by nullable-reference accepted
         assertThat(db.queryForObject("SELECT approved_by FROM inventory_transfers WHERE tenant_id=? AND id=?",
             String.class, VENDOR_A_TENANT, TRANSFER_A)).isNull();
+        // FK-PROOF: fk_inventory_transfer_dispatched_by nullable-reference accepted
         assertThat(db.queryForObject("SELECT dispatched_by FROM inventory_transfers WHERE tenant_id=? AND id=?",
             String.class, VENDOR_A_TENANT, TRANSFER_A)).isNull();
+        // FK-PROOF: fk_inventory_transfer_completed_by nullable-reference accepted
         assertThat(db.queryForObject("SELECT completed_by FROM inventory_transfers WHERE tenant_id=? AND id=?",
             String.class, VENDOR_A_TENANT, TRANSFER_A)).isNull();
+        // FK-PROOF: fk_inventory_transfer_source_branch foreign-parent UPDATE
         rejects("inventory transfer UPDATE foreign source branch", () -> db.update(
             "UPDATE inventory_transfers SET source_branch_id=? WHERE tenant_id=? AND id=?",
             VENDOR_B_BRANCH, VENDOR_A_TENANT, TRANSFER_A));
+        // FK-PROOF: fk_inventory_transfer_destination_branch foreign-parent UPDATE
         rejects("inventory transfer UPDATE foreign destination branch", () -> db.update(
             "UPDATE inventory_transfers SET destination_branch_id=? WHERE tenant_id=? AND id=?",
             VENDOR_B_BRANCH, VENDOR_A_TENANT, TRANSFER_A));
+        // FK-PROOF: fk_inventory_transfer_product foreign-parent UPDATE
         rejects("inventory transfer UPDATE foreign product", () -> db.update(
             "UPDATE inventory_transfers SET product_id=? WHERE tenant_id=? AND id=?",
             VENDOR_B_PRODUCT_ID, VENDOR_A_TENANT, TRANSFER_A));
         rejects("inventory transfer UPDATE tenant substitution", () -> db.update(
             "UPDATE inventory_transfers SET tenant_id=? WHERE tenant_id=? AND id=?",
             VENDOR_B_TENANT, VENDOR_A_TENANT, TRANSFER_A));
+        // FK-PROOF: fk_inventory_transfer_created_by foreign-parent UPDATE
         rejects("inventory transfer UPDATE foreign creator", () -> db.update(
             "UPDATE inventory_transfers SET created_by=? WHERE tenant_id=? AND id=?",
             VENDOR_B, VENDOR_A_TENANT, TRANSFER_A));
+        // FK-PROOF: fk_inventory_transfer_approved_by foreign-parent UPDATE
         rejects("inventory transfer UPDATE foreign approver", () -> db.update(
             "UPDATE inventory_transfers SET approved_by=? WHERE tenant_id=? AND id=?",
             VENDOR_B, VENDOR_A_TENANT, TRANSFER_A));
+        // FK-PROOF: fk_inventory_transfer_dispatched_by foreign-parent UPDATE
         rejects("inventory transfer UPDATE foreign dispatcher", () -> db.update(
             "UPDATE inventory_transfers SET dispatched_by=? WHERE tenant_id=? AND id=?",
             VENDOR_B, VENDOR_A_TENANT, TRANSFER_A));
+        // FK-PROOF: fk_inventory_transfer_completed_by foreign-parent UPDATE
         rejects("inventory transfer UPDATE foreign completer", () -> db.update(
             "UPDATE inventory_transfers SET completed_by=? WHERE tenant_id=? AND id=?",
             VENDOR_B, VENDOR_A_TENANT, TRANSFER_A));
+        // FK-PROOF: fk_inventory_transfer_source_warehouse foreign-parent UPDATE
+        rejects("inventory transfer UPDATE foreign source warehouse", () -> db.update(
+            "UPDATE inventory_transfers SET source_warehouse_id=? WHERE tenant_id=? AND id=?",
+            warehouseB, VENDOR_A_TENANT, "p006-warehouse-transfer-a"));
+        // FK-PROOF: fk_inventory_transfer_destination_warehouse foreign-parent UPDATE
+        rejects("inventory transfer UPDATE foreign destination warehouse", () -> db.update(
+            "UPDATE inventory_transfers SET destination_warehouse_id=? WHERE tenant_id=? AND id=?",
+            warehouseB, VENDOR_A_TENANT, "p006-warehouse-transfer-a"));
+        // The previous failures leave the warehouse-transfer seed unchanged.
+        // The two tenant-B reference rows below make every sibling edge valid for each substitution.
+        // FK-PROOF: fk_inventory_transfer_source_branch tenant-substitution UPDATE
+        rejects("inventory transfer source branch tenant substitution", () -> db.update("""
+            UPDATE inventory_transfers SET tenant_id=?,source_type='BRANCH',source_warehouse_id=NULL,
+                destination_branch_id=?,destination_warehouse_id=?,product_id=?,created_by=?,approved_by=?,dispatched_by=?,completed_by=?
+            WHERE tenant_id=? AND id=?
+            """, VENDOR_B_TENANT, BRANCH_B2, warehouseB2, VENDOR_B_PRODUCT_ID,
+            VENDOR_B, VENDOR_B, VENDOR_B, VENDOR_B, VENDOR_A_TENANT, "p006-warehouse-transfer-a"));
+        // FK-PROOF: fk_inventory_transfer_destination_branch tenant-substitution UPDATE
+        rejects("inventory transfer destination branch tenant substitution", () -> db.update("""
+            UPDATE inventory_transfers SET tenant_id=?,source_branch_id=?,source_warehouse_id=?,
+                destination_type='BRANCH',destination_warehouse_id=NULL,product_id=?,created_by=?,approved_by=?,dispatched_by=?,completed_by=?
+            WHERE tenant_id=? AND id=?
+            """, VENDOR_B_TENANT, VENDOR_B_BRANCH, warehouseB, VENDOR_B_PRODUCT_ID,
+            VENDOR_B, VENDOR_B, VENDOR_B, VENDOR_B, VENDOR_A_TENANT, "p006-warehouse-transfer-a"));
+        // FK-PROOF: fk_inventory_transfer_source_warehouse tenant-substitution UPDATE
+        rejects("inventory transfer source warehouse tenant substitution", () -> db.update("""
+            UPDATE inventory_transfers SET tenant_id=?,source_branch_id=?,destination_branch_id=?,destination_warehouse_id=?,
+                product_id=?,created_by=?,approved_by=?,dispatched_by=?,completed_by=?
+            WHERE tenant_id=? AND id=?
+            """, VENDOR_B_TENANT, VENDOR_B_BRANCH, BRANCH_B2, warehouseB2, VENDOR_B_PRODUCT_ID,
+            VENDOR_B, VENDOR_B, VENDOR_B, VENDOR_B, VENDOR_A_TENANT, "p006-warehouse-transfer-a"));
+        // FK-PROOF: fk_inventory_transfer_destination_warehouse tenant-substitution UPDATE
+        rejects("inventory transfer destination warehouse tenant substitution", () -> db.update("""
+            UPDATE inventory_transfers SET tenant_id=?,source_branch_id=?,source_warehouse_id=?,destination_branch_id=?,
+                product_id=?,created_by=?,approved_by=?,dispatched_by=?,completed_by=?
+            WHERE tenant_id=? AND id=?
+            """, VENDOR_B_TENANT, VENDOR_B_BRANCH, warehouseB, BRANCH_B2, VENDOR_B_PRODUCT_ID,
+            VENDOR_B, VENDOR_B, VENDOR_B, VENDOR_B, VENDOR_A_TENANT, "p006-warehouse-transfer-a"));
+        // FK-PROOF: fk_inventory_transfer_product tenant-substitution UPDATE
+        rejects("inventory transfer product tenant substitution", () -> db.update("""
+            UPDATE inventory_transfers SET tenant_id=?,source_branch_id=?,source_warehouse_id=?,destination_branch_id=?,destination_warehouse_id=?,
+                product_id=?,created_by=?,approved_by=?,dispatched_by=?,completed_by=?
+            WHERE tenant_id=? AND id=?
+            """, VENDOR_B_TENANT, VENDOR_B_BRANCH, warehouseB, BRANCH_B2, warehouseB2,
+            VENDOR_A_PRODUCT_ID, VENDOR_B, VENDOR_B, VENDOR_B, VENDOR_B, VENDOR_A_TENANT, "p006-warehouse-transfer-a"));
+        // FK-PROOF: fk_inventory_transfer_created_by tenant-substitution UPDATE
+        rejects("inventory transfer creator tenant substitution", () -> db.update("""
+            UPDATE inventory_transfers SET tenant_id=?,source_branch_id=?,source_warehouse_id=?,destination_branch_id=?,destination_warehouse_id=?,
+                product_id=?,created_by=?,approved_by=?,dispatched_by=?,completed_by=?
+            WHERE tenant_id=? AND id=?
+            """, VENDOR_B_TENANT, VENDOR_B_BRANCH, warehouseB, BRANCH_B2, warehouseB2,
+            VENDOR_B_PRODUCT_ID, VENDOR_A, VENDOR_B, VENDOR_B, VENDOR_B, VENDOR_A_TENANT, "p006-warehouse-transfer-a"));
+        // FK-PROOF: fk_inventory_transfer_approved_by tenant-substitution UPDATE
+        rejects("inventory transfer approver tenant substitution", () -> db.update("""
+            UPDATE inventory_transfers SET tenant_id=?,source_branch_id=?,source_warehouse_id=?,destination_branch_id=?,destination_warehouse_id=?,
+                product_id=?,created_by=?,approved_by=?,dispatched_by=?,completed_by=?
+            WHERE tenant_id=? AND id=?
+            """, VENDOR_B_TENANT, VENDOR_B_BRANCH, warehouseB, BRANCH_B2, warehouseB2,
+            VENDOR_B_PRODUCT_ID, VENDOR_B, VENDOR_A, VENDOR_B, VENDOR_B, VENDOR_A_TENANT, "p006-warehouse-transfer-a"));
+        // FK-PROOF: fk_inventory_transfer_dispatched_by tenant-substitution UPDATE
+        rejects("inventory transfer dispatcher tenant substitution", () -> db.update("""
+            UPDATE inventory_transfers SET tenant_id=?,source_branch_id=?,source_warehouse_id=?,destination_branch_id=?,destination_warehouse_id=?,
+                product_id=?,created_by=?,approved_by=?,dispatched_by=?,completed_by=?
+            WHERE tenant_id=? AND id=?
+            """, VENDOR_B_TENANT, VENDOR_B_BRANCH, warehouseB, BRANCH_B2, warehouseB2,
+            VENDOR_B_PRODUCT_ID, VENDOR_B, VENDOR_B, VENDOR_A, VENDOR_B, VENDOR_A_TENANT, "p006-warehouse-transfer-a"));
+        // FK-PROOF: fk_inventory_transfer_completed_by tenant-substitution UPDATE
+        rejects("inventory transfer completer tenant substitution", () -> db.update("""
+            UPDATE inventory_transfers SET tenant_id=?,source_branch_id=?,source_warehouse_id=?,destination_branch_id=?,destination_warehouse_id=?,
+                product_id=?,created_by=?,approved_by=?,dispatched_by=?,completed_by=?
+            WHERE tenant_id=? AND id=?
+            """, VENDOR_B_TENANT, VENDOR_B_BRANCH, warehouseB, BRANCH_B2, warehouseB2,
+            VENDOR_B_PRODUCT_ID, VENDOR_B, VENDOR_B, VENDOR_B, VENDOR_A, VENDOR_A_TENANT, "p006-warehouse-transfer-a"));
         seedTransfer(TRANSFER_B, VENDOR_B_TENANT, VENDOR_B_BRANCH, BRANCH_B2,
             VENDOR_B_PRODUCT_ID, VENDOR_B, "p006-transfer-b-key");
 

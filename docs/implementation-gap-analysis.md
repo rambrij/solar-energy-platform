@@ -668,3 +668,11 @@ No new permission grant, role change, tenant-boundary change, database schema ch
 - The delegated owned-order boundary returns 403 and the service does not access return, return-item or cash-refund repositories.
 - Existing positive behavior remains limited to a customer's own PAID IN_STORE order and returns a restricted projection. No policy, workflow, API or schema changed.
 - GAP-01 remains **IN PROGRESS** because this addresses one delegated denial path only; INV-SVC-008 still requires complete 407-method classification/evidence and INV-SVC-007 still requires the exhaustive persisted actor/resource matrix. GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema.
+
+
+## 48. GAP-01 sale-discount permission-before-policy-read evidence — 2026-12-08
+
+- Added a direct regression for `SaleDiscountService.calculate` using an applied line discount without `POS_DISCOUNT_APPLY`.
+- The method returns the existing permission denial and does not invoke `DiscountPolicyService.maximum`, proving the tenant discount-policy read is behind the required permission check.
+- Zero-discount calculations and authorized discount pricing are unchanged. No grant, business rule, endpoint or schema changed.
+- GAP-01 remains **IN PROGRESS**; this closes one public-method denial-order slice only. The complete 407-method INV-SVC-008 classification and exhaustive INV-SVC-007 persisted actor/resource matrix remain outstanding. GAP-02 remains **ACCEPTED** for the unchanged schema.

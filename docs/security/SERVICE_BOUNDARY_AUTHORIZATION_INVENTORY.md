@@ -252,7 +252,7 @@ The source inventory contains **66 service-type Java source files** (58 concrete
 | OrderHistoryService | customer, pos, customerOrderTenant, customerDetail, posDetail, customerPaidOnlineOrderReferences | Customer order ownership or POS tenant/branch permission |
 | CustomerReturnHistoryService | history | CUSTOMER actor; order loaded through OrderHistoryService.customerDetail; only owned, paid IN_STORE purchases are queried; tenant derived from the returned owned Order entity; customer-safe projection only. `CustomerReturnHistoryServiceTest` verifies both foreign-order 404 and mismatched-customer 403 propagation before any return, item or cash-refund repository access. |
 | PaymentCheckoutService | tenderStatus, tender, finalizeTenders, status, start, confirm, unknown, reviewStatus, awaitingReview, finalizeVerified, verifyEvidence | Owned order plus customer/POS actor and operation-specific tender permissions |
-| SaleDiscountService | calculate | Internal checkout calculation; applied discounts require POS_DISCOUNT_APPLY, reason and tenant policy |
+| SaleDiscountService | calculate | Internal checkout calculation; applied discounts require POS_DISCOUNT_APPLY before tenant policy lookup, plus a reason and tenant policy. `SaleDiscountServiceTest#missingPermissionDeniesAppliedDiscountBeforeTenantPolicyRead` asserts an ungranted applied discount does not query the tenant policy |
 | SalesReportService | report | POS_VIEW and POS_REPORT_VIEW; assigned register is required. `CashierAndSalesReportServiceAuthorizationBoundaryTest` directly denies missing permission and missing register assignment before aggregate repository access. |
 
 | VendorTenantReportService | report | POS_REPORT_VIEW; direct service guard; tenant-wide overview derives only the authenticated vendor membership tenant and performs separate order, item, tender, outlet and customer aggregates; no client tenant/branch selector |
@@ -665,3 +665,11 @@ No production authorization behavior, schema, migration, FK definition or busine
 - A username that does not match the authenticated customer is rejected by the delegated `OrderHistoryService.customerDetail` boundary with 403. The history projection propagates the denial without querying return cases, return items or cash refunds.
 - Existing positive-path projection remains restricted to an owned, paid IN_STORE order and exposes only customer-safe return/refund fields. No authorization policy, tenant boundary, API, return workflow or schema changed.
 - This closes the direct delegated-identity denial path for `CustomerReturnHistoryService.history`; GAP-01 remains **IN PROGRESS** for the other inventoried methods and exhaustive persisted actor/resource matrix.
+
+
+### 10.39 Sale-discount permission denial before tenant policy read — 2026-12-08
+
+- Added `SaleDiscountServiceTest#missingPermissionDeniesAppliedDiscountBeforeTenantPolicyRead`.
+- The test invokes `calculate` with a nonzero line discount and no `POS_DISCOUNT_APPLY` authority. It expects the existing permission denial and asserts `DiscountPolicyService.maximum` is not called, so an unauthorized request does not read tenant discount policy.
+- Zero-discount calculations remain unaffected and require no override authority. No pricing formula, permission grant, tenant policy, API or schema changed.
+- This adds deny-before-policy-read evidence for the `SaleDiscountService.calculate` public method; GAP-01 remains **IN PROGRESS** for the other inventoried method paths and exhaustive matrices.

@@ -690,6 +690,9 @@ class P005OperationalTenantDmlIsolationTest {
         rejects("checklist event UPDATE tenant substitution", () -> db.update(
             "UPDATE installation_checklist_events SET tenant_id=? WHERE tenant_id=? AND installation_id=?",
             VENDOR_B_TENANT, VENDOR_A_TENANT, installationA));
+        rejectsDatabaseConstraintOrImmutableTrigger("checklist event UPDATE foreign actor is rejected", () -> db.update(
+            "UPDATE installation_checklist_events SET actor_username=? WHERE tenant_id=? AND installation_id=? AND item_key=?",
+            VENDOR_B, VENDOR_A_TENANT, installationA, "P005-SAFETY"));
         ImmutableTenantAuditAssertions.assertAppendOnly(db, "installation_checklist_events",
             "tenant_id=? AND installation_id=? AND item_key=?", VENDOR_A_TENANT, installationA, "P005-SAFETY");
 
@@ -798,6 +801,12 @@ class P005OperationalTenantDmlIsolationTest {
                 coverage_end_date,terms_summary,registration_reason,registered_by,registered_at)
             VALUES(?,?,?,?,DATE '2026-01-01',DATE '2027-01-01','P005 terms','P005 foreign installation',?,CURRENT_TIMESTAMP)
             """, VENDOR_A_TENANT, onlineOrderA, VENDOR_A_PRODUCT_ID, installationB, VENDOR_A));
+        rejectsDatabaseConstraintOrImmutableTrigger("warranty record UPDATE foreign order line is rejected", () -> db.update(
+            "UPDATE warranty_records SET order_id=? WHERE tenant_id=? AND id=?",
+            onlineOrderB, VENDOR_A_TENANT, warrantyA));
+        rejectsDatabaseConstraintOrImmutableTrigger("warranty record UPDATE foreign registered-by employee is rejected", () -> db.update(
+            "UPDATE warranty_records SET registered_by=? WHERE tenant_id=? AND id=?",
+            VENDOR_B, VENDOR_A_TENANT, warrantyA));
         rejects("warranty UPDATE foreign installation", () -> db.update(
             "UPDATE warranty_records SET installation_id=? WHERE tenant_id=? AND id=?",
             installationB, VENDOR_A_TENANT, warrantyA));
@@ -814,6 +823,9 @@ class P005OperationalTenantDmlIsolationTest {
         Long warrantyEventA = db.queryForObject(
             "SELECT id FROM warranty_events WHERE tenant_id=? AND warranty_id=? ORDER BY id LIMIT 1",
             Long.class, VENDOR_A_TENANT, warrantyA);
+        rejectsDatabaseConstraintOrImmutableTrigger("warranty event UPDATE foreign actor is rejected", () -> db.update(
+            "UPDATE warranty_events SET actor_id=? WHERE tenant_id=? AND id=?",
+            VENDOR_B, VENDOR_A_TENANT, warrantyEventA));
         rejects("warranty event UPDATE foreign record", () -> db.update(
             "UPDATE warranty_events SET warranty_id=? WHERE tenant_id=? AND id=?",
             warrantyB, VENDOR_A_TENANT, warrantyEventA));

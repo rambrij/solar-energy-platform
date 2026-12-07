@@ -1354,6 +1354,7 @@ class P202MysqlPersistenceIntegrationTest {
             // The audit subject is optional. NULL must remain a valid value
             // for the tenant-qualified employee FK; a non-NULL foreign subject
             // is rejected independently below.
+            // FK-PROOF: fk_vendor_access_audit_subject nullable-reference accepted
             db.update("""
                     INSERT INTO vendor_access_audit_events
                     (tenant_id,actor_username,subject_username,resource_type,action,reason)

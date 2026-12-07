@@ -527,11 +527,29 @@ class P007CrmQuotationAndAuditTenantDmlIsolationTest {
             UPDATE quotations SET tenant_id=?,customer_id=?,created_by=?,updated_by=?
              WHERE tenant_id=? AND id=?
             """, VENDOR_B_TENANT, CUSTOMER_B_ID, VENDOR_B, VENDOR_B, VENDOR_A_TENANT, quotationA));
+        // Customer A is intentionally related to both vendors by the shared
+        // fixture. Use a separate A-only customer so this isolated tenant
+        // substitution tests fk_quotation_customer rather than accidentally
+        // remaining valid through Vendor B's independent customer relationship.
+        long customerOnlyA = db.queryForObject(
+            "SELECT COALESCE(MAX(id),0)+1 FROM users", Long.class);
+        String customerOnlyAUsername = "p007-customer-a-only@example.test";
+        db.update("INSERT INTO users(id,username,password_hash,enabled) VALUES(?,?,?,TRUE)",
+            customerOnlyA, customerOnlyAUsername, passwords.encode("p007-customer-a-only-test"));
+        db.update("INSERT INTO customer_profiles(id,user_id) VALUES(?,?)",
+            customerOnlyA, customerOnlyA);
+        db.update("""
+            INSERT INTO tenant_customers(id,tenant_id,customer_id,consent_at,provenance)
+            VALUES(?,?,?,CURRENT_TIMESTAMP,'P007_TEST_CONSENT')
+            """, "p007-a-only-customer", VENDOR_A_TENANT, customerOnlyA);
+        long quotationCustomerIsolation = createQuotation(
+            VENDOR_A_TENANT, enquiryA, customerOnlyA, VENDOR_A);
         // FK-PROOF: fk_quotation_customer tenant-substitution UPDATE
         rejects("quotation customer tenant-substitution UPDATE", () -> db.update("""
             UPDATE quotations SET tenant_id=?,enquiry_id=?,created_by=?,updated_by=?
              WHERE tenant_id=? AND id=?
-            """, VENDOR_B_TENANT, enquiryB, VENDOR_B, VENDOR_B, VENDOR_A_TENANT, quotationA));
+            """, VENDOR_B_TENANT, enquiryB, VENDOR_B, VENDOR_B,
+            VENDOR_A_TENANT, quotationCustomerIsolation));
         // FK-PROOF: fk_quotation_created_by tenant-substitution UPDATE
         rejects("quotation creator tenant-substitution UPDATE", () -> db.update("""
             UPDATE quotations SET tenant_id=?,enquiry_id=?,customer_id=?,updated_by=?

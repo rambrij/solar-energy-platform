@@ -776,6 +776,9 @@ class P007CrmQuotationAndAuditTenantDmlIsolationTest {
         rejects("branch settings event UPDATE foreign branch", () -> db.update(
             "UPDATE branch_settings_events SET branch_id=? WHERE tenant_id=? AND id=?",
             VENDOR_B_BRANCH, VENDOR_A_TENANT, "p007-branch-a"));
+        rejects("branch settings event UPDATE tenant substitution", () -> db.update(
+            "UPDATE branch_settings_events SET tenant_id=? WHERE tenant_id=? AND id=?",
+            VENDOR_B_TENANT, VENDOR_A_TENANT, "p007-branch-a"));
 
         String promotionAudit = """
             INSERT INTO catalog_promotion_audit(id,tenant_id,product_id,previous_percent,new_percent,
@@ -792,6 +795,9 @@ class P007CrmQuotationAndAuditTenantDmlIsolationTest {
         rejects("promotion audit UPDATE foreign product", () -> db.update(
             "UPDATE catalog_promotion_audit SET product_id=? WHERE tenant_id=? AND id=?",
             VENDOR_B_PRODUCT_ID, VENDOR_A_TENANT, "p007-promotion-a"));
+        rejects("promotion audit UPDATE tenant substitution", () -> db.update(
+            "UPDATE catalog_promotion_audit SET tenant_id=? WHERE tenant_id=? AND id=?",
+            VENDOR_B_TENANT, VENDOR_A_TENANT, "p007-promotion-a"));
 
         String slaPolicy = """
             INSERT INTO service_sla_policies(tenant_id,case_type,priority,response_target_minutes,
@@ -805,6 +811,9 @@ class P007CrmQuotationAndAuditTenantDmlIsolationTest {
         rejects("SLA policy UPDATE foreign updater", () -> db.update(
             "UPDATE service_sla_policies SET updated_by=? WHERE tenant_id=? AND case_type='SERVICE_REQUEST' AND priority='NORMAL'",
             VENDOR_B, VENDOR_A_TENANT));
+        rejects("SLA policy UPDATE tenant substitution", () -> db.update(
+            "UPDATE service_sla_policies SET tenant_id=? WHERE tenant_id=? AND case_type='SERVICE_REQUEST' AND priority='NORMAL'",
+            VENDOR_B_TENANT, VENDOR_A_TENANT));
         String slaPolicyAudit = """
             INSERT INTO service_sla_policy_audit(tenant_id,case_type,priority,change_type,
                 previous_response_target_minutes,previous_resolution_target_minutes,response_target_minutes,

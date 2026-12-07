@@ -2411,7 +2411,7 @@
       "actor": "PUBLIC",
       "scope": "PUBLISHED_TENANT_SOLAR_PACKAGE_AND_COMPONENTS",
       "assignment": "Only the platform-selected active vendor slug is eligible; package and every component must remain published and tenant-owned",
-      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; SolarPackageControllerAuthorizationTest#publicPackageDetailIsAnonymous"
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; SolarPackageControllerAuthorizationTest#publicPackageDetailIsAnonymousAndReturnsTheSelectedPublishedPackage"
     },
     "VendorCustomerPurchaseHistoryController#history": {
       "actor": "VENDOR",

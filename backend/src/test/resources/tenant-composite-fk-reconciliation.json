@@ -1617,14 +1617,36 @@
         }
       ],
       "evidence": {
-        "sameTenantPositiveInsert": "PENDING",
-        "foreignParentInsertRejected": "PENDING",
-        "foreignParentUpdateRejected": "PENDING",
-        "tenantSubstitutionUpdateRejected": "PENDING",
+        "sameTenantPositiveInsert": "PROVEN",
+        "foreignParentInsertRejected": "PROVEN",
+        "foreignParentUpdateRejected": "PROVEN",
+        "tenantSubstitutionUpdateRejected": "PROVEN",
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED"
+      "acceptanceStatus": "NOT_ACCEPTED",
+      "dmlEvidence": {
+        "sameTenantPositiveInsert": {
+          "testFile": "backend/src/test/java/db/migration/P202MysqlPersistenceIntegrationTest.java",
+          "method": "tenantRoleAndResourceCompositeForeignKeysRejectCrossTenantInsertAndUpdateOnMysql",
+          "marker": "FK-PROOF: fk_employee_register_assigned_by same-tenant positive INSERT"
+        },
+        "foreignParentInsertRejected": {
+          "testFile": "backend/src/test/java/db/migration/P202MysqlPersistenceIntegrationTest.java",
+          "method": "tenantRoleAndResourceCompositeForeignKeysRejectCrossTenantInsertAndUpdateOnMysql",
+          "marker": "FK-PROOF: fk_employee_register_assigned_by foreign-parent INSERT"
+        },
+        "foreignParentUpdateRejected": {
+          "testFile": "backend/src/test/java/db/migration/P202MysqlPersistenceIntegrationTest.java",
+          "method": "tenantRoleAndResourceCompositeForeignKeysRejectCrossTenantInsertAndUpdateOnMysql",
+          "marker": "FK-PROOF: fk_employee_register_assigned_by foreign-parent UPDATE"
+        },
+        "tenantSubstitutionUpdateRejected": {
+          "testFile": "backend/src/test/java/db/migration/P202MysqlPersistenceIntegrationTest.java",
+          "method": "tenantRoleAndResourceCompositeForeignKeysRejectCrossTenantInsertAndUpdateOnMysql",
+          "marker": "FK-PROOF: fk_employee_register_assigned_by tenant-substitution UPDATE"
+        }
+      }
     },
     {
       "id": "fk_employee_register_employee",
@@ -1673,14 +1695,36 @@
         }
       ],
       "evidence": {
-        "sameTenantPositiveInsert": "PENDING",
-        "foreignParentInsertRejected": "PENDING",
-        "foreignParentUpdateRejected": "PENDING",
-        "tenantSubstitutionUpdateRejected": "PENDING",
+        "sameTenantPositiveInsert": "PROVEN",
+        "foreignParentInsertRejected": "PROVEN",
+        "foreignParentUpdateRejected": "PROVEN",
+        "tenantSubstitutionUpdateRejected": "PROVEN",
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED"
+      "acceptanceStatus": "NOT_ACCEPTED",
+      "dmlEvidence": {
+        "sameTenantPositiveInsert": {
+          "testFile": "backend/src/test/java/db/migration/P202MysqlPersistenceIntegrationTest.java",
+          "method": "tenantRoleAndResourceCompositeForeignKeysRejectCrossTenantInsertAndUpdateOnMysql",
+          "marker": "FK-PROOF: fk_employee_register_employee same-tenant positive INSERT"
+        },
+        "foreignParentInsertRejected": {
+          "testFile": "backend/src/test/java/db/migration/P202MysqlPersistenceIntegrationTest.java",
+          "method": "tenantRoleAndResourceCompositeForeignKeysRejectCrossTenantInsertAndUpdateOnMysql",
+          "marker": "FK-PROOF: fk_employee_register_employee foreign-parent INSERT"
+        },
+        "foreignParentUpdateRejected": {
+          "testFile": "backend/src/test/java/db/migration/P202MysqlPersistenceIntegrationTest.java",
+          "method": "tenantRoleAndResourceCompositeForeignKeysRejectCrossTenantInsertAndUpdateOnMysql",
+          "marker": "FK-PROOF: fk_employee_register_employee foreign-parent UPDATE"
+        },
+        "tenantSubstitutionUpdateRejected": {
+          "testFile": "backend/src/test/java/db/migration/P202MysqlPersistenceIntegrationTest.java",
+          "method": "tenantRoleAndResourceCompositeForeignKeysRejectCrossTenantInsertAndUpdateOnMysql",
+          "marker": "FK-PROOF: fk_employee_register_employee tenant-substitution UPDATE"
+        }
+      }
     },
     {
       "id": "fk_employee_register_register",
@@ -1729,14 +1773,36 @@
         }
       ],
       "evidence": {
-        "sameTenantPositiveInsert": "PENDING",
-        "foreignParentInsertRejected": "PENDING",
-        "foreignParentUpdateRejected": "PENDING",
-        "tenantSubstitutionUpdateRejected": "PENDING",
+        "sameTenantPositiveInsert": "PROVEN",
+        "foreignParentInsertRejected": "PROVEN",
+        "foreignParentUpdateRejected": "PROVEN",
+        "tenantSubstitutionUpdateRejected": "PROVEN",
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED"
+      "acceptanceStatus": "NOT_ACCEPTED",
+      "dmlEvidence": {
+        "sameTenantPositiveInsert": {
+          "testFile": "backend/src/test/java/db/migration/P202MysqlPersistenceIntegrationTest.java",
+          "method": "tenantRoleAndResourceCompositeForeignKeysRejectCrossTenantInsertAndUpdateOnMysql",
+          "marker": "FK-PROOF: fk_employee_register_register same-tenant positive INSERT"
+        },
+        "foreignParentInsertRejected": {
+          "testFile": "backend/src/test/java/db/migration/P202MysqlPersistenceIntegrationTest.java",
+          "method": "tenantRoleAndResourceCompositeForeignKeysRejectCrossTenantInsertAndUpdateOnMysql",
+          "marker": "FK-PROOF: fk_employee_register_register foreign-parent INSERT"
+        },
+        "foreignParentUpdateRejected": {
+          "testFile": "backend/src/test/java/db/migration/P202MysqlPersistenceIntegrationTest.java",
+          "method": "tenantRoleAndResourceCompositeForeignKeysRejectCrossTenantInsertAndUpdateOnMysql",
+          "marker": "FK-PROOF: fk_employee_register_register foreign-parent UPDATE"
+        },
+        "tenantSubstitutionUpdateRejected": {
+          "testFile": "backend/src/test/java/db/migration/P202MysqlPersistenceIntegrationTest.java",
+          "method": "tenantRoleAndResourceCompositeForeignKeysRejectCrossTenantInsertAndUpdateOnMysql",
+          "marker": "FK-PROOF: fk_employee_register_register tenant-substitution UPDATE"
+        }
+      }
     },
     {
       "id": "fk_employee_register_revoked_by",
@@ -1785,14 +1851,41 @@
         }
       ],
       "evidence": {
-        "sameTenantPositiveInsert": "PENDING",
-        "foreignParentInsertRejected": "PENDING",
-        "foreignParentUpdateRejected": "PENDING",
-        "tenantSubstitutionUpdateRejected": "PENDING",
-        "nullableReferenceAccepted": "PENDING",
+        "sameTenantPositiveInsert": "PROVEN",
+        "foreignParentInsertRejected": "PROVEN",
+        "foreignParentUpdateRejected": "PROVEN",
+        "tenantSubstitutionUpdateRejected": "PROVEN",
+        "nullableReferenceAccepted": "PROVEN",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED"
+      "acceptanceStatus": "NOT_ACCEPTED",
+      "dmlEvidence": {
+        "sameTenantPositiveInsert": {
+          "testFile": "backend/src/test/java/db/migration/P202MysqlPersistenceIntegrationTest.java",
+          "method": "tenantRoleAndResourceCompositeForeignKeysRejectCrossTenantInsertAndUpdateOnMysql",
+          "marker": "FK-PROOF: fk_employee_register_revoked_by same-tenant positive INSERT"
+        },
+        "foreignParentInsertRejected": {
+          "testFile": "backend/src/test/java/db/migration/P202MysqlPersistenceIntegrationTest.java",
+          "method": "tenantRoleAndResourceCompositeForeignKeysRejectCrossTenantInsertAndUpdateOnMysql",
+          "marker": "FK-PROOF: fk_employee_register_revoked_by foreign-parent INSERT"
+        },
+        "foreignParentUpdateRejected": {
+          "testFile": "backend/src/test/java/db/migration/P202MysqlPersistenceIntegrationTest.java",
+          "method": "tenantRoleAndResourceCompositeForeignKeysRejectCrossTenantInsertAndUpdateOnMysql",
+          "marker": "FK-PROOF: fk_employee_register_revoked_by foreign-parent UPDATE"
+        },
+        "tenantSubstitutionUpdateRejected": {
+          "testFile": "backend/src/test/java/db/migration/P202MysqlPersistenceIntegrationTest.java",
+          "method": "tenantRoleAndResourceCompositeForeignKeysRejectCrossTenantInsertAndUpdateOnMysql",
+          "marker": "FK-PROOF: fk_employee_register_revoked_by tenant-substitution UPDATE"
+        },
+        "nullableReferenceAccepted": {
+          "testFile": "backend/src/test/java/db/migration/P202MysqlPersistenceIntegrationTest.java",
+          "method": "tenantRoleAndResourceCompositeForeignKeysRejectCrossTenantInsertAndUpdateOnMysql",
+          "marker": "FK-PROOF: fk_employee_register_revoked_by nullable-reference accepted"
+        }
+      }
     },
     {
       "id": "fk_employee_role_assigned_by",

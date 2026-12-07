@@ -90,6 +90,11 @@ class RuntimeAuthorizationPersistedRoleTest {
         db.update("DELETE FROM vendor_roles WHERE tenant_id=91001 AND role_key='runtime-branch-viewer'");
         db.update("DELETE FROM branches WHERE tenant_id=91001 AND id=91003");
 
+        db.update("DELETE FROM identity_refresh_tokens WHERE username='runtime.same-role.unassigned@example.test'");
+        db.update("DELETE FROM employee_register_assignments WHERE username='runtime.same-role.unassigned@example.test'");
+        db.update("DELETE FROM employee_role_assignments WHERE username='runtime.same-role.unassigned@example.test'");
+        db.update("DELETE FROM employees WHERE username='runtime.same-role.unassigned@example.test'");
+        db.update("DELETE FROM users WHERE username='runtime.same-role.unassigned@example.test'");
         db.update("DELETE FROM identity_refresh_tokens WHERE username=?", USER);
         db.update("DELETE FROM employee_register_assignments WHERE username=?", USER);
         db.update("DELETE FROM employee_role_assignments WHERE username=?", USER);
@@ -212,6 +217,27 @@ class RuntimeAuthorizationPersistedRoleTest {
             .andExpect(status().isOk());
         mvc.perform(get("/api/v1/vendor/pos/sessions/runtime-unassigned-session")
                 .header("Authorization", "Bearer " + tenantBranchToken))
+            .andExpect(status().isNotFound());
+
+        // Same tenant, same branch and the exact same persisted role are not
+        // enough to inspect a register unless that employee has the register assignment.
+        String unassignedPeer = "runtime.same-role.unassigned@example.test";
+        String unassignedPeerPassword = "RuntimeUnassignedPeerPassword!2026";
+        long unassignedPeerId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM users", Long.class);
+        db.update("INSERT INTO users(id,username,password_hash,enabled) VALUES(?,?,?,TRUE)",
+            unassignedPeerId, unassignedPeer, passwords.encode(unassignedPeerPassword));
+        db.update("INSERT INTO employees(username,tenant_id,branch_id,enabled) VALUES(?,91001,91001,TRUE)",
+            unassignedPeer);
+        long sameRoleId = db.queryForObject(
+            "SELECT id FROM vendor_roles WHERE tenant_id=91001 AND role_key='runtime-matrix-viewer'",
+            Long.class);
+        db.update("""
+            INSERT INTO employee_role_assignments(tenant_id,branch_id,username,role_id,active,assigned_by)
+            VALUES(91001,91001,?,?,TRUE,?)
+            """, unassignedPeer, sameRoleId, USER);
+        String unassignedPeerToken = bearerToken(unassignedPeer, unassignedPeerPassword);
+        mvc.perform(get("/api/v1/vendor/pos/sessions/runtime-assigned-session")
+                .header("Authorization", "Bearer " + unassignedPeerToken))
             .andExpect(status().isNotFound());
     }
 

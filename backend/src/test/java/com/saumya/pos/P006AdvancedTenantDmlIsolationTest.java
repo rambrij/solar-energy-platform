@@ -64,6 +64,7 @@ class P006AdvancedTenantDmlIsolationTest {
             INSERT INTO online_returns(id,tenant_id,customer_id,order_id,idempotency_key,request_hash,reason,created_at)
             VALUES(?,?,?,?,?,?,?,CURRENT_TIMESTAMP)
             """;
+        // FK-PROOF: fk_online_return_order same-tenant positive INSERT
         db.update(returnSql, "p006-return-a", VENDOR_A_TENANT, CUSTOMER_A_ID, ORDER_A,
             "p006-return-a-key", "1".repeat(64), "P006 same-tenant return A");
         db.update(returnSql, "p006-return-b", VENDOR_B_TENANT, CUSTOMER_B_ID, ORDER_B,
@@ -78,15 +79,18 @@ class P006AdvancedTenantDmlIsolationTest {
                 status,reviewed_by,review_reason,customer_message,created_at,reviewed_at)
             VALUES(?,?,?,?,?,?,'P006 reviewed return','APPROVED',?,? ,?,CURRENT_TIMESTAMP(6),CURRENT_TIMESTAMP(6))
             """;
+        // FK-PROOF: fk_online_return_reviewer same-tenant positive INSERT
         db.update(reviewedReturn, "p006-reviewed-return-a", VENDOR_A_TENANT, CUSTOMER_A_ID, ORDER_A,
             "p006-reviewed-return-a-key", "7".repeat(64), VENDOR_A, "P006 same-tenant review", "P006 approved");
         db.update(reviewedReturn, "p006-reviewed-return-b", VENDOR_B_TENANT, CUSTOMER_B_ID, ORDER_B,
             "p006-reviewed-return-b-key", "8".repeat(64), VENDOR_B, "P006 same-tenant review", "P006 approved");
+        // FK-PROOF: fk_online_return_reviewer foreign-parent INSERT
         rejects("online return reviewer foreign-parent INSERT", () -> db.update(reviewedReturn,
             "p006-reviewed-return-a-foreign", VENDOR_A_TENANT, CUSTOMER_A_ID, ORDER_A,
             "p006-reviewed-return-a-foreign-key", "9".repeat(64), VENDOR_B,
             "P006 foreign review", "P006 should reject foreign reviewer"));
 
+        // FK-PROOF: fk_online_return_order foreign-parent INSERT
         rejects("online return aggregate foreign order", () -> db.update(returnSql,
             "p006-return-a-foreign-order", VENDOR_A_TENANT, CUSTOMER_A_ID, ORDER_B,
             "p006-return-a-foreign-order-key", "3".repeat(64), "Foreign order"));
@@ -105,33 +109,56 @@ class P006AdvancedTenantDmlIsolationTest {
             INSERT INTO online_return_items(tenant_id,return_id,order_id,product_id,product_name,quantity)
             VALUES(?,?,?,?,?,1)
             """;
+        // FK-PROOF: fk_online_return_item_return same-tenant positive INSERT
+        // FK-PROOF: fk_online_return_item_order_line same-tenant positive INSERT
         db.update(itemSql, VENDOR_A_TENANT, "p006-return-a", ORDER_A, VENDOR_A_PRODUCT_ID, "P006 item snapshot A");
         db.update(itemSql, VENDOR_B_TENANT, "p006-return-b", ORDER_B, VENDOR_B_PRODUCT_ID, "P006 item snapshot B");
-        rejects("online return aggregate cross-tenant update", () -> db.update("""
-            UPDATE online_returns SET tenant_id=? WHERE tenant_id=? AND id=?
-            """, VENDOR_B_TENANT, VENDOR_A_TENANT, "p006-return-a"));
+        // FK-PROOF: fk_online_return_order tenant-substitution UPDATE
+        rejects("online return order tenant substitution", () -> db.update("""
+            UPDATE online_returns SET tenant_id=?,customer_id=?
+            WHERE tenant_id=? AND id=?
+            """, VENDOR_B_TENANT, CUSTOMER_B_ID, VENDOR_A_TENANT, "p006-return-a"));
+        // FK-PROOF: fk_online_return_reviewer tenant-substitution UPDATE
+        rejects("online return reviewer tenant substitution", () -> db.update("""
+            UPDATE online_returns SET tenant_id=?,customer_id=?,order_id=?
+            WHERE tenant_id=? AND id=?
+            """, VENDOR_B_TENANT, CUSTOMER_B_ID, ORDER_B, VENDOR_A_TENANT, "p006-reviewed-return-a"));
+        // FK-PROOF: fk_online_return_order foreign-parent UPDATE
         rejects("online return UPDATE foreign order", () -> db.update(
             "UPDATE online_returns SET order_id=? WHERE tenant_id=? AND id=?",
             ORDER_B, VENDOR_A_TENANT, "p006-return-a"));
+        // FK-PROOF: fk_online_return_reviewer foreign-parent UPDATE
         rejects("online return UPDATE foreign reviewer", () -> db.update("""
             UPDATE online_returns SET status='APPROVED',reviewed_by=?,review_reason='P006 review',
                 customer_message='P006 reviewed',reviewed_at=CURRENT_TIMESTAMP(6)
             WHERE tenant_id=? AND id=?
             """, VENDOR_B, VENDOR_A_TENANT, "p006-return-a"));
+        // FK-PROOF: fk_online_return_item_return foreign-parent INSERT
         rejects("online return item foreign return", () -> db.update(itemSql,
             VENDOR_A_TENANT, "p006-return-b", ORDER_A, VENDOR_A_PRODUCT_ID, "Foreign return"));
+        // FK-PROOF: fk_online_return_item_order_line foreign-parent INSERT
         rejects("online return item foreign order", () -> db.update(itemSql,
             VENDOR_A_TENANT, "p006-return-a", ORDER_B, VENDOR_A_PRODUCT_ID, "Foreign order"));
         rejects("online return item foreign product/order line", () -> db.update(itemSql,
             VENDOR_A_TENANT, "p006-return-a", ORDER_A, VENDOR_B_PRODUCT_ID, "Foreign product"));
         rejects("online return item orphan return", () -> db.update(itemSql,
             VENDOR_A_TENANT, "p006-missing-return", ORDER_A, VENDOR_A_PRODUCT_ID, "Orphan return"));
-        rejects("online return item cross-tenant update", () -> db.update("""
-            UPDATE online_return_items SET tenant_id=? WHERE tenant_id=? AND return_id=? AND product_id=?
-            """, VENDOR_B_TENANT, VENDOR_A_TENANT, "p006-return-a", VENDOR_A_PRODUCT_ID));
+        // FK-PROOF: fk_online_return_item_return tenant-substitution UPDATE
+        rejects("online return item parent tenant substitution", () -> db.update("""
+            UPDATE online_return_items SET tenant_id=?,order_id=?,product_id=?
+            WHERE tenant_id=? AND return_id=?
+            """, VENDOR_B_TENANT, ORDER_B, VENDOR_B_PRODUCT_ID,
+            VENDOR_A_TENANT, "p006-return-a"));
+        // FK-PROOF: fk_online_return_item_order_line tenant-substitution UPDATE
+        rejects("online return item order-line tenant substitution", () -> db.update("""
+            UPDATE online_return_items SET tenant_id=?,return_id=?,order_id=?
+            WHERE tenant_id=? AND return_id=?
+            """, VENDOR_B_TENANT, "p006-return-b", ORDER_B, VENDOR_A_TENANT, "p006-return-a"));
+        // FK-PROOF: fk_online_return_item_return foreign-parent UPDATE
         rejects("online return item UPDATE foreign return", () -> db.update(
             "UPDATE online_return_items SET return_id=? WHERE tenant_id=? AND return_id=? AND product_id=?",
             "p006-return-b", VENDOR_A_TENANT, "p006-return-a", VENDOR_A_PRODUCT_ID));
+        // FK-PROOF: fk_online_return_item_order_line foreign-parent UPDATE
         rejects("online return item UPDATE foreign order", () -> db.update(
             "UPDATE online_return_items SET order_id=? WHERE tenant_id=? AND return_id=? AND product_id=?",
             ORDER_B, VENDOR_A_TENANT, "p006-return-a", VENDOR_A_PRODUCT_ID));

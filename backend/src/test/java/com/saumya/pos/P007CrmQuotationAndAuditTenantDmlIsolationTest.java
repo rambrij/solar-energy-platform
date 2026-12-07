@@ -973,13 +973,17 @@ class P007CrmQuotationAndAuditTenantDmlIsolationTest {
                 content_sha256,content_length,created_at)
             VALUES(?,?,?,?,?,?,?,100,CURRENT_TIMESTAMP(6))
             """;
+        // FK-PROOF: receipt_document_audit_ibfk_1 same-tenant positive INSERT
+        // FK-PROOF: receipt_document_audit_ibfk_2 same-tenant positive INSERT
         db.update(receipt, "p007-receipt-a", VENDOR_A_TENANT, VENDOR_A_BRANCH, POS_ORDER_A,
             VENDOR_A, "P007 receipt", "e".repeat(64));
         db.update(receipt, "p007-receipt-b", VENDOR_B_TENANT, VENDOR_B_BRANCH, POS_ORDER_B,
             VENDOR_B, "P007 receipt", "f".repeat(64));
+        // FK-PROOF: receipt_document_audit_ibfk_1 foreign-parent INSERT
         rejects("receipt document foreign order", () -> db.update(receipt,
             "p007-receipt-a-foreign-order", VENDOR_A_TENANT, VENDOR_A_BRANCH, POS_ORDER_B,
             VENDOR_A, "foreign order", "0".repeat(64)));
+        // FK-PROOF: receipt_document_audit_ibfk_2 foreign-parent INSERT
         rejects("receipt document foreign actor", () -> db.update(receipt,
             "p007-receipt-a-foreign-actor", VENDOR_A_TENANT, VENDOR_A_BRANCH, POS_ORDER_A,
             VENDOR_B, "foreign actor", "1".repeat(64)));
@@ -987,18 +991,27 @@ class P007CrmQuotationAndAuditTenantDmlIsolationTest {
             "p007-receipt-a-foreign-branch", VENDOR_A_TENANT, VENDOR_B_BRANCH, POS_ORDER_A,
             VENDOR_A, "foreign branch", "2".repeat(64)));
 
+        // FK-PROOF: receipt_document_audit_ibfk_1 foreign-parent UPDATE
         rejects("receipt document UPDATE foreign order", () -> db.update(
             "UPDATE receipt_document_audit SET order_id=? WHERE id=?",
             POS_ORDER_B, "p007-receipt-a"));
+        // FK-PROOF: receipt_document_audit_ibfk_2 foreign-parent UPDATE
         rejects("receipt document UPDATE foreign actor", () -> db.update(
             "UPDATE receipt_document_audit SET actor=? WHERE id=?",
             VENDOR_B, "p007-receipt-a"));
         rejects("receipt document UPDATE foreign branch", () -> db.update(
             "UPDATE receipt_document_audit SET branch_id=? WHERE id=?",
             VENDOR_B_BRANCH, "p007-receipt-a"));
-        rejects("receipt document UPDATE tenant substitution", () -> db.update(
-            "UPDATE receipt_document_audit SET tenant_id=? WHERE id=?",
-            VENDOR_B_TENANT, "p007-receipt-a"));
+        // FK-PROOF: receipt_document_audit_ibfk_1 tenant-substitution UPDATE
+        rejects("receipt document order tenant substitution", () -> db.update("""
+            UPDATE receipt_document_audit SET tenant_id=?,branch_id=?,actor=?
+            WHERE id=?
+            """, VENDOR_B_TENANT, VENDOR_B_BRANCH, VENDOR_B, "p007-receipt-a"));
+        // FK-PROOF: receipt_document_audit_ibfk_2 tenant-substitution UPDATE
+        rejects("receipt document actor tenant substitution", () -> db.update("""
+            UPDATE receipt_document_audit SET tenant_id=?,branch_id=?,order_id=?
+            WHERE id=?
+            """, VENDOR_B_TENANT, VENDOR_B_BRANCH, POS_ORDER_B, "p007-receipt-a"));
 
         String accessAudit = """
             INSERT INTO vendor_access_audit_events(tenant_id,actor_username,subject_username,resource_type,

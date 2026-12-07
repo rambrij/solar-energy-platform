@@ -259,16 +259,21 @@ class P005OperationalTenantDmlIsolationTest {
                 command_key,available_after,created_at)
             VALUES(?,?,?,?,1,?,?,?,6,CURRENT_TIMESTAMP)
             """;
+        // FK-PROOF: inventory_receipts_ibfk_2 same-tenant positive INSERT
         db.update(receipt, "p005-receipt-a", VENDOR_A_TENANT, VENDOR_A_BRANCH,
             VENDOR_A_PRODUCT_ID, VENDOR_A, "P005 tenant receipt", "p005-receipt-a-key");
         db.update(receipt, "p005-receipt-b", VENDOR_B_TENANT, VENDOR_B_BRANCH,
             VENDOR_B_PRODUCT_ID, VENDOR_B, "P005 tenant receipt", "p005-receipt-b-key");
-        rejects("receipt cross-tenant update", () -> db.update("""
-            UPDATE inventory_receipts SET tenant_id=? WHERE tenant_id=? AND id=?
-            """, VENDOR_B_TENANT, VENDOR_A_TENANT, "p005-receipt-a"));
+        // FK-PROOF: inventory_receipts_ibfk_2 tenant-substitution UPDATE
+        rejects("inventory receipt product tenant substitution", () -> db.update("""
+            UPDATE inventory_receipts SET tenant_id=?,branch_id=?,actor=?
+            WHERE tenant_id=? AND id=?
+            """, VENDOR_B_TENANT, VENDOR_B_BRANCH, VENDOR_B, VENDOR_A_TENANT, "p005-receipt-a"));
+        // FK-PROOF: inventory_receipts_ibfk_2 foreign-parent INSERT
         rejects("receipt cross-tenant product", () -> db.update(receipt,
             "p005-receipt-a-foreign", VENDOR_A_TENANT, VENDOR_A_BRANCH,
             VENDOR_B_PRODUCT_ID, VENDOR_A, "P005 foreign receipt", "p005-receipt-a-foreign-key"));
+        // FK-PROOF: inventory_receipts_ibfk_2 foreign-parent UPDATE
         rejects("receipt UPDATE foreign product", () -> db.update(
             "UPDATE inventory_receipts SET product_id=? WHERE tenant_id=? AND id=?",
             VENDOR_B_PRODUCT_ID, VENDOR_A_TENANT, "p005-receipt-a"));

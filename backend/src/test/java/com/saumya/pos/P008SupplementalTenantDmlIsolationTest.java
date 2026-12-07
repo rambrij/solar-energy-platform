@@ -359,22 +359,36 @@ class P008SupplementalTenantDmlIsolationTest {
                 reviewer,decision,reason,variance_reason,expected_cash,counted_cash,cash_variance)
             VALUES(?,?,?,?,?,? ,?,'APPROVE','P008 review reason','P008 variance reason',100.00,100.00,0.00)
             """;
+        // FK-PROOF: pos_shift_reviews_ibfk_1 same-tenant positive INSERT
+        // FK-PROOF: pos_shift_reviews_ibfk_2 same-tenant positive INSERT
         db.update(shiftReview, "p008-review-a", VENDOR_A_TENANT, VENDOR_A_BRANCH, VENDOR_A, SESSION_A,
             "p008-close-a", "p008-supervisor-a@example.test");
         db.update(shiftReview, "p008-review-b", VENDOR_B_TENANT, VENDOR_B_BRANCH, VENDOR_B, SESSION_B,
             "p008-close-b", "p008-supervisor-b@example.test");
+        // FK-PROOF: pos_shift_reviews_ibfk_1 foreign-parent INSERT
         rejects("POS shift review foreign session", () -> db.update(shiftReview,
             "p008-review-a-foreign", VENDOR_A_TENANT, VENDOR_A_BRANCH, VENDOR_A, SESSION_B,
             "p008-close-a-foreign", "p008-supervisor-a@example.test"));
+        // FK-PROOF: pos_shift_reviews_ibfk_2 foreign-parent INSERT
         rejects("POS shift review foreign reviewer", () -> db.update(shiftReview,
             "p008-review-a-foreign-reviewer", VENDOR_A_TENANT, VENDOR_A_BRANCH, VENDOR_A, SESSION_A,
             "p008-close-a-foreign-reviewer", "p008-supervisor-b@example.test"));
+        // FK-PROOF: pos_shift_reviews_ibfk_1 foreign-parent UPDATE
         rejects("POS shift review UPDATE foreign session", () -> db.update(
             "UPDATE pos_shift_reviews SET session_id=? WHERE id=?", SESSION_B, "p008-review-a"));
+        // FK-PROOF: pos_shift_reviews_ibfk_2 foreign-parent UPDATE
         rejects("POS shift review UPDATE foreign reviewer", () -> db.update(
             "UPDATE pos_shift_reviews SET reviewer=? WHERE id=?", "p008-supervisor-b@example.test", "p008-review-a"));
-        rejects("POS shift review UPDATE tenant substitution", () -> db.update(
-            "UPDATE pos_shift_reviews SET tenant_id=? WHERE id=?", VENDOR_B_TENANT, "p008-review-a"));
+        // FK-PROOF: pos_shift_reviews_ibfk_1 tenant-substitution UPDATE
+        rejects("POS shift review session tenant substitution", () -> db.update("""
+            UPDATE pos_shift_reviews SET tenant_id=?,branch_id=?,cashier=?,reviewer=?
+            WHERE id=?
+            """, VENDOR_B_TENANT, VENDOR_B_BRANCH, VENDOR_B, "p008-supervisor-b@example.test", "p008-review-a"));
+        // FK-PROOF: pos_shift_reviews_ibfk_2 tenant-substitution UPDATE
+        rejects("POS shift review reviewer tenant substitution", () -> db.update("""
+            UPDATE pos_shift_reviews SET tenant_id=?,branch_id=?,cashier=?,session_id=?
+            WHERE id=?
+            """, VENDOR_B_TENANT, VENDOR_B_BRANCH, VENDOR_B, SESSION_B, "p008-review-a"));
 
         String ledger = """
             INSERT INTO inventory_ledger(tenant_id,branch_id,product_id,order_id,quantity_delta)
@@ -581,20 +595,33 @@ class P008SupplementalTenantDmlIsolationTest {
                 escalation_level,after_minutes,recipient_role_key,enabled,created_by,updated_by,created_at,updated_at)
             VALUES(?,'SERVICE_REQUEST','HIGH','RESPONSE',5,90,'SERVICE_MANAGER',TRUE,?,?,CURRENT_TIMESTAMP(6),CURRENT_TIMESTAMP(6))
             """;
+        // FK-PROOF: fk_service_sla_escalation_policy_creator same-tenant positive INSERT
+        // FK-PROOF: fk_service_sla_escalation_policy_updater same-tenant positive INSERT
         db.update(policyInsert, VENDOR_A_TENANT, VENDOR_A, VENDOR_A);
+        // FK-PROOF: fk_service_sla_escalation_policy_creator foreign-parent INSERT
         rejects("SLA escalation policy foreign creator INSERT", () -> db.update(policyInsert,
             VENDOR_A_TENANT, VENDOR_B, VENDOR_A));
+        // FK-PROOF: fk_service_sla_escalation_policy_updater foreign-parent INSERT
         rejects("SLA escalation policy foreign updater INSERT", () -> db.update(policyInsert,
             VENDOR_A_TENANT, VENDOR_A, VENDOR_B));
+        // FK-PROOF: fk_service_sla_escalation_policy_creator foreign-parent UPDATE
         rejects("SLA escalation policy UPDATE foreign creator", () -> db.update(
             "UPDATE service_sla_escalation_policies SET created_by=? WHERE tenant_id=? AND id=?",
             VENDOR_B, VENDOR_A_TENANT, policyA));
+        // FK-PROOF: fk_service_sla_escalation_policy_updater foreign-parent UPDATE
         rejects("SLA escalation policy UPDATE foreign updater", () -> db.update(
             "UPDATE service_sla_escalation_policies SET updated_by=? WHERE tenant_id=? AND id=?",
             VENDOR_B, VENDOR_A_TENANT, policyA));
-        rejects("SLA escalation policy UPDATE tenant substitution", () -> db.update(
-            "UPDATE service_sla_escalation_policies SET tenant_id=? WHERE tenant_id=? AND id=?",
-            VENDOR_B_TENANT, VENDOR_A_TENANT, policyA));
+        // FK-PROOF: fk_service_sla_escalation_policy_creator tenant-substitution UPDATE
+        rejects("SLA escalation policy creator tenant substitution", () -> db.update("""
+            UPDATE service_sla_escalation_policies SET tenant_id=?,updated_by=?
+            WHERE tenant_id=? AND id=?
+            """, VENDOR_B_TENANT, VENDOR_B, VENDOR_A_TENANT, policyA));
+        // FK-PROOF: fk_service_sla_escalation_policy_updater tenant-substitution UPDATE
+        rejects("SLA escalation policy updater tenant substitution", () -> db.update("""
+            UPDATE service_sla_escalation_policies SET tenant_id=?,created_by=?
+            WHERE tenant_id=? AND id=?
+            """, VENDOR_B_TENANT, VENDOR_B, VENDOR_A_TENANT, policyA));
         long policyB = createEscalationPolicy(VENDOR_B_TENANT, VENDOR_B);
 
         String escalation = """
@@ -602,6 +629,7 @@ class P008SupplementalTenantDmlIsolationTest {
                 recipient_role_key,status,escalated_at)
             VALUES(?,?,'RESPONSE',1,'SERVICE_MANAGER','OPEN',CURRENT_TIMESTAMP(6))
             """;
+        // FK-PROOF: fk_service_sla_escalation_clock same-tenant positive INSERT
         db.update(escalation, VENDOR_A_TENANT, slaA);
         db.update(escalation, VENDOR_B_TENANT, slaB);
         Long escalationA = db.queryForObject("""
@@ -610,17 +638,25 @@ class P008SupplementalTenantDmlIsolationTest {
         Long escalationB = db.queryForObject("""
             SELECT id FROM service_sla_escalations WHERE tenant_id=? AND service_case_sla_id=?
             """, Long.class, VENDOR_B_TENANT, slaB);
+        Long acknowledgedEscalationA = db.queryForObject("""
+            SELECT id FROM service_sla_escalations
+            WHERE tenant_id=? AND service_case_sla_id=? AND acknowledged_by=?
+            ORDER BY id DESC LIMIT 1
+            """, Long.class, VENDOR_A_TENANT, slaA, VENDOR_A);
         String acknowledgedEscalationInsert = """
             INSERT INTO service_sla_escalations(tenant_id,service_case_sla_id,breach_type,escalation_level,
                 recipient_role_key,status,escalated_at,acknowledged_by,acknowledged_at,acknowledgement_note)
             VALUES(?,?,'RESOLUTION',2,'SERVICE_MANAGER','ACKNOWLEDGED',CURRENT_TIMESTAMP(6),?,CURRENT_TIMESTAMP(6),'P008 accepted acknowledgement')
             """;
+        // FK-PROOF: fk_service_sla_escalation_ack_actor same-tenant positive INSERT
         db.update(acknowledgedEscalationInsert, VENDOR_A_TENANT, slaA, VENDOR_A);
+        // FK-PROOF: fk_service_sla_escalation_ack_actor foreign-parent INSERT
         rejects("SLA escalation foreign acknowledgement actor INSERT", () -> db.update("""
             INSERT INTO service_sla_escalations(tenant_id,service_case_sla_id,breach_type,escalation_level,
                 recipient_role_key,status,escalated_at,acknowledged_by,acknowledged_at,acknowledgement_note)
             VALUES(?,?,'RESOLUTION',3,'SERVICE_MANAGER','ACKNOWLEDGED',CURRENT_TIMESTAMP(6),?,CURRENT_TIMESTAMP(6),'P008 foreign acknowledgement')
             """, VENDOR_A_TENANT, slaA, VENDOR_B));
+        // FK-PROOF: fk_service_sla_escalation_clock foreign-parent INSERT
         rejects("SLA escalation foreign service clock", () -> db.update(escalation, VENDOR_A_TENANT, slaB));
         // The nullable acknowledgement FK accepts NULL for OPEN rows and a
         // valid same-tenant employee for an ACKNOWLEDGED row.
@@ -637,17 +673,26 @@ class P008SupplementalTenantDmlIsolationTest {
             """, VENDOR_A_TENANT, escalationA);
         assertThat(db.queryForObject("SELECT acknowledged_by FROM service_sla_escalations WHERE tenant_id=? AND id=?",
             String.class, VENDOR_A_TENANT, escalationA)).isNull();
+        // FK-PROOF: fk_service_sla_escalation_ack_actor foreign-parent UPDATE
         rejects("SLA escalation UPDATE foreign acknowledgement actor", () -> db.update("""
             UPDATE service_sla_escalations SET status='ACKNOWLEDGED',acknowledged_by=?,
                 acknowledged_at=CURRENT_TIMESTAMP(6),acknowledgement_note='P008 foreign actor'
             WHERE tenant_id=? AND id=?
             """, VENDOR_B, VENDOR_A_TENANT, escalationA));
+        // FK-PROOF: fk_service_sla_escalation_clock foreign-parent UPDATE
         rejects("SLA escalation UPDATE foreign service clock", () -> db.update(
             "UPDATE service_sla_escalations SET service_case_sla_id=? WHERE tenant_id=? AND id=?",
             slaB, VENDOR_A_TENANT, escalationA));
-        rejects("SLA escalation UPDATE tenant substitution", () -> db.update(
-            "UPDATE service_sla_escalations SET tenant_id=? WHERE tenant_id=? AND id=?",
-            VENDOR_B_TENANT, VENDOR_A_TENANT, escalationA));
+        // FK-PROOF: fk_service_sla_escalation_clock tenant-substitution UPDATE
+        rejects("SLA escalation clock tenant substitution", () -> db.update("""
+            UPDATE service_sla_escalations SET tenant_id=?,acknowledged_by=?
+            WHERE tenant_id=? AND id=?
+            """, VENDOR_B_TENANT, VENDOR_B, VENDOR_A_TENANT, acknowledgedEscalationA));
+        // FK-PROOF: fk_service_sla_escalation_ack_actor tenant-substitution UPDATE
+        rejects("SLA escalation actor tenant substitution", () -> db.update("""
+            UPDATE service_sla_escalations SET tenant_id=?,service_case_sla_id=?
+            WHERE tenant_id=? AND id=?
+            """, VENDOR_B_TENANT, slaB, VENDOR_A_TENANT, acknowledgedEscalationA));
 
         String escalationEvent = """
             INSERT INTO service_sla_escalation_events(tenant_id,escalation_id,event_type,actor_type,actor_id,

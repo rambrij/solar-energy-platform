@@ -627,3 +627,10 @@ No new permission grant, role change, tenant-boundary change, database schema ch
 - The valid lifecycle, tenant/assignment scope, checklist completeness, optimistic concurrency, immutable history and outbox behavior are unchanged for authorized actors; no permission grant was added.
 - GAP-01 remains **IN PROGRESS** because this closes only two more direct-denial paths. The full 407-method direct-denial/trusted-caller classification and exhaustive persisted resource matrix remain outstanding.
 - GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema; no migration or FK was modified.
+
+
+## 42. GAP-01 unsupported service-visit status no-read guard — 2026-12-07
+
+- Added pre-read validation for the three supported service-visit transitions. An unsupported status now returns the established conflict class before looking up the supplied visit ID, preventing ID-existence differences from being exposed by an invalid direct service call.
+- Added a direct test proving a vendor actor without service permissions receives 409 for an unsupported status with no JDBC, order-history, event-outbox or SLA calls.
+- Supported transition permissions and lifecycle behavior are unchanged. GAP-01 remains **IN PROGRESS**; GAP-02 remains **ACCEPTED** for the unchanged schema.

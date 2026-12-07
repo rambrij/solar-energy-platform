@@ -65,6 +65,15 @@ class ServiceVisitServiceAuthorizationBoundaryTest {
         verifyNoInteractions(db,orders,outbox,serviceSla);
     }
 
+    @Test void unsupportedStatusIsRejectedBeforeVisitRead(){
+        vendor(Set.of("SHIPMENT_VIEW"));
+        assertThatThrownBy(()->service().updateStatus(81,
+            new ServiceVisitService.StatusChange(0,"NOT_A_STATUS","Invalid transition probe")))
+            .isInstanceOfSatisfying(ResponseStatusException.class,e->
+                assertThat(e.getStatusCode()).isEqualTo(org.springframework.http.HttpStatus.CONFLICT));
+        verifyNoInteractions(db,orders,outbox,serviceSla);
+    }
+
     @Test void customerVisitLookupUsesOnlyAuthenticatedPaidOrderReferences(){
         when(authorization.current()).thenReturn(new AuthorizationContext.Context(
             "customer@example.test",null,null,null,Set.of("CUSTOMER"),false,true,false));

@@ -256,6 +256,8 @@ SELECT v.id,v.case_type,
         if(id<=0||input==null) throw bad("Visit status details are required");
         String next=input.status()==null?"":input.status().strip().toUpperCase(Locale.ROOT);
         String note=clean(input.note(),1000,"Visit progress note");
+        if(!Set.of("IN_PROGRESS","COMPLETED","CANCELLED").contains(next))
+            throw conflict("Invalid engineer visit transition");
         String requiredPermission=switch(next) {
             case "IN_PROGRESS" -> "SERVICE_UPDATE";
             case "COMPLETED" -> "SERVICE_RESOLVE";

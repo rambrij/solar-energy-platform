@@ -1335,6 +1335,7 @@ class P202MysqlPersistenceIntegrationTest {
             // FK-PROOF: fk_employee_role_employee same-tenant positive INSERT
             // FK-PROOF: fk_employee_role_role same-tenant positive INSERT
             // FK-PROOF: fk_employee_role_assigned_by same-tenant positive INSERT
+            // FK-PROOF: fk_employee_role_revoked_by same-tenant positive INSERT
             // FK-PROOF: fk_employee_role_revoked_by nullable-reference accepted
             db.update("""
                     INSERT INTO employee_role_assignments

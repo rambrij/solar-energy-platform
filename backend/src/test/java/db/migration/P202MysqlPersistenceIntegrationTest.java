@@ -1324,6 +1324,8 @@ class P202MysqlPersistenceIntegrationTest {
                           (996032,996002,'p2-role-b','P2 Role B','p2-composite-b','p2-composite-b'),
                           (996033,996001,'p2-role-a2','P2 Role A2','p2-composite-a','p2-composite-a')
                     """);
+            // FK-PROOF: fk_vendor_role_permission_role same-tenant positive INSERT
+            // FK-PROOF: fk_vendor_role_permission_actor same-tenant positive INSERT
             db.update("""
                     INSERT INTO vendor_role_permissions(tenant_id,role_id,permission,created_by)
                     VALUES(996001,996031,'INVENTORY_VIEW','p2-composite-a')
@@ -1691,19 +1693,33 @@ class P202MysqlPersistenceIntegrationTest {
             assertForeignKeyRejected("vendor_roles.updated_by UPDATE",
                     () -> db.update("UPDATE vendor_roles SET updated_by='p2-composite-b' WHERE id=996031"));
 
-            // vendor_role_permissions -> tenant-owned role and tenant-owned actor
+            // vendor_role_permissions -> tenant-owned role and tenant-owned actor.
+            // Keep the other FK's tuple valid on each probe.
+            // FK-PROOF: fk_vendor_role_permission_role foreign-parent INSERT
             assertForeignKeyRejected("vendor_role_permissions.role INSERT", () -> db.update("""
                     INSERT INTO vendor_role_permissions(tenant_id,role_id,permission,created_by)
                     VALUES(996001,996032,'POS_VIEW','p2-composite-a')
                     """));
+            // FK-PROOF: fk_vendor_role_permission_actor foreign-parent INSERT
             assertForeignKeyRejected("vendor_role_permissions.actor INSERT", () -> db.update("""
                     INSERT INTO vendor_role_permissions(tenant_id,role_id,permission,created_by)
                     VALUES(996001,996031,'CATALOG_PROMOTION_MANAGE','p2-composite-b')
                     """));
+            // FK-PROOF: fk_vendor_role_permission_role foreign-parent UPDATE
             assertForeignKeyRejected("vendor_role_permissions.role UPDATE",
                     () -> db.update("UPDATE vendor_role_permissions SET role_id=996032 WHERE tenant_id=996001 AND permission='INVENTORY_VIEW'"));
+            // FK-PROOF: fk_vendor_role_permission_actor foreign-parent UPDATE
             assertForeignKeyRejected("vendor_role_permissions.actor UPDATE",
                     () -> db.update("UPDATE vendor_role_permissions SET created_by='p2-composite-b' WHERE tenant_id=996001 AND permission='INVENTORY_VIEW'"));
+
+            // Change tenant while keeping the sibling FK valid, so the failing
+            // relationship is individually attributable to the named edge.
+            // FK-PROOF: fk_vendor_role_permission_role tenant-substitution UPDATE
+            assertForeignKeyRejected("vendor_role_permissions.role tenant-substitution UPDATE",
+                    () -> db.update("UPDATE vendor_role_permissions SET tenant_id=996002,created_by='p2-composite-b' WHERE tenant_id=996001 AND permission='INVENTORY_VIEW'"));
+            // FK-PROOF: fk_vendor_role_permission_actor tenant-substitution UPDATE
+            assertForeignKeyRejected("vendor_role_permissions.actor tenant-substitution UPDATE",
+                    () -> db.update("UPDATE vendor_role_permissions SET tenant_id=996002,role_id=996032 WHERE tenant_id=996001 AND permission='INVENTORY_VIEW'"));
 
             // Employee-role assignment covers employee, role, assigned_by and
             // nullable revoked_by as independent composite ownership edges.

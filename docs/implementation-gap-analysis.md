@@ -509,3 +509,12 @@ No production authorization policy, tenant boundary, permission grant, repositor
 - GAP-01 remains IN PROGRESS: these four service methods add targeted direct-denial evidence but do not complete the full persisted role × tenant × branch × assigned-resource selector matrix or the remaining 407-method evidence classification.
 
 No production authorization policy, permission grant, tenant boundary, query, schema, API or business rule was changed in this increment.
+
+
+## 32. GAP-01 return lifecycle and stock-receipt denial increment — 2026-12-07
+
+- Added direct service-denial coverage for all five `ReturnService` public methods: `eligibility`, `create`, `review`, `inspect` and `get`. Each call with a valid vendor actor missing the return-specific grants is rejected with 403 before return, item, event, sale-access or inventory persistence collaborators are called.
+- Extended `StockReceivingServiceTest` to verify that `list` denies an actor without `INVENTORY_VIEW` before querying the receipt repository. The existing direct `receive` denial before receipt/inventory access remains.
+- GAP-01 remains IN PROGRESS. The new checks close only these named method slices; they do not complete INV-SVC-007's full persisted role × tenant × branch × assigned-resource selector matrix or INV-SVC-008's remaining method-level caller/denial reconciliation.
+
+No production authorization, tenant boundary, permission grant, schema, API or business workflow was changed in this increment.

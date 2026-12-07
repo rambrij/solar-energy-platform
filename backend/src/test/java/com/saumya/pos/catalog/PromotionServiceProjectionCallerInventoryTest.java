@@ -1,5 +1,6 @@
 package com.saumya.pos.catalog;
 
+import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
@@ -52,7 +53,7 @@ class PromotionServiceProjectionCallerInventoryTest {
             for (Path source : paths.filter(Files::isRegularFile)
                     .filter(path -> path.toString().endsWith(".java")).toList()) {
                 if (invocation.matcher(Files.readString(source)).find()) {
-                    callSites.add(sourceRoot.relativize(source).toString().replace('\\\\', '/'));
+                    callSites.add(sourceRoot.relativize(source).toString().replace(File.separatorChar, '/'));
                 }
             }
         }

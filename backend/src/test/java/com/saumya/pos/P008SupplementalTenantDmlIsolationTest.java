@@ -425,6 +425,13 @@ class P008SupplementalTenantDmlIsolationTest {
         rejects("inventory ledger UPDATE mismatched order stock branch", () -> db.update(
             "UPDATE inventory_ledger SET order_id=? WHERE tenant_id=? AND branch_id=? AND product_id=?",
             alternateOrderA, VENDOR_A_TENANT, VENDOR_A_BRANCH, VENDOR_A_PRODUCT_ID));
+        // Keep tenant-B branch, product and POS location valid; only order.stock_branch_id differs.
+        // FK-PROOF: fk_inventory_ledger_order_stock_branch tenant-substitution UPDATE
+        rejects("inventory ledger stock branch tenant substitution", () -> db.update("""
+            UPDATE inventory_ledger SET tenant_id=?,branch_id=?,product_id=?,order_id=?
+            WHERE tenant_id=? AND branch_id=? AND product_id=? AND order_id=?
+            """, VENDOR_B_TENANT, VENDOR_B_BRANCH, VENDOR_B_PRODUCT_ID, alternateOrderB,
+            VENDOR_A_TENANT, VENDOR_A_BRANCH, VENDOR_A_PRODUCT_ID, ONLINE_A));
         // FK-PROOF: inventory_ledger_ibfk_2 foreign-parent INSERT
         rejects("inventory ledger foreign inventory product", () -> db.update(ledger,
             VENDOR_A_TENANT, VENDOR_A_BRANCH, VENDOR_B_PRODUCT_ID, ONLINE_A));
@@ -458,6 +465,13 @@ class P008SupplementalTenantDmlIsolationTest {
         rejects("reservation UPDATE mismatched order stock branch", () -> db.update("""
             UPDATE stock_reservations SET order_id=? WHERE tenant_id=? AND order_id=? AND product_id=?
             """, alternateOrderA, VENDOR_A_TENANT, ONLINE_A, VENDOR_A_PRODUCT_ID));
+        // Tenant-B branch, product and POS stock-location parents remain valid.
+        // FK-PROOF: fk_stock_reservations_order_stock_branch tenant-substitution UPDATE
+        rejects("reservation stock branch tenant substitution", () -> db.update("""
+            UPDATE stock_reservations SET tenant_id=?,branch_id=?,order_id=?,product_id=?
+            WHERE tenant_id=? AND order_id=? AND product_id=?
+            """, VENDOR_B_TENANT, VENDOR_B_BRANCH, alternateOrderB, VENDOR_B_PRODUCT_ID,
+            VENDOR_A_TENANT, ONLINE_A, VENDOR_A_PRODUCT_ID));
         // FK-PROOF: stock_reservations_ibfk_2 foreign-parent INSERT
         rejects("reservation foreign inventory product", () -> db.update(reservation,
             VENDOR_A_TENANT, ONLINE_A, VENDOR_B_PRODUCT_ID, VENDOR_A_BRANCH));

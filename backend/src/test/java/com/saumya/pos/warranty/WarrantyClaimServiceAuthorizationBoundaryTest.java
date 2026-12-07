@@ -116,6 +116,42 @@ class WarrantyClaimServiceAuthorizationBoundaryTest {
         verifyNoInteractions(db,orders,outbox,storage);
     }
 
+    @Test void vendorClaimMethodsDenyMissingOperationGrantsBeforeDatabaseOrStorageAccess(){
+        vendor(Set.of("SERVICE_UPDATE"));
+        assertThatThrownBy(()->service().vendorGet(99)).isInstanceOf(ResponseStatusException.class);
+        assertThatThrownBy(()->service().vendorEvidence(99,"evidence-1")).isInstanceOf(ResponseStatusException.class);
+
+        vendor(Set.of("SERVICE_VIEW","SERVICE_ASSIGN"));
+        assertThatThrownBy(()->service().inspect(99,new WarrantyClaimService.Inspection(
+            0,"Inspection summary","Inspection note",true))).isInstanceOf(ResponseStatusException.class);
+        assertThatThrownBy(()->service().uploadVendorEvidence(99,"evidence.pdf","application/pdf",
+            new byte[]{'%', 'P','D','F'},true)).isInstanceOf(ResponseStatusException.class);
+
+        vendor(Set.of("SERVICE_VIEW","SERVICE_UPDATE"));
+        assertThatThrownBy(()->service().decide(99,new WarrantyClaimService.Decision(
+            0,"APPROVED","REPAIR","Decision reason"))).isInstanceOf(ResponseStatusException.class);
+        assertThatThrownBy(()->service().resolve(99,new WarrantyClaimService.Resolution(
+            0,"Resolution note"))).isInstanceOf(ResponseStatusException.class);
+        verifyNoInteractions(db,orders,outbox,storage,serviceSla);
+    }
+
+    @Test void customerClaimListsAndEvidenceRejectMismatchedIdentityBeforeOwnershipLookup(){
+        customer("different@example.test");
+        assertThatThrownBy(()->service().customerList("customer@example.test"))
+            .isInstanceOf(ResponseStatusException.class);
+        assertThatThrownBy(()->service().customerGet("customer@example.test",99))
+            .isInstanceOf(ResponseStatusException.class);
+        assertThatThrownBy(()->service().customerEvidence("customer@example.test",99,"evidence-1"))
+            .isInstanceOf(ResponseStatusException.class);
+        assertThatThrownBy(()->service().submit("customer@example.test",
+            new WarrantyClaimService.Create(99,"Panel issue","Customer claim")))
+            .isInstanceOf(ResponseStatusException.class);
+        assertThatThrownBy(()->service().uploadCustomerEvidence("customer@example.test",99,
+            "evidence.pdf","application/pdf",new byte[]{'%', 'P','D','F'}))
+            .isInstanceOf(ResponseStatusException.class);
+        verifyNoInteractions(db,orders,outbox,storage,serviceSla);
+    }
+
     @Test void serviceEngineerCannotAssignWithoutServiceAssign(){
         vendor(Set.of("SERVICE_VIEW","SERVICE_UPDATE"));
         assertThatThrownBy(()->service().assign(9,new WarrantyClaimService.Assignment(0,"other@vendor.test","Assign")))

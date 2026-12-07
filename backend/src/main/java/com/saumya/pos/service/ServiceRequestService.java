@@ -245,12 +245,18 @@ public class ServiceRequestService {
         if (id <= 0 || input == null) throw bad("Service request ID and status update are required");
         String next = input.status() == null ? "" : input.status().strip().toUpperCase(Locale.ROOT);
         String note = clean(input.note(), 1000, "Service progress note");
+        if (!Set.of("TRIAGED", "IN_PROGRESS", "WAITING_CUSTOMER", "WAITING_PARTS",
+                "RESOLVED", "CLOSED").contains(next))
+            throw conflict("Invalid service request transition");
+        if (Set.of("RESOLVED", "CLOSED").contains(next)) actor.requirePermission("SERVICE_RESOLVE");
+        else actor.requirePermission("SERVICE_UPDATE");
+
         Map<String,Object> row = lockRequest(actor, id);
         String current = (String) row.get("status");
         requireRequestScope(actor, (String) row.get("assigned_to"));
         if (input.expectedVersion() != ((Number) row.get("version")).longValue())
             throw conflict("Service request changed; reload before saving");
-        validateTransition(actor, current, next);
+        validateTransition(current, next);
         Instant now = clock.instant();
         Timestamp resolvedAt = "RESOLVED".equals(next) ? Timestamp.from(now)
             : "CLOSED".equals(next) ? (Timestamp) row.get("resolved_at") : null;
@@ -342,7 +348,7 @@ public class ServiceRequestService {
             throw bad("Assigned service employee must be enabled and have SERVICE_VIEW");
     }
 
-    private void validateTransition(AuthorizationContext.Context actor, String current, String next) {
+    private void validateTransition(String current, String next) {
         boolean allowed = switch (current) {
             case "OPEN" -> "TRIAGED".equals(next);
             case "TRIAGED" -> "IN_PROGRESS".equals(next);
@@ -353,8 +359,6 @@ public class ServiceRequestService {
             default -> false;
         };
         if (!allowed) throw conflict("Invalid service request transition: " + current + " to " + next);
-        if (Set.of("RESOLVED", "CLOSED").contains(next)) actor.requirePermission("SERVICE_RESOLVE");
-        else actor.requirePermission("SERVICE_UPDATE");
     }
 
     private void appendEvent(long tenantId, long id, String actorType, String actorId,

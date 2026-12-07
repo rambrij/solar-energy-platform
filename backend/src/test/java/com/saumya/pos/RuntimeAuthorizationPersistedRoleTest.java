@@ -434,7 +434,7 @@ class RuntimeAuthorizationPersistedRoleTest {
 
     @Test
     @org.springframework.transaction.annotation.Transactional
-    void persistedServiceVisitAssignmentRestrictsSameRolePeersOnListAndIdSelectors() throws Exception {
+    void persistedServiceRequestAndVisitAssignmentsRestrictSameRolePeersOnListAndIdSelectors() throws Exception {
         String peer = "runtime.service-visit.peer@example.test";
         String peerPassword = "RuntimeServiceVisitPeerPassword!2026";
         long peerUserId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM users", Long.class);
@@ -483,16 +483,16 @@ class RuntimeAuthorizationPersistedRoleTest {
             "runtime-service-visit-peer", "d".repeat(64));
 
         String insertRequest = """
-            INSERT INTO service_requests(request_key,tenant_id,order_id,subject,description,
+            INSERT INTO service_requests(request_key,tenant_id,order_id,subject,description,assigned_to,
                 created_by,created_by_actor,updated_by,updated_by_actor,created_at,updated_at)
-            VALUES(?,?,?,?,?,?, 'CUSTOMER',?, 'CUSTOMER',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)
+            VALUES(?,?,?,?,?,?,?, 'CUSTOMER',?, 'CUSTOMER',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)
             """;
         db.update(insertRequest, UUID.randomUUID().toString(), 91001L, primaryOrderId,
-            "Primary assigned service request", "Runtime service visit assignment probe",
-            customerUsername, customerUsername);
+            "Primary assigned service request", "Runtime service request assignment probe",
+            USER, customerUsername, customerUsername);
         db.update(insertRequest, UUID.randomUUID().toString(), 91001L, peerOrderId,
-            "Peer assigned service request", "Runtime service visit assignment probe",
-            customerUsername, customerUsername);
+            "Peer assigned service request", "Runtime service request assignment probe",
+            peer, customerUsername, customerUsername);
         long primaryRequestId = db.queryForObject(
             "SELECT id FROM service_requests WHERE tenant_id=91001 AND order_id=?",
             Long.class, primaryOrderId);
@@ -520,6 +520,31 @@ class RuntimeAuthorizationPersistedRoleTest {
 
         String primaryToken = bearerToken();
         String peerToken = bearerToken(peer, peerPassword);
+
+        JsonNode primaryRequests = json.readTree(mvc.perform(get("/api/v1/vendor/service-requests")
+                .header("Authorization", "Bearer " + primaryToken))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(primaryRequests).hasSize(1);
+        assertThat(primaryRequests.get(0).path("id").asLong()).isEqualTo(primaryRequestId);
+
+        JsonNode peerRequests = json.readTree(mvc.perform(get("/api/v1/vendor/service-requests")
+                .header("Authorization", "Bearer " + peerToken))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(peerRequests).hasSize(1);
+        assertThat(peerRequests.get(0).path("id").asLong()).isEqualTo(peerRequestId);
+
+        mvc.perform(get("/api/v1/vendor/service-requests/" + primaryRequestId)
+                .header("Authorization", "Bearer " + primaryToken))
+            .andExpect(status().isOk());
+        mvc.perform(get("/api/v1/vendor/service-requests/" + peerRequestId)
+                .header("Authorization", "Bearer " + primaryToken))
+            .andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/vendor/service-requests/" + peerRequestId)
+                .header("Authorization", "Bearer " + peerToken))
+            .andExpect(status().isOk());
+        mvc.perform(get("/api/v1/vendor/service-requests/" + primaryRequestId)
+                .header("Authorization", "Bearer " + peerToken))
+            .andExpect(status().isNotFound());
 
         JsonNode primaryList = json.readTree(mvc.perform(get("/api/v1/vendor/service-visits")
                 .header("Authorization", "Bearer " + primaryToken))

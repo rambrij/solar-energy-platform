@@ -50,6 +50,27 @@ class ServiceRequestServiceAuthorizationBoundaryTest {
     }
 
     @Test
+    void statusTransitionPermissionAndSupportedTargetAreCheckedBeforeRequestLookup() {
+        vendorContext(Set.of("SERVICE_RESOLVE"));
+        assertThatThrownBy(()->service().updateStatus(81,new ServiceRequestService.StatusChange(
+            0,"IN_PROGRESS","Missing update permission",true)))
+            .isInstanceOfSatisfying(ResponseStatusException.class,
+                error->assertThat(error.getStatusCode().value()).isEqualTo(403));
+
+        vendorContext(Set.of("SERVICE_UPDATE"));
+        assertThatThrownBy(()->service().updateStatus(81,new ServiceRequestService.StatusChange(
+            0,"RESOLVED","Missing resolve permission",true)))
+            .isInstanceOfSatisfying(ResponseStatusException.class,
+                error->assertThat(error.getStatusCode().value()).isEqualTo(403));
+        assertThatThrownBy(()->service().updateStatus(81,new ServiceRequestService.StatusChange(
+            0,"NOT_A_STATUS","Unsupported status",true)))
+            .isInstanceOfSatisfying(ResponseStatusException.class,
+                error->assertThat(error.getStatusCode().value()).isEqualTo(409));
+
+        verifyNoInteractions(db,orders,outbox,serviceSla);
+    }
+
+    @Test
     void vendorViewWithoutAssignIsLimitedToCasesAssignedToTheAuthenticatedEmployee() {
         vendorContext(Set.of("SERVICE_VIEW"));
         when(db.queryForList(contains("WHERE tenant_id=? AND assigned_to=?"),

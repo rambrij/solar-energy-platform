@@ -101,6 +101,7 @@ class ServiceSlaTrustedCallerInventoryTest {
 
         assertThat(consumers).containsExactlyInAnyOrder(
             ServiceSlaEscalationController.class.getName(),
+            ServiceSlaEscalationEmailHandler.class.getName(),
             ServiceSlaEscalationWorker.class.getName());
     }
 

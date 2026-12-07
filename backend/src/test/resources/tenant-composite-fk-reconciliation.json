@@ -3146,14 +3146,31 @@
         }
       ],
       "evidence": {
-        "sameTenantPositiveInsert": "PENDING",
-        "foreignParentInsertRejected": "PENDING",
-        "foreignParentUpdateRejected": "PENDING",
-        "tenantSubstitutionUpdateRejected": "PENDING",
-        "nullableReferenceAccepted": "PENDING",
+        "sameTenantPositiveInsert": "PROVEN",
+        "foreignParentInsertRejected": "NOT_APPLICABLE",
+        "foreignParentUpdateRejected": "NOT_APPLICABLE",
+        "tenantSubstitutionUpdateRejected": "NOT_APPLICABLE",
+        "nullableReferenceAccepted": "PROVEN",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED"
+      "acceptanceStatus": "NOT_ACCEPTED",
+      "dmlEvidence": {
+        "sameTenantPositiveInsert": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P007CrmQuotationAndAuditTenantDmlIsolationTest.java",
+          "method": "posSessionAndOrderChildrenRejectForeignCashierReviewerRegisterAndSessionTuples",
+          "marker": "FK-PROOF: fk_order_stock_branch same-tenant positive INSERT"
+        },
+        "nullableReferenceAccepted": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P007CrmQuotationAndAuditTenantDmlIsolationTest.java",
+          "method": "posSessionAndOrderChildrenRejectForeignCashierReviewerRegisterAndSessionTuples",
+          "marker": "FK-PROOF: fk_order_stock_branch nullable-reference accepted"
+        }
+      },
+      "nonApplicableEvidence": {
+        "foreignParentInsertRejected": "The same child column (tenant_id,stock_branch_id) is also constrained to pos_stock_locations(tenant_id,branch_id). Every pos_stock_locations row is itself constrained to branches(tenant_id,id), so a valid, more-specific POS stock-location parent necessarily guarantees the direct branch FK. The direct branch FK cannot independently reject an INSERT or UPDATE.",
+        "foreignParentUpdateRejected": "The same child column (tenant_id,stock_branch_id) is also constrained to pos_stock_locations(tenant_id,branch_id). Every pos_stock_locations row is itself constrained to branches(tenant_id,id), so a valid, more-specific POS stock-location parent necessarily guarantees the direct branch FK. The direct branch FK cannot independently reject an INSERT or UPDATE.",
+        "tenantSubstitutionUpdateRejected": "The same child column (tenant_id,stock_branch_id) is also constrained to pos_stock_locations(tenant_id,branch_id). Every pos_stock_locations row is itself constrained to branches(tenant_id,id), so a valid, more-specific POS stock-location parent necessarily guarantees the direct branch FK. The direct branch FK cannot independently reject an INSERT or UPDATE."
+      }
     },
     {
       "id": "fk_orders_inventory_stock_location",
@@ -3234,14 +3251,41 @@
         }
       ],
       "evidence": {
-        "sameTenantPositiveInsert": "PENDING",
-        "foreignParentInsertRejected": "PENDING",
-        "foreignParentUpdateRejected": "PENDING",
-        "tenantSubstitutionUpdateRejected": "PENDING",
-        "nullableReferenceAccepted": "PENDING",
+        "sameTenantPositiveInsert": "PROVEN",
+        "foreignParentInsertRejected": "PROVEN",
+        "foreignParentUpdateRejected": "PROVEN",
+        "tenantSubstitutionUpdateRejected": "PROVEN",
+        "nullableReferenceAccepted": "PROVEN",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED"
+      "acceptanceStatus": "NOT_ACCEPTED",
+      "dmlEvidence": {
+        "sameTenantPositiveInsert": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P007CrmQuotationAndAuditTenantDmlIsolationTest.java",
+          "method": "posSessionAndOrderChildrenRejectForeignCashierReviewerRegisterAndSessionTuples",
+          "marker": "FK-PROOF: fk_orders_inventory_stock_location same-tenant positive INSERT"
+        },
+        "nullableReferenceAccepted": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P007CrmQuotationAndAuditTenantDmlIsolationTest.java",
+          "method": "posSessionAndOrderChildrenRejectForeignCashierReviewerRegisterAndSessionTuples",
+          "marker": "FK-PROOF: fk_orders_inventory_stock_location nullable-reference accepted"
+        },
+        "foreignParentInsertRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P007CrmQuotationAndAuditTenantDmlIsolationTest.java",
+          "method": "posSessionAndOrderChildrenRejectForeignCashierReviewerRegisterAndSessionTuples",
+          "marker": "FK-PROOF: fk_orders_inventory_stock_location foreign-parent INSERT"
+        },
+        "foreignParentUpdateRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P007CrmQuotationAndAuditTenantDmlIsolationTest.java",
+          "method": "posSessionAndOrderChildrenRejectForeignCashierReviewerRegisterAndSessionTuples",
+          "marker": "FK-PROOF: fk_orders_inventory_stock_location foreign-parent UPDATE"
+        },
+        "tenantSubstitutionUpdateRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P007CrmQuotationAndAuditTenantDmlIsolationTest.java",
+          "method": "posSessionAndOrderChildrenRejectForeignCashierReviewerRegisterAndSessionTuples",
+          "marker": "FK-PROOF: fk_orders_inventory_stock_location tenant-substitution UPDATE"
+        }
+      }
     },
     {
       "id": "fk_orders_pos_branch_stock_location",
@@ -3322,14 +3366,41 @@
         }
       ],
       "evidence": {
-        "sameTenantPositiveInsert": "PENDING",
-        "foreignParentInsertRejected": "PENDING",
-        "foreignParentUpdateRejected": "PENDING",
-        "tenantSubstitutionUpdateRejected": "PENDING",
-        "nullableReferenceAccepted": "PENDING",
+        "sameTenantPositiveInsert": "PROVEN",
+        "foreignParentInsertRejected": "PROVEN",
+        "foreignParentUpdateRejected": "PROVEN",
+        "tenantSubstitutionUpdateRejected": "PROVEN",
+        "nullableReferenceAccepted": "PROVEN",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED"
+      "acceptanceStatus": "NOT_ACCEPTED",
+      "dmlEvidence": {
+        "sameTenantPositiveInsert": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P007CrmQuotationAndAuditTenantDmlIsolationTest.java",
+          "method": "posSessionAndOrderChildrenRejectForeignCashierReviewerRegisterAndSessionTuples",
+          "marker": "FK-PROOF: fk_orders_pos_branch_stock_location same-tenant positive INSERT"
+        },
+        "nullableReferenceAccepted": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P007CrmQuotationAndAuditTenantDmlIsolationTest.java",
+          "method": "posSessionAndOrderChildrenRejectForeignCashierReviewerRegisterAndSessionTuples",
+          "marker": "FK-PROOF: fk_orders_pos_branch_stock_location nullable-reference accepted"
+        },
+        "foreignParentInsertRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P007CrmQuotationAndAuditTenantDmlIsolationTest.java",
+          "method": "posSessionAndOrderChildrenRejectForeignCashierReviewerRegisterAndSessionTuples",
+          "marker": "FK-PROOF: fk_orders_pos_branch_stock_location foreign-parent INSERT"
+        },
+        "foreignParentUpdateRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P007CrmQuotationAndAuditTenantDmlIsolationTest.java",
+          "method": "posSessionAndOrderChildrenRejectForeignCashierReviewerRegisterAndSessionTuples",
+          "marker": "FK-PROOF: fk_orders_pos_branch_stock_location foreign-parent UPDATE"
+        },
+        "tenantSubstitutionUpdateRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P007CrmQuotationAndAuditTenantDmlIsolationTest.java",
+          "method": "posSessionAndOrderChildrenRejectForeignCashierReviewerRegisterAndSessionTuples",
+          "marker": "FK-PROOF: fk_orders_pos_branch_stock_location tenant-substitution UPDATE"
+        }
+      }
     },
     {
       "id": "orders_ibfk_1",
@@ -3416,14 +3487,41 @@
         }
       ],
       "evidence": {
-        "sameTenantPositiveInsert": "PENDING",
-        "foreignParentInsertRejected": "PENDING",
-        "foreignParentUpdateRejected": "PENDING",
-        "tenantSubstitutionUpdateRejected": "PENDING",
-        "nullableReferenceAccepted": "PENDING",
+        "sameTenantPositiveInsert": "PROVEN",
+        "foreignParentInsertRejected": "PROVEN",
+        "foreignParentUpdateRejected": "PROVEN",
+        "tenantSubstitutionUpdateRejected": "PROVEN",
+        "nullableReferenceAccepted": "PROVEN",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED"
+      "acceptanceStatus": "NOT_ACCEPTED",
+      "dmlEvidence": {
+        "sameTenantPositiveInsert": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P007CrmQuotationAndAuditTenantDmlIsolationTest.java",
+          "method": "posSessionAndOrderChildrenRejectForeignCashierReviewerRegisterAndSessionTuples",
+          "marker": "FK-PROOF: orders_ibfk_1 same-tenant positive INSERT"
+        },
+        "nullableReferenceAccepted": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P007CrmQuotationAndAuditTenantDmlIsolationTest.java",
+          "method": "posSessionAndOrderChildrenRejectForeignCashierReviewerRegisterAndSessionTuples",
+          "marker": "FK-PROOF: orders_ibfk_1 nullable-reference accepted"
+        },
+        "foreignParentInsertRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P007CrmQuotationAndAuditTenantDmlIsolationTest.java",
+          "method": "posSessionAndOrderChildrenRejectForeignCashierReviewerRegisterAndSessionTuples",
+          "marker": "FK-PROOF: orders_ibfk_1 foreign-parent INSERT"
+        },
+        "foreignParentUpdateRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P007CrmQuotationAndAuditTenantDmlIsolationTest.java",
+          "method": "posSessionAndOrderChildrenRejectForeignCashierReviewerRegisterAndSessionTuples",
+          "marker": "FK-PROOF: orders_ibfk_1 foreign-parent UPDATE"
+        },
+        "tenantSubstitutionUpdateRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P007CrmQuotationAndAuditTenantDmlIsolationTest.java",
+          "method": "posSessionAndOrderChildrenRejectForeignCashierReviewerRegisterAndSessionTuples",
+          "marker": "FK-PROOF: orders_ibfk_1 tenant-substitution UPDATE"
+        }
+      }
     },
     {
       "id": "fk_cash_movement_session",

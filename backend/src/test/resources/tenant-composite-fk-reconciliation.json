@@ -12015,14 +12015,35 @@
         }
       ],
       "evidence": {
-        "sameTenantPositiveInsert": "PENDING",
-        "foreignParentInsertRejected": "PENDING",
-        "foreignParentUpdateRejected": "PENDING",
-        "tenantSubstitutionUpdateRejected": "PENDING",
+        "sameTenantPositiveInsert": "PROVEN",
+        "foreignParentInsertRejected": "PROVEN",
+        "foreignParentUpdateRejected": "NOT_APPLICABLE",
+        "tenantSubstitutionUpdateRejected": "NOT_APPLICABLE",
         "nullableReferenceAccepted": "NOT_APPLICABLE",
-        "immutableAuditOrEventUpdateDeleteRejected": "PENDING"
+        "immutableAuditOrEventUpdateDeleteRejected": "PROVEN"
       },
-      "acceptanceStatus": "NOT_ACCEPTED"
+      "acceptanceStatus": "NOT_ACCEPTED",
+      "dmlEvidence": {
+        "sameTenantPositiveInsert": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "shipmentSerialInstallationServiceAndWarrantyChildrenRejectForeignOwners",
+          "marker": "FK-PROOF: fk_shipment_serial_asset_shipment same-tenant positive INSERT"
+        },
+        "foreignParentInsertRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "shipmentSerialInstallationServiceAndWarrantyChildrenRejectForeignOwners",
+          "marker": "FK-PROOF: fk_shipment_serial_asset_shipment foreign-parent INSERT"
+        },
+        "immutableAuditOrEventUpdateDeleteRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "shipmentSerialInstallationServiceAndWarrantyChildrenRejectForeignOwners",
+          "marker": "FK-PROOF: fk_shipment_serial_asset_shipment immutable audit/event UPDATE DELETE rejection"
+        }
+      },
+      "nonApplicableEvidence": {
+        "foreignParentUpdateRejected": "The child table shipment_serial_assets is append-only. Its MySQL BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644 before FK validation, so a foreign-parent or tenant-substitution UPDATE cannot isolate this relationship. The linked test calls ImmutableTenantAuditAssertions.assertAppendOnly, which independently verifies no-op UPDATE, tenant-changing UPDATE and DELETE rejection.",
+        "tenantSubstitutionUpdateRejected": "The child table shipment_serial_assets is append-only. Its MySQL BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644 before FK validation, so a foreign-parent or tenant-substitution UPDATE cannot isolate this relationship. The linked test calls ImmutableTenantAuditAssertions.assertAppendOnly, which independently verifies no-op UPDATE, tenant-changing UPDATE and DELETE rejection."
+      }
     },
     {
       "id": "fk_shipment_serial_asset_order",
@@ -12065,14 +12086,26 @@
         }
       ],
       "evidence": {
-        "sameTenantPositiveInsert": "PENDING",
-        "foreignParentInsertRejected": "PENDING",
-        "foreignParentUpdateRejected": "PENDING",
-        "tenantSubstitutionUpdateRejected": "PENDING",
+        "sameTenantPositiveInsert": "PROVEN",
+        "foreignParentInsertRejected": "NOT_APPLICABLE",
+        "foreignParentUpdateRejected": "NOT_APPLICABLE",
+        "tenantSubstitutionUpdateRejected": "NOT_APPLICABLE",
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "PENDING"
       },
-      "acceptanceStatus": "NOT_ACCEPTED"
+      "acceptanceStatus": "NOT_ACCEPTED",
+      "dmlEvidence": {
+        "sameTenantPositiveInsert": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "shipmentSerialInstallationServiceAndWarrantyChildrenRejectForeignOwners",
+          "marker": "FK-PROOF: fk_shipment_serial_asset_order same-tenant positive INSERT"
+        }
+      },
+      "nonApplicableEvidence": {
+        "foreignParentInsertRejected": "Every shipment_serial_assets row must also reference order_items(tenant_id,order_id,product_id). That parent row itself references orders(tenant_id,order_id) and products(tenant_id,product_id), so a valid composite order-item reference necessarily satisfies the separate order/product FK. The separate constraint is structurally implied and cannot independently reject an INSERT.",
+        "foreignParentUpdateRejected": "The child table shipment_serial_assets is append-only. Its MySQL BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644 before FK validation, so a foreign-parent or tenant-substitution UPDATE cannot isolate this relationship. The linked test calls ImmutableTenantAuditAssertions.assertAppendOnly, which independently verifies no-op UPDATE, tenant-changing UPDATE and DELETE rejection.",
+        "tenantSubstitutionUpdateRejected": "The child table shipment_serial_assets is append-only. Its MySQL BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644 before FK validation, so a foreign-parent or tenant-substitution UPDATE cannot isolate this relationship. The linked test calls ImmutableTenantAuditAssertions.assertAppendOnly, which independently verifies no-op UPDATE, tenant-changing UPDATE and DELETE rejection."
+      }
     },
     {
       "id": "fk_shipment_serial_asset_order_item",
@@ -12117,14 +12150,35 @@
         }
       ],
       "evidence": {
-        "sameTenantPositiveInsert": "PENDING",
-        "foreignParentInsertRejected": "PENDING",
-        "foreignParentUpdateRejected": "PENDING",
-        "tenantSubstitutionUpdateRejected": "PENDING",
+        "sameTenantPositiveInsert": "PROVEN",
+        "foreignParentInsertRejected": "PROVEN",
+        "foreignParentUpdateRejected": "NOT_APPLICABLE",
+        "tenantSubstitutionUpdateRejected": "NOT_APPLICABLE",
         "nullableReferenceAccepted": "NOT_APPLICABLE",
-        "immutableAuditOrEventUpdateDeleteRejected": "PENDING"
+        "immutableAuditOrEventUpdateDeleteRejected": "PROVEN"
       },
-      "acceptanceStatus": "NOT_ACCEPTED"
+      "acceptanceStatus": "NOT_ACCEPTED",
+      "dmlEvidence": {
+        "sameTenantPositiveInsert": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "shipmentSerialInstallationServiceAndWarrantyChildrenRejectForeignOwners",
+          "marker": "FK-PROOF: fk_shipment_serial_asset_order_item same-tenant positive INSERT"
+        },
+        "foreignParentInsertRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "shipmentSerialInstallationServiceAndWarrantyChildrenRejectForeignOwners",
+          "marker": "FK-PROOF: fk_shipment_serial_asset_order_item foreign-parent INSERT"
+        },
+        "immutableAuditOrEventUpdateDeleteRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "shipmentSerialInstallationServiceAndWarrantyChildrenRejectForeignOwners",
+          "marker": "FK-PROOF: fk_shipment_serial_asset_order_item immutable audit/event UPDATE DELETE rejection"
+        }
+      },
+      "nonApplicableEvidence": {
+        "foreignParentUpdateRejected": "The child table shipment_serial_assets is append-only. Its MySQL BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644 before FK validation, so a foreign-parent or tenant-substitution UPDATE cannot isolate this relationship. The linked test calls ImmutableTenantAuditAssertions.assertAppendOnly, which independently verifies no-op UPDATE, tenant-changing UPDATE and DELETE rejection.",
+        "tenantSubstitutionUpdateRejected": "The child table shipment_serial_assets is append-only. Its MySQL BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644 before FK validation, so a foreign-parent or tenant-substitution UPDATE cannot isolate this relationship. The linked test calls ImmutableTenantAuditAssertions.assertAppendOnly, which independently verifies no-op UPDATE, tenant-changing UPDATE and DELETE rejection."
+      }
     },
     {
       "id": "fk_shipment_serial_asset_product",
@@ -12167,14 +12221,26 @@
         }
       ],
       "evidence": {
-        "sameTenantPositiveInsert": "PENDING",
-        "foreignParentInsertRejected": "PENDING",
-        "foreignParentUpdateRejected": "PENDING",
-        "tenantSubstitutionUpdateRejected": "PENDING",
+        "sameTenantPositiveInsert": "PROVEN",
+        "foreignParentInsertRejected": "NOT_APPLICABLE",
+        "foreignParentUpdateRejected": "NOT_APPLICABLE",
+        "tenantSubstitutionUpdateRejected": "NOT_APPLICABLE",
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "PENDING"
       },
-      "acceptanceStatus": "NOT_ACCEPTED"
+      "acceptanceStatus": "NOT_ACCEPTED",
+      "dmlEvidence": {
+        "sameTenantPositiveInsert": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "shipmentSerialInstallationServiceAndWarrantyChildrenRejectForeignOwners",
+          "marker": "FK-PROOF: fk_shipment_serial_asset_product same-tenant positive INSERT"
+        }
+      },
+      "nonApplicableEvidence": {
+        "foreignParentInsertRejected": "Every shipment_serial_assets row must also reference order_items(tenant_id,order_id,product_id). That parent row itself references orders(tenant_id,order_id) and products(tenant_id,product_id), so a valid composite order-item reference necessarily satisfies the separate order/product FK. The separate constraint is structurally implied and cannot independently reject an INSERT.",
+        "foreignParentUpdateRejected": "The child table shipment_serial_assets is append-only. Its MySQL BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644 before FK validation, so a foreign-parent or tenant-substitution UPDATE cannot isolate this relationship. The linked test calls ImmutableTenantAuditAssertions.assertAppendOnly, which independently verifies no-op UPDATE, tenant-changing UPDATE and DELETE rejection.",
+        "tenantSubstitutionUpdateRejected": "The child table shipment_serial_assets is append-only. Its MySQL BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644 before FK validation, so a foreign-parent or tenant-substitution UPDATE cannot isolate this relationship. The linked test calls ImmutableTenantAuditAssertions.assertAppendOnly, which independently verifies no-op UPDATE, tenant-changing UPDATE and DELETE rejection."
+      }
     },
     {
       "id": "fk_shipment_serial_asset_actor",
@@ -12217,14 +12283,35 @@
         }
       ],
       "evidence": {
-        "sameTenantPositiveInsert": "PENDING",
-        "foreignParentInsertRejected": "PENDING",
-        "foreignParentUpdateRejected": "PENDING",
-        "tenantSubstitutionUpdateRejected": "PENDING",
+        "sameTenantPositiveInsert": "PROVEN",
+        "foreignParentInsertRejected": "PROVEN",
+        "foreignParentUpdateRejected": "NOT_APPLICABLE",
+        "tenantSubstitutionUpdateRejected": "NOT_APPLICABLE",
         "nullableReferenceAccepted": "NOT_APPLICABLE",
-        "immutableAuditOrEventUpdateDeleteRejected": "PENDING"
+        "immutableAuditOrEventUpdateDeleteRejected": "PROVEN"
       },
-      "acceptanceStatus": "NOT_ACCEPTED"
+      "acceptanceStatus": "NOT_ACCEPTED",
+      "dmlEvidence": {
+        "sameTenantPositiveInsert": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "shipmentSerialInstallationServiceAndWarrantyChildrenRejectForeignOwners",
+          "marker": "FK-PROOF: fk_shipment_serial_asset_actor same-tenant positive INSERT"
+        },
+        "foreignParentInsertRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "shipmentSerialInstallationServiceAndWarrantyChildrenRejectForeignOwners",
+          "marker": "FK-PROOF: fk_shipment_serial_asset_actor foreign-parent INSERT"
+        },
+        "immutableAuditOrEventUpdateDeleteRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "shipmentSerialInstallationServiceAndWarrantyChildrenRejectForeignOwners",
+          "marker": "FK-PROOF: fk_shipment_serial_asset_actor immutable audit/event UPDATE DELETE rejection"
+        }
+      },
+      "nonApplicableEvidence": {
+        "foreignParentUpdateRejected": "The child table shipment_serial_assets is append-only. Its MySQL BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644 before FK validation, so a foreign-parent or tenant-substitution UPDATE cannot isolate this relationship. The linked test calls ImmutableTenantAuditAssertions.assertAppendOnly, which independently verifies no-op UPDATE, tenant-changing UPDATE and DELETE rejection.",
+        "tenantSubstitutionUpdateRejected": "The child table shipment_serial_assets is append-only. Its MySQL BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644 before FK validation, so a foreign-parent or tenant-substitution UPDATE cannot isolate this relationship. The linked test calls ImmutableTenantAuditAssertions.assertAppendOnly, which independently verifies no-op UPDATE, tenant-changing UPDATE and DELETE rejection."
+      }
     },
     {
       "id": "fk_installation_serial_asset_asset",
@@ -12253,14 +12340,40 @@
         }
       ],
       "evidence": {
-        "sameTenantPositiveInsert": "PENDING",
-        "foreignParentInsertRejected": "PENDING",
-        "foreignParentUpdateRejected": "PENDING",
-        "tenantSubstitutionUpdateRejected": "PENDING",
+        "sameTenantPositiveInsert": "PROVEN",
+        "foreignParentInsertRejected": "PROVEN",
+        "foreignParentUpdateRejected": "NOT_APPLICABLE",
+        "tenantSubstitutionUpdateRejected": "NOT_APPLICABLE",
         "nullableReferenceAccepted": "NOT_APPLICABLE",
-        "immutableAuditOrEventUpdateDeleteRejected": "PENDING"
+        "immutableAuditOrEventUpdateDeleteRejected": "PROVEN"
       },
-      "acceptanceStatus": "NOT_ACCEPTED"
+      "acceptanceStatus": "NOT_ACCEPTED",
+      "dmlEvidence": {
+        "sameTenantPositiveInsert": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
+          "method": "transferSerialPositionMovementAndShipmentInstallationLinksRejectForeignParents",
+          "marker": "FK-PROOF: fk_installation_serial_asset_asset same-tenant positive INSERT"
+        },
+        "foreignParentInsertRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
+          "method": "transferSerialPositionMovementAndShipmentInstallationLinksRejectForeignParents",
+          "marker": "FK-PROOF: fk_installation_serial_asset_asset foreign-parent INSERT"
+        },
+        "foreignParentUpdateRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
+          "method": "transferSerialPositionMovementAndShipmentInstallationLinksRejectForeignParents",
+          "marker": "FK-PROOF: fk_installation_serial_asset_asset foreign-parent UPDATE"
+        },
+        "immutableAuditOrEventUpdateDeleteRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
+          "method": "transferSerialPositionMovementAndShipmentInstallationLinksRejectForeignParents",
+          "marker": "FK-PROOF: fk_installation_serial_asset_asset immutable audit/event UPDATE DELETE rejection"
+        }
+      },
+      "nonApplicableEvidence": {
+        "foreignParentUpdateRejected": "The child table installation_serial_asset_links is append-only. Its MySQL BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644 before FK validation, so a foreign-parent or tenant-substitution UPDATE cannot isolate this relationship. The linked test calls ImmutableTenantAuditAssertions.assertAppendOnly, which independently verifies no-op UPDATE, tenant-changing UPDATE and DELETE rejection.",
+        "tenantSubstitutionUpdateRejected": "The child table installation_serial_asset_links is append-only. Its MySQL BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644 before FK validation, so a foreign-parent or tenant-substitution UPDATE cannot isolate this relationship. The linked test calls ImmutableTenantAuditAssertions.assertAppendOnly, which independently verifies no-op UPDATE, tenant-changing UPDATE and DELETE rejection."
+      }
     },
     {
       "id": "fk_installation_serial_asset_job",
@@ -12289,14 +12402,40 @@
         }
       ],
       "evidence": {
-        "sameTenantPositiveInsert": "PENDING",
-        "foreignParentInsertRejected": "PENDING",
-        "foreignParentUpdateRejected": "PENDING",
-        "tenantSubstitutionUpdateRejected": "PENDING",
+        "sameTenantPositiveInsert": "PROVEN",
+        "foreignParentInsertRejected": "PROVEN",
+        "foreignParentUpdateRejected": "NOT_APPLICABLE",
+        "tenantSubstitutionUpdateRejected": "NOT_APPLICABLE",
         "nullableReferenceAccepted": "NOT_APPLICABLE",
-        "immutableAuditOrEventUpdateDeleteRejected": "PENDING"
+        "immutableAuditOrEventUpdateDeleteRejected": "PROVEN"
       },
-      "acceptanceStatus": "NOT_ACCEPTED"
+      "acceptanceStatus": "NOT_ACCEPTED",
+      "dmlEvidence": {
+        "sameTenantPositiveInsert": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
+          "method": "transferSerialPositionMovementAndShipmentInstallationLinksRejectForeignParents",
+          "marker": "FK-PROOF: fk_installation_serial_asset_job same-tenant positive INSERT"
+        },
+        "foreignParentInsertRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
+          "method": "transferSerialPositionMovementAndShipmentInstallationLinksRejectForeignParents",
+          "marker": "FK-PROOF: fk_installation_serial_asset_job foreign-parent INSERT"
+        },
+        "foreignParentUpdateRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
+          "method": "transferSerialPositionMovementAndShipmentInstallationLinksRejectForeignParents",
+          "marker": "FK-PROOF: fk_installation_serial_asset_job foreign-parent UPDATE"
+        },
+        "immutableAuditOrEventUpdateDeleteRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
+          "method": "transferSerialPositionMovementAndShipmentInstallationLinksRejectForeignParents",
+          "marker": "FK-PROOF: fk_installation_serial_asset_job immutable audit/event UPDATE DELETE rejection"
+        }
+      },
+      "nonApplicableEvidence": {
+        "foreignParentUpdateRejected": "The child table installation_serial_asset_links is append-only. Its MySQL BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644 before FK validation, so a foreign-parent or tenant-substitution UPDATE cannot isolate this relationship. The linked test calls ImmutableTenantAuditAssertions.assertAppendOnly, which independently verifies no-op UPDATE, tenant-changing UPDATE and DELETE rejection.",
+        "tenantSubstitutionUpdateRejected": "The child table installation_serial_asset_links is append-only. Its MySQL BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644 before FK validation, so a foreign-parent or tenant-substitution UPDATE cannot isolate this relationship. The linked test calls ImmutableTenantAuditAssertions.assertAppendOnly, which independently verifies no-op UPDATE, tenant-changing UPDATE and DELETE rejection."
+      }
     },
     {
       "id": "fk_installation_serial_asset_actor",
@@ -12323,14 +12462,40 @@
         }
       ],
       "evidence": {
-        "sameTenantPositiveInsert": "PENDING",
-        "foreignParentInsertRejected": "PENDING",
-        "foreignParentUpdateRejected": "PENDING",
-        "tenantSubstitutionUpdateRejected": "PENDING",
+        "sameTenantPositiveInsert": "PROVEN",
+        "foreignParentInsertRejected": "PROVEN",
+        "foreignParentUpdateRejected": "NOT_APPLICABLE",
+        "tenantSubstitutionUpdateRejected": "NOT_APPLICABLE",
         "nullableReferenceAccepted": "NOT_APPLICABLE",
-        "immutableAuditOrEventUpdateDeleteRejected": "PENDING"
+        "immutableAuditOrEventUpdateDeleteRejected": "PROVEN"
       },
-      "acceptanceStatus": "NOT_ACCEPTED"
+      "acceptanceStatus": "NOT_ACCEPTED",
+      "dmlEvidence": {
+        "sameTenantPositiveInsert": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
+          "method": "transferSerialPositionMovementAndShipmentInstallationLinksRejectForeignParents",
+          "marker": "FK-PROOF: fk_installation_serial_asset_actor same-tenant positive INSERT"
+        },
+        "foreignParentInsertRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
+          "method": "transferSerialPositionMovementAndShipmentInstallationLinksRejectForeignParents",
+          "marker": "FK-PROOF: fk_installation_serial_asset_actor foreign-parent INSERT"
+        },
+        "foreignParentUpdateRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
+          "method": "transferSerialPositionMovementAndShipmentInstallationLinksRejectForeignParents",
+          "marker": "FK-PROOF: fk_installation_serial_asset_actor foreign-parent UPDATE"
+        },
+        "immutableAuditOrEventUpdateDeleteRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
+          "method": "transferSerialPositionMovementAndShipmentInstallationLinksRejectForeignParents",
+          "marker": "FK-PROOF: fk_installation_serial_asset_actor immutable audit/event UPDATE DELETE rejection"
+        }
+      },
+      "nonApplicableEvidence": {
+        "foreignParentUpdateRejected": "The child table installation_serial_asset_links is append-only. Its MySQL BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644 before FK validation, so a foreign-parent or tenant-substitution UPDATE cannot isolate this relationship. The linked test calls ImmutableTenantAuditAssertions.assertAppendOnly, which independently verifies no-op UPDATE, tenant-changing UPDATE and DELETE rejection.",
+        "tenantSubstitutionUpdateRejected": "The child table installation_serial_asset_links is append-only. Its MySQL BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644 before FK validation, so a foreign-parent or tenant-substitution UPDATE cannot isolate this relationship. The linked test calls ImmutableTenantAuditAssertions.assertAppendOnly, which independently verifies no-op UPDATE, tenant-changing UPDATE and DELETE rejection."
+      }
     },
     {
       "id": "fk_shipment_serial_asset_event_asset",
@@ -12357,14 +12522,35 @@
         }
       ],
       "evidence": {
-        "sameTenantPositiveInsert": "PENDING",
-        "foreignParentInsertRejected": "PENDING",
-        "foreignParentUpdateRejected": "PENDING",
-        "tenantSubstitutionUpdateRejected": "PENDING",
+        "sameTenantPositiveInsert": "PROVEN",
+        "foreignParentInsertRejected": "PROVEN",
+        "foreignParentUpdateRejected": "NOT_APPLICABLE",
+        "tenantSubstitutionUpdateRejected": "NOT_APPLICABLE",
         "nullableReferenceAccepted": "NOT_APPLICABLE",
-        "immutableAuditOrEventUpdateDeleteRejected": "PENDING"
+        "immutableAuditOrEventUpdateDeleteRejected": "PROVEN"
       },
-      "acceptanceStatus": "NOT_ACCEPTED"
+      "acceptanceStatus": "NOT_ACCEPTED",
+      "dmlEvidence": {
+        "sameTenantPositiveInsert": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
+          "method": "transferSerialPositionMovementAndShipmentInstallationLinksRejectForeignParents",
+          "marker": "FK-PROOF: fk_shipment_serial_asset_event_asset same-tenant positive INSERT"
+        },
+        "foreignParentInsertRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
+          "method": "transferSerialPositionMovementAndShipmentInstallationLinksRejectForeignParents",
+          "marker": "FK-PROOF: fk_shipment_serial_asset_event_asset foreign-parent INSERT"
+        },
+        "immutableAuditOrEventUpdateDeleteRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
+          "method": "transferSerialPositionMovementAndShipmentInstallationLinksRejectForeignParents",
+          "marker": "FK-PROOF: fk_shipment_serial_asset_event_asset immutable audit/event UPDATE DELETE rejection"
+        }
+      },
+      "nonApplicableEvidence": {
+        "foreignParentUpdateRejected": "The child table shipment_serial_asset_events is append-only. Its MySQL BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644 before FK validation, so a foreign-parent or tenant-substitution UPDATE cannot isolate this relationship. The linked test calls ImmutableTenantAuditAssertions.assertAppendOnly, which independently verifies no-op UPDATE, tenant-changing UPDATE and DELETE rejection.",
+        "tenantSubstitutionUpdateRejected": "The child table shipment_serial_asset_events is append-only. Its MySQL BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644 before FK validation, so a foreign-parent or tenant-substitution UPDATE cannot isolate this relationship. The linked test calls ImmutableTenantAuditAssertions.assertAppendOnly, which independently verifies no-op UPDATE, tenant-changing UPDATE and DELETE rejection."
+      }
     },
     {
       "id": "fk_shipment_serial_asset_event_actor",
@@ -12391,14 +12577,35 @@
         }
       ],
       "evidence": {
-        "sameTenantPositiveInsert": "PENDING",
-        "foreignParentInsertRejected": "PENDING",
-        "foreignParentUpdateRejected": "PENDING",
-        "tenantSubstitutionUpdateRejected": "PENDING",
+        "sameTenantPositiveInsert": "PROVEN",
+        "foreignParentInsertRejected": "PROVEN",
+        "foreignParentUpdateRejected": "NOT_APPLICABLE",
+        "tenantSubstitutionUpdateRejected": "NOT_APPLICABLE",
         "nullableReferenceAccepted": "NOT_APPLICABLE",
-        "immutableAuditOrEventUpdateDeleteRejected": "PENDING"
+        "immutableAuditOrEventUpdateDeleteRejected": "PROVEN"
       },
-      "acceptanceStatus": "NOT_ACCEPTED"
+      "acceptanceStatus": "NOT_ACCEPTED",
+      "dmlEvidence": {
+        "sameTenantPositiveInsert": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
+          "method": "transferSerialPositionMovementAndShipmentInstallationLinksRejectForeignParents",
+          "marker": "FK-PROOF: fk_shipment_serial_asset_event_actor same-tenant positive INSERT"
+        },
+        "foreignParentInsertRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
+          "method": "transferSerialPositionMovementAndShipmentInstallationLinksRejectForeignParents",
+          "marker": "FK-PROOF: fk_shipment_serial_asset_event_actor foreign-parent INSERT"
+        },
+        "immutableAuditOrEventUpdateDeleteRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
+          "method": "transferSerialPositionMovementAndShipmentInstallationLinksRejectForeignParents",
+          "marker": "FK-PROOF: fk_shipment_serial_asset_event_actor immutable audit/event UPDATE DELETE rejection"
+        }
+      },
+      "nonApplicableEvidence": {
+        "foreignParentUpdateRejected": "The child table shipment_serial_asset_events is append-only. Its MySQL BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644 before FK validation, so a foreign-parent or tenant-substitution UPDATE cannot isolate this relationship. The linked test calls ImmutableTenantAuditAssertions.assertAppendOnly, which independently verifies no-op UPDATE, tenant-changing UPDATE and DELETE rejection.",
+        "tenantSubstitutionUpdateRejected": "The child table shipment_serial_asset_events is append-only. Its MySQL BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644 before FK validation, so a foreign-parent or tenant-substitution UPDATE cannot isolate this relationship. The linked test calls ImmutableTenantAuditAssertions.assertAppendOnly, which independently verifies no-op UPDATE, tenant-changing UPDATE and DELETE rejection."
+      }
     },
     {
       "id": "fk_inventory_receipt_serial_asset_receipt",
@@ -12437,14 +12644,35 @@
         }
       ],
       "evidence": {
-        "sameTenantPositiveInsert": "PENDING",
-        "foreignParentInsertRejected": "PENDING",
-        "foreignParentUpdateRejected": "PENDING",
-        "tenantSubstitutionUpdateRejected": "PENDING",
+        "sameTenantPositiveInsert": "PROVEN",
+        "foreignParentInsertRejected": "PROVEN",
+        "foreignParentUpdateRejected": "NOT_APPLICABLE",
+        "tenantSubstitutionUpdateRejected": "NOT_APPLICABLE",
         "nullableReferenceAccepted": "NOT_APPLICABLE",
-        "immutableAuditOrEventUpdateDeleteRejected": "PENDING"
+        "immutableAuditOrEventUpdateDeleteRejected": "PROVEN"
       },
-      "acceptanceStatus": "NOT_ACCEPTED"
+      "acceptanceStatus": "NOT_ACCEPTED",
+      "dmlEvidence": {
+        "sameTenantPositiveInsert": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "shipmentSerialInstallationServiceAndWarrantyChildrenRejectForeignOwners",
+          "marker": "FK-PROOF: fk_inventory_receipt_serial_asset_receipt same-tenant positive INSERT"
+        },
+        "foreignParentInsertRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "shipmentSerialInstallationServiceAndWarrantyChildrenRejectForeignOwners",
+          "marker": "FK-PROOF: fk_inventory_receipt_serial_asset_receipt foreign-parent INSERT"
+        },
+        "immutableAuditOrEventUpdateDeleteRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "shipmentSerialInstallationServiceAndWarrantyChildrenRejectForeignOwners",
+          "marker": "FK-PROOF: fk_inventory_receipt_serial_asset_receipt immutable audit/event UPDATE DELETE rejection"
+        }
+      },
+      "nonApplicableEvidence": {
+        "foreignParentUpdateRejected": "The child table inventory_receipt_serial_assets is append-only. Its MySQL BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644 before FK validation, so a foreign-parent or tenant-substitution UPDATE cannot isolate this relationship. The linked test calls ImmutableTenantAuditAssertions.assertAppendOnly, which independently verifies no-op UPDATE, tenant-changing UPDATE and DELETE rejection.",
+        "tenantSubstitutionUpdateRejected": "The child table inventory_receipt_serial_assets is append-only. Its MySQL BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644 before FK validation, so a foreign-parent or tenant-substitution UPDATE cannot isolate this relationship. The linked test calls ImmutableTenantAuditAssertions.assertAppendOnly, which independently verifies no-op UPDATE, tenant-changing UPDATE and DELETE rejection."
+      }
     },
     {
       "id": "fk_inventory_receipt_serial_asset_product",
@@ -12479,14 +12707,31 @@
         }
       ],
       "evidence": {
-        "sameTenantPositiveInsert": "PENDING",
-        "foreignParentInsertRejected": "PENDING",
-        "foreignParentUpdateRejected": "PENDING",
-        "tenantSubstitutionUpdateRejected": "PENDING",
+        "sameTenantPositiveInsert": "PROVEN",
+        "foreignParentInsertRejected": "NOT_APPLICABLE",
+        "foreignParentUpdateRejected": "NOT_APPLICABLE",
+        "tenantSubstitutionUpdateRejected": "NOT_APPLICABLE",
         "nullableReferenceAccepted": "NOT_APPLICABLE",
-        "immutableAuditOrEventUpdateDeleteRejected": "PENDING"
+        "immutableAuditOrEventUpdateDeleteRejected": "PROVEN"
       },
-      "acceptanceStatus": "NOT_ACCEPTED"
+      "acceptanceStatus": "NOT_ACCEPTED",
+      "dmlEvidence": {
+        "sameTenantPositiveInsert": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "shipmentSerialInstallationServiceAndWarrantyChildrenRejectForeignOwners",
+          "marker": "FK-PROOF: fk_inventory_receipt_serial_asset_product same-tenant positive INSERT"
+        },
+        "immutableAuditOrEventUpdateDeleteRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "shipmentSerialInstallationServiceAndWarrantyChildrenRejectForeignOwners",
+          "marker": "FK-PROOF: fk_inventory_receipt_serial_asset_product immutable audit/event UPDATE DELETE rejection"
+        }
+      },
+      "nonApplicableEvidence": {
+        "foreignParentInsertRejected": "The child FK (tenant_id,branch_id,receipt_id,product_id) references inventory_receipts, and inventory_receipts itself has a tenant-qualified FK (tenant_id,product_id) to products. The receipt FK therefore guarantees the same product parent; the direct child-to-products FK is structurally implied and cannot independently reject an INSERT.",
+        "foreignParentUpdateRejected": "The child table inventory_receipt_serial_assets is append-only. Its MySQL BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644 before FK validation, so a foreign-parent or tenant-substitution UPDATE cannot isolate this relationship. The linked test calls ImmutableTenantAuditAssertions.assertAppendOnly, which independently verifies no-op UPDATE, tenant-changing UPDATE and DELETE rejection.",
+        "tenantSubstitutionUpdateRejected": "The child table inventory_receipt_serial_assets is append-only. Its MySQL BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644 before FK validation, so a foreign-parent or tenant-substitution UPDATE cannot isolate this relationship. The linked test calls ImmutableTenantAuditAssertions.assertAppendOnly, which independently verifies no-op UPDATE, tenant-changing UPDATE and DELETE rejection."
+      }
     },
     {
       "id": "fk_inventory_receipt_serial_asset_actor",
@@ -12521,14 +12766,35 @@
         }
       ],
       "evidence": {
-        "sameTenantPositiveInsert": "PENDING",
-        "foreignParentInsertRejected": "PENDING",
-        "foreignParentUpdateRejected": "PENDING",
-        "tenantSubstitutionUpdateRejected": "PENDING",
+        "sameTenantPositiveInsert": "PROVEN",
+        "foreignParentInsertRejected": "PROVEN",
+        "foreignParentUpdateRejected": "NOT_APPLICABLE",
+        "tenantSubstitutionUpdateRejected": "NOT_APPLICABLE",
         "nullableReferenceAccepted": "NOT_APPLICABLE",
-        "immutableAuditOrEventUpdateDeleteRejected": "PENDING"
+        "immutableAuditOrEventUpdateDeleteRejected": "PROVEN"
       },
-      "acceptanceStatus": "NOT_ACCEPTED"
+      "acceptanceStatus": "NOT_ACCEPTED",
+      "dmlEvidence": {
+        "sameTenantPositiveInsert": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "shipmentSerialInstallationServiceAndWarrantyChildrenRejectForeignOwners",
+          "marker": "FK-PROOF: fk_inventory_receipt_serial_asset_actor same-tenant positive INSERT"
+        },
+        "foreignParentInsertRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "shipmentSerialInstallationServiceAndWarrantyChildrenRejectForeignOwners",
+          "marker": "FK-PROOF: fk_inventory_receipt_serial_asset_actor foreign-parent INSERT"
+        },
+        "immutableAuditOrEventUpdateDeleteRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "shipmentSerialInstallationServiceAndWarrantyChildrenRejectForeignOwners",
+          "marker": "FK-PROOF: fk_inventory_receipt_serial_asset_actor immutable audit/event UPDATE DELETE rejection"
+        }
+      },
+      "nonApplicableEvidence": {
+        "foreignParentUpdateRejected": "The child table inventory_receipt_serial_assets is append-only. Its MySQL BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644 before FK validation, so a foreign-parent or tenant-substitution UPDATE cannot isolate this relationship. The linked test calls ImmutableTenantAuditAssertions.assertAppendOnly, which independently verifies no-op UPDATE, tenant-changing UPDATE and DELETE rejection.",
+        "tenantSubstitutionUpdateRejected": "The child table inventory_receipt_serial_assets is append-only. Its MySQL BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644 before FK validation, so a foreign-parent or tenant-substitution UPDATE cannot isolate this relationship. The linked test calls ImmutableTenantAuditAssertions.assertAppendOnly, which independently verifies no-op UPDATE, tenant-changing UPDATE and DELETE rejection."
+      }
     },
     {
       "id": "fk_shipment_serial_asset_receipt_source",
@@ -12567,14 +12833,40 @@
         }
       ],
       "evidence": {
-        "sameTenantPositiveInsert": "PENDING",
-        "foreignParentInsertRejected": "PENDING",
-        "foreignParentUpdateRejected": "PENDING",
-        "tenantSubstitutionUpdateRejected": "PENDING",
-        "nullableReferenceAccepted": "PENDING",
-        "immutableAuditOrEventUpdateDeleteRejected": "PENDING"
+        "sameTenantPositiveInsert": "PROVEN",
+        "foreignParentInsertRejected": "PROVEN",
+        "foreignParentUpdateRejected": "NOT_APPLICABLE",
+        "tenantSubstitutionUpdateRejected": "NOT_APPLICABLE",
+        "nullableReferenceAccepted": "PROVEN",
+        "immutableAuditOrEventUpdateDeleteRejected": "PROVEN"
       },
-      "acceptanceStatus": "NOT_ACCEPTED"
+      "acceptanceStatus": "NOT_ACCEPTED",
+      "dmlEvidence": {
+        "sameTenantPositiveInsert": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
+          "method": "transferSerialPositionMovementAndShipmentInstallationLinksRejectForeignParents",
+          "marker": "FK-PROOF: fk_shipment_serial_asset_receipt_source same-tenant positive INSERT"
+        },
+        "foreignParentInsertRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
+          "method": "transferSerialPositionMovementAndShipmentInstallationLinksRejectForeignParents",
+          "marker": "FK-PROOF: fk_shipment_serial_asset_receipt_source foreign-parent INSERT"
+        },
+        "nullableReferenceAccepted": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P006AdvancedTenantDmlIsolationTest.java",
+          "method": "transferSerialPositionMovementAndShipmentInstallationLinksRejectForeignParents",
+          "marker": "FK-PROOF: fk_shipment_serial_asset_receipt_source nullable-reference accepted"
+        },
+        "immutableAuditOrEventUpdateDeleteRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P005OperationalTenantDmlIsolationTest.java",
+          "method": "shipmentSerialInstallationServiceAndWarrantyChildrenRejectForeignOwners",
+          "marker": "FK-PROOF: fk_shipment_serial_asset_receipt_source immutable audit/event UPDATE DELETE rejection"
+        }
+      },
+      "nonApplicableEvidence": {
+        "foreignParentUpdateRejected": "The child table shipment_serial_assets is append-only. Its MySQL BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644 before FK validation, so a foreign-parent or tenant-substitution UPDATE cannot isolate this relationship. The linked test calls ImmutableTenantAuditAssertions.assertAppendOnly, which independently verifies no-op UPDATE, tenant-changing UPDATE and DELETE rejection.",
+        "tenantSubstitutionUpdateRejected": "The child table shipment_serial_assets is append-only. Its MySQL BEFORE UPDATE trigger rejects every UPDATE with SQLSTATE 45000 / error 1644 before FK validation, so a foreign-parent or tenant-substitution UPDATE cannot isolate this relationship. The linked test calls ImmutableTenantAuditAssertions.assertAppendOnly, which independently verifies no-op UPDATE, tenant-changing UPDATE and DELETE rejection."
+      }
     },
     {
       "id": "fk_inventory_serial_asset_position_source",

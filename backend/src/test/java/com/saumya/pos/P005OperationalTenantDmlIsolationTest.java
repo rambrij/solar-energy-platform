@@ -264,6 +264,7 @@ class P005OperationalTenantDmlIsolationTest {
             branchAWithoutPos, VENDOR_A_TENANT, "P005 branch without POS stock A",
             branchBWithoutPos, VENDOR_B_TENANT, "P005 branch without POS stock B");
         // FK-PROOF: fk_inventory_receipts_pos_stock_location same-tenant positive INSERT
+        // FK-PROOF: inventory_receipts_ibfk_1 same-tenant positive INSERT
         // FK-PROOF: inventory_receipts_ibfk_2 same-tenant positive INSERT
         db.update(receipt, "p005-receipt-a", VENDOR_A_TENANT, VENDOR_A_BRANCH,
             VENDOR_A_PRODUCT_ID, VENDOR_A, "P005 tenant receipt", "p005-receipt-a-key");
@@ -374,6 +375,7 @@ class P005OperationalTenantDmlIsolationTest {
             VALUES(?,?,?,?,?)
             """;
         // FK-PROOF: fk_pos_active_draft_order same-tenant positive INSERT
+        // FK-PROOF: pos_active_drafts_ibfk_1 same-tenant positive INSERT
         db.update(activeDraft, VENDOR_A_TENANT, VENDOR_A_BRANCH, VENDOR_A, SESSION_A, posDraftA);
         db.update(activeDraft, VENDOR_B_TENANT, VENDOR_B_BRANCH, VENDOR_B, SESSION_B, posDraftB);
         // FK-PROOF: fk_pos_active_draft_order tenant-substitution UPDATE
@@ -408,6 +410,8 @@ class P005OperationalTenantDmlIsolationTest {
             VALUES(?,?,?,?,?,100,0)
             """;
         // FK-PROOF: fk_pos_drawer_tender_order same-tenant positive INSERT
+        // FK-PROOF: fk_pos_drawer_tender_branch same-tenant positive INSERT
+        // FK-PROOF: fk_pos_drawer_tender_session same-tenant positive INSERT
         db.update(drawer, "p005-drawer-a", VENDOR_A_TENANT, VENDOR_A_BRANCH, SESSION_A, posDraftA);
         db.update(drawer, "p005-drawer-b", VENDOR_B_TENANT, VENDOR_B_BRANCH, SESSION_B, posDraftB);
         // FK-PROOF: fk_pos_drawer_tender_order tenant-substitution UPDATE

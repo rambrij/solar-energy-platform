@@ -470,15 +470,21 @@ class P007CrmQuotationAndAuditTenantDmlIsolationTest {
 
     @Test
     void quotationsRevisionsLinesAndAuditEventsRejectForeignTenantParents() {
+        // FK-PROOF: fk_quotation_enquiry same-tenant positive INSERT
+        // FK-PROOF: fk_quotation_customer same-tenant positive INSERT
+        // FK-PROOF: fk_quotation_created_by same-tenant positive INSERT
+        // FK-PROOF: fk_quotation_updated_by same-tenant positive INSERT
         quotationA = createQuotation(VENDOR_A_TENANT, enquiryA, CUSTOMER_A_ID, VENDOR_A);
         quotationB = createQuotation(VENDOR_B_TENANT, enquiryB, CUSTOMER_B_ID, VENDOR_B);
         assertThat(db.queryForObject("SELECT converted_order_id FROM quotations WHERE tenant_id=? AND id=?",
             String.class, VENDOR_A_TENANT, quotationA)).isNull();
+        // FK-PROOF: fk_quotation_order nullable-reference accepted
         String quotationInsert = """
             INSERT INTO quotations(tenant_id,enquiry_id,customer_id,latest_revision_number,status,
                 created_by,updated_by,created_at,updated_at)
             VALUES(?,?,?,1,'OPEN',?,?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)
             """;
+        // FK-PROOF: fk_quotation_order foreign-parent INSERT
         rejects("quotation foreign converted order INSERT", () -> db.update("""
             INSERT INTO quotations(tenant_id,enquiry_id,customer_id,accepted_revision_number,
                 accepted_by_customer_id,accepted_at,converted_order_id,status,latest_revision_number,
@@ -486,12 +492,16 @@ class P007CrmQuotationAndAuditTenantDmlIsolationTest {
             VALUES(?,?,?,?,?,CURRENT_TIMESTAMP,?,'CONVERTED',1,?,?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)
             """, VENDOR_A_TENANT, enquiryA, CUSTOMER_A_ID, 1, CUSTOMER_A_ID,
             POS_ORDER_B, VENDOR_A, VENDOR_A));
+        // FK-PROOF: fk_quotation_enquiry foreign-parent INSERT
         rejects("quotation foreign enquiry INSERT", () -> db.update(quotationInsert,
             VENDOR_A_TENANT, enquiryB, CUSTOMER_A_ID, VENDOR_A, VENDOR_A));
+        // FK-PROOF: fk_quotation_customer foreign-parent INSERT
         rejects("quotation foreign customer INSERT", () -> db.update(quotationInsert,
             VENDOR_A_TENANT, enquiryA, CUSTOMER_B_ID, VENDOR_A, VENDOR_A));
+        // FK-PROOF: fk_quotation_created_by foreign-parent INSERT
         rejects("quotation foreign creator INSERT", () -> db.update(quotationInsert,
             VENDOR_A_TENANT, enquiryA, CUSTOMER_A_ID, VENDOR_B, VENDOR_A));
+        // FK-PROOF: fk_quotation_updated_by foreign-parent INSERT
         rejects("quotation foreign updater INSERT", () -> db.update(quotationInsert,
             VENDOR_A_TENANT, enquiryA, CUSTOMER_A_ID, VENDOR_A, VENDOR_B));
         // Positive control for the nullable tenant-qualified converted-order
@@ -509,7 +519,39 @@ class P007CrmQuotationAndAuditTenantDmlIsolationTest {
             WHERE tenant_id=? AND converted_order_id=?
             """, String.class, VENDOR_A_TENANT, POS_ORDER_A)).isEqualTo(POS_ORDER_A);
 
-        rejects("quotation cross-tenant update", () -> db.update("""
+        // Each substitution keeps all sibling references tenant-B-valid and
+        // leaves only the edge under test attached to a tenant-A parent.
+        // FK-PROOF: fk_quotation_enquiry tenant-substitution UPDATE
+        rejects("quotation enquiry tenant-substitution UPDATE", () -> db.update("""
+            UPDATE quotations SET tenant_id=?,customer_id=?,created_by=?,updated_by=?
+             WHERE tenant_id=? AND id=?
+            """, VENDOR_B_TENANT, CUSTOMER_B_ID, VENDOR_B, VENDOR_B, VENDOR_A_TENANT, quotationA));
+        // FK-PROOF: fk_quotation_customer tenant-substitution UPDATE
+        rejects("quotation customer tenant-substitution UPDATE", () -> db.update("""
+            UPDATE quotations SET tenant_id=?,enquiry_id=?,created_by=?,updated_by=?
+             WHERE tenant_id=? AND id=?
+            """, VENDOR_B_TENANT, enquiryB, VENDOR_B, VENDOR_B, VENDOR_A_TENANT, quotationA));
+        // FK-PROOF: fk_quotation_created_by tenant-substitution UPDATE
+        rejects("quotation creator tenant-substitution UPDATE", () -> db.update("""
+            UPDATE quotations SET tenant_id=?,enquiry_id=?,customer_id=?,updated_by=?
+             WHERE tenant_id=? AND id=?
+            """, VENDOR_B_TENANT, enquiryB, CUSTOMER_B_ID, VENDOR_B, VENDOR_A_TENANT, quotationA));
+        // FK-PROOF: fk_quotation_updated_by tenant-substitution UPDATE
+        rejects("quotation updater tenant-substitution UPDATE", () -> db.update("""
+            UPDATE quotations SET tenant_id=?,enquiry_id=?,customer_id=?,created_by=?
+             WHERE tenant_id=? AND id=?
+            """, VENDOR_B_TENANT, enquiryB, CUSTOMER_B_ID, VENDOR_B, VENDOR_A_TENANT, quotationA));
+        // The converted quotation below has all non-order references valid.
+        Long convertedQuotationA = db.queryForObject(
+            "SELECT id FROM quotations WHERE tenant_id=? AND converted_order_id=?",
+            Long.class, VENDOR_A_TENANT, POS_ORDER_A);
+        // FK-PROOF: fk_quotation_order tenant-substitution UPDATE
+        rejects("quotation converted-order tenant-substitution UPDATE", () -> db.update("""
+            UPDATE quotations SET tenant_id=?,enquiry_id=?,customer_id=?,created_by=?,updated_by=?
+             WHERE tenant_id=? AND id=?
+            """, VENDOR_B_TENANT, enquiryB, CUSTOMER_B_ID, VENDOR_B, VENDOR_B,
+            VENDOR_A_TENANT, convertedQuotationA));
+                rejects("quotation cross-tenant update", () -> db.update("""
             UPDATE quotations SET tenant_id=? WHERE tenant_id=? AND id=?
             """, VENDOR_B_TENANT, VENDOR_A_TENANT, quotationA));
         revisionA = createRevision(VENDOR_A_TENANT, quotationA, VENDOR_A);
@@ -564,20 +606,25 @@ class P007CrmQuotationAndAuditTenantDmlIsolationTest {
         rejects("quotation revision UPDATE tenant substitution", () -> db.update(
             "UPDATE quotation_revisions SET tenant_id=? WHERE tenant_id=? AND id=?",
             VENDOR_B_TENANT, VENDOR_A_TENANT, revisionA));
+        // FK-PROOF: fk_quotation_enquiry foreign-parent UPDATE
         rejects("quotation UPDATE foreign enquiry", () -> db.update(
             "UPDATE quotations SET enquiry_id=? WHERE tenant_id=? AND id=?",
             enquiryB, VENDOR_A_TENANT, quotationA));
+        // FK-PROOF: fk_quotation_customer foreign-parent UPDATE
         rejects("quotation UPDATE foreign customer", () -> db.update(
             "UPDATE quotations SET customer_id=? WHERE tenant_id=? AND id=?",
             CUSTOMER_B_ID, VENDOR_A_TENANT, quotationA));
+        // FK-PROOF: fk_quotation_order foreign-parent UPDATE
         rejects("quotation UPDATE foreign converted order", () -> db.update("""
             UPDATE quotations SET status='CONVERTED',accepted_revision_number=1,
                 accepted_by_customer_id=?,accepted_at=CURRENT_TIMESTAMP,converted_order_id=?
             WHERE tenant_id=? AND id=?
             """, CUSTOMER_A_ID, POS_ORDER_B, VENDOR_A_TENANT, quotationA));
+        // FK-PROOF: fk_quotation_created_by foreign-parent UPDATE
         rejects("quotation UPDATE foreign creator", () -> db.update(
             "UPDATE quotations SET created_by=? WHERE tenant_id=? AND id=?",
             VENDOR_B, VENDOR_A_TENANT, quotationA));
+        // FK-PROOF: fk_quotation_updated_by foreign-parent UPDATE
         rejects("quotation UPDATE foreign updater", () -> db.update(
             "UPDATE quotations SET updated_by=? WHERE tenant_id=? AND id=?",
             VENDOR_B, VENDOR_A_TENANT, quotationA));

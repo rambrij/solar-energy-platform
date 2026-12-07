@@ -618,7 +618,6 @@ class P006AdvancedTenantDmlIsolationTest {
         rejects("serial position UPDATE foreign branch", () -> db.update(
             "UPDATE inventory_serial_asset_positions SET branch_id=? WHERE tenant_id=? AND serial_asset_id=?",
             VENDOR_B_BRANCH, VENDOR_A_TENANT, serialA));
-        // FK-PROOF: fk_inventory_serial_asset_position_source foreign-parent UPDATE
         rejects("serial position UPDATE foreign product", () -> db.update(
             "UPDATE inventory_serial_asset_positions SET product_id=? WHERE tenant_id=? AND serial_asset_id=?",
             VENDOR_B_PRODUCT_ID, VENDOR_A_TENANT, serialA));

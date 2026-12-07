@@ -220,11 +220,11 @@ class P006AdvancedTenantDmlIsolationTest {
                 'BRANCH',NULL,?,?,1,0,'DRAFT','P006 foreign destination branch',?,CURRENT_TIMESTAMP(6))
             """, VENDOR_A_TENANT, VENDOR_A_BRANCH, VENDOR_B_BRANCH, VENDOR_A_PRODUCT_ID, VENDOR_A));
         rejects("inventory transfer foreign source warehouse INSERT", () -> db.update(warehouseTransfer,
-            "p006-transfer-foreign-source-warehouse", VENDOR_A_TENANT, "p006-foreign-source-warehouse",
+            "p006-x-src-wh", VENDOR_A_TENANT, "p006-foreign-source-warehouse",
             warehouseB, VENDOR_A_BRANCH, warehouseA2, BRANCH_A2, VENDOR_A_PRODUCT_ID,
             VENDOR_A, VENDOR_A, VENDOR_A, VENDOR_A));
         rejects("inventory transfer foreign destination warehouse INSERT", () -> db.update(warehouseTransfer,
-            "p006-transfer-foreign-destination-warehouse", VENDOR_A_TENANT, "p006-foreign-destination-warehouse",
+            "p006-x-dst-wh", VENDOR_A_TENANT, "p006-foreign-destination-warehouse",
             warehouseA, VENDOR_A_BRANCH, warehouseB, BRANCH_A2, VENDOR_A_PRODUCT_ID,
             VENDOR_A, VENDOR_A, VENDOR_A, VENDOR_A));
         rejects("inventory transfer foreign product INSERT", () -> db.update(warehouseTransfer,

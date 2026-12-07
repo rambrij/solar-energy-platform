@@ -7827,14 +7827,36 @@
         }
       ],
       "evidence": {
-        "sameTenantPositiveInsert": "PENDING",
-        "foreignParentInsertRejected": "PENDING",
-        "foreignParentUpdateRejected": "PENDING",
-        "tenantSubstitutionUpdateRejected": "PENDING",
+        "sameTenantPositiveInsert": "PROVEN",
+        "foreignParentInsertRejected": "PROVEN",
+        "foreignParentUpdateRejected": "PROVEN",
+        "tenantSubstitutionUpdateRejected": "PROVEN",
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED"
+      "acceptanceStatus": "NOT_ACCEPTED",
+      "dmlEvidence": {
+        "sameTenantPositiveInsert": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P004TenantIsolationTest.java",
+          "method": "criticalTenantChildFamiliesEnforceDatabaseOwnershipInBothDirections",
+          "marker": "FK-PROOF: fk_warehouse_inventory_warehouse same-tenant positive INSERT"
+        },
+        "foreignParentInsertRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P004TenantIsolationTest.java",
+          "method": "criticalTenantChildFamiliesEnforceDatabaseOwnershipInBothDirections",
+          "marker": "FK-PROOF: fk_warehouse_inventory_warehouse foreign-parent INSERT"
+        },
+        "foreignParentUpdateRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P004TenantIsolationTest.java",
+          "method": "criticalTenantChildFamiliesEnforceDatabaseOwnershipInBothDirections",
+          "marker": "FK-PROOF: fk_warehouse_inventory_warehouse foreign-parent UPDATE"
+        },
+        "tenantSubstitutionUpdateRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P004TenantIsolationTest.java",
+          "method": "criticalTenantChildFamiliesEnforceDatabaseOwnershipInBothDirections",
+          "marker": "FK-PROOF: fk_warehouse_inventory_warehouse tenant-substitution UPDATE"
+        }
+      }
     },
     {
       "id": "fk_warehouse_inventory_product",
@@ -7877,14 +7899,36 @@
         }
       ],
       "evidence": {
-        "sameTenantPositiveInsert": "PENDING",
-        "foreignParentInsertRejected": "PENDING",
-        "foreignParentUpdateRejected": "PENDING",
-        "tenantSubstitutionUpdateRejected": "PENDING",
+        "sameTenantPositiveInsert": "PROVEN",
+        "foreignParentInsertRejected": "PROVEN",
+        "foreignParentUpdateRejected": "PROVEN",
+        "tenantSubstitutionUpdateRejected": "PROVEN",
         "nullableReferenceAccepted": "NOT_APPLICABLE",
         "immutableAuditOrEventUpdateDeleteRejected": "NOT_APPLICABLE"
       },
-      "acceptanceStatus": "NOT_ACCEPTED"
+      "acceptanceStatus": "NOT_ACCEPTED",
+      "dmlEvidence": {
+        "sameTenantPositiveInsert": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P004TenantIsolationTest.java",
+          "method": "criticalTenantChildFamiliesEnforceDatabaseOwnershipInBothDirections",
+          "marker": "FK-PROOF: fk_warehouse_inventory_product same-tenant positive INSERT"
+        },
+        "foreignParentInsertRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P004TenantIsolationTest.java",
+          "method": "criticalTenantChildFamiliesEnforceDatabaseOwnershipInBothDirections",
+          "marker": "FK-PROOF: fk_warehouse_inventory_product foreign-parent INSERT"
+        },
+        "foreignParentUpdateRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P004TenantIsolationTest.java",
+          "method": "criticalTenantChildFamiliesEnforceDatabaseOwnershipInBothDirections",
+          "marker": "FK-PROOF: fk_warehouse_inventory_product foreign-parent UPDATE"
+        },
+        "tenantSubstitutionUpdateRejected": {
+          "testFile": "backend/src/test/java/com/saumya/pos/P004TenantIsolationTest.java",
+          "method": "criticalTenantChildFamiliesEnforceDatabaseOwnershipInBothDirections",
+          "marker": "FK-PROOF: fk_warehouse_inventory_product tenant-substitution UPDATE"
+        }
+      }
     },
     {
       "id": "fk_inventory_transfer_source_branch",

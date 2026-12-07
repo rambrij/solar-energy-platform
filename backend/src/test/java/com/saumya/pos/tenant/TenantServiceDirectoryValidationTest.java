@@ -4,6 +4,7 @@ import com.saumya.pos.tenant.internal.Tenant;
 import com.saumya.pos.tenant.internal.TenantRepository;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -50,6 +51,25 @@ class TenantServiceDirectoryValidationTest {
             .isInstanceOf(ResponseStatusException.class)
             .hasFieldOrPropertyWithValue("status",HttpStatus.NOT_FOUND);
         verify(repository,never()).findBySlugAndLifecycleStatus("pos-only-vendor",TenantStatus.ACTIVE);
+    }
+
+    @Test void activeVendorEnumerationUsesOnlyActiveNonblankTenantRowsForScheduledWorkers(){
+        var repository=mock(TenantRepository.class);
+        var selection=mock(com.saumya.pos.shared.MarketplaceSelection.class);
+        var first=tenant(74,"active-alpha");
+        var legacyBlankSlug=tenant(75," ");
+        var second=tenant(76,"active-beta");
+        when(repository.findByLifecycleStatusAndSlugIsNotNullOrderByNameAscIdAsc(TenantStatus.ACTIVE))
+            .thenReturn(List.of(first,legacyBlankSlug,second));
+        var service=new TenantService(repository,null,Clock.systemUTC());
+        ReflectionTestUtils.setField(service,"marketplaceSelection",selection);
+
+        assertThat(service.activeVendors()).extracting(TenantLifecycleService.TenantSummary::slug)
+            .containsExactly("active-alpha","active-beta");
+
+        verify(repository).findByLifecycleStatusAndSlugIsNotNullOrderByNameAscIdAsc(TenantStatus.ACTIVE);
+        verifyNoMoreInteractions(repository);
+        verifyNoInteractions(selection);
     }
 
     @Test void publicShoppingIsUnavailableWhenNoSellerIsSelectedOrTheSelectedTenantIsInactive(){

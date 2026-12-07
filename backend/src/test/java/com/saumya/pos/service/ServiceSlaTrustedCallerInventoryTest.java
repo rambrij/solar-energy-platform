@@ -112,6 +112,12 @@ class ServiceSlaTrustedCallerInventoryTest {
             "com/saumya/pos/service/ServiceSlaEscalationWorker.java");
     }
 
+    @Test
+    void activeTenantEnumerationRemainsExclusiveToTheScheduledSlaWorker() throws Exception {
+        assertCallSites(Pattern.compile("\\btenants\\s*\\.\\s*activeVendors\\s*\\("),
+            "com/saumya/pos/service/ServiceSlaEscalationWorker.java");
+    }
+
     private static void assertCallSites(Pattern invocation, String... expected) throws Exception {
         Path sourceRoot = sourceRoot();
         Set<String> callSites = new TreeSet<>();

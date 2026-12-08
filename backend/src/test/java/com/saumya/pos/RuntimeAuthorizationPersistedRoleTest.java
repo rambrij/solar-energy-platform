@@ -1125,7 +1125,8 @@ class RuntimeAuthorizationPersistedRoleTest {
                 .header("Authorization", "Bearer " + token))
             .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
         assertThat(listed.size()).isEqualTo(1);
-        assertThat(listed.toString()).contains(refundA, returnA, orderA, "110.00")
+        assertThat(listed.path(0).path("amount").decimalValue()).isEqualByComparingTo("110.00");
+        assertThat(listed.toString()).contains(refundA, returnA, orderA)
             .doesNotContain(refundB, returnB, orderB, "BRANCH-B-SECRET", "990.00");
 
         mvc.perform(get("/api/v1/vendor/pos/refunds/" + refundA)

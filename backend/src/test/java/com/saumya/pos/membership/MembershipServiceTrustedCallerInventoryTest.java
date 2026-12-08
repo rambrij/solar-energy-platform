@@ -19,12 +19,16 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.config.BeanDefinition;
 import org.springframework.context.annotation.ClassPathScanningCandidateComponentProvider;
+import org.springframework.context.annotation.Profile;
 import org.springframework.core.type.filter.AnnotationTypeFilter;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.event.TransactionalEventListener;
 import org.springframework.web.server.ResponseStatusException;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -40,11 +44,30 @@ class MembershipServiceTrustedCallerInventoryTest {
     }
 
     @Test
-    void concreteMembershipServiceConsumersRemainLimitedToReviewedBusinessAndLocalNoticeAdapters()
+    void concreteMembershipServiceConsumersRemainLimitedToRoleAdministrationAndPlatformOnboarding()
             throws Exception {
         assertConsumers(MembershipService.class,
-            VendorRoleService.class, PlatformAdminService.class,
-            Class.forName("com.saumya.pos.marketplace.LocalCustomerRequestMail"));
+            VendorRoleService.class, PlatformAdminService.class);
+    }
+
+    @Test
+    void localCustomerRequestMailRemainsAProfileBoundMembershipConsumer() throws Exception {
+        Class<?> adapter = Class.forName("com.saumya.pos.marketplace.LocalCustomerRequestMail");
+        assertThat(adapter.getAnnotation(Component.class)).isNotNull();
+        assertThat(adapter.getAnnotation(Profile.class).value())
+            .containsExactly("local & !prod & !production");
+        assertThat(Arrays.stream(adapter.getDeclaredFields())
+            .anyMatch(field -> field.getType().equals(MembershipService.class))).isTrue();
+        assertThat(Arrays.stream(adapter.getDeclaredConstructors())
+            .anyMatch(constructor -> Arrays.asList(constructor.getParameterTypes())
+                .contains(MembershipService.class))).isTrue();
+
+        var send = Arrays.stream(adapter.getDeclaredMethods())
+            .filter(method -> method.getName().equals("send"))
+            .findFirst().orElseThrow();
+        assertThat(send.getAnnotation(TransactionalEventListener.class)).isNotNull();
+        assertThat(send.getAnnotation(Transactional.class).propagation())
+            .isEqualTo(Propagation.REQUIRES_NEW);
     }
 
     @Test

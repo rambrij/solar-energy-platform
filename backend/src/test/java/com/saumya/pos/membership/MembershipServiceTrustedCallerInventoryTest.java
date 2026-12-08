@@ -1,6 +1,7 @@
 package com.saumya.pos.membership;
 
 import com.saumya.pos.identity.AuthenticationService;
+import com.saumya.pos.identity.PlatformMfaService;
 import com.saumya.pos.platform.PlatformAdminService;
 import com.saumya.pos.security.AuthorizationContext;
 import com.saumya.pos.security.VendorMembershipResolver;
@@ -39,17 +40,18 @@ class MembershipServiceTrustedCallerInventoryTest {
     }
 
     @Test
-    void concreteMembershipServiceConsumersRemainLimitedToRoleAdministrationAndPlatformOnboarding()
+    void concreteMembershipServiceConsumersRemainLimitedToReviewedBusinessAndLocalNoticeAdapters()
             throws Exception {
         assertConsumers(MembershipService.class,
-            VendorRoleService.class, PlatformAdminService.class);
+            VendorRoleService.class, PlatformAdminService.class,
+            Class.forName("com.saumya.pos.marketplace.LocalCustomerRequestMail"));
     }
 
     @Test
     void membershipResolverPortsRemainLimitedToAuthenticationAndActorContextConstruction()
             throws Exception {
         assertAssignableConsumers(VendorMembershipResolver.class,
-            AuthenticationService.class, AuthorizationContext.class);
+            AuthenticationService.class, PlatformMfaService.class, AuthorizationContext.class);
     }
 
     @Test
@@ -61,7 +63,8 @@ class MembershipServiceTrustedCallerInventoryTest {
             "com/saumya/pos/identity/AuthenticationService.java",
             "com/saumya/pos/identity/PlatformMfaService.java");
         assertCallSites(Pattern.compile("\\bmemberships\\s*\\.\\s*access\\s*\\("),
-            "com/saumya/pos/membership/VendorRoleService.java");
+            "com/saumya/pos/membership/VendorRoleService.java",
+            "com/saumya/pos/marketplace/LocalCustomerRequestMail.java");
         assertCallSites(Pattern.compile("\\bmemberships\\s*\\.\\s*provisionInitialVendorAdmin\\s*\\("),
             "com/saumya/pos/platform/PlatformAdminService.java");
         assertCallSites(Pattern.compile("\\bmemberships\\s*\\.\\s*require\\s*\\("));

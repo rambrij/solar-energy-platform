@@ -709,3 +709,12 @@ No new permission grant, role change, tenant-boundary change, database schema ch
 - A direct service invocation using a Vendor actor attempts `provisionInitialVendorAdmin`; the existing platform-only guard returns 403 before membership, tenant, entitlement or JDBC collaborators are touched.
 - The increment adds source-backed caller classification for the five public MembershipService methods and direct-denial/no-side-effect evidence for initial provisioning. No production authorization code, grants, tenant boundaries, APIs, schema or business workflows changed.
 - GAP-01 remains **IN PROGRESS**: the complete 407-method INV-SVC-008 census and exhaustive INV-SVC-007 persisted role × tenant × branch × resource selector matrix remain outstanding. GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema.
+
+
+## 53. GAP-01 transactional event projection trusted-caller evidence — 2026-12-08
+
+- Added `DomainEventProjectionTrustedCallerInventoryTest` for `CatalogAvailabilityService.changed`, `CashDrawerProjection.record` and `DraftSessionProjection.changed`.
+- The source scan proves that `StockAvailabilityChanged` is constructed only by `InventoryService`, while `CashTenderRecorded` and `PosDraftStateChanged` are constructed only by `CheckoutService`. Each projection is verified as a Spring-managed `@EventListener` with `@Transactional(propagation = MANDATORY)`.
+- These checks bind each projection write to the source-domain service's existing authorization/ownership checks and transaction; they do not add a new public route or permit the listener to start an independent transaction.
+- No production authorization code, event contract, permission grant, tenant/branch boundary, API, database schema or business workflow changed.
+- This adds explicit source-backed caller/transaction classification for three inventoried event-projection methods under INV-SVC-008. GAP-01 remains **IN PROGRESS** because the remaining public-method evidence and exhaustive persisted INV-SVC-007 role × tenant × branch × resource matrix are still outstanding. GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema.

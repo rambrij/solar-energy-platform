@@ -29,7 +29,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.*;
 
-import com.saumya.pos.identity.internal.EmployeeMembershipRepository;
+import com.saumya.pos.membership.internal.EmployeeMembershipRepository;
 
 class MembershipServiceTrustedCallerInventoryTest {
 

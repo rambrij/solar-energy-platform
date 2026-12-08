@@ -61,4 +61,33 @@ class PlatformAdminServiceAuthorizationTest {
             .hasMessageContaining("PLATFORM_TENANT_SUSPEND");
         verifyNoInteractions(tenants);
     }
+    @Test void tenantDirectoryRequiresTenantViewPermissionBeforeSearch(){
+        var tenants=mock(TenantLifecycleService.class);
+        authenticate("operator@platform.test","PLATFORM_AUDIT_VIEW");
+        assertThatThrownBy(()->service(tenants).tenants(null,null,0,20))
+            .isInstanceOf(ResponseStatusException.class)
+            .hasMessageContaining("PLATFORM_TENANT_VIEW");
+        verifyNoInteractions(tenants);
+    }
+
+    @Test void tenantClosureRequiresClosePermissionBeforeTenantReadsOrWrites(){
+        var tenants=mock(TenantLifecycleService.class);
+        authenticate("operator@platform.test","PLATFORM_TENANT_UPDATE");
+        assertThatThrownBy(()->service(tenants).transition(910001L,
+            com.saumya.pos.tenant.TenantStatus.CLOSED,"P0-02 denial","operator@platform.test",null))
+            .isInstanceOf(ResponseStatusException.class)
+            .hasMessageContaining("PLATFORM_TENANT_CLOSE");
+        verifyNoInteractions(tenants);
+    }
+
+    @Test void tenantReactivationRequiresReactivatePermissionBeforeTenantReadsOrWrites(){
+        var tenants=mock(TenantLifecycleService.class);
+        authenticate("operator@platform.test","PLATFORM_TENANT_UPDATE");
+        assertThatThrownBy(()->service(tenants).transition(910001L,
+            com.saumya.pos.tenant.TenantStatus.ACTIVE,"P0-02 denial","operator@platform.test",null))
+            .isInstanceOf(ResponseStatusException.class)
+            .hasMessageContaining("PLATFORM_TENANT_REACTIVATE");
+        verifyNoInteractions(tenants);
+    }
+
 }

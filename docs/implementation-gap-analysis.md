@@ -919,3 +919,18 @@ No new permission grant, role change, tenant-boundary change, database schema ch
 - The method returns 403 before retail branch-sequence allocation, branch persistence or POS stock-location JDBC writes. The existing direct vendor-context denial remains in place, so both the actor-domain and specific-grant boundaries are covered independently.
 - Updated the method inventory with the precise permission and no-side-effect evidence. No production authorization code, permission catalogue, API, schema or migration changed.
 - This closes one additional direct-denial/no-side-effect method slice under INV-SVC-008. GAP-01 remains **IN PROGRESS** pending all remaining public-method direct-denial/no-side-effect or source-backed public/trusted caller classifications and the exhaustive INV-SVC-007 persisted role × tenant × branch × assigned-resource selector matrix. GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema.
+
+
+## 78. GAP-01 subscription-plan platform grant denial increment — 2026-12-08
+
+- Added `SubscriptionPlanServiceTest#platformActorWithoutPlanManagementOrSubscriptionViewCannotCreateReviseActivateOrList`.
+- A platform actor carrying only `PLATFORM_AUDIT_VIEW` is independently denied by `create`, `revise`, `setActive` and `list`; all four return 403 before the plan or plan-version repositories are accessed. Existing vendor-context denial remains in place.
+- Updated the public-method inventory with the exact per-method platform grant contract and direct test evidence. No production code, grant, plan lifecycle rule, API or schema changed.
+- This closes four additional direct-denial/no-side-effect method slices under INV-SVC-008. GAP-01 remains **IN PROGRESS** pending the remaining public-method evidence and the exhaustive INV-SVC-007 persisted actor/resource matrix. GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema.
+
+## 79. GAP-01 tenant-subscription platform grant denial increment — 2026-12-08
+
+- Added direct service-boundary denials for all seven tenant-subscription command/read methods that require specific platform grants.
+- A platform actor with `PLATFORM_SUBSCRIPTION_VIEW` but not `PLATFORM_SUBSCRIPTION_ADJUST` cannot call `create` or `transition`; a platform actor with only `PLATFORM_SUBSCRIPTION_ADJUST` cannot call `forTenant`, `all`, `events`, `billingHistory` or `mockInvoice`. Each denial returns 403 before any subscription, plan/version, event, invoice, payment or tenant collaborator is touched. Existing vendor-context denials and the distinct missing-`PLATFORM_ANALYTICS_VIEW` metrics test remain.
+- Updated the service-boundary inventory to enumerate the method-specific grant requirements and the new evidence references. No production authorization policy, subscription lifecycle, payment behavior, API or schema changed.
+- This closes seven additional direct-denial/no-side-effect method slices under INV-SVC-008. GAP-01 remains **IN PROGRESS** pending the remaining public-method evidence and the exhaustive INV-SVC-007 persisted actor/resource matrix. GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema.

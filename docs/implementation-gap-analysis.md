@@ -902,3 +902,12 @@ No new permission grant, role change, tenant-boundary change, database schema ch
 - Added both outcomes to `runtime-authorization-matrix.json` and linked the runtime case from the `CashierSalesService.report` inventory row.
 - No production behavior, report policy, role/permission ID, API route, database schema or migration changed. The addition is persisted authorization evidence only.
 - This closes one additional persisted same-role assigned-register selector slice under INV-SVC-007. GAP-01 remains **IN PROGRESS** pending the complete role × tenant × branch × assigned-resource matrix and direct-denial/no-side-effect or explicit public/trusted caller classification for every one of the 409 inventoried public methods. GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema.
+
+
+## 76. GAP-01 POS order-history register-assignment direct-denial increment — 2026-12-08
+
+- Extended `OrderHistoryServiceTest` with a focused direct-service denial case covering both `OrderHistoryService.pos` and `posDetail`.
+- The fixture exercises a valid authenticated vendor tenant/branch/cashier context and confirms that the `POS_VIEW` assigned-register guard is reached for each method. When that guard rejects an employee without an active register assignment, both operations return 403 before any order, line-item, payment-attempt or catalogue access.
+- Existing customer identity-denial and unavailable-membership tests remain unchanged. The public-method inventory now records the customer ownership checks and the POS register-assignment boundary with the exact test evidence.
+- No production code, permission, route, API behavior, database schema or migration changed.
+- This closes two additional method-level deny-before-read slices under INV-SVC-008. GAP-01 remains **IN PROGRESS** pending all remaining public-method direct-denial/no-side-effect or source-backed public/trusted caller classifications and the exhaustive INV-SVC-007 persisted role × tenant × branch × assigned-resource selector matrix. GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema.

@@ -16,8 +16,13 @@ import static org.assertj.core.api.Assertions.*;
 
 /** Lightweight repository doubles keep service units independent of Spring, a DB or bytecode agents. */
 class OrderHistoryServiceTest {
-    int reads, vendorReads, lineReads;String resolved;Pageable requestedPage;List<PaymentAttempt> paymentRows=List.of();
-    List<DraftOrder> results=List.of();boolean disabled;boolean deniedCustomer;
+    int reads, vendorReads, lineReads, paymentReads, assignedRegisterChecks;
+    String resolved, assignedRegisterPermission;
+    PosService.Scope assignedRegisterScope;
+    Pageable requestedPage;
+    List<PaymentAttempt> paymentRows=List.of();
+    List<DraftOrder> results=List.of();
+    boolean disabled, deniedCustomer, deniedRegisterAssignment;
     OrderHistoryService service;
     @BeforeEach void setup(){
         paymentRows = List.of();
@@ -35,6 +40,7 @@ class OrderHistoryServiceTest {
                 }
         );
         var attempts = (PaymentAttemptRepository) Proxy.newProxyInstance(PaymentAttemptRepository.class.getClassLoader(), new Class<?>[]{PaymentAttemptRepository.class}, (proxy, method, args) -> {
+            paymentReads++;
             if (method.getName().equals("findAllForHistoryByTenantAndOrder") || method.getName().equals("findAllByTenantAndOrderInOrderByCreatedAscIdAsc") || method.getName().equals("findAllByTenantAndOrderOrderByCreatedAscIdAsc")) return paymentRows;
             if (method.getName().equals("findByTenantAndOrder")) return Optional.empty();
             throw new AssertionError("Unexpected payment repository call: " + method.getName());
@@ -53,7 +59,12 @@ class OrderHistoryServiceTest {
                 return new Scope(1, 2, "username");
             }
             @Override public void authorize(Scope scope,String actor,String... permissions){if(disabled)throw new ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN);}
-            @Override public void requireAssignedRegisterScope(Scope scope,String permission){if(disabled)throw new ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN);}
+            @Override public void requireAssignedRegisterScope(Scope scope,String permission){
+                assignedRegisterChecks++;
+                assignedRegisterScope=scope;
+                assignedRegisterPermission=permission;
+                if(disabled||deniedRegisterAssignment)throw new ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN);
+            }
             @Override public void authorizeCustomer(String actor){if(deniedCustomer)throw new ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN);}
         };
         var catalog = new CatalogService(null, null, null) {
@@ -123,5 +134,23 @@ class OrderHistoryServiceTest {
         assertThat(reads).isZero();
         assertThat(lineReads).isZero();
         assertThat(vendorReads).isZero();
+    }
+
+    @Test void missingAssignedRegisterDeniesPosHistoryAndDetailBeforeAnyRepositoryAccess(){
+        deniedRegisterAssignment=true;
+
+        assertThatThrownBy(()->service.pos("username",new OrderHistoryService.Filter("ALL","",null,null,0,20)))
+            .isInstanceOfSatisfying(ResponseStatusException.class,e->assertThat(e.getStatusCode().value()).isEqualTo(403));
+        assertThatThrownBy(()->service.posDetail("username","owned-order"))
+            .isInstanceOfSatisfying(ResponseStatusException.class,e->assertThat(e.getStatusCode().value()).isEqualTo(403));
+
+        assertThat(assignedRegisterChecks).isEqualTo(2);
+        assertThat(assignedRegisterPermission).isEqualTo("POS_VIEW");
+        assertThat(assignedRegisterScope).isEqualTo(new PosService.Scope(1L,2L,"username"));
+        assertThat(reads).isZero();
+        assertThat(lineReads).isZero();
+        assertThat(paymentReads).isZero();
+        assertThat(vendorReads).isZero();
+        assertThat(resolved).isNull();
     }
 }

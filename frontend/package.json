@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite --host 0.0.0.0",
     "build": "tsc --noEmit && vite build",
-    "test": "vitest run && node scripts/check-authorization-registry.mjs && node --test scripts/performance-smoke.test.mjs",
+    "test": "vitest run && node scripts/check-authorization-registry.mjs && node --test scripts/performance-smoke.node-test.mjs",
     "test:e2e": "playwright test",
     "perf:api": "node scripts/performance-smoke.mjs"
   },

@@ -21,7 +21,7 @@ test('actor validation restricts paths and prevents authorization substitution',
 });
 test('mutations require explicit opt-in and an idempotency header', () => {
   assert.throws(()=>validateActors([{token:'opaque-token',path:'/api/v1/vendor/products',method:'POST'}]),/explicit --allow-mutations/);
-  assert.throws(()=>validateActors([{token:'opaque-token',path:'/api/v1/vendor/products',method:'POST',idempotencyKeyHeader:'Idempotency-Key'}],true),/requires idempotencyKeyHeader/);
+  assert.throws(()=>validateActors([{token:'opaque-token',path:'/api/v1/vendor/products',method:'POST'}],true),/requires idempotencyKeyHeader/);
   const accepted=validateActors([{token:'opaque-token',requests:[{method:'POST',path:'/api/v1/vendor/roles',idempotencyKeyHeader:'Idempotency-Key',body:{}}]}],true);
   assert.equal(accepted[0].requests[0].method,'POST');
 });

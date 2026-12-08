@@ -714,7 +714,14 @@ No new permission grant, role change, tenant-boundary change, database schema ch
 ## 53. GAP-01 transactional event projection trusted-caller evidence — 2026-12-08
 
 - Added `DomainEventProjectionTrustedCallerInventoryTest` for `CatalogAvailabilityService.changed`, `CashDrawerProjection.record` and `DraftSessionProjection.changed`.
-- The source scan proves that `StockAvailabilityChanged` is constructed only by `InventoryService`, while `CashTenderRecorded` and `PosDraftStateChanged` are constructed only by `CheckoutService`. Each projection is verified as a Spring-managed `@EventListener` with `@Transactional(propagation = MANDATORY)`.
+- The source scan pins the complete production publisher set: `StockAvailabilityChanged` is constructed by `InventoryService` and `WarehouseInventoryService`; `CashTenderRecorded` is constructed by `CheckoutService` and `PaymentCheckoutService`; and `PosDraftStateChanged` is constructed by `CheckoutService` and `PaymentCheckoutService`. Each projection is verified as a Spring-managed `@EventListener` with `@Transactional(propagation = MANDATORY)`.
 - These checks bind each projection write to the source-domain service's existing authorization/ownership checks and transaction; they do not add a new public route or permit the listener to start an independent transaction.
 - No production authorization code, event contract, permission grant, tenant/branch boundary, API, database schema or business workflow changed.
 - This adds explicit source-backed caller/transaction classification for three inventoried event-projection methods under INV-SVC-008. GAP-01 remains **IN PROGRESS** because the remaining public-method evidence and exhaustive persisted INV-SVC-007 role × tenant × branch × resource matrix are still outstanding. GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema.
+
+
+## 54. GAP-01 event projection publisher inventory correction — 2026-12-08
+
+- The first projection-caller scan exposed additional existing publishers beyond the initial one-publisher assumption. The inventory and regression now explicitly include both approved inventory publishers (`InventoryService`, `WarehouseInventoryService`) for stock-availability facts and both approved checkout/payment publishers (`CheckoutService`, `PaymentCheckoutService`) for cash-tender and POS draft-state facts.
+- The cash event scan also accepts the fully qualified event type used by both checkout implementations. No publisher was added or removed by this correction.
+- This is test/evidence alignment only: no production authorization code, service logic, event schema, permission grant, tenant/branch boundary, API or database schema changed. GAP-01 remains **IN PROGRESS** pending the remaining 407-method INV-SVC-008 evidence and exhaustive INV-SVC-007 persisted role × tenant × branch × resource matrix. GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema.

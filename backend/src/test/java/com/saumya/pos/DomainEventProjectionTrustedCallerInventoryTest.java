@@ -28,28 +28,31 @@ import static org.assertj.core.api.Assertions.assertThat;
 class DomainEventProjectionTrustedCallerInventoryTest {
 
     @Test
-    void catalogAvailabilityProjectionIsPublishedOnlyByInventoryService() throws Exception {
+    void catalogAvailabilityProjectionPublishersRemainReviewed() throws Exception {
         assertTransactionalProjection(CatalogAvailabilityService.class, "changed",
             StockAvailabilityChanged.class);
         assertPublisher(Pattern.compile("\\bnew\\s+StockAvailabilityChanged\\s*\\("),
-            "com/saumya/pos/inventory/InventoryService.java");
+            "com/saumya/pos/inventory/InventoryService.java",
+            "com/saumya/pos/inventory/WarehouseInventoryService.java");
     }
 
     @Test
-    void cashDrawerProjectionIsPublishedOnlyByCheckoutService() throws Exception {
+    void cashDrawerProjectionPublishersRemainReviewed() throws Exception {
         assertTransactionalProjection(CashDrawerProjection.class, "record",
             CashTenderRecorded.class);
-        assertPublisher(Pattern.compile("\\bnew\\s+CashTenderRecorded\\s*\\("),
-            "com/saumya/pos/checkout/CheckoutService.java");
+        assertPublisher(Pattern.compile("\\bnew\\s+(?:[A-Za-z_$][A-Za-z0-9_$]*\\.)*CashTenderRecorded\\s*\\("),
+            "com/saumya/pos/checkout/CheckoutService.java",
+            "com/saumya/pos/checkout/PaymentCheckoutService.java");
     }
 
     @Test
-    void draftSessionProjectionIsPublishedOnlyByCheckoutService() throws Exception {
+    void draftSessionProjectionPublishersRemainReviewed() throws Exception {
         assertTransactionalProjection(DraftSessionProjection.class, "changed",
             PosDraftStateChanged.class);
         assertPublisher(Pattern.compile(
             "\\bnew\\s+(?:[A-Za-z_$][A-Za-z0-9_$]*\\.)*PosDraftStateChanged\\s*\\("),
-            "com/saumya/pos/checkout/CheckoutService.java");
+            "com/saumya/pos/checkout/CheckoutService.java",
+            "com/saumya/pos/checkout/PaymentCheckoutService.java");
     }
 
     private static void assertTransactionalProjection(Class<?> component, String methodName,

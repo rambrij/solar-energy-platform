@@ -761,8 +761,8 @@ class RuntimeAuthorizationPersistedRoleTest {
             """, USER, USER);
         db.update("""
             INSERT INTO pos_sessions(id,tenant_id,branch_id,cashier,register_id,state,opening_float)
-            VALUES('runtime-report-export-session-a',91001,91001,910910014,'CLOSED',0.00)
-            """, USER, USER);
+            VALUES('runtime-report-export-session-a',91001,91001,?,910910014,'CLOSED',0.00)
+            """, USER);
 
         db.update("""
             INSERT INTO pos_sessions(id,tenant_id,branch_id,cashier,register_id,state,opening_float)

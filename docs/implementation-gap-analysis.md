@@ -1032,3 +1032,11 @@ No new permission grant, role change, tenant-boundary change, database schema ch
 - Cross-linked the warehouse mutation/read tests and persisted order/register/session ownership evidence where method security depends on persisted resource state rather than only a direct permission.
 - No production implementation, permission catalogue, route, schema or transaction semantics changed.
 - This closes additional inventory evidence links for the POS helper surface and InventoryService method family under INV-SVC-008. GAP-01 remains **IN PROGRESS** pending exhaustive INV-SVC-007 persisted role × tenant × branch × resource-selector coverage and equivalent evidence for every remaining public service method under INV-SVC-008. GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema.
+
+
+## 93. GAP-01 vendor employee invitation tenant isolation increment — 2026-12-08
+
+- Added `VendorRoleServiceProvisioningTest#invitationStatusAndResendRejectEmployeeOutsideTenantBeforeInvitationAdapter`. A vendor administrator with USER_VIEW, USER_CREATE and ROLE_ASSIGN supplies an employee username that has no row in the authenticated tenant. Both `invitationStatus` and `resendEmployeeInvitation` return non-disclosing 404; the test verifies both lookups are tenant-qualified and `IdentityInvitationPort` receives no calls.
+- Updated the VendorRoleService inventory row to link the new negative case alongside the existing same-tenant positive status/resend paths, 20-method no-actor denial sweep, foreign-role ID denial, and non-delegable-permission checks.
+- No production authorization logic, permission, route, invitation token format, business rule or schema changed.
+- This strengthens tenant isolation evidence under INV-SVC-008 and the persisted tenant-resource dimension of INV-SVC-007. GAP-01 remains **IN PROGRESS** until the full protected-resource selector cross-product and every remaining service method's deny-before-side-effect/trusted-caller evidence are complete. GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema.

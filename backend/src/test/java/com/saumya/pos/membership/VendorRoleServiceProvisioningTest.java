@@ -189,6 +189,30 @@ class VendorRoleServiceProvisioningTest {
         verify(db,never()).update(anyString(),any(Object[].class));
     }
 
+    @Test void invitationStatusAndResendRejectEmployeeOutsideTenantBeforeInvitationAdapter(){
+        var db=mock(JdbcTemplate.class);
+        var auth=mock(AuthorizationContext.class);
+        var invitations=mock(IdentityInvitationPort.class);
+        var actor=new AuthorizationContext.Context("admin@vendor.test",7L,12L,"7:admin@vendor.test",
+            java.util.Set.of("USER_VIEW","USER_CREATE","ROLE_ASSIGN"),false,false,true);
+        when(auth.current()).thenReturn(actor,actor);
+        when(db.queryForList(startsWith("SELECT username,branch_id,enabled"),eq(7L),eq("other@vendor.test")))
+            .thenReturn(List.of());
+        var service=new VendorRoleService(db,auth,invitations,mock(MembershipService.class));
+
+        assertThatThrownBy(()->service.invitationStatus("OTHER@VENDOR.TEST"))
+            .isInstanceOfSatisfying(ResponseStatusException.class,error->
+                assertThat(error.getStatusCode().value()).isEqualTo(404));
+        assertThatThrownBy(()->service.resendEmployeeInvitation("OTHER@VENDOR.TEST","cross-tenant probe"))
+            .isInstanceOfSatisfying(ResponseStatusException.class,error->
+                assertThat(error.getStatusCode().value()).isEqualTo(404));
+
+        verify(db,times(2)).queryForList(
+            startsWith("SELECT username,branch_id,enabled"),eq(7L),eq("other@vendor.test"));
+        verifyNoMoreInteractions(db);
+        verifyNoInteractions(invitations);
+    }
+
     @Test void resendRotatesInvitationOnlyForTenantOwnedEmployeeAndAuditsReason(){
         var db=mock(JdbcTemplate.class);var auth=mock(AuthorizationContext.class);var invitations=mock(IdentityInvitationPort.class);
         var actor=new AuthorizationContext.Context("admin@vendor.test",7L,12L,"7:admin@vendor.test",java.util.Set.of("USER_CREATE","ROLE_ASSIGN"),false,false,true);

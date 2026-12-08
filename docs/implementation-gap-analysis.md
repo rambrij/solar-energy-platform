@@ -1014,3 +1014,12 @@ No new permission grant, role change, tenant-boundary change, database schema ch
 - Linked the existing JwtService tests for vendor tenant/membership claim binding, customer/platform no-tenant claims, contradictory actor-scope rejection, token tamper detection and production signing-key strength. Linked AuthenticationService's dual-identity test that requires explicit actor selection and never combines Customer/Vendor permissions.
 - No production token format, actor model, signing behavior, authorization policy, endpoint or schema changed.
 - This closes the source-backed caller classification and security-test evidence row for JwtService under INV-SVC-008. GAP-01 remains **IN PROGRESS** pending exhaustive INV-SVC-007 persisted resource/selector coverage and equivalent direct evidence or trusted-caller classification for the remaining inventoried service methods under INV-SVC-008. GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema.
+
+
+## 91. GAP-01 internal event-projection caller and scope evidence increment — 2026-12-08
+
+- Expanded the inventory for CatalogAvailabilityService.changed and DraftSessionProjection.changed to link their direct projection behavior tests and the source-scanning trusted-caller test.
+- Catalog stock projection now explicitly records its tenant/branch/product composite key and nonnegative availability checks; only InventoryService and WarehouseInventoryService publish StockAvailabilityChanged, and the listener is pinned to the mandatory caller transaction.
+- POS draft projection now explicitly records the full tenant/branch/cashier/session/order scope for insert/delete updates; only CheckoutService and PaymentCheckoutService publish PosDraftStateChanged, and malformed/unknown event facts are rejected before persistence.
+- These are internal event projection adapters rather than external request-facing service entry points; no production event, grant, route, transaction or schema behavior changed.
+- This closes the source-backed trusted-caller and scoped-effect classification for two inventoried methods under INV-SVC-008. GAP-01 remains **IN PROGRESS** pending exhaustive INV-SVC-007 resource/selector coverage and equivalent evidence for the remaining public service methods under INV-SVC-008. GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema.

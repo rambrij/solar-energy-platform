@@ -854,6 +854,19 @@ class RuntimeAuthorizationPersistedRoleTest {
                   (?,91002,'RUNTIME-REPORT-B','TENANT-B-SECRET report product',975.00,0.00,TRUE,0)
             """, productA, productB);
 
+        long customerUserA = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM users", Long.class);
+        db.update("INSERT INTO users(id,username,password_hash,enabled) VALUES(?,?,?,TRUE)",
+            customerUserA, "runtime.report.customer.a@example.test", passwords.encode("RuntimeReportCustomerA!2026"));
+        long customerA = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM customer_profiles", Long.class);
+        db.update("INSERT INTO customer_profiles(id,user_id,display_name) VALUES(?,?,?)",
+            customerA, customerUserA, "Runtime report customer A");
+        long customerUserB = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM users", Long.class);
+        db.update("INSERT INTO users(id,username,password_hash,enabled) VALUES(?,?,?,TRUE)",
+            customerUserB, "runtime.report.customer.b@example.test", passwords.encode("RuntimeReportCustomerB!2026"));
+        long customerB = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM customer_profiles", Long.class);
+        db.update("INSERT INTO customer_profiles(id,user_id,display_name) VALUES(?,?,?)",
+            customerB, customerUserB, "Runtime report customer B");
+
         Instant createdAt = Instant.now();
         LocalDate reportDay = LocalDate.ofInstant(createdAt, ZoneOffset.UTC);
         String orderA = UUID.randomUUID().toString();
@@ -861,11 +874,11 @@ class RuntimeAuthorizationPersistedRoleTest {
         String insertOrder = """
             INSERT INTO orders(id,tenant_id,customer_id,sales_channel,idempotency_key,
                 request_hash,total,tax_invoice,status,payment_method,created_at)
-            VALUES(?,?,NULL,'ONLINE',?,?,?,FALSE,'PAID','MOCK_UPI',?)
+            VALUES(?,?,?,'ONLINE',?,?,?,FALSE,'PAID','MOCK_UPI',?)
             """;
-        db.update(insertOrder, orderA, 91001L, "runtime-report-a-" + UUID.randomUUID(),
+        db.update(insertOrder, orderA, 91001L, customerA, "runtime-report-a-" + UUID.randomUUID(),
             "a".repeat(64), new BigDecimal("125.00"), java.sql.Timestamp.from(createdAt));
-        db.update(insertOrder, orderB, 91002L, "runtime-report-b-" + UUID.randomUUID(),
+        db.update(insertOrder, orderB, 91002L, customerB, "runtime-report-b-" + UUID.randomUUID(),
             "b".repeat(64), new BigDecimal("975.00"), java.sql.Timestamp.from(createdAt));
 
         String insertItem = """

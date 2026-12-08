@@ -208,7 +208,7 @@ class ServiceBoundaryMethodInventoryTest {
         var evidencePattern = java.util.regex.Pattern.compile(
             "\\b[A-Za-z0-9_$]+Test#[A-Za-z_$][A-Za-z0-9_$]*\\b");
         while (matcher.find()) {
-            assertThat(evidencePattern.matcher(matcher.group(4)).find())
+            assertThat(evidencePattern.matcher(matcher.group(2)).find())
                 .as("method crosswalk row %s must retain an exact Test#method anchor", matcher.group(1))
                 .isTrue();
             actual.add(matcher.group(1));
@@ -219,6 +219,40 @@ class ServiceBoundaryMethodInventoryTest {
             .as("the matrix must index every public method exactly once")
             .hasSize(409)
             .containsExactlyInAnyOrderElementsOf(expected);
+    }
+
+    @Test
+    void gap01EvidenceSetsMirrorServiceInventoryTestMethodAnchors() throws Exception {
+        Map<String, Entry> inventory = readInventory();
+        Path matrix = locateInventory().getParent().resolve("GAP-01_AUTHORIZATION_MATRIX.md");
+        assertThat(matrix).as("GAP-01 authorization matrix").isRegularFile();
+        List<String> matrixLines = Files.readAllLines(matrix);
+        var evidencePattern = java.util.regex.Pattern.compile(
+            "\\b[A-Za-z0-9_$]+Test#[A-Za-z_$][A-Za-z0-9_$]*\\b");
+
+        int componentIndex = 0;
+        for (var entry : inventory.entrySet()) {
+            componentIndex++;
+            String evidenceId = String.format("EVID-%03d", componentIndex);
+            String prefix = "| `" + evidenceId + "` |";
+            String evidenceRow = matrixLines.stream()
+                .filter(line -> line.startsWith(prefix))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("Missing evidence-set row " + evidenceId));
+
+            java.util.Set<String> inventoryAnchors = new java.util.LinkedHashSet<>();
+            var inventoryMatcher = evidencePattern.matcher(entry.getValue().policy());
+            while (inventoryMatcher.find()) inventoryAnchors.add(inventoryMatcher.group());
+
+            java.util.Set<String> matrixAnchors = new java.util.LinkedHashSet<>();
+            var matrixMatcher = evidencePattern.matcher(evidenceRow);
+            while (matrixMatcher.find()) matrixAnchors.add(matrixMatcher.group());
+
+            assertThat(matrixAnchors)
+                .as("evidence set %s for component %s must mirror §9 test-method anchors",
+                    evidenceId, entry.getKey())
+                .containsExactlyInAnyOrderElementsOf(inventoryAnchors);
+        }
     }
 
     @Test

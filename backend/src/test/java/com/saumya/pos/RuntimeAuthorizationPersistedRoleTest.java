@@ -740,6 +740,116 @@ class RuntimeAuthorizationPersistedRoleTest {
 
     @Test
     @org.springframework.transaction.annotation.Transactional
+    void persistedCustomerOnlineReturnWorkspaceAndCreateSelectorsStayInsideOwnedOrders() throws Exception {
+        String customerA = "runtime.online-return.customer.a@example.test";
+        String customerB = "runtime.online-return.customer.b@example.test";
+        String passwordA = "RuntimeOnlineReturnCustomerPasswordA!2026";
+        String passwordB = "RuntimeOnlineReturnCustomerPasswordB!2026";
+
+        long userAId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM users", Long.class);
+        db.update("INSERT INTO users(id,username,password_hash,enabled) VALUES(?,?,?,TRUE)",
+            userAId, customerA, passwords.encode(passwordA));
+        long profileAId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM customer_profiles", Long.class);
+        db.update("INSERT INTO customer_profiles(id,user_id,display_name) VALUES(?,?,?)",
+            profileAId, userAId, "Runtime online-return customer A");
+
+        long userBId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM users", Long.class);
+        db.update("INSERT INTO users(id,username,password_hash,enabled) VALUES(?,?,?,TRUE)",
+            userBId, customerB, passwords.encode(passwordB));
+        long profileBId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM customer_profiles", Long.class);
+        db.update("INSERT INTO customer_profiles(id,user_id,display_name) VALUES(?,?,?)",
+            profileBId, userBId, "Runtime online-return customer B");
+
+        long productId = 919107L;
+        db.update("""
+            INSERT INTO products(id,tenant_id,sku,name,price,tax_rate,published,version)
+            VALUES(?,91001,'RUNTIME-ONLINE-RETURN-MATRIX','Runtime online-return product',150.00,0.00,TRUE,0)
+            """, productId);
+
+        String orderA = UUID.randomUUID().toString();
+        String orderB = UUID.randomUUID().toString();
+        String insertOrder = """
+            INSERT INTO orders(id,tenant_id,customer_id,sales_channel,idempotency_key,
+                request_hash,total,tax_invoice,status,payment_method,created_at)
+            VALUES(?,91001,?,'ONLINE',?,?,150.00,FALSE,'PAID','MOCK_UPI',CURRENT_TIMESTAMP)
+            """;
+        db.update(insertOrder, orderA, profileAId, "runtime-online-return-a-" + UUID.randomUUID(), "a".repeat(64));
+        db.update(insertOrder, orderB, profileBId, "runtime-online-return-b-" + UUID.randomUUID(), "b".repeat(64));
+
+        String insertItem = """
+            INSERT INTO order_items(tenant_id,order_id,product_id,name,quantity,price,tax_rate,tax,total,
+                list_price,discount,discount_percent,manual_discount)
+            VALUES(91001,?,?,?,1,150.00,0.00,0.00,150.00,150.00,0.00,0.00,0.00)
+            """;
+        db.update(insertItem, orderA, productId, "Runtime online-return product");
+        db.update(insertItem, orderB, productId, "Runtime online-return product");
+
+        String returnA = UUID.randomUUID().toString();
+        String returnB = UUID.randomUUID().toString();
+        String insertReturn = """
+            INSERT INTO online_returns(id,tenant_id,customer_id,order_id,idempotency_key,request_hash,
+                reason,status,created_at,version)
+            VALUES(?,91001,?,?,?,?,'Customer-owned return request','REQUESTED',CURRENT_TIMESTAMP,0)
+            """;
+        db.update(insertReturn, returnA, profileAId, orderA, "a1".repeat(32), "a2".repeat(32));
+        db.update(insertReturn, returnB, profileBId, orderB, "b1".repeat(32), "b2".repeat(32));
+        String insertReturnItem = """
+            INSERT INTO online_return_items(tenant_id,return_id,order_id,product_id,product_name,quantity)
+            VALUES(91001,?,?,?,'Runtime online-return product',1)
+            """;
+        db.update(insertReturnItem, returnA, orderA, productId);
+        db.update(insertReturnItem, returnB, orderB, productId);
+        String insertReturnEvent = """
+            INSERT INTO online_return_events(tenant_id,return_id,actor_type,actor_id,event_type,customer_message,occurred_at)
+            VALUES(91001,?,'CUSTOMER',?,'REQUESTED',?,CURRENT_TIMESTAMP)
+            """;
+        db.update(insertReturnEvent, returnA, customerA, "A-only return update");
+        db.update(insertReturnEvent, returnB, customerB, "B-only return update");
+
+        String tokenA = bearerToken(customerA, passwordA);
+        String tokenB = bearerToken(customerB, passwordB);
+
+        JsonNode workspaceA = json.readTree(mvc.perform(get("/api/v1/customer/online-returns")
+                .header("Authorization", "Bearer " + tokenA))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(workspaceA.path("returns")).hasSize(1);
+        assertThat(workspaceA.path("returns").get(0).path("id").asText()).isEqualTo(returnA);
+        assertThat(workspaceA.toString()).doesNotContain(orderB, returnB, "B-only return update");
+
+        JsonNode workspaceB = json.readTree(mvc.perform(get("/api/v1/customer/online-returns")
+                .header("Authorization", "Bearer " + tokenB))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(workspaceB.path("returns")).hasSize(1);
+        assertThat(workspaceB.path("returns").get(0).path("id").asText()).isEqualTo(returnB);
+        assertThat(workspaceB.toString()).doesNotContain(orderA, returnA, "A-only return update");
+
+        int customerAReturnsBefore = db.queryForObject(
+            "SELECT COUNT(*) FROM online_returns WHERE tenant_id=91001 AND customer_id=? AND order_id=?",
+            Integer.class, profileAId, orderA);
+        String forgedCreate = json.writeValueAsString(Map.of(
+            "orderId", orderB,
+            "items", List.of(Map.of("productId", productId, "quantity", 1)),
+            "reason", "Attempt to request another customer's order"
+        ));
+        mvc.perform(post("/api/v1/customer/online-returns").with(csrf())
+                .header("Authorization", "Bearer " + tokenA)
+                .header("Idempotency-Key", "cross-customer-return-key")
+                .contentType(APPLICATION_JSON).content(forgedCreate))
+            .andExpect(status().isNotFound());
+
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM online_returns WHERE tenant_id=91001 AND customer_id=? AND order_id=?",
+            Integer.class, profileAId, orderA)).isEqualTo(customerAReturnsBefore);
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM online_returns WHERE tenant_id=91001 AND customer_id=? AND order_id=?",
+            Integer.class, profileAId, orderB)).isZero();
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM online_returns WHERE tenant_id=91001 AND customer_id=? AND order_id=?",
+            Integer.class, profileBId, orderB)).isEqualTo(1);
+    }
+
+    @Test
+    @org.springframework.transaction.annotation.Transactional
     void persistedCustomerShipmentFeedTrackingAndSerialSelectorsStayInsideOwnedOrders() throws Exception {
         String customerA = "runtime.shipment.customer.a@example.test";
         String customerB = "runtime.shipment.customer.b@example.test";

@@ -1072,3 +1072,9 @@ No new permission grant, role change, tenant-boundary change, database schema ch
 - Each path resolves the customer ID from the authenticated CUSTOMER username and returns non-disclosing 404 before `CustomerAccess.lock`, cart/item/package repositories, catalogue, inventory, pricing, tenant entitlement or solar-package adapters. The existing vendor-actor deny-before-access test remains.
 - Updated the CartService public-method inventory and INV-SVC-008 summary. No production code, role/grant, API route, cart or checkout behavior, schema or migration changed.
 - This closes direct customer ownership/no-side-effect evidence for all 11 inventoried public CartService methods. GAP-01 remains **IN PROGRESS** until the exhaustive persisted role × tenant × branch × assigned-resource selector matrix and remaining method-level denial/trusted-caller evidence across the 409 public methods are complete. GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema.
+
+
+## 100. GAP-01 test compilation correction — 2026-12-08
+
+- Corrected the CartService ownership test's AssertJ static import so its HttpStatus.NOT_FOUND assertion compiles in the Maven test source set.
+- The initial exact-head run reported this test-source compilation error in the H2 P0-06 gate before execution; no application source or production behavior was involved. The corrected branch head is being rerun on both database engines.

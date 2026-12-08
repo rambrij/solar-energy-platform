@@ -34,6 +34,26 @@ class CustomerAssociationServiceTest {
   assertDenied(()->service.approve("cashier",validToken,true));
   verifyNoInteractions(challenges,orders,customers,relationships,catalog);
  }
+ @Test void mismatchedAuthenticatedCustomerCannotPreviewOrApproveAnotherUsernameBeforeAnyRepository(){
+  var authorization=mock(AuthorizationContext.class);
+  when(authorization.current()).thenReturn(new AuthorizationContext.Context(
+      "verified-buyer", null, null, null, Set.of("CUSTOMER"), false, true, false));
+  var challenges=mock(CustomerChallengeRepository.class);
+  var orders=mock(DraftRepository.class);
+  var customers=mock(CustomerAccess.class);
+  var relationships=mock(VendorCustomerService.class);
+  var catalog=mock(CatalogService.class);
+  var service=new CustomerAssociationService(challenges,orders,customers,relationships,catalog,
+      new PosService(null,null,authorization,customers),Clock.systemUTC());
+  String validToken="A".repeat(43);
+
+  assertDenied(()->service.preview("attacker",validToken));
+  assertDenied(()->service.approve("attacker",validToken,true));
+
+  verify(authorization,times(2)).current();
+  verifyNoInteractions(challenges,orders,customers,relationships,catalog);
+ }
+
  private static void assertDenied(org.assertj.core.api.ThrowableAssert.ThrowingCallable operation){
   assertThatThrownBy(operation).isInstanceOfSatisfying(ResponseStatusException.class,error->
       assertThat(error.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN));

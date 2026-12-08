@@ -33,6 +33,39 @@ class IdentityProvisioningServiceTest {
             .isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
         verifyNoInteractions(users,sequences,invitations);
     }
+    @Test void ensureVendorEligibilityRequiresPlatformTenantCreateBeforeIdentityLookup(){
+        var service=new IdentityProvisioningServiceImpl(users,sequences,invitations,platform,customers,
+            new BCryptPasswordEncoder(4),Clock.systemUTC());
+        authorize(service,new AuthorizationContext.Context("platform-support",null,null,null,
+            java.util.Set.of("PLATFORM_TENANT_VIEW"),true,false,false));
+        assertThatThrownBy(()->service.ensureVendorEligible("new-admin@vendor.test"))
+            .isInstanceOfSatisfying(org.springframework.web.server.ResponseStatusException.class,
+                error->assertThat(error.getStatusCode()).isEqualTo(org.springframework.http.HttpStatus.FORBIDDEN));
+        verifyNoInteractions(users,sequences,invitations,platform,customers);
+    }
+
+    @Test void platformInvitationRequiresTenantCreateBeforeAnyIdentityLookupOrSequenceAllocation(){
+        var service=new IdentityProvisioningServiceImpl(users,sequences,invitations,platform,customers,
+            new BCryptPasswordEncoder(4),Clock.systemUTC());
+        authorize(service,new AuthorizationContext.Context("platform-support",null,null,null,
+            java.util.Set.of("PLATFORM_TENANT_VIEW"),true,false,false));
+        assertThatThrownBy(()->service.issueInvitation("new-admin@vendor.test"))
+            .isInstanceOfSatisfying(org.springframework.web.server.ResponseStatusException.class,
+                error->assertThat(error.getStatusCode()).isEqualTo(org.springframework.http.HttpStatus.FORBIDDEN));
+        verifyNoInteractions(users,sequences,invitations,platform,customers);
+    }
+
+    @Test void vendorInvitationRequiresUserCreateBeforeEligibilityOrPersistenceLookup(){
+        var service=new IdentityProvisioningServiceImpl(users,sequences,invitations,platform,customers,
+            new BCryptPasswordEncoder(4),Clock.systemUTC());
+        authorize(service,new AuthorizationContext.Context("employee@vendor.test",7L,11L,
+            "7:employee@vendor.test",java.util.Set.of("PRODUCT_VIEW"),false,false,true));
+        assertThatThrownBy(()->service.issueInvitation("new-employee@vendor.test"))
+            .isInstanceOfSatisfying(org.springframework.web.server.ResponseStatusException.class,
+                error->assertThat(error.getStatusCode()).isEqualTo(org.springframework.http.HttpStatus.FORBIDDEN));
+        verifyNoInteractions(users,sequences,invitations,platform,customers);
+    }
+
     @Test void vendorInvitationStoresOnlyHashAndCanBeConsumedOnce(){
         Instant now=Instant.parse("2026-11-16T00:00:00Z");
         var user=new GlobalUser(7,"admin@vendor.test","$2a$10$disabled",false);

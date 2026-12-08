@@ -990,3 +990,11 @@ No new permission grant, role change, tenant-boundary change, database schema ch
 - Expanded `ReturnService` method inventory with the specific grant and register/session scope required for `eligibility`, `create`, `review`, `inspect` and `get`, and linked `ReturnServiceAuthorizationBoundaryTest#everyPublicReturnEntryPointDeniesBeforeRepositoryAndInventoryAccess`, which proves all five direct service denials before return repositories, ReturnSaleAccess or InventoryService.
 - This is a source-backed evidence classification update to existing test coverage; no production behavior or permission catalogue changed.
 - GAP-01 remains **IN PROGRESS** pending exhaustive INV-SVC-007 persisted resource/selector coverage and direct denial/no-side-effect or source-backed public/trusted-caller classification for every remaining public service method under INV-SVC-008. GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema.
+
+
+## 87. GAP-01 identity-provisioning method-specific grant denial increment — 2026-12-08
+
+- Added direct service-boundary tests for IdentityProvisioningServiceImpl.ensureVendorEligible and issueInvitation: a platform actor with only PLATFORM_TENANT_VIEW cannot perform vendor eligibility validation or create a platform-origin invitation without PLATFORM_TENANT_CREATE; a vendor actor with only PRODUCT_VIEW cannot issue an employee invitation without USER_CREATE.
+- Each case asserts HTTP 403 and zero interactions with global-user, identity-sequence, invitation, platform-grant or customer repositories. Existing token lifecycle and no-actor tests are preserved.
+- Updated inventory evidence to link the three exact missing-grant tests and the VendorRoleService invitation-status caller gate. No production authorization logic or permission catalogue changed.
+- This closes three more direct deny-before-collaborator method slices under INV-SVC-008. GAP-01 remains **IN PROGRESS** pending exhaustive INV-SVC-007 persisted resource/selector coverage and direct denial/no-side-effect or source-backed public/trusted-caller classification for every remaining public service method under INV-SVC-008. GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema.

@@ -342,6 +342,16 @@ class RuntimeAuthorizationPersistedRoleTest {
                 .header("Authorization", "Bearer " + unassignedPeerToken))
             .andExpect(status().isForbidden());
 
+        // Shift history is also a register-assigned POS read. The assigned
+        // view-only actor may read the history; an otherwise identical peer
+        // without an active register assignment is denied before the query.
+        mvc.perform(get("/api/v1/vendor/pos/sessions/history")
+                .header("Authorization", "Bearer " + tenantBranchToken))
+            .andExpect(status().isOk());
+        mvc.perform(get("/api/v1/vendor/pos/sessions/history")
+                .header("Authorization", "Bearer " + unassignedPeerToken))
+            .andExpect(status().isForbidden());
+
         mvc.perform(get("/api/v1/vendor/pos/returns/queue")
                 .header("Authorization", "Bearer " + tenantBranchToken))
             .andExpect(status().isOk());

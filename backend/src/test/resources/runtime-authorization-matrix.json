@@ -618,6 +618,24 @@
       "expected": 200,
       "test": "RuntimeAuthorizationPersistedRoleTest#persistedLeadAndSiteSurveyAssignmentRestrictSameRolePeersOnSelectors",
       "denial": "Peer-owned and unassigned lead request selectors return an empty list; each inbox contains only the authenticated employee's assigned lead."
+    },
+    {
+      "id": "P006-VIEW-ONLY-ASSIGNED-SHIFT-HISTORY",
+      "actor": "VIEW_ONLY",
+      "endpoint": "GET /api/v1/vendor/pos/sessions/history",
+      "permission": "POS_VIEW",
+      "scope": "SAME_TENANT_BRANCH_SAME_ROLE_WITH_ACTIVE_REGISTER_ASSIGNMENT",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedRoleIsBoundToSameTenantBranchAndAssignedRegisterResources"
+    },
+    {
+      "id": "P006-VIEW-ONLY-UNASSIGNED-SHIFT-HISTORY-DENY",
+      "actor": "VIEW_ONLY",
+      "endpoint": "GET /api/v1/vendor/pos/sessions/history",
+      "permission": "POS_VIEW",
+      "scope": "SAME_TENANT_BRANCH_SAME_ROLE_WITHOUT_ACTIVE_REGISTER_ASSIGNMENT",
+      "expected": 403,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedRoleIsBoundToSameTenantBranchAndAssignedRegisterResources"
     }
   ],
   "notApplicableResources": [

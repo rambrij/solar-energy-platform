@@ -1064,3 +1064,11 @@ No new permission grant, role change, tenant-boundary change, database schema ch
 - The test permits only the tenant-qualified claim row lookup required to establish assignment ownership and verifies there is no database update, event-outbox append, object-storage operation or SLA side effect after the mismatch.
 - Updated the WarrantyClaimService public-method inventory and INV-SVC-007/008 summaries to link the direct employee-assignment evidence alongside the existing persisted same-role list/detail matrix.
 - No production code, permission grant, role, route, customer ownership flow, schema or migration changed. GAP-01 remains **IN PROGRESS** until the exhaustive persisted role × tenant × branch × assigned-resource selector matrix and remaining 409 public-method denial/trusted-caller evidence are complete. GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema.
+
+
+## 99. GAP-01 CartService authenticated customer-ID binding increment — 2026-12-08
+
+- Added a customer-identity mismatch test that passes a different customer ID to every CartService operation: read, product/package add and remove, checkout package snapshot, quote, history, restore and both `archivePurchased` overloads.
+- Each path resolves the customer ID from the authenticated CUSTOMER username and returns non-disclosing 404 before `CustomerAccess.lock`, cart/item/package repositories, catalogue, inventory, pricing, tenant entitlement or solar-package adapters. The existing vendor-actor deny-before-access test remains.
+- Updated the CartService public-method inventory and INV-SVC-008 summary. No production code, role/grant, API route, cart or checkout behavior, schema or migration changed.
+- This closes direct customer ownership/no-side-effect evidence for all 11 inventoried public CartService methods. GAP-01 remains **IN PROGRESS** until the exhaustive persisted role × tenant × branch × assigned-resource selector matrix and remaining method-level denial/trusted-caller evidence across the 409 public methods are complete. GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema.

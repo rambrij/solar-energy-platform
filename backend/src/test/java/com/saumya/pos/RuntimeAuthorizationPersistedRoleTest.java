@@ -979,6 +979,195 @@ class RuntimeAuthorizationPersistedRoleTest {
         assertThat(report.toString()).doesNotContain(refundB, orderB, "TENANT-B-SECRET", "990.00");
     }
 
+
+    @Test
+    @org.springframework.transaction.annotation.Transactional
+    void persistedCashRefundSelectorsAndHistoryStayInsideAssignedBranch() throws Exception {
+        db.update("INSERT INTO branches(id,tenant_id,name) VALUES(91003,91001,'Runtime Refund Selector Branch B')");
+
+        String requesterA = "runtime.refund.selector.requester.a@example.test";
+        String cashierB = "runtime.refund.selector.cashier.b@example.test";
+        String requesterB = "runtime.refund.selector.requester.b@example.test";
+        String password = "RuntimeRefundSelectorPassword!2026";
+        for (String username : List.of(requesterA, cashierB, requesterB)) {
+            long id = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM users", Long.class);
+            db.update("INSERT INTO users(id,username,password_hash,enabled) VALUES(?,?,?,TRUE)",
+                id, username, passwords.encode(password));
+        }
+        db.update("""
+            INSERT INTO employees(username,tenant_id,branch_id,enabled)
+            VALUES(?,91001,91001,TRUE),(?,91001,91003,TRUE),(?,91001,91003,TRUE)
+            """, requesterA, cashierB, requesterB);
+
+        db.update("""
+            INSERT INTO pos_stock_locations(tenant_id,branch_id,stock_location_id,location_code,display_name,active)
+            VALUES(91001,91001,91001,'POS_DEFAULT','Refund selector Branch A POS',TRUE),
+                  (91001,91003,91003,'POS_DEFAULT','Refund selector Branch B POS',TRUE)
+            """);
+        db.update("""
+            INSERT INTO registers(id,tenant_id,branch_id)
+            VALUES(914101,91001,91001),(914102,91001,91001),
+                  (914103,91001,91003),(914104,91001,91003)
+            """);
+        db.update("""
+            INSERT INTO employee_register_assignments(tenant_id,branch_id,username,register_id,active,assigned_by)
+            VALUES(91001,91001,?,914101,TRUE,?),(91001,91003,?,914103,TRUE,?)
+            """, USER, USER, cashierB, cashierB);
+        db.update("""
+            INSERT INTO pos_sessions(id,tenant_id,branch_id,cashier,register_id,state,opening_float)
+            VALUES('runtime-refund-selector-cashier-a',91001,91001,?,914101,'CLOSED',0.00),
+                  ('runtime-refund-selector-requester-a',91001,91001,?,914102,'CLOSED',0.00),
+                  ('runtime-refund-selector-cashier-b',91001,91003,?,914103,'CLOSED',0.00),
+                  ('runtime-refund-selector-requester-b',91001,91003,?,914104,'CLOSED',0.00)
+            """, USER, requesterA, cashierB, requesterB);
+
+        Long roleId = db.queryForObject(
+            "SELECT id FROM vendor_roles WHERE tenant_id=91001 AND role_key='runtime-matrix-viewer'",
+            Long.class);
+        db.update("""
+            INSERT INTO vendor_role_permissions(tenant_id,role_id,permission,created_by)
+            VALUES(91001,?,'POS_REFUND_PRINT',?)
+            """, roleId, USER);
+
+        long productA = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM products", Long.class);
+        long productB = productA + 1;
+        db.update("""
+            INSERT INTO products(id,tenant_id,sku,name,price,tax_rate,published,version)
+            VALUES(?,91001,'RUNTIME-REFUND-SELECTOR-A','Branch A refund selector product',100.00,10.00,TRUE,0),
+                  (?,91001,'RUNTIME-REFUND-SELECTOR-B','BRANCH-B-SECRET refund selector product',900.00,10.00,TRUE,0)
+            """, productA, productB);
+
+        Instant createdAt = Instant.now();
+        LocalDate queryDay = LocalDate.ofInstant(createdAt, ZoneOffset.UTC);
+        String orderA = UUID.randomUUID().toString();
+        String orderB = UUID.randomUUID().toString();
+        String insertOrder = """
+            INSERT INTO orders(id,tenant_id,branch_id,cashier,session_id,customer_id,sales_channel,
+                idempotency_key,request_hash,total,cash_received,change_given,receipt_number,tax_invoice,
+                status,created_at,stock_branch_id,payment_method)
+            VALUES(?,?,?,?,?,NULL,'IN_STORE',?,?,?,?,0.00,?,FALSE,'PAID',?,?,'CASH')
+            """;
+        db.update(insertOrder, orderA, 91001L, 91001L, USER, "runtime-refund-selector-cashier-a",
+            "refund-selector-order-a-" + UUID.randomUUID(), "a".repeat(64), new BigDecimal("110.00"),
+            new BigDecimal("110.00"), 9912101L, java.sql.Timestamp.from(createdAt), 91001L);
+        db.update(insertOrder, orderB, 91001L, 91003L, cashierB, "runtime-refund-selector-cashier-b",
+            "refund-selector-order-b-" + UUID.randomUUID(), "b".repeat(64), new BigDecimal("990.00"),
+            new BigDecimal("990.00"), 9912102L, java.sql.Timestamp.from(createdAt), 91003L);
+
+        String insertOrderItem = """
+            INSERT INTO order_items(tenant_id,order_id,product_id,name,quantity,price,tax_rate,tax,total,
+                list_price,discount,discount_percent,manual_discount)
+            VALUES(?,?,?,?,1,?,10.00,?,?,?,0.00,0.00,0.00)
+            """;
+        db.update(insertOrderItem, 91001L, orderA, productA, "Branch A refund selector product",
+            new BigDecimal("100.00"), new BigDecimal("10.00"), new BigDecimal("110.00"),
+            new BigDecimal("100.00"));
+        db.update(insertOrderItem, 91001L, orderB, productB, "BRANCH-B-SECRET refund selector product",
+            new BigDecimal("900.00"), new BigDecimal("90.00"), new BigDecimal("990.00"),
+            new BigDecimal("900.00"));
+
+        String returnA = UUID.randomUUID().toString();
+        String returnB = UUID.randomUUID().toString();
+        String insertReturn = """
+            INSERT INTO pos_returns(id,tenant_id,branch_id,order_id,requester,session_id,idempotency_key,
+                request_hash,reason,proof,proof_note,state,created_at,reviewed_by,review_reason,reviewed_at,
+                inspected_by,inspection_hash,inspected_at)
+            VALUES(?,?,?,?,?,?,?,?,'Branch scope selector fixture','ORIGINAL_RECEIPT','Receipt verified','INSPECTED',
+                ?,?,?,?, ?,?,?)
+            """;
+        db.update(insertReturn, returnA, 91001L, 91001L, orderA, requesterA,
+            "runtime-refund-selector-requester-a", "selector-return-a-" + UUID.randomUUID(), "c".repeat(64),
+            java.sql.Timestamp.from(createdAt), USER, "Independent approval", java.sql.Timestamp.from(createdAt),
+            USER, "d".repeat(64), java.sql.Timestamp.from(createdAt));
+        db.update(insertReturn, returnB, 91001L, 91003L, orderB, requesterB,
+            "runtime-refund-selector-requester-b", "selector-return-b-" + UUID.randomUUID(), "e".repeat(64),
+            java.sql.Timestamp.from(createdAt), cashierB, "Independent approval", java.sql.Timestamp.from(createdAt),
+            cashierB, "f".repeat(64), java.sql.Timestamp.from(createdAt));
+
+        db.update("""
+            INSERT INTO pos_return_items(tenant_id,return_id,order_id,product_id,name,quantity)
+            VALUES(?,?,?,?,?,1)
+            """, 91001L, returnA, orderA, productA, "Branch A refund selector product");
+        db.update("""
+            INSERT INTO pos_return_items(tenant_id,return_id,order_id,product_id,name,quantity)
+            VALUES(?,?,?,?,?,1)
+            """, 91001L, returnB, orderB, productB, "BRANCH-B-SECRET refund selector product");
+
+        String refundA = UUID.randomUUID().toString();
+        String refundB = UUID.randomUUID().toString();
+        String insertRefund = """
+            INSERT INTO pos_cash_refunds(id,tenant_id,branch_id,return_id,order_id,original_receipt,
+                cashier,return_requester,session_id,idempotency_key,request_hash,quote_hash,amount,reason,paid_at)
+            VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+            """;
+        db.update(insertRefund, refundA, 91001L, 91001L, returnA, orderA, 9912101L, USER, requesterA,
+            "runtime-refund-selector-cashier-a", "selector-cash-refund-a-" + UUID.randomUUID(), "1".repeat(64),
+            "2".repeat(64), new BigDecimal("110.00"), "Branch A refund", java.sql.Timestamp.from(createdAt));
+        db.update(insertRefund, refundB, 91001L, 91003L, returnB, orderB, 9912102L, cashierB, requesterB,
+            "runtime-refund-selector-cashier-b", "selector-cash-refund-b-" + UUID.randomUUID(), "3".repeat(64),
+            "4".repeat(64), new BigDecimal("990.00"), "Branch B refund", java.sql.Timestamp.from(createdAt));
+
+        db.update("""
+            INSERT INTO pos_cash_refund_items(tenant_id,refund_id,return_id,order_id,product_id,name,
+                quantity,net,tax,amount)
+            VALUES(?,?,?,?,?,?,1,?,?,?)
+            """, 91001L, refundA, returnA, orderA, productA, "Branch A refund selector product",
+            new BigDecimal("100.00"), new BigDecimal("10.00"), new BigDecimal("110.00"));
+        db.update("""
+            INSERT INTO pos_cash_refund_items(tenant_id,refund_id,return_id,order_id,product_id,name,
+                quantity,net,tax,amount)
+            VALUES(?,?,?,?,?,?,1,?,?,?)
+            """, 91001L, refundB, returnB, orderB, productB, "BRANCH-B-SECRET refund selector product",
+            new BigDecimal("900.00"), new BigDecimal("90.00"), new BigDecimal("990.00"));
+
+        String token = bearerToken();
+        JsonNode listed = json.readTree(mvc.perform(get("/api/v1/vendor/pos/refunds")
+                .header("Authorization", "Bearer " + token))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(listed.size()).isEqualTo(1);
+        assertThat(listed.toString()).contains(refundA, returnA, orderA, "110.00")
+            .doesNotContain(refundB, returnB, orderB, "BRANCH-B-SECRET", "990.00");
+
+        mvc.perform(get("/api/v1/vendor/pos/refunds/" + refundA)
+                .header("Authorization", "Bearer " + token))
+            .andExpect(status().isOk());
+        mvc.perform(get("/api/v1/vendor/pos/refunds/" + refundB)
+                .header("Authorization", "Bearer " + token))
+            .andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/vendor/pos/refunds/return/" + returnA)
+                .header("Authorization", "Bearer " + token))
+            .andExpect(status().isOk());
+        mvc.perform(get("/api/v1/vendor/pos/refunds/return/" + returnB)
+                .header("Authorization", "Bearer " + token))
+            .andExpect(status().isNotFound());
+
+        JsonNode history = json.readTree(mvc.perform(get("/api/v1/vendor/pos/refunds/history")
+                .param("from", queryDay.toString()).param("to", queryDay.toString())
+                .header("Authorization", "Bearer " + token))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(history.path("branchId").asLong()).isEqualTo(91001L);
+        assertThat(history.path("totalElements").asLong()).isEqualTo(1L);
+        assertThat(history.toString()).contains(refundA, returnA, orderA)
+            .doesNotContain(refundB, returnB, orderB, "BRANCH-B-SECRET", "990.00");
+
+        JsonNode copied = json.readTree(mvc.perform(post("/api/v1/vendor/pos/refunds/" + refundA + "/copy")
+                .with(csrf()).header("Authorization", "Bearer " + token))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(copied.path("id").asText()).isEqualTo(refundA);
+        assertThat(copied.path("copy").asBoolean()).isTrue();
+        mvc.perform(post("/api/v1/vendor/pos/refunds/" + refundB + "/copy")
+                .with(csrf()).header("Authorization", "Bearer " + token))
+            .andExpect(status().isNotFound());
+        assertThat(db.queryForObject("""
+            SELECT COUNT(*) FROM pos_return_events
+            WHERE tenant_id=91001 AND return_id=? AND action='REFUND_COPY'
+            """, Integer.class, returnA)).isEqualTo(1);
+        assertThat(db.queryForObject("""
+            SELECT COUNT(*) FROM pos_return_events
+            WHERE tenant_id=91001 AND return_id=? AND action='REFUND_COPY'
+            """, Integer.class, returnB)).isZero();
+    }
+
     @Test
     @org.springframework.transaction.annotation.Transactional
     void persistedVendorTenantReportTotalsAndTopProductsStayInsideAuthenticatedTenant() throws Exception {

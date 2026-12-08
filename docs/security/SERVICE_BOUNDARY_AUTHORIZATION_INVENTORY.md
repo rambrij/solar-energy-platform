@@ -825,3 +825,11 @@ No production authorization behavior, schema, migration, FK definition or busine
 - The real Vendor A JWT requests `GET /api/v1/vendor/reports/refunds` with a forged Vendor B tenant header. The result contains only Vendor A's refund count, cash amount, units, before-tax amount and tax; Vendor B's larger refund and order identifiers are absent.
 - The fixture is transaction-rollback scoped and constructs the complete tenant/branch/session/order/return/refund foreign-key chain. No production refund policy, report query, tenant boundary, API or schema changed.
 - This closes one persisted tenant × refund aggregate slice only. Branch-specific POS refund selectors, refund exports and the exhaustive role × tenant × branch × resource cross-product remain outstanding. GAP-01 remains **IN PROGRESS**.
+
+
+### 10.57 Persisted same-tenant cross-branch cash-refund selector and history isolation — 2026-12-08
+
+- Added `RuntimeAuthorizationPersistedRoleTest#persistedCashRefundSelectorsAndHistoryStayInsideAssignedBranch` with Branch A and Branch B records under one authenticated tenant, separate persisted cashiers/requesters, registers, sessions, inspected returns and immutable cash-refund headers/lines.
+- A persisted Branch A cashier with an explicit Branch A register assignment can list and retrieve its own refund, use its own return selector, query refund history, and print-copy its own refund. The list and history contain no Branch B row; direct Branch B refund ID, Branch B return ID and Branch B print-copy selectors return not-found.
+- The test also verifies that a successful same-branch print-copy writes its audit event and a denied cross-branch copy writes no event. The fixture is transaction-rollback scoped.
+- This closes one persisted same-tenant × assigned-branch slice across cash-refund list/detail/by-return/history/copy selectors. Refund export variants and the exhaustive role × tenant × branch × resource cross-product remain outstanding. GAP-01 remains **IN PROGRESS**.

@@ -42,8 +42,10 @@ class TenantLifecycleTrustedCallerInventoryTest {
     }
 
     @Test
-    void tenantLifecycleRowLockRemainsInsideScheduledMockBillingWorker() throws Exception {
+    void tenantLifecycleRowLockRemainsInsideReviewedMarketplacePlatformAndScheduledCallers() throws Exception {
         assertCallSites(Pattern.compile("\\btenants\\s*\\.\\s*lockActive\\s*\\("),
+            "com/saumya/pos/marketplace/MarketplaceEnquiryService.java",
+            "com/saumya/pos/platform/PlatformConfigurationServiceImpl.java",
             "com/saumya/pos/subscription/MockSubscriptionBillingJob.java");
     }
     @Test

@@ -729,8 +729,16 @@ No new permission grant, role change, tenant-boundary change, database schema ch
 
 ## 55. GAP-01 tenant lifecycle projection trusted-caller evidence — 2026-12-08
 
-- Added `TenantLifecycleTrustedCallerInventoryTest` to source-scan direct production callsites for `TenantLifecycleService.isActive`, `get`, `selectedOnlineVendor`, `activeVendor`, `allowsOnline` and `onlineBranch`.
-- The test pins membership active-state validation to `MembershipService`; tenant summary reads to `MembershipService`, `PlatformAdminService`, `CatalogService`, `LocalCustomerRequestMail`, `VendorWorkspaceDisplayService` and `TenantSubscriptionServiceImpl`; and public seller/online-branch projections to `CatalogService` only.
+- Added `TenantLifecycleTrustedCallerInventoryTest` to source-scan direct production callsites for `TenantLifecycleService.isActive`, `get`, `lockActive`, `selectedOnlineVendor`, `activeVendor`, `allowsOnline` and `onlineBranch`.
+- The test pins `isActive` to `MembershipService` and the package-private `InboxService.consume` integration hook; `get` to `MembershipService`, `PlatformAdminService`, `CatalogService`, `LocalCustomerRequestMail`, `MarketplaceEnquiryService`, `PlatformSupportServiceImpl`, `VendorWorkspaceDisplayService`, `TenantSubscriptionServiceImpl` and `MockSubscriptionBillingJob`; `lockActive` to the scheduled `MockSubscriptionBillingJob`; and public seller/online-branch projections to `CatalogService` only.
 - Existing tests continue to prove selected-seller-only public shopping and ACTIVE-only worker enumeration; this increment protects their caller boundaries against unreviewed new service/controller consumers.
 - No production authorization code, permission grant, tenant/branch policy, public route, API, schema or business workflow changed.
-- This adds source-backed caller classification for six more inventoried tenant-service methods under INV-SVC-008. GAP-01 remains **IN PROGRESS** because the rest of the 407-method method-by-method evidence and exhaustive INV-SVC-007 persisted role × tenant × branch × assigned-resource matrix remain outstanding. GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema.
+- This adds source-backed caller classification for seven more inventoried tenant-service methods under INV-SVC-008. GAP-01 remains **IN PROGRESS** because the rest of the 407-method method-by-method evidence and exhaustive INV-SVC-007 persisted role × tenant × branch × assigned-resource matrix remain outstanding. GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema.
+
+
+## 56. GAP-01 tenant lifecycle caller inventory correction — 2026-12-08
+
+- The H2 source-scan run exposed previously unlisted production consumers. The exact `get` inventory now includes `MarketplaceEnquiryService.customerRequests` (reads vendor names only for authenticated-customer-owned requests), `PlatformSupportServiceImpl.grant` (after `PLATFORM_SUPPORT_ACCESS` authorization), and `MockSubscriptionBillingJob` (inside the scheduled tenant billing flow), in addition to the six already reviewed adapters.
+- `InboxService` also uses `isActive` inside its package-private inbound-event consume hook; `MockSubscriptionBillingJob` uses `lockActive` before processing an active tenant subscription. The test now pins both actual source paths rather than treating identity membership as the only active-state caller.
+- These corrections describe existing code paths and do not introduce any new caller, route, provider callback, permission or production behavior. The normal background-entrypoint inventory continues to assert that no webhook/callback route has been exposed.
+- GAP-01 remains **IN PROGRESS** pending the remaining full 407-method INV-SVC-008 evidence and exhaustive INV-SVC-007 persisted role × tenant × branch × assigned-resource matrix. GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema.

@@ -22,7 +22,8 @@ class TenantLifecycleTrustedCallerInventoryTest {
     @Test
     void membershipStateRevalidationRemainsInsideMembershipService() throws Exception {
         assertCallSites(Pattern.compile("\\btenants\\s*\\.\\s*isActive\\s*\\("),
-            "com/saumya/pos/membership/MembershipService.java");
+            "com/saumya/pos/membership/MembershipService.java",
+            "com/saumya/pos/integration/InboxService.java");
     }
 
     @Test
@@ -34,9 +35,17 @@ class TenantLifecycleTrustedCallerInventoryTest {
             "com/saumya/pos/catalog/CatalogService.java",
             "com/saumya/pos/marketplace/LocalCustomerRequestMail.java",
             "com/saumya/pos/retail/VendorWorkspaceDisplayService.java",
-            "com/saumya/pos/subscription/TenantSubscriptionServiceImpl.java");
+            "com/saumya/pos/subscription/TenantSubscriptionServiceImpl.java",
+            "com/saumya/pos/marketplace/MarketplaceEnquiryService.java",
+            "com/saumya/pos/platform/PlatformSupportServiceImpl.java",
+            "com/saumya/pos/subscription/MockSubscriptionBillingJob.java");
     }
 
+    @Test
+    void tenantLifecycleRowLockRemainsInsideScheduledMockBillingWorker() throws Exception {
+        assertCallSites(Pattern.compile("\\btenants\\s*\\.\\s*lockActive\\s*\\("),
+            "com/saumya/pos/subscription/MockSubscriptionBillingJob.java");
+    }
     @Test
     void publicSellerAndOnlineBranchProjectionsRemainBehindCatalogService()
             throws Exception {

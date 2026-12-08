@@ -700,3 +700,12 @@ No new permission grant, role change, tenant-boundary change, database schema ch
 - Catalogue search is injected only into `CatalogSearchController` and invoked only by its GET route; product detail is injected only into `ProductDetailController` and invoked only by its GET route. The test also asserts both routes retain their explicit `@PreAuthorize("permitAll()")` declarations.
 - Existing `CatalogSearchServiceTest` and `ProductDetailServiceTest` continue to cover selected seller, active tenant and published-product restrictions. The new source scan prevents unrelated controllers/services from gaining an unreviewed caller path.
 - This adds explicit source-backed public-projection classification for two of the 407 inventoried public methods under INV-SVC-008. GAP-01 remains **IN PROGRESS**; the remainder of INV-SVC-008 and the exhaustive INV-SVC-007 persisted role × tenant × branch × resource matrix remain outstanding. GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema.
+
+
+## 52. GAP-01 MembershipService trusted-caller and provisioning-denial evidence — 2026-12-08
+
+- Added `MembershipServiceTrustedCallerInventoryTest` to pin the concrete MembershipService consumer set to `VendorRoleService` and `PlatformAdminService`, and the resolver-interface consumer set to `AuthenticationService` and `AuthorizationContext`.
+- Source scans pin production call sites for `resolve`, `access`, `hasMembership` and `provisionInitialVendorAdmin`, and assert that the public `require` method currently has no production call site.
+- A direct service invocation using a Vendor actor attempts `provisionInitialVendorAdmin`; the existing platform-only guard returns 403 before membership, tenant, entitlement or JDBC collaborators are touched.
+- The increment adds source-backed caller classification for the five public MembershipService methods and direct-denial/no-side-effect evidence for initial provisioning. No production authorization code, grants, tenant boundaries, APIs, schema or business workflows changed.
+- GAP-01 remains **IN PROGRESS**: the complete 407-method INV-SVC-008 census and exhaustive INV-SVC-007 persisted role × tenant × branch × resource selector matrix remain outstanding. GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema.

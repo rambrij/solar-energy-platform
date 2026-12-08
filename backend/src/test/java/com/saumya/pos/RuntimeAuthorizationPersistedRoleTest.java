@@ -76,6 +76,8 @@ class RuntimeAuthorizationPersistedRoleTest {
 
     @BeforeEach
     void seedPersistedViewOnlyActor() {
+        db.update("DELETE FROM inventory_receipts WHERE id IN ('runtime-stock-receipt-branch-a','runtime-stock-receipt-branch-b')");
+        db.update("DELETE FROM products WHERE id=919122");
         db.update("DELETE FROM products WHERE id IN (919103,919104)");
         db.update("DELETE FROM catalog_categories WHERE id IN (919105,919106)");
         // Remove the prior branch/resource fixture before rebuilding the base tenant.
@@ -85,6 +87,7 @@ class RuntimeAuthorizationPersistedRoleTest {
         db.update("DELETE FROM pos_stock_locations WHERE tenant_id=91001 AND branch_id=91001");
         db.update("DELETE FROM warehouse_inventory WHERE tenant_id=91001 AND warehouse_id IN (SELECT id FROM warehouses WHERE tenant_id=91001 AND branch_id=91003)");
         db.update("DELETE FROM warehouses WHERE tenant_id=91001 AND branch_id=91003");
+        db.update("DELETE FROM pos_stock_locations WHERE tenant_id=91001 AND branch_id=91003");
         db.update("DELETE FROM identity_refresh_tokens WHERE username='runtime.branch.viewer@example.test'");
         db.update("DELETE FROM employee_role_assignments WHERE username='runtime.branch.viewer@example.test'");
         db.update("DELETE FROM employees WHERE username='runtime.branch.viewer@example.test'");
@@ -203,8 +206,40 @@ class RuntimeAuthorizationPersistedRoleTest {
         // in the same tenant and branch.
         db.update("""
             INSERT INTO pos_stock_locations(tenant_id,branch_id,stock_location_id,location_code,display_name,active)
-            VALUES(91001,91001,91001,'POS_DEFAULT','Runtime default POS stock location',TRUE)
+            VALUES(91001,91001,91001,'POS_DEFAULT','Runtime default POS stock location',TRUE),
+                  (91001,91003,91003,'POS_DEFAULT','Runtime second-branch POS stock location',TRUE)
             """);
+        long receiptProductId = 919122L;
+        db.update("""
+            INSERT INTO products(id,tenant_id,sku,name,price,tax_rate,published,version)
+            VALUES(?,91001,'RUNTIME-BRANCH-RECEIPT','Runtime branch receipt product',10.00,0.00,TRUE,0)
+            """, receiptProductId);
+        db.update("""
+            INSERT INTO inventory_receipts(id,tenant_id,branch_id,product_id,quantity,actor,reason,
+                command_key,available_after,created_at)
+            VALUES('runtime-stock-receipt-branch-a',91001,91001,?,2,?,'Branch A inventory receipt',
+                'runtime-stock-receipt-a',2,CURRENT_TIMESTAMP),
+                  ('runtime-stock-receipt-branch-b',91001,91003,?,5,?,'Branch B confidential receipt',
+                'runtime-stock-receipt-b',5,CURRENT_TIMESTAMP)
+            """, receiptProductId, USER, receiptProductId, branchUser);
+        JsonNode branchAReceipts = json.readTree(mvc.perform(get("/api/v1/vendor/inventory/receipts")
+                .param("productId", Long.toString(receiptProductId))
+                .header("Authorization", "Bearer " + tenantBranchToken))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(branchAReceipts.path("items")).hasSize(1);
+        assertThat(branchAReceipts.path("items").get(0).path("id").asText())
+            .isEqualTo("runtime-stock-receipt-branch-a");
+        assertThat(branchAReceipts.toString()).contains("Branch A inventory receipt")
+            .doesNotContain("runtime-stock-receipt-branch-b", "Branch B confidential receipt");
+        JsonNode branchBReceipts = json.readTree(mvc.perform(get("/api/v1/vendor/inventory/receipts")
+                .param("productId", Long.toString(receiptProductId))
+                .header("Authorization", "Bearer " + secondBranchToken))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(branchBReceipts.path("items")).hasSize(1);
+        assertThat(branchBReceipts.path("items").get(0).path("id").asText())
+            .isEqualTo("runtime-stock-receipt-branch-b");
+        assertThat(branchBReceipts.toString()).contains("Branch B confidential receipt")
+            .doesNotContain("runtime-stock-receipt-branch-a", "Branch A inventory receipt");
         db.update("INSERT INTO registers(id,tenant_id,branch_id) VALUES(910910011,91001,91001),(910910012,91001,91001)");
         db.update("""
             INSERT INTO employee_register_assignments(tenant_id,branch_id,username,register_id,active,assigned_by)

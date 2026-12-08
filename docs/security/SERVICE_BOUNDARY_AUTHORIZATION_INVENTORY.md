@@ -846,3 +846,10 @@ No production authorization behavior, schema, migration, FK definition or busine
 - Added `RuntimeAuthorizationPersistedRoleTest#persistedVendorInvoiceRegisterListsOnlyAuthenticatedMembershipTenantInvoices` with paid online orders, immutable vendor invoice snapshots and confirmed tender rows for Vendor A and a separate Vendor B tenant.
 - A real persisted Vendor A actor requests the invoice register with a forged Vendor B tenant header. The page and aggregate totals contain only Vendor A's invoice, issued amount and confirmed payment; Vendor B's order, invoice reference, seller, outlet and larger amount are absent.
 - This closes one persisted tenant × invoice-register page/aggregate selector slice. Other invoice/report resource families and the exhaustive role × tenant × branch × resource cross-product remain outstanding. GAP-01 remains **IN PROGRESS**.
+
+### 10.60 Persisted same-tenant cross-branch stock-receipt list and product-selector isolation — 2026-12-08
+
+- Extended `RuntimeAuthorizationPersistedRoleTest#persistedRoleIsBoundToSameTenantBranchAndAssignedRegisterResources` with persisted Branch A and Branch B stock receipts for the same tenant and product, using the real persisted `INVENTORY_VIEW` roles and login/JWT flow.
+- The actual `GET /api/v1/vendor/inventory/receipts?productId=...` selector returns only the receipt belonging to the authenticated branch in each direction. Assertions verify the peer branch's receipt ID and reason are absent, while each actor can still read its own row.
+- The test also verifies the required branch POS stock-location parents and cleans its fixed receipt/product/location fixtures before the next run. No inventory mutation, receiving workflow, authorization policy, permission grant, tenant/branch scope, API contract or schema changed.
+- This closes one persisted same-tenant × branch × inventory-receipt list/product-selector slice for INV-SVC-007. Receipt creation authorization and the exhaustive role × tenant × branch × resource matrix remain separate outstanding evidence; GAP-01 remains **IN PROGRESS**.

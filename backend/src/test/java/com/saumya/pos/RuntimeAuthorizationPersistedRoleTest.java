@@ -334,6 +334,31 @@ class RuntimeAuthorizationPersistedRoleTest {
         mvc.perform(get("/api/v1/vendor/pos/reports/cash-refunds")
                 .header("Authorization", "Bearer " + unassignedPeerToken))
             .andExpect(status().isForbidden());
+
+        mvc.perform(get("/api/v1/vendor/pos/refunds/history")
+                .header("Authorization", "Bearer " + tenantBranchToken))
+            .andExpect(status().isOk());
+        mvc.perform(get("/api/v1/vendor/pos/refunds/history")
+                .header("Authorization", "Bearer " + unassignedPeerToken))
+            .andExpect(status().isForbidden());
+
+        mvc.perform(get("/api/v1/vendor/pos/returns/queue")
+                .header("Authorization", "Bearer " + tenantBranchToken))
+            .andExpect(status().isOk());
+        mvc.perform(get("/api/v1/vendor/pos/returns/queue")
+                .header("Authorization", "Bearer " + unassignedPeerToken))
+            .andExpect(status().isForbidden());
+
+        // Return audit checks register assignment before resolving this valid,
+        // deliberately absent return ID: assigned actor reaches the 404,
+        // unassigned same-role peer is denied at the assignment boundary.
+        String absentReturnId = "runtime-assigned-no-return";
+        mvc.perform(get("/api/v1/vendor/pos/returns/" + absentReturnId + "/events")
+                .header("Authorization", "Bearer " + tenantBranchToken))
+            .andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/vendor/pos/returns/" + absentReturnId + "/events")
+                .header("Authorization", "Bearer " + unassignedPeerToken))
+            .andExpect(status().isForbidden());
     }
 
     @Test

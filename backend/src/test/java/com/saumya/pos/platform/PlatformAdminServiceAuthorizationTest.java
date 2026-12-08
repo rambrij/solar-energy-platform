@@ -34,6 +34,17 @@ class PlatformAdminServiceAuthorizationTest {
             .isInstanceOf(ResponseStatusException.class).hasMessageContaining("PLATFORM_TENANT_CREATE");
         verifyNoInteractions(tenants);
     }
+    @Test void tenantUpdateRequiresTenantUpdatePermissionBeforeTenantReadsOrWrites(){
+        var tenants=mock(TenantLifecycleService.class);
+        authenticate("operator@platform.test","PLATFORM_AUDIT_VIEW");
+        var update=new TenantLifecycleService.ProfileUpdate(
+            "Vendor","Vendor Legal","vendor@example.test","1234567890","TAX-123","Vendor address",true);
+        assertThatThrownBy(()->service(tenants).update(910001L,update,"operator@platform.test",null))
+            .isInstanceOf(ResponseStatusException.class)
+            .hasMessageContaining("PLATFORM_TENANT_UPDATE");
+        verifyNoInteractions(tenants);
+    }
+
     @Test void actorCannotInvokeTenantUpdateForAnotherPlatformIdentity(){
         var tenants=mock(TenantLifecycleService.class);authenticate("actual@platform.test","PLATFORM_TENANT_UPDATE");
         assertThatThrownBy(()->service(tenants).update(1,null,"forged@platform.test",null))

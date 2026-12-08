@@ -942,3 +942,27 @@ No new permission grant, role change, tenant-boundary change, database schema ch
 - Each denial asserts HTTP 403 with the exact missing grant and verifies zero interactions with `TenantLifecycleService`, proving rejection occurs before tenant search, lookup or lifecycle writes. Existing onboarding, update actor-binding, suspension and analytics denial cases remain in place.
 - Updated the public-method inventory with the method-specific policy and test evidence. No production authorization code, role, permission ID, route, business rule, database schema or migration changed.
 - This closes three additional direct-denial/no-side-effect method slices under INV-SVC-008. GAP-01 remains **IN PROGRESS** pending evidence for all remaining inventoried public methods and the exhaustive INV-SVC-007 persisted role × tenant × branch × assigned-resource selector matrix. GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema.
+
+
+## 81. GAP-01 branch-policy method-specific grant denial increment — 2026-12-08
+
+- Strengthened `BranchPolicyServiceAuthorizationBoundaryTest#allBranchPolicyEntryPointsDenyBeforeRepositoryEventOrSequenceAccess` so the mocked authorization boundary denies each exact permission set rather than accepting any permission list.
+- The test now pins `find`, `lock` and `current` to `POS_VIEW`; `update` to `POS_SETTINGS_MANAGE`; and `createRegister` to the combined `POS_VIEW` + `POS_SETTINGS_MANAGE` grant set. All five calls are rejected before branch repository access, settings-event persistence or register-sequence allocation.
+- The inventory now records the method-specific policy and links the direct denial/no-side-effect test. No production behavior, permission ID, route, schema or migration changed.
+- This strengthens direct denial evidence for five public service methods under INV-SVC-008. GAP-01 remains **IN PROGRESS** pending evidence for all remaining inventoried public methods and the exhaustive INV-SVC-007 persisted role × tenant × branch × assigned-resource selector matrix. GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema.
+
+
+## 82. GAP-01 vendor CRM compound-permission denial increment — 2026-12-08
+
+- Extended `VendorCustomerCrmServiceAuthorizationBoundaryTest` with the inverse missing-grant case for `purchaseHistoryOwner`: a vendor actor holding `POS_REPORT_VIEW` but lacking `CUSTOMER_RELATION_VIEW` is denied before relationship lookup or CRM persistence access.
+- The existing complementary test already proves that `CUSTOMER_RELATION_VIEW` without `POS_REPORT_VIEW` is insufficient. Together they prove both elements of the compound permission are independently mandatory.
+- Updated the service inventory to link all public CRM method denial evidence and the two independent compound-grant denials. No production code, permission ID, API, schema or migration changed.
+- This adds one more direct denial/no-side-effect slice under INV-SVC-008. GAP-01 remains **IN PROGRESS** pending evidence for all remaining inventoried public methods and the exhaustive INV-SVC-007 persisted actor/resource matrix. GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema.
+
+
+## 83. GAP-01 platform tenant update missing-grant denial increment — 2026-12-08
+
+- Added `PlatformAdminServiceAuthorizationTest#tenantUpdateRequiresTenantUpdatePermissionBeforeTenantReadsOrWrites`. A platform actor holding only `PLATFORM_AUDIT_VIEW` is denied without `PLATFORM_TENANT_UPDATE`; the method returns 403 before invoking `TenantLifecycleService`.
+- The existing update actor-binding mismatch case remains, so permission absence and actor-name mismatch are independently covered.
+- Updated the service inventory to record the missing-update-grant denial evidence. No production authorization code, permission, route, business rule, schema or migration changed.
+- This closes one more direct denial/no-side-effect method slice under INV-SVC-008. GAP-01 remains **IN PROGRESS** pending evidence for all remaining inventoried public methods and the exhaustive INV-SVC-007 persisted role × tenant × branch × assigned-resource selector matrix. GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema.

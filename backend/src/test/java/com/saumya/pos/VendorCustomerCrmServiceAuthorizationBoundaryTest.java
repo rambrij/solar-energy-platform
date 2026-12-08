@@ -74,6 +74,20 @@ class VendorCustomerCrmServiceAuthorizationBoundaryTest {
         verifyNoInteractions(relationships,notes,audit);
     }
 
+    @Test void purchaseHistoryOwnerRequiresRelationshipViewWhenReportingViewIsPresentBeforeLookup() {
+        var relationships=mock(VendorCustomerRepository.class);
+        var notes=mock(VendorCustomerCrmNoteRepository.class);
+        var audit=mock(VendorAccessAuditRepository.class);
+        var auth=mock(AuthorizationContext.class);
+        when(auth.current()).thenReturn(new AuthorizationContext.Context("employee@vendor.test",7L,11L,
+            "7:employee@vendor.test",Set.of("POS_REPORT_VIEW"),false,false,true));
+        var service=new VendorCustomerCrmService(relationships,notes,audit,auth);
+        assertThatThrownBy(()->service.purchaseHistoryOwner("relationship-a"))
+            .isInstanceOfSatisfying(ResponseStatusException.class,
+                e->assertThat(e.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN));
+        verifyNoInteractions(relationships,notes,audit);
+    }
+
     @Test void purchaseHistoryOwnerReturnsOnlyAuthenticatedTenantsLinkedCustomer() {
         var relationships=mock(VendorCustomerRepository.class);
         var notes=mock(VendorCustomerCrmNoteRepository.class);

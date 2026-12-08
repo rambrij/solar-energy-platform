@@ -36,10 +36,15 @@ public class DraftRecoveryService {
         validate(id);
         var scope = retail.scope();
         retail.authorize(scope,username,"POS_VIEW");
-        // Require an active assignment before any draft lookup. The repository
-        // query additionally joins the draft's exact session/register assignment.
+        // An active assignment is required before consulting the draft's session reference.
         retail.requireAssignedRegisterScope(scope,"POS_VIEW");
-        var order=orders.recoverPos(scope.tenant(), scope.branch(), scope.cashier(), id).orElseThrow(this::missing);
+        String session=orders.recoverPosSession(
+            scope.tenant(),scope.branch(),scope.cashier(),id).orElseThrow(this::missing);
+        // Retail owns POS session/register assignment data; authorize that exact
+        // session through its service before loading the full checkout draft.
+        retail.requireAssignedSession(scope,session);
+        var order=orders.recoverPos(
+            scope.tenant(),scope.branch(),scope.cashier(),session,id).orElseThrow(this::missing);
         retail.requireAssignedSession(scope,order.session());
         return view(order);
     }

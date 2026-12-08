@@ -1099,3 +1099,11 @@ No new permission grant, role change, tenant-boundary change, database schema ch
 - No production domain behavior, authorization policy, permission grant, customer/vendor ownership rule, live integration, schema migration or API contract changed.
 - GAP-01 remains **IN PROGRESS**: source-valid evidence links are a maintenance guard only; the exhaustive DB-backed role × tenant × branch × resource-selector matrix and complete direct-denial/trusted-caller evidence for all remaining public methods are not complete.
 - GAP-07 remains **IN PROGRESS** pending approved complete route/state inventory and manual accessibility review. GAP-08 remains **IN PROGRESS** pending actual staging load results and production backup/recovery, RPO/RTO and availability evidence. GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema.
+
+
+## 103. GAP-07 shared workspace accessibility and brand-name correction — 2026-12-08
+
+- The Browser E2E run `#48129473764` exposed WCAG 2.2 AA color-contrast failures on the shared customer, vendor and cashier workspace shell: breadcrumb, page description, page-group label, cashier session strip and footer text. The brand link also failed axe's visible-label/name consistency rule.
+- The UI correction in `74b6c7ae02f9a874f4a7e319ba5aecf2ae12c65f` moves those shared text colors to a higher-contrast existing neutral and includes the visible brand tagline in the accessible link name. The exact-head frontend run then revealed a unit test still asserting the old shorter link name; commit `9aa730b1ef31a25e375bb1dfd181c44ee8e43c2d` updates that assertion to the expanded accessible name.
+- WCAG axe scans and mobile horizontal-overflow checks remain enabled. No failing rule, route, state or role was excluded, and no product/workspace business behavior changed.
+- GAP-07 remains **IN PROGRESS** pending a successful exact-head Browser E2E run, the approved complete route/state inventory and manual keyboard/screen-reader review. GAP-01 remains **IN PROGRESS** and GAP-02 remains **ACCEPTED** for the unchanged V1 schema.

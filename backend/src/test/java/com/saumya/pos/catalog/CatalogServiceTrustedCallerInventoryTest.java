@@ -26,6 +26,7 @@ class CatalogServiceTrustedCallerInventoryTest {
         assertCallSites("products",
             "com/saumya/pos/marketplace/MarketplaceController.java");
         assertCallSites("categories",
+            "com/saumya/pos/catalog/CatalogSearchService.java",
             "com/saumya/pos/marketplace/MarketplaceController.java");
     }
 

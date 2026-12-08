@@ -1116,3 +1116,11 @@ No new permission grant, role change, tenant-boundary change, database schema ch
 - Reconciled the §9 inventory with existing direct-denial evidence in `VendorTenantReportServiceAuthorizationBoundaryTest`, `VendorTenantRefundAnalyticsServiceAuthorizationBoundaryTest` and `ShipmentServiceAuthorizationBoundaryTest`, including wrong actor-domain and customer ownership failures before data access.
 - No production authorization, report or export calculations, permission grants, route, tenant/branch boundary, schema or migration changed. Existing positive export/report and persisted tenant/branch evidence remains in place.
 - GAP-01 remains **IN PROGRESS**: this closes specific direct service-method cases and evidence references, not the exhaustive persisted role × tenant × branch × resource-selector matrix or all 409 public methods. GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema.
+
+
+## 105. GAP-01 catalogue trusted-caller assertion correction — 2026-12-09
+
+- Fixed the exact-head H2 and MySQL CI failure in `CatalogServiceTrustedCallerInventoryTest#selectedSellerAndPublicCatalogueProjectionsRemainBehindReviewedAdapters`. The failing assertion omitted the existing `CatalogSearchService` production call to `CatalogService.categories`; both database lanes observed the same single test failure, while the other backend tests and the frontend lane passed.
+- The source review confirms `CatalogSearchService.search` calls `requireSelectedOnlineVendor(slug)` before the category projection and scopes its catalogue query to the selected tenant. The regression assertion now pins both `CatalogSearchService` and `MarketplaceController` as the complete production caller set for `categories`, and the method inventory records that precondition.
+- This is a test and evidence correction only. No production authorization, seller selection, permission, tenant isolation, business rule, API or schema behavior changed. The corrected head requires a fresh exact-head H2, MySQL 8.4, frontend and Browser E2E workflow before the CI repair is accepted.
+- GAP-01 remains **IN PROGRESS** pending the remaining INV-SVC-007 persisted role × tenant × branch × assigned-resource selector matrix and complete INV-SVC-008 method-level evidence. GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema.

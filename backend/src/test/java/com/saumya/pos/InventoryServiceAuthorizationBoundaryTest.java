@@ -53,6 +53,30 @@ class InventoryServiceAuthorizationBoundaryTest {
             customers, orders, approvedReturns);
     }
 
+    @Test
+    void posStockLocationRejectsCustomerAndForgedTenantOrBranchBeforeLocationRepositoryAccess() {
+        var authorization = mock(AuthorizationContext.class);
+        var balances = mock(InventoryRepository.class);
+        var service = new InventoryService(
+            balances, null, null, null, null,
+            authorization, null, null, null);
+
+        var vendor = new AuthorizationContext.Context(
+            "inventory-viewer", 92001L, 92002L, "inventory-viewer-membership",
+            Set.of("PRODUCT_VIEW"), false, false, true);
+        var customer = new AuthorizationContext.Context(
+            "customer", null, null, null, Set.of("CUSTOMER"), false, true, false);
+        when(authorization.current()).thenReturn(vendor, vendor, customer);
+
+        // The tenant and branch comparisons must reject before the designated
+        // POS_DEFAULT location is resolved from the inventory repository.
+        denied(() -> service.requirePosStockLocation(92003L, 92002L));
+        denied(() -> service.requirePosStockLocation(92001L, 92003L));
+        denied(() -> service.requirePosStockLocation(92001L, 92002L));
+
+        verifyNoInteractions(balances);
+    }
+
     private static void denied(org.assertj.core.api.ThrowableAssert.ThrowingCallable operation) {
         assertThatThrownBy(operation)
             .isInstanceOfSatisfying(ResponseStatusException.class,

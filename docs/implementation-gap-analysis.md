@@ -742,3 +742,12 @@ No new permission grant, role change, tenant-boundary change, database schema ch
 - `InboxService` also uses `isActive` inside its package-private inbound-event consume hook. `lockActive` is called by `MarketplaceEnquiryService.submit` after public selected-seller slug resolution and consent validation, by `PlatformConfigurationServiceImpl.put` only after `PLATFORM_CONFIG_MANAGE`, and by `MockSubscriptionBillingJob` before active-subscription processing. The test now pins these source paths rather than treating the scheduled worker as the only caller.
 - These corrections describe existing code paths and do not introduce any new caller, route, provider callback, permission or production behavior. The normal background-entrypoint inventory continues to assert that no webhook/callback route has been exposed.
 - GAP-01 remains **IN PROGRESS** pending the remaining full 407-method INV-SVC-008 evidence and exhaustive INV-SVC-007 persisted role × tenant × branch × assigned-resource matrix. GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema.
+
+
+## 57. GAP-01 tenant directory and platform lookup caller evidence — 2026-12-08
+
+- Extended `TenantLifecycleTrustedCallerInventoryTest` to pin `TenantService.findBySlug` exclusively to `PlatformConfigurationServiceImpl.put`, after `PLATFORM_CONFIG_MANAGE` is checked.
+- The same test pins `TenantService.search` to `PlatformAdminService.tenants` after `PLATFORM_TENANT_VIEW`, and `TenantService.statusCounts` to `PlatformAdminService.dashboard` after `PLATFORM_ANALYTICS_VIEW`; source-order assertions ensure each permission check remains before the read.
+- Existing `TenantServiceDirectoryValidationTest` directly rejects vendor actors on `search` and `statusCounts` before tenant repository access. Existing `ServiceSlaTrustedCallerInventoryTest` continues to pin `activeVendors` to the scheduled SLA worker and its active/nonblank selector.
+- No production code, role grant, authorization rule, API, tenant boundary, database schema or business workflow changed.
+- This classifies three additional public tenant-service methods under INV-SVC-008. GAP-01 remains **IN PROGRESS** pending the remainder of the 407-method evidence and the exhaustive INV-SVC-007 persisted role × tenant × branch × assigned-resource matrix. GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema.

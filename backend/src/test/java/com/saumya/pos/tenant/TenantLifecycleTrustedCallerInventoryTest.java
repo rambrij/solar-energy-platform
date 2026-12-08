@@ -61,6 +61,25 @@ class TenantLifecycleTrustedCallerInventoryTest {
             "com/saumya/pos/catalog/CatalogService.java");
     }
 
+    @Test
+    void platformMarketplaceSlugLookupRemainsBehindConfigurationWritePermission() throws Exception {
+        assertCallSites(Pattern.compile("\\btenants\\s*\\.\\s*findBySlug\\s*\\("),
+            "com/saumya/pos/platform/PlatformConfigurationServiceImpl.java");
+        assertInvocationFollowsGuard("com/saumya/pos/platform/PlatformConfigurationServiceImpl.java",
+            "requireActor(actor);", "tenants.findBySlug(");
+    }
+
+    @Test
+    void platformTenantDirectoryAndStatusCountsRemainBehindDistinctReadPermissions() throws Exception {
+        assertCallSites(Pattern.compile("\\btenants\\s*\\.\\s*search\\s*\\("),
+            "com/saumya/pos/platform/PlatformAdminService.java");
+        assertCallSites(Pattern.compile("\\btenants\\s*\\.\\s*statusCounts\\s*\\("),
+            "com/saumya/pos/platform/PlatformAdminService.java");
+        assertInvocationFollowsGuard("com/saumya/pos/platform/PlatformAdminService.java",
+            "require(\"PLATFORM_TENANT_VIEW\");", "tenants.search(");
+        assertInvocationFollowsGuard("com/saumya/pos/platform/PlatformAdminService.java",
+            "require(\"PLATFORM_ANALYTICS_VIEW\");", "tenants.statusCounts(");
+    }
     private static void assertCallSites(Pattern invocation, String... expected) throws Exception {
         Path sourceRoot = sourceRoot();
         Set<String> callSites = new TreeSet<>();
@@ -76,6 +95,14 @@ class TenantLifecycleTrustedCallerInventoryTest {
         assertThat(callSites).containsExactlyInAnyOrder(expected);
     }
 
+    private static void assertInvocationFollowsGuard(String sourceFile, String guard, String invocation)
+            throws Exception {
+        String source = Files.readString(sourceRoot().resolve(sourceFile));
+        int guardIndex = source.indexOf(guard);
+        int invocationIndex = source.indexOf(invocation);
+        assertThat(guardIndex).as("guard %s must exist in %s", guard, sourceFile).isGreaterThanOrEqualTo(0);
+        assertThat(invocationIndex).as("invocation %s must exist in %s", invocation, sourceFile).isGreaterThan(guardIndex);
+    }
     private static Path sourceRoot() {
         for (Path candidate : Set.of(Path.of("backend/src/main/java"), Path.of("src/main/java"))) {
             if (Files.isDirectory(candidate)) return candidate;

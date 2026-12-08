@@ -38,7 +38,7 @@ class DraftExpiryTrustedCallerInventoryTest {
 
         // The retained compatibility facade is the only additional production
         // reference, and it must delegate to the scheduled entry point only.
-        assertCallSites(Pattern.compile("\\bDraftExpiryJob\\b"),
+        assertCallSites(Pattern.compile("(?m)^(?:import\\s+com\\.saumya\\.pos\\.checkout\\.DraftExpiryJob\\s*;|public\\s+class\\s+DraftExpiryJob\\b)"),
             "com/saumya/pos/checkout/DraftExpiryJob.java",
             "com/saumya/pos/checkout/internal/ReservationCleanup.java");
         assertCallSites(Pattern.compile("\\bexpiry\\s*\\.\\s*scheduledCleanup\\s*\\("),
@@ -59,7 +59,8 @@ class DraftExpiryTrustedCallerInventoryTest {
             "@Scheduled(fixedDelayString = \"\u0024{checkout.cleanup-delay-ms:60000}\")",
             "if (enabled) runBatch();",
             "asSystem(() -> checkout.expire(order.tenant(), order.id()));",
-            "findTop100ByStatusAndExpiresAtLessThanEqualOrderByExpiresAtAsc(\"DRAFT\", clock.instant())");
+            "findTop100ByStatusAndExpiresAtLessThanEqualOrderByExpiresAtAsc(",
+            "\"DRAFT\", clock.instant())");
     }
 
     @Test

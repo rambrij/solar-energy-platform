@@ -47,4 +47,25 @@ class ReceiptDocumentServiceTest {
   verifyNoInteractions(receipts,renderer,audits);
  }
 
+    @Test void everyReceiptDocumentGrantIsIndependentlyRequiredBeforeReceiptReadRenderOrAudit(){
+        assertDeniedFor(Set.of("POS_VIEW","POS_RECEIPT_VIEW"));
+        assertDeniedFor(Set.of("POS_VIEW","POS_RECEIPT_REPRINT"));
+        assertDeniedFor(Set.of("POS_RECEIPT_VIEW","POS_RECEIPT_REPRINT"));
+    }
+
+    private static void assertDeniedFor(Set<String> grants){
+        var authorization=mock(AuthorizationContext.class);
+        when(authorization.current()).thenReturn(new AuthorizationContext.Context(
+            "cashier",7L,12L,"7:cashier",grants,false,false,true));
+        var receipts=mock(CheckoutReceiptService.class);
+        var renderer=mock(ReceiptPdfRenderer.class);
+        var audits=mock(ReceiptDocumentAuditRepository.class);
+        var service=new ReceiptDocumentService(
+            new PosService(null,null,authorization),renderer,audits,Clock.systemUTC(),receipts);
+        assertThatThrownBy(()->service.generate("cashier","order-1","Customer requested a copy"))
+            .isInstanceOfSatisfying(ResponseStatusException.class,error->
+                assertThat(error.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN));
+        verifyNoInteractions(receipts,renderer,audits);
+    }
+
 }

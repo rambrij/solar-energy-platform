@@ -974,3 +974,11 @@ No new permission grant, role change, tenant-boundary change, database schema ch
 - The same branch-B actor has no `POS_SETTINGS_MANAGE` grant. A real authenticated `POST /api/v1/vendor/pos/settings` therefore returns 403; the test verifies the branch settings version and branch-scoped `branch_settings_events` count are unchanged.
 - Added both runtime outcomes to `runtime-authorization-matrix.json` and updated the BranchPolicyService inventory evidence. This extends the persisted role × same-tenant × branch matrix to the POS settings read/write boundary; no production code or permission catalogue changed.
 - GAP-01 remains **IN PROGRESS** pending exhaustive resource-family/selector coverage under INV-SVC-007 and direct denial/no-side-effect or source-backed caller classification for every remaining public service method under INV-SVC-008. GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema.
+
+
+## 85. GAP-01 receipt-document compound-grant denial increment — 2026-12-08
+
+- Extended `ReceiptDocumentServiceTest` to test all three required grants independently: POS_VIEW, POS_RECEIPT_VIEW and POS_RECEIPT_REPRINT. Each case removes one grant while retaining the other two, expects HTTP 403, and verifies the checkout-receipt adapter, PDF renderer and document-audit repository are untouched.
+- Updated the service-boundary inventory with exact compound-grant test evidence. The existing invalid reference/reason and unavailable-receipt checks remain unchanged.
+- No production authorization code, permission catalogue, route, business rule, schema or migration changed.
+- This closes one additional direct denial/no-adapter method slice under INV-SVC-008. GAP-01 remains **IN PROGRESS** pending exhaustive INV-SVC-007 persisted resource/selector coverage and direct denial/no-side-effect or source-backed public/trusted-caller classification for every remaining public service method under INV-SVC-008. GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema.

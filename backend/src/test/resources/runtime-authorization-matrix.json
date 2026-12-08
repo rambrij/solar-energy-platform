@@ -674,6 +674,56 @@
       "expected": 403,
       "test": "RuntimeAuthorizationPersistedRoleTest#persistedRoleIsBoundToSameTenantBranchAndAssignedRegisterResources",
       "sideEffect": "branch settings version and branch_settings_events count unchanged"
+    },
+    {
+      "id": "P006-INVENTORY-RECEIPTS-BRANCH-A-ONLY",
+      "actor": "VENDOR_ADMIN",
+      "endpoint": "GET /api/v1/vendor/inventory/receipts?productId={id}",
+      "permission": "INVENTORY_VIEW",
+      "scope": "AUTHENTICATED_MEMBERSHIP_TENANT_AND_BRANCH",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedRoleIsBoundToSameTenantBranchAndAssignedRegisterResources",
+      "sideEffect": "only the branch-A receipt is returned; branch-B receipt ID and reason are absent"
+    },
+    {
+      "id": "P006-INVENTORY-RECEIPTS-BRANCH-B-ONLY",
+      "actor": "SAME_TENANT_OTHER_BRANCH",
+      "endpoint": "GET /api/v1/vendor/inventory/receipts?productId={id}",
+      "permission": "INVENTORY_VIEW",
+      "scope": "SAME_TENANT_OTHER_BRANCH_MEMBERSHIP_BRANCH",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedRoleIsBoundToSameTenantBranchAndAssignedRegisterResources",
+      "sideEffect": "only the branch-B receipt is returned; branch-A receipt ID and reason are absent"
+    },
+    {
+      "id": "P006-INVENTORY-WAREHOUSE-OWN-BRANCH-STOCK",
+      "actor": "SAME_TENANT_OTHER_BRANCH",
+      "endpoint": "GET /api/v1/vendor/inventory/warehouses/{id}/stock",
+      "permission": "INVENTORY_VIEW",
+      "scope": "AUTHENTICATED_TENANT_AND_ACTIVE_BRANCH_RESOURCE_OWNERSHIP",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedRoleIsBoundToSameTenantBranchAndAssignedRegisterResources",
+      "sideEffect": "branch-B actor can read only the branch-B warehouse stock projection"
+    },
+    {
+      "id": "P006-POS-SETTINGS-OWN-BRANCH-READ",
+      "actor": "SAME_TENANT_OTHER_BRANCH",
+      "endpoint": "GET /api/v1/vendor/pos/settings",
+      "permission": "POS_VIEW",
+      "scope": "AUTHENTICATED_MEMBERSHIP_BRANCH",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedRoleIsBoundToSameTenantBranchAndAssignedRegisterResources",
+      "sideEffect": "response identifies only branch 91003"
+    },
+    {
+      "id": "P006-POS-SETTINGS-VIEW-ONLY-MUTATION-DENY",
+      "actor": "SAME_TENANT_OTHER_BRANCH",
+      "endpoint": "POST /api/v1/vendor/pos/settings",
+      "permission": "POS_SETTINGS_MANAGE",
+      "scope": "SAME_TENANT_OTHER_BRANCH_VIEW_ONLY_ROLE",
+      "expected": 403,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedRoleIsBoundToSameTenantBranchAndAssignedRegisterResources",
+      "sideEffect": "branch settings version and branch_settings_events count remain unchanged"
     }
   ],
   "notApplicableResources": [

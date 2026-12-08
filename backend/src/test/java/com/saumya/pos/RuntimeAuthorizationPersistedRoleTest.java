@@ -1026,8 +1026,8 @@ class RuntimeAuthorizationPersistedRoleTest {
             Long.class);
         db.update("""
             INSERT INTO vendor_role_permissions(tenant_id,role_id,permission,created_by)
-            VALUES(91001,?,'POS_REFUND_PRINT',?)
-            """, roleId, USER);
+            VALUES(91001,?,'POS_REFUND_PRINT',?),(91001,?,'POS_REPORT_EXPORT',?)
+            """, roleId, USER, roleId, USER);
 
         long productA = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM products", Long.class);
         long productB = productA + 1;
@@ -1150,6 +1150,44 @@ class RuntimeAuthorizationPersistedRoleTest {
         assertThat(history.path("totalElements").asLong()).isEqualTo(1L);
         assertThat(history.toString()).contains(refundA, returnA, orderA)
             .doesNotContain(refundB, returnB, orderB, "BRANCH-B-SECRET", "990.00");
+
+        JsonNode branchReport = json.readTree(mvc.perform(get("/api/v1/vendor/pos/reports/cash-refunds")
+                .param("from", queryDay.toString()).param("to", queryDay.toString())
+                .header("Authorization", "Bearer " + token))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(branchReport.path("branchId").asLong()).isEqualTo(91001L);
+        assertThat(branchReport.path("totals").path("refunds").asLong()).isEqualTo(1L);
+        assertThat(branchReport.path("totals").path("units").asLong()).isEqualTo(1L);
+        assertThat(branchReport.path("totals").path("cash").decimalValue()).isEqualByComparingTo("110.00");
+        assertThat(branchReport.path("totals").path("beforeTax").decimalValue()).isEqualByComparingTo("100.00");
+        assertThat(branchReport.path("totals").path("tax").decimalValue()).isEqualByComparingTo("10.00");
+        assertThat(branchReport.toString()).doesNotContain("990.0", cashierB);
+
+        String exportRequest = json.writeValueAsString(Map.of(
+            "from", queryDay.toString(),
+            "to", queryDay.toString(),
+            "reason", "Persisted branch-scoped cash-refund export regression"
+        ));
+        var exportResponse = mvc.perform(post("/api/v1/vendor/pos/reports/cash-refunds/export").with(csrf())
+                .header("Authorization", "Bearer " + token)
+                .contentType(APPLICATION_JSON).content(exportRequest))
+            .andExpect(status().isOk()).andReturn().getResponse();
+        String exportId = exportResponse.getHeader("X-Export-Reference");
+        String csv = exportResponse.getContentAsString();
+        assertThat(exportId).isNotBlank();
+        assertThat(exportResponse.getHeader("X-Export-Row-Count")).isEqualTo("3");
+        assertThat(csv).contains("110.00", "91001", "CASH_ONLY")
+            .doesNotContain("990.00", "91003", cashierB, orderB);
+
+        assertThat(db.queryForObject("""
+            SELECT COUNT(*) FROM report_export_audit
+            WHERE id=? AND tenant_id=91001 AND branch_id=91001 AND actor=?
+              AND report_kind='CASH_REFUNDS' AND channel='CASH_ONLY' AND row_count=3
+            """, Integer.class, exportId, USER)).isEqualTo(1);
+        assertThat(db.queryForObject("""
+            SELECT COUNT(*) FROM report_export_audit
+            WHERE id=? AND tenant_id=91001 AND branch_id=91003
+            """, Integer.class, exportId)).isZero();
 
         JsonNode copied = json.readTree(mvc.perform(post("/api/v1/vendor/pos/refunds/" + refundA + "/copy")
                 .with(csrf()).header("Authorization", "Bearer " + token))

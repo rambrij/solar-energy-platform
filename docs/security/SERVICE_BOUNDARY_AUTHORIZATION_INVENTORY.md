@@ -831,5 +831,12 @@ No production authorization behavior, schema, migration, FK definition or busine
 
 - Added `RuntimeAuthorizationPersistedRoleTest#persistedCashRefundSelectorsAndHistoryStayInsideAssignedBranch` with Branch A and Branch B records under one authenticated tenant, separate persisted cashiers/requesters, registers, sessions, inspected returns and immutable cash-refund headers/lines.
 - A persisted Branch A cashier with an explicit Branch A register assignment can list and retrieve its own refund, use its own return selector, query refund history, and print-copy its own refund. The list and history contain no Branch B row; direct Branch B refund ID, Branch B return ID and Branch B print-copy selectors return not-found.
-- The test also verifies that a successful same-branch print-copy writes its audit event and a denied cross-branch copy writes no event. The fixture is transaction-rollback scoped.
-- This closes one persisted same-tenant × assigned-branch slice across cash-refund list/detail/by-return/history/copy selectors. Refund export variants and the exhaustive role × tenant × branch × resource cross-product remain outstanding. GAP-01 remains **IN PROGRESS**.
+- The test also verifies that the branch cash-refund report and CSV export contain only Branch A, the generated export audit is scoped to the authenticated tenant/branch/actor, and a successful same-branch print-copy writes its audit event while a denied cross-branch copy writes no event. The fixture is transaction-rollback scoped.
+- This closes one persisted same-tenant × assigned-branch slice across cash-refund list/detail/by-return/history/report/export/copy selectors. Other export variants and the exhaustive role × tenant × branch × resource cross-product remain outstanding. GAP-01 remains **IN PROGRESS**.
+
+### 10.58 Persisted same-tenant cross-branch cash-refund report and export isolation — 2026-12-08
+
+- Extended `RuntimeAuthorizationPersistedRoleTest#persistedCashRefundSelectorsAndHistoryStayInsideAssignedBranch` to call the real branch cash-refund report and CSV export endpoints against persisted Branch A and Branch B refunds in the same tenant.
+- The report totals include Branch A's refund amount, units, before-tax value and tax only. The generated CSV contains Branch A only; Branch B's larger amount, branch identifier, cashier and order reference are absent.
+- The export audit row is verified against the authenticated tenant, branch, actor, report kind, channel and row count. The existing fixture remains transaction-rollback scoped.
+- This closes one additional persisted same-tenant × assigned-branch report/export slice. Other export formats and the exhaustive role × tenant × branch × resource cross-product remain outstanding. GAP-01 remains **IN PROGRESS**.

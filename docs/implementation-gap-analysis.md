@@ -1056,3 +1056,11 @@ No new permission grant, role change, tenant-boundary change, database schema ch
 - Added `ServiceBoundaryMethodInventoryTest#everyNonEmptyMethodInventoryRowLinksTestEvidenceOrTrustedCallerClassification`, which rejects a non-empty public-method inventory row unless its policy cell cites a test class or explicitly identifies its caller/consumer/publisher/worker/adapter classification. This supplements the existing exact 90-component / 409-method reconciliation.
 - The guard validates evidence references are present; it does not assert that every method is exhaustively tested or silently upgrade GAP-01 status.
 - No production code or authorization behavior changed. GAP-01 remains **IN PROGRESS** pending the exhaustive INV-SVC-007 persisted role × tenant × branch × assigned-resource selector matrix and closure of each remaining method-level INV-SVC-008 evidence gap. GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema.
+
+
+## 98. GAP-01 WarrantyClaimService assigned-employee command boundary increment — 2026-12-08
+
+- Added a same-tenant vendor actor with SERVICE_VIEW, SERVICE_UPDATE and SERVICE_RESOLVE but without SERVICE_ASSIGN and an assigned claim owned by a different employee. The direct service test proves vendor detail, inspect, decision, resolution and vendor-evidence upload each return non-disclosing 404 rather than allowing access based only on tenant membership or general service permission.
+- The test permits only the tenant-qualified claim row lookup required to establish assignment ownership and verifies there is no database update, event-outbox append, object-storage operation or SLA side effect after the mismatch.
+- Updated the WarrantyClaimService public-method inventory and INV-SVC-007/008 summaries to link the direct employee-assignment evidence alongside the existing persisted same-role list/detail matrix.
+- No production code, permission grant, role, route, customer ownership flow, schema or migration changed. GAP-01 remains **IN PROGRESS** until the exhaustive persisted role × tenant × branch × assigned-resource selector matrix and remaining 409 public-method denial/trusted-caller evidence are complete. GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema.

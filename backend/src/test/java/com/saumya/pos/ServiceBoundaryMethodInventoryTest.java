@@ -124,7 +124,7 @@ class ServiceBoundaryMethodInventoryTest {
     @Test
     void everyLinkedTestClassAndMethodInTheInventoryResolvesToTestSource() throws Exception {
         Path document = locateInventory();
-        Path repositoryRoot = document.getParent().getParent();
+        Path repositoryRoot = document.getParent().getParent().getParent();
         Path testRoot = repositoryRoot.resolve("backend/src/test/java");
         if (!Files.isDirectory(testRoot)) testRoot = repositoryRoot.resolve("src/test/java");
         assertThat(testRoot).as("backend test source root").isDirectory();

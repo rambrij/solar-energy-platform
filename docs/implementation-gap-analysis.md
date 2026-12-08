@@ -1056,3 +1056,12 @@ No new permission grant, role change, tenant-boundary change, database schema ch
 - Added `ServiceBoundaryMethodInventoryTest#everyNonEmptyMethodInventoryRowLinksTestEvidenceOrTrustedCallerClassification`, which rejects a non-empty public-method inventory row unless its policy cell cites a test class or explicitly identifies its caller/consumer/publisher/worker/adapter classification. This supplements the existing exact 90-component / 409-method reconciliation.
 - The guard validates evidence references are present; it does not assert that every method is exhaustively tested or silently upgrade GAP-01 status.
 - No production code or authorization behavior changed. GAP-01 remains **IN PROGRESS** pending the exhaustive INV-SVC-007 persisted role × tenant × branch × assigned-resource selector matrix and closure of each remaining method-level INV-SVC-008 evidence gap. GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema.
+
+
+## 97. GAP-01 PosService public helper and customer ownership denial increment — 2026-12-08
+
+- Added exact permission denial for `PosService.reopen`: POS_VIEW alone cannot reopen a closed register session; POS_SESSION_REOPEN is required before catalogue or JDBC access.
+- Added direct no-catalogue/no-JDBC denials for `requireAssignedRegisterScope`, `requireOpenPosScope`, `requireAssignedSession` and `requireAssignedResourceSession` when the required POS_VIEW/POS_RECEIPT_VIEW grant is absent.
+- Added actor-binding denials for the public vendor authorization helpers, and a persisted-customer identity mismatch probe proving `requireOpenForCustomer`, `allocateReceiptForCustomer` and `customerDraftAudit` reject a different customer ID before order/receipt JDBC access. CustomerAccess is used only to resolve the authenticated username; no order or receipt lookup occurs after the mismatch.
+- Updated the PosService public method inventory and INV-SVC-008 summary. No production code, POS permission grants, route, role, session/receipt business behavior, schema or migration changed.
+- These tests close additional direct-denial/no-side-effect slices for POS helpers and customer-bound receipt/order operations. GAP-01 remains **IN PROGRESS** pending the exhaustive INV-SVC-007 persisted role × tenant × branch × assigned-resource selector matrix and direct denial/no-side-effect or source-backed public/trusted-caller evidence for all remaining public methods under INV-SVC-008. GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema.

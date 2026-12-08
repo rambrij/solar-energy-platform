@@ -95,4 +95,88 @@ class PosServiceBoundaryTest {
         verifyNoInteractions(db);
     }
 
+    @Test
+    void reopenRequiresSessionReopenGrantBeforeCatalogOrJdbc() {
+        var db=mock(org.springframework.jdbc.core.JdbcTemplate.class);
+        var catalogue=mock(com.saumya.pos.catalog.CatalogService.class);
+        var auth=mock(AuthorizationContext.class);
+        when(auth.current()).thenReturn(new AuthorizationContext.Context(
+            "cashier",7L,12L,"7:cashier",java.util.Set.of("POS_VIEW"),false,false,true));
+        var service=new PosService(db,catalogue,auth);
+        var scope=new PosService.Scope(7,12,"cashier");
+
+        assertThatThrownBy(()->service.reopen(scope,"closed-session",
+            new PosService.ReopenSession(java.math.BigDecimal.ZERO,"reopen reason")))
+            .isInstanceOf(ResponseStatusException.class)
+            .hasMessageContaining("POS_SESSION_REOPEN");
+
+        verifyNoInteractions(db,catalogue);
+    }
+
+    @Test
+    void assignedSessionPortsRequireExactPermissionBeforeCatalogOrJdbc() {
+        var db=mock(org.springframework.jdbc.core.JdbcTemplate.class);
+        var catalogue=mock(com.saumya.pos.catalog.CatalogService.class);
+        var auth=mock(AuthorizationContext.class);
+        when(auth.current()).thenReturn(new AuthorizationContext.Context(
+            "cashier",7L,12L,"7:cashier",java.util.Set.of("PRODUCT_VIEW"),false,false,true));
+        var service=new PosService(db,catalogue,auth);
+        var scope=new PosService.Scope(7,12,"cashier");
+
+        assertThatThrownBy(()->service.requireAssignedRegisterScope(scope,"POS_VIEW"))
+            .isInstanceOf(ResponseStatusException.class);
+        assertThatThrownBy(()->service.requireOpenPosScope(scope,"POS_VIEW"))
+            .isInstanceOf(ResponseStatusException.class);
+        assertThatThrownBy(()->service.requireAssignedSession(scope,"session-1"))
+            .isInstanceOf(ResponseStatusException.class);
+        assertThatThrownBy(()->service.requireAssignedResourceSession(scope,"owner","session-1","POS_RECEIPT_VIEW"))
+            .isInstanceOf(ResponseStatusException.class);
+
+        verifyNoInteractions(db,catalogue);
+    }
+
+    @Test
+    void publicActorGuardHelpersRejectForgedVendorAndWrongActorBeforeDataAccess() {
+        var db=mock(org.springframework.jdbc.core.JdbcTemplate.class);
+        var catalogue=mock(com.saumya.pos.catalog.CatalogService.class);
+        var customers=mock(com.saumya.pos.identity.CustomerAccess.class);
+        var auth=mock(AuthorizationContext.class);
+        when(auth.current()).thenReturn(new AuthorizationContext.Context(
+            "cashier",7L,12L,"7:cashier",java.util.Set.of("POS_VIEW"),false,false,true));
+        var service=new PosService(db,catalogue,auth,customers);
+        var scope=new PosService.Scope(7,12,"cashier");
+
+        assertThatThrownBy(()->service.authorize(scope,"different-actor","POS_VIEW"))
+            .isInstanceOf(ResponseStatusException.class);
+        assertThatThrownBy(()->service.authorizeCustomer("cashier"))
+            .isInstanceOf(ResponseStatusException.class);
+
+        verifyNoInteractions(db,catalogue,customers);
+    }
+
+    @Test
+    void customerOwnedPosPortsRejectMismatchedIdentityBeforeOrderOrReceiptReads() {
+        var db=mock(org.springframework.jdbc.core.JdbcTemplate.class);
+        var catalogue=mock(com.saumya.pos.catalog.CatalogService.class);
+        var customers=mock(com.saumya.pos.identity.CustomerAccess.class);
+        var auth=mock(AuthorizationContext.class);
+        when(auth.current()).thenReturn(new AuthorizationContext.Context(
+            "customer-identity",null,null,null,java.util.Set.of(),false,true,false));
+        when(customers.resolve("customer-identity")).thenReturn(101L);
+        var service=new PosService(db,catalogue,auth,customers);
+
+        assertThatThrownBy(service::scope).isInstanceOf(ResponseStatusException.class);
+        assertThatThrownBy(()->service.authorizeCustomer("different-customer"))
+            .isInstanceOf(ResponseStatusException.class);
+        assertThatThrownBy(()->service.requireOpenForCustomer(7L,12L,202L,
+            "order-1","cashier","session-1")).isInstanceOf(ResponseStatusException.class);
+        assertThatThrownBy(()->service.allocateReceiptForCustomer(7L,12L,202L,"order-1"))
+            .isInstanceOf(ResponseStatusException.class);
+        assertThatThrownBy(()->service.customerDraftAudit(7L,12L,202L,
+            "CUSTOMER_RECEIPT_COPY","order-1")).isInstanceOf(ResponseStatusException.class);
+
+        verify(customers,times(3)).resolve("customer-identity");
+        verifyNoInteractions(db,catalogue);
+    }
+
 }

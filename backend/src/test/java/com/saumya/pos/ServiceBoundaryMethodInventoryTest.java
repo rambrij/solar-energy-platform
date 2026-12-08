@@ -104,6 +104,24 @@ class ServiceBoundaryMethodInventoryTest {
     }
 
     @Test
+    void everyNonEmptyMethodInventoryRowLinksTestEvidenceOrTrustedCallerClassification() throws Exception {
+        Map<String, Entry> inventory = readInventory();
+        for (var entry : inventory.entrySet()) {
+            if (entry.getValue().methods().isEmpty()) continue;
+            String policy = entry.getValue().policy();
+            boolean hasTestReference = java.util.regex.Pattern.compile(
+                "\\b[A-Za-z0-9_$]+Test\\b").matcher(policy).find();
+            boolean hasCallerClassification = java.util.regex.Pattern.compile(
+                "(?i)\\b(caller|consumer|publisher|scheduled|trusted|adapter|projection|infrastructure|dispatcher|worker|package-private|no public|sole)\\b")
+                .matcher(policy).find();
+            assertThat(hasTestReference || hasCallerClassification)
+                .as("§9 row %s must link a focused test class or state a trusted/public caller classification: %s",
+                    entry.getKey(), policy)
+                .isTrue();
+        }
+    }
+
+    @Test
     void negativeFixtureRejectsPublicServiceMissingFromInventory() {
         assertThatThrownBy(() -> requireInventoryEntry(Map.of(), "UnlistedServiceFixture",
             "com.p204fixtures.service.UnlistedServiceFixture"))

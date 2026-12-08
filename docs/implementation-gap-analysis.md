@@ -1048,3 +1048,11 @@ No new permission grant, role change, tenant-boundary change, database schema ch
 - The linked tests provide direct missing-grant/wrong-actor no-collaborator denials, tenant/customer/branch binding, operation-specific permission checks, assigned-resource restrictions, or one-time token/actor-session assertions as applicable to each service. This update records evidence already present in test sources; it does not claim that each service method is individually exhausted beyond the linked cases.
 - No production code, authorization policy, permission catalogue, route, schema or business rule changed.
 - GAP-01 remains **IN PROGRESS**: INV-SVC-007 still requires the exhaustive persisted role × tenant × branch × assigned-resource selector matrix for every protected resource family and selector/search/count/export/document route; INV-SVC-008 still requires the remaining unproven public method cases to be individually closed or explicitly classified as trusted/public adapters. GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema.
+
+
+## 95. GAP-01 method-inventory evidence completeness guard — 2026-12-08
+
+- Corrected the §9 rows (not the earlier caller inventory section) for `VendorCustomerService` and `VendorRoleService`. The former now links both `associate` overload denials plus its sole trusted caller; the latter links its all-20-method missing-actor sweep, tenant-bound invitation status/resend cases and cross-tenant audit selector tests.
+- Added `ServiceBoundaryMethodInventoryTest#everyNonEmptyMethodInventoryRowLinksTestEvidenceOrTrustedCallerClassification`, which rejects a non-empty public-method inventory row unless its policy cell cites a test class or explicitly identifies its caller/consumer/publisher/worker/adapter classification. This supplements the existing exact 90-component / 409-method reconciliation.
+- The guard validates evidence references are present; it does not assert that every method is exhaustively tested or silently upgrade GAP-01 status.
+- No production code or authorization behavior changed. GAP-01 remains **IN PROGRESS** pending the exhaustive INV-SVC-007 persisted role × tenant × branch × assigned-resource selector matrix and closure of each remaining method-level INV-SVC-008 evidence gap. GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema.

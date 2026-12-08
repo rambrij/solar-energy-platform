@@ -323,6 +323,17 @@ class RuntimeAuthorizationPersistedRoleTest {
         mvc.perform(get("/api/v1/vendor/pos/sessions/runtime-assigned-session")
                 .header("Authorization", "Bearer " + unassignedPeerToken))
             .andExpect(status().isNotFound());
+
+        // The persisted view-only role includes all POS view grants, but
+        // report access still requires an active assignment to a register in
+        // this exact tenant/branch. The assigned cashier can read the report;
+        // the same-role peer without a register assignment cannot.
+        mvc.perform(get("/api/v1/vendor/pos/reports/cash-refunds")
+                .header("Authorization", "Bearer " + tenantBranchToken))
+            .andExpect(status().isOk());
+        mvc.perform(get("/api/v1/vendor/pos/reports/cash-refunds")
+                .header("Authorization", "Bearer " + unassignedPeerToken))
+            .andExpect(status().isForbidden());
     }
 
     @Test

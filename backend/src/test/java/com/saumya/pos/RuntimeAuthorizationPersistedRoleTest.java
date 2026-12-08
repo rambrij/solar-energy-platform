@@ -184,6 +184,10 @@ class RuntimeAuthorizationPersistedRoleTest {
             VALUES(91001,?,'INVENTORY_VIEW',?)
             """, branchRoleId, USER);
         db.update("""
+            INSERT INTO vendor_role_permissions(tenant_id,role_id,permission,created_by)
+            VALUES(91001,?,'POS_VIEW',?)
+            """, branchRoleId, USER);
+        db.update("""
             INSERT INTO employee_role_assignments(tenant_id,branch_id,username,role_id,active,assigned_by)
             VALUES(91001,91003,?,?,TRUE,?)
             """, branchUser, branchRoleId, USER);
@@ -221,6 +225,45 @@ class RuntimeAuthorizationPersistedRoleTest {
         assertThat(secondaryWarehouses.get(0).path("id").asLong()).isEqualTo(branchWarehouseId);
         assertThat(secondaryWarehouses.toString()).contains("Branch 03 Warehouse")
             .doesNotContain("Branch 01 Warehouse");
+        JsonNode primarySettings = json.readTree(mvc.perform(get("/api/v1/vendor/pos/settings")
+                .header("Authorization", "Bearer " + tenantBranchToken))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(primarySettings.path("branch").asLong()).isEqualTo(91001L);
+        JsonNode secondarySettings = json.readTree(mvc.perform(get("/api/v1/vendor/pos/settings")
+                .header("Authorization", "Bearer " + secondBranchToken))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(secondarySettings.path("branch").asLong()).isEqualTo(91003L);
+        assertThat(secondarySettings.path("name").asText()).isEqualTo("Runtime Matrix Second Branch");
+
+        long settingsVersionBefore = db.queryForObject(
+            "SELECT settings_version FROM branches WHERE id=91003", Long.class);
+        long settingsEventsBefore = db.queryForObject(
+            "SELECT COUNT(*) FROM branch_settings_events WHERE tenant_id=91001 AND branch_id=91003", Long.class);
+        Map<String,Object> unauthorizedSettings = new LinkedHashMap<>();
+        unauthorizedSettings.put("name","Unauthorized Branch Settings Change");
+        unauthorizedSettings.put("expectedVersion",settingsVersionBefore);
+        unauthorizedSettings.put("enabled",false);
+        unauthorizedSettings.put("upi","SAFE-UPI-REF-1234");
+        unauthorizedSettings.put("card","SAFE-CARD-REF-1234");
+        unauthorizedSettings.put("split",false);
+        unauthorizedSettings.put("days",14);
+        unauthorizedSettings.put("cashRefunds",false);
+        unauthorizedSettings.put("invoiceRequired",false);
+        unauthorizedSettings.put("buyerDetailsRequired",false);
+        unauthorizedSettings.put("creditNotesEnabled",false);
+        unauthorizedSettings.put("currency","INR");
+        unauthorizedSettings.put("reason","Missing POS_SETTINGS_MANAGE grant");
+        mvc.perform(post("/api/v1/vendor/pos/settings").with(csrf())
+                .header("Authorization","Bearer "+secondBranchToken)
+                .contentType(APPLICATION_JSON).content(json.writeValueAsString(unauthorizedSettings)))
+            .andExpect(status().isForbidden());
+        assertThat(db.queryForObject(
+            "SELECT settings_version FROM branches WHERE id=91003", Long.class))
+            .isEqualTo(settingsVersionBefore);
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM branch_settings_events WHERE tenant_id=91001 AND branch_id=91003", Long.class))
+            .isEqualTo(settingsEventsBefore);
+
         mvc.perform(get("/api/v1/vendor/inventory/warehouses/" + branchWarehouseId + "/stock")
                 .header("Authorization", "Bearer " + tenantBranchToken))
             .andExpect(status().isNotFound());

@@ -966,3 +966,11 @@ No new permission grant, role change, tenant-boundary change, database schema ch
 - The existing update actor-binding mismatch case remains, so permission absence and actor-name mismatch are independently covered.
 - Updated the service inventory to record the missing-update-grant denial evidence. No production authorization code, permission, route, business rule, schema or migration changed.
 - This closes one more direct denial/no-side-effect method slice under INV-SVC-008. GAP-01 remains **IN PROGRESS** pending evidence for all remaining inventoried public methods and the exhaustive INV-SVC-007 persisted role × tenant × branch × assigned-resource selector matrix. GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema.
+
+
+## 84. GAP-01 persisted branch-bound POS settings selector and mutation denial increment — 2026-12-08
+
+- Extended `RuntimeAuthorizationPersistedRoleTest#persistedRoleIsBoundToSameTenantBranchAndAssignedRegisterResources` to give the second persisted branch actor `INVENTORY_VIEW` and `POS_VIEW` in the same tenant, then exercise the real `GET /api/v1/vendor/pos/settings` route for branch-A and branch-B actors. Each response must identify only the caller's persisted membership branch.
+- The same branch-B actor has no `POS_SETTINGS_MANAGE` grant. A real authenticated `POST /api/v1/vendor/pos/settings` therefore returns 403; the test verifies the branch settings version and branch-scoped `branch_settings_events` count are unchanged.
+- Added both runtime outcomes to `runtime-authorization-matrix.json` and updated the BranchPolicyService inventory evidence. This extends the persisted role × same-tenant × branch matrix to the POS settings read/write boundary; no production code or permission catalogue changed.
+- GAP-01 remains **IN PROGRESS** pending exhaustive resource-family/selector coverage under INV-SVC-007 and direct denial/no-side-effect or source-backed caller classification for every remaining public service method under INV-SVC-008. GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema.

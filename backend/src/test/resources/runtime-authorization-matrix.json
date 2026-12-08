@@ -32,7 +32,7 @@
     "WRONG_ASSIGNMENT": "Persisted active vendor employee with required operation permissions, assigned to a different register in the same branch; forged target register/session identifiers must not grant access.",
     "CUSTOMER_VENDOR_DUAL_IDENTITY": "One persisted global user with both customer_profiles and an active employee membership. Ambiguous login must return 409; a selected Customer context has CUSTOMER only and no tenant; a selected Vendor context has only persisted vendor-role grants and a server-resolved tenant plus composite membership key.",
     "PLATFORM_VENDOR_OVERLAP": "Rejected identity configuration: a platform_user_permissions identity must not have a customer profile or employee membership. Vendor commercial work must use a separate global authentication identity; no Platform/Vendor context switch.",
-    "SAME_TENANT_OTHER_BRANCH": "Persisted vendor employee with INVENTORY_VIEW in a second branch of the same tenant; branch-qualified warehouse selectors must not expose resources owned by the first branch.",
+    "SAME_TENANT_OTHER_BRANCH": "Persisted vendor employee with INVENTORY_VIEW and POS_VIEW in a second branch of the same tenant; branch-qualified warehouse and POS-settings reads must not expose resources owned by the first branch, and view-only authority cannot mutate settings.",
     "SAME_ROLE_ASSIGNED_INSTALLATION": "Two persisted employees in the same tenant and branch share the exact role with INSTALLATION_VIEW but not INSTALLATION_ASSIGN; vendor list and ID selectors expose only the actor's assigned installation.",
     "SAME_ROLE_ASSIGNED_SERVICE_VISIT": "Two persisted employees in the same tenant and branch share the exact role with SERVICE_VIEW but not SERVICE_ASSIGN; the vendor service-visit list and ID selector expose only the authenticated employee's assigned visit.",
     "SAME_ROLE_ASSIGNED_SERVICE_REQUEST": "Two persisted employees in the same tenant and branch share the exact role with SERVICE_VIEW but not SERVICE_ASSIGN; vendor service-request list and ID selectors expose only the authenticated employee's assigned request.",
@@ -654,6 +654,26 @@
       "scope": "SAME_TENANT_BRANCH_SAME_ROLE_WITHOUT_ACTIVE_REGISTER_ASSIGNMENT",
       "expected": 403,
       "test": "RuntimeAuthorizationPersistedRoleTest#persistedRoleIsBoundToSameTenantBranchAndAssignedRegisterResources"
+    },
+    {
+      "id": "P006-POS-SETTINGS-OWN-BRANCH",
+      "actor": "SAME_TENANT_OTHER_BRANCH",
+      "endpoint": "GET /api/v1/vendor/pos/settings",
+      "permission": "POS_VIEW",
+      "scope": "AUTHENTICATED_MEMBERSHIP_BRANCH",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedRoleIsBoundToSameTenantBranchAndAssignedRegisterResources",
+      "sideEffect": "response contains only the authenticated membership branch settings projection"
+    },
+    {
+      "id": "P006-POS-SETTINGS-MUTATION-DENIED",
+      "actor": "SAME_TENANT_OTHER_BRANCH",
+      "endpoint": "POST /api/v1/vendor/pos/settings",
+      "permission": "POS_SETTINGS_MANAGE",
+      "scope": "AUTHENTICATED_MEMBERSHIP_BRANCH",
+      "expected": 403,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedRoleIsBoundToSameTenantBranchAndAssignedRegisterResources",
+      "sideEffect": "branch settings version and branch_settings_events count unchanged"
     }
   ],
   "notApplicableResources": [

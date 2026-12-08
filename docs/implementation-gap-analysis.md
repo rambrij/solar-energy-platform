@@ -982,3 +982,11 @@ No new permission grant, role change, tenant-boundary change, database schema ch
 - Updated the service-boundary inventory with exact compound-grant test evidence. The existing invalid reference/reason and unavailable-receipt checks remain unchanged.
 - No production authorization code, permission catalogue, route, business rule, schema or migration changed.
 - This closes one additional direct denial/no-adapter method slice under INV-SVC-008. GAP-01 remains **IN PROGRESS** pending exhaustive INV-SVC-007 persisted resource/selector coverage and direct denial/no-side-effect or source-backed public/trusted-caller classification for every remaining public service method under INV-SVC-008. GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema.
+
+
+## 86. GAP-01 return and vendor-invoice method evidence classification increment — 2026-12-08
+
+- Expanded the service-boundary inventory evidence for `VendorInvoiceRegisterService.list` to link the direct customer denial, missing-INVOICE_VIEW denial, tenant-derived positive projection and invalid-range/page no-repository checks in `VendorInvoiceRegisterServiceAuthorizationBoundaryTest`.
+- Expanded `ReturnService` method inventory with the specific grant and register/session scope required for `eligibility`, `create`, `review`, `inspect` and `get`, and linked `ReturnServiceAuthorizationBoundaryTest#everyPublicReturnEntryPointDeniesBeforeRepositoryAndInventoryAccess`, which proves all five direct service denials before return repositories, ReturnSaleAccess or InventoryService.
+- This is a source-backed evidence classification update to existing test coverage; no production behavior or permission catalogue changed.
+- GAP-01 remains **IN PROGRESS** pending exhaustive INV-SVC-007 persisted resource/selector coverage and direct denial/no-side-effect or source-backed public/trusted-caller classification for every remaining public service method under INV-SVC-008. GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema.

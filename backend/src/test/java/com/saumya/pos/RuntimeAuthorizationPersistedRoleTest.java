@@ -81,6 +81,8 @@ class RuntimeAuthorizationPersistedRoleTest {
         db.update("DELETE FROM products WHERE id IN (919103,919104)");
         db.update("DELETE FROM catalog_categories WHERE id IN (919105,919106)");
         // Remove the prior branch/resource fixture before rebuilding the base tenant.
+        // Remove the exact-register draft-recovery probe before deleting its referenced sessions.
+        db.update("DELETE FROM orders WHERE id IN ('runtime-assigned-pos-draft','runtime-unassigned-pos-draft')");
         db.update("DELETE FROM pos_sessions WHERE id IN ('runtime-assigned-session','runtime-unassigned-session')");
         db.update("DELETE FROM employee_register_assignments WHERE tenant_id=91001 AND register_id IN (910910011,910910012)");
         db.update("DELETE FROM registers WHERE id IN (910910011,910910012)");
@@ -279,6 +281,25 @@ class RuntimeAuthorizationPersistedRoleTest {
                 .header("Authorization", "Bearer " + tenantBranchToken))
             .andExpect(status().isOk());
         mvc.perform(get("/api/v1/vendor/pos/sessions/runtime-unassigned-session")
+                .header("Authorization", "Bearer " + tenantBranchToken))
+            .andExpect(status().isNotFound());
+
+        // Draft recovery must bind the draft to the exact register assigned
+        // to this cashier, not merely to a same-branch session/cashier tuple.
+        java.sql.Timestamp draftExpiry = java.sql.Timestamp.from(Instant.now().plusSeconds(3600));
+        db.update("""
+            INSERT INTO orders(id,tenant_id,branch_id,cashier,session_id,sales_channel,
+                idempotency_key,request_hash,total,tax_invoice,status,expires_at,stock_branch_id)
+            VALUES('runtime-assigned-pos-draft',91001,91001,?,'runtime-assigned-session','IN_STORE',
+                'runtime-assigned-pos-draft-key',?,10.00,FALSE,'DRAFT',?,91001),
+                  ('runtime-unassigned-pos-draft',91001,91001,?,'runtime-unassigned-session','IN_STORE',
+                'runtime-unassigned-pos-draft-key',?,10.00,FALSE,'DRAFT',?,91001)
+            """, USER, "a".repeat(64), draftExpiry,
+            USER, "b".repeat(64), draftExpiry);
+        mvc.perform(get("/api/v1/vendor/pos/drafts/runtime-assigned-pos-draft")
+                .header("Authorization", "Bearer " + tenantBranchToken))
+            .andExpect(status().isOk());
+        mvc.perform(get("/api/v1/vendor/pos/drafts/runtime-unassigned-pos-draft")
                 .header("Authorization", "Bearer " + tenantBranchToken))
             .andExpect(status().isNotFound());
 

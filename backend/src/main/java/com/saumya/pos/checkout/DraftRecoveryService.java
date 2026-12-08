@@ -36,6 +36,9 @@ public class DraftRecoveryService {
         validate(id);
         var scope = retail.scope();
         retail.authorize(scope,username,"POS_VIEW");
+        // Require an active assignment before any draft lookup. The repository
+        // query additionally joins the draft's exact session/register assignment.
+        retail.requireAssignedRegisterScope(scope,"POS_VIEW");
         var order=orders.recoverPos(scope.tenant(), scope.branch(), scope.cashier(), id).orElseThrow(this::missing);
         retail.requireAssignedSession(scope,order.session());
         return view(order);

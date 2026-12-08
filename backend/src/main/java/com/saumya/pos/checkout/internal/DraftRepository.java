@@ -16,7 +16,28 @@ public interface DraftRepository extends JpaRepository<DraftOrder,String>, JpaSp
     Optional<DraftOrder> lock(long tenant,String id);
     @Lock(LockModeType.PESSIMISTIC_WRITE) @Query("select d from DraftOrder d where d.customerId=:customer and d.id=:id and d.channel='ONLINE'")
     Optional<DraftOrder> lockCustomer(long customer,String id);
-    @Lock(LockModeType.PESSIMISTIC_READ) @Query("select d from DraftOrder d where d.tenantId=:tenant and d.branchId=:branch and d.cashier=:cashier and d.channel='IN_STORE' and d.expiresAt is not null and d.id=:id")
+    @Lock(LockModeType.PESSIMISTIC_READ)
+    @Query(value = """
+        SELECT d.*
+        FROM orders d
+        JOIN pos_sessions s
+          ON s.tenant_id=d.tenant_id
+         AND s.branch_id=d.branch_id
+         AND s.cashier=d.cashier
+         AND s.id=d.session_id
+        JOIN employee_register_assignments a
+          ON a.tenant_id=s.tenant_id
+         AND a.branch_id=s.branch_id
+         AND a.username=s.cashier
+         AND a.register_id=s.register_id
+         AND a.active=TRUE
+        WHERE d.tenant_id=:tenant
+          AND d.branch_id=:branch
+          AND d.cashier=:cashier
+          AND d.sales_channel='IN_STORE'
+          AND d.expires_at IS NOT NULL
+          AND d.id=:id
+        """, nativeQuery = true)
     Optional<DraftOrder> recoverPos(long tenant,long branch,String cashier,String id);
     @Lock(LockModeType.PESSIMISTIC_READ) @Query("select d from DraftOrder d where d.customerId=:customer and d.channel='ONLINE' and d.expiresAt is not null and d.id=:id")
     Optional<DraftOrder> recoverCustomer(long customer,String id);

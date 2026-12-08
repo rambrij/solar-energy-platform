@@ -35,11 +35,15 @@ class VendorCustomerServiceTest {
   SecurityContextHolder.setContext(customer);
   assertThatThrownBy(()->service.associate(7,9,Instant.now()))
       .isInstanceOfSatisfying(ResponseStatusException.class,error->assertThat(error.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN));
+  assertThatThrownBy(()->service.associate(7,9,Instant.now(),VendorCustomerService.MARKETPLACE_ENQUIRY_CONSENT))
+      .isInstanceOfSatisfying(ResponseStatusException.class,error->assertThat(error.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN));
   var forged=SecurityContextHolder.createEmptyContext();
   forged.setAuthentication(UsernamePasswordAuthenticationToken.authenticated(
       VendorCustomerService.APPROVAL_PRINCIPAL,null,List.of(new SimpleGrantedAuthority("CUSTOMER"))));
   SecurityContextHolder.setContext(forged);
   assertThatThrownBy(()->service.associate(7,9,Instant.now()))
+      .isInstanceOfSatisfying(ResponseStatusException.class,error->assertThat(error.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN));
+  assertThatThrownBy(()->service.associate(7,9,Instant.now(),VendorCustomerService.MARKETPLACE_ENQUIRY_CONSENT))
       .isInstanceOfSatisfying(ResponseStatusException.class,error->assertThat(error.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN));
   assertThat(calls).hasValue(0);
  }

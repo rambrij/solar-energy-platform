@@ -1000,9 +1000,9 @@ No new permission grant, role change, tenant-boundary change, database schema ch
 - This closes three more direct deny-before-collaborator method slices under INV-SVC-008. GAP-01 remains **IN PROGRESS** pending exhaustive INV-SVC-007 persisted resource/selector coverage and direct denial/no-side-effect or source-backed public/trusted-caller classification for every remaining public service method under INV-SVC-008. GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema.
 
 
-## 88. GAP-01 vendor-customer association trusted-caller evidence increment — 2026-12-08
+## 89. GAP-01 customer-association overload and return data-plane evidence increment — 2026-12-08
 
-- Expanded the VendorCustomerService method classification to identify CustomerAssociationService.approve as its only production caller, the exact internal principal/authority pair, mandatory transaction boundary and tenant/customer tuple binding.
-- Linked VendorCustomerServiceTest direct evidence: a Customer actor and a forged internal principal are both rejected before relationship repository access; repeated verified consent remains idempotent and scoped to the same tenant/customer pair.
-- No production code, actor context, permission, route, business rule or schema changed.
-- GAP-01 remains **IN PROGRESS** pending exhaustive INV-SVC-007 persisted resource/selector coverage and direct denial/no-side-effect or source-backed public/trusted-caller classification for every remaining public service method under INV-SVC-008. GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema.
+- Extended `VendorCustomerServiceTest#associationWriteRejectsUntrustedCallersBeforeRepositoryAccess` to exercise both public `associate` overloads, including the marketplace-enquiry provenance variant, for both an authenticated Customer actor and a forged internal principal lacking the required system authority. The repository invocation count remains zero for all four denial calls.
+- Expanded the `ReturnSaleAccess` inventory row to link the direct tests for read/lock/cash-sale operation grants, caller-supplied tenant/branch mismatch, and rejection of Customer and Platform actors before repository/policy access.
+- No production code, permissions, API routes, business rules or schema changed.
+- This improves method-level deny-before-access evidence under INV-SVC-008. GAP-01 remains **IN PROGRESS** pending exhaustive INV-SVC-007 persisted role × tenant × branch × resource-selector coverage and direct denial/no-side-effect or source-backed public/trusted-caller classification for every remaining public service method under INV-SVC-008. GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema.

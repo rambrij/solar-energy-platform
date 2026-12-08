@@ -842,6 +842,145 @@ class RuntimeAuthorizationPersistedRoleTest {
 
     @Test
     @org.springframework.transaction.annotation.Transactional
+    void persistedVendorRefundReportAggregatesOnlyAuthenticatedTenantRefunds() throws Exception {
+        db.update("INSERT INTO tenants(id,name,slug,legal_name,lifecycle_status) VALUES(91002,'Foreign Refund Tenant','foreign-refund-tenant','Foreign Refund Tenant','ACTIVE')");
+        db.update("INSERT INTO branches(id,tenant_id,name) VALUES(91002,91002,'Foreign Refund Branch')");
+
+        String cashierB = "runtime.refund.cashier.b@example.test";
+        String requesterA = "runtime.refund.requester.a@example.test";
+        String requesterB = "runtime.refund.requester.b@example.test";
+        String password = "RuntimeRefundMatrixPassword!2026";
+        for (String username : List.of(cashierB, requesterA, requesterB)) {
+            long id = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM users", Long.class);
+            db.update("INSERT INTO users(id,username,password_hash,enabled) VALUES(?,?,?,TRUE)",
+                id, username, passwords.encode(password));
+        }
+        db.update("""
+            INSERT INTO employees(username,tenant_id,branch_id,enabled)
+            VALUES(?,91002,91002,TRUE),(?,91001,91001,TRUE),(?,91002,91002,TRUE)
+            """, cashierB, requesterA, requesterB);
+
+        db.update("""
+            INSERT INTO pos_stock_locations(tenant_id,branch_id,stock_location_id,location_code,display_name,active)
+            VALUES(91001,91001,91001,'POS_DEFAULT','Runtime refund Branch A POS',TRUE),
+                  (91002,91002,91002,'POS_DEFAULT','Runtime refund Branch B POS',TRUE)
+            """);
+        db.update("""
+            INSERT INTO registers(id,tenant_id,branch_id)
+            VALUES(913001,91001,91001),(913002,91001,91001),(913003,91002,91002),(913004,91002,91002)
+            """);
+        db.update("""
+            INSERT INTO pos_sessions(id,tenant_id,branch_id,cashier,register_id,state,opening_float)
+            VALUES('runtime-refund-cashier-a',91001,91001,?,913001,'CLOSED',0.00),
+                  ('runtime-refund-requester-a',91001,91001,?,913002,'CLOSED',0.00),
+                  ('runtime-refund-cashier-b',91002,91002,?,913003,'CLOSED',0.00),
+                  ('runtime-refund-requester-b',91002,91002,?,913004,'CLOSED',0.00)
+            """, USER, requesterA, cashierB, requesterB);
+
+        long productA = 919120L;
+        long productB = 919121L;
+        db.update("""
+            INSERT INTO products(id,tenant_id,sku,name,price,tax_rate,published,version)
+            VALUES(?,91001,'RUNTIME-REFUND-A','Tenant A refund product',100.00,10.00,TRUE,0),
+                  (?,91002,'RUNTIME-REFUND-B','TENANT-B-SECRET refund product',900.00,10.00,TRUE,0)
+            """, productA, productB);
+
+        Instant createdAt = Instant.now();
+        LocalDate reportDay = LocalDate.ofInstant(createdAt, ZoneOffset.UTC);
+        String orderA = UUID.randomUUID().toString();
+        String orderB = UUID.randomUUID().toString();
+        String insertOrder = """
+            INSERT INTO orders(id,tenant_id,branch_id,cashier,session_id,customer_id,sales_channel,
+                idempotency_key,request_hash,total,cash_received,change_given,receipt_number,tax_invoice,
+                status,created_at,stock_branch_id,payment_method)
+            VALUES(?,?,?,?,?,NULL,'IN_STORE',?,?,?,?,0.00,?,FALSE,'PAID',?,?,'CASH')
+            """;
+        db.update(insertOrder, orderA, 91001L, 91001L, USER, "runtime-refund-cashier-a",
+            "runtime-refund-order-a-" + UUID.randomUUID(), "a".repeat(64), new BigDecimal("110.00"),
+            new BigDecimal("110.00"), 9912001L, java.sql.Timestamp.from(createdAt), 91001L);
+        db.update(insertOrder, orderB, 91002L, 91002L, cashierB, "runtime-refund-cashier-b",
+            "runtime-refund-order-b-" + UUID.randomUUID(), "b".repeat(64), new BigDecimal("990.00"),
+            new BigDecimal("990.00"), 9912002L, java.sql.Timestamp.from(createdAt), 91002L);
+
+        String insertOrderItem = """
+            INSERT INTO order_items(tenant_id,order_id,product_id,name,quantity,price,tax_rate,tax,total,
+                list_price,discount,discount_percent,manual_discount)
+            VALUES(?,?,?,?,1,?,10.00,?, ?, ?,0.00,0.00,0.00)
+            """;
+        db.update(insertOrderItem, 91001L, orderA, productA, "Tenant A refund product",
+            new BigDecimal("100.00"), new BigDecimal("10.00"), new BigDecimal("110.00"),
+            new BigDecimal("100.00"));
+        db.update(insertOrderItem, 91002L, orderB, productB, "TENANT-B-SECRET refund product",
+            new BigDecimal("900.00"), new BigDecimal("90.00"), new BigDecimal("990.00"),
+            new BigDecimal("900.00"));
+
+        String returnA = UUID.randomUUID().toString();
+        String returnB = UUID.randomUUID().toString();
+        String insertReturn = """
+            INSERT INTO pos_returns(id,tenant_id,branch_id,order_id,requester,session_id,idempotency_key,
+                request_hash,reason,proof,proof_note,state,created_at,reviewed_by,review_reason,reviewed_at,
+                inspected_by,inspection_hash,inspected_at)
+            VALUES(?,?,?,?,?,?,?,?,'Refund matrix fixture','ORIGINAL_RECEIPT','Receipt verified','INSPECTED',
+                ?,?,?,?, ?,?,?)
+            """;
+        db.update(insertReturn, returnA, 91001L, 91001L, orderA, requesterA, "runtime-refund-requester-a",
+            "runtime-pos-return-a-" + UUID.randomUUID(), "c".repeat(64), java.sql.Timestamp.from(createdAt),
+            USER, "Independent approval", java.sql.Timestamp.from(createdAt), USER, "d".repeat(64),
+            java.sql.Timestamp.from(createdAt));
+        db.update(insertReturn, returnB, 91002L, 91002L, orderB, requesterB, "runtime-refund-requester-b",
+            "runtime-pos-return-b-" + UUID.randomUUID(), "e".repeat(64), java.sql.Timestamp.from(createdAt),
+            cashierB, "Independent approval", java.sql.Timestamp.from(createdAt), cashierB, "f".repeat(64),
+            java.sql.Timestamp.from(createdAt));
+
+        String insertReturnItem = """
+            INSERT INTO pos_return_items(tenant_id,return_id,order_id,product_id,name,quantity)
+            VALUES(?,?,?,?,?,1)
+            """;
+        db.update(insertReturnItem, 91001L, returnA, orderA, productA, "Tenant A refund product");
+        db.update(insertReturnItem, 91002L, returnB, orderB, productB, "TENANT-B-SECRET refund product");
+
+        String refundA = UUID.randomUUID().toString();
+        String refundB = UUID.randomUUID().toString();
+        String insertRefund = """
+            INSERT INTO pos_cash_refunds(id,tenant_id,branch_id,return_id,order_id,original_receipt,
+                cashier,return_requester,session_id,idempotency_key,request_hash,quote_hash,amount,reason,paid_at)
+            VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+            """;
+        db.update(insertRefund, refundA, 91001L, 91001L, returnA, orderA, 9912001L, USER, requesterA,
+            "runtime-refund-cashier-a", "runtime-cash-refund-a-" + UUID.randomUUID(), "1".repeat(64),
+            "2".repeat(64), new BigDecimal("110.00"), "Refund A", java.sql.Timestamp.from(createdAt));
+        db.update(insertRefund, refundB, 91002L, 91002L, returnB, orderB, 9912002L, cashierB, requesterB,
+            "runtime-refund-cashier-b", "runtime-cash-refund-b-" + UUID.randomUUID(), "3".repeat(64),
+            "4".repeat(64), new BigDecimal("990.00"), "Refund B", java.sql.Timestamp.from(createdAt));
+
+        String insertRefundItem = """
+            INSERT INTO pos_cash_refund_items(tenant_id,refund_id,return_id,order_id,product_id,name,
+                quantity,net,tax,amount)
+            VALUES(?,?,?,?,?,?,1,?,?,?)
+            """;
+        db.update(insertRefundItem, 91001L, refundA, returnA, orderA, productA, "Tenant A refund product",
+            new BigDecimal("100.00"), new BigDecimal("10.00"), new BigDecimal("110.00"));
+        db.update(insertRefundItem, 91002L, refundB, returnB, orderB, productB, "TENANT-B-SECRET refund product",
+            new BigDecimal("900.00"), new BigDecimal("90.00"), new BigDecimal("990.00"));
+
+        JsonNode report = json.readTree(mvc.perform(get("/api/v1/vendor/reports/refunds")
+                .param("from", reportDay.toString())
+                .param("to", reportDay.toString())
+                .header("X-Tenant-Id", "91002")
+                .header("Authorization", "Bearer " + bearerToken()))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+
+        JsonNode totals = report.path("totals");
+        assertThat(totals.path("refunds").asLong()).isEqualTo(1L);
+        assertThat(totals.path("cash").decimalValue()).isEqualByComparingTo("110.00");
+        assertThat(totals.path("units").asLong()).isEqualTo(1L);
+        assertThat(totals.path("beforeTax").decimalValue()).isEqualByComparingTo("100.00");
+        assertThat(totals.path("tax").decimalValue()).isEqualByComparingTo("10.00");
+        assertThat(report.toString()).doesNotContain(refundB, orderB, "TENANT-B-SECRET", "990.00");
+    }
+
+    @Test
+    @org.springframework.transaction.annotation.Transactional
     void persistedVendorTenantReportTotalsAndTopProductsStayInsideAuthenticatedTenant() throws Exception {
         db.update("INSERT INTO tenants(id,name,slug,legal_name,lifecycle_status) VALUES(91002,'Foreign Report Tenant','foreign-report-tenant','Foreign Report Tenant','ACTIVE')");
         db.update("INSERT INTO branches(id,tenant_id,name) VALUES(91002,91002,'Foreign Report Branch')");

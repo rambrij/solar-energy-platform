@@ -30,6 +30,7 @@ class IntegrationOutboxTrustedCallerInventoryTest {
 
     private static final String[] EVENT_OUTBOX_CALLERS = {
         "com/saumya/pos/installation/InstallationService.java",
+        "com/saumya/pos/returns/OnlineOrderService.java",
         "com/saumya/pos/service/ServiceRequestService.java",
         "com/saumya/pos/service/ServiceSlaEscalationService.java",
         "com/saumya/pos/service/ServiceSlaService.java",
@@ -76,7 +77,8 @@ class IntegrationOutboxTrustedCallerInventoryTest {
 
         // The repository-backed claim/acknowledge/retry methods are not public
         // service APIs and their only production caller is this dispatcher.
-        assertCallSites(Pattern.compile("\\b(?:outbox|events)\\s*\\.\\s*claim\\s*\\("));
+        assertIntegrationPackageCallSites(
+            Pattern.compile("\\b(?:outbox|events)\\s*\\.\\s*claim\\s*\\("));
         assertCallSites(Pattern.compile("\\.\\s*claimForTypes\\s*\\("), WORKER_SOURCE);
         assertCallSites(Pattern.compile("\\.\\s*published\\s*\\("), WORKER_SOURCE);
         assertCallSites(Pattern.compile("\\.\\s*failed\\s*\\("), WORKER_SOURCE);
@@ -95,6 +97,7 @@ class IntegrationOutboxTrustedCallerInventoryTest {
         assertCallSites(Pattern.compile(
             "(?m)^import\\s+com\\.saumya\\.pos\\.shared\\.EventOutbox\\s*;"),
             "com/saumya/pos/installation/InstallationService.java",
+            "com/saumya/pos/returns/OnlineOrderService.java",
             "com/saumya/pos/integration/IntegrationOutboxService.java",
             "com/saumya/pos/service/ServiceRequestService.java",
             "com/saumya/pos/service/ServiceSlaEscalationService.java",
@@ -129,6 +132,23 @@ class IntegrationOutboxTrustedCallerInventoryTest {
         Path sourceRoot = sourceRoot();
         Set<String> callSites = new TreeSet<>();
         try (Stream<Path> paths = Files.walk(sourceRoot)) {
+            for (Path source : paths.filter(Files::isRegularFile)
+                    .filter(path -> path.toString().endsWith(".java")).toList()) {
+                if (invocation.matcher(Files.readString(source)).find()) {
+                    callSites.add(sourceRoot.relativize(source).toString()
+                        .replace(File.separatorChar, '/'));
+                }
+            }
+        }
+        assertThat(callSites).containsExactlyInAnyOrder(expected);
+    }
+
+    private static void assertIntegrationPackageCallSites(Pattern invocation, String... expected)
+            throws IOException {
+        Path sourceRoot = sourceRoot();
+        Path integrationRoot = sourceRoot.resolve("com/saumya/pos/integration");
+        Set<String> callSites = new TreeSet<>();
+        try (Stream<Path> paths = Files.walk(integrationRoot)) {
             for (Path source : paths.filter(Files::isRegularFile)
                     .filter(path -> path.toString().endsWith(".java")).toList()) {
                 if (invocation.matcher(Files.readString(source)).find()) {

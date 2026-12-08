@@ -73,13 +73,13 @@ class ServiceBoundaryMethodInventoryTest {
             .as("all concrete Spring service implementations with public methods are reconciled")
             .hasSizeGreaterThan(40);
         assertThat(inventory)
-            .as("the inventory must reconcile all 89 service entries, including internal-only entries")
-            .hasSize(89);
+            .as("the inventory must reconcile all 90 managed component entries, including internal-only entries")
+            .hasSize(90);
         int documentedPublicMethodCount = inventory.values().stream()
             .mapToInt(entry -> entry.methods().size()).sum();
         assertThat(documentedPublicMethodCount)
             .as("overloaded public methods must be counted independently")
-            .isEqualTo(407);
+            .isEqualTo(409);
     }
 
     private static List<String> publicMethods(Class<?> type) {

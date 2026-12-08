@@ -418,7 +418,7 @@ it('navigates from the sidebar cart to the solar home without remounting the sto
   expect(fireEvent.click(sidebar.getByRole('link', { name: 'Cart' }))).toBe(false);
   expect(await screen.findByRole('region', { name: 'Customer cart' })).toBeTruthy();
   await waitFor(() => expect(marketplaceApi).toHaveBeenCalledWith('/api/v1/customer/cart'));
-  expect(fireEvent.click(screen.getByRole('link', { name: 'Saumya Solar home' }))).toBe(false);
+  expect(fireEvent.click(screen.getByRole('link', { name: 'Saumya Solar Energy for a Brighter Tomorrow home' }))).toBe(false);
   expect(await screen.findByRole('heading', { name: 'Make more of every sunrise.' })).toBeTruthy();
   expect(header.getByRole('link', { name: 'Cart' }).getAttribute('href')).toBe('/customer/cart');
   expect(vi.mocked(marketplaceApi).mock.calls.filter(([path]) => path === '/api/v1/marketplace/storefront')).toHaveLength(1);

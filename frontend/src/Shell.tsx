@@ -159,7 +159,7 @@ export default function Shell({ mode, children, availableIds, marketplaceNavigat
       <header className="site-header">
         <a className="brand" href={homePath} onClick={mode === 'online' ? followWorkspaceLink : undefined} aria-label="Saumya Solar ENERGY FOR A BRIGHTER TOMORROW home">
           <span className="brand-mark"><SolarMark /></span>
-          <span className="brand-copy">Saumya Solar<small>ENERGY FOR A BRIGHTER TOMORROW</small></span>
+          <span className="brand-copy">Saumya Solar{' '}<small>ENERGY FOR A BRIGHTER TOMORROW</small></span>
         </a>
         {mode === 'online' && <MarketplaceNavigation route={route} {...marketplaceNavigation} />}
         <div className="header-tools">

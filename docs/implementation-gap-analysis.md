@@ -684,3 +684,11 @@ No new permission grant, role change, tenant-boundary change, database schema ch
 - Public SLA ports that accept tenant or actor context are constrained to their intended callers: case clock creation from authorized case creation services, first-response/closure from service-domain collaborators, and breach processing from the scheduled worker using active tenant summaries. HTTP policies/dashboard operations remain behind the permission-protected controller.
 - No production code, grant, tenant policy, API contract or schema changed.
 - GAP-01 remains **IN PROGRESS**; the source-backed caller classification for the SLA family is an increment, not the complete 407-method INV-SVC-008 census or full INV-SVC-007 persisted matrix. GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema.
+
+
+## 50. GAP-01 persisted warehouse-list branch selector evidence — 2026-12-08
+
+- Extended `RuntimeAuthorizationPersistedRoleTest#persistedRoleIsBoundToSameTenantBranchAndAssignedRegisterResources` with persisted Branch A and Branch B warehouse records in the same tenant and real `INVENTORY_VIEW` actors authenticated through login/JWT.
+- The actual `GET /api/v1/vendor/inventory/warehouses` selector returns exactly the authenticated actor's branch warehouse in each direction; assertions verify the peer branch's warehouse ID and name are absent. The existing direct warehouse-stock ID selector also retains the expected owning-branch 200 and peer-branch 404 checks.
+- Fixed fixture cleanup removes branch-A warehouse stock and its warehouse before rebuilding the tenant. No production authorization code, permission grant, tenant/branch boundary, API contract, schema or business workflow changed.
+- This closes one additional persisted same-tenant × branch × warehouse-list selector slice for INV-SVC-007. GAP-01 remains **IN PROGRESS** because the complete resource-family/selector matrix and the 407-method INV-SVC-008 denial/no-side-effect or public/trusted-caller reconciliation are still outstanding. GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema.

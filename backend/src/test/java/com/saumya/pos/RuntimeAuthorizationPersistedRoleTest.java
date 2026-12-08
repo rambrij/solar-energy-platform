@@ -87,6 +87,8 @@ class RuntimeAuthorizationPersistedRoleTest {
         db.update("DELETE FROM pos_stock_locations WHERE tenant_id=91001 AND branch_id=91001");
         db.update("DELETE FROM warehouse_inventory WHERE tenant_id=91001 AND warehouse_id IN (SELECT id FROM warehouses WHERE tenant_id=91001 AND branch_id=91003)");
         db.update("DELETE FROM warehouses WHERE tenant_id=91001 AND branch_id=91003");
+        db.update("DELETE FROM warehouse_inventory WHERE tenant_id=91001 AND warehouse_id IN (SELECT id FROM warehouses WHERE tenant_id=91001 AND branch_id=91001 AND code='BRANCH-01')");
+        db.update("DELETE FROM warehouses WHERE tenant_id=91001 AND branch_id=91001 AND code='BRANCH-01'");
         db.update("DELETE FROM pos_stock_locations WHERE tenant_id=91001 AND branch_id=91003");
         db.update("DELETE FROM identity_refresh_tokens WHERE username='runtime.branch.viewer@example.test'");
         db.update("DELETE FROM employee_role_assignments WHERE username='runtime.branch.viewer@example.test'");
@@ -186,6 +188,13 @@ class RuntimeAuthorizationPersistedRoleTest {
 
         db.update("""
             INSERT INTO warehouses(tenant_id,branch_id,code,name,active,created_by,updated_by,created_at,updated_at,version)
+            VALUES(91001,91001,'BRANCH-01','Branch 01 Warehouse',TRUE,?,?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,0)
+            """, USER, USER);
+        long primaryBranchWarehouseId = db.queryForObject(
+            "SELECT id FROM warehouses WHERE tenant_id=91001 AND branch_id=91001 AND code='BRANCH-01'",
+            Long.class);
+        db.update("""
+            INSERT INTO warehouses(tenant_id,branch_id,code,name,active,created_by,updated_by,created_at,updated_at,version)
             VALUES(91001,91003,'BRANCH-03','Branch 03 Warehouse',TRUE,?,?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,0)
             """, USER, USER);
         long branchWarehouseId = db.queryForObject(
@@ -194,6 +203,22 @@ class RuntimeAuthorizationPersistedRoleTest {
 
         String tenantBranchToken = bearerToken();
         String secondBranchToken = bearerToken(branchUser, branchPassword);
+        JsonNode primaryWarehouses = json.readTree(mvc.perform(get("/api/v1/vendor/inventory/warehouses")
+                .header("Authorization", "Bearer " + tenantBranchToken))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(primaryWarehouses.isArray()).isTrue();
+        assertThat(primaryWarehouses.size()).isEqualTo(1);
+        assertThat(primaryWarehouses.get(0).path("id").asLong()).isEqualTo(primaryBranchWarehouseId);
+        assertThat(primaryWarehouses.toString()).contains("Branch 01 Warehouse")
+            .doesNotContain("Branch 03 Warehouse");
+        JsonNode secondaryWarehouses = json.readTree(mvc.perform(get("/api/v1/vendor/inventory/warehouses")
+                .header("Authorization", "Bearer " + secondBranchToken))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(secondaryWarehouses.isArray()).isTrue();
+        assertThat(secondaryWarehouses.size()).isEqualTo(1);
+        assertThat(secondaryWarehouses.get(0).path("id").asLong()).isEqualTo(branchWarehouseId);
+        assertThat(secondaryWarehouses.toString()).contains("Branch 03 Warehouse")
+            .doesNotContain("Branch 01 Warehouse");
         mvc.perform(get("/api/v1/vendor/inventory/warehouses/" + branchWarehouseId + "/stock")
                 .header("Authorization", "Bearer " + tenantBranchToken))
             .andExpect(status().isNotFound());

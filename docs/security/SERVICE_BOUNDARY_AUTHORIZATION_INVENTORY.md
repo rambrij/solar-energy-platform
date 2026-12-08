@@ -840,3 +840,9 @@ No production authorization behavior, schema, migration, FK definition or busine
 - The report totals include Branch A's refund amount, units, before-tax value and tax only. The generated CSV contains Branch A only; Branch B's larger amount, branch identifier, cashier and order reference are absent.
 - The export audit row is verified against the authenticated tenant, branch, actor, report kind, channel and row count. The existing fixture remains transaction-rollback scoped.
 - This closes one additional persisted same-tenant × assigned-branch report/export slice. Other export formats and the exhaustive role × tenant × branch × resource cross-product remain outstanding. GAP-01 remains **IN PROGRESS**.
+
+### 10.59 Persisted vendor invoice register tenant isolation — 2026-12-08
+
+- Added `RuntimeAuthorizationPersistedRoleTest#persistedVendorInvoiceRegisterListsOnlyAuthenticatedMembershipTenantInvoices` with paid online orders, immutable vendor invoice snapshots and confirmed tender rows for Vendor A and a separate Vendor B tenant.
+- A real persisted Vendor A actor requests the invoice register with a forged Vendor B tenant header. The page and aggregate totals contain only Vendor A's invoice, issued amount and confirmed payment; Vendor B's order, invoice reference, seller, outlet and larger amount are absent.
+- This closes one persisted tenant × invoice-register page/aggregate selector slice. Other invoice/report resource families and the exhaustive role × tenant × branch × resource cross-product remain outstanding. GAP-01 remains **IN PROGRESS**.

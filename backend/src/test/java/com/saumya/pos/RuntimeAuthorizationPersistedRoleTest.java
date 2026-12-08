@@ -1207,6 +1207,78 @@ class RuntimeAuthorizationPersistedRoleTest {
             """, Integer.class, returnB)).isZero();
     }
 
+
+    @Test
+    @org.springframework.transaction.annotation.Transactional
+    void persistedVendorInvoiceRegisterListsOnlyAuthenticatedMembershipTenantInvoices() throws Exception {
+        db.update("INSERT INTO tenants(id,name,slug,legal_name,lifecycle_status) VALUES(91002,'Foreign Invoice Tenant','foreign-invoice-tenant','Foreign Invoice Tenant','ACTIVE')");
+
+        long customerUserA = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM users", Long.class);
+        db.update("INSERT INTO users(id,username,password_hash,enabled) VALUES(?,?,?,TRUE)",
+            customerUserA, "runtime.invoice.customer.a@example.test", passwords.encode("RuntimeInvoiceCustomerA!2026"));
+        long customerA = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM customer_profiles", Long.class);
+        db.update("INSERT INTO customer_profiles(id,user_id,display_name) VALUES(?,?,?)",
+            customerA, customerUserA, "Runtime invoice customer A");
+
+        long customerUserB = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM users", Long.class);
+        db.update("INSERT INTO users(id,username,password_hash,enabled) VALUES(?,?,?,TRUE)",
+            customerUserB, "runtime.invoice.customer.b@example.test", passwords.encode("RuntimeInvoiceCustomerB!2026"));
+        long customerB = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM customer_profiles", Long.class);
+        db.update("INSERT INTO customer_profiles(id,user_id,display_name) VALUES(?,?,?)",
+            customerB, customerUserB, "Runtime invoice customer B");
+
+        Instant issuedAt = Instant.now();
+        LocalDate queryDay = LocalDate.ofInstant(issuedAt, ZoneOffset.UTC);
+        String orderA = UUID.randomUUID().toString();
+        String orderB = UUID.randomUUID().toString();
+        String insertOrder = """
+            INSERT INTO orders(id,tenant_id,customer_id,sales_channel,idempotency_key,
+                request_hash,total,tax_invoice,status,payment_method,created_at)
+            VALUES(?,?,?,'ONLINE',?,?,?,FALSE,'PAID','MOCK_UPI',?)
+            """;
+        db.update(insertOrder, orderA, 91001L, customerA, "runtime-invoice-order-a-" + UUID.randomUUID(),
+            "a".repeat(64), new BigDecimal("110.00"), java.sql.Timestamp.from(issuedAt));
+        db.update(insertOrder, orderB, 91002L, customerB, "runtime-invoice-order-b-" + UUID.randomUUID(),
+            "b".repeat(64), new BigDecimal("990.00"), java.sql.Timestamp.from(issuedAt));
+
+        db.update("""
+            INSERT INTO vendor_invoices(tenant_id,order_id,invoice_number,seller_name,outlet_name,total,issued_at)
+            VALUES(91001,?,'VEND-A-INV-01','Vendor A invoice seller','Vendor A online outlet',110.00,?),
+                  (91002,?,'VEND-B-SECRET-INV-99','TENANT-B-SECRET invoice seller','Foreign online outlet',990.00,?)
+            """, orderA, java.sql.Timestamp.from(issuedAt), orderB, java.sql.Timestamp.from(issuedAt));
+        db.update("""
+            INSERT INTO vendor_payment_attempts(id,tenant_id,order_id,method,merchant_account,state,amount,
+                created_at,idempotency_key,request_hash)
+            VALUES(?,91001,?,'UPI','runtime-invoice-account-a','CONFIRMED',?,?,?,?),
+                  (?,91002,?,'UPI','runtime-invoice-account-b','CONFIRMED',?,?,?,?)
+            """,
+            UUID.randomUUID().toString(), orderA, new BigDecimal("110.00"), java.sql.Timestamp.from(issuedAt),
+            "runtime-invoice-tender-a-" + UUID.randomUUID(), "c".repeat(64),
+            UUID.randomUUID().toString(), orderB, new BigDecimal("990.00"), java.sql.Timestamp.from(issuedAt),
+            "runtime-invoice-tender-b-" + UUID.randomUUID(), "d".repeat(64));
+
+        JsonNode result = json.readTree(mvc.perform(get("/api/v1/vendor/invoices")
+                .param("from", queryDay.toString())
+                .param("to", queryDay.toString())
+                .param("channel", "ONLINE")
+                .param("page", "0")
+                .param("size", "10")
+                .header("X-Tenant-Id", "91002")
+                .header("Authorization", "Bearer " + bearerToken()))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+
+        assertThat(result.path("totalElements").asLong()).isEqualTo(1L);
+        assertThat(result.path("totals").path("invoiceCount").asLong()).isEqualTo(1L);
+        assertThat(result.path("totals").path("onlineInvoices").asLong()).isEqualTo(1L);
+        assertThat(result.path("totals").path("invoicedAmount").decimalValue()).isEqualByComparingTo("110.00");
+        assertThat(result.path("totals").path("confirmedPayments").decimalValue()).isEqualByComparingTo("110.00");
+        assertThat(result.path("items")).hasSize(1);
+        assertThat(result.path("items").get(0).path("orderId").asText()).isEqualTo(orderA);
+        assertThat(result.path("items").get(0).path("invoiceNumber").asText()).isEqualTo("VEND-A-INV-01");
+        assertThat(result.toString()).contains("Vendor A invoice seller", orderA)
+            .doesNotContain(orderB, "VEND-B-SECRET", "TENANT-B-SECRET", "990.0", "Foreign online outlet");
+    }
+
     @Test
     @org.springframework.transaction.annotation.Transactional
     void persistedVendorTenantReportTotalsAndTopProductsStayInsideAuthenticatedTenant() throws Exception {

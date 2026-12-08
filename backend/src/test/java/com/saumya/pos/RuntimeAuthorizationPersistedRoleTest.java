@@ -1248,14 +1248,14 @@ class RuntimeAuthorizationPersistedRoleTest {
             """, orderA, java.sql.Timestamp.from(issuedAt), orderB, java.sql.Timestamp.from(issuedAt));
         db.update("""
             INSERT INTO vendor_payment_attempts(id,tenant_id,order_id,method,merchant_account,state,amount,
-                created_at,idempotency_key,request_hash)
-            VALUES(?,91001,?,'UPI','runtime-invoice-account-a','CONFIRMED',?,?,?,?),
-                  (?,91002,?,'UPI','runtime-invoice-account-b','CONFIRMED',?,?,?,?)
+                created_at,idempotency_key,request_hash,order_total,payment_mode,provider_key)
+            VALUES(?,91001,?,'UPI','runtime-invoice-account-a','CONFIRMED',?,?,?, ?,?,'MOCK','MOCK'),
+                  (?,91002,?,'UPI','runtime-invoice-account-b','CONFIRMED',?,?,?, ?,?,'MOCK','MOCK')
             """,
             UUID.randomUUID().toString(), orderA, new BigDecimal("110.00"), java.sql.Timestamp.from(issuedAt),
-            "runtime-invoice-tender-a-" + UUID.randomUUID(), "c".repeat(64),
+            "runtime-invoice-tender-a-" + UUID.randomUUID(), "c".repeat(64), new BigDecimal("110.00"),
             UUID.randomUUID().toString(), orderB, new BigDecimal("990.00"), java.sql.Timestamp.from(issuedAt),
-            "runtime-invoice-tender-b-" + UUID.randomUUID(), "d".repeat(64));
+            "runtime-invoice-tender-b-" + UUID.randomUUID(), "d".repeat(64), new BigDecimal("990.00"));
 
         JsonNode result = json.readTree(mvc.perform(get("/api/v1/vendor/invoices")
                 .param("from", queryDay.toString())

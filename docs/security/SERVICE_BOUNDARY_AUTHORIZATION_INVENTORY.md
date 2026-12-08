@@ -283,7 +283,7 @@ The source inventory contains **66 service-type Java source files** (58 concrete
 | PlatformAuditServiceImpl | record, search | Action-mapped platform permission on writes; PLATFORM_AUDIT_VIEW on search |
 | PlatformConfigurationServiceImpl | put, list | PLATFORM_CONFIG_MANAGE for writes and reads |
 | PlatformSupportServiceImpl | grant, revoke, recent | PLATFORM_SUPPORT_ACCESS for support access operations; platform audit/view policy for recent |
-| ReportExportService | sales, refunds | POS/report/export/refund permissions; tenant/branch actor scope and export audit |
+| ReportExportService | sales, refunds | POS/report/export/refund permissions; tenant/branch actor scope and export audit. `RuntimeAuthorizationPersistedRoleTest#persistedSalesExportContainsOnlyTheAuthenticatedBranchAndWritesScopedAudit` proves a persisted Branch A cashier export excludes a larger same-tenant Branch B sale and records the CSV audit against only Branch A. |
 | BranchPolicyService | find, lock, current, update, createRegister | find/lock require POS_VIEW and exact tenant/branch; writes require POS_SETTINGS_MANAGE |
 | VendorWorkspaceDisplayService | display | A trusted presentation adapter called only through AuthenticationService's authenticated account projection after the active vendor membership has been revalidated. It obtains the current tenant/branch from AuthorizationContext.current(), requires vendor membership, reads the branch through the retail-owned tenant-qualified BranchConfigurationRepository and the vendor name through TenantLifecycleService.get; read-only and not an HTTP endpoint. `VendorWorkspaceDisplayServiceTest.displayPortHasOnlyTheAuthenticatedAccountPresentationConsumer` scans Spring component injection and production call sites to pin AuthenticationService as the only consumer and call site. |
 | BranchProvisioningServiceImpl | createInitialBranch | Platform identity plus PLATFORM_TENANT_CREATE |
@@ -808,3 +808,12 @@ No production authorization behavior, schema, migration, FK definition or busine
 - The report contains exactly Vendor A's paid-order count, sales total, units and top-product row. Vendor B's larger amount, order ID and product name do not appear in any returned report section.
 - The fixture is transaction-rollback scoped. No production report SQL, authorization policy, tenant context, role grant, API contract or schema changed.
 - This closes one persisted tenant × aggregate/report resource slice. Export files, refund aggregates, other report families and the exhaustive role × tenant × branch × resource matrix remain outstanding. GAP-01 remains **IN PROGRESS**.
+
+
+### 10.55 Persisted branch-scoped sales export and audit evidence — 2026-12-08
+
+- Added `RuntimeAuthorizationPersistedRoleTest#persistedSalesExportContainsOnlyTheAuthenticatedBranchAndWritesScopedAudit` using a persisted Vendor A employee with a real branch-specific register assignment and the actual sales-export HTTP route.
+- The transaction creates two paid in-store orders in different branches of the same tenant, with separate POS stock locations, registers and sessions. Only Branch A's cashier has an active register assignment.
+- The generated CSV contains only Branch A's amount and branch identifier; Branch B's larger amount, branch ID and order reference are absent. The export audit row is present and tenant/branch/actor-qualified to Branch A with the expected row count.
+- The test is rollback-scoped and changes no production export, permission, report, branch or register behavior. It adds no broad access to Branch B.
+- This closes one persisted same-tenant cross-branch export slice. Refund exports, other output formats and the exhaustive branch/resource matrix remain outstanding. GAP-01 remains **IN PROGRESS**.

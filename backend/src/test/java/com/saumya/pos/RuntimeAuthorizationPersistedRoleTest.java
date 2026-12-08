@@ -740,6 +740,108 @@ class RuntimeAuthorizationPersistedRoleTest {
 
     @Test
     @org.springframework.transaction.annotation.Transactional
+    void persistedSalesExportContainsOnlyTheAuthenticatedBranchAndWritesScopedAudit() throws Exception {
+        db.update("INSERT INTO branches(id,tenant_id,name) VALUES(91003,91001,'Runtime Export Foreign Branch')");
+        String peer = "runtime.report.export.branch.peer@example.test";
+        String peerPassword = "RuntimeReportExportPeerPassword!2026";
+        long peerUserId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM users", Long.class);
+        db.update("INSERT INTO users(id,username,password_hash,enabled) VALUES(?,?,?,TRUE)",
+            peerUserId, peer, passwords.encode(peerPassword));
+        db.update("INSERT INTO employees(username,tenant_id,branch_id,enabled) VALUES(?,91001,91003,TRUE)", peer);
+
+        db.update("""
+            INSERT INTO pos_stock_locations(tenant_id,branch_id,stock_location_id,location_code,display_name,active)
+            VALUES(91001,91001,91001,'POS_DEFAULT','Runtime export Branch A POS',TRUE),
+                  (91001,91003,91003,'POS_DEFAULT','Runtime export Branch B POS',TRUE)
+            """);
+        db.update("INSERT INTO registers(id,tenant_id,branch_id) VALUES(910910014,91001,91001),(910910015,91001,91003)");
+        db.update("""
+            INSERT INTO employee_register_assignments(tenant_id,branch_id,username,register_id,active,assigned_by)
+            VALUES(91001,91001,?,910910014,TRUE,?)
+            """, USER, USER);
+        db.update("""
+            INSERT INTO pos_sessions(id,tenant_id,branch_id,cashier,register_id,state,opening_float)
+            VALUES('runtime-report-export-session-a',91001,91001,910910014,'CLOSED',0.00)
+            """, USER, USER);
+
+        db.update("""
+            INSERT INTO pos_sessions(id,tenant_id,branch_id,cashier,register_id,state,opening_float)
+            VALUES('runtime-report-export-session-b',91001,91003,?,910910015,'CLOSED',0.00)
+            """, peer);
+
+        Long roleId = db.queryForObject(
+            "SELECT id FROM vendor_roles WHERE tenant_id=91001 AND role_key='runtime-matrix-viewer'",
+            Long.class);
+        db.update("""
+            INSERT INTO vendor_role_permissions(tenant_id,role_id,permission,created_by)
+            VALUES(91001,?,'POS_REPORT_EXPORT',?)
+            """, roleId, USER);
+
+        long productA = 919110L;
+        long productB = 919111L;
+        db.update("""
+            INSERT INTO products(id,tenant_id,sku,name,price,tax_rate,published,version)
+            VALUES(?,91001,'RUNTIME-EXPORT-A','Branch A export product',125.00,0.00,TRUE,0),
+                  (?,91001,'RUNTIME-EXPORT-B','Branch B secret export product',975.00,0.00,TRUE,0)
+            """, productA, productB);
+
+        Instant createdAt = Instant.now();
+        LocalDate reportDay = LocalDate.ofInstant(createdAt, ZoneOffset.UTC);
+        String orderA = UUID.randomUUID().toString();
+        String orderB = UUID.randomUUID().toString();
+        String insertOrder = """
+            INSERT INTO orders(id,tenant_id,branch_id,cashier,session_id,customer_id,sales_channel,
+                idempotency_key,request_hash,total,cash_received,change_given,receipt_number,tax_invoice,
+                status,created_at,stock_branch_id,payment_method)
+            VALUES(?,91001,?,?,?,NULL,'IN_STORE',?,?,?, ?,0.00,?,FALSE,'PAID',?,?, 'CASH')
+            """;
+        db.update(insertOrder, orderA, 91001L, USER, "runtime-report-export-session-a",
+            "runtime-export-a-" + UUID.randomUUID(), "a".repeat(64), new BigDecimal("125.00"),
+            new BigDecimal("125.00"), 9910101L, java.sql.Timestamp.from(createdAt), 91001L);
+        db.update(insertOrder, orderB, 91003L, peer, "runtime-report-export-session-b",
+            "runtime-export-b-" + UUID.randomUUID(), "b".repeat(64), new BigDecimal("975.00"),
+            new BigDecimal("975.00"), 9910301L, java.sql.Timestamp.from(createdAt), 91003L);
+
+        String insertItem = """
+            INSERT INTO order_items(tenant_id,order_id,product_id,name,quantity,price,tax_rate,tax,total,
+                list_price,discount,discount_percent,manual_discount)
+            VALUES(91001,?,?,?,1,?,0.00,0.00,?, ?,0.00,0.00,0.00)
+            """;
+        db.update(insertItem, orderA, productA, "Branch A export product",
+            new BigDecimal("125.00"), new BigDecimal("125.00"), new BigDecimal("125.00"));
+        db.update(insertItem, orderB, productB, "Branch B secret export product",
+            new BigDecimal("975.00"), new BigDecimal("975.00"), new BigDecimal("975.00"));
+
+        String request = json.writeValueAsString(Map.of(
+            "from", reportDay.toString(),
+            "to", reportDay.toString(),
+            "channel", "IN_STORE",
+            "reason", "Persisted branch-scoped sales export regression"
+        ));
+        var response = mvc.perform(post("/api/v1/vendor/pos/reports/sales/export").with(csrf())
+                .header("Authorization", "Bearer " + bearerToken())
+                .contentType(APPLICATION_JSON).content(request))
+            .andExpect(status().isOk()).andReturn().getResponse();
+
+        String exportId = response.getHeader("X-Export-Reference");
+        String csv = response.getContentAsString();
+        assertThat(exportId).isNotBlank();
+        assertThat(response.getHeader("X-Export-Row-Count")).isEqualTo("3");
+        assertThat(csv).contains("125.00", "91001").doesNotContain("975.00", "91003", orderB);
+
+        assertThat(db.queryForObject("""
+            SELECT COUNT(*) FROM report_export_audit
+            WHERE id=? AND tenant_id=91001 AND branch_id=91001 AND actor=?
+              AND report_kind='SALES' AND row_count=3
+            """, Integer.class, exportId, USER)).isEqualTo(1);
+        assertThat(db.queryForObject("""
+            SELECT COUNT(*) FROM report_export_audit
+            WHERE id=? AND tenant_id=91001 AND branch_id=91003
+            """, Integer.class, exportId)).isZero();
+    }
+
+    @Test
+    @org.springframework.transaction.annotation.Transactional
     void persistedVendorTenantReportTotalsAndTopProductsStayInsideAuthenticatedTenant() throws Exception {
         db.update("INSERT INTO tenants(id,name,slug,legal_name,lifecycle_status) VALUES(91002,'Foreign Report Tenant','foreign-report-tenant','Foreign Report Tenant','ACTIVE')");
         db.update("INSERT INTO branches(id,tenant_id,name) VALUES(91002,91002,'Foreign Report Branch')");

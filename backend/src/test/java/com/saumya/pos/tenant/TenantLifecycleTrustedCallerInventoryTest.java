@@ -1,0 +1,74 @@
+package com.saumya.pos.tenant;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
+import org.junit.jupiter.api.Test;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/**
+ * Pins the tenant lifecycle service's internal identity and public storefront
+ * projection ports to their reviewed production adapters. Public storefront
+ * discovery is intentionally delegated through CatalogService; identity
+ * revalidation remains inside MembershipService before an actor context exists.
+ */
+class TenantLifecycleTrustedCallerInventoryTest {
+
+    @Test
+    void membershipStateRevalidationRemainsInsideMembershipService() throws Exception {
+        assertCallSites(Pattern.compile("\\btenants\\s*\\.\\s*isActive\\s*\\("),
+            "com/saumya/pos/membership/MembershipService.java");
+    }
+
+    @Test
+    void tenantSummaryReadsRemainInsideReviewedIdentityPlatformAndDomainAdapters()
+            throws Exception {
+        assertCallSites(Pattern.compile("\\btenants\\s*\\.\\s*get\\s*\\("),
+            "com/saumya/pos/membership/MembershipService.java",
+            "com/saumya/pos/platform/PlatformAdminService.java",
+            "com/saumya/pos/catalog/CatalogService.java",
+            "com/saumya/pos/marketplace/LocalCustomerRequestMail.java",
+            "com/saumya/pos/retail/VendorWorkspaceDisplayService.java",
+            "com/saumya/pos/subscription/TenantSubscriptionServiceImpl.java");
+    }
+
+    @Test
+    void publicSellerAndOnlineBranchProjectionsRemainBehindCatalogService()
+            throws Exception {
+        assertCallSites(Pattern.compile("\\btenants\\s*\\.\\s*selectedOnlineVendor\\s*\\("),
+            "com/saumya/pos/catalog/CatalogService.java");
+        assertCallSites(Pattern.compile("\\btenants\\s*\\.\\s*activeVendor\\s*\\("),
+            "com/saumya/pos/catalog/CatalogService.java");
+        assertCallSites(Pattern.compile("\\btenants\\s*\\.\\s*allowsOnline\\s*\\("),
+            "com/saumya/pos/catalog/CatalogService.java");
+        assertCallSites(Pattern.compile("\\btenants\\s*\\.\\s*onlineBranch\\s*\\("),
+            "com/saumya/pos/catalog/CatalogService.java");
+    }
+
+    private static void assertCallSites(Pattern invocation, String... expected) throws Exception {
+        Path sourceRoot = sourceRoot();
+        Set<String> callSites = new TreeSet<>();
+        try (Stream<Path> paths = Files.walk(sourceRoot)) {
+            for (Path source : paths.filter(Files::isRegularFile)
+                    .filter(path -> path.toString().endsWith(".java")).toList()) {
+                if (invocation.matcher(Files.readString(source)).find()) {
+                    callSites.add(sourceRoot.relativize(source).toString()
+                        .replace(File.separatorChar, '/'));
+                }
+            }
+        }
+        assertThat(callSites).containsExactlyInAnyOrder(expected);
+    }
+
+    private static Path sourceRoot() {
+        for (Path candidate : Set.of(Path.of("backend/src/main/java"), Path.of("src/main/java"))) {
+            if (Files.isDirectory(candidate)) return candidate;
+        }
+        throw new AssertionError("Cannot locate backend production Java source root");
+    }
+}

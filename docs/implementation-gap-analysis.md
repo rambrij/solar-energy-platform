@@ -725,3 +725,12 @@ No new permission grant, role change, tenant-boundary change, database schema ch
 - The first projection-caller scan exposed additional existing publishers beyond the initial one-publisher assumption. The inventory and regression now explicitly include both approved inventory publishers (`InventoryService`, `WarehouseInventoryService`) for stock-availability facts and both approved checkout/payment publishers (`CheckoutService`, `PaymentCheckoutService`) for cash-tender and POS draft-state facts.
 - The cash event scan also accepts the fully qualified event type used by both checkout implementations. No publisher was added or removed by this correction.
 - This is test/evidence alignment only: no production authorization code, service logic, event schema, permission grant, tenant/branch boundary, API or database schema changed. GAP-01 remains **IN PROGRESS** pending the remaining 407-method INV-SVC-008 evidence and exhaustive INV-SVC-007 persisted role × tenant × branch × resource matrix. GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema.
+
+
+## 55. GAP-01 tenant lifecycle projection trusted-caller evidence — 2026-12-08
+
+- Added `TenantLifecycleTrustedCallerInventoryTest` to source-scan direct production callsites for `TenantLifecycleService.isActive`, `get`, `selectedOnlineVendor`, `activeVendor`, `allowsOnline` and `onlineBranch`.
+- The test pins membership active-state validation to `MembershipService`; tenant summary reads to `MembershipService`, `PlatformAdminService`, `CatalogService`, `LocalCustomerRequestMail`, `VendorWorkspaceDisplayService` and `TenantSubscriptionServiceImpl`; and public seller/online-branch projections to `CatalogService` only.
+- Existing tests continue to prove selected-seller-only public shopping and ACTIVE-only worker enumeration; this increment protects their caller boundaries against unreviewed new service/controller consumers.
+- No production authorization code, permission grant, tenant/branch policy, public route, API, schema or business workflow changed.
+- This adds source-backed caller classification for six more inventoried tenant-service methods under INV-SVC-008. GAP-01 remains **IN PROGRESS** because the rest of the 407-method method-by-method evidence and exhaustive INV-SVC-007 persisted role × tenant × branch × assigned-resource matrix remain outstanding. GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema.

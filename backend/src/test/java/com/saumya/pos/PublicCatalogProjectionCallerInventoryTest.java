@@ -48,6 +48,33 @@ class PublicCatalogProjectionCallerInventoryTest {
         assertPublicReadEndpoint(ProductDetailController.class, "detail", String.class, long.class);
     }
 
+    @Test
+    void inventoryAvailabilityProjectionsRemainBehindSelectedSellerCatalogFacade() throws Exception {
+        assertCallSites(Pattern.compile("\\bstock\\s*\\.\\s*publicInStock\\s*\\("),
+            "com/saumya/pos/catalog/CatalogService.java");
+        assertCallSites(Pattern.compile("\\bstock\\s*\\.\\s*publicAvailableAtLeast\\s*\\("),
+            "com/saumya/pos/catalog/CatalogService.java");
+        assertCallSites(Pattern.compile("\\bcatalogue\\s*\\.\\s*onlineAvailableAtLeast\\s*\\("),
+            "com/saumya/pos/cart/CartService.java");
+
+        Path root = sourceRoot();
+        String catalogue = Files.readString(root.resolve("com/saumya/pos/catalog/CatalogService.java"));
+        String availability = between(catalogue,
+            "public boolean onlineAvailableAtLeast(", "public boolean onlineInStock(");
+        assertInOrder(availability, "selected active seller and branch must be validated before stock lookup",
+            "tenants.get(tenant)",
+            "\"ACTIVE\".equals(vendor.lifecycleStatus())",
+            "allowsOnline(vendor.slug())",
+            "vendor.onlineBranchId()==null",
+            "stock.publicAvailableAtLeast(");
+
+        String cart = Files.readString(root.resolve("com/saumya/pos/cart/CartService.java"));
+        String cartView = between(cart, "private Cart view(ShoppingCart cart){", "public Cart put(");
+        assertInOrder(cartView, "cart ownership must be revalidated before online stock projection",
+            "requireCustomer(cart.customerId())",
+            "catalogue.onlineAvailableAtLeast(");
+    }
+
     private static void assertConsumers(Class<?> serviceType, Class<?>... expectedConsumers)
             throws Exception {
         var scanner = new ClassPathScanningCandidateComponentProvider(false);
@@ -93,6 +120,24 @@ class PublicCatalogProjectionCallerInventoryTest {
             }
         }
         assertThat(callSites).containsExactlyInAnyOrder(expected);
+    }
+
+    private static String between(String source, String start, String end) {
+        int from = source.indexOf(start);
+        assertThat(from).as("source method start: %s", start).isGreaterThanOrEqualTo(0);
+        int to = source.indexOf(end, from + start.length());
+        assertThat(to).as("source method end: %s", end).isGreaterThan(from);
+        return source.substring(from, to);
+    }
+
+    private static void assertInOrder(String source, String description, String... markers) {
+        int previous = -1;
+        for (String marker : markers) {
+            int next = source.indexOf(marker, previous + 1);
+            assertThat(next).as("%s; expected '%s' after offset %s", description, marker, previous)
+                .isGreaterThan(previous);
+            previous = next;
+        }
     }
 
     private static Path sourceRoot() {

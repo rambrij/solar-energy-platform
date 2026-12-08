@@ -52,6 +52,52 @@ class CashRefundServiceAuthorizationBoundaryTest {
         verifyNoInteractions(refunds, amounts, returns, returnedItems, events, sales, allocation, rules);
     }
 
+    @Test
+    void assignedRegisterDenialStopsAllRefundReadAndCopyMethodsBeforePersistenceOrAudit() {
+        var refunds = mock(CashRefundRepository.class);
+        var amounts = mock(CashRefundItemRepository.class);
+        var returns = mock(ReturnRepository.class);
+        var returnedItems = mock(ReturnItemRepository.class);
+        var events = mock(ReturnEventRepository.class);
+        var sales = mock(ReturnSaleAccess.class);
+        var allocation = mock(RefundAllocation.class);
+        var rules = mock(ReturnRules.class);
+
+        var retail = new PosService(null, null, null) {
+            @Override
+            public Scope scope() {
+                return new Scope(7L, 12L, "cashier");
+            }
+
+            @Override
+            public void authorize(Scope scope, String actor, String... permissions) {
+                assertThat(scope.tenant()).isEqualTo(7L);
+                assertThat(scope.branch()).isEqualTo(12L);
+                assertThat(actor).isEqualTo("cashier");
+                assertThat(permissions).contains("POS_VIEW", "POS_REFUND_VIEW");
+            }
+
+            @Override
+            public void requireAssignedRegisterScope(Scope scope, String permission) {
+                assertThat(scope.tenant()).isEqualTo(7L);
+                assertThat(scope.branch()).isEqualTo(12L);
+                assertThat(scope.cashier()).isEqualTo("cashier");
+                assertThat(permission).isIn("POS_REFUND_VIEW", "POS_REFUND_PRINT");
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "An active register assignment is required");
+            }
+        };
+        var service = new CashRefundService(refunds, amounts, returns, returnedItems, events,
+            sales, retail, allocation, rules, Clock.systemUTC());
+
+        assertDenied(() -> service.get("refund-1"));
+        assertDenied(() -> service.byReturn("return-1"));
+        assertDenied(service::list);
+        assertDenied(() -> service.copy("refund-1"));
+
+        verifyNoInteractions(refunds, amounts, returns, returnedItems, events, sales, allocation, rules);
+    }
+
     private static void assertDenied(org.assertj.core.api.ThrowableAssert.ThrowingCallable operation) {
         assertThatThrownBy(operation).isInstanceOfSatisfying(ResponseStatusException.class,
             error -> org.assertj.core.api.Assertions.assertThat(error.getStatusCode())

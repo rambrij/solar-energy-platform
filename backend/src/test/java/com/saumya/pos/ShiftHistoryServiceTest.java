@@ -9,7 +9,7 @@ import org.springframework.data.domain.*;
 import org.springframework.web.server.ResponseStatusException;
 import static org.assertj.core.api.Assertions.*;
 class ShiftHistoryServiceTest {
- int reads;Object[] arguments;boolean assignedScopeChecked;ShiftHistoryService service;
+ int reads;Object[] arguments;boolean assignedScopeChecked;boolean denyRegisterAssignment;ShiftHistoryService service;
     
     @BeforeEach
     void setup() {
@@ -36,6 +36,9 @@ class ShiftHistoryServiceTest {
                 assertThat(scope.cashier()).isEqualTo("cashier");
                 assertThat(permission).isEqualTo("POS_VIEW");
                 assignedScopeChecked=true;
+                if(denyRegisterAssignment)throw new ResponseStatusException(
+                    org.springframework.http.HttpStatus.FORBIDDEN,
+                    "An active register assignment is required");
             }
         };
         service = new ShiftHistoryService(repository, retail, Clock.fixed(Instant.parse("2026-11-13T12:00:00Z"), ZoneOffset.UTC));
@@ -48,4 +51,5 @@ class ShiftHistoryServiceTest {
   for(LocalDate from:List.of(LocalDate.of(2020,1,1),LocalDate.of(2027,1,1)))assertThatThrownBy(()->service.history("cashier",from,LocalDate.of(2026,11,13),"",0,12)).isInstanceOf(ResponseStatusException.class);
   assertThatThrownBy(()->service.history("cashier",null,LocalDate.MIN,"",0,12)).isInstanceOf(ResponseStatusException.class);assertThat(reads).isZero();assertThat(assignedScopeChecked).isFalse();
  }
+ @Test void missingAssignedRegisterDeniesBeforeClosedShiftRead(){denyRegisterAssignment=true;assertThatThrownBy(()->service.history("cashier",null,null,"",0,12)).isInstanceOfSatisfying(ResponseStatusException.class,e->assertThat(e.getStatusCode().value()).isEqualTo(403));assertThat(assignedScopeChecked).isTrue();assertThat(reads).isZero();}
 }

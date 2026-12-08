@@ -911,3 +911,11 @@ No new permission grant, role change, tenant-boundary change, database schema ch
 - Existing customer identity-denial and unavailable-membership tests remain unchanged. The public-method inventory now records the customer ownership checks and the POS register-assignment boundary with the exact test evidence.
 - No production code, permission, route, API behavior, database schema or migration changed.
 - This closes two additional method-level deny-before-read slices under INV-SVC-008. GAP-01 remains **IN PROGRESS** pending all remaining public-method direct-denial/no-side-effect or source-backed public/trusted caller classifications and the exhaustive INV-SVC-007 persisted role × tenant × branch × assigned-resource selector matrix. GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema.
+
+
+## 77. GAP-01 initial-branch provisioning missing-platform-grant denial increment — 2026-12-08
+
+- Extended `BranchProvisioningServiceTest` to invoke `BranchProvisioningServiceImpl.createInitialBranch` directly with an authenticated Platform context that has `PLATFORM_TENANT_VIEW` but not `PLATFORM_TENANT_CREATE`.
+- The method returns 403 before retail branch-sequence allocation, branch persistence or POS stock-location JDBC writes. The existing direct vendor-context denial remains in place, so both the actor-domain and specific-grant boundaries are covered independently.
+- Updated the method inventory with the precise permission and no-side-effect evidence. No production authorization code, permission catalogue, API, schema or migration changed.
+- This closes one additional direct-denial/no-side-effect method slice under INV-SVC-008. GAP-01 remains **IN PROGRESS** pending all remaining public-method direct-denial/no-side-effect or source-backed public/trusted caller classifications and the exhaustive INV-SVC-007 persisted role × tenant × branch × assigned-resource selector matrix. GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema.

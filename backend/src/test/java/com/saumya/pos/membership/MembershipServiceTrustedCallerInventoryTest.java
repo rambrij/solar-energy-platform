@@ -58,7 +58,8 @@ class MembershipServiceTrustedCallerInventoryTest {
             "com/saumya/pos/identity/AuthenticationService.java",
             "com/saumya/pos/security/AuthorizationContext.java");
         assertCallSites(Pattern.compile("\\bmemberships\\s*\\.\\s*hasMembership\\s*\\("),
-            "com/saumya/pos/identity/AuthenticationService.java");
+            "com/saumya/pos/identity/AuthenticationService.java",
+            "com/saumya/pos/identity/PlatformMfaService.java");
         assertCallSites(Pattern.compile("\\bmemberships\\s*\\.\\s*access\\s*\\("),
             "com/saumya/pos/membership/VendorRoleService.java");
         assertCallSites(Pattern.compile("\\bmemberships\\s*\\.\\s*provisionInitialVendorAdmin\\s*\\("),
@@ -116,7 +117,7 @@ class MembershipServiceTrustedCallerInventoryTest {
     }
 
     private static boolean matches(Class<?> expected, Class<?> actual, boolean assignable) {
-        return assignable ? expected.isAssignableFrom(actual) : expected.equals(actual);
+        return assignable ? actual.isInterface() && expected.isAssignableFrom(actual) : expected.equals(actual);
     }
 
     private static void assertCallSites(Pattern invocation, String... expected) throws Exception {

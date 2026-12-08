@@ -30,6 +30,27 @@ This crosswalk supports GAP-01 / INV-SVC-007 / INV-SVC-008. The existing `docs/R
 | Scheduled worker / async consumer | Exact reviewed component and server-owned worker identity or transaction/event context; tenant derives from persisted active tenant/event aggregate | Bounded due rows, registered event types, ACTIVE tenant, idempotent state transition, service-specific tenant/actor/ownership guards | Unreviewed caller cannot invoke worker ports; suspension/unknown handler/invalid identity/transaction denial prevents processing |
 | Transactional projection / outbox publisher | Source-domain operation already resolved actor/tenant and owns transaction | Reviewed publisher call sites only; mandatory transaction propagation and tenant-qualified projection/outbox data | No public arbitrary caller; failed source-domain guard leaves projection/outbox untouched |
 
+### 2.1 Live controller-operation policy inventory
+
+The backend already maintains a route-level policy matrix at `backend/src/test/resources/runtime-authorization-matrix.json` (source blob `79e3761b17787c943596b3bee4d94c83444e04d6`). This is the canonical actor/scope/assignment crosswalk for mapped Spring MVC handlers; this GAP-01 document supplements it with service-method and persisted-resource evidence rather than duplicating its 285 endpoint entries.
+
+| Matrix element | Current count | Meaning |
+|---|---:|---|
+| `actorProfiles` | 22 | Named persisted or negative actor profiles, including Platform, Vendor, Customer, assigned-resource peers, wrong tenant/customer, view-only and no-permission actors |
+| `runtimeScenarios` | 75 | Declared endpoint/actor/resource outcomes with expected status and source test references |
+| `operationPolicies` | 285 | One entry per live controller operation (`ControllerSimpleName#JavaMethodName`) with actor, scope, assignment and runtime-test metadata |
+| `actorContextAcceptance` | 18 | Explicit Customer/Vendor/Platform context separation, token-family and actor-marker acceptance cases |
+
+The checked-in gates already enforce the controller-level layer:
+
+- `RuntimeAuthorizationEndpointInventoryTest#everyLiveControllerEndpointHasCanonicalActorScopeAndAssignmentMetadata` resolves the live Spring route table and requires an exact policy entry, actor domain, scope, assignment and runtime-test field for every mapped handler; it also requires the live handler set to equal the JSON operation-policy keys.
+- `RuntimeAuthorizationEndpointInventoryTest#everyRuntimeMatrixTestReferenceResolvesToAnExistingTestClassAndMethod` resolves the test class and every explicit `Test#method` in the JSON scenario/policy references to checked-in backend test source.
+- `RuntimeAuthorizationEndpointInventoryTest#everyLiveControllerEndpointHasCanonicalActorScopeAndAssignmentMetadata` sends every mapped protected route through the actual Spring Security filter chain anonymously and asserts 401; public routes are treated as explicitly public.
+- `AuthorizationPolicyMatrixTest#everyMappedEndpointPassesItsPositiveRoleCasesAndRejectsMissingMandatoryGrants` evaluates every mapped controller method's actual `@PreAuthorize` expression for anonymous, authenticated-no-grant, sufficient-grant and minimal-grant paths, including conditional tender permissions.
+- The persisted scenarios listed in §3 exercise selected database-backed tenant, branch, customer ownership, cashier/register and employee-assignment slices. They are not a full persisted cross-product.
+
+**Acceptance limitation:** route-policy evaluation and anonymous 401 coverage do not prove that every direct service invocation is independently guarded, that each positive route works with a persisted minimum role, or that every list/search/count/detail/export/document selector is isolated for every actor/resource combination. Those gaps remain tracked by INV-SVC-007 and INV-SVC-008.
+
 ## 3. Persisted selector evidence matrix (tested slices)
 
 The table below enumerates every persisted-role test currently present in `RuntimeAuthorizationPersistedRoleTest`. Each row describes the actual test boundary at a useful level; it does not imply that every actor/permission/resource combination for that family is tested.

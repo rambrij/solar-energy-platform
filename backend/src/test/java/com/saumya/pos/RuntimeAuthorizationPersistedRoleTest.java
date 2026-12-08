@@ -800,6 +800,108 @@ class RuntimeAuthorizationPersistedRoleTest {
 
     @Test
     @org.springframework.transaction.annotation.Transactional
+    void persistedCustomerWarrantySelectorsStayInsideOwnedOrders() throws Exception {
+        String customerA = "runtime.customer-warranty.a@example.test";
+        String customerB = "runtime.customer-warranty.b@example.test";
+        String passwordA = "RuntimeCustomerWarrantyPasswordA!2026";
+        String passwordB = "RuntimeCustomerWarrantyPasswordB!2026";
+
+        long userAId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM users", Long.class);
+        db.update("INSERT INTO users(id,username,password_hash,enabled) VALUES(?,?,?,TRUE)",
+            userAId, customerA, passwords.encode(passwordA));
+        long profileAId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM customer_profiles", Long.class);
+        db.update("INSERT INTO customer_profiles(id,user_id,display_name) VALUES(?,?,?)",
+            profileAId, userAId, "Runtime customer-warranty A");
+
+        long userBId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM users", Long.class);
+        db.update("INSERT INTO users(id,username,password_hash,enabled) VALUES(?,?,?,TRUE)",
+            userBId, customerB, passwords.encode(passwordB));
+        long profileBId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM customer_profiles", Long.class);
+        db.update("INSERT INTO customer_profiles(id,user_id,display_name) VALUES(?,?,?)",
+            profileBId, userBId, "Runtime customer-warranty B");
+
+        long productId = 919113L;
+        db.update("""
+            INSERT INTO products(id,tenant_id,sku,name,price,tax_rate,published,version)
+            VALUES(?,91001,'RUNTIME-CUSTOMER-WARRANTY-MATRIX','Runtime customer-warranty product',100.00,0.00,TRUE,0)
+            """, productId);
+
+        String orderA = UUID.randomUUID().toString();
+        String orderB = UUID.randomUUID().toString();
+        String insertOrder = """
+            INSERT INTO orders(id,tenant_id,customer_id,sales_channel,idempotency_key,
+                request_hash,total,tax_invoice,status,payment_method,created_at)
+            VALUES(?,91001,?,'ONLINE',?,?,100.00,FALSE,'PAID','MOCK_UPI',CURRENT_TIMESTAMP)
+            """;
+        db.update(insertOrder, orderA, profileAId,
+            "runtime-customer-warranty-a-" + UUID.randomUUID(), "a".repeat(64));
+        db.update(insertOrder, orderB, profileBId,
+            "runtime-customer-warranty-b-" + UUID.randomUUID(), "b".repeat(64));
+
+        String insertItem = """
+            INSERT INTO order_items(tenant_id,order_id,product_id,name,quantity,price,tax_rate,tax,total,
+                list_price,discount,discount_percent,manual_discount)
+            VALUES(91001,?,?,?,1,100.00,0.00,0.00,100.00,100.00,0.00,0.00,0.00)
+            """;
+        db.update(insertItem, orderA, productId, "Runtime customer-warranty product");
+        db.update(insertItem, orderB, productId, "Runtime customer-warranty product");
+
+        java.time.LocalDate coverageStart = java.time.LocalDate.now(java.time.ZoneOffset.UTC).minusDays(1);
+        java.time.LocalDate coverageEnd = coverageStart.plusYears(5);
+        String insertWarranty = """
+            INSERT INTO warranty_records(tenant_id,order_id,product_id,coverage_start_date,
+                coverage_end_date,terms_summary,registration_reason,registered_by,registered_at)
+            VALUES(91001,?,?,?,?,?,?,?,CURRENT_TIMESTAMP)
+            """;
+        db.update(insertWarranty, orderA, productId, java.sql.Date.valueOf(coverageStart),
+            java.sql.Date.valueOf(coverageEnd), "Runtime A warranty coverage",
+            "Persisted customer ownership probe", USER);
+        db.update(insertWarranty, orderB, productId, java.sql.Date.valueOf(coverageStart),
+            java.sql.Date.valueOf(coverageEnd), "Runtime B warranty coverage",
+            "Persisted customer ownership probe", USER);
+
+        long warrantyA = db.queryForObject(
+            "SELECT id FROM warranty_records WHERE tenant_id=91001 AND order_id=? AND product_id=?",
+            Long.class, orderA, productId);
+        long warrantyB = db.queryForObject(
+            "SELECT id FROM warranty_records WHERE tenant_id=91001 AND order_id=? AND product_id=?",
+            Long.class, orderB, productId);
+
+        String tokenA = bearerToken(customerA, passwordA);
+        String tokenB = bearerToken(customerB, passwordB);
+
+        JsonNode warrantiesA = json.readTree(mvc.perform(get("/api/v1/customer/warranties")
+                .header("Authorization", "Bearer " + tokenA))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(warrantiesA).hasSize(1);
+        assertThat(warrantiesA.get(0).path("id").asLong()).isEqualTo(warrantyA);
+        assertThat(warrantiesA.get(0).path("orderId").asText()).isEqualTo(orderA);
+        assertThat(warrantiesA.toString()).doesNotContain(orderB, Long.toString(warrantyB));
+
+        JsonNode warrantiesB = json.readTree(mvc.perform(get("/api/v1/customer/warranties")
+                .header("Authorization", "Bearer " + tokenB))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(warrantiesB).hasSize(1);
+        assertThat(warrantiesB.get(0).path("id").asLong()).isEqualTo(warrantyB);
+        assertThat(warrantiesB.get(0).path("orderId").asText()).isEqualTo(orderB);
+        assertThat(warrantiesB.toString()).doesNotContain(orderA, Long.toString(warrantyA));
+
+        mvc.perform(get("/api/v1/customer/warranties/" + warrantyA)
+                .header("Authorization", "Bearer " + tokenA))
+            .andExpect(status().isOk());
+        mvc.perform(get("/api/v1/customer/warranties/" + warrantyB)
+                .header("Authorization", "Bearer " + tokenA))
+            .andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/customer/warranties/" + warrantyB)
+                .header("Authorization", "Bearer " + tokenB))
+            .andExpect(status().isOk());
+        mvc.perform(get("/api/v1/customer/warranties/" + warrantyA)
+                .header("Authorization", "Bearer " + tokenB))
+            .andExpect(status().isNotFound());
+    }
+
+    @Test
+    @org.springframework.transaction.annotation.Transactional
     void persistedSalesExportContainsOnlyTheAuthenticatedBranchAndWritesScopedAudit() throws Exception {
         db.update("INSERT INTO branches(id,tenant_id,name) VALUES(91003,91001,'Runtime Export Foreign Branch')");
         String peer = "runtime.report.export.branch.peer@example.test";

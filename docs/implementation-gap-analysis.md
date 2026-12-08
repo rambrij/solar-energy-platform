@@ -751,3 +751,12 @@ No new permission grant, role change, tenant-boundary change, database schema ch
 - Existing `TenantServiceDirectoryValidationTest` directly rejects vendor actors on `search` and `statusCounts` before tenant repository access. Existing `ServiceSlaTrustedCallerInventoryTest` continues to pin `activeVendors` to the scheduled SLA worker and its active/nonblank selector.
 - No production code, role grant, authorization rule, API, tenant boundary, database schema or business workflow changed.
 - This classifies three additional public tenant-service methods under INV-SVC-008. GAP-01 remains **IN PROGRESS** pending the remainder of the 407-method evidence and the exhaustive INV-SVC-007 persisted role × tenant × branch × assigned-resource matrix. GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema.
+
+
+## 58. GAP-01 persisted customer warranty ownership selectors — 2026-12-08
+
+- Added `RuntimeAuthorizationPersistedRoleTest#persistedCustomerWarrantySelectorsStayInsideOwnedOrders` with two persisted global customer identities, separate paid ONLINE orders and separate warranty records in the same tenant.
+- The actual customer warranty list endpoint returns exactly the warranty for the authenticated customer's own paid order. The detail endpoint returns 200 for the customer's own warranty and a non-disclosing 404 when the other customer's warranty ID is supplied, in both directions.
+- This exercises the persisted identity, order-ownership and tenant-qualified warranty path rather than mocked authorization collaborators. The test is transactional and rolls back its fixtures.
+- No production code, authorization grant, tenant policy, API, database schema or warranty business workflow changed.
+- This closes one additional persisted same-tenant × customer-identity × warranty list/detail slice for INV-SVC-007. GAP-01 remains **IN PROGRESS** because the exhaustive protected resource-family/selector cross-product and complete 407-method INV-SVC-008 evidence are still outstanding. GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema.

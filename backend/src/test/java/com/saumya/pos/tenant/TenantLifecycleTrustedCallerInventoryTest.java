@@ -85,7 +85,13 @@ class TenantLifecycleTrustedCallerInventoryTest {
         Set<String> callSites = new TreeSet<>();
         try (Stream<Path> paths = Files.walk(sourceRoot)) {
             for (Path source : paths.filter(Files::isRegularFile)
-                    .filter(path -> path.toString().endsWith(".java")).toList()) {
+                    .filter(path -> path.toString().endsWith(".java"))
+                    // TenantService's own `tenants` repository field exposes methods
+                    // with the same names as the application-service port. It is
+                    // the implementation, not an external trusted caller.
+                    .filter(path -> !sourceRoot.relativize(path).toString()
+                        .replace(File.separatorChar, '/')
+                        .equals("com/saumya/pos/tenant/TenantService.java")).toList()) {
                 if (invocation.matcher(Files.readString(source)).find()) {
                     callSites.add(sourceRoot.relativize(source).toString()
                         .replace(File.separatorChar, '/'));

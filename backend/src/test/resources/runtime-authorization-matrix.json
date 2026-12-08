@@ -636,6 +636,24 @@
       "scope": "SAME_TENANT_BRANCH_SAME_ROLE_WITHOUT_ACTIVE_REGISTER_ASSIGNMENT",
       "expected": 403,
       "test": "RuntimeAuthorizationPersistedRoleTest#persistedRoleIsBoundToSameTenantBranchAndAssignedRegisterResources"
+    },
+    {
+      "id": "P006-VIEW-ONLY-ASSIGNED-CASHIER-SALES",
+      "actor": "VIEW_ONLY",
+      "endpoint": "GET /api/v1/vendor/pos/reports/cashier-sales",
+      "permission": "POS_VIEW+POS_REPORT_VIEW+POS_CASHIER_REPORT_VIEW",
+      "scope": "SAME_TENANT_BRANCH_SAME_ROLE_WITH_ACTIVE_REGISTER_ASSIGNMENT",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedRoleIsBoundToSameTenantBranchAndAssignedRegisterResources"
+    },
+    {
+      "id": "P006-VIEW-ONLY-UNASSIGNED-CASHIER-SALES-DENY",
+      "actor": "VIEW_ONLY",
+      "endpoint": "GET /api/v1/vendor/pos/reports/cashier-sales",
+      "permission": "POS_VIEW+POS_REPORT_VIEW+POS_CASHIER_REPORT_VIEW",
+      "scope": "SAME_TENANT_BRANCH_SAME_ROLE_WITHOUT_ACTIVE_REGISTER_ASSIGNMENT",
+      "expected": 403,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedRoleIsBoundToSameTenantBranchAndAssignedRegisterResources"
     }
   ],
   "notApplicableResources": [

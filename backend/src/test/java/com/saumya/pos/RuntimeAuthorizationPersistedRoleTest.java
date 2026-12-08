@@ -352,6 +352,15 @@ class RuntimeAuthorizationPersistedRoleTest {
                 .header("Authorization", "Bearer " + unassignedPeerToken))
             .andExpect(status().isForbidden());
 
+        // Cashier-sales analytics has its own report grant, but the same
+        // persisted register-assignment boundary applies to this POS read.
+        mvc.perform(get("/api/v1/vendor/pos/reports/cashier-sales")
+                .header("Authorization", "Bearer " + tenantBranchToken))
+            .andExpect(status().isOk());
+        mvc.perform(get("/api/v1/vendor/pos/reports/cashier-sales")
+                .header("Authorization", "Bearer " + unassignedPeerToken))
+            .andExpect(status().isForbidden());
+
         mvc.perform(get("/api/v1/vendor/pos/returns/queue")
                 .header("Authorization", "Bearer " + tenantBranchToken))
             .andExpect(status().isOk());

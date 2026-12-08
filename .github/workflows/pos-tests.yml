@@ -55,6 +55,16 @@ jobs:
           TEST_DB_USER: root
           TEST_DB_PASSWORD: disposable-test-password
         run: bash .github/scripts/maven-retry.sh mvn -B -Dmaven.wagon.http.retryHandler.count=3 -f backend/pom.xml test
+      - name: Verify MySQL 8.4 backup and restore
+        if: matrix.database == 'mysql' && success()
+        env:
+          MYSQL_HOST: 127.0.0.1
+          MYSQL_PORT: 3306
+          MYSQL_USER: root
+          MYSQL_PASSWORD: disposable-test-password
+          MYSQL_SOURCE_DATABASE: solar_test
+          MYSQL_RESTORE_DATABASE: solar_restore_verification
+        run: bash .github/scripts/verify-mysql-backup-restore.sh
       - name: Publish H2-packaged backend JAR for browser E2E
         if: matrix.database == 'h2' && success()
         uses: actions/upload-artifact@v4

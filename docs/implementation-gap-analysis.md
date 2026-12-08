@@ -1107,3 +1107,12 @@ No new permission grant, role change, tenant-boundary change, database schema ch
 - The UI correction in `74b6c7ae02f9a874f4a7e319ba5aecf2ae12c65f` moves those shared text colors to a higher-contrast existing neutral and includes the visible brand tagline in the accessible link name. The exact-head frontend run then revealed a unit test still asserting the old shorter link name; commit `9aa730b1ef31a25e375bb1dfd181c44ee8e43c2d` updates that assertion to the expanded accessible name.
 - WCAG axe scans and mobile horizontal-overflow checks remain enabled. No failing rule, route, state or role was excluded, and no product/workspace business behavior changed.
 - GAP-07 remains **IN PROGRESS** pending a successful exact-head Browser E2E run, the approved complete route/state inventory and manual keyboard/screen-reader review. GAP-01 remains **IN PROGRESS** and GAP-02 remains **ACCEPTED** for the unchanged V1 schema.
+
+
+## 104. GAP-01 report/export and shipment service denial-evidence increment — 2026-12-08
+
+- Added `ReportExportServiceAuthorizationBoundaryTest` covering every required permission for both sales and cash-refund CSV exports. Removing any required grant, supplying a Customer actor with forged export grants, or substituting another vendor username returns 403 before the sales/refund report delegate and audit repository are touched.
+- Expanded `VendorTenantRefundAnalyticsServiceAuthorizationBoundaryTest` to prove the independent POS_REPORT_VIEW grant is required and a Customer actor carrying forged report/refund authorities is rejected before repository access.
+- Reconciled the §9 inventory with existing direct-denial evidence in `VendorTenantReportServiceAuthorizationBoundaryTest`, `VendorTenantRefundAnalyticsServiceAuthorizationBoundaryTest` and `ShipmentServiceAuthorizationBoundaryTest`, including wrong actor-domain and customer ownership failures before data access.
+- No production authorization, report or export calculations, permission grants, route, tenant/branch boundary, schema or migration changed. Existing positive export/report and persisted tenant/branch evidence remains in place.
+- GAP-01 remains **IN PROGRESS**: this closes specific direct service-method cases and evidence references, not the exhaustive persisted role × tenant × branch × resource-selector matrix or all 409 public methods. GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema.

@@ -63,4 +63,32 @@ class VendorTenantRefundAnalyticsServiceAuthorizationBoundaryTest {
         verify(repository).headersForTenant(71L, Instant.parse("2026-11-28T00:00:00Z"),
             Instant.parse("2026-11-29T00:00:00Z"));
     }
+    @Test void vendorWithoutReportPermissionIsRejectedBeforeReads() {
+        var repository = mock(RefundReportRepository.class);
+        var auth = mock(AuthorizationContext.class);
+        when(auth.current()).thenReturn(new AuthorizationContext.Context(
+            "sales@example.test", 71L, 5L, "71:sales@example.test",
+            Set.of("POS_REFUND_VIEW"), false, false, true));
+        var service = new VendorTenantRefundAnalyticsService(repository, auth, Clock.fixed(NOW, ZoneOffset.UTC));
+
+        assertThatThrownBy(() -> service.report(null, null))
+            .isInstanceOfSatisfying(ResponseStatusException.class, error ->
+                assertThat(error.getStatusCode().value()).isEqualTo(403));
+        verifyNoInteractions(repository);
+    }
+
+    @Test void customerWithForgedRefundPermissionsIsRejectedBeforeReads() {
+        var repository = mock(RefundReportRepository.class);
+        var auth = mock(AuthorizationContext.class);
+        when(auth.current()).thenReturn(new AuthorizationContext.Context(
+            "buyer@example.test", null, null, null,
+            Set.of("POS_REPORT_VIEW", "POS_REFUND_VIEW"), false, true, false));
+        var service = new VendorTenantRefundAnalyticsService(repository, auth, Clock.fixed(NOW, ZoneOffset.UTC));
+
+        assertThatThrownBy(() -> service.report(null, null))
+            .isInstanceOfSatisfying(ResponseStatusException.class, error ->
+                assertThat(error.getStatusCode().value()).isEqualTo(403));
+        verifyNoInteractions(repository);
+    }
+
 }

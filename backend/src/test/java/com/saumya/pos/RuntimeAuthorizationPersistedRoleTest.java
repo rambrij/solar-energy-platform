@@ -77,6 +77,7 @@ class RuntimeAuthorizationPersistedRoleTest {
     @BeforeEach
     void seedPersistedViewOnlyActor() {
         db.update("DELETE FROM products WHERE id IN (919103,919104)");
+        db.update("DELETE FROM catalog_categories WHERE id IN (919105,919106)");
         // Remove the prior branch/resource fixture before rebuilding the base tenant.
         db.update("DELETE FROM pos_sessions WHERE id IN ('runtime-assigned-session','runtime-unassigned-session')");
         db.update("DELETE FROM employee_register_assignments WHERE tenant_id=91001 AND register_id IN (910910011,910910012)");
@@ -963,6 +964,68 @@ class RuntimeAuthorizationPersistedRoleTest {
         assertThat(db.queryForObject(
             "SELECT COUNT(*) FROM products WHERE tenant_id=91001 AND sku='VIEW-CANNOT-CREATE-001'",
             Integer.class)).isZero();
+    }
+
+    @Test
+    @org.springframework.transaction.annotation.Transactional
+    void persistedCategoryListAndIdSelectorStayInsideAuthenticatedTenant() throws Exception {
+        db.update("INSERT INTO tenants(id,name,slug,legal_name,lifecycle_status) VALUES(91002,'Foreign Category Tenant','foreign-category-tenant','Foreign Category Tenant','ACTIVE')");
+        db.update("INSERT INTO branches(id,tenant_id,name) VALUES(91002,91002,'Foreign Category Branch')");
+        db.update("""
+            INSERT INTO catalog_categories(id,tenant_id,name,slug,active,version)
+            VALUES(919105,91001,'Tenant A category','tenant-a-category',TRUE,0),
+                  (919106,91002,'TENANT-B-SECRET category','tenant-b-secret-category',TRUE,0)
+            """);
+
+        Long roleId = db.queryForObject(
+            "SELECT id FROM vendor_roles WHERE tenant_id=91001 AND role_key='runtime-matrix-viewer'",
+            Long.class);
+        db.update("""
+            INSERT INTO vendor_role_permissions(tenant_id,role_id,permission,created_by)
+            VALUES(91001,?,'PRODUCT_UPDATE',?)
+            """, roleId, USER);
+        String token = bearerToken();
+
+        String listResponse = mvc.perform(get("/api/v1/vendor/categories")
+                .header("Authorization", "Bearer " + token))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        JsonNode categories = json.readTree(listResponse);
+        assertThat(categories.path("items").findValuesAsText("id"))
+            .contains("919105").doesNotContain("919106");
+
+        String ownUpdate = json.writeValueAsString(Map.of(
+            "name", "Tenant A category updated",
+            "slug", "tenant-a-category-updated",
+            "expectedVersion", 0,
+            "active", true,
+            "reason", "Persisted tenant selector positive control"
+        ));
+        mvc.perform(put("/api/v1/vendor/categories/919105").with(csrf())
+                .header("Authorization", "Bearer " + token)
+                .contentType(APPLICATION_JSON).content(ownUpdate))
+            .andExpect(status().isOk());
+
+        String foreignUpdate = json.writeValueAsString(Map.of(
+            "name", "Tampered foreign category",
+            "slug", "tenant-b-secret-category",
+            "expectedVersion", 0,
+            "active", true,
+            "reason", "Cross-tenant category selector regression"
+        ));
+        mvc.perform(put("/api/v1/vendor/categories/919106").with(csrf())
+                .header("Authorization", "Bearer " + token)
+                .contentType(APPLICATION_JSON).content(foreignUpdate))
+            .andExpect(status().isNotFound());
+
+        assertThat(db.queryForObject(
+            "SELECT name FROM catalog_categories WHERE tenant_id=91001 AND id=919105", String.class))
+            .isEqualTo("Tenant A category updated");
+        assertThat(db.queryForObject(
+            "SELECT name FROM catalog_categories WHERE tenant_id=91002 AND id=919106", String.class))
+            .isEqualTo("TENANT-B-SECRET category");
+        assertThat(db.queryForObject(
+            "SELECT version FROM catalog_categories WHERE tenant_id=91002 AND id=919106", Integer.class))
+            .isZero();
     }
 
     @Test

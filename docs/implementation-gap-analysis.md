@@ -1124,3 +1124,10 @@ No new permission grant, role change, tenant-boundary change, database schema ch
 - The source review confirms `CatalogSearchService.search` calls `requireSelectedOnlineVendor(slug)` before the category projection and scopes its catalogue query to the selected tenant. The regression assertion now pins both `CatalogSearchService` and `MarketplaceController` as the complete production caller set for `categories`, and the method inventory records that precondition.
 - This is a test and evidence correction only. No production authorization, seller selection, permission, tenant isolation, business rule, API or schema behavior changed. The corrected head requires a fresh exact-head H2, MySQL 8.4, frontend and Browser E2E workflow before the CI repair is accepted.
 - GAP-01 remains **IN PROGRESS** pending the remaining INV-SVC-007 persisted role × tenant × branch × assigned-resource selector matrix and complete INV-SVC-008 method-level evidence. GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema.
+
+
+## 106. GAP-07 shared brand accessible-name correction — 2026-12-09
+
+- Exact-head Browser E2E run `#48134992592` passed H2 (1,282 tests), MySQL 8.4, frontend tests/build and MySQL backup/restore, but Playwright identified a shared `.brand` WCAG 2.2 AA `label-content-name-mismatch` on customer, vendor and cashier routes. The customer purchase-history journey also still queried the retired accessible name `Saumya Solar home`.
+- Updated the shared Shell link accessible name to include the exact visible brand and uppercase tagline, and aligned the Marketplace unit and browser selectors with that full name. The axe scans and accessibility assertions remain enabled; no violations were excluded.
+- This is a shared presentation/accessibility and test-selector correction only. No route, authorization, tenant boundary, business behavior, API or schema was changed. A fresh exact-head full workflow is required before GAP-07 progress is accepted; GAP-07 remains **IN PROGRESS** pending the route/state inventory and manual keyboard/screen-reader review.

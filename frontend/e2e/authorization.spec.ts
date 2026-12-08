@@ -316,7 +316,7 @@ test('Customer: purchase history opens only in the customer marketplace context'
   await customerNavigation.getByRole('button', { name: /^Cart/ }).click();
   await customerNavigation.getByRole('link', { name: 'Cart', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Customer cart' })).toBeVisible();
-  await page.getByRole('link', { name: 'Saumya Solar home' }).click();
+  await page.getByRole('link', { name: 'Saumya Solar ENERGY FOR A BRIGHTER TOMORROW home', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Make more of every sunrise.' })).toBeVisible();
   await expect(page.locator('.marketplace-header-links').getByRole('link', { name: 'Products' }))
     .toHaveAttribute('href', '/vendors/saumya-rooftops/products');

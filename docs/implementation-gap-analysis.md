@@ -1023,3 +1023,12 @@ No new permission grant, role change, tenant-boundary change, database schema ch
 - POS draft projection now explicitly records the full tenant/branch/cashier/session/order scope for insert/delete updates; only CheckoutService and PaymentCheckoutService publish PosDraftStateChanged, and malformed/unknown event facts are rejected before persistence.
 - These are internal event projection adapters rather than external request-facing service entry points; no production event, grant, route, transaction or schema behavior changed.
 - This closes the source-backed trusted-caller and scoped-effect classification for two inventoried methods under INV-SVC-008. GAP-01 remains **IN PROGRESS** pending exhaustive INV-SVC-007 resource/selector coverage and equivalent evidence for the remaining public service methods under INV-SVC-008. GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema.
+
+
+## 92. GAP-01 POS and inventory internal method boundary evidence increment — 2026-12-08
+
+- Expanded the PosService inventory row to link the direct deny-before-JDBC tests for trusted lock/receipt/audit primitives, manual-verification supervisor paths, session operations, variance review, cash movement and reconciliation.
+- Linked each InventoryService data-plane method family to its direct missing-grant-before-collaborator test. Added explicit location/tenant/branch selector evidence, and retained the documented production publisher/caller for receive, reserve, release, consume and inspectReturn paths.
+- Cross-linked the warehouse mutation/read tests and persisted order/register/session ownership evidence where method security depends on persisted resource state rather than only a direct permission.
+- No production implementation, permission catalogue, route, schema or transaction semantics changed.
+- This closes additional inventory evidence links for the POS helper surface and InventoryService method family under INV-SVC-008. GAP-01 remains **IN PROGRESS** pending exhaustive INV-SVC-007 persisted role × tenant × branch × resource-selector coverage and equivalent evidence for every remaining public service method under INV-SVC-008. GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema.

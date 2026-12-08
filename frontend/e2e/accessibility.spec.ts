@@ -48,7 +48,7 @@ test('P3-01 vendor catalogue and employee workflows include accessible open form
   for(const viewport of [{width:390,height:844},{width:1280,height:900}]){
     await page.setViewportSize(viewport);
     await page.goto('/vendor/pos/products');
-    await expect(page.getByRole('heading',{name:'Manage Products',level:1})).toBeVisible();
+    await expect(page.getByRole('heading',{name:'Manage products',level:2})).toBeVisible();
     await scan(page,'Vendor product workspace '+viewport.width+'px');
     await page.getByRole('button',{name:'Add product'}).click();
     await expect(page.getByRole('heading',{name:'New product'})).toBeVisible();

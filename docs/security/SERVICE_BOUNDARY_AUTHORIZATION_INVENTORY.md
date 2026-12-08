@@ -873,3 +873,10 @@ No production authorization behavior, schema, migration, FK definition or busine
 - Both customers also attempt to create a service request against the other customer's paid order. Both attempts receive 404 and the test verifies the total service-request row count for the fixture orders remains unchanged.
 - Extended direct service-boundary evidence: the assignee directory requires SERVICE_ASSIGN before employee/role reads; customer read methods propagate the authenticated paid-order ownership denial before service-request JDBC; customer create rejects vendor actors and username mismatch before order or persistence collaborators.
 - The test is transaction-rollback scoped. No production authorization policy, permission grant, service-request workflow, API contract, tenant boundary or schema changed. GAP-01 remains **IN PROGRESS** pending all-resource INV-SVC-007 selector coverage and the remaining per-method INV-SVC-008 evidence.
+
+
+### 10.63 Source-valid service inventory evidence links — 2026-12-08
+
+- Extended ServiceBoundaryMethodInventoryTest to resolve every *Test class reference in §9 against backend/src/test/java and every explicit Class#method link against a method name in the referenced test source.
+- This is a documentation-integrity regression: it prevents stale/misspelled evidence links from silently surviving inventory edits. A resolvable test method is not automatically a complete denial proof; review the actual assertions, direct-service entry point, touched collaborators and side-effect expectations.
+- GAP-01 / INV-SVC-007 and INV-SVC-008 remain **IN PROGRESS** until the full persisted resource-selector matrix and the complete method-level direct-denial or source-backed public/trusted-caller classification are satisfied. No production authorization policy or grant changed.

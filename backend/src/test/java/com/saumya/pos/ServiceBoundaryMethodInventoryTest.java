@@ -122,6 +122,55 @@ class ServiceBoundaryMethodInventoryTest {
     }
 
     @Test
+    void everyLinkedTestClassAndMethodInTheInventoryResolvesToTestSource() throws Exception {
+        Path document = locateInventory();
+        Path repositoryRoot = document.getParent().getParent();
+        Path testRoot = repositoryRoot.resolve("backend/src/test/java");
+        if (!Files.isDirectory(testRoot)) testRoot = repositoryRoot.resolve("src/test/java");
+        assertThat(testRoot).as("backend test source root").isDirectory();
+
+        Map<String, Path> testSources = new HashMap<>();
+        try (var paths = Files.walk(testRoot)) {
+            for (Path source : paths.filter(Files::isRegularFile)
+                    .filter(path -> path.getFileName().toString().endsWith("Test.java")).toList()) {
+                String simpleName = source.getFileName().toString().replaceFirst("\\.java$", "");
+                Path previous = testSources.putIfAbsent(simpleName, source);
+                assertThat(previous).as("test class simple names must be unique: %s", simpleName).isNull();
+            }
+        }
+        String markdown = Files.readString(document);
+        int start = markdown.indexOf("## 9. Complete public business-method inventory");
+        assertThat(start).isGreaterThanOrEqualTo(0);
+        int end = markdown.indexOf("### 9.1", start);
+        if (end < 0) end = markdown.length();
+        String section = markdown.substring(start, end);
+        var classPattern = java.util.regex.Pattern.compile("\\b([A-Z][A-Za-z0-9_$]*Test)\\b");
+        var methodPattern = java.util.regex.Pattern.compile("\\b([A-Z][A-Za-z0-9_$]*Test)#([A-Za-z_$][A-Za-z0-9_$]*)\\b");
+        Set<String> classes = new TreeSet<>();
+        Map<String, Set<String>> methodsByClass = new TreeMap<>();
+        var classMatcher = classPattern.matcher(section);
+        while (classMatcher.find()) classes.add(classMatcher.group(1));
+        var methodMatcher = methodPattern.matcher(section);
+        while (methodMatcher.find()) {
+            classes.add(methodMatcher.group(1));
+            methodsByClass.computeIfAbsent(methodMatcher.group(1), ignored -> new TreeSet<>()).add(methodMatcher.group(2));
+        }
+        assertThat(classes).isNotEmpty();
+        for (String testClass : classes) {
+            Path source = testSources.get(testClass);
+            assertThat(source).as("§9 evidence class %s must resolve to checked-in test source", testClass).isNotNull();
+            String sourceText = Files.readString(source);
+            for (String method : methodsByClass.getOrDefault(testClass, Set.of())) {
+                boolean declared = java.util.regex.Pattern.compile(
+                    "\\b" + java.util.regex.Pattern.quote(method) + "\\s*\\(").matcher(sourceText).find();
+                assertThat(declared)
+                    .as("§9 evidence link %s#%s must resolve to a method in %s", testClass, method, source)
+                    .isTrue();
+            }
+        }
+    }
+
+    @Test
     void negativeFixtureRejectsPublicServiceMissingFromInventory() {
         assertThatThrownBy(() -> requireInventoryEntry(Map.of(), "UnlistedServiceFixture",
             "com.p204fixtures.service.UnlistedServiceFixture"))

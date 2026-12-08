@@ -692,3 +692,11 @@ No new permission grant, role change, tenant-boundary change, database schema ch
 - The actual `GET /api/v1/vendor/inventory/warehouses` selector returns exactly the authenticated actor's branch warehouse in each direction; assertions verify the peer branch's warehouse ID and name are absent. The existing direct warehouse-stock ID selector also retains the expected owning-branch 200 and peer-branch 404 checks.
 - Fixed fixture cleanup removes branch-A warehouse stock and its warehouse before rebuilding the tenant. No production authorization code, permission grant, tenant/branch boundary, API contract, schema or business workflow changed.
 - This closes one additional persisted same-tenant × branch × warehouse-list selector slice for INV-SVC-007. GAP-01 remains **IN PROGRESS** because the complete resource-family/selector matrix and the 407-method INV-SVC-008 denial/no-side-effect or public/trusted-caller reconciliation are still outstanding. GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema.
+
+
+## 51. GAP-01 public catalogue projection caller classification — 2026-12-08
+
+- Added `PublicCatalogProjectionCallerInventoryTest` to pin the Spring consumer set and production call sites for `CatalogSearchService.search` and `ProductDetailService.detail`.
+- Catalogue search is injected only into `CatalogSearchController` and invoked only by its GET route; product detail is injected only into `ProductDetailController` and invoked only by its GET route. The test also asserts both routes retain their explicit `@PreAuthorize("permitAll()")` declarations.
+- Existing `CatalogSearchServiceTest` and `ProductDetailServiceTest` continue to cover selected seller, active tenant and published-product restrictions. The new source scan prevents unrelated controllers/services from gaining an unreviewed caller path.
+- This adds explicit source-backed public-projection classification for two of the 407 inventoried public methods under INV-SVC-008. GAP-01 remains **IN PROGRESS**; the remainder of INV-SVC-008 and the exhaustive INV-SVC-007 persisted role × tenant × branch × resource matrix remain outstanding. GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema.

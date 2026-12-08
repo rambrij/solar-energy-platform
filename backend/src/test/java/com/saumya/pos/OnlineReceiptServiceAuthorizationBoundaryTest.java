@@ -40,6 +40,26 @@ class OnlineReceiptServiceAuthorizationBoundaryTest {
         verifyNoInteractions(customers, orders, lines, invoices);
     }
 
+    @Test
+    void mismatchedCustomerPrincipalCannotReadOrCopyAnotherUsernameBeforeReceiptDataAccess() {
+        var authorization = mock(AuthorizationContext.class);
+        when(authorization.current()).thenReturn(new AuthorizationContext.Context(
+            "verified-buyer", null, null, null, Set.of("CUSTOMER"), false, true, false));
+
+        var customers = mock(CustomerAccess.class);
+        var orders = mock(DraftRepository.class);
+        var lines = mock(DraftLineRepository.class);
+        var invoices = mock(InvoiceSnapshotRepository.class);
+        var retail = new PosService(null, null, authorization, customers);
+        var receipts = new OnlineReceiptService(orders, lines, invoices, customers, retail);
+
+        assertForbidden(() -> receipts.read("attacker", "paid-online-order"));
+        assertForbidden(() -> receipts.copy("attacker", "paid-online-order"));
+
+        verify(authorization, org.mockito.Mockito.times(2)).current();
+        verifyNoInteractions(customers, orders, lines, invoices);
+    }
+
     private static void assertForbidden(
             org.assertj.core.api.ThrowableAssert.ThrowingCallable operation) {
         assertThatThrownBy(operation)

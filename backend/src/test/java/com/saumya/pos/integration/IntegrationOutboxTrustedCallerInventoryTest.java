@@ -79,9 +79,9 @@ class IntegrationOutboxTrustedCallerInventoryTest {
         // service APIs and their only production caller is this dispatcher.
         assertIntegrationPackageCallSites(
             Pattern.compile("\\b(?:outbox|events)\\s*\\.\\s*claim\\s*\\("));
-        assertCallSites(Pattern.compile("\\.\\s*claimForTypes\\s*\\("), WORKER_SOURCE);
-        assertCallSites(Pattern.compile("\\.\\s*published\\s*\\("), WORKER_SOURCE);
-        assertCallSites(Pattern.compile("\\.\\s*failed\\s*\\("), WORKER_SOURCE);
+        assertCallSites(Pattern.compile("\\boutbox\\s*\\.\\s*claimForTypes\\s*\\("), WORKER_SOURCE);
+        assertCallSites(Pattern.compile("\\boutbox\\s*\\.\\s*published\\s*\\("), WORKER_SOURCE);
+        assertCallSites(Pattern.compile("\\boutbox\\s*\\.\\s*failed\\s*\\("), WORKER_SOURCE);
     }
 
     @Test
@@ -107,6 +107,7 @@ class IntegrationOutboxTrustedCallerInventoryTest {
             "com/saumya/pos/warranty/WarrantyService.java");
         assertCallSites(Pattern.compile("\\bEventOutbox\\b"),
             "com/saumya/pos/installation/InstallationService.java",
+            "com/saumya/pos/returns/OnlineOrderService.java",
             "com/saumya/pos/integration/IntegrationOutboxService.java",
             "com/saumya/pos/service/ServiceRequestService.java",
             "com/saumya/pos/service/ServiceSlaEscalationService.java",

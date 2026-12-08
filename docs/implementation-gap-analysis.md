@@ -998,3 +998,11 @@ No new permission grant, role change, tenant-boundary change, database schema ch
 - Each case asserts HTTP 403 and zero interactions with global-user, identity-sequence, invitation, platform-grant or customer repositories. Existing token lifecycle and no-actor tests are preserved.
 - Updated inventory evidence to link the three exact missing-grant tests and the VendorRoleService invitation-status caller gate. No production authorization logic or permission catalogue changed.
 - This closes three more direct deny-before-collaborator method slices under INV-SVC-008. GAP-01 remains **IN PROGRESS** pending exhaustive INV-SVC-007 persisted resource/selector coverage and direct denial/no-side-effect or source-backed public/trusted-caller classification for every remaining public service method under INV-SVC-008. GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema.
+
+
+## 88. GAP-01 vendor-customer association trusted-caller evidence increment — 2026-12-08
+
+- Expanded the VendorCustomerService method classification to identify CustomerAssociationService.approve as its only production caller, the exact internal principal/authority pair, mandatory transaction boundary and tenant/customer tuple binding.
+- Linked VendorCustomerServiceTest direct evidence: a Customer actor and a forged internal principal are both rejected before relationship repository access; repeated verified consent remains idempotent and scoped to the same tenant/customer pair.
+- No production code, actor context, permission, route, business rule or schema changed.
+- GAP-01 remains **IN PROGRESS** pending exhaustive INV-SVC-007 persisted resource/selector coverage and direct denial/no-side-effect or source-backed public/trusted-caller classification for every remaining public service method under INV-SVC-008. GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema.

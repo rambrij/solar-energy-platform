@@ -114,8 +114,14 @@ class ServiceBoundaryMethodInventoryTest {
             boolean hasCallerClassification = java.util.regex.Pattern.compile(
                 "(?i)\\b(caller|consumer|publisher|scheduled|trusted|adapter|projection|infrastructure|dispatcher|worker|package-private|no public|sole)\\b")
                 .matcher(policy).find();
+            boolean hasMethodEvidenceReference = java.util.regex.Pattern.compile(
+                "\\b[A-Za-z0-9_$]+Test#[A-Za-z_$][A-Za-z0-9_$]*\\b").matcher(policy).find();
             assertThat(hasTestReference || hasCallerClassification)
                 .as("§9 row %s must link a focused test class or state a trusted/public caller classification: %s",
+                    entry.getKey(), policy)
+                .isTrue();
+            assertThat(hasMethodEvidenceReference)
+                .as("§9 public-method row %s must include an exact Test#method evidence anchor: %s",
                     entry.getKey(), policy)
                 .isTrue();
         }
@@ -143,7 +149,8 @@ class ServiceBoundaryMethodInventoryTest {
         assertThat(start).isGreaterThanOrEqualTo(0);
         int end = markdown.indexOf("### 9.1", start);
         if (end < 0) end = markdown.length();
-        String section = markdown.substring(start, end);
+        String matrixDocument = Files.readString(document.getParent().resolve("GAP-01_AUTHORIZATION_MATRIX.md"));
+        String section = markdown.substring(start, end) + "\\n" + matrixDocument;
         var classPattern = java.util.regex.Pattern.compile("\\b([A-Z][A-Za-z0-9_$]*Test)\\b");
         var methodPattern = java.util.regex.Pattern.compile("\\b([A-Z][A-Za-z0-9_$]*Test)#([A-Za-z_$][A-Za-z0-9_$]*)\\b");
         Set<String> classes = new TreeSet<>();
@@ -168,6 +175,50 @@ class ServiceBoundaryMethodInventoryTest {
                     .isTrue();
             }
         }
+    }
+
+    @Test
+    void gap01AuthorizationMatrixListsEveryPublicMethodExactlyOnce() throws Exception {
+        Map<String, Entry> inventory = readInventory();
+        Path matrix = locateInventory().getParent().resolve("GAP-01_AUTHORIZATION_MATRIX.md");
+        assertThat(matrix).as("GAP-01 authorization matrix").isRegularFile();
+        String markdown = Files.readString(matrix);
+        assertThat(markdown).contains("## 5. Method-level evidence crosswalk");
+
+        List<String> expected = new ArrayList<>();
+        for (var entry : inventory.entrySet()) {
+            Map<String, Integer> totals = new HashMap<>();
+            for (String method : entry.getValue().methods()) {
+                totals.merge(method, 1, Integer::sum);
+            }
+            Map<String, Integer> occurrences = new HashMap<>();
+            for (String method : entry.getValue().methods()) {
+                int ordinal = occurrences.merge(method, 1, Integer::sum);
+                String methodEntry = entry.getKey() + "#" + method;
+                if (totals.get(method) > 1) {
+                    methodEntry += " overload " + ordinal + "/" + totals.get(method);
+                }
+                expected.add(methodEntry);
+            }
+        }
+        List<String> actual = new ArrayList<>();
+        var rowPattern = java.util.regex.Pattern.compile(
+            "(?m)^\\| \\x60([A-Za-z0-9_$]+#[A-Za-z0-9_$]+(?: overload [0-9]+/[0-9]+)?)\\x60 \\| \\x60SVC-[0-9]{3}\\x60 \\| \\x60EVID-[0-9]{3}\\x60 \\| ([^|]+) \\|");
+        var matcher = rowPattern.matcher(markdown);
+        var evidencePattern = java.util.regex.Pattern.compile(
+            "\\b[A-Za-z0-9_$]+Test#[A-Za-z_$][A-Za-z0-9_$]*\\b");
+        while (matcher.find()) {
+            assertThat(evidencePattern.matcher(matcher.group(4)).find())
+                .as("method crosswalk row %s must retain an exact Test#method anchor", matcher.group(1))
+                .isTrue();
+            actual.add(matcher.group(1));
+        }
+
+        assertThat(expected).hasSize(409);
+        assertThat(actual)
+            .as("the matrix must index every public method exactly once")
+            .hasSize(409)
+            .containsExactlyInAnyOrderElementsOf(expected);
     }
 
     @Test

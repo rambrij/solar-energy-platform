@@ -1131,3 +1131,11 @@ No new permission grant, role change, tenant-boundary change, database schema ch
 - Exact-head Browser E2E run `#48134992592` passed H2 (1,282 tests), MySQL 8.4, frontend tests/build and MySQL backup/restore, but Playwright identified a shared `.brand` WCAG 2.2 AA `label-content-name-mismatch` on customer, vendor and cashier routes. The customer purchase-history journey also still queried the retired accessible name `Saumya Solar home`.
 - Updated the shared Shell link accessible name to include the exact visible brand and uppercase tagline, and aligned the Marketplace unit and browser selectors with that full name. The axe scans and accessibility assertions remain enabled; no violations were excluded.
 - This is a shared presentation/accessibility and test-selector correction only. No route, authorization, tenant boundary, business behavior, API or schema was changed. A fresh exact-head full workflow is required before GAP-07 progress is accepted; GAP-07 remains **IN PROGRESS** pending the route/state inventory and manual keyboard/screen-reader review.
+
+
+## 107. GAP-01 authorization matrix and method-level evidence crosswalk — 2026-12-09
+
+- Added `docs/security/GAP-01_AUTHORIZATION_MATRIX.md`: actor-domain and resource-scope evaluation order, persisted selector evidence currently proven, exact service policy/evidence-set mapping, and a method crosswalk with one row for each of the 409 public method entries across 90 managed components.
+- Upgraded class-only §9 test references to exact `Test#method` links; strengthened the backend inventory test to require a method-level evidence anchor for every public-method component row, validate linked test declarations, and compare the matrix against the full 409-entry inventory exactly once.
+- The crosswalk distinguishes a resolvable test link from proven per-method behavior. INV-SVC-007 still needs the exhaustive persisted role × tenant × branch × assigned-resource selector matrix; INV-SVC-008 still needs assertion-body and trusted/public/delegated-caller review for every method or method group.
+- GAP-01 / P0-02 remains **IN PROGRESS — NOT ACCEPTANCE-COMPLETE**. No production authorization, permission, tenant/branch scope, actor identity, route, schema or business rule changed.

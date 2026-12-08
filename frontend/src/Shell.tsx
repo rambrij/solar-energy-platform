@@ -157,7 +157,7 @@ export default function Shell({ mode, children, availableIds, marketplaceNavigat
     <div className={`app-shell app-shell-${mode}${landing ? ' app-shell-landing' : ''}`}>
       <a className="skip-link" href="#main-content">Skip to content</a>
       <header className="site-header">
-        <a className="brand" href={homePath} onClick={mode === 'online' ? followWorkspaceLink : undefined} aria-label="Saumya Solar home">
+        <a className="brand" href={homePath} onClick={mode === 'online' ? followWorkspaceLink : undefined} aria-label="Saumya Solar Energy for a Brighter Tomorrow home">
           <span className="brand-mark"><SolarMark /></span>
           <span className="brand-copy">Saumya Solar<small>ENERGY FOR A BRIGHTER TOMORROW</small></span>
         </a>

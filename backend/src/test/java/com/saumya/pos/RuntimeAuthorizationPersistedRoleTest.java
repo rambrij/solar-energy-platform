@@ -789,6 +789,133 @@ class RuntimeAuthorizationPersistedRoleTest {
             .andExpect(status().isNotFound());
     }
 
+
+    @Test
+    @org.springframework.transaction.annotation.Transactional
+    void persistedCustomerServiceRequestSelectorsStayInsideOwnedPaidOrders() throws Exception {
+        String customerA = "runtime.service-request.customer.a@example.test";
+        String customerB = "runtime.service-request.customer.b@example.test";
+        String passwordA = "RuntimeServiceRequestCustomerPasswordA!2026";
+        String passwordB = "RuntimeServiceRequestCustomerPasswordB!2026";
+
+        long userAId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM users", Long.class);
+        db.update("INSERT INTO users(id,username,password_hash,enabled) VALUES(?,?,?,TRUE)",
+            userAId, customerA, passwords.encode(passwordA));
+        long profileAId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM customer_profiles", Long.class);
+        db.update("INSERT INTO customer_profiles(id,user_id,display_name) VALUES(?,?,?)",
+            profileAId, userAId, "Runtime service-request customer A");
+
+        long userBId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM users", Long.class);
+        db.update("INSERT INTO users(id,username,password_hash,enabled) VALUES(?,?,?,TRUE)",
+            userBId, customerB, passwords.encode(passwordB));
+        long profileBId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM customer_profiles", Long.class);
+        db.update("INSERT INTO customer_profiles(id,user_id,display_name) VALUES(?,?,?)",
+            profileBId, userBId, "Runtime service-request customer B");
+
+        String orderA = UUID.randomUUID().toString();
+        String orderB = UUID.randomUUID().toString();
+        String insertOrder = """
+            INSERT INTO orders(id,tenant_id,customer_id,sales_channel,idempotency_key,
+                request_hash,total,tax_invoice,status,payment_method,created_at)
+            VALUES(?,91001,?,'ONLINE',?,?,100.00,FALSE,'PAID','MOCK_UPI',CURRENT_TIMESTAMP)
+            """;
+        db.update(insertOrder, orderA, profileAId,
+            "runtime-service-request-a-" + UUID.randomUUID(), "a".repeat(64));
+        db.update(insertOrder, orderB, profileBId,
+            "runtime-service-request-b-" + UUID.randomUUID(), "b".repeat(64));
+
+        String insertRequest = """
+            INSERT INTO service_requests(request_key,tenant_id,order_id,subject,description,assigned_to,
+                created_by,created_by_actor,updated_by,updated_by_actor,created_at,updated_at)
+            VALUES(?,91001,?,?,?,NULL,?,'CUSTOMER',?,'CUSTOMER',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)
+            """;
+        db.update(insertRequest, UUID.randomUUID().toString(), orderA,
+            "Customer A service request", "Private A service request", customerA, customerA);
+        db.update(insertRequest, UUID.randomUUID().toString(), orderB,
+            "Customer B service request", "Private B service request", customerB, customerB);
+        long requestA = db.queryForObject(
+            "SELECT id FROM service_requests WHERE tenant_id=91001 AND order_id=?",
+            Long.class, orderA);
+        long requestB = db.queryForObject(
+            "SELECT id FROM service_requests WHERE tenant_id=91001 AND order_id=?",
+            Long.class, orderB);
+
+        String tokenA = bearerToken(customerA, passwordA);
+        String tokenB = bearerToken(customerB, passwordB);
+
+        JsonNode eligibleOrdersA = json.readTree(mvc.perform(get("/api/v1/customer/service-requests/orders")
+                .header("Authorization", "Bearer " + tokenA))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(eligibleOrdersA).hasSize(1);
+        assertThat(eligibleOrdersA.get(0).path("orderId").asText()).isEqualTo(orderA);
+        assertThat(eligibleOrdersA.toString()).doesNotContain(orderB);
+
+        JsonNode eligibleOrdersB = json.readTree(mvc.perform(get("/api/v1/customer/service-requests/orders")
+                .header("Authorization", "Bearer " + tokenB))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(eligibleOrdersB).hasSize(1);
+        assertThat(eligibleOrdersB.get(0).path("orderId").asText()).isEqualTo(orderB);
+        assertThat(eligibleOrdersB.toString()).doesNotContain(orderA);
+
+        JsonNode requestsA = json.readTree(mvc.perform(get("/api/v1/customer/service-requests")
+                .header("Authorization", "Bearer " + tokenA))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(requestsA).hasSize(1);
+        assertThat(requestsA.get(0).path("id").asLong()).isEqualTo(requestA);
+        assertThat(requestsA.toString()).doesNotContain(orderB, "Customer B service request", "Private B");
+
+        JsonNode requestsB = json.readTree(mvc.perform(get("/api/v1/customer/service-requests")
+                .header("Authorization", "Bearer " + tokenB))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(requestsB).hasSize(1);
+        assertThat(requestsB.get(0).path("id").asLong()).isEqualTo(requestB);
+        assertThat(requestsB.toString()).doesNotContain(orderA, "Customer A service request", "Private A");
+
+        mvc.perform(get("/api/v1/customer/service-requests/" + requestA)
+                .header("Authorization", "Bearer " + tokenA))
+            .andExpect(status().isOk());
+        mvc.perform(get("/api/v1/customer/service-requests/" + requestB)
+                .header("Authorization", "Bearer " + tokenA))
+            .andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/customer/service-requests/" + requestB)
+                .header("Authorization", "Bearer " + tokenB))
+            .andExpect(status().isOk());
+        mvc.perform(get("/api/v1/customer/service-requests/" + requestA)
+                .header("Authorization", "Bearer " + tokenB))
+            .andExpect(status().isNotFound());
+
+        int requestsBefore = db.queryForObject(
+            "SELECT COUNT(*) FROM service_requests WHERE tenant_id=91001 AND order_id IN (?,?)",
+            Integer.class, orderA, orderB);
+        String forgedCreate = json.writeValueAsString(Map.of(
+            "orderId", orderB,
+            "subject", "Foreign service request",
+            "description", "Customer A must not create a request for Customer B order",
+            "priority", "NORMAL"));
+        mvc.perform(post("/api/v1/customer/service-requests").with(csrf())
+                .header("Authorization", "Bearer " + tokenA)
+                .contentType(APPLICATION_JSON)
+                .content(forgedCreate))
+            .andExpect(status().isNotFound());
+
+        String reverseForgedCreate = json.writeValueAsString(Map.of(
+            "orderId", orderA,
+            "subject", "Foreign service request",
+            "description", "Customer B must not create a request for Customer A order",
+            "priority", "NORMAL"));
+        mvc.perform(post("/api/v1/customer/service-requests").with(csrf())
+                .header("Authorization", "Bearer " + tokenB)
+                .contentType(APPLICATION_JSON)
+                .content(reverseForgedCreate))
+            .andExpect(status().isNotFound());
+
+        int requestsAfter = db.queryForObject(
+            "SELECT COUNT(*) FROM service_requests WHERE tenant_id=91001 AND order_id IN (?,?)",
+            Integer.class, orderA, orderB);
+        assertThat(requestsAfter).isEqualTo(requestsBefore);
+    }
+
+
     @Test
     @org.springframework.transaction.annotation.Transactional
     void persistedWarrantyClaimAssignmentRestrictsSameRolePeersOnListAndIdSelectors() throws Exception {

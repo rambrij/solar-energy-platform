@@ -109,4 +109,48 @@ class ServiceRequestServiceAuthorizationBoundaryTest {
         verify(orders).customerPaidOnlineOrderReferences("customer@example.test");
         verify(db).queryForList(contains("WHERE tenant_id=? AND order_id=?"),eq(7L),eq("owned-order"));
     }
+    @Test
+    void eligibleAssigneesRequiresServiceAssignBeforeEmployeeOrRoleReads() {
+        vendorContext(Set.of("SERVICE_VIEW"));
+        assertThatThrownBy(service()::eligibleAssignees)
+            .isInstanceOfSatisfying(ResponseStatusException.class, error ->
+                assertThat(error.getStatusCode().value()).isEqualTo(403));
+        verifyNoInteractions(db, orders, outbox, serviceSla);
+    }
+
+    @Test
+    void customerOwnedReadMethodsPropagateIdentityDenialBeforeRequestQueries() {
+        var denial = new ResponseStatusException(
+            org.springframework.http.HttpStatus.FORBIDDEN, "Authenticated customer identity required");
+        when(orders.customerPaidOnlineOrderReferences("attacker@example.test")).thenThrow(denial);
+
+        var service = service();
+        assertThatThrownBy(() -> service.eligibleCustomerOrders("attacker@example.test")).isSameAs(denial);
+        assertThatThrownBy(() -> service.customerList("attacker@example.test")).isSameAs(denial);
+        assertThatThrownBy(() -> service.customerGet("attacker@example.test", 91)).isSameAs(denial);
+
+        verify(orders, times(3)).customerPaidOnlineOrderReferences("attacker@example.test");
+        verifyNoInteractions(db, outbox, serviceSla);
+    }
+
+    @Test
+    void customerCreateRejectsVendorAndMismatchedCustomerBeforeOrderOrPersistenceAccess() {
+        var request = new ServiceRequestService.Create(
+            "foreign-order", "Service request", "Customer supplied request", "NORMAL");
+
+        vendorContext(Set.of("SERVICE_CREATE"));
+        assertThatThrownBy(() -> service().createForCustomer("engineer@vendor.test", request))
+            .isInstanceOfSatisfying(ResponseStatusException.class, error ->
+                assertThat(error.getStatusCode().value()).isEqualTo(403));
+
+        when(authorization.current()).thenReturn(new AuthorizationContext.Context(
+            "verified-buyer@example.test", null, null, null, Set.of("CUSTOMER"),
+            false, true, false));
+        assertThatThrownBy(() -> service().createForCustomer("attacker@example.test", request))
+            .isInstanceOfSatisfying(ResponseStatusException.class, error ->
+                assertThat(error.getStatusCode().value()).isEqualTo(403));
+
+        verifyNoInteractions(db, orders, outbox, serviceSla);
+    }
+
 }

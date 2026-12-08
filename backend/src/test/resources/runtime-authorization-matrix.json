@@ -445,7 +445,8 @@
       "permission": "CUSTOMER",
       "scope": "GLOBAL_CUSTOMER_PAID_ONLINE_ORDER_OWNERSHIP",
       "expected": 200,
-      "test": "ServiceRequestServiceAuthorizationBoundaryTest#customerListQueriesOnlyOrdersResolvedForTheAuthenticatedCustomer"
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCustomerServiceRequestSelectorsStayInsideOwnedPaidOrders",
+      "assertion": "Two persisted customers in the same tenant each see only their own paid-order service-request workspace."
     },
     {
       "id": "P006-CUSTOMER-FOREIGN-SERVICE-REQUEST-404",
@@ -454,7 +455,8 @@
       "permission": "CUSTOMER",
       "scope": "GLOBAL_CUSTOMER_PAID_ONLINE_ORDER_SERVICE_REQUEST_OWNERSHIP",
       "expected": 404,
-      "test": "ServiceRequestServiceAuthorizationBoundaryTest#customerCannotReadAServiceRequestOutsideTheirOwnedPaidOrderReferences"
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCustomerServiceRequestSelectorsStayInsideOwnedPaidOrders",
+      "assertion": "A customer receives non-disclosing 404 for the other customer's service-request ID in both directions."
     },
     {
       "id": "P006-VENDOR-SERVICE-REQUEST-TENANT-SCOPE",
@@ -724,6 +726,36 @@
       "expected": 403,
       "test": "RuntimeAuthorizationPersistedRoleTest#persistedRoleIsBoundToSameTenantBranchAndAssignedRegisterResources",
       "sideEffect": "branch settings version and branch_settings_events count remain unchanged"
+    },
+    {
+      "id": "P006-CUSTOMER-FOREIGN-SERVICE-REQUEST-CREATE-DENY",
+      "actor": "WRONG_CUSTOMER",
+      "endpoint": "POST /api/v1/customer/service-requests",
+      "permission": "CUSTOMER",
+      "scope": "GLOBAL_CUSTOMER_PAID_ONLINE_ORDER_OWNERSHIP",
+      "expected": 404,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCustomerServiceRequestSelectorsStayInsideOwnedPaidOrders",
+      "sideEffect": "service_requests row count unchanged for both customers' paid orders"
+    },
+    {
+      "id": "P006-VENDOR-SERVICE-ASSIGNEE-DIRECTORY-DENY",
+      "actor": "VENDOR_WITHOUT_SERVICE_ASSIGN",
+      "endpoint": "GET /api/v1/vendor/service-requests/assignees",
+      "permission": "SERVICE_ASSIGN",
+      "scope": "AUTHENTICATED_VENDOR_TENANT",
+      "expected": 403,
+      "test": "ServiceRequestServiceAuthorizationBoundaryTest#eligibleAssigneesRequiresServiceAssignBeforeEmployeeOrRoleReads",
+      "sideEffect": "employee and role permission queries not executed"
+    },
+    {
+      "id": "P006-CUSTOMER-SERVICE-REQUEST-IDENTITY-DENY",
+      "actor": "WRONG_CUSTOMER",
+      "endpoint": "GET /api/v1/customer/service-requests and GET /api/v1/customer/service-requests/orders",
+      "permission": "CUSTOMER",
+      "scope": "AUTHENTICATED_GLOBAL_CUSTOMER_IDENTITY",
+      "expected": 403,
+      "test": "ServiceRequestServiceAuthorizationBoundaryTest#customerOwnedReadMethodsPropagateIdentityDenialBeforeRequestQueries",
+      "sideEffect": "service-request JDBC, outbox and SLA collaborators untouched"
     }
   ],
   "notApplicableResources": [

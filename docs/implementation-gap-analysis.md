@@ -1078,3 +1078,13 @@ No new permission grant, role change, tenant-boundary change, database schema ch
 
 - Corrected the CartService ownership test's AssertJ static import so its HttpStatus.NOT_FOUND assertion compiles in the Maven test source set.
 - The initial exact-head run reported this test-source compilation error in the H2 P0-06 gate before execution; no application source or production behavior was involved. The corrected branch head is being rerun on both database engines.
+
+
+## 101. GAP-01 persisted customer service-request ownership and direct-denial increment — 2026-12-08
+
+- Added `RuntimeAuthorizationPersistedRoleTest#persistedCustomerServiceRequestSelectorsStayInsideOwnedPaidOrders`: two persisted customer identities in one tenant each see only their own paid-ONLINE eligible-order and service-request workspace. Each can read their own request, receives a non-disclosing 404 for the other customer's request ID, and cannot create a request against the other customer's paid order.
+- Both cross-customer create attempts assert the service-request row count is unchanged. The test uses real login/JWT authentication and rolls back its tenant-owned fixtures.
+- Added direct no-side-effect tests for `ServiceRequestService.eligibleAssignees` without SERVICE_ASSIGN, for the customer list/order/detail methods when the delegated authenticated-customer ownership check denies, and for createForCustomer when called by a Vendor actor or with a mismatched customer username.
+- Updated the service-boundary method inventory and runtime authorization matrix with the exact test references and expected 403/404 outcomes. No production code, permissions, tenant isolation rules, API routes, schema or business rules changed.
+- The preceding branch head `8df11877fc53cd72052fd570ff0c92aefdb19079` passed all four CI jobs in run [#48120019330](https://github.com/rambrij/solar-energy-platform/actions/runs/48120019330); this increment requires its own exact-head H2, MySQL 8.4, frontend and Browser E2E run before its results can be accepted.
+- GAP-01 remains **IN PROGRESS**: this closes one customer-owned service-request resource slice and several service-method denial cases, not the exhaustive INV-SVC-007 protected-resource matrix or all 409 INV-SVC-008 methods. GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema.

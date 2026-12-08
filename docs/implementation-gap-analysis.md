@@ -1006,3 +1006,11 @@ No new permission grant, role change, tenant-boundary change, database schema ch
 - Expanded the `ReturnSaleAccess` inventory row to link the direct tests for read/lock/cash-sale operation grants, caller-supplied tenant/branch mismatch, and rejection of Customer and Platform actors before repository/policy access.
 - No production code, permissions, API routes, business rules or schema changed.
 - This improves method-level deny-before-access evidence under INV-SVC-008. GAP-01 remains **IN PROGRESS** pending exhaustive INV-SVC-007 persisted role × tenant × branch × resource-selector coverage and direct denial/no-side-effect or source-backed public/trusted-caller classification for every remaining public service method under INV-SVC-008. GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema.
+
+
+## 90. GAP-01 JWT actor-scope infrastructure caller and claim evidence increment — 2026-12-08
+
+- Expanded the inventory classification for JwtService's two public infrastructure methods. The production call-site audit identifies Security.chain as the sole decoder consumer and AuthenticationService.session as the sole token issuer caller.
+- Linked the existing JwtService tests for vendor tenant/membership claim binding, customer/platform no-tenant claims, contradictory actor-scope rejection, token tamper detection and production signing-key strength. Linked AuthenticationService's dual-identity test that requires explicit actor selection and never combines Customer/Vendor permissions.
+- No production token format, actor model, signing behavior, authorization policy, endpoint or schema changed.
+- This closes the source-backed caller classification and security-test evidence row for JwtService under INV-SVC-008. GAP-01 remains **IN PROGRESS** pending exhaustive INV-SVC-007 persisted resource/selector coverage and equivalent direct evidence or trusted-caller classification for the remaining inventoried service methods under INV-SVC-008. GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema.

@@ -740,6 +740,64 @@ class RuntimeAuthorizationPersistedRoleTest {
 
     @Test
     @org.springframework.transaction.annotation.Transactional
+    void persistedVendorTenantReportTotalsAndTopProductsStayInsideAuthenticatedTenant() throws Exception {
+        db.update("INSERT INTO tenants(id,name,slug,legal_name,lifecycle_status) VALUES(91002,'Foreign Report Tenant','foreign-report-tenant','Foreign Report Tenant','ACTIVE')");
+        db.update("INSERT INTO branches(id,tenant_id,name) VALUES(91002,91002,'Foreign Report Branch')");
+
+        long productA = 919108L;
+        long productB = 919109L;
+        db.update("""
+            INSERT INTO products(id,tenant_id,sku,name,price,tax_rate,published,version)
+            VALUES(?,91001,'RUNTIME-REPORT-A','Tenant A report product',125.00,0.00,TRUE,0),
+                  (?,91002,'RUNTIME-REPORT-B','TENANT-B-SECRET report product',975.00,0.00,TRUE,0)
+            """, productA, productB);
+
+        Instant createdAt = Instant.now();
+        LocalDate reportDay = LocalDate.ofInstant(createdAt, ZoneOffset.UTC);
+        String orderA = UUID.randomUUID().toString();
+        String orderB = UUID.randomUUID().toString();
+        String insertOrder = """
+            INSERT INTO orders(id,tenant_id,customer_id,sales_channel,idempotency_key,
+                request_hash,total,tax_invoice,status,payment_method,created_at)
+            VALUES(?,?,NULL,'ONLINE',?,?,?,FALSE,'PAID','MOCK_UPI',?)
+            """;
+        db.update(insertOrder, orderA, 91001L, "runtime-report-a-" + UUID.randomUUID(),
+            "a".repeat(64), new BigDecimal("125.00"), java.sql.Timestamp.from(createdAt));
+        db.update(insertOrder, orderB, 91002L, "runtime-report-b-" + UUID.randomUUID(),
+            "b".repeat(64), new BigDecimal("975.00"), java.sql.Timestamp.from(createdAt));
+
+        String insertItem = """
+            INSERT INTO order_items(tenant_id,order_id,product_id,name,quantity,price,tax_rate,tax,total,
+                list_price,discount,discount_percent,manual_discount)
+            VALUES(?,?,?, ?,1,?,0.00,0.00,?, ?,0.00,0.00,0.00)
+            """;
+        db.update(insertItem, 91001L, orderA, productA, "Tenant A report product",
+            new BigDecimal("125.00"), new BigDecimal("125.00"), new BigDecimal("125.00"));
+        db.update(insertItem, 91002L, orderB, productB, "TENANT-B-SECRET report product",
+            new BigDecimal("975.00"), new BigDecimal("975.00"), new BigDecimal("975.00"));
+
+        String token = bearerToken();
+        String queryDay = reportDay.toString();
+        JsonNode report = json.readTree(mvc.perform(get("/api/v1/vendor/reports/overview")
+                .param("from", queryDay)
+                .param("to", queryDay)
+                .header("X-Tenant-Id", "91002")
+                .header("Authorization", "Bearer " + token))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+
+        JsonNode totals = report.path("totals");
+        assertThat(totals.path("paidOrders").asLong()).isEqualTo(1L);
+        assertThat(totals.path("sales").decimalValue()).isEqualByComparingTo("125.00");
+        assertThat(totals.path("units").asLong()).isEqualTo(1L);
+        assertThat(report.path("topProducts")).hasSize(1);
+        assertThat(report.path("topProducts").get(0).path("productId").asLong()).isEqualTo(productA);
+        assertThat(report.path("topProducts").get(0).path("productName").asText())
+            .isEqualTo("Tenant A report product");
+        assertThat(report.toString()).doesNotContain(orderB, "TENANT-B-SECRET", "975.00");
+    }
+
+    @Test
+    @org.springframework.transaction.annotation.Transactional
     void persistedCustomerOnlineReturnWorkspaceAndCreateSelectorsStayInsideOwnedOrders() throws Exception {
         String customerA = "runtime.online-return.customer.a@example.test";
         String customerB = "runtime.online-return.customer.b@example.test";

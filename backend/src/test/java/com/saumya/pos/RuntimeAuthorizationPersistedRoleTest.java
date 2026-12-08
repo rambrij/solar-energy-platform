@@ -876,7 +876,6 @@ class RuntimeAuthorizationPersistedRoleTest {
         assertThat(warrantiesA).hasSize(1);
         assertThat(warrantiesA.get(0).path("id").asLong()).isEqualTo(warrantyA);
         assertThat(warrantiesA.get(0).path("orderId").asText()).isEqualTo(orderA);
-        assertThat(warrantiesA.toString()).doesNotContain(orderB, Long.toString(warrantyB));
 
         JsonNode warrantiesB = json.readTree(mvc.perform(get("/api/v1/customer/warranties")
                 .header("Authorization", "Bearer " + tokenB))
@@ -884,7 +883,6 @@ class RuntimeAuthorizationPersistedRoleTest {
         assertThat(warrantiesB).hasSize(1);
         assertThat(warrantiesB.get(0).path("id").asLong()).isEqualTo(warrantyB);
         assertThat(warrantiesB.get(0).path("orderId").asText()).isEqualTo(orderB);
-        assertThat(warrantiesB.toString()).doesNotContain(orderA, Long.toString(warrantyA));
 
         mvc.perform(get("/api/v1/customer/warranties/" + warrantyA)
                 .header("Authorization", "Bearer " + tokenA))

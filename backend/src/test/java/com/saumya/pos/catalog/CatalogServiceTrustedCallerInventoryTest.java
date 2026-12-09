@@ -68,7 +68,8 @@ class CatalogServiceTrustedCallerInventoryTest {
         assertTypedCatalogCallSites("onlineBranch",
             "com/saumya/pos/checkout/CheckoutService.java",
             "com/saumya/pos/checkout/PaymentCheckoutService.java");
-        assertTypedCatalogCallSites("publishedCategories");
+        assertTypedCatalogCallSites("publishedCategories",
+            "com/saumya/pos/catalog/PosCatalogService.java");
         assertTypedCatalogCallSites("product",
             "com/saumya/pos/cart/CartService.java");
         assertTypedCatalogCallSites("allowsOnline",

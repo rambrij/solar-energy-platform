@@ -85,6 +85,31 @@ class ProductImageServiceAuthorizationBoundaryTest {
         verifyNoInteractions(storage, events, catalog);
     }
 
+    @Test
+    void customerActorCannotInvokeVendorImageOperationsEvenWithForgedProductPermissions() {
+        var products = mock(ProductRepository.class);
+        var images = mock(ProductImageRepository.class);
+        var storage = mock(ObjectStoragePort.class);
+        var events = mock(CatalogChangeEventRepository.class);
+        var authorization = mock(AuthorizationContext.class);
+        var catalog = mock(CatalogService.class);
+        when(authorization.current()).thenReturn(new AuthorizationContext.Context(
+            "customer@global.test", null, null, null,
+            Set.of("PRODUCT_VIEW", "PRODUCT_UPDATE"), false, true, false));
+
+        var service = new ProductImageService(products, images, storage, events,
+            authorization, catalog, Clock.systemUTC());
+
+        assertForbidden(() -> service.listVendor(101L));
+        assertForbidden(() -> service.upload(101L, new byte[] {1, 2, 3},
+            "application/octet-stream", "Product image", "Customer actor probe"));
+        assertForbidden(() -> service.deactivate(101L, "image-1", "Customer actor probe"));
+        assertForbidden(() -> service.vendorImage(101L, "image-1"));
+
+        verify(authorization, times(4)).current();
+        verifyNoInteractions(products, images, storage, events, catalog);
+    }
+
     private static void assertForbidden(org.assertj.core.api.ThrowableAssert.ThrowingCallable action) {
         assertThatThrownBy(action).isInstanceOfSatisfying(ResponseStatusException.class,
             error -> org.assertj.core.api.Assertions.assertThat(error.getStatusCode())

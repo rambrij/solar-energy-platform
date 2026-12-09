@@ -2396,7 +2396,14 @@ class ServiceBoundaryMethodInventoryTest {
         assertThat(matrix).isRegularFile();
         assertThat(runtimeMatrix).isRegularFile();
 
-        String direct = referencedTestBody(Files.readString(directFile),
+        String directSource = Files.readString(directFile);
+        String customerActorDenied = referencedTestBody(directSource,
+            "customerActorCannotInvokeVendorImageOperationsEvenWithForgedProductPermissions");
+        assertThat(customerActorDenied).contains(
+            "PRODUCT_VIEW", "PRODUCT_UPDATE", "service.listVendor(", "service.upload(",
+            "service.deactivate(", "service.vendorImage(",
+            "verifyNoInteractions(products, images, storage, events, catalog)");
+        String direct = referencedTestBody(directSource,
             "vendorImageRejectsForeignImageIdBeforeObjectStorageRead");
         assertThat(direct).contains(
             "service.vendorImage(",

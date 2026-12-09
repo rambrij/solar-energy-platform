@@ -106,9 +106,8 @@ class CatalogPromotionAuthorizationBoundaryTest {
     void applyingDiscountWithoutPosDiscountGrantStopsBeforePolicyLookup() {
         var policy=mock(DiscountPolicyService.class);
         var pricing=mock(BillPricing.class);
-        var service=new SaleDiscountService(policy,pricing);
-        SecurityContextHolder.getContext().setAuthentication(
-            UsernamePasswordAuthenticationToken.authenticated("cashier",null,List.of()));
+        var auth=vendorWithout(Set.of());
+        var service=new SaleDiscountService(policy,pricing,auth);
 
         assertThatThrownBy(()->service.calculate(7L,
             List.of(new BillPricing.Input(11L,BigDecimal.TEN,1,BigDecimal.ZERO,BigDecimal.ZERO)),
@@ -116,6 +115,7 @@ class CatalogPromotionAuthorizationBoundaryTest {
             .isInstanceOf(ResponseStatusException.class)
             .hasFieldOrPropertyWithValue("status",HttpStatus.FORBIDDEN);
 
+        verify(auth).current();
         verifyNoInteractions(policy);
     }
 

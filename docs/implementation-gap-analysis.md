@@ -1190,3 +1190,12 @@ No new permission grant, role change, tenant-boundary change, database schema ch
 - No production source, permission, controller route, tenant/branch/resource predicate, outbox contract or business rule changed.
 - This closes one 11-method INV-SVC-008 evidence slice. GAP-01 remains **IN PROGRESS — NOT ACCEPTANCE-COMPLETE** because the complete INV-SVC-007 actor/tenant/branch/assigned-resource/operation/lifecycle cross-product and remaining INV-SVC-008 methods/caller classifications are still outstanding.
 
+
+
+## 115. GAP-01 vendor shipment tenant-selector continuation — 2026-12-09
+
+Added persisted vendor A/B shipment authorization evidence on `feature/phase1-implementation-gap-analysis`. The fixture uses separate persisted vendor identities, tenant-owned paid online orders, eligible unshipped orders, shipments, shipment events and serial assets, with equivalent `SHIPMENT_VIEW`-only role grants.
+
+The real vendor shipment queue, shipment list and shipment serial-asset endpoints are checked for both tenants while requests supply forged tenant headers. Each response is constrained to the authenticated vendor membership tenant; a guessed foreign shipment serial-assets ID returns 404. Attempts to create a shipment, capture serial assets or append an event with the view-only role return 403, with shipment, event, serial-asset and audit counts unchanged.
+
+The direct ShipmentService serial-assets permission denial is separately asserted before JDBC, and the service-boundary inventory gate checks its exact crosswalk/evidence links. No production policy, permission, schema or business behavior changed. This is one additional persisted selector/operation slice; INV-SVC-007, INV-SVC-008 and GAP-01 remain in progress pending exhaustive cross-product and method-by-method evidence reconciliation.

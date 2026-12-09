@@ -1943,4 +1943,64 @@ class ServiceBoundaryMethodInventoryTest {
         }
     }
 
+
+    @Test
+    void shipmentVendorSerialAssetEvidencePairsDirectDenialWithPersistedTenantSelectors() throws Exception {
+        Path inventory = locateInventory();
+        Path repositoryRoot = inventory.getParent().getParent().getParent();
+        Path testRoot = repositoryRoot.resolve("backend/src/test/java");
+        Path boundaryFile = testRoot.resolve(
+            "com/saumya/pos/fulfillment/ShipmentServiceAuthorizationBoundaryTest.java");
+        Path runtimeFile = testRoot.resolve(
+            "com/saumya/pos/RuntimeAuthorizationPersistedRoleTest.java");
+        Path matrix = inventory.getParent().resolve("GAP-01_AUTHORIZATION_MATRIX.md");
+        Path runtimeMatrix = repositoryRoot.resolve("backend/src/test/resources/runtime-authorization-matrix.json");
+        assertThat(boundaryFile).isRegularFile();
+        assertThat(runtimeFile).isRegularFile();
+        assertThat(matrix).isRegularFile();
+        assertThat(runtimeMatrix).isRegularFile();
+
+        String boundarySource = Files.readString(boundaryFile);
+        String directDenial = referencedTestBody(
+            boundarySource,"vendorSerialAssetsRejectsMissingShipmentViewBeforeTenantScopedRead");
+        assertThat(directDenial).contains("service.vendorSerialAssets(42L)",
+            "assertThatThrownBy(","isEqualTo(403)","verifyNoInteractions(db)");
+
+        String runtimeSource = Files.readString(runtimeFile);
+        String persistedSelectors = referencedTestBody(
+            runtimeSource,"persistedVendorShipmentTenantSelectorsStayInsideAuthenticatedMembershipAndShipmentGrant");
+        assertThat(persistedSelectors).contains(
+            "/api/v1/vendor/shipments/orders","get(shipmentRoot)","/serial-assets",
+            "andExpect(status().isNotFound())","andExpect(status().isForbidden())",
+            "shipment_serial_assets","vendor_access_audit_events");
+
+        List<String> matrixLines = Files.readAllLines(matrix);
+        String selectorRow = matrixLines.stream()
+            .filter(line -> line.startsWith("| 35 |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing persisted vendor shipment selector row"));
+        assertThat(selectorRow).contains(
+            "persistedVendorShipmentTenantSelectorsStayInsideAuthenticatedMembershipAndShipmentGrant");
+
+        String methodRow = matrixLines.stream()
+            .filter(line -> line.startsWith("| `ShipmentService#vendorSerialAssets`"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing ShipmentService#vendorSerialAssets crosswalk row"));
+        assertThat(methodRow).contains(
+            "ShipmentServiceAuthorizationBoundaryTest#vendorSerialAssetsRejectsMissingShipmentViewBeforeTenantScopedRead");
+
+        String inventoryText = Files.readString(inventory);
+        assertThat(inventoryText).contains(
+            "RuntimeAuthorizationPersistedRoleTest#persistedVendorShipmentTenantSelectorsStayInsideAuthenticatedMembershipAndShipmentGrant",
+            "ShipmentServiceAuthorizationBoundaryTest#vendorSerialAssetsRejectsMissingShipmentViewBeforeTenantScopedRead");
+        String runtimeScenarios = Files.readString(runtimeMatrix);
+        assertThat(runtimeScenarios).contains(
+            "GAP01-SHIPMENT-QUEUE-TENANT-A","GAP01-SHIPMENT-QUEUE-TENANT-B",
+            "GAP01-SHIPMENT-LIST-TENANT-A","GAP01-SHIPMENT-LIST-TENANT-B",
+            "GAP01-SHIPMENT-SERIAL-ASSETS-TENANT-A","GAP01-SHIPMENT-SERIAL-ASSETS-TENANT-B",
+            "GAP01-SHIPMENT-FOREIGN-SERIAL-ASSETS-DENIED",
+            "GAP01-SHIPMENT-VIEW-ONLY-CREATE-DENIED",
+            "GAP01-SHIPMENT-VIEW-ONLY-CAPTURE-DENIED",
+            "GAP01-SHIPMENT-VIEW-ONLY-EVENT-DENIED");
+    }
+
+
 }

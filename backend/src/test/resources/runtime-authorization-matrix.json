@@ -1066,6 +1066,106 @@
       "expected": 200,
       "test": "RuntimeAuthorizationPersistedRoleTest#persistedServiceSlaEscalationsStayInsideAuthenticatedVendorTenantAndOperationGrant",
       "assertion": "Vendor A can acknowledge its own escalation; status becomes ACKNOWLEDGED and one tenant-scoped event is appended."
+    },
+    {
+      "id": "GAP01-SHIPMENT-QUEUE-TENANT-A",
+      "actor": "VENDOR_A_SHIPMENT_VIEW_ONLY",
+      "endpoint": "GET /api/v1/vendor/shipments/orders",
+      "permission": "SHIPMENT_VIEW",
+      "scope": "PERSISTED_VENDOR_A_TENANT_PAID_ONLINE_ELIGIBLE_ORDERS",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedVendorShipmentTenantSelectorsStayInsideAuthenticatedMembershipAndShipmentGrant",
+      "assertion": "Vendor A receives its own unshipped paid online order while Vendor B's eligible order remains absent despite forged Vendor B tenant headers."
+    },
+    {
+      "id": "GAP01-SHIPMENT-QUEUE-TENANT-B",
+      "actor": "VENDOR_B_SHIPMENT_VIEW_ONLY",
+      "endpoint": "GET /api/v1/vendor/shipments/orders",
+      "permission": "SHIPMENT_VIEW",
+      "scope": "PERSISTED_VENDOR_B_TENANT_PAID_ONLINE_ELIGIBLE_ORDERS",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedVendorShipmentTenantSelectorsStayInsideAuthenticatedMembershipAndShipmentGrant",
+      "assertion": "Vendor B receives its own unshipped paid online order while Vendor A's eligible order remains absent despite forged Vendor A tenant headers."
+    },
+    {
+      "id": "GAP01-SHIPMENT-LIST-TENANT-A",
+      "actor": "VENDOR_A_SHIPMENT_VIEW_ONLY",
+      "endpoint": "GET /api/v1/vendor/shipments",
+      "permission": "SHIPMENT_VIEW",
+      "scope": "PERSISTED_VENDOR_A_TENANT_SHIPMENTS_AND_EVENTS",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedVendorShipmentTenantSelectorsStayInsideAuthenticatedMembershipAndShipmentGrant",
+      "assertion": "Vendor A's shipment list contains its tracking and shipment event projection but no Vendor B order, tracking or internal reason."
+    },
+    {
+      "id": "GAP01-SHIPMENT-LIST-TENANT-B",
+      "actor": "VENDOR_B_SHIPMENT_VIEW_ONLY",
+      "endpoint": "GET /api/v1/vendor/shipments",
+      "permission": "SHIPMENT_VIEW",
+      "scope": "PERSISTED_VENDOR_B_TENANT_SHIPMENTS_AND_EVENTS",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedVendorShipmentTenantSelectorsStayInsideAuthenticatedMembershipAndShipmentGrant",
+      "assertion": "Vendor B's shipment list contains its tracking and shipment event projection but no Vendor A order, tracking or internal reason."
+    },
+    {
+      "id": "GAP01-SHIPMENT-SERIAL-ASSETS-TENANT-A",
+      "actor": "VENDOR_A_SHIPMENT_VIEW_ONLY",
+      "endpoint": "GET /api/v1/vendor/shipments/{ownId}/serial-assets",
+      "permission": "SHIPMENT_VIEW",
+      "scope": "PERSISTED_VENDOR_A_TENANT_SHIPMENT_SERIAL_ASSETS",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedVendorShipmentTenantSelectorsStayInsideAuthenticatedMembershipAndShipmentGrant",
+      "assertion": "Vendor A can list serial assets for its own shipment; Vendor B serial values are absent."
+    },
+    {
+      "id": "GAP01-SHIPMENT-SERIAL-ASSETS-TENANT-B",
+      "actor": "VENDOR_B_SHIPMENT_VIEW_ONLY",
+      "endpoint": "GET /api/v1/vendor/shipments/{ownId}/serial-assets",
+      "permission": "SHIPMENT_VIEW",
+      "scope": "PERSISTED_VENDOR_B_TENANT_SHIPMENT_SERIAL_ASSETS",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedVendorShipmentTenantSelectorsStayInsideAuthenticatedMembershipAndShipmentGrant",
+      "assertion": "Vendor B can list serial assets for its own shipment; Vendor A serial values are absent."
+    },
+    {
+      "id": "GAP01-SHIPMENT-FOREIGN-SERIAL-ASSETS-DENIED",
+      "actor": "VENDOR_A_SHIPMENT_VIEW_ONLY",
+      "endpoint": "GET /api/v1/vendor/shipments/{foreignId}/serial-assets",
+      "permission": "SHIPMENT_VIEW",
+      "scope": "FOREIGN_VENDOR_TENANT_SHIPMENT_ID",
+      "expected": 404,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedVendorShipmentTenantSelectorsStayInsideAuthenticatedMembershipAndShipmentGrant",
+      "sideEffect": "Foreign tenant serial assets are not read or returned."
+    },
+    {
+      "id": "GAP01-SHIPMENT-VIEW-ONLY-CREATE-DENIED",
+      "actor": "VENDOR_A_SHIPMENT_VIEW_ONLY",
+      "endpoint": "POST /api/v1/vendor/orders/{eligibleOrderId}/shipments",
+      "permission": "SHIPMENT_UPDATE",
+      "scope": "PERSISTED_SHIPMENT_VIEW_WITHOUT_SHIPMENT_UPDATE",
+      "expected": 403,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedVendorShipmentTenantSelectorsStayInsideAuthenticatedMembershipAndShipmentGrant",
+      "sideEffect": "Shipment count and vendor shipment audit count remain unchanged."
+    },
+    {
+      "id": "GAP01-SHIPMENT-VIEW-ONLY-CAPTURE-DENIED",
+      "actor": "VENDOR_A_SHIPMENT_VIEW_ONLY",
+      "endpoint": "POST /api/v1/vendor/shipments/{ownId}/serial-assets",
+      "permission": "SHIPMENT_UPDATE",
+      "scope": "PERSISTED_SHIPMENT_VIEW_WITHOUT_SHIPMENT_UPDATE",
+      "expected": 403,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedVendorShipmentTenantSelectorsStayInsideAuthenticatedMembershipAndShipmentGrant",
+      "sideEffect": "Shipment serial-asset and audit counts remain unchanged."
+    },
+    {
+      "id": "GAP01-SHIPMENT-VIEW-ONLY-EVENT-DENIED",
+      "actor": "VENDOR_A_SHIPMENT_VIEW_ONLY",
+      "endpoint": "POST /api/v1/vendor/shipments/{ownId}/events",
+      "permission": "SHIPMENT_UPDATE",
+      "scope": "PERSISTED_SHIPMENT_VIEW_WITHOUT_SHIPMENT_UPDATE",
+      "expected": 403,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedVendorShipmentTenantSelectorsStayInsideAuthenticatedMembershipAndShipmentGrant",
+      "sideEffect": "Shipment event and audit counts remain unchanged."
     }
   ],
   "notApplicableResources": [
@@ -2576,25 +2676,25 @@
       "actor": "VENDOR",
       "scope": "TENANT_PAID_ONLINE_ORDER",
       "assignment": "ACTIVE_VENDOR_MEMBERSHIP_AND_SHIPMENT_UPDATE",
-      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; ShipmentControllerAuthorizationTest; ShipmentServiceAuthorizationBoundaryTest"
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; ShipmentControllerAuthorizationTest; ShipmentServiceAuthorizationBoundaryTest; RuntimeAuthorizationPersistedRoleTest#persistedVendorShipmentTenantSelectorsStayInsideAuthenticatedMembershipAndShipmentGrant"
     },
     "VendorShipmentController#eligibleOrders": {
       "actor": "VENDOR",
       "scope": "TENANT_PAID_ONLINE_ORDERS",
       "assignment": "ACTIVE_VENDOR_MEMBERSHIP_AND_SHIPMENT_VIEW",
-      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; ShipmentControllerAuthorizationTest; ShipmentServiceAuthorizationBoundaryTest"
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; ShipmentControllerAuthorizationTest; ShipmentServiceAuthorizationBoundaryTest; RuntimeAuthorizationPersistedRoleTest#persistedVendorShipmentTenantSelectorsStayInsideAuthenticatedMembershipAndShipmentGrant"
     },
     "VendorShipmentController#event": {
       "actor": "VENDOR",
       "scope": "TENANT_SHIPMENT_APPEND_ONLY_EVENTS",
       "assignment": "ACTIVE_VENDOR_MEMBERSHIP_AND_SHIPMENT_UPDATE",
-      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; ShipmentControllerAuthorizationTest; ShipmentServiceAuthorizationBoundaryTest"
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; ShipmentControllerAuthorizationTest; ShipmentServiceAuthorizationBoundaryTest; RuntimeAuthorizationPersistedRoleTest#persistedVendorShipmentTenantSelectorsStayInsideAuthenticatedMembershipAndShipmentGrant"
     },
     "VendorShipmentController#shipments": {
       "actor": "VENDOR",
       "scope": "TENANT_OWNED_SHIPMENTS",
       "assignment": "ACTIVE_VENDOR_MEMBERSHIP_AND_SHIPMENT_VIEW",
-      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; ShipmentControllerAuthorizationTest; ShipmentServiceAuthorizationBoundaryTest"
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; ShipmentControllerAuthorizationTest; ShipmentServiceAuthorizationBoundaryTest; RuntimeAuthorizationPersistedRoleTest#persistedVendorShipmentTenantSelectorsStayInsideAuthenticatedMembershipAndShipmentGrant"
     },
     "VendorSiteSurveyController#create": {
       "actor": "VENDOR",
@@ -2882,13 +2982,13 @@
       "actor": "VENDOR",
       "scope": "TENANT_SHIPMENT_SERIAL_ASSETS",
       "assignment": "ACTIVE_VENDOR_MEMBERSHIP_AND_SHIPMENT_VIEW",
-      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; ShipmentControllerAuthorizationTest; ShipmentServiceAuthorizationBoundaryTest"
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; ShipmentControllerAuthorizationTest; ShipmentServiceAuthorizationBoundaryTest; RuntimeAuthorizationPersistedRoleTest#persistedVendorShipmentTenantSelectorsStayInsideAuthenticatedMembershipAndShipmentGrant; ShipmentServiceAuthorizationBoundaryTest#vendorSerialAssetsRejectsMissingShipmentViewBeforeTenantScopedRead"
     },
     "VendorShipmentController#captureSerialAssets": {
       "actor": "VENDOR",
       "scope": "TENANT_PAID_ORDER_LINE_SERIAL_ASSET_CAPTURE",
       "assignment": "ACTIVE_VENDOR_MEMBERSHIP_AND_SHIPMENT_UPDATE",
-      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; ShipmentControllerAuthorizationTest; ShipmentServiceAuthorizationBoundaryTest"
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; ShipmentControllerAuthorizationTest; ShipmentServiceAuthorizationBoundaryTest; RuntimeAuthorizationPersistedRoleTest#persistedVendorShipmentTenantSelectorsStayInsideAuthenticatedMembershipAndShipmentGrant"
     },
     "CustomerShipmentController#customerSerialAssets": {
       "actor": "CUSTOMER",

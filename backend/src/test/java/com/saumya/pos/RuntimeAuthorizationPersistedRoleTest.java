@@ -4112,4 +4112,195 @@ class RuntimeAuthorizationPersistedRoleTest {
             Long.class)).isEqualTo(1L);
     }
 
+
+    @Test
+    @org.springframework.transaction.annotation.Transactional
+    void persistedVendorShipmentTenantSelectorsStayInsideAuthenticatedMembershipAndShipmentGrant() throws Exception {
+        String vendorA = "runtime.shipment.vendor.a@example.test";
+        String vendorB = "runtime.shipment.vendor.b@example.test";
+        String vendorPasswordA = "RuntimeVendorShipmentPasswordA!2026";
+        String vendorPasswordB = "RuntimeVendorShipmentPasswordB!2026";
+
+        long vendorAUserId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM users", Long.class);
+        db.update("INSERT INTO users(id,username,password_hash,enabled) VALUES(?,?,?,TRUE)",
+            vendorAUserId, vendorA, passwords.encode(vendorPasswordA));
+        long vendorBUserId = vendorAUserId + 1;
+        db.update("INSERT INTO users(id,username,password_hash,enabled) VALUES(?,?,?,TRUE)",
+            vendorBUserId, vendorB, passwords.encode(vendorPasswordB));
+
+        db.update("INSERT INTO employees(username,tenant_id,branch_id,enabled) VALUES(?,91001,91001,TRUE)",
+            vendorA);
+        db.update("INSERT INTO tenants(id,name,slug,legal_name,lifecycle_status) VALUES(91002,'Foreign Shipment Tenant','foreign-shipment-tenant','Foreign Shipment Tenant','ACTIVE')");
+        db.update("INSERT INTO branches(id,tenant_id,name) VALUES(91002,91002,'Foreign Shipment Branch')");
+        db.update("INSERT INTO employees(username,tenant_id,branch_id,enabled) VALUES(?,91002,91002,TRUE)",
+            vendorB);
+        new com.saumya.pos.isolation.TenantIsolationFixture(db,passwords)
+            .seedEntitlements(91002,vendorB);
+
+        db.update("""
+            INSERT INTO vendor_roles(tenant_id,role_key,display_name,active,created_by,updated_by)
+            VALUES(91001,'runtime-shipment-vendor-a-viewer','Runtime shipment SHIPMENT_VIEW only',TRUE,?,?),
+                  (91002,'runtime-shipment-vendor-b-viewer','Runtime shipment SHIPMENT_VIEW only',TRUE,?,?)
+            """,vendorA,vendorA,vendorB,vendorB);
+        Long roleA = db.queryForObject(
+            "SELECT id FROM vendor_roles WHERE tenant_id=91001 AND role_key='runtime-shipment-vendor-a-viewer'",
+            Long.class);
+        Long roleB = db.queryForObject(
+            "SELECT id FROM vendor_roles WHERE tenant_id=91002 AND role_key='runtime-shipment-vendor-b-viewer'",
+            Long.class);
+        db.update("""
+            INSERT INTO vendor_role_permissions(tenant_id,role_id,permission,created_by)
+            VALUES(91001,?,'SHIPMENT_VIEW',?),(91002,?,'SHIPMENT_VIEW',?)
+            """,roleA,vendorA,roleB,vendorB);
+        db.update("""
+            INSERT INTO employee_role_assignments(tenant_id,branch_id,username,role_id,active,assigned_by)
+            VALUES(91001,91001,?,?,TRUE,?),(91002,91002,?,?,TRUE,?)
+            """,vendorA,roleA,vendorA,vendorB,roleB,vendorB);
+
+        String customerA = "runtime.shipment.vendor.customer.a@example.test";
+        String customerB = "runtime.shipment.vendor.customer.b@example.test";
+        long customerAUserId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM users",Long.class);
+        db.update("INSERT INTO users(id,username,password_hash,enabled) VALUES(?,?,?,TRUE)",
+            customerAUserId,customerA,passwords.encode("RuntimeShipmentCustomerA!2026"));
+        long customerBUserId = customerAUserId + 1;
+        db.update("INSERT INTO users(id,username,password_hash,enabled) VALUES(?,?,?,TRUE)",
+            customerBUserId,customerB,passwords.encode("RuntimeShipmentCustomerB!2026"));
+        long customerAProfileId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM customer_profiles",Long.class);
+        db.update("INSERT INTO customer_profiles(id,user_id,display_name) VALUES(?,?,?)",
+            customerAProfileId,customerAUserId,"Runtime vendor shipment customer A");
+        long customerBProfileId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM customer_profiles",Long.class);
+        db.update("INSERT INTO customer_profiles(id,user_id,display_name) VALUES(?,?,?)",
+            customerBProfileId,customerBUserId,"Runtime vendor shipment customer B");
+
+        long productA = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM products",Long.class);
+        long productB = productA + 1;
+        db.update("""
+            INSERT INTO products(id,tenant_id,sku,name,price,tax_rate,published,version)
+            VALUES(?,91001,'RUNTIME-VENDOR-SHIPMENT-A','Runtime Vendor Shipment A',125.00,0.00,TRUE,0),
+                  (?,91002,'RUNTIME-VENDOR-SHIPMENT-B','Runtime Vendor Shipment B',125.00,0.00,TRUE,0)
+            """,productA,productB);
+
+        String shippedOrderA = "runtime-vendor-shipment-a";
+        String queueOrderA = "runtime-vendor-queue-a";
+        String shippedOrderB = "runtime-vendor-shipment-b";
+        String queueOrderB = "runtime-vendor-queue-b";
+        String insertOrder = """
+            INSERT INTO orders(id,tenant_id,customer_id,sales_channel,idempotency_key,
+                request_hash,total,tax_invoice,status,payment_method,created_at)
+            VALUES(?,?,?,'ONLINE',?,?,125.00,FALSE,'PAID','MOCK_UPI',CURRENT_TIMESTAMP)
+            """;
+        db.update(insertOrder,shippedOrderA,91001L,customerAProfileId,
+            "runtime-vendor-shipped-a-"+UUID.randomUUID(),"a".repeat(64));
+        db.update(insertOrder,queueOrderA,91001L,customerAProfileId,
+            "runtime-vendor-queue-a-"+UUID.randomUUID(),"b".repeat(64));
+        db.update(insertOrder,shippedOrderB,91002L,customerBProfileId,
+            "runtime-vendor-shipped-b-"+UUID.randomUUID(),"c".repeat(64));
+        db.update(insertOrder,queueOrderB,91002L,customerBProfileId,
+            "runtime-vendor-queue-b-"+UUID.randomUUID(),"d".repeat(64));
+
+        String insertItem = """
+            INSERT INTO order_items(tenant_id,order_id,product_id,name,quantity,price,tax_rate,tax,total,
+                list_price,discount,discount_percent,manual_discount)
+            VALUES(?,?,?, ?,1,125.00,0.00,0.00,125.00,125.00,0.00,0.00,0.00)
+            """;
+        db.update(insertItem,91001L,shippedOrderA,productA,"Runtime Vendor Shipment A");
+        db.update(insertItem,91001L,queueOrderA,productA,"Runtime Vendor Shipment A");
+        db.update(insertItem,91002L,shippedOrderB,productB,"Runtime Vendor Shipment B");
+        db.update(insertItem,91002L,queueOrderB,productB,"Runtime Vendor Shipment B");
+
+        db.update("""
+            INSERT INTO shipments(tenant_id,order_id,carrier,tracking_reference,tracking_url,created_by)
+            VALUES(91001,?,'Vendor A Carrier','VENDOR-A-TRACK','https://carrier.test/vendor-a',?),
+                  (91002,?,'Vendor B Carrier','VENDOR-B-TRACK','https://carrier.test/vendor-b',?)
+            """,shippedOrderA,vendorA,shippedOrderB,vendorB);
+        long shipmentA = db.queryForObject(
+            "SELECT id FROM shipments WHERE tenant_id=91001 AND order_id=?",Long.class,shippedOrderA);
+        long shipmentB = db.queryForObject(
+            "SELECT id FROM shipments WHERE tenant_id=91002 AND order_id=?",Long.class,shippedOrderB);
+
+        db.update("""
+            INSERT INTO shipment_events(tenant_id,shipment_id,event_code,description,reason,actor_username)
+            VALUES(91001,?,'IN_TRANSIT','Vendor A shipment in transit','Vendor A internal reason',?),
+                  (91002,?,'DELIVERED','Vendor B shipment delivered','Vendor B internal reason',?)
+            """,shipmentA,vendorA,shipmentB,vendorB);
+        db.update("""
+            INSERT INTO shipment_serial_assets(tenant_id,shipment_id,order_id,product_id,serial_number,recorded_by,reason)
+            VALUES(91001,?,?,?,'VENDOR-SERIAL-A',?,'Vendor A serial reason'),
+                  (91002,?,?,?,'VENDOR-SERIAL-B',?,'Vendor B serial reason')
+            """,shipmentA,shippedOrderA,productA,vendorA,shipmentB,shippedOrderB,productB,vendorB);
+
+        String tokenA = bearerToken(vendorA,vendorPasswordA);
+        String tokenB = bearerToken(vendorB,vendorPasswordB);
+        String shipmentRoot = "/api/v1/vendor/shipments";
+
+        String eligibleAResponse = mvc.perform(get(shipmentRoot + "/orders")
+                .header("Authorization","Bearer " + tokenA)
+                .header("X-Tenant-ID","91002").header("X-Tenant-Id","91002"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(eligibleAResponse).contains(queueOrderA).doesNotContain(queueOrderB);
+        String eligibleBResponse = mvc.perform(get(shipmentRoot + "/orders")
+                .header("Authorization","Bearer " + tokenB)
+                .header("X-Tenant-ID","91001").header("X-Tenant-Id","91001"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(eligibleBResponse).contains(queueOrderB).doesNotContain(queueOrderA);
+
+        String shipmentsAResponse = mvc.perform(get(shipmentRoot)
+                .header("Authorization","Bearer " + tokenA).header("X-Tenant-ID","91002"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(shipmentsAResponse).contains(shippedOrderA,"VENDOR-A-TRACK","Vendor A shipment in transit")
+            .doesNotContain(shippedOrderB,"VENDOR-B-TRACK","Vendor B internal reason");
+        String shipmentsBResponse = mvc.perform(get(shipmentRoot)
+                .header("Authorization","Bearer " + tokenB).header("X-Tenant-ID","91001"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(shipmentsBResponse).contains(shippedOrderB,"VENDOR-B-TRACK","Vendor B shipment delivered")
+            .doesNotContain(shippedOrderA,"VENDOR-A-TRACK","Vendor A internal reason");
+
+        String serialsAResponse = mvc.perform(get(shipmentRoot + "/" + shipmentA + "/serial-assets")
+                .header("Authorization","Bearer " + tokenA).header("X-Tenant-ID","91002"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(serialsAResponse).contains("VENDOR-SERIAL-A").doesNotContain("VENDOR-SERIAL-B");
+        String serialsBResponse = mvc.perform(get(shipmentRoot + "/" + shipmentB + "/serial-assets")
+                .header("Authorization","Bearer " + tokenB).header("X-Tenant-ID","91001"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(serialsBResponse).contains("VENDOR-SERIAL-B").doesNotContain("VENDOR-SERIAL-A");
+        mvc.perform(get(shipmentRoot + "/" + shipmentB + "/serial-assets")
+                .header("Authorization","Bearer " + tokenA))
+            .andExpect(status().isNotFound());
+
+        long shipmentsBefore = db.queryForObject(
+            "SELECT COUNT(*) FROM shipments WHERE tenant_id IN (91001,91002)",Long.class);
+        long eventsBefore = db.queryForObject(
+            "SELECT COUNT(*) FROM shipment_events WHERE tenant_id IN (91001,91002)",Long.class);
+        long serialAssetsBefore = db.queryForObject(
+            "SELECT COUNT(*) FROM shipment_serial_assets WHERE tenant_id IN (91001,91002)",Long.class);
+        long auditBefore = db.queryForObject(
+            "SELECT COUNT(*) FROM vendor_access_audit_events WHERE tenant_id IN (91001,91002)",Long.class);
+
+        String createBody = json.writeValueAsString(Map.of(
+            "carrier","Denied Carrier","trackingReference","DENIED-TRACK","reason","View-only role"));
+        mvc.perform(post("/api/v1/vendor/orders/" + queueOrderA + "/shipments").with(csrf())
+                .header("Authorization","Bearer " + tokenA).contentType(APPLICATION_JSON).content(createBody))
+            .andExpect(status().isForbidden());
+        String captureBody = json.writeValueAsString(Map.of(
+            "productId",productA,"serialNumbers",List.of("DENIED-SERIAL"),"reason","View-only role"));
+        mvc.perform(post(shipmentRoot + "/" + shipmentA + "/serial-assets").with(csrf())
+                .header("Authorization","Bearer " + tokenA).contentType(APPLICATION_JSON).content(captureBody))
+            .andExpect(status().isForbidden());
+        String eventBody = json.writeValueAsString(Map.of(
+            "eventCode","DELIVERED","description","Denied event","reason","View-only role"));
+        mvc.perform(post(shipmentRoot + "/" + shipmentA + "/events").with(csrf())
+                .header("Authorization","Bearer " + tokenA).contentType(APPLICATION_JSON).content(eventBody))
+            .andExpect(status().isForbidden());
+
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM shipments WHERE tenant_id IN (91001,91002)",Long.class)).isEqualTo(shipmentsBefore);
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM shipment_events WHERE tenant_id IN (91001,91002)",Long.class)).isEqualTo(eventsBefore);
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM shipment_serial_assets WHERE tenant_id IN (91001,91002)",Long.class)).isEqualTo(serialAssetsBefore);
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM vendor_access_audit_events WHERE tenant_id IN (91001,91002)",Long.class)).isEqualTo(auditBefore);
+    }
+
+
 }

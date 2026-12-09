@@ -166,4 +166,20 @@ class ShipmentServiceAuthorizationBoundaryTest {
    .isInstanceOfSatisfying(ResponseStatusException.class,e->assertThat(e.getStatusCode().value()).isEqualTo(404));
   verifyNoInteractions(db);
  }
+
+    @Test
+    void vendorSerialAssetsRejectsMissingShipmentViewBeforeTenantScopedRead() {
+        var db = mock(JdbcTemplate.class);
+        var auth = mock(AuthorizationContext.class);
+        when(auth.current()).thenReturn(new AuthorizationContext.Context(
+            "vendor@test",7L,3L,"7:vendor@test",Set.of("POS_VIEW"),false,false,true));
+        var service = new ShipmentService(db,auth,mock(OrderHistoryService.class));
+
+        assertThatThrownBy(() -> service.vendorSerialAssets(42L))
+            .isInstanceOfSatisfying(ResponseStatusException.class,
+                error -> assertThat(error.getStatusCode().value()).isEqualTo(403));
+        verifyNoInteractions(db);
+    }
+
+
 }

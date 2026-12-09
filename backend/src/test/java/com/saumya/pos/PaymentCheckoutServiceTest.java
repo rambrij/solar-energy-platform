@@ -164,6 +164,69 @@ class PaymentCheckoutServiceTest {
  }
 
 
+    @Test
+    void posTenderMutationsRejectMissingOperationGrantBeforeOrderLookup() {
+        class DenyingGrantPosService extends PosService {
+            private final List<String> expected;
+
+            DenyingGrantPosService(String... expected) {
+                super(null, null, null);
+                this.expected = List.of(expected);
+            }
+
+            @Override
+            public Scope scope() {
+                return new Scope(7, 9, "cashier");
+            }
+
+            @Override
+            public void authorize(Scope scope, String actor, String... permissions) {
+                assertThat(actor).isEqualTo("cashier");
+                assertThat(permissions).containsExactlyElementsOf(expected);
+                throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.FORBIDDEN, "Missing operation grant");
+            }
+        }
+
+        var tenderOrders = mock(DraftRepository.class);
+        var tenderAttempts = mock(PaymentAttemptRepository.class);
+        var tenderService = new PaymentCheckoutService(tenderOrders, null, tenderAttempts, policy(),
+            null, null, null,
+            new DenyingGrantPosService("POS_VIEW", "POS_SALE_CREATE", "POS_TENDER_EXTERNAL_RECORD"),
+            Clock.systemUTC());
+        assertDenied(() -> tenderService.tender("cashier", "tender-order", "tender-key-1234",
+            new PaymentCheckoutService.TenderRequest("UPI", BigDecimal.TEN, null)));
+        verifyNoInteractions(tenderOrders, tenderAttempts);
+
+        var cashOrders = mock(DraftRepository.class);
+        var cashAttempts = mock(PaymentAttemptRepository.class);
+        var cashTenderService = new PaymentCheckoutService(cashOrders, null, cashAttempts, policy(),
+            null, null, null,
+            new DenyingGrantPosService("POS_VIEW", "POS_SALE_CREATE", "POS_TENDER_CASH_RECORD"),
+            Clock.systemUTC());
+        assertDenied(() -> cashTenderService.tender("cashier", "cash-order", "cash-key-1234",
+            new PaymentCheckoutService.TenderRequest("CASH", BigDecimal.TEN, BigDecimal.TEN)));
+        verifyNoInteractions(cashOrders, cashAttempts);
+
+        var finalizeOrders = mock(DraftRepository.class);
+        var finalizeAttempts = mock(PaymentAttemptRepository.class);
+        var finalizeService = new PaymentCheckoutService(finalizeOrders, null, finalizeAttempts, policy(),
+            null, null, null, new DenyingGrantPosService("POS_VIEW", "POS_SALE_CREATE"),
+            Clock.systemUTC());
+        assertDenied(() -> finalizeService.finalizeTenders("cashier", "finalize-order"));
+        verifyNoInteractions(finalizeOrders, finalizeAttempts);
+
+        var unknownOrders = mock(DraftRepository.class);
+        var unknownAttempts = mock(PaymentAttemptRepository.class);
+        var unknownService = new PaymentCheckoutService(unknownOrders, null, unknownAttempts, policy(),
+            null, null, null,
+            new DenyingGrantPosService("POS_VIEW", "POS_TENDER_EXTERNAL_RECORD"),
+            Clock.systemUTC());
+        assertDenied(() -> unknownService.unknown("cashier", "unknown-order", "attempt-1"));
+        verifyNoInteractions(unknownOrders, unknownAttempts);
+    }
+
+
  @Test
  void paymentReviewQueueLoadsEachOrderWithTheAttemptTenantAndNeverUsesGlobalIdLookup() {
   var paymentAttempts=mock(PaymentAttemptRepository.class);

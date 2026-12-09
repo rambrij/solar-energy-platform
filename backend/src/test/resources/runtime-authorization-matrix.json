@@ -1166,6 +1166,56 @@
       "expected": 403,
       "test": "RuntimeAuthorizationPersistedRoleTest#persistedVendorShipmentTenantSelectorsStayInsideAuthenticatedMembershipAndShipmentGrant",
       "sideEffect": "Shipment event and audit counts remain unchanged."
+    },
+    {
+      "id": "GAP01-POS-TENDER-BRANCH-A-OWN",
+      "actor": "POS_VIEW_BRANCH_A_ASSIGNED_REGISTER",
+      "endpoint": "GET /api/v1/vendor/pos/sales/{orderId}/tenders",
+      "permission": "POS_VIEW",
+      "scope": "PERSISTED_TENANT_91001_BRANCH_91001_REGISTER_910910011",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedRoleIsBoundToSameTenantBranchAndAssignedRegisterResources",
+      "assertion": "The assigned Branch A cashier receives its own tender summary and only the BRANCH-A-PRIVATE-MERCHANT reference."
+    },
+    {
+      "id": "GAP01-POS-TENDER-BRANCH-B-OWN",
+      "actor": "POS_VIEW_BRANCH_B_ASSIGNED_REGISTER",
+      "endpoint": "GET /api/v1/vendor/pos/sales/{orderId}/tenders",
+      "permission": "POS_VIEW",
+      "scope": "PERSISTED_TENANT_91001_BRANCH_91003_REGISTER_910910013",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedRoleIsBoundToSameTenantBranchAndAssignedRegisterResources",
+      "assertion": "The assigned Branch B cashier receives its own tender summary and only the BRANCH-B-PRIVATE-MERCHANT reference."
+    },
+    {
+      "id": "GAP01-POS-TENDER-CROSS-BRANCH-A-TO-B",
+      "actor": "POS_VIEW_BRANCH_A_ASSIGNED_REGISTER",
+      "endpoint": "GET /api/v1/vendor/pos/sales/{foreignOrderId}/tenders",
+      "permission": "POS_VIEW",
+      "scope": "SAME_TENANT_FOREIGN_BRANCH_B_ORDER_ID",
+      "expected": 404,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedRoleIsBoundToSameTenantBranchAndAssignedRegisterResources",
+      "sideEffect": "Branch B payment and merchant details are not projected to the Branch A actor."
+    },
+    {
+      "id": "GAP01-POS-TENDER-CROSS-BRANCH-B-TO-A",
+      "actor": "POS_VIEW_BRANCH_B_ASSIGNED_REGISTER",
+      "endpoint": "GET /api/v1/vendor/pos/sales/{foreignOrderId}/tenders",
+      "permission": "POS_VIEW",
+      "scope": "SAME_TENANT_FOREIGN_BRANCH_A_ORDER_ID",
+      "expected": 404,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedRoleIsBoundToSameTenantBranchAndAssignedRegisterResources",
+      "sideEffect": "Branch A payment and merchant details are not projected to the Branch B actor."
+    },
+    {
+      "id": "GAP01-POS-TENDER-UNASSIGNED-REGISTER-DENIED",
+      "actor": "SAME_ROLE_POS_VIEW_NO_ACTIVE_REGISTER",
+      "endpoint": "GET /api/v1/vendor/pos/sales/{orderId}/tenders",
+      "permission": "POS_VIEW",
+      "scope": "SAME_TENANT_BRANCH_A_ORDER_WITHOUT_REGISTER_ASSIGNMENT",
+      "expected": 403,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedRoleIsBoundToSameTenantBranchAndAssignedRegisterResources",
+      "sideEffect": "The unassigned same-role peer receives no tender summary and the payment-attempt row count remains unchanged."
     }
   ],
   "notApplicableResources": [

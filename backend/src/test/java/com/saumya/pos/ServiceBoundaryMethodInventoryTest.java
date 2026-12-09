@@ -2135,4 +2135,104 @@ class ServiceBoundaryMethodInventoryTest {
     }
 
 
+    @Test
+    void paymentCheckoutTenderMethodsRequireOperationGrantBeforeOrderAndTenderReads() throws Exception {
+        Path inventory = locateInventory();
+        Path repositoryRoot = inventory.getParent().getParent().getParent();
+        Path testRoot = repositoryRoot.resolve("backend/src/test/java");
+        Path serviceFile = repositoryRoot.resolve(
+            "backend/src/main/java/com/saumya/pos/checkout/PaymentCheckoutService.java");
+        Path unitFile = testRoot.resolve("com/saumya/pos/PaymentCheckoutServiceTest.java");
+        Path runtimeFile = testRoot.resolve("com/saumya/pos/RuntimeAuthorizationPersistedRoleTest.java");
+        Path matrix = inventory.getParent().resolve("GAP-01_AUTHORIZATION_MATRIX.md");
+        Path runtimeMatrix = repositoryRoot.resolve("backend/src/test/resources/runtime-authorization-matrix.json");
+        assertThat(serviceFile).isRegularFile();
+        assertThat(unitFile).isRegularFile();
+        assertThat(runtimeFile).isRegularFile();
+        assertThat(matrix).isRegularFile();
+        assertThat(runtimeMatrix).isRegularFile();
+
+        String service = Files.readString(serviceFile);
+        String unitTest = referencedTestBody(Files.readString(unitFile),
+            "posTenderMutationsRejectMissingOperationGrantBeforeOrderLookup");
+        assertThat(unitTest).contains(
+            "tenderService.tender(",
+            "cashTenderService.tender(",
+            "finalizeService.finalizeTenders(",
+            "unknownService.unknown(",
+            "POS_TENDER_EXTERNAL_RECORD",
+            "POS_TENDER_CASH_RECORD",
+            "assertDenied(",
+            "verifyNoInteractions(");
+
+        int tenderStart = service.indexOf("public TenderSummary tender(");
+        int finalizeStart = service.indexOf("public TenderSummary finalizeTenders(", tenderStart);
+        assertThat(tenderStart).isGreaterThanOrEqualTo(0);
+        assertThat(finalizeStart).isGreaterThan(tenderStart);
+        assertInSourceOrder(service.substring(tenderStart, finalizeStart),
+            "PaymentCheckoutService#tender must require operation grants before order lookup",
+            "retail.authorize(scope,username,\"POS_VIEW\",\"POS_SALE_CREATE\",",
+            "var order=owned(username,id,false);");
+
+        int finalizeEnd = service.indexOf("public record View(", finalizeStart);
+        assertThat(finalizeEnd).isGreaterThan(finalizeStart);
+        assertInSourceOrder(service.substring(finalizeStart, finalizeEnd),
+            "PaymentCheckoutService#finalizeTenders must require operation grants before order lookup",
+            "retail.authorize(scope,username,\"POS_VIEW\",\"POS_SALE_CREATE\")",
+            "var order=owned(username,id,false);");
+
+        int unknownStart = service.indexOf("public View unknown(", finalizeEnd);
+        int reviewStart = service.indexOf("private DraftOrder supervisorOrder(", unknownStart);
+        assertThat(unknownStart).isGreaterThan(finalizeEnd);
+        assertThat(reviewStart).isGreaterThan(unknownStart);
+        assertInSourceOrder(service.substring(unknownStart, reviewStart),
+            "PaymentCheckoutService#unknown must require its external-tender grant before order lookup",
+            "retail.authorize(scope,username,\"POS_VIEW\",\"POS_TENDER_EXTERNAL_RECORD\")",
+            "var order = owned(username, id, false);");
+
+        String persistedTest = referencedTestBody(Files.readString(runtimeFile),
+            "persistedRoleIsBoundToSameTenantBranchAndAssignedRegisterResources");
+        assertThat(persistedTest).contains(
+            "runtime-pos-tender-branch-a",
+            "runtime-pos-tender-branch-b",
+            "BRANCH-A-PRIVATE-MERCHANT",
+            "BRANCH-B-PRIVATE-MERCHANT",
+            "unassignedPeerToken",
+            "status().isForbidden()",
+            "status().isNotFound()");
+
+        String runtimeMatrixText = Files.readString(runtimeMatrix);
+        assertThat(runtimeMatrixText).contains(
+            "GAP01-POS-TENDER-BRANCH-A-OWN",
+            "GAP01-POS-TENDER-BRANCH-B-OWN",
+            "GAP01-POS-TENDER-CROSS-BRANCH-A-TO-B",
+            "GAP01-POS-TENDER-CROSS-BRANCH-B-TO-A",
+            "GAP01-POS-TENDER-UNASSIGNED-REGISTER-DENIED");
+
+        List<String> matrixLines = Files.readAllLines(matrix);
+        for (String method : List.of("tender", "finalizeTenders", "unknown")) {
+            String row = matrixLines.stream()
+                .filter(line -> line.startsWith("| `PaymentCheckoutService#" + method + "`"))
+                .findFirst().orElseThrow(() -> new AssertionError("Missing PaymentCheckoutService#" + method));
+            assertThat(row).contains(
+                "PaymentCheckoutServiceTest#posTenderMutationsRejectMissingOperationGrantBeforeOrderLookup",
+                "ServiceBoundaryMethodInventoryTest#paymentCheckoutTenderMethodsRequireOperationGrantBeforeOrderAndTenderReads",
+                "DIRECT");
+        }
+        String statusRow = matrixLines.stream()
+            .filter(line -> line.startsWith("| `PaymentCheckoutService#tenderStatus`")).findFirst()
+            .orElseThrow(() -> new AssertionError("Missing PaymentCheckoutService#tenderStatus"));
+        assertThat(statusRow).contains(
+            "RuntimeAuthorizationPersistedRoleTest#persistedRoleIsBoundToSameTenantBranchAndAssignedRegisterResources",
+            "ServiceBoundaryMethodInventoryTest#paymentCheckoutTenderMethodsRequireOperationGrantBeforeOrderAndTenderReads");
+        assertThat(matrixLines).anyMatch(line -> line.startsWith("| 36 |"));
+
+        String inventoryText = Files.readString(inventory);
+        assertThat(inventoryText).contains(
+            "PaymentCheckoutServiceTest#posTenderMutationsRejectMissingOperationGrantBeforeOrderLookup",
+            "RuntimeAuthorizationPersistedRoleTest#persistedRoleIsBoundToSameTenantBranchAndAssignedRegisterResources",
+            "ServiceBoundaryMethodInventoryTest#paymentCheckoutTenderMethodsRequireOperationGrantBeforeOrderAndTenderReads",
+            "### 10.86");
+    }
+
 }

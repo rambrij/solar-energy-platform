@@ -352,6 +352,62 @@ class RuntimeAuthorizationPersistedRoleTest {
             VALUES('runtime-assigned-session',91001,91001,?,910910011,'OPEN',0.00),
                   ('runtime-unassigned-session',91001,91001,?,910910012,'OPEN',0.00)
             """, USER, USER);
+
+        // Payment/tender reads follow the same authenticated tenant, branch,
+        // cashier and persisted register-assignment boundary as session reads.
+        db.update("INSERT INTO registers(id,tenant_id,branch_id) VALUES(910910013,91001,91003)");
+        db.update("""
+            INSERT INTO employee_register_assignments(tenant_id,branch_id,username,register_id,active,assigned_by)
+            VALUES(91001,91003,?,910910013,TRUE,?)
+            """, branchUser, USER);
+        db.update("""
+            INSERT INTO pos_sessions(id,tenant_id,branch_id,cashier,register_id,state,opening_float)
+            VALUES('runtime-branch-b-payment-session',91001,91003,?,910910013,'OPEN',0.00)
+            """, branchUser);
+
+        java.sql.Timestamp tenderDraftExpiry = java.sql.Timestamp.from(Instant.now().plusSeconds(3600));
+        db.update("""
+            INSERT INTO orders(id,tenant_id,branch_id,cashier,session_id,sales_channel,
+                idempotency_key,request_hash,total,tax_invoice,status,expires_at,stock_branch_id)
+            VALUES('runtime-pos-tender-branch-a',91001,91001,?,'runtime-assigned-session','IN_STORE',
+                'runtime-pos-tender-branch-a-key',?,10.00,FALSE,'DRAFT',?,91001),
+                  ('runtime-pos-tender-branch-b',91001,91003,?,'runtime-branch-b-payment-session','IN_STORE',
+                'runtime-pos-tender-branch-b-key',?,20.00,FALSE,'DRAFT',?,91003)
+            """, USER, "a".repeat(64), tenderDraftExpiry,
+            branchUser, "b".repeat(64), tenderDraftExpiry);
+        db.update("""
+            INSERT INTO vendor_payment_attempts(id,tenant_id,order_id,method,merchant_account,state,amount,
+                created_at,idempotency_key,request_hash,order_total,payment_mode,provider_key)
+            VALUES(?,91001,'runtime-pos-tender-branch-a','UPI','BRANCH-A-PRIVATE-MERCHANT','CONFIRMED',?,?,?, ?,?,'MOCK','MOCK'),
+                  (?,91001,'runtime-pos-tender-branch-b','UPI','BRANCH-B-PRIVATE-MERCHANT','CONFIRMED',?,?,?, ?,?,'MOCK','MOCK')
+            """,
+            UUID.randomUUID().toString(), new BigDecimal("10.00"), java.sql.Timestamp.from(Instant.now()),
+            "runtime-pos-tender-a-" + UUID.randomUUID(), "c".repeat(64), new BigDecimal("10.00"),
+            UUID.randomUUID().toString(), new BigDecimal("20.00"), java.sql.Timestamp.from(Instant.now()),
+            "runtime-pos-tender-b-" + UUID.randomUUID(), "d".repeat(64), new BigDecimal("20.00"));
+
+        JsonNode branchATenders = json.readTree(mvc.perform(
+                get("/api/v1/vendor/pos/sales/runtime-pos-tender-branch-a/tenders")
+                    .header("Authorization", "Bearer " + tenantBranchToken))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(branchATenders.path("tenders")).hasSize(1);
+        assertThat(branchATenders.toString()).contains("BRANCH-A-PRIVATE-MERCHANT")
+            .doesNotContain("BRANCH-B-PRIVATE-MERCHANT");
+
+        JsonNode branchBTenders = json.readTree(mvc.perform(
+                get("/api/v1/vendor/pos/sales/runtime-pos-tender-branch-b/tenders")
+                    .header("Authorization", "Bearer " + secondBranchToken))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(branchBTenders.path("tenders")).hasSize(1);
+        assertThat(branchBTenders.toString()).contains("BRANCH-B-PRIVATE-MERCHANT")
+            .doesNotContain("BRANCH-A-PRIVATE-MERCHANT");
+
+        mvc.perform(get("/api/v1/vendor/pos/sales/runtime-pos-tender-branch-b/tenders")
+                .header("Authorization", "Bearer " + tenantBranchToken))
+            .andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/vendor/pos/sales/runtime-pos-tender-branch-a/tenders")
+                .header("Authorization", "Bearer " + secondBranchToken))
+            .andExpect(status().isNotFound());
         mvc.perform(get("/api/v1/vendor/pos/sessions/runtime-assigned-session")
                 .header("Authorization", "Bearer " + tenantBranchToken))
             .andExpect(status().isOk());
@@ -395,6 +451,16 @@ class RuntimeAuthorizationPersistedRoleTest {
             VALUES(91001,91001,?,?,TRUE,?)
             """, unassignedPeer, sameRoleId, USER);
         String unassignedPeerToken = bearerToken(unassignedPeer, unassignedPeerPassword);
+        long tenderAttemptsBeforeUnassignedRead = db.queryForObject(
+            "SELECT COUNT(*) FROM vendor_payment_attempts WHERE tenant_id=91001 AND order_id='runtime-pos-tender-branch-a'",
+            Long.class);
+        mvc.perform(get("/api/v1/vendor/pos/sales/runtime-pos-tender-branch-a/tenders")
+                .header("Authorization", "Bearer " + unassignedPeerToken))
+            .andExpect(status().isForbidden());
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM vendor_payment_attempts WHERE tenant_id=91001 AND order_id='runtime-pos-tender-branch-a'",
+            Long.class)).isEqualTo(tenderAttemptsBeforeUnassignedRead);
+
         mvc.perform(get("/api/v1/vendor/pos/sessions/runtime-assigned-session")
                 .header("Authorization", "Bearer " + unassignedPeerToken))
             .andExpect(status().isNotFound());

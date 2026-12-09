@@ -2068,7 +2068,8 @@ class ServiceBoundaryMethodInventoryTest {
             if (!line.startsWith("| `ShipmentService#")) continue;
             String[] cells = line.split("\\|",-1);
             assertThat(cells).hasSize(7);
-            String method = cells[1].trim().replace("`","");
+            String methodKey = cells[1].trim().replace("`","");
+            String method = methodKey.substring(methodKey.lastIndexOf('#') + 1);
             boolean vendorMethod = vendorMethods.contains(method);
             boolean customerMethod = customerMethods.contains(method);
             assertThat(vendorMethod || customerMethod)

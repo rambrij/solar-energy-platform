@@ -1251,6 +1251,62 @@ class ServiceBoundaryMethodInventoryTest {
             "CartService#restore");
     }
 
+    @Test
+    void returnServiceMethodEvidencePairsAllPublicMethodsWithDenialBeforeSideEffects() throws Exception {
+        Path inventory = locateInventory();
+        Path repositoryRoot = inventory.getParent().getParent().getParent();
+        Path testRoot = repositoryRoot.resolve("backend/src/test/java");
+        Path testFile = testRoot.resolve(
+            "com/saumya/pos/returns/ReturnServiceAuthorizationBoundaryTest.java");
+        Path matrix = inventory.getParent().resolve("GAP-01_AUTHORIZATION_MATRIX.md");
+        assertThat(testFile).isRegularFile();
+        assertThat(matrix).isRegularFile();
+
+        String source = Files.readString(testFile);
+        String denial = referencedTestBody(
+            source, "everyPublicReturnEntryPointDeniesBeforeRepositoryAndInventoryAccess");
+        String denialHelper = referencedTestBody(source, "assertDenied");
+        assertThat(denial)
+            .contains("assertDenied(",
+                "verifyNoInteractions(cases, items, events, sales, stock)");
+        assertThat(denialHelper)
+            .contains("assertThatThrownBy(operation)", "HttpStatus.FORBIDDEN");
+
+        List<String> rows = Files.readAllLines(matrix);
+        int start = rows.indexOf("## 5. Method-level evidence crosswalk");
+        int end = rows.indexOf("## 6. INV-SVC-008 method-level acceptance rules");
+        assertThat(start).isGreaterThanOrEqualTo(0);
+        assertThat(end).isGreaterThan(start);
+
+        var required = new TreeSet<String>();
+        int checkedRows = 0;
+        for (String line : rows.subList(start, end)) {
+            if (!line.startsWith("| `ReturnService#")) continue;
+            String[] cells = line.split("\\|", -1);
+            assertThat(cells).hasSizeGreaterThan(6);
+            String methodKey = cells[1].trim().replace(String.valueOf((char) 96), "");
+            String methodName = methodKey.substring(methodKey.lastIndexOf('#') + 1);
+            String classification = cells[5].trim().replace(String.valueOf((char) 96), "");
+            assertThat(classification).startsWith("DIRECT");
+            assertThat(cells[4])
+                .contains("ReturnServiceAuthorizationBoundaryTest#everyPublicReturnEntryPointDeniesBeforeRepositoryAndInventoryAccess");
+            assertThat(invocationOrReference(denial, methodName))
+                .as("%s must be directly invoked by its linked 403/no-side-effect test", methodKey)
+                .isTrue();
+            required.add(methodKey);
+            checkedRows++;
+        }
+
+        assertThat(checkedRows).isEqualTo(5);
+        assertThat(required).containsExactlyInAnyOrder(
+            "ReturnService#eligibility",
+            "ReturnService#create",
+            "ReturnService#review",
+            "ReturnService#inspect",
+            "ReturnService#get");
+    }
+
+
     private static boolean invocationOrReference(String source, String method) {
         var invocation = java.util.regex.Pattern.compile(
             "(?<![A-Za-z0-9_$])(?:[A-Za-z_$][A-Za-z0-9_$]*\\s*\\.\\s*)?"

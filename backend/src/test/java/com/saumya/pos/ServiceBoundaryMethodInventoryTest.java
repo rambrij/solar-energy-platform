@@ -688,20 +688,29 @@ class ServiceBoundaryMethodInventoryTest {
 
 
     @Test
-    void vendorCustomerAssociationPortHasOnlyVerifiedConsentProductionCaller() throws Exception {
+    void vendorCustomerAssociationPortHasOnlyVerifiedConsentProductionCallers() throws Exception {
         Path inventory = locateInventory();
         Path repositoryRoot = inventory.getParent().getParent().getParent();
         Path productionRoot = repositoryRoot.resolve("backend/src/main/java");
         Path testsRoot = repositoryRoot.resolve("backend/src/test/java");
         Path customerAssociationFile = productionRoot.resolve(
             "com/saumya/pos/checkout/CustomerAssociationService.java");
+        Path marketplaceServiceFile = productionRoot.resolve(
+            "com/saumya/pos/marketplace/MarketplaceEnquiryService.java");
+        Path marketplaceControllerFile = productionRoot.resolve(
+            "com/saumya/pos/marketplace/MarketplaceEnquiryController.java");
         Path vendorCustomerFile = productionRoot.resolve(
             "com/saumya/pos/customer/VendorCustomerService.java");
         Path vendorCustomerTests = testsRoot.resolve(
             "com/saumya/pos/VendorCustomerServiceTest.java");
+        Path marketplaceTests = testsRoot.resolve(
+            "com/saumya/pos/MarketplaceEnquiryServiceAuthorizationBoundaryTest.java");
         assertThat(customerAssociationFile).isRegularFile();
+        assertThat(marketplaceServiceFile).isRegularFile();
+        assertThat(marketplaceControllerFile).isRegularFile();
         assertThat(vendorCustomerFile).isRegularFile();
         assertThat(vendorCustomerTests).isRegularFile();
+        assertThat(marketplaceTests).isRegularFile();
 
         Set<String> productionTypeReferences = new TreeSet<>();
         Set<String> associationCallSites = new TreeSet<>();
@@ -724,12 +733,14 @@ class ServiceBoundaryMethodInventoryTest {
         }
         assertThat(productionTypeReferences).containsExactlyInAnyOrder(
             "com/saumya/pos/checkout/CustomerAssociationService.java",
-            "com/saumya/pos/customer/VendorCustomerService.java");
+            "com/saumya/pos/customer/VendorCustomerService.java",
+            "com/saumya/pos/marketplace/MarketplaceEnquiryService.java");
         assertThat(associationCallCount)
-            .as("the trusted relationship port must have one reviewed production call site")
-            .isEqualTo(1);
-        assertThat(associationCallSites)
-            .containsExactly("com/saumya/pos/checkout/CustomerAssociationService.java");
+            .as("the trusted relationship port has exactly two reviewed production calls")
+            .isEqualTo(2);
+        assertThat(associationCallSites).containsExactlyInAnyOrder(
+            "com/saumya/pos/checkout/CustomerAssociationService.java",
+            "com/saumya/pos/marketplace/MarketplaceEnquiryService.java");
 
         String association = Files.readString(customerAssociationFile);
         int approveStart = association.indexOf("public Preview approve(");
@@ -762,6 +773,54 @@ class ServiceBoundaryMethodInventoryTest {
             "finally{",
             "SecurityContextHolder.setContext(previous)");
 
+        String marketplace = Files.readString(marketplaceServiceFile);
+        int submitStart = marketplace.indexOf("public Receipt submit(");
+        int submitEnd = marketplace.indexOf("public record CustomerSurvey", submitStart);
+        int marketplaceDelegateStart = marketplace.indexOf(
+            "private void associateWithVerifiedConsent(", submitStart);
+        int hashAddressStart = marketplace.indexOf("private String hashAddress(", marketplaceDelegateStart);
+        assertThat(submitStart).isGreaterThanOrEqualTo(0);
+        assertThat(submitEnd).isGreaterThan(submitStart);
+        assertThat(marketplaceDelegateStart).isGreaterThan(submitStart);
+        assertThat(hashAddressStart).isGreaterThan(marketplaceDelegateStart);
+        String submit = marketplace.substring(submitStart, submitEnd);
+        String marketplaceDelegation = marketplace.substring(marketplaceDelegateStart, hashAddressStart);
+        assertInSourceOrder(submit,
+            "public intake consent and linked-customer checks precede relationship persistence",
+            "if(request==null||!request.consent())",
+            "catalogue.activeVendor(slug)",
+            "tenants.lockActive(vendor.id())",
+            "if(request.linkToAccount())",
+            "if(username==null||username.isBlank())",
+            "if(!email.equals(username.strip().toLowerCase(Locale.ROOT)))",
+            "customers.resolve(username)",
+            "customers.lock(customerId)",
+            "associateWithVerifiedConsent(vendor.id(),customerId,now)",
+            "enquiries.saveAndFlush(");
+        assertInSourceOrder(marketplaceDelegation,
+            "marketplace linking uses the same exact, temporary system approval and restores caller context",
+            "var previous=SecurityContextHolder.getContext()",
+            "SecurityContextHolder.createEmptyContext()",
+            "VendorCustomerService.APPROVAL_PRINCIPAL",
+            "VendorCustomerService.APPROVAL_AUTHORITY",
+            "SecurityContextHolder.setContext(delegated)",
+            "try {",
+            "relationships.associate(tenant,customer,consent,VendorCustomerService.MARKETPLACE_ENQUIRY_CONSENT)",
+            "finally {",
+            "SecurityContextHolder.setContext(previous)");
+
+        String controller = Files.readString(marketplaceControllerFile);
+        int endpointStart = controller.indexOf("@PostMapping(\"/api/v1/marketplace/vendors/{slug}/enquiries\")");
+        int endpointEnd = controller.indexOf("\n    }", endpointStart);
+        assertThat(endpointStart).isGreaterThanOrEqualTo(0);
+        assertThat(endpointEnd).isGreaterThan(endpointStart);
+        String endpoint = controller.substring(endpointStart, endpointEnd);
+        assertInSourceOrder(endpoint,
+            "public enquiry endpoint is anonymous-capable while only forwarding the authenticated Principal when present",
+            "@PreAuthorize(\"permitAll()\")",
+            "public MarketplaceEnquiryService.Receipt submit(",
+            "actor==null?null:actor.getName()");
+
         String port = Files.readString(vendorCustomerFile);
         int shortOverload = port.indexOf("public void associate(long tenant,long customer,Instant consent){");
         int longOverload = port.indexOf(
@@ -788,22 +847,36 @@ class ServiceBoundaryMethodInventoryTest {
             .contains("MARKETPLACE_ENQUIRY_CONSENT")
             .contains("CUSTOMER_AUTHENTICATED_POS_CONSENT");
 
-        String testSource = Files.readString(vendorCustomerTests);
+        String vendorTests = Files.readString(vendorCustomerTests);
         String denied = referencedTestBody(
-            testSource, "associationWriteRejectsUntrustedCallersBeforeRepositoryAccess");
+            vendorTests, "associationWriteRejectsUntrustedCallersBeforeRepositoryAccess");
         assertThat(denied)
             .contains("service.associate(7,9,Instant.now())",
                 "service.associate(7,9,Instant.now(),VendorCustomerService.MARKETPLACE_ENQUIRY_CONSENT)",
                 "assertThatThrownBy",
                 "assertThat(calls).hasValue(0)");
         String positive = referencedTestBody(
-            testSource, "repeatedVerifiedConsentDoesNotDuplicateOrQueryAnotherVendorRelationship");
+            vendorTests, "repeatedVerifiedConsentDoesNotDuplicateOrQueryAnotherVendorRelationship");
         assertThat(positive)
             .contains("authorizeInternal()",
                 "service.associate(7,9,Instant.now())",
                 "assertThat(saved.get()).isEqualTo(1)");
-    }
 
+        String marketplaceTestSource = Files.readString(marketplaceTests);
+        String explicitConsentDenial = referencedTestBody(
+            marketplaceTestSource, "publicSubmissionRequiresExplicitSharingConsentBeforeTenantLookup");
+        assertThat(explicitConsentDenial)
+            .contains("service.submit(",
+                "verifyNoInteractions(catalogue,enquiries,customers,relationships,tenants)");
+        String linkedPositive = referencedTestBody(
+            marketplaceTestSource, "linkedEnquiryUsesExactDelegatedConsentAndRestoresCustomerContext");
+        assertThat(linkedPositive)
+            .contains("service.submit(\"vendor\", request, \"192.0.2.10\", \"buyer@example.test\")",
+                "customers.resolve(\"buyer@example.test\")",
+                "customers.lock(919L)",
+                "VendorCustomerService.MARKETPLACE_ENQUIRY_CONSENT",
+                "assertThat(SecurityContextHolder.getContext()).isSameAs(original)");
+    }
     private static void assertInSourceOrder(String source, String description, String... markers) {
         int previous = -1;
         for (String marker : markers) {

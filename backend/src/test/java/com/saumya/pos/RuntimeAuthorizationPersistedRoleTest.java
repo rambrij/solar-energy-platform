@@ -3881,4 +3881,235 @@ class RuntimeAuthorizationPersistedRoleTest {
             .isEqualTo(auditCountBefore);
     }
 
+    @Test
+    @org.springframework.transaction.annotation.Transactional
+    void persistedServiceSlaEscalationsStayInsideAuthenticatedVendorTenantAndOperationGrant() throws Exception {
+        String tenantAUser = "runtime.sla-escalation.primary@example.test";
+        String tenantBUser = "runtime.sla-escalation.foreign@example.test";
+        String passwordA = "RuntimeSlaEscalationPrimary!2026";
+        String passwordB = "RuntimeSlaEscalationForeign!2026";
+        String customerA = "runtime.sla-escalation.customer.a@example.test";
+        String customerB = "runtime.sla-escalation.customer.b@example.test";
+        String customerPassword = "RuntimeSlaEscalationCustomer!2026";
+
+        long tenantAUserId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM users", Long.class);
+        db.update("INSERT INTO users(id,username,password_hash,enabled) VALUES(?,?,?,TRUE)",
+            tenantAUserId,tenantAUser,passwords.encode(passwordA));
+        db.update("INSERT INTO employees(username,tenant_id,branch_id,enabled) VALUES(?,91001,91001,TRUE)",
+            tenantAUser);
+
+        db.update("INSERT INTO tenants(id,name,slug,legal_name,lifecycle_status) VALUES(91002,'Foreign SLA Escalation Tenant','foreign-sla-escalation-tenant','Foreign SLA Escalation Tenant','ACTIVE')");
+        db.update("INSERT INTO branches(id,tenant_id,name) VALUES(91002,91002,'Foreign SLA Escalation Branch')");
+        long tenantBUserId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM users",Long.class);
+        db.update("INSERT INTO users(id,username,password_hash,enabled) VALUES(?,?,?,TRUE)",
+            tenantBUserId,tenantBUser,passwords.encode(passwordB));
+        db.update("INSERT INTO employees(username,tenant_id,branch_id,enabled) VALUES(?,91002,91002,TRUE)",
+            tenantBUser);
+        new com.saumya.pos.isolation.TenantIsolationFixture(db,passwords)
+            .seedEntitlements(91002,tenantBUser);
+
+        db.update("""
+            INSERT INTO vendor_roles(tenant_id,role_key,display_name,active,created_by,updated_by)
+            VALUES(91001,'runtime-sla-esc-primary','SLA escalation view/update',TRUE,?,?),
+                  (91002,'runtime-sla-esc-foreign','SLA escalation view only',TRUE,?,?)
+            """,tenantAUser,tenantAUser,tenantBUser,tenantBUser);
+        Long roleA = db.queryForObject(
+            "SELECT id FROM vendor_roles WHERE tenant_id=91001 AND role_key='runtime-sla-esc-primary'",
+            Long.class);
+        Long roleB = db.queryForObject(
+            "SELECT id FROM vendor_roles WHERE tenant_id=91002 AND role_key='runtime-sla-esc-foreign'",
+            Long.class);
+        db.update("""
+            INSERT INTO vendor_role_permissions(tenant_id,role_id,permission,created_by)
+            VALUES(91001,?,'SERVICE_VIEW',?),(91001,?,'SERVICE_UPDATE',?),
+                  (91002,?,'SERVICE_VIEW',?)
+            """,roleA,tenantAUser,roleA,tenantAUser,roleB,tenantBUser);
+        db.update("""
+            INSERT INTO employee_role_assignments(tenant_id,branch_id,username,role_id,active,assigned_by)
+            VALUES(91001,91001,?,?,TRUE,?),(91002,91002,?,?,TRUE,?)
+            """,tenantAUser,roleA,tenantAUser,tenantBUser,roleB,tenantBUser);
+
+        long customerAUserId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM users",Long.class);
+        db.update("INSERT INTO users(id,username,password_hash,enabled) VALUES(?,?,?,TRUE)",
+            customerAUserId,customerA,passwords.encode(customerPassword));
+        long customerAId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM customer_profiles",Long.class);
+        db.update("INSERT INTO customer_profiles(id,user_id,display_name) VALUES(?,?,?)",
+            customerAId,customerAUserId,"SLA escalation customer A");
+
+        long customerBUserId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM users",Long.class);
+        db.update("INSERT INTO users(id,username,password_hash,enabled) VALUES(?,?,?,TRUE)",
+            customerBUserId,customerB,passwords.encode(customerPassword));
+        long customerBId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM customer_profiles",Long.class);
+        db.update("INSERT INTO customer_profiles(id,user_id,display_name) VALUES(?,?,?)",
+            customerBId,customerBUserId,"SLA escalation customer B");
+
+        String orderA = UUID.randomUUID().toString();
+        String orderB = UUID.randomUUID().toString();
+        String insertOrder = """
+            INSERT INTO orders(id,tenant_id,customer_id,sales_channel,idempotency_key,
+                request_hash,total,tax_invoice,status,payment_method,created_at)
+            VALUES(?,?,?,'ONLINE',?,?,100.00,FALSE,'PAID','MOCK_UPI',CURRENT_TIMESTAMP)
+            """;
+        db.update(insertOrder,orderA,91001L,customerAId,
+            "runtime-sla-escalation-a-" + UUID.randomUUID(),"a".repeat(64));
+        db.update(insertOrder,orderB,91002L,customerBId,
+            "runtime-sla-escalation-b-" + UUID.randomUUID(),"b".repeat(64));
+
+        String insertRequest = """
+            INSERT INTO service_requests(request_key,tenant_id,order_id,subject,description,
+                created_by,created_by_actor,updated_by,updated_by_actor,created_at,updated_at)
+            VALUES(?,?,?,?,?,?,'CUSTOMER',?,'CUSTOMER',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)
+            """;
+        db.update(insertRequest,UUID.randomUUID().toString(),91001L,orderA,
+            "Tenant A SLA escalation request","Private Tenant A escalation case",customerA,customerA);
+        db.update(insertRequest,UUID.randomUUID().toString(),91002L,orderB,
+            "Tenant B SLA escalation request","Private Tenant B escalation case",customerB,customerB);
+        long requestA = db.queryForObject(
+            "SELECT id FROM service_requests WHERE tenant_id=91001 AND order_id=?",
+            Long.class,orderA);
+        long requestB = db.queryForObject(
+            "SELECT id FROM service_requests WHERE tenant_id=91002 AND order_id=?",
+            Long.class,orderB);
+
+        java.sql.Timestamp now = java.sql.Timestamp.from(Instant.now());
+        java.sql.Timestamp openedAt = java.sql.Timestamp.from(Instant.now().minusSeconds(60));
+        java.sql.Timestamp responseDueAt = java.sql.Timestamp.from(Instant.now().plusSeconds(1800));
+        java.sql.Timestamp resolutionDueAt = java.sql.Timestamp.from(Instant.now().plusSeconds(5400));
+        String insertClock = """
+            INSERT INTO service_case_sla(tenant_id,case_type,service_request_id,priority,
+                response_target_minutes,resolution_target_minutes,opened_at,response_due_at,
+                resolution_due_at,created_at,updated_at)
+            VALUES(?,'SERVICE_REQUEST',?,'HIGH',30,90,?,?,?,?,?)
+            """;
+        db.update(insertClock,91001L,requestA,openedAt,responseDueAt,resolutionDueAt,now,now);
+        db.update(insertClock,91002L,requestB,openedAt,responseDueAt,resolutionDueAt,now,now);
+        long clockA = db.queryForObject(
+            "SELECT id FROM service_case_sla WHERE tenant_id=91001 AND service_request_id=?",
+            Long.class,requestA);
+        long clockB = db.queryForObject(
+            "SELECT id FROM service_case_sla WHERE tenant_id=91002 AND service_request_id=?",
+            Long.class,requestB);
+
+        String insertPolicy = """
+            INSERT INTO service_sla_escalation_policies(tenant_id,case_type,priority,breach_type,
+                escalation_level,after_minutes,recipient_role_key,enabled,created_by,updated_by,
+                created_at,updated_at,updated_reason,version)
+            VALUES(?,'SERVICE_REQUEST','HIGH','RESPONSE',1,?,?,TRUE,?,?,?,?,?,0)
+            """;
+        db.update(insertPolicy,91001L,30,"SERVICE_MANAGER",tenantAUser,tenantAUser,now,now,
+            "Tenant A escalation policy");
+        db.update(insertPolicy,91002L,60,"SERVICE_LEAD",tenantBUser,tenantBUser,now,now,
+            "Tenant B escalation policy");
+
+        String insertEscalation = """
+            INSERT INTO service_sla_escalations(tenant_id,service_case_sla_id,breach_type,
+                escalation_level,recipient_role_key,status,escalated_at)
+            VALUES(?,?,'RESPONSE',1,?,'OPEN',?)
+            """;
+        db.update(insertEscalation,91001L,clockA,"SERVICE_MANAGER",now);
+        db.update(insertEscalation,91002L,clockB,"SERVICE_LEAD",now);
+        long escalationA = db.queryForObject(
+            "SELECT id FROM service_sla_escalations WHERE tenant_id=91001 AND service_case_sla_id=?",
+            Long.class,clockA);
+        long escalationB = db.queryForObject(
+            "SELECT id FROM service_sla_escalations WHERE tenant_id=91002 AND service_case_sla_id=?",
+            Long.class,clockB);
+
+        String tokenA = bearerToken(tenantAUser,passwordA);
+        String tokenB = bearerToken(tenantBUser,passwordB);
+        String policiesUrl = "/api/v1/vendor/service-sla/escalation-policies";
+        String queueUrl = "/api/v1/vendor/service-sla/escalations";
+
+        String policiesAResponse = mvc.perform(get(policiesUrl)
+                .header("Authorization","Bearer " + tokenA)
+                .header("X-Tenant-ID","91002"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        JsonNode policiesA = json.readTree(policiesAResponse);
+        assertThat(policiesA).hasSize(1);
+        assertThat(policiesA.get(0).path("afterMinutes").asInt()).isEqualTo(30);
+        assertThat(policiesAResponse).doesNotContain("SERVICE_LEAD","Tenant B escalation policy");
+
+        String policiesBResponse = mvc.perform(get(policiesUrl)
+                .header("Authorization","Bearer " + tokenB)
+                .header("X-Tenant-ID","91001"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        JsonNode policiesB = json.readTree(policiesBResponse);
+        assertThat(policiesB).hasSize(1);
+        assertThat(policiesB.get(0).path("afterMinutes").asInt()).isEqualTo(60);
+        assertThat(policiesBResponse).doesNotContain("SERVICE_MANAGER","Tenant A escalation policy");
+
+        String queueAResponse = mvc.perform(get(queueUrl)
+                .header("Authorization","Bearer " + tokenA)
+                .header("X-Tenant-ID","91002"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        JsonNode queueA = json.readTree(queueAResponse);
+        assertThat(queueA).hasSize(1);
+        assertThat(queueA.get(0).path("id").asLong()).isEqualTo(escalationA);
+        assertThat(queueA.get(0).path("caseId").asLong()).isEqualTo(requestA);
+        assertThat(queueAResponse).doesNotContain("Tenant B SLA escalation request","SERVICE_LEAD");
+
+        String queueBResponse = mvc.perform(get(queueUrl)
+                .header("Authorization","Bearer " + tokenB)
+                .header("X-Tenant-ID","91001"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        JsonNode queueB = json.readTree(queueBResponse);
+        assertThat(queueB).hasSize(1);
+        assertThat(queueB.get(0).path("id").asLong()).isEqualTo(escalationB);
+        assertThat(queueB.get(0).path("caseId").asLong()).isEqualTo(requestB);
+        assertThat(queueBResponse).doesNotContain("Tenant A SLA escalation request","SERVICE_MANAGER");
+
+        String savePolicyBody = json.writeValueAsString(Map.of(
+            "caseType","SERVICE_REQUEST","priority","HIGH","breachType","RESOLUTION",
+            "escalationLevel",2,"afterMinutes",90,"recipientRoleKey","SERVICE_MANAGER",
+            "enabled",true,"reason","Persisted view-only role denial"));
+        long policyCountBefore = db.queryForObject(
+            "SELECT COUNT(*) FROM service_sla_escalation_policies WHERE tenant_id IN (91001,91002)",
+            Long.class);
+        long policyAuditBefore = db.queryForObject(
+            "SELECT COUNT(*) FROM service_sla_escalation_policy_audit WHERE tenant_id IN (91001,91002)",
+            Long.class);
+        mvc.perform(put(policiesUrl).with(csrf())
+                .header("Authorization","Bearer " + tokenB)
+                .header("X-Tenant-ID","91001")
+                .contentType(APPLICATION_JSON).content(savePolicyBody))
+            .andExpect(status().isForbidden());
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM service_sla_escalation_policies WHERE tenant_id IN (91001,91002)",
+            Long.class)).isEqualTo(policyCountBefore);
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM service_sla_escalation_policy_audit WHERE tenant_id IN (91001,91002)",
+            Long.class)).isEqualTo(policyAuditBefore);
+
+        long eventsBefore = db.queryForObject(
+            "SELECT COUNT(*) FROM service_sla_escalation_events WHERE tenant_id IN (91001,91002)",
+            Long.class);
+        String note = json.writeValueAsString(Map.of("note","Own escalation acknowledged by assigned tenant actor"));
+        mvc.perform(post(queueUrl + "/" + escalationB + "/acknowledge").with(csrf())
+                .header("Authorization","Bearer " + tokenA)
+                .header("X-Tenant-ID","91002")
+                .contentType(APPLICATION_JSON).content(note))
+            .andExpect(status().isNotFound());
+        mvc.perform(post(queueUrl + "/" + escalationB + "/acknowledge").with(csrf())
+                .header("Authorization","Bearer " + tokenB)
+                .contentType(APPLICATION_JSON).content(note))
+            .andExpect(status().isForbidden());
+        assertThat(db.queryForObject(
+            "SELECT status FROM service_sla_escalations WHERE tenant_id=91002 AND id=?",
+            String.class,escalationB)).isEqualTo("OPEN");
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM service_sla_escalation_events WHERE tenant_id IN (91001,91002)",
+            Long.class)).isEqualTo(eventsBefore);
+
+        mvc.perform(post(queueUrl + "/" + escalationA + "/acknowledge").with(csrf())
+                .header("Authorization","Bearer " + tokenA)
+                .contentType(APPLICATION_JSON).content(note))
+            .andExpect(status().isOk());
+        assertThat(db.queryForObject(
+            "SELECT status FROM service_sla_escalations WHERE tenant_id=91001 AND id=?",
+            String.class,escalationA)).isEqualTo("ACKNOWLEDGED");
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM service_sla_escalation_events WHERE tenant_id=91001",
+            Long.class)).isEqualTo(1L);
+    }
+
 }

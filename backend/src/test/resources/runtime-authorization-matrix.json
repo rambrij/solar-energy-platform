@@ -986,6 +986,86 @@
       "expected": 200,
       "test": "RuntimeAuthorizationPersistedRoleTest#persistedCustomerProfilesRemainBoundToAuthenticatedGlobalIdentity",
       "assertion": "Customer B receives only its own profile despite query and user/customer/tenant headers naming Customer A."
+    },
+    {
+      "id": "GAP01-SLA-ESCALATION-POLICY-TENANT-A",
+      "actor": "VENDOR_A_SERVICE_VIEW_UPDATE",
+      "endpoint": "GET /api/v1/vendor/service-sla/escalation-policies",
+      "permission": "SERVICE_VIEW",
+      "scope": "PERSISTED_VENDOR_A_TENANT",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedServiceSlaEscalationsStayInsideAuthenticatedVendorTenantAndOperationGrant",
+      "assertion": "Only Vendor A's escalation policy is returned despite a forged Vendor B tenant header."
+    },
+    {
+      "id": "GAP01-SLA-ESCALATION-POLICY-TENANT-B",
+      "actor": "VENDOR_B_SERVICE_VIEW_ONLY",
+      "endpoint": "GET /api/v1/vendor/service-sla/escalation-policies",
+      "permission": "SERVICE_VIEW",
+      "scope": "PERSISTED_VENDOR_B_TENANT",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedServiceSlaEscalationsStayInsideAuthenticatedVendorTenantAndOperationGrant",
+      "assertion": "Only Vendor B's escalation policy is returned despite a forged Vendor A tenant header."
+    },
+    {
+      "id": "GAP01-SLA-ESCALATION-QUEUE-TENANT-A",
+      "actor": "VENDOR_A_SERVICE_VIEW_UPDATE",
+      "endpoint": "GET /api/v1/vendor/service-sla/escalations",
+      "permission": "SERVICE_VIEW",
+      "scope": "PERSISTED_VENDOR_A_TENANT_ESCALATION_QUEUE",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedServiceSlaEscalationsStayInsideAuthenticatedVendorTenantAndOperationGrant",
+      "assertion": "The joined queue returns only Vendor A escalation/case identifiers and omits Vendor B escalation data."
+    },
+    {
+      "id": "GAP01-SLA-ESCALATION-QUEUE-TENANT-B",
+      "actor": "VENDOR_B_SERVICE_VIEW_ONLY",
+      "endpoint": "GET /api/v1/vendor/service-sla/escalations",
+      "permission": "SERVICE_VIEW",
+      "scope": "PERSISTED_VENDOR_B_TENANT_ESCALATION_QUEUE",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedServiceSlaEscalationsStayInsideAuthenticatedVendorTenantAndOperationGrant",
+      "assertion": "The joined queue returns only Vendor B escalation/case identifiers and omits Vendor A escalation data."
+    },
+    {
+      "id": "GAP01-SLA-ESCALATION-VIEW-ONLY-POLICY-SAVE",
+      "actor": "VENDOR_B_SERVICE_VIEW_ONLY",
+      "endpoint": "PUT /api/v1/vendor/service-sla/escalation-policies",
+      "permission": "SERVICE_ASSIGN",
+      "scope": "PERSISTED_VIEW_ONLY_ROLE_NO_SERVICE_ASSIGN",
+      "expected": 403,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedServiceSlaEscalationsStayInsideAuthenticatedVendorTenantAndOperationGrant",
+      "sideEffect": "Policy row count and immutable policy-audit count remain unchanged."
+    },
+    {
+      "id": "GAP01-SLA-ESCALATION-FOREIGN-ACK-DENIED",
+      "actor": "VENDOR_A_SERVICE_VIEW_UPDATE",
+      "endpoint": "POST /api/v1/vendor/service-sla/escalations/{foreignId}/acknowledge",
+      "permission": "SERVICE_UPDATE",
+      "scope": "FOREIGN_TENANT_ESCALATION_ID",
+      "expected": 404,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedServiceSlaEscalationsStayInsideAuthenticatedVendorTenantAndOperationGrant",
+      "sideEffect": "Foreign escalation remains OPEN and escalation-event count is unchanged."
+    },
+    {
+      "id": "GAP01-SLA-ESCALATION-VIEW-ONLY-ACK-DENIED",
+      "actor": "VENDOR_B_SERVICE_VIEW_ONLY",
+      "endpoint": "POST /api/v1/vendor/service-sla/escalations/{ownId}/acknowledge",
+      "permission": "SERVICE_UPDATE",
+      "scope": "PERSISTED_VIEW_ONLY_ROLE_NO_SERVICE_UPDATE",
+      "expected": 403,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedServiceSlaEscalationsStayInsideAuthenticatedVendorTenantAndOperationGrant",
+      "sideEffect": "Own escalation remains OPEN and no escalation event is appended."
+    },
+    {
+      "id": "GAP01-SLA-ESCALATION-OWN-ACK",
+      "actor": "VENDOR_A_SERVICE_VIEW_UPDATE",
+      "endpoint": "POST /api/v1/vendor/service-sla/escalations/{ownId}/acknowledge",
+      "permission": "SERVICE_UPDATE",
+      "scope": "PERSISTED_OWN_TENANT_ESCALATION",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedServiceSlaEscalationsStayInsideAuthenticatedVendorTenantAndOperationGrant",
+      "assertion": "Vendor A can acknowledge its own escalation; status becomes ACKNOWLEDGED and one tenant-scoped event is appended."
     }
   ],
   "notApplicableResources": [

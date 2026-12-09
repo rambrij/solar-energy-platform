@@ -613,6 +613,78 @@ class ServiceBoundaryMethodInventoryTest {
             "WarehouseInventoryService#receive overload 2/2");
     }
 
+
+    @Test
+    void inventoryServiceMethodEvidencePairsInvocationDenialAndNoSideEffects() throws Exception {
+        Path matrix = locateInventory().getParent().resolve("GAP-01_AUTHORIZATION_MATRIX.md");
+        Path testRoot = locateInventory().getParent().getParent().getParent()
+            .resolve("backend/src/test/java");
+        Path inventoryTest = testRoot.resolve("com/saumya/pos/InventoryServiceAuthorizationBoundaryTest.java");
+        assertThat(inventoryTest).isRegularFile();
+        String source = Files.readString(inventoryTest);
+        List<String> rows = Files.readAllLines(matrix);
+        int start = rows.indexOf("## 5. Method-level evidence crosswalk");
+        int end = rows.indexOf("## 6. INV-SVC-008 method-level acceptance rules");
+        assertThat(start).isGreaterThanOrEqualTo(0);
+        assertThat(end).isGreaterThan(start);
+
+        var anchorPattern = java.util.regex.Pattern.compile(
+            "InventoryServiceAuthorizationBoundaryTest#([A-Za-z_$][A-Za-z0-9_$]*)");
+        var required = new TreeSet<String>();
+        int checkedRows = 0;
+        for (String line : rows.subList(start, end)) {
+            if (!line.startsWith("| `InventoryService#")) continue;
+            String[] cells = line.split("\\|", -1);
+            assertThat(cells).hasSizeGreaterThan(6);
+            String interpretation = cells[5].trim().replace(String.valueOf((char) 96), "");
+            if (!interpretation.startsWith("DIRECT")) continue;
+
+            String methodKey = cells[1].trim().replace(String.valueOf((char) 96), "");
+            String methodName = methodKey.substring(methodKey.lastIndexOf('#') + 1)
+                .replaceFirst(" overload [0-9]+/[0-9]+$", "");
+            required.add(methodKey);
+            checkedRows++;
+
+            boolean pairedProof = false;
+            var anchors = anchorPattern.matcher(cells[4]);
+            while (anchors.find()) {
+                String testMethod = anchors.group(1);
+                String body = referencedTestBody(source, testMethod);
+                if (body == null) continue;
+                var invocation = java.util.regex.Pattern.compile(
+                    "(?<![A-Za-z0-9_$])(?:[A-Za-z_$][A-Za-z0-9_$]*\\s*\\.\\s*)?"
+                        + java.util.regex.Pattern.quote(methodName) + "\\s*\\(");
+                var methodReference = java.util.regex.Pattern.compile(
+                    "::\\s*" + java.util.regex.Pattern.quote(methodName) + "\\b");
+                boolean called = invocation.matcher(body).find() || methodReference.matcher(body).find();
+                boolean denied = body.contains("denied(") || body.contains("assertThatThrownBy(");
+                boolean untouched = body.contains("verifyNoInteractions(");
+                if (called && denied && untouched) {
+                    pairedProof = true;
+                    break;
+                }
+            }
+            assertThat(pairedProof)
+                .as("%s needs a linked method invocation, denial assertion, and zero collaborator interactions",
+                    methodKey)
+                .isTrue();
+        }
+
+        assertThat(checkedRows).isEqualTo(11);
+        assertThat(required).contains(
+            "InventoryService#available",
+            "InventoryService#atBranch",
+            "InventoryService#atBranchForPos",
+            "InventoryService#requirePosStockLocation",
+            "InventoryService#requirePosStockScope",
+            "InventoryService#issue",
+            "InventoryService#receive",
+            "InventoryService#reserve",
+            "InventoryService#release",
+            "InventoryService#consume",
+            "InventoryService#inspectReturn");
+    }
+
     private static Map<String, Map<String, Set<Integer>>> invocationAritiesByTest(Path source)
             throws java.io.IOException {
         JavaCompiler compiler = ToolProvider.getSystemJavaCompiler();

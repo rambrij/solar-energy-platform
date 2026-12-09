@@ -3666,12 +3666,13 @@ class RuntimeAuthorizationPersistedRoleTest {
         }
         db.update("""
             INSERT INTO vendor_role_permissions(tenant_id,role_id,permission,created_by)
-            VALUES(91001,?,'CRM_NOTE_CREATE',?)
-            """, roleId, USER);
+            VALUES(91001,?,'CRM_NOTE_CREATE',?),(91001,?,'CRM_NOTE_UPDATE',?)
+            """, roleId, USER, roleId, USER);
         String token = bearerToken();
 
         JsonNode relationships = json.readTree(mvc.perform(get("/api/v1/vendor/customers")
-                .header("Authorization","Bearer "+token))
+                .header("Authorization","Bearer "+token)
+                .header("X-Tenant-ID","91002"))
             .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
         assertThat(relationships.findValuesAsText("relationshipId"))
             .contains("93921100-0000-4000-8000-000000000001")
@@ -3685,25 +3686,83 @@ class RuntimeAuthorizationPersistedRoleTest {
             "SELECT COUNT(*) FROM vendor_access_audit_events WHERE tenant_id=91001 AND resource_type='CRM_NOTE'",
             Long.class);
 
+        String ownedRelationship = "93921100-0000-4000-8000-000000000001";
+        JsonNode createdNote = json.readTree(mvc.perform(post("/api/v1/vendor/customers/" + ownedRelationship + "/crm-notes")
+                .with(csrf()).header("Authorization","Bearer "+token)
+                .header("X-Tenant-ID","91002")
+                .contentType(APPLICATION_JSON)
+                .content(json.writeValueAsString(Map.of("note","Tenant A CRM note","reason","Own relationship create"))))
+            .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString());
+        long ownedNoteId = createdNote.path("id").asLong();
+        long ownedNoteVersion = createdNote.path("version").asLong();
+        assertThat(ownedNoteId).isPositive();
+
+        JsonNode updatedNote = json.readTree(mvc.perform(put("/api/v1/vendor/customers/" + ownedRelationship
+                + "/crm-notes/" + ownedNoteId).with(csrf())
+                .header("Authorization","Bearer "+token)
+                .header("X-Tenant-ID","91002")
+                .contentType(APPLICATION_JSON)
+                .content(json.writeValueAsString(Map.of(
+                    "expectedVersion",ownedNoteVersion,
+                    "note","Updated Tenant A CRM note",
+                    "reason","Own relationship update"))))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(updatedNote.path("note").asText()).isEqualTo("Updated Tenant A CRM note");
+
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM vendor_customer_crm_notes WHERE tenant_id=91001", Long.class))
+            .isEqualTo(crmNotesBefore + 1);
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM vendor_access_audit_events WHERE tenant_id=91001 AND resource_type='CRM_NOTE'",
+            Long.class)).isEqualTo(crmAuditBefore + 2);
+
+        db.update("""
+            INSERT INTO vendor_customer_crm_notes(tenant_id,tenant_customer_id,note_text,created_by,updated_by,
+                created_at,updated_at,version)
+            VALUES(91002,?,'Tenant B private CRM note',?,?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,0)
+            """, "93921200-0000-4000-8000-000000000002", USER, USER);
+        long foreignNoteId = db.queryForObject(
+            "SELECT id FROM vendor_customer_crm_notes WHERE tenant_id=91002 AND tenant_customer_id=?",
+            Long.class, "93921200-0000-4000-8000-000000000002");
+        long foreignAuditBefore = db.queryForObject(
+            "SELECT COUNT(*) FROM vendor_access_audit_events WHERE tenant_id=91002 AND resource_type='CRM_NOTE'",
+            Long.class);
+
         mvc.perform(get("/api/v1/vendor/customers/" + "93921200-0000-4000-8000-000000000002" + "/crm-notes")
-                .header("Authorization","Bearer "+token))
+                .header("Authorization","Bearer "+token)
+                .header("X-Tenant-ID","91002"))
             .andExpect(status().isNotFound());
 
         mvc.perform(post("/api/v1/vendor/customers/" + "93921200-0000-4000-8000-000000000002" + "/crm-notes")
                 .with(csrf()).header("Authorization","Bearer "+token)
+                .header("X-Tenant-ID","91002")
                 .contentType(APPLICATION_JSON)
                 .content(json.writeValueAsString(Map.of("note","Attempted cross-tenant note","reason","Tenant isolation test"))))
             .andExpect(status().isNotFound());
 
+        mvc.perform(put("/api/v1/vendor/customers/" + "93921200-0000-4000-8000-000000000002"
+                + "/crm-notes/" + foreignNoteId).with(csrf())
+                .header("Authorization","Bearer "+token)
+                .header("X-Tenant-ID","91002")
+                .contentType(APPLICATION_JSON)
+                .content(json.writeValueAsString(Map.of(
+                    "expectedVersion",0,
+                    "note","Attempted foreign note update",
+                    "reason","Tenant isolation test"))))
+            .andExpect(status().isNotFound());
+
         assertThat(db.queryForObject(
             "SELECT COUNT(*) FROM vendor_customer_crm_notes WHERE tenant_id=91001", Long.class))
-            .isEqualTo(crmNotesBefore);
+            .isEqualTo(crmNotesBefore + 1);
         assertThat(db.queryForObject(
             "SELECT COUNT(*) FROM vendor_access_audit_events WHERE tenant_id=91001 AND resource_type='CRM_NOTE'",
-            Long.class)).isEqualTo(crmAuditBefore);
+            Long.class)).isEqualTo(crmAuditBefore + 2);
         assertThat(db.queryForObject(
-            "SELECT COUNT(*) FROM vendor_customer_crm_notes WHERE tenant_id=91002 AND tenant_customer_id=?",
-            Long.class, "93921200-0000-4000-8000-000000000002")).isZero();
+            "SELECT note_text FROM vendor_customer_crm_notes WHERE id=? AND tenant_id=91002",
+            String.class, foreignNoteId)).isEqualTo("Tenant B private CRM note");
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM vendor_access_audit_events WHERE tenant_id=91002 AND resource_type='CRM_NOTE'",
+            Long.class)).isEqualTo(foreignAuditBefore);
     }
 
 

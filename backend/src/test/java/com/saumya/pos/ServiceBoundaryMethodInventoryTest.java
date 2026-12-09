@@ -2949,4 +2949,87 @@ class ServiceBoundaryMethodInventoryTest {
         assertThat(seen).containsExactlyInAnyOrderElementsOf(denialByMethod.keySet());
     }
 
+
+    @Test
+    void vendorCustomerCrmServiceMethodsPairActorAndTenantOwnershipDenials() throws Exception {
+        Path inventory = locateInventory();
+        Path repositoryRoot = inventory.getParent().getParent().getParent();
+        Path testFile = repositoryRoot.resolve(
+            "backend/src/test/java/com/saumya/pos/VendorCustomerCrmServiceAuthorizationBoundaryTest.java");
+        Path matrixFile = inventory.getParent().resolve("GAP-01_AUTHORIZATION_MATRIX.md");
+        assertThat(testFile).isRegularFile();
+        assertThat(matrixFile).isRegularFile();
+
+        String source = Files.readString(testFile);
+        String wrongActor = referencedTestBody(source, "customerActorIsRejectedBeforePersistenceAccess");
+        String missingGrant = referencedTestBody(
+            source, "eachOperationRequiresItsOwnVendorPermissionBeforePersistenceAccess");
+        String foreignRelationship = referencedTestBody(
+            source, "customerRelationshipMustBelongToActiveVendorTenant");
+        String missingReportGrant = referencedTestBody(
+            source, "purchaseHistoryOwnerRequiresBothViewPermissionsBeforeRelationshipLookup");
+        String missingRelationshipGrant = referencedTestBody(
+            source, "purchaseHistoryOwnerRequiresRelationshipViewWhenReportingViewIsPresentBeforeLookup");
+        String positiveOwner = referencedTestBody(
+            source, "purchaseHistoryOwnerReturnsOnlyAuthenticatedTenantsLinkedCustomer");
+
+        assertThat(wrongActor).contains("CUSTOMER_RELATION_VIEW", "CRM_NOTE_VIEW",
+            "CRM_NOTE_CREATE", "CRM_NOTE_UPDATE", "POS_REPORT_VIEW",
+            "verifyNoInteractions(relationships,notes,audit)");
+        assertThat(missingGrant).contains("service::customers", "service.notes(",
+            "service.createNote(", "service.updateNote(",
+            "verifyNoInteractions(relationships,notes,audit)");
+        assertThat(foreignRelationship).contains("service.notes(", "HttpStatus.NOT_FOUND",
+            "existsByTenantAndId(7L,\"foreign-relationship\")", "verifyNoInteractions(notes,audit)");
+        assertThat(missingReportGrant).contains("CUSTOMER_RELATION_VIEW",
+            "service.purchaseHistoryOwner(", "verifyNoInteractions(relationships,notes,audit)");
+        assertThat(missingRelationshipGrant).contains("POS_REPORT_VIEW",
+            "service.purchaseHistoryOwner(", "verifyNoInteractions(relationships,notes,audit)");
+        assertThat(positiveOwner).contains("service.purchaseHistoryOwner(",
+            "PurchaseHistoryOwner(7L,91L)");
+
+        Map<String, String> denialByMethod = Map.of(
+            "customers", "eachOperationRequiresItsOwnVendorPermissionBeforePersistenceAccess",
+            "notes", "eachOperationRequiresItsOwnVendorPermissionBeforePersistenceAccess",
+            "createNote", "eachOperationRequiresItsOwnVendorPermissionBeforePersistenceAccess",
+            "updateNote", "eachOperationRequiresItsOwnVendorPermissionBeforePersistenceAccess",
+            "purchaseHistoryOwner", "purchaseHistoryOwnerRequiresBothViewPermissionsBeforeRelationshipLookup"
+        );
+        List<String> rows = Files.readAllLines(matrixFile);
+        int start = rows.indexOf("## 5. Method-level evidence crosswalk");
+        int end = rows.indexOf("## 6. INV-SVC-008 method-level acceptance rules");
+        assertThat(start).isGreaterThanOrEqualTo(0);
+        assertThat(end).isGreaterThan(start);
+
+        Set<String> seen = new TreeSet<>();
+        for (String line : rows.subList(start, end)) {
+            if (!line.startsWith("| `VendorCustomerCrmService#")) continue;
+            String[] cells = line.split("\\|", -1);
+            assertThat(cells).hasSize(7);
+            String methodKey = cells[1].trim().replace("`", "");
+            String methodName = methodKey.substring(methodKey.lastIndexOf('#') + 1);
+            String denialMethod = denialByMethod.get(methodName);
+            assertThat(denialMethod).as("direct denial for %s", methodKey).isNotNull();
+
+            assertThat(invocationOrReference(wrongActor, methodName))
+                .as("%s must reject a Customer actor carrying forged Vendor grants", methodKey)
+                .isTrue();
+            assertThat(invocationOrReference(referencedTestBody(source, denialMethod), methodName))
+                .as("%s must be invoked in its operation-permission denial test", methodKey)
+                .isTrue();
+            assertThat(cells[4]).contains(
+                "VendorCustomerCrmServiceAuthorizationBoundaryTest#customerActorIsRejectedBeforePersistenceAccess",
+                "VendorCustomerCrmServiceAuthorizationBoundaryTest#" + denialMethod,
+                "ServiceBoundaryMethodInventoryTest#vendorCustomerCrmServiceMethodsPairActorAndTenantOwnershipDenials");
+            assertThat(cells[5]).startsWith("`DIRECT DENIAL");
+            if (methodName.equals("purchaseHistoryOwner")) {
+                assertThat(cells[4]).contains(
+                    "VendorCustomerCrmServiceAuthorizationBoundaryTest#purchaseHistoryOwnerRequiresRelationshipViewWhenReportingViewIsPresentBeforeLookup",
+                    "VendorCustomerCrmServiceAuthorizationBoundaryTest#purchaseHistoryOwnerReturnsOnlyAuthenticatedTenantsLinkedCustomer");
+            }
+            seen.add(methodName);
+        }
+        assertThat(seen).containsExactlyInAnyOrderElementsOf(denialByMethod.keySet());
+    }
+
 }

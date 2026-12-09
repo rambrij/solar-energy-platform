@@ -20,10 +20,22 @@ class VendorCustomerCrmServiceAuthorizationBoundaryTest {
         var audit=mock(VendorAccessAuditRepository.class);
         var auth=mock(AuthorizationContext.class);
         when(auth.current()).thenReturn(new AuthorizationContext.Context("customer@example.test",null,null,null,
-            Set.of("CUSTOMER"),false,true,false));
+            Set.of("CUSTOMER_RELATION_VIEW","CRM_NOTE_VIEW","CRM_NOTE_CREATE","CRM_NOTE_UPDATE","POS_REPORT_VIEW"),false,true,false));
         var service=new VendorCustomerCrmService(relationships,notes,audit,auth);
         assertThatThrownBy(service::customers).isInstanceOfSatisfying(ResponseStatusException.class,
             e->assertThat(e.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN));
+        assertThatThrownBy(() -> service.notes("relationship-a"))
+            .isInstanceOfSatisfying(ResponseStatusException.class,
+                e->assertThat(e.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN));
+        assertThatThrownBy(() -> service.createNote("relationship-a","Customer forged note","Actor domain test"))
+            .isInstanceOfSatisfying(ResponseStatusException.class,
+                e->assertThat(e.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN));
+        assertThatThrownBy(() -> service.updateNote("relationship-a",1L,0L,"Customer forged update","Actor domain test"))
+            .isInstanceOfSatisfying(ResponseStatusException.class,
+                e->assertThat(e.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN));
+        assertThatThrownBy(() -> service.purchaseHistoryOwner("relationship-a"))
+            .isInstanceOfSatisfying(ResponseStatusException.class,
+                e->assertThat(e.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN));
         verifyNoInteractions(relationships,notes,audit);
     }
 

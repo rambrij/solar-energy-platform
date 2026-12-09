@@ -19,7 +19,7 @@
     "PLATFORM_SUPER_ADMIN": "Persisted users row plus all PLATFORM_* grants in platform_user_permissions; no tenant membership.",
     "PLATFORM_SUPPORT": "Persisted global user with PLATFORM_SUPPORT_ACCESS only in platform_user_permissions; no tenant membership; may grant/revoke bounded audited support access but cannot administer tenants or vendor data.",
     "VENDOR_ADMIN": "Persisted vendor employee with tenant-owned Vendor Admin role assigned through employee_role_assignments; effective permissions are the active role-permission union and all data queries remain tenant-scoped.",
-    "CUSTOM_VENDOR_ROLE": "Persisted employee membership with a tenant-owned custom role containing only PRODUCT_VIEW; no hardcoded role-name authorization.",
+    "CUSTOM_VENDOR_ROLE": "Persisted Vendor employee with an active tenant-owned custom role. CRM scenarios explicitly exercise CUSTOMER_RELATION_VIEW, CRM_NOTE_VIEW, CRM_NOTE_CREATE and CRM_NOTE_UPDATE grants; the role key itself never authorizes access.",
     "POS_CASHIER": "Persisted employee role with POS operation grants and employee_register_assignments for the exact tenant branch/register.",
     "ACCOUNTANT": "Persisted vendor employee with tenant-owned Accountant role grants and explicit active register assignment for branch-scoped reports; cannot receive stock, operate cashier sales or cross into customer APIs.",
     "CUSTOMER": "Persisted global user and customer_profiles row; no vendor membership.",
@@ -803,30 +803,32 @@
       "actor": "CUSTOM_VENDOR_ROLE",
       "endpoint": "GET /api/v1/vendor/customers",
       "permission": "CUSTOMER_RELATION_VIEW",
-      "scope": "PERSISTED_CONSENTED_VENDOR_CUSTOMER_TENANT_ONLY",
+      "scope": "PERSISTED_CONSENTED_VENDOR_CUSTOMER_TENANT_ONLY_WITH_FORGED_X_TENANT_ID_91002",
       "expected": 200,
       "test": "RuntimeAuthorizationPersistedRoleTest#persistedVendorCrmRelationshipAndForeignNoteSelectorsStayInsideAuthenticatedTenant",
-      "assertion": "The authenticated vendor sees its own consented customer relationship and not the other tenant's customer profile."
+      "assertion": "Authenticated Vendor A sees only its own consented customer relationship despite a forged Vendor B tenant header."
     },
     {
       "id": "P006-VENDOR-CRM-FOREIGN-NOTE-READ",
       "actor": "CUSTOM_VENDOR_ROLE",
       "endpoint": "GET /api/v1/vendor/customers/{foreignRelationshipId}/crm-notes",
       "permission": "CRM_NOTE_VIEW",
-      "scope": "PERSISTED_TENANT_CUSTOMER_RELATIONSHIP_SELECTOR",
+      "scope": "PERSISTED_TENANT_CUSTOMER_RELATIONSHIP_SELECTOR_WITH_FORGED_X_TENANT_ID_91002",
       "expected": 404,
       "test": "RuntimeAuthorizationPersistedRoleTest#persistedVendorCrmRelationshipAndForeignNoteSelectorsStayInsideAuthenticatedTenant",
-      "sideEffect": "Foreign relationship is rejected before CRM note lookup."
+      "sideEffect": "Foreign relationship is rejected before CRM note lookup.",
+      "assertion": "Vendor A receives 404 for Vendor B's relationship even when a forged tenant header names Vendor B."
     },
     {
       "id": "P006-VENDOR-CRM-FOREIGN-NOTE-CREATE",
       "actor": "CUSTOM_VENDOR_ROLE",
       "endpoint": "POST /api/v1/vendor/customers/{foreignRelationshipId}/crm-notes",
       "permission": "CRM_NOTE_CREATE",
-      "scope": "PERSISTED_TENANT_CUSTOMER_RELATIONSHIP_SELECTOR",
+      "scope": "PERSISTED_TENANT_CUSTOMER_RELATIONSHIP_SELECTOR_WITH_FORGED_X_TENANT_ID_91002",
       "expected": 404,
       "test": "RuntimeAuthorizationPersistedRoleTest#persistedVendorCrmRelationshipAndForeignNoteSelectorsStayInsideAuthenticatedTenant",
-      "sideEffect": "No CRM note or CRM_NOTE audit event is written."
+      "sideEffect": "No CRM note or CRM_NOTE audit event is written.",
+      "assertion": "Vendor A cannot create a note for Vendor B's relationship; no CRM note or CRM_NOTE audit event is written."
     },
     {
       "id": "P006-VENDOR-QUOTATION-ASSIGNED-LEAD-LIST",
@@ -1497,6 +1499,36 @@
       "expected": 403,
       "test": "RuntimeAuthorizationPersistedRoleTest#persistedBranchSettingsManagerStaysInsideAssignedBranchAndOperationGrant",
       "assertion": "The register-creation service requires both POS_VIEW and POS_SETTINGS_MANAGE; a manager-only actor receives 403 without register or event writes."
+    },
+    {
+      "id": "GAP01-VENDOR-CRM-OWN-NOTE-CREATE-FORGED-TENANT",
+      "actor": "CUSTOM_VENDOR_ROLE",
+      "endpoint": "POST /api/v1/vendor/customers/{ownedRelationshipId}/crm-notes",
+      "permission": "CRM_NOTE_CREATE",
+      "scope": "PERSISTED_TENANT_91001_OWN_CONSENTED_RELATIONSHIP_WITH_FORGED_X_TENANT_ID_91002",
+      "expected": 201,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedVendorCrmRelationshipAndForeignNoteSelectorsStayInsideAuthenticatedTenant",
+      "assertion": "Vendor A creates a CRM note only for its own consented customer relationship using authenticated tenant scope."
+    },
+    {
+      "id": "GAP01-VENDOR-CRM-OWN-NOTE-UPDATE-FORGED-TENANT",
+      "actor": "CUSTOM_VENDOR_ROLE",
+      "endpoint": "PUT /api/v1/vendor/customers/{ownedRelationshipId}/crm-notes/{noteId}",
+      "permission": "CRM_NOTE_UPDATE",
+      "scope": "PERSISTED_TENANT_91001_OWN_NOTE_WITH_FORGED_X_TENANT_ID_91002",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedVendorCrmRelationshipAndForeignNoteSelectorsStayInsideAuthenticatedTenant",
+      "assertion": "Vendor A updates its own CRM note; note and audit remain in tenant 91001 despite the forged tenant header."
+    },
+    {
+      "id": "GAP01-VENDOR-CRM-FOREIGN-NOTE-UPDATE-FORGED-TENANT",
+      "actor": "CUSTOM_VENDOR_ROLE",
+      "endpoint": "PUT /api/v1/vendor/customers/{foreignRelationshipId}/crm-notes/{foreignNoteId}",
+      "permission": "CRM_NOTE_UPDATE",
+      "scope": "VENDOR_A_SELECTS_TENANT_91002_RELATIONSHIP_AND_NOTE_WITH_FORGED_X_TENANT_ID_91002",
+      "expected": 404,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedVendorCrmRelationshipAndForeignNoteSelectorsStayInsideAuthenticatedTenant",
+      "assertion": "Vendor A receives 404 for a Vendor B relationship/note and cannot change Vendor B's note or create a CRM_NOTE audit event."
     }
   ],
   "notApplicableResources": [

@@ -38,7 +38,9 @@ class VendorTenantReportServiceAuthorizationBoundaryTest {
             "customer@example.test", null, null, null, Set.of("CUSTOMER"), false, true, false));
         var service = new VendorTenantReportService(repository, auth, Clock.fixed(NOW, ZoneOffset.UTC));
 
-        assertThatThrownBy(() -> service.report(null, null)).isInstanceOf(ResponseStatusException.class);
+        assertThatThrownBy(() -> service.report(null, null))
+            .isInstanceOfSatisfying(ResponseStatusException.class, error ->
+                assertThat(error.getStatusCode().value()).isEqualTo(403));
         verifyNoInteractions(repository);
     }
 
@@ -50,7 +52,23 @@ class VendorTenantReportServiceAuthorizationBoundaryTest {
             Set.of("INVENTORY_VIEW"), false, false, true));
         var service = new VendorTenantReportService(repository, auth, Clock.fixed(NOW, ZoneOffset.UTC));
 
-        assertThatThrownBy(() -> service.report(null, null)).isInstanceOf(ResponseStatusException.class);
+        assertThatThrownBy(() -> service.report(null, null))
+            .isInstanceOfSatisfying(ResponseStatusException.class, error ->
+                assertThat(error.getStatusCode().value()).isEqualTo(403));
+        verifyNoInteractions(repository);
+    }
+
+    @Test void customerWithForgedReportPermissionCannotQueryTenantReportingData() {
+        var repository = mock(VendorTenantAnalyticsRepository.class);
+        var auth = mock(AuthorizationContext.class);
+        when(auth.current()).thenReturn(new AuthorizationContext.Context(
+            "customer@example.test", null, null, null,
+            Set.of("POS_REPORT_VIEW"), false, true, false));
+        var service = new VendorTenantReportService(repository, auth, Clock.fixed(NOW, ZoneOffset.UTC));
+
+        assertThatThrownBy(() -> service.report(null, null))
+            .isInstanceOfSatisfying(ResponseStatusException.class, error ->
+                assertThat(error.getStatusCode().value()).isEqualTo(403));
         verifyNoInteractions(repository);
     }
 

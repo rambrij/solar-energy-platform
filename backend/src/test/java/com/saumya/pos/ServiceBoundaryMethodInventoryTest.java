@@ -1162,6 +1162,104 @@ class ServiceBoundaryMethodInventoryTest {
                 ".hasFieldOrPropertyWithValue(\"status\", HttpStatus.FORBIDDEN)");
     }
 
+
+    @Test
+    void cartServiceMethodEvidencePairsVendorAndCustomerDenialBeforeCollaborators() throws Exception {
+        Path inventory = locateInventory();
+        Path repositoryRoot = inventory.getParent().getParent().getParent();
+        Path testRoot = repositoryRoot.resolve("backend/src/test/java");
+        Path testFile = testRoot.resolve(
+            "com/saumya/pos/CartServiceAuthorizationBoundaryTest.java");
+        Path matrix = inventory.getParent().resolve("GAP-01_AUTHORIZATION_MATRIX.md");
+        assertThat(testFile).isRegularFile();
+        assertThat(matrix).isRegularFile();
+
+        String source = Files.readString(testFile);
+        List<String> rows = Files.readAllLines(matrix);
+        int start = rows.indexOf("## 5. Method-level evidence crosswalk");
+        int end = rows.indexOf("## 6. INV-SVC-008 method-level acceptance rules");
+        assertThat(start).isGreaterThanOrEqualTo(0);
+        assertThat(end).isGreaterThan(start);
+
+        String vendorDenial = referencedTestBody(
+            source, "everyPublicCartMethodRejectsVendorBeforeCustomerOrCartDataAccess");
+        String customerMismatch = referencedTestBody(
+            source, "everyPublicCartMethodBindsCustomerIdToAuthenticatedCustomerBeforeAnyCartAccess");
+        assertThat(vendorDenial)
+            .contains("denied(",
+                "verifyNoInteractions(carts,items,customers,catalogue,stock,pricing)");
+        assertThat(customerMismatch)
+            .contains("unavailable(",
+                "verifyNoInteractions(carts,items,catalogue,stock,pricing,packageItems,solarPackages,entitlements)",
+                "verifyNoMoreInteractions(customers)");
+
+        String deniedHelper = referencedTestBody(source, "denied");
+        String unavailableHelper = referencedTestBody(source, "unavailable");
+        assertThat(deniedHelper)
+            .contains("assertThatThrownBy(call)",
+                "hasFieldOrPropertyWithValue(\"status\",HttpStatus.FORBIDDEN)");
+        assertThat(unavailableHelper)
+            .contains("assertThatThrownBy(call)",
+                "e.getStatusCode()",
+                "HttpStatus.NOT_FOUND");
+
+        var requiredTestMethods = Set.of(
+            "everyPublicCartMethodRejectsVendorBeforeCustomerOrCartDataAccess",
+            "everyPublicCartMethodBindsCustomerIdToAuthenticatedCustomerBeforeAnyCartAccess");
+        int checkedRows = 0;
+        var required = new TreeSet<String>();
+        for (String line : rows.subList(start, end)) {
+            if (!line.startsWith("| `CartService#")) continue;
+            String[] cells = line.split("\\|", -1);
+            assertThat(cells).hasSizeGreaterThan(6);
+
+            String methodKey = cells[1].trim().replace(String.valueOf((char) 96), "");
+            String methodName = methodKey.substring(methodKey.lastIndexOf('#') + 1)
+                .replaceFirst(" overload [0-9]+/[0-9]+$", "");
+            required.add(methodKey);
+            checkedRows++;
+
+            boolean vendorCalled = invocationOrReference(vendorDenial, methodName);
+            boolean customerCalled = invocationOrReference(customerMismatch, methodName);
+            assertThat(vendorCalled)
+                .as("%s must be invoked in the linked vendor-actor 403 test", methodKey)
+                .isTrue();
+            assertThat(customerCalled)
+                .as("%s must be invoked in the linked mismatched-customer 404 test", methodKey)
+                .isTrue();
+
+            var anchors = java.util.regex.Pattern.compile(
+                "CartServiceAuthorizationBoundaryTest#([A-Za-z_$][A-Za-z0-9_$]*)")
+                .matcher(cells[4]);
+            Set<String> linkedTests = new TreeSet<>();
+            while (anchors.find()) linkedTests.add(anchors.group(1));
+            assertThat(linkedTests).containsAll(requiredTestMethods);
+        }
+
+        assertThat(checkedRows).isEqualTo(11);
+        assertThat(required).contains(
+            "CartService#cart",
+            "CartService#put",
+            "CartService#putPackage",
+            "CartService#remove",
+            "CartService#removePackage",
+            "CartService#packageItemsForCheckout",
+            "CartService#quote",
+            "CartService#archivePurchased overload 1/2",
+            "CartService#archivePurchased overload 2/2",
+            "CartService#history",
+            "CartService#restore");
+    }
+
+    private static boolean invocationOrReference(String source, String method) {
+        var invocation = java.util.regex.Pattern.compile(
+            "(?<![A-Za-z0-9_$])(?:[A-Za-z_$][A-Za-z0-9_$]*\\s*\\.\\s*)?"
+                + java.util.regex.Pattern.quote(method) + "\\s*\\(");
+        var reference = java.util.regex.Pattern.compile(
+            "::\\s*" + java.util.regex.Pattern.quote(method) + "\\b");
+        return invocation.matcher(source).find() || reference.matcher(source).find();
+    }
+
     private static Map<String, Map<String, Set<Integer>>> invocationAritiesByTest(Path source)
             throws java.io.IOException {
         JavaCompiler compiler = ToolProvider.getSystemJavaCompiler();

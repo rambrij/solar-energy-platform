@@ -1778,7 +1778,26 @@ class RuntimeAuthorizationPersistedRoleTest {
             """, 91001L, refundB, returnB, orderB, productB, "BRANCH-B-SECRET refund selector product",
             new BigDecimal("900.00"), new BigDecimal("90.00"), new BigDecimal("990.00"));
 
+        db.update("""
+            INSERT INTO employee_role_assignments(tenant_id,branch_id,username,role_id,active,assigned_by)
+            VALUES(91001,91003,?,?,TRUE,?)
+            """, cashierB, roleId, cashierB);
+
         String token = bearerToken();
+        String branchBToken = bearerToken(cashierB, password);
+        mvc.perform(get("/api/v1/vendor/pos/returns/" + returnA)
+                .header("Authorization", "Bearer " + token))
+            .andExpect(status().isOk());
+        mvc.perform(get("/api/v1/vendor/pos/returns/" + returnB)
+                .header("Authorization", "Bearer " + token))
+            .andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/vendor/pos/returns/" + returnB)
+                .header("Authorization", "Bearer " + branchBToken))
+            .andExpect(status().isOk());
+        mvc.perform(get("/api/v1/vendor/pos/returns/" + returnA)
+                .header("Authorization", "Bearer " + branchBToken))
+            .andExpect(status().isNotFound());
+
         JsonNode listed = json.readTree(mvc.perform(get("/api/v1/vendor/pos/refunds")
                 .header("Authorization", "Bearer " + token))
             .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());

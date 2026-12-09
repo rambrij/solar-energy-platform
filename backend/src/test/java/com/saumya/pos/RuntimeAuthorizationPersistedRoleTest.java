@@ -88,6 +88,11 @@ class RuntimeAuthorizationPersistedRoleTest {
         db.update("DELETE FROM tenant_customers WHERE id IN ('93921100-0000-4000-8000-000000000001','93921200-0000-4000-8000-000000000002')");
         db.update("DELETE FROM customer_profiles WHERE id IN (939211,939212)");
         db.update("DELETE FROM users WHERE id IN (939221,939222)");
+        db.update("DELETE FROM inventory_transfer_serial_assets WHERE tenant_id=91001 AND transfer_id='runtime-branch-transfer-selector'");
+        db.update("DELETE FROM inventory_transfer_movements WHERE tenant_id=91001 AND transfer_id='runtime-branch-transfer-selector'");
+        db.update("DELETE FROM inventory_transfer_events WHERE tenant_id=91001 AND transfer_id='runtime-branch-transfer-selector'");
+        db.update("DELETE FROM inventory_transfers WHERE tenant_id=91001 AND id='runtime-branch-transfer-selector'");
+        db.update("DELETE FROM branches WHERE tenant_id=91001 AND id=91004");
         db.update("DELETE FROM products WHERE id=919122");
         db.update("DELETE FROM products WHERE id IN (919103,919104)");
         db.update("DELETE FROM catalog_categories WHERE id IN (919105,919106)");
@@ -140,11 +145,6 @@ class RuntimeAuthorizationPersistedRoleTest {
         db.update("DELETE FROM vendor_roles WHERE tenant_id=91002");
         db.update("DELETE FROM employees WHERE username='runtime.foreign@example.test'");
         db.update("DELETE FROM users WHERE username='runtime.foreign@example.test'");
-        db.update("DELETE FROM inventory_transfer_serial_assets WHERE tenant_id=91001 AND transfer_id='runtime-branch-transfer-selector'");
-        db.update("DELETE FROM inventory_transfer_movements WHERE tenant_id=91001 AND transfer_id='runtime-branch-transfer-selector'");
-        db.update("DELETE FROM inventory_transfer_events WHERE tenant_id=91001 AND transfer_id='runtime-branch-transfer-selector'");
-        db.update("DELETE FROM inventory_transfers WHERE tenant_id=91001 AND id='runtime-branch-transfer-selector'");
-        db.update("DELETE FROM branches WHERE tenant_id=91001 AND id=91004");
         db.update("DELETE FROM branches WHERE id IN (91001,91002)");
         db.update("DELETE FROM tenants WHERE id IN (91001,91002)");
         db.update("INSERT INTO tenants(id,name,slug,legal_name,lifecycle_status) VALUES(91001,'Runtime Matrix Vendor','runtime-matrix-vendor','Runtime Matrix Vendor','ACTIVE')");

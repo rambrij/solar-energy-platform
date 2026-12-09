@@ -1206,3 +1206,12 @@ The direct ShipmentService serial-assets permission denial is separately asserte
 Added a method-evidence guard for the 13 public methods across `ServiceSlaService` and `ServiceSlaEscalationService`. It checks direct invocation of each interactive method in its operation-specific denial suite, no JDBC/outbox effects on denied calls, and source-backed callsite restrictions for internal case-clock ports and the scheduled due-processing methods.
 
 The gate is linked from the 13 GAP-01 crosswalk rows, both component inventory summaries, and evidence sets `EVID-033` / `EVID-034`. No production behavior changed; full INV-SVC-007 / INV-SVC-008 acceptance remains open.
+
+
+## 117. INV-SVC-008 ServiceVisitService method evidence gate — 2026-12-09
+
+- Tightened the nine public-method authorization-boundary cases for `ServiceVisitService`: missing vendor grants and mismatched Customer identity now assert exact HTTP 403; a customer list/detail read is explicitly bound to the authenticated paid-order-reference resolver and preserves the non-disclosing 404 when no owned order contains the requested visit.
+- Extended the persisted same-role employee assignment scenario so every engineer-visit list/detail selector is also called with a forged `X-Tenant-ID`; each employee still sees only their own assigned visit and receives 404 for a peer's visit.
+- Added `ServiceBoundaryMethodInventoryTest#serviceVisitServiceMethodEvidenceMatchesActorAndOwnershipDenials` and linked it to all nine `ServiceVisitService` crosswalk rows and the component evidence inventory. The gate requires each method invocation to resolve to its operation-specific direct-denial or delegated customer-ownership test, exact 403/no-collaborator assertions, and the positive owned-paid-order resolver case.
+- No production service logic, permission grant, route, tenant/branch rule, lifecycle rule, database schema or business workflow changed.
+- This closes one nine-method INV-SVC-008 evidence slice and strengthens one persisted assigned-resource selector slice for INV-SVC-007. GAP-01 remains **IN PROGRESS — NOT ACCEPTANCE-COMPLETE** pending the complete role × actor-domain × tenant × branch × assigned-resource × operation × lifecycle matrix and direct-denial / source-backed public or trusted-caller evidence for all remaining inventoried methods.

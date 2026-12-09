@@ -967,28 +967,34 @@ class RuntimeAuthorizationPersistedRoleTest {
             .andExpect(status().isNotFound());
 
         JsonNode primaryList = json.readTree(mvc.perform(get("/api/v1/vendor/service-visits")
-                .header("Authorization", "Bearer " + primaryToken))
+                .header("Authorization", "Bearer " + primaryToken)
+                .header("X-Tenant-ID", "99999"))
             .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
         assertThat(primaryList).hasSize(1);
         assertThat(primaryList.get(0).path("id").asLong()).isEqualTo(primaryVisitId);
 
         JsonNode peerList = json.readTree(mvc.perform(get("/api/v1/vendor/service-visits")
-                .header("Authorization", "Bearer " + peerToken))
+                .header("Authorization", "Bearer " + peerToken)
+                .header("X-Tenant-ID", "99999"))
             .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
         assertThat(peerList).hasSize(1);
         assertThat(peerList.get(0).path("id").asLong()).isEqualTo(peerVisitId);
 
         mvc.perform(get("/api/v1/vendor/service-visits/" + primaryVisitId)
-                .header("Authorization", "Bearer " + primaryToken))
+                .header("Authorization", "Bearer " + primaryToken)
+                .header("X-Tenant-ID", "99999"))
             .andExpect(status().isOk());
         mvc.perform(get("/api/v1/vendor/service-visits/" + peerVisitId)
-                .header("Authorization", "Bearer " + primaryToken))
+                .header("Authorization", "Bearer " + primaryToken)
+                .header("X-Tenant-ID", "99999"))
             .andExpect(status().isNotFound());
         mvc.perform(get("/api/v1/vendor/service-visits/" + peerVisitId)
-                .header("Authorization", "Bearer " + peerToken))
+                .header("Authorization", "Bearer " + peerToken)
+                .header("X-Tenant-ID", "99999"))
             .andExpect(status().isOk());
         mvc.perform(get("/api/v1/vendor/service-visits/" + primaryVisitId)
-                .header("Authorization", "Bearer " + peerToken))
+                .header("Authorization", "Bearer " + peerToken)
+                .header("X-Tenant-ID", "99999"))
             .andExpect(status().isNotFound());
     }
 

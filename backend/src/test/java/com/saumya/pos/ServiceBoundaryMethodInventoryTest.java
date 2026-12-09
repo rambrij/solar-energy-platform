@@ -2477,6 +2477,120 @@ class ServiceBoundaryMethodInventoryTest {
     }
 
     @Test
+    void quotationServiceMethodsPairAllNinePublicMethodsWithActorAndGrantDenials() throws Exception {
+        Path inventory = locateInventory();
+        Path repositoryRoot = inventory.getParent().getParent().getParent();
+        Path testFile = repositoryRoot.resolve(
+            "backend/src/test/java/com/saumya/pos/marketplace/QuotationServiceAuthorizationBoundaryTest.java");
+        Path matrix = inventory.getParent().resolve("GAP-01_AUTHORIZATION_MATRIX.md");
+        assertThat(testFile).isRegularFile();
+        assertThat(matrix).isRegularFile();
+
+        String source = Files.readString(testFile);
+        String catalogueGrantDenied = referencedTestBody(
+            source,"vendorCatalogueRequiresLeadViewBeforeDelegatingToCatalogue");
+        String catalogueWrongActor = referencedTestBody(
+            source,"nonVendorActorCannotInvokeVendorQuotationCatalogue");
+        String vendorGrantDenied = referencedTestBody(
+            source,"everyVendorQuotationEntryPointRejectsMissingMethodPermissionBeforeRepositories");
+        String vendorWrongActor = referencedTestBody(
+            source,"customerActorWithForgedLeadGrantsCannotInvokeAnyVendorQuotationEntryPoint");
+        String customerDenied = referencedTestBody(
+            source,"customerQuotationEntryPointsRejectVendorIdentityBeforeQuotationPersistence");
+
+        assertThat(catalogueGrantDenied)
+            .contains("service::vendorCatalogue","HttpStatus.FORBIDDEN","verifyNoInteractions(catalogue)");
+        assertThat(catalogueWrongActor)
+            .contains("service::vendorCatalogue","HttpStatus.FORBIDDEN","verifyNoInteractions(catalogue)");
+        assertThat(vendorGrantDenied)
+            .contains("viewService.create(","viewService.revise(","updateService.vendorDocument(",
+                "updateService::vendorList","HttpStatus.FORBIDDEN","verifyNoInteractions(",
+                "quotations","revisions","lines","audit","enquiries","catalogue","checkout","customers","vendorAudit");
+        assertThat(vendorWrongActor)
+            .contains("service.create(","service.revise(","service::vendorCatalogue",
+                "service::vendorList","service.vendorDocument(","Set.of(\"LEAD_UPDATE\",\"LEAD_VIEW\")",
+                "HttpStatus.FORBIDDEN","verifyNoInteractions(",
+                "quotations","revisions","lines","audit","enquiries","catalogue","checkout","customers","vendorAudit");
+        assertThat(customerDenied)
+            .contains("service.customerList(","service.customerGet(","service.customerDocument(","service.decide(",
+                "customers.resolve(","HttpStatus.FORBIDDEN","verifyNoInteractions(",
+                "quotations","revisions","lines","audit","enquiries","catalogue","checkout","vendorAudit");
+
+        List<String> vendorMethods = List.of(
+            "create","revise","vendorCatalogue","vendorList","vendorDocument");
+        List<String> customerMethods = List.of(
+            "customerList","decide","customerDocument","customerGet");
+        for (String method : vendorMethods) {
+            boolean missingGrantInvocation =
+                invocationOrReference(vendorGrantDenied,method)
+                || invocationOrReference(catalogueGrantDenied,method);
+            assertThat(missingGrantInvocation)
+                .as("QuotationService#%s must be invoked by a missing-operation-grant 403 probe",method)
+                .isTrue();
+            boolean forgedActorInvocation =
+                invocationOrReference(vendorWrongActor,method)
+                || invocationOrReference(catalogueWrongActor,method);
+            assertThat(forgedActorInvocation)
+                .as("QuotationService#%s must be invoked by a forged CUSTOMER actor 403 probe",method)
+                .isTrue();
+        }
+        for (String method : customerMethods) {
+            assertThat(invocationOrReference(customerDenied,method))
+                .as("QuotationService#%s must propagate the authenticated customer actor guard before collaborators",method)
+                .isTrue();
+        }
+
+        String gateAnchor = "ServiceBoundaryMethodInventoryTest#quotationServiceMethodsPairAllNinePublicMethodsWithActorAndGrantDenials";
+        List<String> matrixLines = Files.readAllLines(matrix);
+        int start = matrixLines.indexOf("## 5. Method-level evidence crosswalk");
+        int end = matrixLines.indexOf("## 6. INV-SVC-008 method-level acceptance rules");
+        assertThat(start).isGreaterThanOrEqualTo(0);
+        assertThat(end).isGreaterThan(start);
+        String evidenceSet = matrixLines.stream()
+            .filter(line -> line.startsWith("| `EVID-029` |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing QuotationService EVID-029 row"));
+        assertThat(evidenceSet).contains(gateAnchor);
+
+        Set<String> expected = new LinkedHashSet<>();
+        expected.addAll(vendorMethods);
+        expected.addAll(customerMethods);
+        Set<String> seen = new LinkedHashSet<>();
+        for (String line : matrixLines.subList(start,end)) {
+            if (!line.startsWith("| `QuotationService#")) continue;
+            String[] cells = line.split("\\|",-1);
+            assertThat(cells).hasSize(7);
+            String methodKey = cells[1].trim().replace("`","");
+            String method = methodKey.substring(methodKey.lastIndexOf('#')+1)
+                .replaceFirst(" overload [0-9]+/[0-9]+$","");
+            assertThat(expected).contains(method);
+            assertThat(cells[4]).contains(gateAnchor);
+            assertThat(cells[5].trim()).startsWith("`DIRECT DENIAL / DELEGATED GUARD");
+            assertThat(seen.add(method)).as("QuotationService method appears once: %s",method).isTrue();
+        }
+        assertThat(seen).containsExactlyInAnyOrderElementsOf(expected);
+
+        List<String> inventoryLines = Files.readAllLines(inventory);
+        int inventoryStart = -1;
+        int inventoryEnd = -1;
+        for (int i=0;i<inventoryLines.size();i++) {
+            String line = inventoryLines.get(i);
+            if (inventoryStart<0 && line.startsWith("## 9. Complete public business-method inventory")) {
+                inventoryStart=i;
+            } else if (inventoryStart>=0 && line.startsWith("### 9.1")) {
+                inventoryEnd=i;
+                break;
+            }
+        }
+        assertThat(inventoryStart).isGreaterThanOrEqualTo(0);
+        assertThat(inventoryEnd).isGreaterThan(inventoryStart);
+        String quotationRow = inventoryLines.subList(inventoryStart,inventoryEnd).stream()
+            .filter(line -> line.startsWith("| QuotationService |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing QuotationService §9 row"));
+        assertThat(quotationRow).contains(gateAnchor);
+    }
+
+
+    @Test
     void paymentCheckoutTenderMethodsRequireOperationGrantBeforeOrderAndTenderReads() throws Exception {
         Path inventory = locateInventory();
         Path repositoryRoot = inventory.getParent().getParent().getParent();

@@ -164,4 +164,45 @@ class QuotationServiceAuthorizationBoundaryTest {
         verifyNoInteractions(quotations,revisions,lines,audit,enquiries,catalogue,checkout,vendorAudit);
     }
 
+
+    @Test
+    void customerActorWithForgedLeadGrantsCannotInvokeAnyVendorQuotationEntryPoint() {
+        var quotations=mock(QuotationRepository.class);
+        var revisions=mock(QuotationRevisionRepository.class);
+        var lines=mock(QuotationLineRepository.class);
+        var audit=mock(QuotationAuditRepository.class);
+        var enquiries=mock(MarketplaceEnquiryRepository.class);
+        var catalogue=mock(com.saumya.pos.catalog.CatalogService.class);
+        var checkout=mock(CheckoutService.class);
+        var customers=mock(CustomerAccess.class);
+        var vendorAudit=mock(VendorAccessAuditService.class);
+        var authorization=mock(AuthorizationContext.class);
+        when(authorization.current()).thenReturn(new AuthorizationContext.Context(
+            "customer@global.test",null,null,null,
+            Set.of("LEAD_UPDATE","LEAD_VIEW"),false,true,false));
+
+        var service=service(authorization,quotations,revisions,lines,audit,enquiries,
+            catalogue,checkout,customers,vendorAudit);
+
+        assertThatThrownBy(()->service.create(null))
+            .isInstanceOfSatisfying(ResponseStatusException.class,
+                error->org.assertj.core.api.Assertions.assertThat(error.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN));
+        assertThatThrownBy(()->service.revise(1L,null))
+            .isInstanceOfSatisfying(ResponseStatusException.class,
+                error->org.assertj.core.api.Assertions.assertThat(error.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN));
+        assertThatThrownBy(service::vendorCatalogue)
+            .isInstanceOfSatisfying(ResponseStatusException.class,
+                error->org.assertj.core.api.Assertions.assertThat(error.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN));
+        assertThatThrownBy(service::vendorList)
+            .isInstanceOfSatisfying(ResponseStatusException.class,
+                error->org.assertj.core.api.Assertions.assertThat(error.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN));
+        assertThatThrownBy(()->service.vendorDocument(1L,1))
+            .isInstanceOfSatisfying(ResponseStatusException.class,
+                error->org.assertj.core.api.Assertions.assertThat(error.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN));
+
+        verify(authorization,times(5)).current();
+        verifyNoInteractions(quotations,revisions,lines,audit,enquiries,catalogue,checkout,customers,vendorAudit);
+    }
+
+
 }

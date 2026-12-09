@@ -80,6 +80,10 @@ class RuntimeAuthorizationPersistedRoleTest {
         db.update("DELETE FROM solar_package_items WHERE package_id IN (919107,919108)");
         db.update("DELETE FROM solar_packages WHERE id IN (919107,919108)");
         db.update("DELETE FROM products WHERE id IN (919109,919110)");
+        db.update("DELETE FROM vendor_customer_crm_notes WHERE tenant_customer_id IN ('93921100-0000-4000-8000-000000000001','93921200-0000-4000-8000-000000000002')");
+        db.update("DELETE FROM tenant_customers WHERE id IN ('93921100-0000-4000-8000-000000000001','93921200-0000-4000-8000-000000000002')");
+        db.update("DELETE FROM customer_profiles WHERE id IN (939211,939212)");
+        db.update("DELETE FROM users WHERE id IN (939221,939222)");
         db.update("DELETE FROM products WHERE id=919122");
         db.update("DELETE FROM products WHERE id IN (919103,919104)");
         db.update("DELETE FROM catalog_categories WHERE id IN (919105,919106)");
@@ -3074,6 +3078,75 @@ class RuntimeAuthorizationPersistedRoleTest {
         assertThat(db.queryForObject(
             "SELECT product_name_snapshot FROM solar_package_items WHERE tenant_id=91002 AND package_id=919108",
             String.class)).isEqualTo("TENANT-B-SECRET package component");
+    }
+
+
+    @Test
+    @org.springframework.transaction.annotation.Transactional
+    void persistedVendorCrmRelationshipAndForeignNoteSelectorsStayInsideAuthenticatedTenant() throws Exception {
+        db.update("INSERT INTO tenants(id,name,slug,legal_name,lifecycle_status) VALUES(91002,'Foreign CRM Tenant','foreign-crm-tenant','Foreign CRM Tenant','ACTIVE')");
+        db.update("INSERT INTO branches(id,tenant_id,name) VALUES(91002,91002,'Foreign CRM Branch')");
+        db.update("""
+            INSERT INTO users(id,username,password_hash,enabled)
+            VALUES(939221,'runtime.crm.customer.a@example.test','not-a-login-hash',TRUE),
+                  (939222,'runtime.crm.customer.b@example.test','not-a-login-hash',TRUE)
+            """);
+        db.update("""
+            INSERT INTO customer_profiles(id,user_id,display_name)
+            VALUES(939211,939221,'Tenant A CRM customer'),
+                  (939212,939222,'TENANT-B-SECRET CRM customer')
+            """);
+        db.update("""
+            INSERT INTO tenant_customers(id,tenant_id,customer_id,consent_at,provenance)
+            VALUES('93921100-0000-4000-8000-000000000001',91001,939211,CURRENT_TIMESTAMP,'RUNTIME_TEST'),
+                  ('93921200-0000-4000-8000-000000000002',91002,939212,CURRENT_TIMESTAMP,'RUNTIME_TEST')
+            """);
+
+        Long roleId = db.queryForObject(
+            "SELECT id FROM vendor_roles WHERE tenant_id=91001 AND role_key='runtime-matrix-viewer'",
+            Long.class);
+        for (String permission : List.of("CUSTOMER_RELATION_VIEW","CRM_NOTE_VIEW","CRM_NOTE_CREATE")) {
+            db.update("""
+                INSERT INTO vendor_role_permissions(tenant_id,role_id,permission,created_by)
+                VALUES(91001,?,?,?)
+                """, roleId, permission, USER);
+        }
+        String token = bearerToken();
+
+        JsonNode relationships = json.readTree(mvc.perform(get("/api/v1/vendor/customers")
+                .header("Authorization","Bearer "+token))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(relationships.findValuesAsText("relationshipId"))
+            .contains("93921100-0000-4000-8000-000000000001")
+            .doesNotContain("93921200-0000-4000-8000-000000000002");
+        assertThat(relationships.toString()).contains("Tenant A CRM customer")
+            .doesNotContain("TENANT-B-SECRET");
+
+        long crmNotesBefore = db.queryForObject(
+            "SELECT COUNT(*) FROM vendor_customer_crm_notes WHERE tenant_id=91001", Long.class);
+        long crmAuditBefore = db.queryForObject(
+            "SELECT COUNT(*) FROM vendor_access_audit_events WHERE tenant_id=91001 AND resource_type='CRM_NOTE'",
+            Long.class);
+
+        mvc.perform(get("/api/v1/vendor/customers/" + "93921200-0000-4000-8000-000000000002" + "/crm-notes")
+                .header("Authorization","Bearer "+token))
+            .andExpect(status().isNotFound());
+
+        mvc.perform(post("/api/v1/vendor/customers/" + "93921200-0000-4000-8000-000000000002" + "/crm-notes")
+                .with(csrf()).header("Authorization","Bearer "+token)
+                .contentType(APPLICATION_JSON)
+                .content(json.writeValueAsString(Map.of("note","Attempted cross-tenant note","reason","Tenant isolation test"))))
+            .andExpect(status().isNotFound());
+
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM vendor_customer_crm_notes WHERE tenant_id=91001", Long.class))
+            .isEqualTo(crmNotesBefore);
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM vendor_access_audit_events WHERE tenant_id=91001 AND resource_type='CRM_NOTE'",
+            Long.class)).isEqualTo(crmAuditBefore);
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM vendor_customer_crm_notes WHERE tenant_id=91002 AND tenant_customer_id=?",
+            Long.class, "93921200-0000-4000-8000-000000000002")).isZero();
     }
 
 }

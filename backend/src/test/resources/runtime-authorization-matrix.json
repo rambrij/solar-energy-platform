@@ -776,6 +776,36 @@
       "expected": 404,
       "test": "RuntimeAuthorizationPersistedRoleTest#persistedSolarPackageListAndForeignIdUpdateStayInsideAuthenticatedTenant",
       "sideEffect": "Foreign package name/version and component snapshot remain unchanged."
+    },
+    {
+      "id": "P006-VENDOR-CRM-CONSENTED-CUSTOMER-LIST",
+      "actor": "CUSTOM_VENDOR_ROLE",
+      "endpoint": "GET /api/v1/vendor/customers",
+      "permission": "CUSTOMER_RELATION_VIEW",
+      "scope": "PERSISTED_CONSENTED_VENDOR_CUSTOMER_TENANT_ONLY",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedVendorCrmRelationshipAndForeignNoteSelectorsStayInsideAuthenticatedTenant",
+      "assertion": "The authenticated vendor sees its own consented customer relationship and not the other tenant's customer profile."
+    },
+    {
+      "id": "P006-VENDOR-CRM-FOREIGN-NOTE-READ",
+      "actor": "CUSTOM_VENDOR_ROLE",
+      "endpoint": "GET /api/v1/vendor/customers/{foreignRelationshipId}/crm-notes",
+      "permission": "CRM_NOTE_VIEW",
+      "scope": "PERSISTED_TENANT_CUSTOMER_RELATIONSHIP_SELECTOR",
+      "expected": 404,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedVendorCrmRelationshipAndForeignNoteSelectorsStayInsideAuthenticatedTenant",
+      "sideEffect": "Foreign relationship is rejected before CRM note lookup."
+    },
+    {
+      "id": "P006-VENDOR-CRM-FOREIGN-NOTE-CREATE",
+      "actor": "CUSTOM_VENDOR_ROLE",
+      "endpoint": "POST /api/v1/vendor/customers/{foreignRelationshipId}/crm-notes",
+      "permission": "CRM_NOTE_CREATE",
+      "scope": "PERSISTED_TENANT_CUSTOMER_RELATIONSHIP_SELECTOR",
+      "expected": 404,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedVendorCrmRelationshipAndForeignNoteSelectorsStayInsideAuthenticatedTenant",
+      "sideEffect": "No CRM note or CRM_NOTE audit event is written."
     }
   ],
   "notApplicableResources": [

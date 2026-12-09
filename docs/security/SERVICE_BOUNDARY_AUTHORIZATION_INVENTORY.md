@@ -1088,3 +1088,12 @@ No production authorization behavior, schema, migration, FK definition or busine
 - Added actor profile `SLA_POLICY_TENANT_A_SERVICE_ASSIGN`, runtime scenario `GAP01-SLA-POLICY-TENANT-A-SERVICE-ASSIGN-UPDATE`, persisted selector matrix row 39 and a direct method-evidence crosswalk link to `ServiceSlaService#updatePolicy`.
 - Added `ServiceBoundaryMethodInventoryTest#serviceSlaPolicyUpdateUsesPersistedServiceAssignAndAuthenticatedTenant` to bind the persisted test, actor/permission profile, scenario ID, matrix row and §9 method evidence.
 - This closes the persisted operation-grant positive/negative slice for the SLA policy update method only. It does not change production permissions, tenant scope, validation, audit, outbox, route or schema. The exhaustive INV-SVC-007 role × tenant × branch × resource matrix and remaining INV-SVC-008 method proof remain **IN PROGRESS — NOT ACCEPTANCE-COMPLETE**.
+
+### 10.90 Persisted vendor payment-account submit grant and tenant-bound audit — 2026-12-09
+
+- Extended `RuntimeAuthorizationPersistedRoleTest#persistedVendorPaymentAccountListIsTenantScopedAndViewOnlyCannotSubmit` with a second persisted Vendor A employee assigned a custom role containing only `TENANT_PROFILE_UPDATE`.
+- Retained the view-only negative case: the original view-only actor receives 403 on submit and the account reference, version and event count remain unchanged.
+- Added the positive case: the persisted update-only actor resubmits the Tenant A merchant reference while supplying both tenant-header variants for Tenant B. The response returns a masked reference, Tenant A's record/version and audit event update, and Tenant B's reference/version/event count remain unchanged.
+- Added actor profile `VENDOR_PAYMENT_ACCOUNT_TENANT_A_UPDATE_ONLY`, runtime scenario `GAP01-PAYMENT-ACCOUNT-TENANT-A-UPDATE-GRANTED`, persisted selector matrix row 40, and a direct evidence crosswalk link to `VendorPaymentAccountService#submit`.
+- Added `ServiceBoundaryMethodInventoryTest#vendorPaymentAccountSubmitPairsPersistedUpdateGrantWithTenantScopedAudit` to require synchronization of the persisted test, actor/permission profile, scenario ID, matrix row and §9 evidence.
+- This closes the persisted positive/negative operation-grant slice for vendor payment-account submit only. It changes no production logic, role catalogue, tenant boundary, external provider verification, API contract or schema. INV-SVC-007/008 and GAP-01 remain **IN PROGRESS — NOT ACCEPTANCE-COMPLETE**.

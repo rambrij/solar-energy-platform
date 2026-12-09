@@ -3882,8 +3882,36 @@ class RuntimeAuthorizationPersistedRoleTest {
                 (91002,'RUNTIME-FOREIGN-GAP-P006','merchant-account-B-SECRET-4321','PENDING_VERIFICATION',?,?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,0)
             """, USER, USER, foreignUser, foreignUser);
 
+        String paymentManager = "runtime.payment.manager@example.test";
+        String paymentManagerPassword = "RuntimePaymentManagerPassword!2026";
+        long paymentManagerId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM users", Long.class);
+        db.update("INSERT INTO users(id,username,password_hash,enabled) VALUES(?,?,?,TRUE)",
+            paymentManagerId,paymentManager,passwords.encode(paymentManagerPassword));
+        db.update("INSERT INTO employees(username,tenant_id,branch_id,enabled) VALUES(?,91001,91001,TRUE)",
+            paymentManager);
+        new com.saumya.pos.isolation.TenantIsolationFixture(db,passwords)
+            .seedEntitlements(91001,paymentManager);
+        db.update("""
+            INSERT INTO vendor_roles(tenant_id,role_key,display_name,active,created_by,updated_by)
+            VALUES(91001,'runtime-payment-account-updater','Payment account TENANT_PROFILE_UPDATE only',TRUE,?,?)
+            """,paymentManager,paymentManager);
+        Long paymentManagerRole = db.queryForObject(
+            "SELECT id FROM vendor_roles WHERE tenant_id=91001 AND role_key='runtime-payment-account-updater'",
+            Long.class);
+        db.update("""
+            INSERT INTO vendor_role_permissions(tenant_id,role_id,permission,created_by)
+            VALUES(91001,?,'TENANT_PROFILE_UPDATE',?)
+            """,paymentManagerRole,paymentManager);
+        db.update("""
+            INSERT INTO employee_role_assignments(tenant_id,branch_id,username,role_id,active,assigned_by)
+            VALUES(91001,91001,?,?,TRUE,?)
+            """,paymentManager,paymentManagerRole,paymentManager);
+
         Long ownAccountId = db.queryForObject(
             "SELECT id FROM vendor_payment_accounts WHERE tenant_id=91001 AND provider_key='RUNTIME-GAP-P006'",
+            Long.class);
+        long foreignEventCount = db.queryForObject(
+            "SELECT COUNT(*) FROM vendor_payment_account_events WHERE tenant_id=91002 AND account_id=(SELECT id FROM vendor_payment_accounts WHERE tenant_id=91002 AND provider_key='RUNTIME-FOREIGN-GAP-P006')",
             Long.class);
         long ownEventCount = db.queryForObject(
             "SELECT COUNT(*) FROM vendor_payment_account_events WHERE tenant_id=91001 AND account_id=?",
@@ -3920,6 +3948,46 @@ class RuntimeAuthorizationPersistedRoleTest {
         assertThat(db.queryForObject(
             "SELECT COUNT(*) FROM vendor_payment_account_events WHERE tenant_id=91001 AND account_id=?",
             Long.class, ownAccountId)).isEqualTo(ownEventCount);
+
+        var managerSubmission = Map.of(
+            "providerKey","RUNTIME-GAP-P006",
+            "merchantAccountReference","merchant-account-A-NEW-9876",
+            "expectedVersion",0,
+            "reason","Approved merchant-account update by persisted operator");
+        JsonNode submitted = json.readTree(mvc.perform(put("/api/v1/vendor/payment-accounts").with(csrf())
+                .header("Authorization","Bearer "+bearerToken(paymentManager,paymentManagerPassword))
+                .header("X-Tenant-ID","91002")
+                .header("X-Tenant-Id","91002")
+                .contentType(APPLICATION_JSON).content(json.writeValueAsString(managerSubmission)))
+            .andExpect(status().isOk())
+            .andReturn().getResponse().getContentAsString());
+        assertThat(submitted.path("providerKey").asText()).isEqualTo("RUNTIME-GAP-P006");
+        assertThat(submitted.path("maskedMerchantAccountReference").asText()).isEqualTo("••••9876");
+        assertThat(submitted.path("version").asLong()).isEqualTo(1L);
+        assertThat(submitted.toString()).doesNotContain("merchant-account-A-NEW-9876");
+
+        assertThat(db.queryForObject(
+            "SELECT merchant_account_reference FROM vendor_payment_accounts WHERE tenant_id=91001 AND id=?",
+            String.class,ownAccountId)).isEqualTo("merchant-account-A-NEW-9876");
+        assertThat(db.queryForObject(
+            "SELECT version FROM vendor_payment_accounts WHERE tenant_id=91001 AND id=?",
+            Long.class,ownAccountId)).isEqualTo(1L);
+        assertThat(db.queryForObject(
+            "SELECT merchant_account_reference FROM vendor_payment_accounts WHERE tenant_id=91002 AND provider_key='RUNTIME-FOREIGN-GAP-P006'",
+            String.class)).isEqualTo("merchant-account-B-SECRET-4321");
+        assertThat(db.queryForObject(
+            "SELECT version FROM vendor_payment_accounts WHERE tenant_id=91002 AND provider_key='RUNTIME-FOREIGN-GAP-P006'",
+            Long.class)).isZero();
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM vendor_payment_account_events WHERE tenant_id=91001 AND account_id=?",
+            Long.class,ownAccountId)).isEqualTo(ownEventCount+1L);
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM vendor_payment_account_events WHERE tenant_id=91002 AND account_id=(SELECT id FROM vendor_payment_accounts WHERE tenant_id=91002 AND provider_key='RUNTIME-FOREIGN-GAP-P006')",
+            Long.class)).isEqualTo(foreignEventCount);
+        assertThat(db.queryForObject("""
+            SELECT COUNT(*) FROM vendor_payment_account_events
+            WHERE tenant_id=91001 AND account_id=? AND actor_username=? AND action='SUBMITTED'
+            """,Long.class,ownAccountId,paymentManager)).isEqualTo(1L);
     }
 
     @Test

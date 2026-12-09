@@ -2236,6 +2236,52 @@ class ServiceBoundaryMethodInventoryTest {
     }
 
     @Test
+    void vendorPaymentAccountSubmitPairsPersistedUpdateGrantWithTenantScopedAudit() throws Exception {
+        Path inventory = locateInventory();
+        Path repositoryRoot = inventory.getParent().getParent().getParent();
+        Path testRoot = repositoryRoot.resolve("backend/src/test/java");
+        Path runtimeFile = testRoot.resolve("com/saumya/pos/RuntimeAuthorizationPersistedRoleTest.java");
+        Path matrix = inventory.getParent().resolve("GAP-01_AUTHORIZATION_MATRIX.md");
+        Path runtimeMatrix = repositoryRoot.resolve("backend/src/test/resources/runtime-authorization-matrix.json");
+        assertThat(runtimeFile).isRegularFile();
+        assertThat(matrix).isRegularFile();
+        assertThat(runtimeMatrix).isRegularFile();
+
+        String persisted = referencedTestBody(Files.readString(runtimeFile),
+            "persistedVendorPaymentAccountListIsTenantScopedAndViewOnlyCannotSubmit");
+        assertThat(persisted).contains(
+            "TENANT_PROFILE_UPDATE",
+            "paymentManager",
+            "status().isForbidden()",
+            "status().isOk()",
+            "X-Tenant-ID",
+            "merchant-account-A-NEW-9876",
+            "merchant-account-B-SECRET-4321",
+            "vendor_payment_account_events");
+
+        String runtimeMatrixText = Files.readString(runtimeMatrix);
+        assertThat(runtimeMatrixText).contains(
+            "VENDOR_PAYMENT_ACCOUNT_TENANT_A_UPDATE_ONLY",
+            "GAP01-PAYMENT-ACCOUNT-TENANT-A-UPDATE-GRANTED");
+
+        List<String> matrixLines = Files.readAllLines(matrix);
+        String submitRow = matrixLines.stream()
+            .filter(line -> line.startsWith("| `VendorPaymentAccountService#submit`")).findFirst()
+            .orElseThrow(() -> new AssertionError("Missing VendorPaymentAccountService#submit crosswalk row"));
+        assertThat(submitRow).contains(
+            "RuntimeAuthorizationPersistedRoleTest#persistedVendorPaymentAccountListIsTenantScopedAndViewOnlyCannotSubmit",
+            "ServiceBoundaryMethodInventoryTest#vendorPaymentAccountSubmitPairsPersistedUpdateGrantWithTenantScopedAudit",
+            "DIRECT DENIAL");
+        assertThat(matrixLines).anyMatch(line -> line.startsWith("| 40 |"));
+
+        String inventoryText = Files.readString(inventory);
+        assertThat(inventoryText).contains(
+            "RuntimeAuthorizationPersistedRoleTest#persistedVendorPaymentAccountListIsTenantScopedAndViewOnlyCannotSubmit",
+            "ServiceBoundaryMethodInventoryTest#vendorPaymentAccountSubmitPairsPersistedUpdateGrantWithTenantScopedAudit",
+            "### 10.90");
+    }
+
+    @Test
     void paymentCheckoutTenderMethodsRequireOperationGrantBeforeOrderAndTenderReads() throws Exception {
         Path inventory = locateInventory();
         Path repositoryRoot = inventory.getParent().getParent().getParent();

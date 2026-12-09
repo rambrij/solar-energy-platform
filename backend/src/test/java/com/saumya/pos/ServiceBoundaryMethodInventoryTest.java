@@ -1584,6 +1584,128 @@ class ServiceBoundaryMethodInventoryTest {
 
 
     @Test
+    void serviceRequestServiceMethodEvidenceMatchesActorAndOwnershipDenials() throws Exception {
+        Path inventory = locateInventory();
+        Path repositoryRoot = inventory.getParent().getParent().getParent();
+        Path testRoot = repositoryRoot.resolve("backend/src/test/java");
+        Path testFile = testRoot.resolve(
+            "com/saumya/pos/service/ServiceRequestServiceAuthorizationBoundaryTest.java");
+        Path matrix = inventory.getParent().resolve("GAP-01_AUTHORIZATION_MATRIX.md");
+        assertThat(testFile).isRegularFile();
+        assertThat(matrix).isRegularFile();
+
+        String source = Files.readString(testFile);
+        String unrelatedGrant = referencedTestBody(
+            source, "unrelatedShipmentGrantCannotReadOrMutateServiceRequests");
+        String transitionDenial = referencedTestBody(
+            source, "statusTransitionPermissionAndSupportedTargetAreCheckedBeforeRequestLookup");
+        String assigneeDenial = referencedTestBody(
+            source, "eligibleAssigneesRequiresServiceAssignBeforeEmployeeOrRoleReads");
+        String customerReads = referencedTestBody(
+            source, "customerOwnedReadMethodsPropagateIdentityDenialBeforeRequestQueries");
+        String customerCreate = referencedTestBody(
+            source, "customerCreateRejectsVendorAndMismatchedCustomerBeforeOrderOrPersistenceAccess");
+        String denialHelper = referencedTestBody(source, "assertForbidden");
+
+        assertThat(denialHelper)
+            .contains("assertThatThrownBy(operation)", ".isEqualTo(403)");
+        assertThat(unrelatedGrant)
+            .contains("assertForbidden", "verifyNoInteractions(db,orders,outbox,serviceSla)");
+        assertThat(transitionDenial)
+            .contains("updateStatus(", "isEqualTo(403)",
+                "verifyNoInteractions(db,orders,outbox,serviceSla)");
+        assertThat(assigneeDenial)
+            .contains("eligibleAssignees", "isEqualTo(403)",
+                "verifyNoInteractions(db, orders, outbox, serviceSla)");
+        assertThat(customerReads)
+            .contains("eligibleCustomerOrders(", "customerList(", "customerGet(",
+                "isSameAs(denial)", "HttpStatus.FORBIDDEN",
+                "verifyNoInteractions(db, outbox, serviceSla)");
+        assertThat(customerCreate)
+            .contains("createForCustomer(", "isEqualTo(403)",
+                "verifyNoInteractions(db, orders, outbox, serviceSla)");
+
+        Map<String, String> denialByMethod = Map.ofEntries(
+            Map.entry("eligibleVendorOrders", "unrelatedShipmentGrantCannotReadOrMutateServiceRequests"),
+            Map.entry("eligibleCustomerOrders", "customerOwnedReadMethodsPropagateIdentityDenialBeforeRequestQueries"),
+            Map.entry("eligibleAssignees", "eligibleAssigneesRequiresServiceAssignBeforeEmployeeOrRoleReads"),
+            Map.entry("vendorList", "unrelatedShipmentGrantCannotReadOrMutateServiceRequests"),
+            Map.entry("vendorGet", "unrelatedShipmentGrantCannotReadOrMutateServiceRequests"),
+            Map.entry("createForVendor", "unrelatedShipmentGrantCannotReadOrMutateServiceRequests"),
+            Map.entry("createForCustomer", "customerCreateRejectsVendorAndMismatchedCustomerBeforeOrderOrPersistenceAccess"),
+            Map.entry("assign", "unrelatedShipmentGrantCannotReadOrMutateServiceRequests"),
+            Map.entry("updateStatus", "statusTransitionPermissionAndSupportedTargetAreCheckedBeforeRequestLookup"),
+            Map.entry("customerList", "customerOwnedReadMethodsPropagateIdentityDenialBeforeRequestQueries"),
+            Map.entry("customerGet", "customerOwnedReadMethodsPropagateIdentityDenialBeforeRequestQueries"));
+
+        List<String> rows = Files.readAllLines(matrix);
+        int start = rows.indexOf("## 5. Method-level evidence crosswalk");
+        int end = rows.indexOf("## 6. INV-SVC-008 method-level acceptance rules");
+        assertThat(start).isGreaterThanOrEqualTo(0);
+        assertThat(end).isGreaterThan(start);
+
+        var required = new TreeSet<String>();
+        int checkedRows = 0;
+        for (String line : rows.subList(start, end)) {
+            if (!line.startsWith("| `ServiceRequestService#")) continue;
+            String[] cells = line.split("\\|", -1);
+            assertThat(cells).hasSizeGreaterThan(6);
+            String methodKey = cells[1].trim().replace(String.valueOf((char) 96), "");
+            String methodName = methodKey.substring(methodKey.lastIndexOf('#') + 1);
+            String testMethod = denialByMethod.get(methodName);
+            assertThat(testMethod).as("linked denial test for %s", methodKey).isNotNull();
+            String denialBody = referencedTestBody(source, testMethod);
+            assertThat(invocationOrReference(denialBody, methodName))
+                .as("%s must be invoked by its linked actor/ownership denial test", methodKey)
+                .isTrue();
+            assertThat(cells[4])
+                .contains("ServiceRequestServiceAuthorizationBoundaryTest#" + testMethod,
+                    "ServiceBoundaryMethodInventoryTest#serviceRequestServiceMethodEvidenceMatchesActorAndOwnershipDenials");
+
+            String classification = cells[5].trim().replace(String.valueOf((char) 96), "");
+            if (Set.of("eligibleCustomerOrders", "createForCustomer", "customerList", "customerGet")
+                    .contains(methodName)) {
+                assertThat(classification).startsWith("DELEGATED CUSTOMER GUARD");
+                if (!"createForCustomer".equals(methodName)) {
+                    assertThat(denialBody)
+                        .contains("isSameAs(denial)", "HttpStatus.FORBIDDEN",
+                            "verifyNoInteractions(db, outbox, serviceSla)");
+                    assertThat(cells[4])
+                        .contains("RuntimeAuthorizationPersistedRoleTest#persistedCustomerServiceRequestSelectorsStayInsideOwnedPaidOrders");
+                } else {
+                    assertThat(denialBody)
+                        .contains("isEqualTo(403)", "verifyNoInteractions(db, orders, outbox, serviceSla)");
+                }
+            } else {
+                assertThat(classification).startsWith("DIRECT DENIAL");
+                assertThat(denialBody).contains("verifyNoInteractions");
+                if ("unrelatedShipmentGrantCannotReadOrMutateServiceRequests".equals(testMethod)) {
+                    assertThat(denialBody).contains("assertForbidden");
+                } else {
+                    assertThat(denialBody).contains("isEqualTo(403)");
+                }
+            }
+            required.add(methodKey);
+            checkedRows++;
+        }
+
+        assertThat(checkedRows).isEqualTo(11);
+        assertThat(required).containsExactlyInAnyOrder(
+            "ServiceRequestService#eligibleVendorOrders",
+            "ServiceRequestService#eligibleCustomerOrders",
+            "ServiceRequestService#eligibleAssignees",
+            "ServiceRequestService#vendorList",
+            "ServiceRequestService#vendorGet",
+            "ServiceRequestService#createForVendor",
+            "ServiceRequestService#createForCustomer",
+            "ServiceRequestService#assign",
+            "ServiceRequestService#updateStatus",
+            "ServiceRequestService#customerList",
+            "ServiceRequestService#customerGet");
+    }
+
+
+    @Test
     void installationServiceMethodEvidenceMatchesDenialAndOwnershipContracts() throws Exception {
         Path inventory = locateInventory();
         Path repositoryRoot = inventory.getParent().getParent().getParent();

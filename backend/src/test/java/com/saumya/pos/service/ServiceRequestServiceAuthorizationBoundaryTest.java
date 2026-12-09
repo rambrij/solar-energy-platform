@@ -37,16 +37,16 @@ class ServiceRequestServiceAuthorizationBoundaryTest {
     void unrelatedShipmentGrantCannotReadOrMutateServiceRequests() {
         vendorContext(Set.of("SHIPMENT_VIEW","SHIPMENT_UPDATE"));
         var service=service();
-        assertThatThrownBy(service::vendorList).isInstanceOf(ResponseStatusException.class);
-        assertThatThrownBy(()->service.vendorGet(10)).isInstanceOf(ResponseStatusException.class);
-        assertThatThrownBy(service::eligibleVendorOrders).isInstanceOf(ResponseStatusException.class);
-        assertThatThrownBy(()->service.createForVendor(new ServiceRequestService.Create(
-            "order-1","Issue","Details","NORMAL"))).isInstanceOf(ResponseStatusException.class);
-        assertThatThrownBy(()->service.assign(10,new ServiceRequestService.Assign(
-            0,"engineer@vendor.test","Reason"))).isInstanceOf(ResponseStatusException.class);
-        assertThatThrownBy(()->service.updateStatus(10,new ServiceRequestService.StatusChange(
-            0,"IN_PROGRESS","Started",true))).isInstanceOf(ResponseStatusException.class);
-        verifyNoInteractions(db,orders,outbox);
+        assertForbidden(service::vendorList);
+        assertForbidden(()->service.vendorGet(10));
+        assertForbidden(service::eligibleVendorOrders);
+        assertForbidden(()->service.createForVendor(new ServiceRequestService.Create(
+            "order-1","Issue","Details","NORMAL")));
+        assertForbidden(()->service.assign(10,new ServiceRequestService.Assign(
+            0,"engineer@vendor.test","Reason")));
+        assertForbidden(()->service.updateStatus(10,new ServiceRequestService.StatusChange(
+            0,"IN_PROGRESS","Started",true)));
+        verifyNoInteractions(db,orders,outbox,serviceSla);
     }
 
     @Test
@@ -152,5 +152,13 @@ class ServiceRequestServiceAuthorizationBoundaryTest {
 
         verifyNoInteractions(db, orders, outbox, serviceSla);
     }
+
+
+    private static void assertForbidden(org.assertj.core.api.ThrowableAssert.ThrowingCallable operation) {
+        assertThatThrownBy(operation)
+            .isInstanceOfSatisfying(ResponseStatusException.class,
+                error -> assertThat(error.getStatusCode().value()).isEqualTo(403));
+    }
+
 
 }

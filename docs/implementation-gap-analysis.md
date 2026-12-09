@@ -1183,3 +1183,10 @@ No new permission grant, role change, tenant-boundary change, database schema ch
 - Test and evidence documentation only; no production actor resolution, customer ownership, permission, API route, tenant boundary, schema or business rule changed.
 - This closes one persisted global-customer profile selector slice and two INV-SVC-008 method entries. GAP-01 remains **IN PROGRESS — NOT ACCEPTANCE-COMPLETE** pending the full INV-SVC-007 protected-route/resource cross-product and method-by-method direct-denial or source-backed public/trusted/delegated caller evidence for all remaining inventoried public methods.
 
+## 114. GAP-01 ServiceRequestService 11-method denial evidence — 2026-12-09
+
+- Tightened the unrelated-vendor-grant denial for `ServiceRequestService` so the six vendor-side public operations assert exact HTTP 403 and verify JDBC, paid-order, outbox and SLA collaborators remain untouched. The missing `SERVICE_ASSIGN`, transition-specific permission, Customer identity-mismatch and delegated paid-order tests retain their distinct denial and ownership checks.
+- Added `ServiceBoundaryMethodInventoryTest#serviceRequestServiceMethodEvidenceMatchesActorAndOwnershipDenials`, which maps all 11 public service methods to their exact denial/ownership test, checks direct 403/no-side-effect evidence or authenticated paid-order delegation, and requires the persisted Customer A/B and same-role employee selector references to remain in the crosswalk. Updated §9 and `EVID-031`; the method crosswalk remains 409 rows.
+- No production source, permission, controller route, tenant/branch/resource predicate, outbox contract or business rule changed.
+- This closes one 11-method INV-SVC-008 evidence slice. GAP-01 remains **IN PROGRESS — NOT ACCEPTANCE-COMPLETE** because the complete INV-SVC-007 actor/tenant/branch/assigned-resource/operation/lifecycle cross-product and remaining INV-SVC-008 methods/caller classifications are still outstanding.
+

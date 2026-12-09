@@ -1,5 +1,19 @@
 package com.saumya.pos;
 
+import com.sun.source.tree.CompilationUnitTree;
+import com.sun.source.tree.ExpressionTree;
+import com.sun.source.tree.IdentifierTree;
+import com.sun.source.tree.MemberSelectTree;
+import com.sun.source.tree.MethodInvocationTree;
+import com.sun.source.tree.MethodTree;
+import com.sun.source.util.JavacTask;
+import com.sun.source.util.TreePath;
+import com.sun.source.util.TreePathScanner;
+import javax.tools.JavaCompiler;
+import javax.tools.JavaFileObject;
+import javax.tools.StandardJavaFileManager;
+import javax.tools.ToolProvider;
+import java.nio.charset.StandardCharsets;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.nio.file.Files;
@@ -424,6 +438,148 @@ class ServiceBoundaryMethodInventoryTest {
         int nextTest = source.indexOf("@Test", bodyStart);
         int bodyEnd = nextTest < 0 ? source.length() : nextTest;
         return source.substring(bodyStart, bodyEnd);
+    }
+
+
+    @Test
+    void overloadedMethodEvidenceInvokesEveryDeclaredArity() throws Exception {
+        Path inventory = locateInventory();
+        Path repositoryRoot = inventory.getParent().getParent().getParent();
+        Path testRoot = repositoryRoot.resolve("backend/src/test/java");
+        Path matrix = inventory.getParent().resolve("GAP-01_AUTHORIZATION_MATRIX.md");
+
+        var componentScanner = new ClassPathScanningCandidateComponentProvider(false);
+        componentScanner.addIncludeFilter(new AnnotationTypeFilter(Component.class, true));
+        Map<String, Class<?>> managedComponents = new HashMap<>();
+        for (var candidate : componentScanner.findCandidateComponents("com.saumya.pos")) {
+            Class<?> type = Class.forName(candidate.getBeanClassName());
+            managedComponents.put(type.getSimpleName(), type);
+        }
+
+        Map<String, Path> testSources = new HashMap<>();
+        try (var paths = Files.walk(testRoot)) {
+            for (Path source : paths.filter(Files::isRegularFile)
+                    .filter(path -> path.getFileName().toString().endsWith("Test.java")).toList()) {
+                testSources.put(source.getFileName().toString().replaceFirst("\\.java$", ""), source);
+            }
+        }
+
+        Map<String, Map<String, Map<String, Set<Integer>>>> parsedTests = new HashMap<>();
+        Set<String> checked = new TreeSet<>();
+        var anchorPattern = java.util.regex.Pattern.compile(
+            "\\b([A-Za-z0-9_$]+Test)#([A-Za-z_$][A-Za-z0-9_$]*)\\b");
+
+        List<String> matrixLines = Files.readAllLines(matrix);
+        int start = matrixLines.indexOf("## 5. Method-level evidence crosswalk");
+        int end = matrixLines.indexOf("## 6. INV-SVC-008 method-level acceptance rules");
+        assertThat(start).isGreaterThanOrEqualTo(0);
+        assertThat(end).isGreaterThan(start);
+
+        for (String line : matrixLines.subList(start, end)) {
+            if (!line.startsWith("|")) continue;
+            String[] cells = line.split("\\|", -1);
+            if (cells.length < 7) continue;
+            String methodKey = cells[1].trim().replace((char) 96 + "", "");
+            int separator = methodKey.lastIndexOf('#');
+            if (separator < 1) continue;
+            String componentName = methodKey.substring(0, separator);
+            String methodName = methodKey.substring(separator + 1)
+                .replaceFirst(" overload [0-9]+/[0-9]+$", "");
+            String identity = componentName + "#" + methodName;
+            if (checked.contains(identity)) continue;
+
+            Class<?> component = managedComponents.get(componentName);
+            assertThat(component).as("overloaded component %s resolves", componentName).isNotNull();
+            List<Method> overloads = Arrays.stream(component.getDeclaredMethods())
+                .filter(method -> method.getName().equals(methodName))
+                .filter(method -> Modifier.isPublic(method.getModifiers()))
+                .filter(method -> !Modifier.isStatic(method.getModifiers()))
+                .filter(method -> !method.isSynthetic() && !method.isBridge())
+                .toList();
+            if (overloads.size() < 2) continue;
+
+            Set<Integer> requiredArities = new TreeSet<>();
+            for (Method overload : overloads) requiredArities.add(overload.getParameterCount());
+            assertThat(requiredArities)
+                .as("%s must have distinct overload arities; duplicate-arity overloads need signature-aware proof", identity)
+                .hasSameSizeAs(overloads);
+
+            Set<Integer> observedArities = new TreeSet<>();
+            var anchors = anchorPattern.matcher(cells[4]);
+            while (anchors.find()) {
+                String testClass = anchors.group(1);
+                String testMethod = anchors.group(2);
+                Path source = testSources.get(testClass);
+                assertThat(source).as("source for %s#%s", testClass, testMethod).isNotNull();
+                Map<String, Map<String, Set<Integer>>> methods =
+                    parsedTests.computeIfAbsent(testClass, ignored -> {
+                        try {
+                            return invocationAritiesByTest(source);
+                        } catch (Exception failure) {
+                            throw new IllegalStateException("Could not parse referenced test " + source, failure);
+                        }
+                    });
+                Map<String, Set<Integer>> calls = methods.get(testMethod);
+                if (calls != null) observedArities.addAll(calls.getOrDefault(methodName, Set.of()));
+            }
+
+            assertThat(observedArities)
+                .as("%s must be invoked at every declared overload arity %s from its referenced test bodies",
+                    identity, requiredArities)
+                .containsAll(requiredArities);
+            checked.add(identity);
+        }
+
+        assertThat(checked)
+            .as("the GAP-01 crosswalk must audit the actual overloaded component methods")
+            .contains("CartService#archivePurchased",
+                "MarketplaceEnquiryService#leads",
+                "VendorCustomerService#associate",
+                "AuthenticationService#login",
+                "WarehouseInventoryService#createTransfer",
+                "WarehouseInventoryService#receive",
+                "PosService#close");
+    }
+
+    private static Map<String, Map<String, Set<Integer>>> invocationAritiesByTest(Path source)
+            throws java.io.IOException {
+        JavaCompiler compiler = ToolProvider.getSystemJavaCompiler();
+        assertThat(compiler).as("a JDK compiler is required for AST-backed overload parsing").isNotNull();
+        try (StandardJavaFileManager manager =
+                compiler.getStandardFileManager(null, null, StandardCharsets.UTF_8)) {
+            Iterable<? extends JavaFileObject> input = manager.getJavaFileObjects(source.toFile());
+            JavacTask parser = (JavacTask) compiler.getTask(
+                null, manager, null, List.of("-proc:none"), null, input);
+            Map<String, Map<String, Set<Integer>>> result = new HashMap<>();
+            for (CompilationUnitTree unit : parser.parse()) {
+                new TreePathScanner<Void, Void>() {
+                    @Override
+                    public Void visitMethod(MethodTree method, Void unused) {
+                        if (method.getBody() != null) {
+                            Map<String, Set<Integer>> calls = new HashMap<>();
+                            new TreePathScanner<Void, Void>() {
+                                @Override
+                                public Void visitMethodInvocation(MethodInvocationTree invocation, Void ignored) {
+                                    ExpressionTree selected = invocation.getMethodSelect();
+                                    String invokedName = selected instanceof MemberSelectTree member
+                                        ? member.getIdentifier().toString()
+                                        : selected instanceof IdentifierTree identifier
+                                            ? identifier.getName().toString() : null;
+                                    if (invokedName != null) {
+                                        calls.computeIfAbsent(invokedName, key -> new TreeSet<>())
+                                            .add(invocation.getArguments().size());
+                                    }
+                                    return super.visitMethodInvocation(invocation, ignored);
+                                }
+                            }.scan(new TreePath(getCurrentPath(), method.getBody()), null);
+                            result.put(method.getName().toString(), calls);
+                        }
+                        return super.visitMethod(method, unused);
+                    }
+                }.scan(unit, null);
+            }
+            return result;
+        }
     }
 
 }

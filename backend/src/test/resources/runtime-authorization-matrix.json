@@ -2584,13 +2584,13 @@
       "actor": "VENDOR",
       "scope": "AUTHENTICATED_TENANT_AND_ACTIVE_BRANCH; TENANT_QUALIFIED_WAREHOUSE_OR_TRANSFER",
       "assignment": "SOURCE_BRANCH_FOR_CREATE_APPROVE_DISPATCH; DESTINATION_BRANCH_FOR_RECEIVE; MAKER_CHECKER_APPROVAL",
-      "runtimeTest": "WarehouseInventoryControllerAuthorizationTest; WarehouseInventoryServiceAuthorizationTest; RuntimeAuthorizationEndpointInventoryTest"
+      "runtimeTest": "WarehouseInventoryControllerAuthorizationTest; WarehouseInventoryServiceAuthorizationTest; RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest#persistedWarehouseTransferSelectorsStayInsideAssignedBranch"
     },
     "WarehouseInventoryController#transfer": {
       "actor": "VENDOR",
       "scope": "AUTHENTICATED_TENANT_AND_ACTIVE_BRANCH; TENANT_QUALIFIED_WAREHOUSE_OR_TRANSFER",
       "assignment": "SOURCE_BRANCH_FOR_CREATE_APPROVE_DISPATCH; DESTINATION_BRANCH_FOR_RECEIVE; MAKER_CHECKER_APPROVAL",
-      "runtimeTest": "WarehouseInventoryControllerAuthorizationTest; WarehouseInventoryServiceAuthorizationTest; RuntimeAuthorizationEndpointInventoryTest"
+      "runtimeTest": "WarehouseInventoryControllerAuthorizationTest; WarehouseInventoryServiceAuthorizationTest; RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest#persistedWarehouseTransferSelectorsStayInsideAssignedBranch"
     },
     "WarehouseInventoryController#createTransfer": {
       "actor": "VENDOR",

@@ -138,6 +138,11 @@ class RuntimeAuthorizationPersistedRoleTest {
         db.update("DELETE FROM vendor_roles WHERE tenant_id=91002");
         db.update("DELETE FROM employees WHERE username='runtime.foreign@example.test'");
         db.update("DELETE FROM users WHERE username='runtime.foreign@example.test'");
+        db.update("DELETE FROM inventory_transfer_serial_assets WHERE tenant_id=91001 AND transfer_id='runtime-branch-transfer-selector'");
+        db.update("DELETE FROM inventory_transfer_movements WHERE tenant_id=91001 AND transfer_id='runtime-branch-transfer-selector'");
+        db.update("DELETE FROM inventory_transfer_events WHERE tenant_id=91001 AND transfer_id='runtime-branch-transfer-selector'");
+        db.update("DELETE FROM inventory_transfers WHERE tenant_id=91001 AND id='runtime-branch-transfer-selector'");
+        db.update("DELETE FROM branches WHERE tenant_id=91001 AND id=91004");
         db.update("DELETE FROM branches WHERE id IN (91001,91002)");
         db.update("DELETE FROM tenants WHERE id IN (91001,91002)");
         db.update("INSERT INTO tenants(id,name,slug,legal_name,lifecycle_status) VALUES(91001,'Runtime Matrix Vendor','runtime-matrix-vendor','Runtime Matrix Vendor','ACTIVE')");
@@ -432,6 +437,78 @@ class RuntimeAuthorizationPersistedRoleTest {
         mvc.perform(get("/api/v1/vendor/pos/returns/" + absentReturnId + "/events")
                 .header("Authorization", "Bearer " + unassignedPeerToken))
             .andExpect(status().isForbidden());
+    }
+
+
+
+    @Test
+    void persistedWarehouseTransferSelectorsStayInsideAssignedBranch() throws Exception {
+        db.update("INSERT INTO branches(id,tenant_id,name) VALUES(91003,91001,'Runtime Transfer Source Branch'),(91004,91001,'Runtime Transfer Destination Branch')");
+        String branchUser = "runtime.branch.viewer@example.test";
+        String branchPassword = "RuntimeBranchPassword!2026";
+        long branchUserId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM users", Long.class);
+        db.update("INSERT INTO users(id,username,password_hash,enabled) VALUES(?,?,?,TRUE)",
+            branchUserId, branchUser, passwords.encode(branchPassword));
+        db.update("INSERT INTO employees(username,tenant_id,branch_id,enabled) VALUES(?,91001,91003,TRUE)",
+            branchUser);
+        db.update("""
+            INSERT INTO vendor_roles(tenant_id,role_key,display_name,active,created_by,updated_by)
+            VALUES(91001,'runtime-transfer-branch-viewer','Runtime transfer branch INVENTORY_VIEW',TRUE,?,?)
+            """, USER, USER);
+        long branchRoleId = db.queryForObject(
+            "SELECT id FROM vendor_roles WHERE tenant_id=91001 AND role_key='runtime-transfer-branch-viewer'",
+            Long.class);
+        db.update("""
+            INSERT INTO vendor_role_permissions(tenant_id,role_id,permission,created_by)
+            VALUES(91001,?,'INVENTORY_VIEW',?)
+            """, branchRoleId, USER);
+        db.update("""
+            INSERT INTO employee_role_assignments(tenant_id,branch_id,username,role_id,active,assigned_by)
+            VALUES(91001,91003,?,?,TRUE,?)
+            """, branchUser, branchRoleId, USER);
+
+        long productId = 919122L;
+        db.update("""
+            INSERT INTO products(id,tenant_id,sku,name,price,tax_rate,published,version)
+            VALUES(?,91001,'RUNTIME-TRANSFER-BRANCH','Runtime transfer selector product',10.00,0.00,TRUE,0)
+            """, productId);
+        String transferId = "runtime-branch-transfer-selector";
+        db.update("""
+            INSERT INTO inventory_transfers(id,tenant_id,command_key,source_type,source_warehouse_id,
+                source_branch_id,destination_type,destination_warehouse_id,destination_branch_id,
+                product_id,quantity,received_quantity,status,reason,created_by,created_at,version)
+            VALUES(?,91001,'runtime-branch-transfer-command','BRANCH',NULL,91003,
+                'BRANCH',NULL,91004,?,1,0,'DRAFT','Persisted branch selector fixture',?,CURRENT_TIMESTAMP,0)
+            """, transferId, productId, USER);
+
+        String primaryToken = bearerToken();
+        String sourceBranchToken = bearerToken(branchUser, branchPassword);
+        JsonNode primaryList = json.readTree(mvc.perform(get("/api/v1/vendor/inventory/transfers")
+                .header("Authorization", "Bearer " + primaryToken))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(primaryList.toString()).doesNotContain(transferId);
+        mvc.perform(get("/api/v1/vendor/inventory/transfers/" + transferId)
+                .header("Authorization", "Bearer " + primaryToken))
+            .andExpect(status().isNotFound());
+
+        JsonNode sourceBranchList = json.readTree(mvc.perform(get("/api/v1/vendor/inventory/transfers")
+                .header("Authorization", "Bearer " + sourceBranchToken))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(sourceBranchList.toString()).contains(transferId);
+        JsonNode sourceBranchDetail = json.readTree(mvc.perform(get("/api/v1/vendor/inventory/transfers/" + transferId)
+                .header("Authorization", "Bearer " + sourceBranchToken))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(sourceBranchDetail.path("transfer").path("id").asText()).isEqualTo(transferId);
+
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM inventory_transfers WHERE tenant_id=91001 AND id=?",
+            Integer.class, transferId)).isEqualTo(1);
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM inventory_transfer_events WHERE tenant_id=91001 AND transfer_id=?",
+            Integer.class, transferId)).isZero();
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM inventory_transfer_movements WHERE tenant_id=91001 AND transfer_id=?",
+            Integer.class, transferId)).isZero();
     }
 
     @Test

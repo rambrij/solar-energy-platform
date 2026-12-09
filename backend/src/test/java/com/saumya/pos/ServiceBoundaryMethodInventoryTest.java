@@ -1078,6 +1078,90 @@ class ServiceBoundaryMethodInventoryTest {
             "PosService#reconciliation");
     }
 
+
+    @Test
+    void vendorRoleServiceMethodEvidencePairsIdentityDenialAndNoSideEffects() throws Exception {
+        Path inventory = locateInventory();
+        Path repositoryRoot = inventory.getParent().getParent().getParent();
+        Path testRoot = repositoryRoot.resolve("backend/src/test/java");
+        Path testFile = testRoot.resolve(
+            "com/saumya/pos/VendorRoleServiceAuthorizationBoundaryTest.java");
+        Path matrix = inventory.getParent().resolve("GAP-01_AUTHORIZATION_MATRIX.md");
+        assertThat(testFile).isRegularFile();
+        assertThat(matrix).isRegularFile();
+
+        String source = Files.readString(testFile);
+        List<String> rows = Files.readAllLines(matrix);
+        int start = rows.indexOf("## 5. Method-level evidence crosswalk");
+        int end = rows.indexOf("## 6. INV-SVC-008 method-level acceptance rules");
+        assertThat(start).isGreaterThanOrEqualTo(0);
+        assertThat(end).isGreaterThan(start);
+
+        var anchorPattern = java.util.regex.Pattern.compile(
+            "VendorRoleServiceAuthorizationBoundaryTest#([A-Za-z_$][A-Za-z0-9_$]*)");
+        var required = new TreeSet<String>();
+        int checkedRows = 0;
+        for (String line : rows.subList(start, end)) {
+            if (!line.startsWith("| `VendorRoleService#")) continue;
+            String[] cells = line.split("\\|", -1);
+            assertThat(cells).hasSizeGreaterThan(6);
+            String methodKey = cells[1].trim().replace(String.valueOf((char) 96), "");
+            String methodName = methodKey.substring(methodKey.lastIndexOf('#') + 1);
+            required.add(methodKey);
+            checkedRows++;
+
+            boolean pairedProof = false;
+            var anchors = anchorPattern.matcher(cells[4]);
+            while (anchors.find()) {
+                String testMethod = anchors.group(1);
+                String body = referencedTestBody(source, testMethod);
+                if (body == null) continue;
+                var invocation = java.util.regex.Pattern.compile(
+                    "(?<![A-Za-z0-9_$])(?:[A-Za-z_$][A-Za-z0-9_$]*\\s*\\.\\s*)?"
+                        + java.util.regex.Pattern.quote(methodName) + "\\s*\\(");
+                boolean called = invocation.matcher(body).find();
+                boolean denied = body.contains("denied(");
+                boolean untouched = body.contains("verifyNoInteractions(db, invitations, memberships)");
+                if (called && denied && untouched) {
+                    pairedProof = true;
+                    break;
+                }
+            }
+            assertThat(pairedProof)
+                .as("%s needs a linked VendorRoleService invocation, the shared 403 denial helper, and no JDBC/invitation/membership interactions",
+                    methodKey)
+                .isTrue();
+        }
+
+        assertThat(checkedRows).isEqualTo(20);
+        assertThat(required).contains(
+            "VendorRoleService#roles",
+            "VendorRoleService#delegablePermissions",
+            "VendorRoleService#role",
+            "VendorRoleService#create",
+            "VendorRoleService#applyTemplate",
+            "VendorRoleService#update",
+            "VendorRoleService#deactivate",
+            "VendorRoleService#employeeBranches",
+            "VendorRoleService#employees",
+            "VendorRoleService#createEmployee",
+            "VendorRoleService#assignRoles",
+            "VendorRoleService#assignRegisters",
+            "VendorRoleService#updateBranch",
+            "VendorRoleService#reactivateEmployee",
+            "VendorRoleService#disableEmployee",
+            "VendorRoleService#employeeAccessHistory",
+            "VendorRoleService#roleAccessHistory",
+            "VendorRoleService#invitationStatus",
+            "VendorRoleService#resendEmployeeInvitation",
+            "VendorRoleService#effectivePermissions");
+
+        String denialHelper = referencedTestBody(source, "denied");
+        assertThat(denialHelper)
+            .contains("assertThatThrownBy(call)",
+                ".hasFieldOrPropertyWithValue(\"status\", HttpStatus.FORBIDDEN)");
+    }
+
     private static Map<String, Map<String, Set<Integer>>> invocationAritiesByTest(Path source)
             throws java.io.IOException {
         JavaCompiler compiler = ToolProvider.getSystemJavaCompiler();

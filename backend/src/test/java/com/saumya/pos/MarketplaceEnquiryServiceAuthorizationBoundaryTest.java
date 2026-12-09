@@ -160,7 +160,11 @@ class MarketplaceEnquiryServiceAuthorizationBoundaryTest {
             eq(71L), anyString(), any(Instant.class))).thenReturn(0L);
         when(customers.resolve("buyer@example.test")).thenReturn(919L);
         when(enquiries.saveAndFlush(any(MarketplaceEnquiry.class)))
-            .thenAnswer(invocation -> invocation.getArgument(0));
+            .thenAnswer(invocation -> {
+                MarketplaceEnquiry saved = invocation.getArgument(0);
+                org.springframework.test.util.ReflectionTestUtils.setField(saved, "id", 919900L);
+                return saved;
+            });
 
         doAnswer(invocation -> {
             var delegated = SecurityContextHolder.getContext().getAuthentication();

@@ -873,7 +873,7 @@ class ServiceBoundaryMethodInventoryTest {
         assertThat(linkedPositive)
             .contains("service.submit(\"vendor\", request, \"192.0.2.10\", \"buyer@example.test\")",
                 "customers.resolve(\"buyer@example.test\")",
-                "customers.lock(919L)",
+                "verify(customers).lock(919L)",
                 "VendorCustomerService.MARKETPLACE_ENQUIRY_CONSENT",
                 "assertThat(SecurityContextHolder.getContext()).isSameAs(original)");
     }

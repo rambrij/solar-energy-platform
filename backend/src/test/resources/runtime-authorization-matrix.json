@@ -1659,6 +1659,16 @@
       "expected": 404,
       "test": "RuntimeAuthorizationPersistedRoleTest#persistedCustomerServiceRequestSelectorsStayInsideOwnedPaidOrders",
       "assertion": "A different customer receives non-disclosing 404 for the peer customer's Tenant B service request ID."
+    },
+    {
+      "id": "GAP01-STOCK-RECEIPT-MINIMUM-INVENTORY-RECEIVE-GRANT-FORGED-TENANT",
+      "actor": "TENANT_B_INVENTORY_RECEIVE_ONLY",
+      "endpoint": "POST /api/v1/vendor/inventory/receipts",
+      "permission": "INVENTORY_RECEIVE",
+      "scope": "TENANT_B_BRANCH_91002_WITH_FORGED_TENANT_AND_BRANCH_91001_HEADERS",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedStockReceiptListSelectorsStayInsideAuthenticatedTenantBranchAndProductScope",
+      "assertion": "A persisted Tenant B employee with only INVENTORY_RECEIVE creates a receipt for its own Tenant B product; forged Tenant A tenant/branch headers do not redirect stock or receipt writes."
     }
 ],
   "notApplicableResources": [

@@ -5383,6 +5383,78 @@ class RuntimeAuthorizationPersistedRoleTest {
         assertThat(db.queryForObject(
             "SELECT COUNT(*) FROM inventory_receipts WHERE tenant_id IN (91001,91002)",Long.class))
             .isEqualTo(receiptsBefore);
+
+        // Minimum operation grant: this persisted Tenant B employee has only
+        // INVENTORY_RECEIVE, yet can receive stock only into its authenticated
+        // Tenant B branch even when both tenant and branch headers are forged.
+        String receiver = "runtime.stock.receipt.receiver@example.test";
+        String receiverPassword = "RuntimeStockReceiptReceiver!2026";
+        long receiverUserId = db.queryForObject(
+            "SELECT COALESCE(MAX(id),0)+1 FROM users",Long.class);
+        db.update("INSERT INTO users(id,username,password_hash,enabled) VALUES(?,?,?,TRUE)",
+            receiverUserId,receiver,passwords.encode(receiverPassword));
+        db.update("INSERT INTO employees(username,tenant_id,branch_id,enabled) VALUES(?,91002,91002,TRUE)",
+            receiver);
+        db.update("""
+            INSERT INTO vendor_roles(tenant_id,role_key,display_name,active,created_by,updated_by)
+            VALUES(91002,'runtime-stock-receipt-minimum-receiver',
+                'Runtime stock receipt INVENTORY_RECEIVE only',TRUE,?,?)
+            """,vendorB,vendorB);
+        long receiverRoleId = db.queryForObject(
+            "SELECT id FROM vendor_roles WHERE tenant_id=91002 AND role_key='runtime-stock-receipt-minimum-receiver'",
+            Long.class);
+        db.update("""
+            INSERT INTO vendor_role_permissions(tenant_id,role_id,permission,created_by)
+            VALUES(91002,?,'INVENTORY_RECEIVE',?)
+            """,receiverRoleId,vendorB);
+        db.update("""
+            INSERT INTO employee_role_assignments(tenant_id,branch_id,username,role_id,active,assigned_by)
+            VALUES(91002,91002,?,?,TRUE,?)
+            """,receiver,receiverRoleId,vendorB);
+        List<String> receiverPermissions = db.queryForList(
+            "SELECT permission FROM vendor_role_permissions WHERE tenant_id=91002 AND role_id=? ORDER BY permission",
+            String.class,receiverRoleId);
+        assertThat(receiverPermissions).containsExactly("INVENTORY_RECEIVE");
+
+        String receiverToken = bearerToken(receiver,receiverPassword);
+        long tenantAReceiptsBeforeGranted = db.queryForObject(
+            "SELECT COUNT(*) FROM inventory_receipts WHERE tenant_id=91001",Long.class);
+        long tenantBReceiptsBeforeGranted = db.queryForObject(
+            "SELECT COUNT(*) FROM inventory_receipts WHERE tenant_id=91002",Long.class);
+        int availableBeforeGranted = db.queryForObject(
+            "SELECT COALESCE(MAX(quantity),0) FROM inventory WHERE tenant_id=91002 AND branch_id=91002 AND product_id=?",
+            Integer.class,productB);
+        String grantedReceiveKey = "runtime-stock-receive-granted-"+suffix;
+        String grantedReceiveBody = json.writeValueAsString(Map.of(
+            "productId",productB,"quantity",2,"reason","Minimum INVENTORY_RECEIVE grant"));
+        JsonNode grantedReceipt = json.readTree(mvc.perform(post(receiptsRoot).with(csrf())
+                .header("Authorization","Bearer "+receiverToken)
+                .header("Idempotency-Key",grantedReceiveKey)
+                .header("X-Tenant-ID","91001").header("X-Branch-ID","91001")
+                .contentType(APPLICATION_JSON).content(grantedReceiveBody))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        String grantedReceiptId = grantedReceipt.path("id").asText();
+        assertThat(grantedReceiptId).isNotBlank();
+        assertThat(grantedReceipt.path("productId").asLong()).isEqualTo(productB);
+        assertThat(grantedReceipt.path("quantity").asInt()).isEqualTo(2);
+        assertThat(grantedReceipt.path("actor").asText()).isEqualTo(receiver);
+        assertThat(grantedReceipt.path("availableAfter").asInt()).isEqualTo(availableBeforeGranted+2);
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM inventory_receipts WHERE tenant_id=91002 AND branch_id=91002 "
+                +"AND id=? AND product_id=? AND actor=?",
+            Integer.class,grantedReceiptId,productB,receiver)).isEqualTo(1);
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM inventory_receipts WHERE tenant_id=91001 AND actor=?",
+            Integer.class,receiver)).isZero();
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM inventory_receipts WHERE tenant_id=91001",Long.class))
+            .isEqualTo(tenantAReceiptsBeforeGranted);
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM inventory_receipts WHERE tenant_id=91002",Long.class))
+            .isEqualTo(tenantBReceiptsBeforeGranted+1);
+        assertThat(db.queryForObject(
+            "SELECT quantity FROM inventory WHERE tenant_id=91002 AND branch_id=91002 AND product_id=?",
+            Integer.class,productB)).isEqualTo(availableBeforeGranted+2);
     }
 
 

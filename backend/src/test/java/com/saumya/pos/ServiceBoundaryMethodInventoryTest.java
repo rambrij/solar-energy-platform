@@ -996,6 +996,16 @@ class ServiceBoundaryMethodInventoryTest {
         String stockListRow = stockRows.stream()
             .filter(line -> line.startsWith("| `StockReceivingService#list`")).findFirst().orElseThrow();
         assertThat(stockListRow).contains(persistedAnchor);
+        String stockReceiveRow = stockRows.stream()
+            .filter(line -> line.startsWith("| `StockReceivingService#receive`")).findFirst().orElseThrow();
+        assertThat(stockReceiveRow).contains(persistedAnchor);
+        assertThat(persistedReceipts).contains(
+            "runtime.stock.receipt.receiver@example.test",
+            "containsExactly(\"INVENTORY_RECEIVE\")",
+            "status().isOk()",
+            "tenantAReceiptsBeforeGranted",
+            "tenantBReceiptsBeforeGranted",
+            "availableAfter");
         List<String> inventoryLines = Files.readAllLines(inventory);
         int inventoryStart = -1;
         int inventoryEnd = -1;

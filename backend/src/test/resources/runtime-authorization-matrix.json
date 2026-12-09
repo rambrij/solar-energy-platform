@@ -1426,19 +1426,19 @@
       "actor": "CUSTOMER",
       "scope": "CUSTOMER_OWNED_LINKED_REQUESTS_AND_SURVEY_SUMMARIES",
       "assignment": "Customer ID resolved from the authenticated principal; surveys joined to the same tenant and owned enquiry",
-      "runtimeTest": "PosTest#customerTracksOnlyExplicitlyLinkedRequestsAndTheirSurveySchedules"
+      "runtimeTest": "PosTest#customerTracksOnlyExplicitlyLinkedRequestsAndTheirSurveySchedules; RuntimeAuthorizationPersistedRoleTest#persistedCustomerMarketplaceRequestAndSurveySelectorsStayInsideOwnedRequests"
     },
     "MarketplaceEnquiryController#confirmSurvey": {
       "actor": "CUSTOMER",
       "scope": "CUSTOMER_OWNED_LINKED_SURVEY",
       "assignment": "The server resolves the customer and locks the survey through its same-tenant linked enquiry",
-      "runtimeTest": "PosTest#customerTracksOnlyExplicitlyLinkedRequestsAndTheirSurveySchedules"
+      "runtimeTest": "PosTest#customerTracksOnlyExplicitlyLinkedRequestsAndTheirSurveySchedules; RuntimeAuthorizationPersistedRoleTest#persistedCustomerMarketplaceRequestAndSurveySelectorsStayInsideOwnedRequests"
     },
     "MarketplaceEnquiryController#submit": {
       "actor": "PUBLIC",
       "scope": "ACTIVE_VENDOR_FROM_STOREFRONT_SLUG_AND_TENANT_OWNED_ENQUIRY",
       "assignment": "Explicit sharing consent; optional authenticated customer link only when contact email matches authenticated global identity; product ID constrained to published product under selected tenant; per-vendor requester rate limit",
-      "runtimeTest": "MarketplaceEnquiryServiceAuthorizationBoundaryTest#publicSubmissionRequiresExplicitSharingConsentBeforeTenantLookup"
+      "runtimeTest": "MarketplaceEnquiryServiceAuthorizationBoundaryTest#publicSubmissionRequiresExplicitSharingConsentBeforeTenantLookup; MarketplaceEnquiryServiceAuthorizationBoundaryTest#linkedEnquiryUsesExactDelegatedConsentAndRestoresCustomerContext"
     },
     "OnlineReceiptController#copy": {
       "actor": "CUSTOMER",

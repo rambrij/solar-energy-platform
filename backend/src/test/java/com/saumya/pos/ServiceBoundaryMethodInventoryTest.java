@@ -1307,6 +1307,72 @@ class ServiceBoundaryMethodInventoryTest {
     }
 
 
+    @Test
+    void cashRefundServiceMethodEvidenceMatchesPermissionAndRegisterDenials() throws Exception {
+        Path inventory = locateInventory();
+        Path repositoryRoot = inventory.getParent().getParent().getParent();
+        Path testRoot = repositoryRoot.resolve("backend/src/test/java");
+        Path testFile = testRoot.resolve(
+            "com/saumya/pos/returns/CashRefundServiceAuthorizationBoundaryTest.java");
+        Path matrix = inventory.getParent().resolve("GAP-01_AUTHORIZATION_MATRIX.md");
+        assertThat(testFile).isRegularFile();
+        assertThat(matrix).isRegularFile();
+
+        String source = Files.readString(testFile);
+        String permissionDenial = referencedTestBody(
+            source, "everyPublicRefundEntryPointDeniesMissingPermissionBeforePersistenceOrAudit");
+        String registerDenial = referencedTestBody(
+            source, "assignedRegisterDenialStopsAllRefundReadAndCopyMethodsBeforePersistenceOrAudit");
+        String denialHelper = referencedTestBody(source, "assertDenied");
+        String noCollaboratorAccess =
+            "verifyNoInteractions(refunds, amounts, returns, returnedItems, events, sales, allocation, rules)";
+        assertThat(permissionDenial).contains("assertDenied(", noCollaboratorAccess);
+        assertThat(registerDenial).contains("assertDenied(", noCollaboratorAccess);
+        assertThat(denialHelper).contains("assertThatThrownBy(operation)", "HttpStatus.FORBIDDEN");
+
+        List<String> rows = Files.readAllLines(matrix);
+        int start = rows.indexOf("## 5. Method-level evidence crosswalk");
+        int end = rows.indexOf("## 6. INV-SVC-008 method-level acceptance rules");
+        assertThat(start).isGreaterThanOrEqualTo(0);
+        assertThat(end).isGreaterThan(start);
+
+        var required = new TreeSet<String>();
+        int checkedRows = 0;
+        for (String line : rows.subList(start, end)) {
+            if (!line.startsWith("| `CashRefundService#")) continue;
+            String[] cells = line.split("\\|", -1);
+            assertThat(cells).hasSizeGreaterThan(6);
+            String methodKey = cells[1].trim().replace(String.valueOf((char) 96), "");
+            String methodName = methodKey.substring(methodKey.lastIndexOf('#') + 1);
+            String classification = cells[5].trim().replace(String.valueOf((char) 96), "");
+            assertThat(classification).contains("DIRECT DENIAL");
+            assertThat(cells[4])
+                .contains("CashRefundServiceAuthorizationBoundaryTest#everyPublicRefundEntryPointDeniesMissingPermissionBeforePersistenceOrAudit");
+            assertThat(invocationOrReference(permissionDenial, methodName))
+                .as("%s must be invoked by its linked permission-denial test", methodKey)
+                .isTrue();
+            if (Set.of("get", "byReturn", "list", "copy").contains(methodName)) {
+                assertThat(cells[4])
+                    .contains("CashRefundServiceAuthorizationBoundaryTest#assignedRegisterDenialStopsAllRefundReadAndCopyMethodsBeforePersistenceOrAudit");
+                assertThat(invocationOrReference(registerDenial, methodName))
+                    .as("%s must also be invoked by its linked register-denial test", methodKey)
+                    .isTrue();
+            }
+            required.add(methodKey);
+            checkedRows++;
+        }
+
+        assertThat(checkedRows).isEqualTo(6);
+        assertThat(required).containsExactlyInAnyOrder(
+            "CashRefundService#quote",
+            "CashRefundService#pay",
+            "CashRefundService#get",
+            "CashRefundService#byReturn",
+            "CashRefundService#list",
+            "CashRefundService#copy");
+    }
+
+
     private static boolean invocationOrReference(String source, String method) {
         var invocation = java.util.regex.Pattern.compile(
             "(?<![A-Za-z0-9_$])(?:[A-Za-z_$][A-Za-z0-9_$]*\\s*\\.\\s*)?"

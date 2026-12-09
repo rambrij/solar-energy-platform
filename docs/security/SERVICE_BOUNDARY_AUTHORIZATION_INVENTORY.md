@@ -986,3 +986,10 @@ No production authorization behavior, schema, migration, FK definition or busine
 - This is a test/evidence-only increment. No production authorization logic, permission, route, tenant/branch boundary, lifecycle rule, API, schema or migration changed.
 - This closes the reviewed five-method `ReturnService` slice only. INV-SVC-007's exhaustive persisted role × tenant × branch × assigned-resource selector matrix and INV-SVC-008's per-method direct-denial or source-backed public/trusted-caller evidence for the remaining inventory remain **IN PROGRESS**. GAP-02 remains **ACCEPTED** for the unchanged V1 schema.
 
+### 10.79 Persisted same-tenant POS return branch-selector evidence — 2026-12-09
+
+- Extended `RuntimeAuthorizationPersistedRoleTest#persistedCashRefundSelectorsAndHistoryStayInsideAssignedBranch` to exercise the persisted POS return detail route for two cashiers in different branches of the same tenant. Both receive the same persisted view-only role and each has an active register assignment in their own branch.
+- Branch A reads its own return and receives 404 for Branch B's return ID; Branch B receives the reciprocal 200/404 outcomes. The canonical runtime authorization matrix now declares all four actor/resource outcomes and clarifies that `ReturnController#get` requires an active branch-local register assignment for its scoped read.
+- Updated the persisted selector evidence matrix with this branch/resource slice. This is test/acceptance metadata only; no production controller, service, grant, tenant/branch query, route, business rule, schema or migration changed.
+- This proves one additional same-tenant branch-bound ID-selector family, not the complete INV-SVC-007 cross-product. INV-SVC-007 and the remaining INV-SVC-008 method evidence remain **IN PROGRESS**; GAP-02 remains **ACCEPTED** for the unchanged V1 schema.
+

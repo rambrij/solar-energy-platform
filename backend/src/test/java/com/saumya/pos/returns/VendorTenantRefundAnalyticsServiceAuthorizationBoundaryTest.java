@@ -33,7 +33,9 @@ class VendorTenantRefundAnalyticsServiceAuthorizationBoundaryTest {
             Set.of("POS_REPORT_VIEW"), false, false, true));
         var service = new VendorTenantRefundAnalyticsService(repository, auth, Clock.fixed(NOW, ZoneOffset.UTC));
 
-        assertThatThrownBy(() -> service.report(null, null)).isInstanceOf(ResponseStatusException.class);
+        assertThatThrownBy(() -> service.report(null, null))
+            .isInstanceOfSatisfying(ResponseStatusException.class, error ->
+                assertThat(error.getStatusCode().value()).isEqualTo(403));
         verifyNoInteractions(repository);
     }
 

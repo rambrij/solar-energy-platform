@@ -6,6 +6,10 @@ import com.saumya.pos.customer.VendorCustomerService;
 import com.saumya.pos.identity.CustomerAccess;
 import com.saumya.pos.marketplace.MarketplaceEnquiryService;
 import com.saumya.pos.marketplace.internal.MarketplaceEnquiryRepository;
+import com.saumya.pos.marketplace.internal.MarketplaceEnquiry;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
 import com.saumya.pos.security.AuthorizationContext;
 import com.saumya.pos.tenant.TenantLifecycleService;
 import java.time.Clock;
@@ -164,9 +168,9 @@ class MarketplaceEnquiryServiceAuthorizationBoundaryTest {
             assertThat(delegated.getAuthorities())
                 .extracting("authority")
                 .containsExactly(VendorCustomerService.APPROVAL_AUTHORITY);
-            assertThat(invocation.getArgument(0)).isEqualTo(71L);
-            assertThat(invocation.getArgument(1)).isEqualTo(919L);
-            assertThat(invocation.getArgument(3))
+            assertThat((Long) invocation.getArgument(0)).isEqualTo(71L);
+            assertThat((Long) invocation.getArgument(1)).isEqualTo(919L);
+            assertThat((String) invocation.getArgument(3))
                 .isEqualTo(VendorCustomerService.MARKETPLACE_ENQUIRY_CONSENT);
             return null;
         }).when(relationships).associate(

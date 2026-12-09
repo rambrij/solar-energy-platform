@@ -1376,6 +1376,66 @@
       "expected": 200,
       "test": "RuntimeAuthorizationPersistedRoleTest#persistedVendorPaymentAccountListIsTenantScopedAndViewOnlyCannotSubmit",
       "assertion": "A persisted TENANT_PROFILE_UPDATE actor updates only tenant 91001's provider record; response remains masked, tenant 91002 record/version/event count remain unchanged despite forged headers."
+    },
+    {
+      "id": "GAP01-CUSTOMER-WARRANTY-A-LIST-FORGED-TENANT",
+      "actor": "CUSTOMER_A",
+      "endpoint": "GET /api/v1/customer/warranties",
+      "permission": "CUSTOMER",
+      "scope": "CUSTOMER_A_OWN_PAID_ORDERS_WITH_FORGED_X_TENANT_ID_91002",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCustomerWarrantySelectorsStayInsideOwnedOrders",
+      "assertion": "Customer A's warranty list contains only its paid-order warranty despite a forged Vendor B tenant header."
+    },
+    {
+      "id": "GAP01-CUSTOMER-WARRANTY-B-LIST-FORGED-TENANT",
+      "actor": "CUSTOMER_B",
+      "endpoint": "GET /api/v1/customer/warranties",
+      "permission": "CUSTOMER",
+      "scope": "CUSTOMER_B_OWN_PAID_ORDERS_WITH_FORGED_X_TENANT_ID_91002",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCustomerWarrantySelectorsStayInsideOwnedOrders",
+      "assertion": "Customer B's warranty list contains only its paid-order warranty despite a forged Vendor B tenant header."
+    },
+    {
+      "id": "GAP01-CUSTOMER-WARRANTY-A-OWN-DETAIL-FORGED-TENANT",
+      "actor": "CUSTOMER_A",
+      "endpoint": "GET /api/v1/customer/warranties/{id}",
+      "permission": "CUSTOMER",
+      "scope": "CUSTOMER_A_OWN_WARRANTY_ID_WITH_FORGED_X_TENANT_ID_91002",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCustomerWarrantySelectorsStayInsideOwnedOrders",
+      "assertion": "Customer A reads its own warranty despite the forged Vendor B tenant header."
+    },
+    {
+      "id": "GAP01-CUSTOMER-WARRANTY-A-FOREIGN-DETAIL-FORGED-TENANT",
+      "actor": "CUSTOMER_A",
+      "endpoint": "GET /api/v1/customer/warranties/{id}",
+      "permission": "CUSTOMER",
+      "scope": "CUSTOMER_A_SELECTS_CUSTOMER_B_WARRANTY_ID_WITH_FORGED_X_TENANT_ID_91002",
+      "expected": 404,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCustomerWarrantySelectorsStayInsideOwnedOrders",
+      "assertion": "Customer A receives a non-disclosing 404 for Customer B's warranty ID."
+    },
+    {
+      "id": "GAP01-CUSTOMER-WARRANTY-B-OWN-DETAIL-FORGED-TENANT",
+      "actor": "CUSTOMER_B",
+      "endpoint": "GET /api/v1/customer/warranties/{id}",
+      "permission": "CUSTOMER",
+      "scope": "CUSTOMER_B_OWN_WARRANTY_ID_WITH_FORGED_X_TENANT_ID_91002",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCustomerWarrantySelectorsStayInsideOwnedOrders",
+      "assertion": "Customer B reads its own warranty despite the forged Vendor B tenant header."
+    },
+    {
+      "id": "GAP01-CUSTOMER-WARRANTY-B-FOREIGN-DETAIL-FORGED-TENANT",
+      "actor": "CUSTOMER_B",
+      "endpoint": "GET /api/v1/customer/warranties/{id}",
+      "permission": "CUSTOMER",
+      "scope": "CUSTOMER_B_SELECTS_CUSTOMER_A_WARRANTY_ID_WITH_FORGED_X_TENANT_ID_91002",
+      "expected": 404,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCustomerWarrantySelectorsStayInsideOwnedOrders",
+      "assertion": "Customer B receives a non-disclosing 404 for Customer A's warranty ID."
     }
   ],
   "notApplicableResources": [

@@ -1449,30 +1449,36 @@ class RuntimeAuthorizationPersistedRoleTest {
         String tokenB = bearerToken(customerB, passwordB);
 
         JsonNode warrantiesA = json.readTree(mvc.perform(get("/api/v1/customer/warranties")
-                .header("Authorization", "Bearer " + tokenA))
+                .header("Authorization", "Bearer " + tokenA)
+                .header("X-Tenant-ID", "91002"))
             .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
         assertThat(warrantiesA).hasSize(1);
         assertThat(warrantiesA.get(0).path("id").asLong()).isEqualTo(warrantyA);
         assertThat(warrantiesA.get(0).path("orderId").asText()).isEqualTo(orderA);
 
         JsonNode warrantiesB = json.readTree(mvc.perform(get("/api/v1/customer/warranties")
-                .header("Authorization", "Bearer " + tokenB))
+                .header("Authorization", "Bearer " + tokenB)
+                .header("X-Tenant-Id", "91002"))
             .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
         assertThat(warrantiesB).hasSize(1);
         assertThat(warrantiesB.get(0).path("id").asLong()).isEqualTo(warrantyB);
         assertThat(warrantiesB.get(0).path("orderId").asText()).isEqualTo(orderB);
 
         mvc.perform(get("/api/v1/customer/warranties/" + warrantyA)
-                .header("Authorization", "Bearer " + tokenA))
+                .header("Authorization", "Bearer " + tokenA)
+                .header("X-Tenant-ID", "91002"))
             .andExpect(status().isOk());
         mvc.perform(get("/api/v1/customer/warranties/" + warrantyB)
-                .header("Authorization", "Bearer " + tokenA))
+                .header("Authorization", "Bearer " + tokenA)
+                .header("X-Tenant-ID", "91002"))
             .andExpect(status().isNotFound());
         mvc.perform(get("/api/v1/customer/warranties/" + warrantyB)
-                .header("Authorization", "Bearer " + tokenB))
+                .header("Authorization", "Bearer " + tokenB)
+                .header("X-Tenant-Id", "91002"))
             .andExpect(status().isOk());
         mvc.perform(get("/api/v1/customer/warranties/" + warrantyA)
-                .header("Authorization", "Bearer " + tokenB))
+                .header("Authorization", "Bearer " + tokenB)
+                .header("X-Tenant-Id", "91002"))
             .andExpect(status().isNotFound());
     }
 

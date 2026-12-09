@@ -2652,4 +2652,91 @@ class ServiceBoundaryMethodInventoryTest {
         }
     }
 
+
+    @Test
+    void warrantyServiceMethodsPairOperationDenialsAndCustomerOwnershipEvidence() throws Exception {
+        Path inventory = locateInventory();
+        Path repositoryRoot = inventory.getParent().getParent().getParent();
+        Path testRoot = repositoryRoot.resolve("backend/src/test/java");
+        Path testFile = testRoot.resolve(
+            "com/saumya/pos/warranty/WarrantyServiceAuthorizationBoundaryTest.java");
+        Path matrixFile = inventory.getParent().resolve("GAP-01_AUTHORIZATION_MATRIX.md");
+        assertThat(testFile).isRegularFile();
+        assertThat(matrixFile).isRegularFile();
+
+        String source = Files.readString(testFile);
+        String vendorViewDenied = referencedTestBody(source, "serviceOnlyGrantCannotReadOrRegisterWarranty");
+        String vendorCreateDenied = referencedTestBody(
+            source, "viewOnlyServiceGrantCannotDiscoverRegistrationOrdersOrItems");
+        String customerIdentityDenied = referencedTestBody(
+            source, "customerListAndDetailPropagateIdentityDenialBeforeWarrantyDatabaseAccess");
+        String customerListOwned = referencedTestBody(
+            source, "customerListOnlyQueriesTenantOrderReferencesFromItsOwnPaidHistory");
+        String customerForeignId = referencedTestBody(
+            source, "customerCannotReadWarrantyForAnOrderTheyDoNotOwn");
+        String positiveRegistration = referencedTestBody(
+            source, "vendorRegistersPaidOrderItemWithImmutableAuditAndOutboxInTenantScope");
+
+        assertThat(vendorViewDenied).contains("service()::vendorList", "register(",
+            "HttpStatus.FORBIDDEN", "verifyNoInteractions(db,outbox,orders)");
+        assertThat(vendorCreateDenied).contains("service()::eligibleOrders", "eligibleItems(",
+            "HttpStatus.FORBIDDEN", "verifyNoInteractions(db,outbox,orders)");
+        assertThat(customerIdentityDenied).contains("customerList(", "customerGet(",
+            "HttpStatus.FORBIDDEN", "verifyNoInteractions(db,outbox)");
+        assertThat(customerListOwned).contains("customerList(", "customerPaidOnlineOrderReferences",
+            "own-order", "verify(db).queryForList");
+        assertThat(customerForeignId).contains("customerGet(", "HttpStatus.NOT_FOUND",
+            "customerPaidOnlineOrderReferences", "verify(db).queryForList");
+        assertThat(positiveRegistration).contains("SERVICE_CREATE", "INSERT INTO warranty_records",
+            "INSERT INTO warranty_events", "outbox).append");
+
+        Map<String, String> denialByMethod = Map.of(
+            "vendorList", "serviceOnlyGrantCannotReadOrRegisterWarranty",
+            "eligibleOrders", "viewOnlyServiceGrantCannotDiscoverRegistrationOrdersOrItems",
+            "eligibleItems", "viewOnlyServiceGrantCannotDiscoverRegistrationOrdersOrItems",
+            "register", "serviceOnlyGrantCannotReadOrRegisterWarranty",
+            "customerList", "customerListAndDetailPropagateIdentityDenialBeforeWarrantyDatabaseAccess",
+            "customerGet", "customerListAndDetailPropagateIdentityDenialBeforeWarrantyDatabaseAccess"
+        );
+
+        List<String> rows = Files.readAllLines(matrixFile);
+        int start = rows.indexOf("## 5. Method-level evidence crosswalk");
+        int end = rows.indexOf("## 6. INV-SVC-008 method-level acceptance rules");
+        assertThat(start).isGreaterThanOrEqualTo(0);
+        assertThat(end).isGreaterThan(start);
+
+        Set<String> seen = new TreeSet<>();
+        for (String line : rows.subList(start, end)) {
+            if (!line.startsWith("| `WarrantyService#")) continue;
+            String[] cells = line.split("\\|", -1);
+            assertThat(cells).hasSize(7);
+            String methodKey = cells[1].trim().replace("`", "");
+            String methodName = methodKey.substring(methodKey.lastIndexOf('#') + 1);
+            String denialMethod = denialByMethod.get(methodName);
+            assertThat(denialMethod).as("operation-specific test for %s", methodKey).isNotNull();
+
+            String denialBody = referencedTestBody(source, denialMethod);
+            assertThat(invocationOrReference(denialBody, methodName))
+                .as("%s must be invoked by the referenced denial/ownership test", methodKey)
+                .isTrue();
+            assertThat(cells[4]).contains(
+                "WarrantyServiceAuthorizationBoundaryTest#" + denialMethod,
+                "ServiceBoundaryMethodInventoryTest#warrantyServiceMethodsPairOperationDenialsAndCustomerOwnershipEvidence");
+
+            String classification = cells[5].trim().replace("`", "");
+            if (methodName.equals("customerList") || methodName.equals("customerGet")) {
+                assertThat(classification).startsWith("DELEGATED CUSTOMER GUARD");
+                assertThat(cells[4]).contains(
+                    "WarrantyServiceAuthorizationBoundaryTest#customerListOnlyQueriesTenantOrderReferencesFromItsOwnPaidHistory",
+                    "RuntimeAuthorizationPersistedRoleTest#persistedCustomerWarrantySelectorsStayInsideOwnedOrders");
+                assertThat(denialBody).contains("HttpStatus.FORBIDDEN", "verifyNoInteractions(db,outbox)");
+            } else {
+                assertThat(classification).startsWith("DIRECT DENIAL");
+                assertThat(denialBody).contains("HttpStatus.FORBIDDEN", "verifyNoInteractions(db,outbox,orders)");
+            }
+            seen.add(methodName);
+        }
+        assertThat(seen).containsExactlyInAnyOrderElementsOf(denialByMethod.keySet());
+    }
+
 }

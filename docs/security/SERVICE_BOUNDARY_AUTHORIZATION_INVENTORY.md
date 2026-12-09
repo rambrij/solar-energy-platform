@@ -1008,3 +1008,11 @@ No production authorization behavior, schema, migration, FK definition or busine
 - This increment adds test/evidence coverage only. No production authorization logic, role grant, route, DTO, tenant query, business rule, schema or migration changed.
 - This closes one tenant-profile selector family and a two-method INV-SVC-008 slice. The exhaustive INV-SVC-007 role × actor-domain × tenant × branch × assigned-resource × operation × lifecycle cross-product and remaining INV-SVC-008 evidence are still **IN PROGRESS**.
 
+### 10.82 Tenant-wide sales/refund analytics method denial gate — 2026-12-09
+
+- Tightened `VendorTenantReportServiceAuthorizationBoundaryTest` so missing vendor report permission and wrong actor-domain cases assert HTTP 403 before any aggregate repository interaction. Added a Customer actor carrying a forged `POS_REPORT_VIEW` grant; it is also rejected before reads.
+- Tightened `VendorTenantRefundAnalyticsServiceAuthorizationBoundaryTest` so the missing `POS_REFUND_VIEW` case asserts exact HTTP 403. Existing tests continue to cover missing `POS_REPORT_VIEW` and Customer actors carrying forged report/refund permissions, all before repository reads.
+- Added `ServiceBoundaryMethodInventoryTest#tenantReportingServiceMethodsPairPermissionDenialsAndPersistedTenantEvidence`. It checks both public `report` methods are invoked in all linked denial tests, exact 403 assertions and zero report-repository interactions are present, and the method rows retain their persisted A/B tenant-isolation anchors. Linked the guard from both §9 service rows and `EVID-048`/`EVID-049`.
+- Test/evidence-only changes; no production reporting query, calculation, permission catalogue, route, tenant scope or schema changed.
+- This closes two one-method INV-SVC-008 evidence slices. The exhaustive INV-SVC-007 selector cross-product and the remaining INV-SVC-008 method/trusted-caller review are still **IN PROGRESS**.
+

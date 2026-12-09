@@ -5197,6 +5197,13 @@ class RuntimeAuthorizationPersistedRoleTest {
                   (?,91002,?,'Runtime Tenant B Receipt Product',12.00,0.00,TRUE,0)
             """,productA,"RUNTIME-STOCK-RECEIPT-A-"+suffix,
                  productB,"RUNTIME-STOCK-RECEIPT-B-"+suffix);
+        // inventory_receipts has a composite FK to the branch POS stock location.
+        // Seed the parent locations for both persisted tenants before inserting receipts.
+        db.update("""
+            INSERT INTO pos_stock_locations(tenant_id,branch_id,stock_location_id,location_code,display_name,active)
+            VALUES(91001,91001,91001,'POS_DEFAULT','Runtime stock receipt Tenant A POS',TRUE),
+                  (91002,91002,91002,'POS_DEFAULT','Runtime stock receipt Tenant B POS',TRUE)
+            """);
         String receiptA = UUID.randomUUID().toString();
         String receiptB = UUID.randomUUID().toString();
         db.update("""

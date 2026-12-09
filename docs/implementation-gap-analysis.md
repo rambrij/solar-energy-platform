@@ -1169,3 +1169,10 @@ No new permission grant, role change, tenant-boundary change, database schema ch
 - No production source, authorization policy, role permission, route, business rule, API contract, schema or migration changed.
 - This closes one persisted tenant selector family and two INV-SVC-008 method entries. GAP-01 remains **IN PROGRESS — NOT ACCEPTANCE-COMPLETE** pending the full INV-SVC-007 resource/selector cross-product and the remaining INV-SVC-008 direct-denial or source-verified trusted/public-caller evidence.
 
+## 112. GAP-01 tenant analytics method denial evidence — 2026-12-09
+
+- Tightened direct service tests for `VendorTenantReportService#report` and `VendorTenantRefundAnalyticsService#report` to assert exact HTTP 403 for missing reporting grants and forged Customer actors, with no repository reads. Added the explicit forged-Customer case for `POS_REPORT_VIEW` and exact missing-`POS_REFUND_VIEW` status assertion.
+- Added `ServiceBoundaryMethodInventoryTest#tenantReportingServiceMethodsPairPermissionDenialsAndPersistedTenantEvidence` to verify both methods are called by their exact denial tests, the repository remains untouched, and the crosswalk retains the existing persisted vendor-A/vendor-B tenant-isolation evidence. Updated §9 and `EVID-048`/`EVID-049`.
+- No production source, report calculations, permission grant, route, tenant query, API contract or schema changed.
+- This closes two additional INV-SVC-008 method entries. GAP-01 remains **IN PROGRESS — NOT ACCEPTANCE-COMPLETE** pending the exhaustive INV-SVC-007 actor/tenant/branch/resource-selector matrix and the remaining INV-SVC-008 method-level or source-backed caller evidence.
+

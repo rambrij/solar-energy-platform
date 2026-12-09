@@ -39,7 +39,11 @@
     "SAME_ROLE_ASSIGNED_SITE_SURVEY": "Two persisted employees in the same tenant and branch share the exact role with LEAD_VIEW but not LEAD_ASSIGN; the vendor site-survey list exposes only surveys assigned to the authenticated employee.",
     "SAME_ROLE_ASSIGNED_LEAD": "Two persisted employees in the same tenant and branch share the exact role with LEAD_VIEW but not LEAD_ASSIGN; vendor lead inbox and request selectors expose only leads assigned to the authenticated employee and hide unassigned leads.",
     "VENDOR_A_PRODUCT_VIEW": "Persisted Vendor A employee with PRODUCT_VIEW in tenant 91001; tenant, product and image selectors derive from the authenticated membership.",
-    "VENDOR_B_MINIMUM_PRODUCT_VIEW": "Persisted Vendor B employee with a minimum custom role granting only PRODUCT_VIEW in tenant 91002; tenant, product and image selectors derive from the authenticated membership."
+    "VENDOR_B_MINIMUM_PRODUCT_VIEW": "Persisted Vendor B employee with a minimum custom role granting only PRODUCT_VIEW in tenant 91002; tenant, product and image selectors derive from the authenticated membership.",
+    "SLA_DASHBOARD_TENANT_A_ASSIGNED_VIEW_ONLY": "Persisted Vendor A employee with SERVICE_VIEW only in tenant 91001; dashboard is restricted to service requests assigned to this exact authenticated employee.",
+    "SLA_DASHBOARD_TENANT_A_PEER_ASSIGNED_VIEW_ONLY": "Persisted same-tenant and same-branch peer with the same SERVICE_VIEW-only role as the primary Vendor A actor; dashboard is restricted to the peer's own assigned service requests.",
+    "SLA_DASHBOARD_TENANT_A_SERVICE_ASSIGN_MANAGER": "Persisted Vendor A employee with SERVICE_VIEW and SERVICE_ASSIGN in tenant 91001; may see all open service SLA cases inside tenant 91001, but no other tenant.",
+    "SLA_DASHBOARD_TENANT_B_ASSIGNED_VIEW_ONLY": "Persisted Vendor B employee with SERVICE_VIEW only in tenant 91002; dashboard is restricted to the case assigned to this exact authenticated employee and cannot be switched with tenant headers."
   },
   "runtimeScenarios": [
     {
@@ -1288,6 +1292,56 @@
       "expected": 404,
       "test": "RuntimeAuthorizationPersistedRoleTest#persistedVendorProductImageSelectorsStayInsideAuthenticatedTenant",
       "sideEffect": "The tenant-B product/image selector does not resolve Vendor A's image or invoke object storage."
+    },
+    {
+      "id": "GAP01-SLA-DASHBOARD-TENANT-A-ASSIGNED-ONLY",
+      "actor": "SLA_DASHBOARD_TENANT_A_ASSIGNED_VIEW_ONLY",
+      "endpoint": "GET /api/v1/vendor/service-sla",
+      "permission": "SERVICE_VIEW",
+      "scope": "PERSISTED_TENANT_91001_ASSIGNED_TO_AUTHENTICATED_EMPLOYEE",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedServiceSlaDashboardStaysInsideTenantAndAssignedCaseSelectors",
+      "assertion": "The SERVICE_VIEW-only actor sees its assigned SLA case, but not a same-role peer's case or tenant 91002 data."
+    },
+    {
+      "id": "GAP01-SLA-DASHBOARD-TENANT-A-FORGED-TENANT",
+      "actor": "SLA_DASHBOARD_TENANT_A_ASSIGNED_VIEW_ONLY",
+      "endpoint": "GET /api/v1/vendor/service-sla",
+      "permission": "SERVICE_VIEW",
+      "scope": "PERSISTED_TENANT_91001_WITH_FORGED_X_TENANT_ID_91002",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedServiceSlaDashboardStaysInsideTenantAndAssignedCaseSelectors",
+      "assertion": "Forged tenant headers do not change the assigned-only Vendor A dashboard result."
+    },
+    {
+      "id": "GAP01-SLA-DASHBOARD-TENANT-A-PEER-ASSIGNED-ONLY",
+      "actor": "SLA_DASHBOARD_TENANT_A_PEER_ASSIGNED_VIEW_ONLY",
+      "endpoint": "GET /api/v1/vendor/service-sla",
+      "permission": "SERVICE_VIEW",
+      "scope": "SAME_TENANT_BRANCH_AND_ROLE_DIFFERENT_EMPLOYEE_ASSIGNMENT",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedServiceSlaDashboardStaysInsideTenantAndAssignedCaseSelectors",
+      "assertion": "An otherwise equivalent peer sees only the case assigned to the peer, not the primary employee's case."
+    },
+    {
+      "id": "GAP01-SLA-DASHBOARD-TENANT-A-SERVICE-ASSIGN-TENANT-WIDE",
+      "actor": "SLA_DASHBOARD_TENANT_A_SERVICE_ASSIGN_MANAGER",
+      "endpoint": "GET /api/v1/vendor/service-sla",
+      "permission": "SERVICE_VIEW+SERVICE_ASSIGN",
+      "scope": "PERSISTED_TENANT_91001_SERVICE_ASSIGN_ELEVATION",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedServiceSlaDashboardStaysInsideTenantAndAssignedCaseSelectors",
+      "assertion": "SERVICE_ASSIGN permits visibility of both open Tenant A cases but does not expose the Tenant B case."
+    },
+    {
+      "id": "GAP01-SLA-DASHBOARD-TENANT-B-ASSIGNED-ONLY",
+      "actor": "SLA_DASHBOARD_TENANT_B_ASSIGNED_VIEW_ONLY",
+      "endpoint": "GET /api/v1/vendor/service-sla",
+      "permission": "SERVICE_VIEW",
+      "scope": "PERSISTED_TENANT_91002_ASSIGNED_TO_AUTHENTICATED_EMPLOYEE",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedServiceSlaDashboardStaysInsideTenantAndAssignedCaseSelectors",
+      "assertion": "The Vendor B SERVICE_VIEW-only actor sees its own assigned SLA case and neither Vendor A case."
     }
   ],
   "notApplicableResources": [

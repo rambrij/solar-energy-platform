@@ -3924,6 +3924,148 @@ class RuntimeAuthorizationPersistedRoleTest {
 
     @Test
     @org.springframework.transaction.annotation.Transactional
+    void persistedServiceSlaDashboardStaysInsideTenantAndAssignedCaseSelectors() throws Exception {
+        String tenantAUser = "runtime.sla.dashboard.primary@example.test";
+        String tenantAPeer = "runtime.sla.dashboard.peer@example.test";
+        String tenantAManager = "runtime.sla.dashboard.manager@example.test";
+        String tenantBUser = "runtime.sla.dashboard.foreign@example.test";
+        String vendorPassword = "RuntimeSlaDashboardVendor!2026";
+
+        long tenantAUserId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM users", Long.class);
+        db.update("INSERT INTO users(id,username,password_hash,enabled) VALUES(?,?,?,TRUE)",
+            tenantAUserId, tenantAUser, passwords.encode(vendorPassword));
+        db.update("INSERT INTO employees(username,tenant_id,branch_id,enabled) VALUES(?,91001,91001,TRUE)",
+            tenantAUser);
+
+        long peerUserId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM users", Long.class);
+        db.update("INSERT INTO users(id,username,password_hash,enabled) VALUES(?,?,?,TRUE)",
+            peerUserId, tenantAPeer, passwords.encode(vendorPassword));
+        db.update("INSERT INTO employees(username,tenant_id,branch_id,enabled) VALUES(?,91001,91001,TRUE)",
+            tenantAPeer);
+
+        long managerUserId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM users", Long.class);
+        db.update("INSERT INTO users(id,username,password_hash,enabled) VALUES(?,?,?,TRUE)",
+            managerUserId, tenantAManager, passwords.encode(vendorPassword));
+        db.update("INSERT INTO employees(username,tenant_id,branch_id,enabled) VALUES(?,91001,91001,TRUE)",
+            tenantAManager);
+        var entitlements = new com.saumya.pos.isolation.TenantIsolationFixture(db,passwords);
+        entitlements.seedEntitlements(91001,tenantAUser);
+        entitlements.seedEntitlements(91001,tenantAPeer);
+        entitlements.seedEntitlements(91001,tenantAManager);
+
+        db.update("INSERT INTO tenants(id,name,slug,legal_name,lifecycle_status) VALUES(91002,'Foreign SLA Dashboard Tenant','foreign-sla-dashboard-tenant','Foreign SLA Dashboard Tenant','ACTIVE')");
+        db.update("INSERT INTO branches(id,tenant_id,name) VALUES(91002,91002,'Foreign SLA Dashboard Branch')");
+        long tenantBUserId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM users", Long.class);
+        db.update("INSERT INTO users(id,username,password_hash,enabled) VALUES(?,?,?,TRUE)",
+            tenantBUserId, tenantBUser, passwords.encode(vendorPassword));
+        db.update("INSERT INTO employees(username,tenant_id,branch_id,enabled) VALUES(?,91002,91002,TRUE)",
+            tenantBUser);
+        entitlements.seedEntitlements(91002,tenantBUser);
+
+        db.update("""
+            INSERT INTO vendor_roles(tenant_id,role_key,display_name,active,created_by,updated_by)
+            VALUES(91001,'runtime-sla-dashboard-viewer','SLA dashboard SERVICE_VIEW',TRUE,?,?),
+                  (91001,'runtime-sla-dashboard-manager','SLA dashboard SERVICE_VIEW and SERVICE_ASSIGN',TRUE,?,?),
+                  (91002,'runtime-sla-dashboard-foreign-viewer','Foreign SLA dashboard SERVICE_VIEW',TRUE,?,?)
+            """,tenantAUser,tenantAUser,tenantAManager,tenantAManager,tenantBUser,tenantBUser);
+        Long viewRoleA = db.queryForObject(
+            "SELECT id FROM vendor_roles WHERE tenant_id=91001 AND role_key='runtime-sla-dashboard-viewer'",Long.class);
+        Long managerRoleA = db.queryForObject(
+            "SELECT id FROM vendor_roles WHERE tenant_id=91001 AND role_key='runtime-sla-dashboard-manager'",Long.class);
+        Long viewRoleB = db.queryForObject(
+            "SELECT id FROM vendor_roles WHERE tenant_id=91002 AND role_key='runtime-sla-dashboard-foreign-viewer'",Long.class);
+        db.update("""
+            INSERT INTO vendor_role_permissions(tenant_id,role_id,permission,created_by)
+            VALUES(91001,?,'SERVICE_VIEW',?),(91001,?,'SERVICE_VIEW',?),(91001,?,'SERVICE_ASSIGN',?),
+                  (91002,?,'SERVICE_VIEW',?)
+            """,viewRoleA,tenantAUser,managerRoleA,tenantAManager,managerRoleA,tenantAManager,
+            viewRoleB,tenantBUser);
+        db.update("""
+            INSERT INTO employee_role_assignments(tenant_id,branch_id,username,role_id,active,assigned_by)
+            VALUES(91001,91001,?,?,TRUE,?),(91001,91001,?,?,TRUE,?),(91001,91001,?,?,TRUE,?),
+                  (91002,91002,?,?,TRUE,?)
+            """,tenantAUser,viewRoleA,tenantAUser,tenantAPeer,viewRoleA,tenantAUser,
+            tenantAManager,managerRoleA,tenantAManager,tenantBUser,viewRoleB,tenantBUser);
+
+        String customerA = "runtime.sla.dashboard.customer.a@example.test";
+        String customerB = "runtime.sla.dashboard.customer.b@example.test";
+        long customerAUserId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM users",Long.class);
+        db.update("INSERT INTO users(id,username,password_hash,enabled) VALUES(?,?,?,TRUE)",
+            customerAUserId,customerA,passwords.encode("RuntimeSlaDashboardCustomerA!2026"));
+        long customerAId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM customer_profiles",Long.class);
+        db.update("INSERT INTO customer_profiles(id,user_id,display_name) VALUES(?,?,?)",
+            customerAId,customerAUserId,"SLA dashboard customer A");
+        long customerBUserId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM users",Long.class);
+        db.update("INSERT INTO users(id,username,password_hash,enabled) VALUES(?,?,?,TRUE)",
+            customerBUserId,customerB,passwords.encode("RuntimeSlaDashboardCustomerB!2026"));
+        long customerBId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM customer_profiles",Long.class);
+        db.update("INSERT INTO customer_profiles(id,user_id,display_name) VALUES(?,?,?)",
+            customerBId,customerBUserId,"SLA dashboard customer B");
+
+        String orderA = UUID.randomUUID().toString();
+        String orderPeer = UUID.randomUUID().toString();
+        String orderB = UUID.randomUUID().toString();
+        String insertOrder = """
+            INSERT INTO orders(id,tenant_id,customer_id,sales_channel,idempotency_key,request_hash,
+                total,tax_invoice,status,payment_method,created_at)
+            VALUES(?,?,?,'ONLINE',?,?,100.00,FALSE,'PAID','MOCK_UPI',CURRENT_TIMESTAMP)
+            """;
+        db.update(insertOrder,orderA,91001L,customerAId,"runtime-sla-dashboard-a-"+UUID.randomUUID(),"a".repeat(64));
+        db.update(insertOrder,orderPeer,91001L,customerAId,"runtime-sla-dashboard-peer-"+UUID.randomUUID(),"b".repeat(64));
+        db.update(insertOrder,orderB,91002L,customerBId,"runtime-sla-dashboard-b-"+UUID.randomUUID(),"c".repeat(64));
+
+        String insertRequest = """
+            INSERT INTO service_requests(request_key,tenant_id,order_id,subject,description,assigned_to,
+                created_by,created_by_actor,updated_by,updated_by_actor,created_at,updated_at)
+            VALUES(?,?,?,?,?,?,?,'CUSTOMER',?,'CUSTOMER',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)
+            """;
+        db.update(insertRequest,UUID.randomUUID().toString(),91001L,orderA,
+            "Tenant A own assigned SLA case","Private Tenant A assigned case",tenantAUser,customerA,customerA);
+        db.update(insertRequest,UUID.randomUUID().toString(),91001L,orderPeer,
+            "Tenant A peer assigned SLA case","Private Tenant A peer case",tenantAPeer,customerA,customerA);
+        db.update(insertRequest,UUID.randomUUID().toString(),91002L,orderB,
+            "Tenant B assigned SLA case","Private Tenant B case",tenantBUser,customerB,customerB);
+
+        String dashboardUrl = "/api/v1/vendor/service-sla";
+        String tokenA = bearerToken(tenantAUser,vendorPassword);
+        String tokenPeer = bearerToken(tenantAPeer,vendorPassword);
+        String tokenManager = bearerToken(tenantAManager,vendorPassword);
+        String tokenB = bearerToken(tenantBUser,vendorPassword);
+
+        JsonNode dashboardA = json.readTree(mvc.perform(get(dashboardUrl)
+                .header("Authorization","Bearer "+tokenA)
+                .header("X-Tenant-ID","91002").header("X-Tenant-Id","91002"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(dashboardA.size()).isEqualTo(1);
+        assertThat(dashboardA.toString()).contains("Tenant A own assigned SLA case")
+            .doesNotContain("Tenant A peer assigned SLA case","Tenant B assigned SLA case");
+
+        JsonNode dashboardPeer = json.readTree(mvc.perform(get(dashboardUrl)
+                .header("Authorization","Bearer "+tokenPeer))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(dashboardPeer.size()).isEqualTo(1);
+        assertThat(dashboardPeer.toString()).contains("Tenant A peer assigned SLA case")
+            .doesNotContain("Tenant A own assigned SLA case","Tenant B assigned SLA case");
+
+        JsonNode dashboardManager = json.readTree(mvc.perform(get(dashboardUrl)
+                .header("Authorization","Bearer "+tokenManager))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(dashboardManager.size()).isEqualTo(2);
+        assertThat(dashboardManager.toString()).contains(
+            "Tenant A own assigned SLA case","Tenant A peer assigned SLA case")
+            .doesNotContain("Tenant B assigned SLA case");
+
+        JsonNode dashboardB = json.readTree(mvc.perform(get(dashboardUrl)
+                .header("Authorization","Bearer "+tokenB)
+                .header("X-Tenant-ID","91001"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(dashboardB.size()).isEqualTo(1);
+        assertThat(dashboardB.toString()).contains("Tenant B assigned SLA case")
+            .doesNotContain("Tenant A own assigned SLA case","Tenant A peer assigned SLA case");
+    }
+
+    @Test
+    @org.springframework.transaction.annotation.Transactional
     void persistedServiceSlaPoliciesStayInsideAuthenticatedVendorTenantAndViewGrant() throws Exception {
         String tenantAUser = "runtime.sla.primary@example.test";
         String tenantBUser = "runtime.sla.foreign@example.test";

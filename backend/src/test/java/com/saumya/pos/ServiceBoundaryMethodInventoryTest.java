@@ -2136,6 +2136,61 @@ class ServiceBoundaryMethodInventoryTest {
 
 
     @Test
+    void serviceSlaDashboardTenantAndAssignmentSelectorsHavePersistedRoleEvidence() throws Exception {
+        Path inventory = locateInventory();
+        Path repositoryRoot = inventory.getParent().getParent().getParent();
+        Path testRoot = repositoryRoot.resolve("backend/src/test/java");
+        Path runtimeFile = testRoot.resolve("com/saumya/pos/RuntimeAuthorizationPersistedRoleTest.java");
+        Path matrix = inventory.getParent().resolve("GAP-01_AUTHORIZATION_MATRIX.md");
+        Path runtimeMatrix = repositoryRoot.resolve("backend/src/test/resources/runtime-authorization-matrix.json");
+        assertThat(runtimeFile).isRegularFile();
+        assertThat(matrix).isRegularFile();
+        assertThat(runtimeMatrix).isRegularFile();
+
+        String persisted = referencedTestBody(Files.readString(runtimeFile),
+            "persistedServiceSlaDashboardStaysInsideTenantAndAssignedCaseSelectors");
+        assertThat(persisted).contains(
+            "SERVICE_VIEW",
+            "SERVICE_ASSIGN",
+            "Tenant A own assigned SLA case",
+            "Tenant A peer assigned SLA case",
+            "Tenant B assigned SLA case",
+            "X-Tenant-ID",
+            "dashboardA",
+            "dashboardPeer",
+            "dashboardManager",
+            "dashboardB");
+
+        String runtimeMatrixText = Files.readString(runtimeMatrix);
+        assertThat(runtimeMatrixText).contains(
+            "SLA_DASHBOARD_TENANT_A_ASSIGNED_VIEW_ONLY",
+            "SLA_DASHBOARD_TENANT_A_PEER_ASSIGNED_VIEW_ONLY",
+            "SLA_DASHBOARD_TENANT_A_SERVICE_ASSIGN_MANAGER",
+            "SLA_DASHBOARD_TENANT_B_ASSIGNED_VIEW_ONLY",
+            "GAP01-SLA-DASHBOARD-TENANT-A-ASSIGNED-ONLY",
+            "GAP01-SLA-DASHBOARD-TENANT-A-FORGED-TENANT",
+            "GAP01-SLA-DASHBOARD-TENANT-A-PEER-ASSIGNED-ONLY",
+            "GAP01-SLA-DASHBOARD-TENANT-A-SERVICE-ASSIGN-TENANT-WIDE",
+            "GAP01-SLA-DASHBOARD-TENANT-B-ASSIGNED-ONLY");
+
+        List<String> matrixLines = Files.readAllLines(matrix);
+        String dashboardRow = matrixLines.stream()
+            .filter(line -> line.startsWith("| `ServiceSlaService#dashboard`")).findFirst()
+            .orElseThrow(() -> new AssertionError("Missing ServiceSlaService#dashboard crosswalk row"));
+        assertThat(dashboardRow).contains(
+            "RuntimeAuthorizationPersistedRoleTest#persistedServiceSlaDashboardStaysInsideTenantAndAssignedCaseSelectors",
+            "ServiceBoundaryMethodInventoryTest#serviceSlaDashboardTenantAndAssignmentSelectorsHavePersistedRoleEvidence",
+            "DIRECT DENIAL + TENANT/ASSIGNMENT FILTER");
+        assertThat(matrixLines).anyMatch(line -> line.startsWith("| 38 |"));
+
+        String inventoryText = Files.readString(inventory);
+        assertThat(inventoryText).contains(
+            "RuntimeAuthorizationPersistedRoleTest#persistedServiceSlaDashboardStaysInsideTenantAndAssignedCaseSelectors",
+            "ServiceBoundaryMethodInventoryTest#serviceSlaDashboardTenantAndAssignmentSelectorsHavePersistedRoleEvidence",
+            "### 10.88");
+    }
+
+    @Test
     void paymentCheckoutTenderMethodsRequireOperationGrantBeforeOrderAndTenderReads() throws Exception {
         Path inventory = locateInventory();
         Path repositoryRoot = inventory.getParent().getParent().getParent();

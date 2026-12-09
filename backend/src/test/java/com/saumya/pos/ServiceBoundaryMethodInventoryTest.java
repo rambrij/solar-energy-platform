@@ -350,7 +350,7 @@ class ServiceBoundaryMethodInventoryTest {
         try (var files = Files.walk(testRoot)) {
             files.filter(Files::isRegularFile)
                 .filter(path -> path.toString().endsWith(".java"))
-                .forEach(path -> testSources.put(path.getFileName().toString().replaceFirst("\\\\.java$", ""), path));
+                .forEach(path -> testSources.put(path.getFileName().toString().replaceFirst("\\.java$", ""), path));
         }
 
         Map<String, String> sourceCache = new HashMap<>();
@@ -360,7 +360,7 @@ class ServiceBoundaryMethodInventoryTest {
 
         for (String line : Files.readAllLines(matrix)) {
             if (!line.startsWith("|")) continue;
-            String[] cells = line.split("\\\\|", -1);
+            String[] cells = line.split("\\|", -1);
             if (cells.length < 7) continue;
             String methodKey = cells[1].trim().replace(String.valueOf((char) 96), "");
             String interpretation = cells[5].trim().replace(String.valueOf((char) 96), "");
@@ -392,10 +392,10 @@ class ServiceBoundaryMethodInventoryTest {
                 String body = referencedTestBody(source, testMethod);
                 if (body == null) continue;
                 var invocation = java.util.regex.Pattern.compile(
-                    "(?:[A-Za-z_$][A-Za-z0-9_$]*\\\\s*\\\\.\\\\s*)?"
-                        + java.util.regex.Pattern.quote(methodName) + "\\\\s*\\\\(");
+                    "(?<![A-Za-z0-9_$])(?:[A-Za-z_$][A-Za-z0-9_$]*\\s*\\.\\s*)?"
+                        + java.util.regex.Pattern.quote(methodName) + "\\s*\\(");
                 var methodReference = java.util.regex.Pattern.compile(
-                    "::\\\\s*" + java.util.regex.Pattern.quote(methodName) + "\\\\b");
+                    "::\\s*" + java.util.regex.Pattern.quote(methodName) + "\\b");
                 if (invocation.matcher(body).find() || methodReference.matcher(body).find()) {
                     invoked = true;
                     break;
@@ -415,7 +415,7 @@ class ServiceBoundaryMethodInventoryTest {
 
     private static String referencedTestBody(String source, String methodName) {
         var declaration = java.util.regex.Pattern.compile(
-            "\\\\bvoid\\\\s+" + java.util.regex.Pattern.quote(methodName) + "\\\\s*\\\\([^)]*\\\\)");
+            "\\bvoid\\s+" + java.util.regex.Pattern.quote(methodName) + "\\s*\\([^)]*\\)");
         var matcher = declaration.matcher(source);
         if (!matcher.find()) return null;
         int bodyStart = source.indexOf('{', matcher.end());

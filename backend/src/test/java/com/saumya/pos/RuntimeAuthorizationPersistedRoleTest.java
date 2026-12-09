@@ -92,12 +92,12 @@ class RuntimeAuthorizationPersistedRoleTest {
         db.update("DELETE FROM inventory_transfer_movements WHERE tenant_id=91001 AND transfer_id='runtime-branch-transfer-selector'");
         db.update("DELETE FROM inventory_transfer_events WHERE tenant_id=91001 AND transfer_id='runtime-branch-transfer-selector'");
         db.update("DELETE FROM inventory_transfers WHERE tenant_id=91001 AND id='runtime-branch-transfer-selector'");
-        db.update("DELETE FROM identity_refresh_tokens WHERE username='runtime.transfer.destination.viewer@example.test');
-        db.update("DELETE FROM employee_role_assignments WHERE username='runtime.transfer.destination.viewer@example.test');
-        db.update("DELETE FROM employees WHERE username='runtime.transfer.destination.viewer@example.test');
-        db.update("DELETE FROM users WHERE username='runtime.transfer.destination.viewer@example.test');
-        db.update("DELETE FROM vendor_role_permissions WHERE role_id IN (SELECT id FROM vendor_roles WHERE tenant_id=91001 AND role_key='runtime-transfer-destination-viewer');
-        db.update("DELETE FROM vendor_roles WHERE tenant_id=91001 AND role_key='runtime-transfer-destination-viewer');
+        db.update("DELETE FROM identity_refresh_tokens WHERE username='runtime.transfer.destination.viewer@example.test'");
+        db.update("DELETE FROM employee_role_assignments WHERE username='runtime.transfer.destination.viewer@example.test'");
+        db.update("DELETE FROM employees WHERE username='runtime.transfer.destination.viewer@example.test'");
+        db.update("DELETE FROM users WHERE username='runtime.transfer.destination.viewer@example.test'");
+        db.update("DELETE FROM vendor_role_permissions WHERE role_id IN (SELECT id FROM vendor_roles WHERE tenant_id=91001 AND role_key='runtime-transfer-destination-viewer'");
+        db.update("DELETE FROM vendor_roles WHERE tenant_id=91001 AND role_key='runtime-transfer-destination-viewer'");
         db.update("DELETE FROM branches WHERE tenant_id=91001 AND id=91004");
         db.update("DELETE FROM products WHERE id=919122");
         db.update("DELETE FROM products WHERE id IN (919103,919104)");

@@ -2889,4 +2889,64 @@ class ServiceBoundaryMethodInventoryTest {
         assertThat(seen).containsExactlyInAnyOrderElementsOf(denialByMethod.keySet());
     }
 
+
+    @Test
+    void branchPolicyServiceMethodsPairBranchAndOperationDenials() throws Exception {
+        Path inventory = locateInventory();
+        Path repositoryRoot = inventory.getParent().getParent().getParent();
+        Path testFile = repositoryRoot.resolve(
+            "backend/src/test/java/com/saumya/pos/BranchPolicyServiceAuthorizationBoundaryTest.java");
+        Path matrixFile = inventory.getParent().resolve("GAP-01_AUTHORIZATION_MATRIX.md");
+        assertThat(testFile).isRegularFile();
+        assertThat(matrixFile).isRegularFile();
+
+        String source = Files.readString(testFile);
+        String denial = referencedTestBody(source,
+            "allBranchPolicyEntryPointsDenyBeforeRepositoryEventOrSequenceAccess");
+        String helper = referencedTestBody(source, "denied");
+        assertThat(denial).contains(
+            "denied(()->service.find(7,12))",
+            "denied(()->service.lock(7,12))",
+            "denied(()->service.current(\"cashier\"))",
+            "denied(()->service.update(\"cashier\",settings))",
+            "denied(()->service.createRegister(\"cashier\",\"Approved register creation\"))",
+            "verifyNoInteractions(branches,events,sequences,registers)");
+        assertThat(helper).contains("HttpStatus.FORBIDDEN");
+
+        Map<String, String> denialByMethod = Map.of(
+            "find", "allBranchPolicyEntryPointsDenyBeforeRepositoryEventOrSequenceAccess",
+            "lock", "allBranchPolicyEntryPointsDenyBeforeRepositoryEventOrSequenceAccess",
+            "current", "allBranchPolicyEntryPointsDenyBeforeRepositoryEventOrSequenceAccess",
+            "update", "allBranchPolicyEntryPointsDenyBeforeRepositoryEventOrSequenceAccess",
+            "createRegister", "allBranchPolicyEntryPointsDenyBeforeRepositoryEventOrSequenceAccess"
+        );
+
+        List<String> rows = Files.readAllLines(matrixFile);
+        int start = rows.indexOf("## 5. Method-level evidence crosswalk");
+        int end = rows.indexOf("## 6. INV-SVC-008 method-level acceptance rules");
+        assertThat(start).isGreaterThanOrEqualTo(0);
+        assertThat(end).isGreaterThan(start);
+
+        Set<String> seen = new TreeSet<>();
+        for (String line : rows.subList(start, end)) {
+            if (!line.startsWith("| `BranchPolicyService#")) continue;
+            String[] cells = line.split("\\|", -1);
+            assertThat(cells).hasSize(7);
+            String methodKey = cells[1].trim().replace("`", "");
+            String methodName = methodKey.substring(methodKey.lastIndexOf('#') + 1);
+            String denialMethod = denialByMethod.get(methodName);
+            assertThat(denialMethod).as("operation-specific test for %s", methodKey).isNotNull();
+            assertThat(invocationOrReference(denial, methodName))
+                .as("%s must be invoked by the direct-denial test", methodKey)
+                .isTrue();
+            assertThat(cells[4]).contains(
+                "BranchPolicyServiceAuthorizationBoundaryTest#" + denialMethod,
+                "RuntimeAuthorizationPersistedRoleTest#persistedBranchSettingsManagerStaysInsideAssignedBranchAndOperationGrant",
+                "ServiceBoundaryMethodInventoryTest#branchPolicyServiceMethodsPairBranchAndOperationDenials");
+            assertThat(cells[5]).startsWith("`DIRECT DENIAL");
+            seen.add(methodName);
+        }
+        assertThat(seen).containsExactlyInAnyOrderElementsOf(denialByMethod.keySet());
+    }
+
 }

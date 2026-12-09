@@ -4796,4 +4796,120 @@ class RuntimeAuthorizationPersistedRoleTest {
     }
 
 
+
+    @Test
+    @org.springframework.transaction.annotation.Transactional
+    void persistedBranchSettingsManagerStaysInsideAssignedBranchAndOperationGrant() throws Exception {
+        db.update("INSERT INTO branches(id,tenant_id,name) VALUES(91003,91001,'Runtime Settings Manager Branch B')");
+
+        String manager = "runtime.branch.settings.manager@example.test";
+        String managerPassword = "RuntimeBranchSettingsManagerPassword!2026";
+        long managerId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM users", Long.class);
+        db.update("INSERT INTO users(id,username,password_hash,enabled) VALUES(?,?,?,TRUE)",
+            managerId, manager, passwords.encode(managerPassword));
+        db.update("INSERT INTO employees(username,tenant_id,branch_id,enabled) VALUES(?,91001,91003,TRUE)",
+            manager);
+        db.update("""
+            INSERT INTO vendor_roles(tenant_id,role_key,display_name,active,created_by,updated_by)
+            VALUES(91001,'runtime-branch-settings-manager','Runtime branch settings manager',TRUE,?,?)
+            """, manager, manager);
+        long roleId = db.queryForObject(
+            "SELECT id FROM vendor_roles WHERE tenant_id=91001 AND role_key='runtime-branch-settings-manager'",
+            Long.class);
+        db.update("""
+            INSERT INTO vendor_role_permissions(tenant_id,role_id,permission,created_by)
+            VALUES(91001,?,'POS_SETTINGS_MANAGE',?)
+            """, roleId, manager);
+        db.update("""
+            INSERT INTO employee_role_assignments(tenant_id,branch_id,username,role_id,active,assigned_by)
+            VALUES(91001,91003,?,?,TRUE,?)
+            """, manager, roleId, manager);
+
+        String token = bearerToken(manager, managerPassword);
+        long branchAVersion = db.queryForObject(
+            "SELECT settings_version FROM branches WHERE tenant_id=91001 AND id=91001", Long.class);
+        long branchBVersion = db.queryForObject(
+            "SELECT settings_version FROM branches WHERE tenant_id=91001 AND id=91003", Long.class);
+        String branchAName = db.queryForObject(
+            "SELECT name FROM branches WHERE tenant_id=91001 AND id=91001", String.class);
+        int branchAEventsBefore = db.queryForObject(
+            "SELECT COUNT(*) FROM branch_settings_events WHERE tenant_id=91001 AND branch_id=91001",
+            Integer.class);
+        int branchBEventsBefore = db.queryForObject(
+            "SELECT COUNT(*) FROM branch_settings_events WHERE tenant_id=91001 AND branch_id=91003",
+            Integer.class);
+
+        mvc.perform(get("/api/v1/vendor/pos/settings")
+                .header("Authorization", "Bearer " + token)
+                .header("X-Tenant-ID", "91002")
+                .header("X-Branch-ID", "91001"))
+            .andExpect(status().isForbidden());
+
+        Map<String,Object> settings = new LinkedHashMap<>();
+        settings.put("name", "Runtime Settings Manager Updated Branch B");
+        settings.put("expectedVersion", branchBVersion);
+        settings.put("enabled", false);
+        settings.put("upi", "SAFE-BRANCH-B-UPI-REF");
+        settings.put("card", "SAFE-BRANCH-B-CARD-REF");
+        settings.put("split", false);
+        settings.put("days", 21);
+        settings.put("cashRefunds", false);
+        settings.put("invoiceRequired", false);
+        settings.put("buyerDetailsRequired", false);
+        settings.put("creditNotesEnabled", false);
+        settings.put("currency", "INR");
+        settings.put("reason", "Persisted branch-only settings acceptance");
+
+        mvc.perform(post("/api/v1/vendor/pos/settings").with(csrf())
+                .header("Authorization", "Bearer " + token)
+                .header("X-Tenant-ID", "91002")
+                .header("X-Branch-ID", "91001")
+                .contentType(APPLICATION_JSON)
+                .content(json.writeValueAsString(settings)))
+            .andExpect(status().isOk());
+
+        assertThat(db.queryForObject(
+            "SELECT name FROM branches WHERE tenant_id=91001 AND id=91003", String.class))
+            .isEqualTo("Runtime Settings Manager Updated Branch B");
+        assertThat(db.queryForObject(
+            "SELECT settings_version FROM branches WHERE tenant_id=91001 AND id=91003", Long.class))
+            .isEqualTo(branchBVersion + 1);
+        assertThat(db.queryForObject(
+            "SELECT name FROM branches WHERE tenant_id=91001 AND id=91001", String.class))
+            .isEqualTo(branchAName);
+        assertThat(db.queryForObject(
+            "SELECT settings_version FROM branches WHERE tenant_id=91001 AND id=91001", Long.class))
+            .isEqualTo(branchAVersion);
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM branch_settings_events WHERE tenant_id=91001 AND branch_id=91003",
+            Integer.class)).isEqualTo(branchBEventsBefore + 1);
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM branch_settings_events WHERE tenant_id=91001 AND branch_id=91001",
+            Integer.class)).isEqualTo(branchAEventsBefore);
+
+        int registersBefore = db.queryForObject(
+            "SELECT COUNT(*) FROM registers WHERE tenant_id=91001 AND branch_id=91003", Integer.class);
+        int branchBEventsAfterUpdate = db.queryForObject(
+            "SELECT COUNT(*) FROM branch_settings_events WHERE tenant_id=91001 AND branch_id=91003",
+            Integer.class);
+
+        mvc.perform(post("/api/v1/vendor/pos/registers").with(csrf())
+                .header("Authorization", "Bearer " + token)
+                .header("X-Tenant-ID", "91002")
+                .header("X-Branch-ID", "91001")
+                .contentType(APPLICATION_JSON)
+                .content(json.writeValueAsString(Map.of("reason", "Register creation requires POS_VIEW too"))))
+            .andExpect(status().isForbidden());
+
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM registers WHERE tenant_id=91001 AND branch_id=91003", Integer.class))
+            .isEqualTo(registersBefore);
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM branch_settings_events WHERE tenant_id=91001 AND branch_id=91003",
+            Integer.class)).isEqualTo(branchBEventsAfterUpdate);
+        assertThat(db.queryForObject(
+            "SELECT name FROM branches WHERE tenant_id=91001 AND id=91001", String.class))
+            .isEqualTo(branchAName);
+    }
+
 }

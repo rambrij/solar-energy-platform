@@ -1242,3 +1242,12 @@ The gate is linked from the 13 GAP-01 crosswalk rows, both component inventory s
 - Added `ServiceBoundaryMethodInventoryTest#vendorAccessAuditServiceMethodsPairVendorGrantAndActorDomainDenials`, which verifies the six service methods are individually invoked by both vendor missing-grant and wrong-actor denial test bodies, requires zero repository effects, and ties each method row to this gate.
 - Updated the component security inventory and `EVID-028`. No production authorization, audit event policy, permission grant, tenant identity, route, API, schema or business logic changed.
 - This closes one six-method INV-SVC-008 denial-evidence slice. GAP-01 remains **IN PROGRESS — NOT ACCEPTANCE-COMPLETE** pending the exhaustive INV-SVC-007 persisted selector/operation/lifecycle cross-product and equivalent per-method or source-backed caller evidence for the remaining 409-row inventory.
+
+
+## 121. INV-SVC-007 persisted branch settings operation and tenant/branch selector evidence — 2026-12-09
+
+- Added `RuntimeAuthorizationPersistedRoleTest#persistedBranchSettingsManagerStaysInsideAssignedBranchAndOperationGrant`, using a real persisted employee assigned only to Branch B with `POS_SETTINGS_MANAGE`. The actor cannot read settings without `POS_VIEW`, can update only its assigned Branch B despite forged `X-Tenant-ID` / `X-Branch-ID` headers, and cannot create a register because that service requires both `POS_VIEW` and `POS_SETTINGS_MANAGE`.
+- The persisted test checks Branch A's name, version and event count remain unchanged; Branch B's version/event advance only for its own settings update; a denied register attempt does not add a register or event.
+- Added three declared runtime scenarios and persisted selector/operation row 43. The documented runtime matrix now reflects 43 actor profiles, 147 runtime scenarios and the unchanged 285 controller operation policies.
+- Added `ServiceBoundaryMethodInventoryTest#branchPolicyServiceMethodsPairBranchAndOperationDenials` and linked the five public `BranchPolicyService` method entries to the direct HTTP 403/no-collaborator denial test and the persisted branch-scoped manager scenario. Updated the service boundary component inventory and `EVID-071`.
+- No production authorization, permission grants, tenant/branch resolution, API route, business rule or schema changed. GAP-01 remains **IN PROGRESS — NOT ACCEPTANCE-COMPLETE** pending the exhaustive persisted actor × tenant × branch × assigned-resource × operation × lifecycle matrix and remaining INV-SVC-008 method-level evidence.

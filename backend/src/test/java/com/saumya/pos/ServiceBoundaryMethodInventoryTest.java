@@ -1970,7 +1970,8 @@ class ServiceBoundaryMethodInventoryTest {
         String persistedSelectors = referencedTestBody(
             runtimeSource,"persistedVendorShipmentTenantSelectorsStayInsideAuthenticatedMembershipAndShipmentGrant");
         assertThat(persistedSelectors).contains(
-            "/api/v1/vendor/shipments/orders","get(shipmentRoot)","/serial-assets",
+            "String shipmentRoot = \"/api/v1/vendor/shipments\";",
+            "get(shipmentRoot + \"/orders\")","get(shipmentRoot)","/serial-assets",
             "andExpect(status().isNotFound())","andExpect(status().isForbidden())",
             "shipment_serial_assets","vendor_access_audit_events");
 

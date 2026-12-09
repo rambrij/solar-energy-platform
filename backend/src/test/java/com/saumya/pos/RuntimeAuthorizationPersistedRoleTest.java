@@ -1561,6 +1561,76 @@ class RuntimeAuthorizationPersistedRoleTest {
                 .header("X-Tenant-ID", "91002"))
             .andExpect(status().isNotFound());
 
+
+        // Customer-owned warranty claims follow the same global paid-order
+        // references across Tenant A and Tenant B; tenant headers are ignored.
+        String claimKeyA = UUID.randomUUID().toString();
+        String claimKeyASecondVendor = UUID.randomUUID().toString();
+        String claimKeyB = UUID.randomUUID().toString();
+        db.update("""
+            INSERT INTO warranty_claims(tenant_id,warranty_id,submitted_by,claim_key,subject,
+                description,status,submitted_at,updated_at,version)
+            VALUES(?,?,?,?,?,?,'SUBMITTED',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,0)
+            """,91001L,warrantyA,customerA,claimKeyA,"Customer A Tenant A claim","Tenant A customer warranty claim");
+        db.update("""
+            INSERT INTO warranty_claims(tenant_id,warranty_id,submitted_by,claim_key,subject,
+                description,status,submitted_at,updated_at,version)
+            VALUES(?,?,?,?,?,?,'SUBMITTED',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,0)
+            """,91002L,warrantyASecondVendor,customerA,claimKeyASecondVendor,
+                "Customer A Tenant B claim","Tenant B customer warranty claim");
+        db.update("""
+            INSERT INTO warranty_claims(tenant_id,warranty_id,submitted_by,claim_key,subject,
+                description,status,submitted_at,updated_at,version)
+            VALUES(?,?,?,?,?,?,'SUBMITTED',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,0)
+            """,91001L,warrantyB,customerB,claimKeyB,"Customer B Tenant A claim","Customer B own warranty claim");
+
+        long claimAId = db.queryForObject(
+            "SELECT id FROM warranty_claims WHERE tenant_id=91001 AND claim_key=?",Long.class,claimKeyA);
+        long claimASecondVendorId = db.queryForObject(
+            "SELECT id FROM warranty_claims WHERE tenant_id=91002 AND claim_key=?",Long.class,claimKeyASecondVendor);
+        long claimBId = db.queryForObject(
+            "SELECT id FROM warranty_claims WHERE tenant_id=91001 AND claim_key=?",Long.class,claimKeyB);
+
+        JsonNode claimsA = json.readTree(mvc.perform(get("/api/v1/customer/warranty-claims")
+                .header("Authorization","Bearer "+tokenA)
+                .header("X-Tenant-ID","91002").header("X-Tenant-Id","91002"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(claimsA).hasSize(2);
+        assertThat(claimsA.toString()).contains(orderA,orderASecondVendor,"Customer A Tenant B claim")
+            .doesNotContain(orderB,"Customer B Tenant A claim");
+
+        JsonNode claimsB = json.readTree(mvc.perform(get("/api/v1/customer/warranty-claims")
+                .header("Authorization","Bearer "+tokenB)
+                .header("X-Tenant-ID","91002").header("X-Tenant-Id","91002"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(claimsB).hasSize(1);
+        assertThat(claimsB.toString()).contains(orderB,"Customer B Tenant A claim")
+            .doesNotContain(orderA,orderASecondVendor,"Customer A Tenant B claim");
+
+        mvc.perform(get("/api/v1/customer/warranty-claims/"+claimAId)
+                .header("Authorization","Bearer "+tokenA)
+                .header("X-Tenant-ID","91002").header("X-Tenant-Id","91002"))
+            .andExpect(status().isOk());
+        mvc.perform(get("/api/v1/customer/warranty-claims/"+claimASecondVendorId)
+                .header("Authorization","Bearer "+tokenA)
+                .header("X-Tenant-ID","91001").header("X-Tenant-Id","91001"))
+            .andExpect(status().isOk());
+        mvc.perform(get("/api/v1/customer/warranty-claims/"+claimBId)
+                .header("Authorization","Bearer "+tokenA)
+                .header("X-Tenant-ID","91002"))
+            .andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/customer/warranty-claims/"+claimBId)
+                .header("Authorization","Bearer "+tokenB)
+                .header("X-Tenant-ID","91002").header("X-Tenant-Id","91002"))
+            .andExpect(status().isOk());
+        mvc.perform(get("/api/v1/customer/warranty-claims/"+claimASecondVendorId)
+                .header("Authorization","Bearer "+tokenB)
+                .header("X-Tenant-ID","91001").header("X-Tenant-Id","91001"))
+            .andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/customer/warranty-claims/"+claimAId)
+                .header("Authorization","Bearer "+tokenB)
+                .header("X-Tenant-ID","91002"))
+            .andExpect(status().isNotFound());
     }
 
     @Test

@@ -1461,6 +1461,46 @@
       "assertion": "Customer B receives a non-disclosing 404 for Customer A's warranty ID."
     },
     {
+      "id": "GAP01-CUSTOMER-WARRANTY-CLAIMS-A-LIST-CROSS-VENDOR",
+      "actor": "CUSTOMER_A",
+      "endpoint": "GET /api/v1/customer/warranty-claims",
+      "permission": "CUSTOMER",
+      "scope": "CUSTOMER_A_CLAIMS_ACROSS_TENANT_91001_AND_91002_WITH_FORGED_TENANT_91002",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCustomerWarrantySelectorsStayInsideOwnedOrders",
+      "assertion": "Customer A sees only its Tenant A and Tenant B warranty claims through global paid-order references."
+    },
+    {
+      "id": "GAP01-CUSTOMER-WARRANTY-CLAIMS-B-LIST-OWNER-SCOPE",
+      "actor": "CUSTOMER_B",
+      "endpoint": "GET /api/v1/customer/warranty-claims",
+      "permission": "CUSTOMER",
+      "scope": "CUSTOMER_B_CLAIMS_ONLY_OWN_TENANT_91001_WARRANTY_WITH_FORGED_TENANT_91002",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCustomerWarrantySelectorsStayInsideOwnedOrders",
+      "assertion": "Customer B sees only its own Tenant A warranty claim and not Customer A's Tenant A or Tenant B claims."
+    },
+    {
+      "id": "GAP01-CUSTOMER-WARRANTY-CLAIM-A-OWN-TENANT-B-DETAIL",
+      "actor": "CUSTOMER_A",
+      "endpoint": "GET /api/v1/customer/warranty-claims/{id}",
+      "permission": "CUSTOMER",
+      "scope": "CUSTOMER_A_OWN_TENANT_91002_CLAIM_WITH_FORGED_TENANT_91001",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCustomerWarrantySelectorsStayInsideOwnedOrders",
+      "assertion": "Customer A reads its own Tenant B warranty claim while the request names Tenant A."
+    },
+    {
+      "id": "GAP01-CUSTOMER-WARRANTY-CLAIM-B-FOREIGN-TENANT-B-DETAIL",
+      "actor": "CUSTOMER_B",
+      "endpoint": "GET /api/v1/customer/warranty-claims/{id}",
+      "permission": "CUSTOMER",
+      "scope": "CUSTOMER_B_SELECTS_CUSTOMER_A_TENANT_91002_CLAIM_WITH_FORGED_TENANT_91001",
+      "expected": 404,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCustomerWarrantySelectorsStayInsideOwnedOrders",
+      "assertion": "Customer B receives a non-disclosing 404 for Customer A's Tenant B warranty claim."
+    },
+    {
       "id": "GAP01-CUSTOMER-ONLINE-RETURNS-A-LIST-FORGED-TENANT",
       "actor": "CUSTOMER_A",
       "endpoint": "GET /api/v1/customer/online-returns",

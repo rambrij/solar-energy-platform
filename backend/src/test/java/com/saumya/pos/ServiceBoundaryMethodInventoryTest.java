@@ -1944,6 +1944,22 @@ class ServiceBoundaryMethodInventoryTest {
             }
         }
 
+        Path runtimeFile = testRoot.resolve("com/saumya/pos/RuntimeAuthorizationPersistedRoleTest.java");
+        assertThat(runtimeFile).isRegularFile();
+        String persistedRuntime = Files.readString(runtimeFile);
+        String globalCustomerClaims = referencedTestBody(
+            persistedRuntime,"persistedCustomerWarrantySelectorsStayInsideOwnedOrders");
+        assertThat(globalCustomerClaims).contains(
+            "claimASecondVendorId","claimBId","/api/v1/customer/warranty-claims",
+            "claimsA","claimsB","status().isNotFound()");
+        for (String customerMethod : List.of("customerList","customerGet")) {
+            String row = rows.subList(start,end).stream()
+                .filter(line -> line.startsWith("| `WarrantyClaimService#" + customerMethod + "`"))
+                .findFirst().orElseThrow();
+            assertThat(row).contains(
+                "RuntimeAuthorizationPersistedRoleTest#persistedCustomerWarrantySelectorsStayInsideOwnedOrders");
+        }
+
         assertThat(checkedRows).isEqualTo(13);
         assertThat(required).contains(
             "WarrantyClaimService#submit",

@@ -37,7 +37,9 @@
     "SAME_ROLE_ASSIGNED_SERVICE_VISIT": "Two persisted employees in the same tenant and branch share the exact role with SERVICE_VIEW but not SERVICE_ASSIGN; the vendor service-visit list and ID selector expose only the authenticated employee's assigned visit.",
     "SAME_ROLE_ASSIGNED_SERVICE_REQUEST": "Two persisted employees in the same tenant and branch share the exact role with SERVICE_VIEW but not SERVICE_ASSIGN; vendor service-request list and ID selectors expose only the authenticated employee's assigned request.",
     "SAME_ROLE_ASSIGNED_SITE_SURVEY": "Two persisted employees in the same tenant and branch share the exact role with LEAD_VIEW but not LEAD_ASSIGN; the vendor site-survey list exposes only surveys assigned to the authenticated employee.",
-    "SAME_ROLE_ASSIGNED_LEAD": "Two persisted employees in the same tenant and branch share the exact role with LEAD_VIEW but not LEAD_ASSIGN; vendor lead inbox and request selectors expose only leads assigned to the authenticated employee and hide unassigned leads."
+    "SAME_ROLE_ASSIGNED_LEAD": "Two persisted employees in the same tenant and branch share the exact role with LEAD_VIEW but not LEAD_ASSIGN; vendor lead inbox and request selectors expose only leads assigned to the authenticated employee and hide unassigned leads.",
+    "VENDOR_A_PRODUCT_VIEW": "Persisted Vendor A employee with PRODUCT_VIEW in tenant 91001; tenant, product and image selectors derive from the authenticated membership.",
+    "VENDOR_B_MINIMUM_PRODUCT_VIEW": "Persisted Vendor B employee with a minimum custom role granting only PRODUCT_VIEW in tenant 91002; tenant, product and image selectors derive from the authenticated membership."
   },
   "runtimeScenarios": [
     {
@@ -1216,6 +1218,76 @@
       "expected": 403,
       "test": "RuntimeAuthorizationPersistedRoleTest#persistedRoleIsBoundToSameTenantBranchAndAssignedRegisterResources",
       "sideEffect": "The unassigned same-role peer receives no tender summary and the payment-attempt row count remains unchanged."
+    },
+    {
+      "id": "GAP01-PRODUCT-IMAGES-TENANT-A-OWN",
+      "actor": "VENDOR_A_PRODUCT_VIEW",
+      "endpoint": "GET /api/v1/vendor/products/{productId}/images",
+      "permission": "PRODUCT_VIEW",
+      "scope": "PERSISTED_TENANT_91001_PRODUCT_919301",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedVendorProductImageSelectorsStayInsideAuthenticatedTenant",
+      "assertion": "Vendor A sees only its own product-image metadata and identifier."
+    },
+    {
+      "id": "GAP01-PRODUCT-IMAGES-TENANT-A-FORGED-TENANT",
+      "actor": "VENDOR_A_PRODUCT_VIEW",
+      "endpoint": "GET /api/v1/vendor/products/{productId}/images",
+      "permission": "PRODUCT_VIEW",
+      "scope": "PERSISTED_TENANT_91001_WITH_FORGED_X_TENANT_ID_91002",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedVendorProductImageSelectorsStayInsideAuthenticatedTenant",
+      "assertion": "A forged tenant header does not change Vendor A's product-image result; Vendor B image identifiers and alt text remain absent."
+    },
+    {
+      "id": "GAP01-PRODUCT-IMAGES-TENANT-B-OWN",
+      "actor": "VENDOR_B_MINIMUM_PRODUCT_VIEW",
+      "endpoint": "GET /api/v1/vendor/products/{productId}/images",
+      "permission": "PRODUCT_VIEW",
+      "scope": "PERSISTED_TENANT_91002_PRODUCT_919302_MINIMUM_ROLE",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedVendorProductImageSelectorsStayInsideAuthenticatedTenant",
+      "assertion": "Vendor B's minimum PRODUCT_VIEW role sees its own image metadata only."
+    },
+    {
+      "id": "GAP01-PRODUCT-IMAGES-CROSS-TENANT-PRODUCT-A",
+      "actor": "VENDOR_A_PRODUCT_VIEW",
+      "endpoint": "GET /api/v1/vendor/products/{foreignProductId}/images",
+      "permission": "PRODUCT_VIEW",
+      "scope": "FOREIGN_TENANT_91002_PRODUCT_919302",
+      "expected": 404,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedVendorProductImageSelectorsStayInsideAuthenticatedTenant",
+      "sideEffect": "Vendor A receives no Vendor B image metadata."
+    },
+    {
+      "id": "GAP01-PRODUCT-IMAGES-CROSS-TENANT-PRODUCT-B",
+      "actor": "VENDOR_B_MINIMUM_PRODUCT_VIEW",
+      "endpoint": "GET /api/v1/vendor/products/{foreignProductId}/images",
+      "permission": "PRODUCT_VIEW",
+      "scope": "FOREIGN_TENANT_91001_PRODUCT_919301",
+      "expected": 404,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedVendorProductImageSelectorsStayInsideAuthenticatedTenant",
+      "sideEffect": "Vendor B receives no Vendor A image metadata."
+    },
+    {
+      "id": "GAP01-PRODUCT-IMAGES-CROSS-IMAGE-ID-A",
+      "actor": "VENDOR_A_PRODUCT_VIEW",
+      "endpoint": "GET /api/v1/vendor/products/{ownProductId}/images/{foreignImageId}",
+      "permission": "PRODUCT_VIEW",
+      "scope": "TENANT_A_PRODUCT_919301_WITH_TENANT_B_IMAGE_ID",
+      "expected": 404,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedVendorProductImageSelectorsStayInsideAuthenticatedTenant",
+      "sideEffect": "The tenant-A product/image selector does not resolve Vendor B's image or invoke object storage."
+    },
+    {
+      "id": "GAP01-PRODUCT-IMAGES-CROSS-IMAGE-ID-B",
+      "actor": "VENDOR_B_MINIMUM_PRODUCT_VIEW",
+      "endpoint": "GET /api/v1/vendor/products/{ownProductId}/images/{foreignImageId}",
+      "permission": "PRODUCT_VIEW",
+      "scope": "TENANT_B_PRODUCT_919302_WITH_TENANT_A_IMAGE_ID",
+      "expected": 404,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedVendorProductImageSelectorsStayInsideAuthenticatedTenant",
+      "sideEffect": "The tenant-B product/image selector does not resolve Vendor A's image or invoke object storage."
     }
   ],
   "notApplicableResources": [

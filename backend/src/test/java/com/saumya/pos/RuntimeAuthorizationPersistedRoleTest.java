@@ -2557,6 +2557,91 @@ class RuntimeAuthorizationPersistedRoleTest {
     }
 
     @Test
+    @org.springframework.transaction.annotation.Transactional
+    void persistedVendorProductImageSelectorsStayInsideAuthenticatedTenant() throws Exception {
+        db.update("INSERT INTO tenants(id,name,slug,legal_name,lifecycle_status) VALUES(91002,'Foreign Image Tenant','foreign-image-tenant','Foreign Image Tenant','ACTIVE')");
+        db.update("INSERT INTO branches(id,tenant_id,name) VALUES(91002,91002,'Foreign Image Branch')");
+
+        String foreignImageUser = "runtime.product.image.foreign@example.test";
+        String foreignImagePassword = "RuntimeProductImagePassword!2026";
+        long foreignImageUserId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM users", Long.class);
+        db.update("INSERT INTO users(id,username,password_hash,enabled) VALUES(?,?,?,TRUE)",
+            foreignImageUserId, foreignImageUser, passwords.encode(foreignImagePassword));
+        db.update("INSERT INTO employees(username,tenant_id,branch_id,enabled) VALUES(?,91002,91002,TRUE)",
+            foreignImageUser);
+        new com.saumya.pos.isolation.TenantIsolationFixture(db,passwords).seedEntitlements(91002,foreignImageUser);
+        db.update("""
+            INSERT INTO vendor_roles(tenant_id,role_key,display_name,active,created_by,updated_by)
+            VALUES(91002,'runtime-product-image-viewer','Runtime product image PRODUCT_VIEW only',TRUE,?,?)
+            """, foreignImageUser, foreignImageUser);
+        Long foreignImageRole = db.queryForObject(
+            "SELECT id FROM vendor_roles WHERE tenant_id=91002 AND role_key='runtime-product-image-viewer'",
+            Long.class);
+        db.update("INSERT INTO vendor_role_permissions(tenant_id,role_id,permission,created_by) VALUES(91002,?,'PRODUCT_VIEW',?)",
+            foreignImageRole, foreignImageUser);
+        db.update("""
+            INSERT INTO employee_role_assignments(tenant_id,branch_id,username,role_id,active,assigned_by)
+            VALUES(91002,91002,?,?,TRUE,?)
+            """, foreignImageUser, foreignImageRole, foreignImageUser);
+
+        db.update("""
+            INSERT INTO products(id,tenant_id,sku,name,price,tax_rate,published,version)
+            VALUES(919301,91001,'RUNTIME-IMAGE-A','Tenant A image product',100.00,0.00,TRUE,0),
+                  (919302,91002,'RUNTIME-IMAGE-B','Tenant B image product',200.00,0.00,TRUE,0)
+            """);
+        String imageA = "10000000-0000-4000-8000-000000000001";
+        String imageB = "20000000-0000-4000-8000-000000000002";
+        db.update("""
+            INSERT INTO product_image_metadata(id,tenant_id,product_id,object_key,content_type,byte_size,sha256,alt_text,created_by,created_at)
+            VALUES(?,91001,919301,?,'image/png',8,?,'Tenant A private product image',?,CURRENT_TIMESTAMP),
+                  (?,91002,919302,?,'image/png',8,?,'Tenant B private product image',?,CURRENT_TIMESTAMP)
+            """, imageA, "tenants/91001/products/919301/images/" + imageA, "a".repeat(64), USER,
+            imageB, "tenants/91002/products/919302/images/" + imageB, "b".repeat(64), foreignImageUser);
+
+        String tenantAToken = bearerToken();
+        String tenantBToken = bearerToken(foreignImageUser, foreignImagePassword);
+
+        JsonNode tenantAImages = json.readTree(mvc.perform(
+                get("/api/v1/vendor/products/919301/images").header("Authorization", "Bearer " + tenantAToken))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(tenantAImages.size()).isEqualTo(1);
+        assertThat(tenantAImages.get(0).path("id").asText()).isEqualTo(imageA);
+        assertThat(tenantAImages.toString()).contains("Tenant A private product image")
+            .doesNotContain("Tenant B private product image", imageB);
+
+        JsonNode tenantAWithForgedHeader = json.readTree(mvc.perform(
+                get("/api/v1/vendor/products/919301/images")
+                    .header("Authorization", "Bearer " + tenantAToken).header("X-Tenant-ID", "91002"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(tenantAWithForgedHeader.toString()).contains(imageA)
+            .doesNotContain(imageB, "Tenant B private product image");
+
+        JsonNode tenantBImages = json.readTree(mvc.perform(
+                get("/api/v1/vendor/products/919302/images").header("Authorization", "Bearer " + tenantBToken))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(tenantBImages.size()).isEqualTo(1);
+        assertThat(tenantBImages.get(0).path("id").asText()).isEqualTo(imageB);
+        assertThat(tenantBImages.toString()).contains("Tenant B private product image")
+            .doesNotContain("Tenant A private product image", imageA);
+
+        mvc.perform(get("/api/v1/vendor/products/919302/images")
+                .header("Authorization", "Bearer " + tenantAToken))
+            .andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/vendor/products/919301/images")
+                .header("Authorization", "Bearer " + tenantBToken))
+            .andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/vendor/products/919301/images/" + imageB)
+                .header("Authorization", "Bearer " + tenantAToken))
+            .andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/vendor/products/919302/images/" + imageA)
+                .header("Authorization", "Bearer " + tenantBToken))
+            .andExpect(status().isNotFound());
+
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM product_image_metadata WHERE id IN (?,?)", Long.class, imageA, imageB)).isEqualTo(2L);
+    }
+
+    @Test
     void forgedTenantHeaderCannotChangePersistedVendorMembershipScope() throws Exception {
         db.update("INSERT INTO tenants(id,name,slug,legal_name,lifecycle_status) VALUES(91002,'Foreign Runtime Tenant','foreign-runtime-tenant','Foreign Runtime Tenant','ACTIVE')");
         db.update("INSERT INTO branches(id,tenant_id,name) VALUES(91002,91002,'Foreign Runtime Branch')");

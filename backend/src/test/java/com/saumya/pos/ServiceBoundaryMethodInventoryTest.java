@@ -2235,4 +2235,68 @@ class ServiceBoundaryMethodInventoryTest {
             "### 10.86");
     }
 
+    @Test
+    void productImageVendorSelectorsPairTenantFiltersWithPersistedActorEvidence() throws Exception {
+        Path inventory = locateInventory();
+        Path repositoryRoot = inventory.getParent().getParent().getParent();
+        Path testRoot = repositoryRoot.resolve("backend/src/test/java");
+        Path directFile = testRoot.resolve(
+            "com/saumya/pos/catalog/ProductImageServiceAuthorizationBoundaryTest.java");
+        Path runtimeFile = testRoot.resolve("com/saumya/pos/RuntimeAuthorizationPersistedRoleTest.java");
+        Path matrix = inventory.getParent().resolve("GAP-01_AUTHORIZATION_MATRIX.md");
+        Path runtimeMatrix = repositoryRoot.resolve("backend/src/test/resources/runtime-authorization-matrix.json");
+        assertThat(directFile).isRegularFile();
+        assertThat(runtimeFile).isRegularFile();
+        assertThat(matrix).isRegularFile();
+        assertThat(runtimeMatrix).isRegularFile();
+
+        String direct = referencedTestBody(Files.readString(directFile),
+            "vendorImageRejectsForeignImageIdBeforeObjectStorageRead");
+        assertThat(direct).contains(
+            "service.vendorImage(",
+            "findByTenantIdAndProductIdAndIdAndDeletedAtIsNull(",
+            "verifyNoInteractions(storage, events, catalog)");
+
+        String persisted = referencedTestBody(Files.readString(runtimeFile),
+            "persistedVendorProductImageSelectorsStayInsideAuthenticatedTenant");
+        assertThat(persisted).contains(
+            "product_image_metadata",
+            "runtime.product.image.foreign@example.test",
+            "tenantAToken",
+            "tenantBToken",
+            "X-Tenant-ID",
+            "Tenant A private product image",
+            "Tenant B private product image",
+            "status().isNotFound()");
+
+        String runtimeMatrixText = Files.readString(runtimeMatrix);
+        assertThat(runtimeMatrixText).contains(
+            "GAP01-PRODUCT-IMAGES-TENANT-A-OWN",
+            "GAP01-PRODUCT-IMAGES-TENANT-A-FORGED-TENANT",
+            "GAP01-PRODUCT-IMAGES-TENANT-B-OWN",
+            "GAP01-PRODUCT-IMAGES-CROSS-TENANT-PRODUCT-A",
+            "GAP01-PRODUCT-IMAGES-CROSS-TENANT-PRODUCT-B",
+            "GAP01-PRODUCT-IMAGES-CROSS-IMAGE-ID-A",
+            "GAP01-PRODUCT-IMAGES-CROSS-IMAGE-ID-B");
+
+        List<String> matrixLines = Files.readAllLines(matrix);
+        for (String method : List.of("listVendor", "vendorImage")) {
+            String row = matrixLines.stream()
+                .filter(line -> line.startsWith("| `ProductImageService#" + method + "`"))
+                .findFirst().orElseThrow(() -> new AssertionError("Missing ProductImageService#" + method));
+            assertThat(row).contains(
+                "ProductImageServiceAuthorizationBoundaryTest#vendorImageRejectsForeignImageIdBeforeObjectStorageRead",
+                "RuntimeAuthorizationPersistedRoleTest#persistedVendorProductImageSelectorsStayInsideAuthenticatedTenant",
+                "ServiceBoundaryMethodInventoryTest#productImageVendorSelectorsPairTenantFiltersWithPersistedActorEvidence");
+        }
+        assertThat(matrixLines).anyMatch(line -> line.startsWith("| 37 |"));
+
+        String inventoryText = Files.readString(inventory);
+        assertThat(inventoryText).contains(
+            "ProductImageServiceAuthorizationBoundaryTest#vendorImageRejectsForeignImageIdBeforeObjectStorageRead",
+            "RuntimeAuthorizationPersistedRoleTest#persistedVendorProductImageSelectorsStayInsideAuthenticatedTenant",
+            "ServiceBoundaryMethodInventoryTest#productImageVendorSelectorsPairTenantFiltersWithPersistedActorEvidence",
+            "### 10.87");
+    }
+
 }

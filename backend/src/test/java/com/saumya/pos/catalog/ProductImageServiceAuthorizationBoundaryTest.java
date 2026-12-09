@@ -4,6 +4,7 @@ import com.saumya.pos.catalog.internal.CatalogChangeEventRepository;
 import com.saumya.pos.catalog.ObjectStoragePort;
 import com.saumya.pos.catalog.internal.ProductImageRepository;
 import com.saumya.pos.catalog.internal.ProductRepository;
+import com.saumya.pos.catalog.internal.Product;
 import com.saumya.pos.security.AuthorizationContext;
 import java.time.Clock;
 import java.util.Set;
@@ -58,6 +59,30 @@ class ProductImageServiceAuthorizationBoundaryTest {
 
         verify(catalog, times(2)).requireSelectedOnlineVendor("former-seller");
         verifyNoInteractions(products, images, storage, events);
+    }
+
+    @Test
+    void vendorImageRejectsForeignImageIdBeforeObjectStorageRead() {
+        var products = mock(ProductRepository.class);
+        var images = mock(ProductImageRepository.class);
+        var storage = mock(ObjectStoragePort.class);
+        var events = mock(CatalogChangeEventRepository.class);
+        var authorization = mock(AuthorizationContext.class);
+        var catalog = mock(CatalogService.class);
+        when(authorization.current()).thenReturn(new AuthorizationContext.Context(
+            "employee@vendor.test", 7L, 11L, "7:employee@vendor.test",
+            Set.of("PRODUCT_VIEW"), false, false, true));
+        when(products.findByTenantIdAndId(7L, 101L)).thenReturn(java.util.Optional.of(new Product(101L, 7L)));
+        when(images.findByTenantIdAndProductIdAndIdAndDeletedAtIsNull(7L, 101L, "foreign-image-id"))
+            .thenReturn(java.util.Optional.empty());
+
+        var service = new ProductImageService(products, images, storage, events,
+            authorization, catalog, Clock.systemUTC());
+
+        assertNotFound(() -> service.vendorImage(101L, "foreign-image-id"));
+        verify(products).findByTenantIdAndId(7L, 101L);
+        verify(images).findByTenantIdAndProductIdAndIdAndDeletedAtIsNull(7L, 101L, "foreign-image-id");
+        verifyNoInteractions(storage, events, catalog);
     }
 
     private static void assertForbidden(org.assertj.core.api.ThrowableAssert.ThrowingCallable action) {

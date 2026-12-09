@@ -103,11 +103,12 @@ class RuntimeAuthorizationPersistedRoleTest {
         db.update("DELETE FROM products WHERE id IN (919103,919104)");
         db.update("DELETE FROM catalog_categories WHERE id IN (919105,919106)");
         // Remove the prior branch/resource fixture before rebuilding the base tenant.
-        // Remove the exact-register draft-recovery probe before deleting its referenced sessions.
-        db.update("DELETE FROM orders WHERE id IN ('runtime-assigned-pos-draft','runtime-unassigned-pos-draft')");
-        db.update("DELETE FROM pos_sessions WHERE id IN ('runtime-assigned-session','runtime-unassigned-session')");
-        db.update("DELETE FROM employee_register_assignments WHERE tenant_id=91001 AND register_id IN (910910011,910910012)");
-        db.update("DELETE FROM registers WHERE id IN (910910011,910910012)");
+        // Remove tender attempts and their orders before deleting their referenced sessions.
+        db.update("DELETE FROM vendor_payment_attempts WHERE tenant_id=91001 AND order_id IN ('runtime-pos-tender-branch-a','runtime-pos-tender-branch-b')");
+        db.update("DELETE FROM orders WHERE id IN ('runtime-pos-tender-branch-a','runtime-pos-tender-branch-b','runtime-assigned-pos-draft','runtime-unassigned-pos-draft')");
+        db.update("DELETE FROM pos_sessions WHERE id IN ('runtime-assigned-session','runtime-unassigned-session','runtime-branch-b-payment-session')");
+        db.update("DELETE FROM employee_register_assignments WHERE tenant_id=91001 AND register_id IN (910910011,910910012,910910013)");
+        db.update("DELETE FROM registers WHERE id IN (910910011,910910012,910910013)");
         db.update("DELETE FROM pos_stock_locations WHERE tenant_id=91001 AND branch_id=91001");
         db.update("DELETE FROM warehouse_inventory WHERE tenant_id=91001 AND warehouse_id IN (SELECT id FROM warehouses WHERE tenant_id=91001 AND branch_id=91003)");
         db.update("DELETE FROM warehouses WHERE tenant_id=91001 AND branch_id=91003");

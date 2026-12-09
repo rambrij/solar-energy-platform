@@ -2856,6 +2856,14 @@ class ServiceBoundaryMethodInventoryTest {
             "own-order", "verify(db).queryForList");
         assertThat(customerForeignId).contains("customerGet(", "HttpStatus.NOT_FOUND",
             "customerPaidOnlineOrderReferences", "verify(db).queryForList");
+        Path runtimeFile = testRoot.resolve("com/saumya/pos/RuntimeAuthorizationPersistedRoleTest.java");
+        assertThat(runtimeFile).isRegularFile();
+        String persistedRuntime = Files.readString(runtimeFile);
+        String persistedWarranty = referencedTestBody(
+            persistedRuntime,"persistedCustomerWarrantySelectorsStayInsideOwnedOrders");
+        assertThat(persistedWarranty).contains(
+            "orderASecondVendor","warrantyASecondVendor","91001L","91002L",
+            "warrantiesA","warrantiesB","doesNotContain(orderB","hasSize(2)");
         assertThat(positiveRegistration).contains("SERVICE_CREATE", "INSERT INTO warranty_records",
             "INSERT INTO warranty_events", "outbox).append");
 

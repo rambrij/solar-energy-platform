@@ -1416,10 +1416,13 @@ class RuntimeAuthorizationPersistedRoleTest {
     @Test
     @org.springframework.transaction.annotation.Transactional
     void persistedCustomerWarrantySelectorsStayInsideOwnedOrders() throws Exception {
-        String customerA = "runtime.customer-warranty.a@example.test";
-        String customerB = "runtime.customer-warranty.b@example.test";
+
+        String customerA = "runtime.customer-warranty.a." + UUID.randomUUID() + "@example.test";
+        String customerB = "runtime.customer-warranty.b." + UUID.randomUUID() + "@example.test";
+        String vendorB = "runtime.customer-warranty.vendor-b." + UUID.randomUUID() + "@example.test";
         String passwordA = "RuntimeCustomerWarrantyPasswordA!2026";
         String passwordB = "RuntimeCustomerWarrantyPasswordB!2026";
+        String vendorPasswordB = "RuntimeCustomerWarrantyVendorB!2026";
 
         long userAId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM users", Long.class);
         db.update("INSERT INTO users(id,username,password_hash,enabled) VALUES(?,?,?,TRUE)",
@@ -1435,88 +1438,129 @@ class RuntimeAuthorizationPersistedRoleTest {
         db.update("INSERT INTO customer_profiles(id,user_id,display_name) VALUES(?,?,?)",
             profileBId, userBId, "Runtime customer-warranty B");
 
-        long productId = 919113L;
+        // A global customer can own paid orders at more than one vendor. The
+        // Tenant B employee is only the immutable warranty registration actor;
+        // customer selectors must continue to resolve from global paid history.
+        db.update("""
+            INSERT INTO tenants(id,name,slug,legal_name,lifecycle_status)
+            VALUES(91002,'Runtime Customer Warranty Vendor B','runtime-customer-warranty-vendor-b',
+                'Runtime Customer Warranty Vendor B','ACTIVE')
+            """);
+        db.update("INSERT INTO branches(id,tenant_id,name) VALUES(91002,91002,'Runtime Customer Warranty Branch B')");
+        long vendorBUserId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM users", Long.class);
+        db.update("INSERT INTO users(id,username,password_hash,enabled) VALUES(?,?,?,TRUE)",
+            vendorBUserId, vendorB, passwords.encode(vendorPasswordB));
+        db.update("INSERT INTO employees(username,tenant_id,branch_id,enabled) VALUES(?,91002,91002,TRUE)",
+            vendorB);
+
+        long productA = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM products", Long.class);
+        long productB = productA + 1;
+        String suffix = UUID.randomUUID().toString().replace("-","");
         db.update("""
             INSERT INTO products(id,tenant_id,sku,name,price,tax_rate,published,version)
-            VALUES(?,91001,'RUNTIME-CUSTOMER-WARRANTY-MATRIX','Runtime customer-warranty product',100.00,0.00,TRUE,0)
-            """, productId);
+            VALUES(?,91001,?,'Runtime Tenant A warranty product',100.00,0.00,TRUE,0),
+                  (?,91002,?,'Runtime Tenant B warranty product',120.00,0.00,TRUE,0)
+            """, productA, "RUNTIME-CUSTOMER-WARRANTY-A-"+suffix,
+                 productB, "RUNTIME-CUSTOMER-WARRANTY-B-"+suffix);
 
         String orderA = UUID.randomUUID().toString();
+        String orderASecondVendor = UUID.randomUUID().toString();
         String orderB = UUID.randomUUID().toString();
         String insertOrder = """
             INSERT INTO orders(id,tenant_id,customer_id,sales_channel,idempotency_key,
                 request_hash,total,tax_invoice,status,payment_method,created_at)
-            VALUES(?,91001,?,'ONLINE',?,?,100.00,FALSE,'PAID','MOCK_UPI',CURRENT_TIMESTAMP)
+            VALUES(?,?,?,'ONLINE',?,?,100.00,FALSE,'PAID','MOCK_UPI',CURRENT_TIMESTAMP)
             """;
-        db.update(insertOrder, orderA, profileAId,
-            "runtime-customer-warranty-a-" + UUID.randomUUID(), "a".repeat(64));
-        db.update(insertOrder, orderB, profileBId,
-            "runtime-customer-warranty-b-" + UUID.randomUUID(), "b".repeat(64));
+        db.update(insertOrder, orderA, 91001L, profileAId,
+            "runtime-customer-warranty-a-"+UUID.randomUUID(), "a".repeat(64));
+        db.update(insertOrder, orderASecondVendor, 91002L, profileAId,
+            "runtime-customer-warranty-a-vendor-b-"+UUID.randomUUID(), "b".repeat(64));
+        db.update(insertOrder, orderB, 91001L, profileBId,
+            "runtime-customer-warranty-b-"+UUID.randomUUID(), "c".repeat(64));
 
         String insertItem = """
             INSERT INTO order_items(tenant_id,order_id,product_id,name,quantity,price,tax_rate,tax,total,
                 list_price,discount,discount_percent,manual_discount)
-            VALUES(91001,?,?,?,1,100.00,0.00,0.00,100.00,100.00,0.00,0.00,0.00)
+            VALUES(?,?,?, ?,1,100.00,0.00,0.00,100.00,100.00,0.00,0.00,0.00)
             """;
-        db.update(insertItem, orderA, productId, "Runtime customer-warranty product");
-        db.update(insertItem, orderB, productId, "Runtime customer-warranty product");
+        db.update(insertItem, 91001L, orderA, productA, "Runtime Tenant A warranty product");
+        db.update(insertItem, 91002L, orderASecondVendor, productB, "Runtime Tenant B warranty product");
+        db.update(insertItem, 91001L, orderB, productA, "Runtime Tenant A warranty product");
 
         java.time.LocalDate coverageStart = java.time.LocalDate.now(java.time.ZoneOffset.UTC).minusDays(1);
         java.time.LocalDate coverageEnd = coverageStart.plusYears(5);
         String insertWarranty = """
             INSERT INTO warranty_records(tenant_id,order_id,product_id,coverage_start_date,
                 coverage_end_date,terms_summary,registration_reason,registered_by,registered_at)
-            VALUES(91001,?,?,?,?,?,?,?,CURRENT_TIMESTAMP)
+            VALUES(?,?,?,?,?,?,?,?,CURRENT_TIMESTAMP)
             """;
-        db.update(insertWarranty, orderA, productId, java.sql.Date.valueOf(coverageStart),
+        db.update(insertWarranty, 91001L, orderA, productA, java.sql.Date.valueOf(coverageStart),
             java.sql.Date.valueOf(coverageEnd), "Runtime A warranty coverage",
             "Persisted customer ownership probe", USER);
-        db.update(insertWarranty, orderB, productId, java.sql.Date.valueOf(coverageStart),
+        db.update(insertWarranty, 91002L, orderASecondVendor, productB, java.sql.Date.valueOf(coverageStart),
+            java.sql.Date.valueOf(coverageEnd), "Runtime A Vendor B warranty coverage",
+            "Persisted cross-vendor customer ownership probe", vendorB);
+        db.update(insertWarranty, 91001L, orderB, productA, java.sql.Date.valueOf(coverageStart),
             java.sql.Date.valueOf(coverageEnd), "Runtime B warranty coverage",
             "Persisted customer ownership probe", USER);
 
         long warrantyA = db.queryForObject(
             "SELECT id FROM warranty_records WHERE tenant_id=91001 AND order_id=? AND product_id=?",
-            Long.class, orderA, productId);
+            Long.class, orderA, productA);
+        long warrantyASecondVendor = db.queryForObject(
+            "SELECT id FROM warranty_records WHERE tenant_id=91002 AND order_id=? AND product_id=?",
+            Long.class, orderASecondVendor, productB);
         long warrantyB = db.queryForObject(
             "SELECT id FROM warranty_records WHERE tenant_id=91001 AND order_id=? AND product_id=?",
-            Long.class, orderB, productId);
+            Long.class, orderB, productA);
 
         String tokenA = bearerToken(customerA, passwordA);
         String tokenB = bearerToken(customerB, passwordB);
 
         JsonNode warrantiesA = json.readTree(mvc.perform(get("/api/v1/customer/warranties")
                 .header("Authorization", "Bearer " + tokenA)
-                .header("X-Tenant-ID", "91002"))
+                .header("X-Tenant-ID", "91002").header("X-Tenant-Id", "91002"))
             .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
-        assertThat(warrantiesA).hasSize(1);
-        assertThat(warrantiesA.get(0).path("id").asLong()).isEqualTo(warrantyA);
-        assertThat(warrantiesA.get(0).path("orderId").asText()).isEqualTo(orderA);
+        assertThat(warrantiesA).hasSize(2);
+        assertThat(warrantiesA.toString()).contains(orderA, orderASecondVendor)
+            .doesNotContain(orderB, "Runtime B warranty coverage");
 
         JsonNode warrantiesB = json.readTree(mvc.perform(get("/api/v1/customer/warranties")
                 .header("Authorization", "Bearer " + tokenB)
-                .header("X-Tenant-Id", "91002"))
+                .header("X-Tenant-ID", "91002").header("X-Tenant-Id", "91002"))
             .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
         assertThat(warrantiesB).hasSize(1);
-        assertThat(warrantiesB.get(0).path("id").asLong()).isEqualTo(warrantyB);
-        assertThat(warrantiesB.get(0).path("orderId").asText()).isEqualTo(orderB);
+        assertThat(warrantiesB.toString()).contains(orderB)
+            .doesNotContain(orderA, orderASecondVendor, "Runtime A Vendor B warranty coverage");
 
+        // Each owned warranty resolves through the global customer's paid orders,
+        // regardless of which vendor tenant header the request tries to select.
         mvc.perform(get("/api/v1/customer/warranties/" + warrantyA)
                 .header("Authorization", "Bearer " + tokenA)
-                .header("X-Tenant-ID", "91002"))
+                .header("X-Tenant-ID", "91002").header("X-Tenant-Id", "91002"))
+            .andExpect(status().isOk());
+        mvc.perform(get("/api/v1/customer/warranties/" + warrantyASecondVendor)
+                .header("Authorization", "Bearer " + tokenA)
+                .header("X-Tenant-ID", "91001").header("X-Tenant-Id", "91001"))
             .andExpect(status().isOk());
         mvc.perform(get("/api/v1/customer/warranties/" + warrantyB)
                 .header("Authorization", "Bearer " + tokenA)
                 .header("X-Tenant-ID", "91002"))
             .andExpect(status().isNotFound());
+
         mvc.perform(get("/api/v1/customer/warranties/" + warrantyB)
                 .header("Authorization", "Bearer " + tokenB)
-                .header("X-Tenant-Id", "91002"))
+                .header("X-Tenant-ID", "91002").header("X-Tenant-Id", "91002"))
             .andExpect(status().isOk());
+        mvc.perform(get("/api/v1/customer/warranties/" + warrantyASecondVendor)
+                .header("Authorization", "Bearer " + tokenB)
+                .header("X-Tenant-ID", "91001").header("X-Tenant-Id", "91001"))
+            .andExpect(status().isNotFound());
         mvc.perform(get("/api/v1/customer/warranties/" + warrantyA)
                 .header("Authorization", "Bearer " + tokenB)
-                .header("X-Tenant-Id", "91002"))
+                .header("X-Tenant-ID", "91002"))
             .andExpect(status().isNotFound());
+
     }
 
     @Test

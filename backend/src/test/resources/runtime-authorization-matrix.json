@@ -1388,7 +1388,7 @@
       "scope": "CUSTOMER_A_OWN_PAID_ORDERS_WITH_FORGED_X_TENANT_ID_91002",
       "expected": 200,
       "test": "RuntimeAuthorizationPersistedRoleTest#persistedCustomerWarrantySelectorsStayInsideOwnedOrders",
-      "assertion": "Customer A's warranty list contains only its paid-order warranty despite a forged Vendor B tenant header."
+      "assertion": "Customer A's warranty list contains both of its paid-order warranties from Tenant A and Tenant B, omits Customer B's warranty, and ignores forged Vendor B tenant headers."
     },
     {
       "id": "GAP01-CUSTOMER-WARRANTY-B-LIST-FORGED-TENANT",
@@ -1429,6 +1429,26 @@
       "expected": 200,
       "test": "RuntimeAuthorizationPersistedRoleTest#persistedCustomerWarrantySelectorsStayInsideOwnedOrders",
       "assertion": "Customer B reads its own warranty despite the forged Vendor B tenant header."
+    },
+    {
+      "id": "GAP01-CUSTOMER-WARRANTY-A-OWN-VENDOR-B-DETAIL-FORGED-TENANT-A",
+      "actor": "CUSTOMER_A",
+      "endpoint": "GET /api/v1/customer/warranties/{id}",
+      "permission": "CUSTOMER",
+      "scope": "CUSTOMER_A_OWN_TENANT_91002_WARRANTY_WITH_FORGED_TENANT_ID_91001",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCustomerWarrantySelectorsStayInsideOwnedOrders",
+      "assertion": "Customer A reads its own Tenant B warranty through its global paid-order history despite forged Tenant A tenant headers."
+    },
+    {
+      "id": "GAP01-CUSTOMER-WARRANTY-B-FOREIGN-VENDOR-B-DETAIL-FORGED-TENANT-A",
+      "actor": "CUSTOMER_B",
+      "endpoint": "GET /api/v1/customer/warranties/{id}",
+      "permission": "CUSTOMER",
+      "scope": "CUSTOMER_B_SELECTS_CUSTOMER_A_TENANT_91002_WARRANTY_WITH_FORGED_TENANT_ID_91001",
+      "expected": 404,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCustomerWarrantySelectorsStayInsideOwnedOrders",
+      "assertion": "Customer B receives a non-disclosing 404 for Customer A's Tenant B warranty even when the request names Tenant A."
     },
     {
       "id": "GAP01-CUSTOMER-WARRANTY-B-FOREIGN-DETAIL-FORGED-TENANT",

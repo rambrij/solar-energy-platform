@@ -103,4 +103,20 @@ class InstallationServiceAuthorizationBoundaryTest {
         verify(orders).customerPaidOnlineOrderReferences("customer@example.test");
         verify(db).queryForList(contains("WHERE tenant_id=? AND order_id=?"),eq(7L),eq("owned-order"));
     }
+
+    @Test
+    void customerDetailPropagatesAuthenticatedOrderOwnershipDenialBeforeInstallationReads() {
+        var denial = new ResponseStatusException(
+            org.springframework.http.HttpStatus.FORBIDDEN,
+            "Authenticated customer identity required");
+        when(orders.customerPaidOnlineOrderReferences("attacker@example.test"))
+            .thenThrow(denial);
+
+        assertThatThrownBy(() -> service().customerGet("attacker@example.test", 91))
+            .isSameAs(denial);
+
+        verify(orders).customerPaidOnlineOrderReferences("attacker@example.test");
+        verifyNoInteractions(db, eventOutbox);
+    }
+
 }

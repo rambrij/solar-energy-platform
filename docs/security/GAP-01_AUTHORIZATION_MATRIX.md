@@ -3,7 +3,7 @@
 **Branch:** `feature/phase1-implementation-gap-analysis`  
 **Status:** **IN PROGRESS — NOT ACCEPTANCE-COMPLETE**  
 **Inventory baseline:** 90 managed component rows; 409 public method entries.
-**Service evidence sets:** The 90 `EVID-nnn` rows contain 197 distinct `Test#method` references across 82 checked-in test classes; all were source-resolved. The additional acceptance-test links in §2.8 are separate. Link resolution is traceability, not proof of independent behavioral coverage for each method.
+**Service evidence sets:** The 90 `EVID-nnn` rows contain 416 distinct `Test#method` references across 104 checked-in test classes; all were source-resolved. The additional acceptance-test links in §2.8 are separate. Link resolution is traceability, not proof of independent behavioral coverage for each method.
 
 This crosswalk supports GAP-01 / INV-SVC-007 / INV-SVC-008. The existing `docs/ROLE_PERMISSION_AND_ACCEPTANCE_MATRIX.md` remains authoritative for role grants and acceptance semantics; `docs/security/SERVICE_BOUNDARY_AUTHORIZATION_INVENTORY.md` §9 remains authoritative for each service detailed guard/caller policy. This file binds every inventoried public method to its component policy and test evidence set. It does not add or broaden permissions.
 
@@ -33,12 +33,12 @@ This crosswalk supports GAP-01 / INV-SVC-007 / INV-SVC-008. The existing `docs/R
 
 ### 2.1 Live controller-operation policy inventory
 
-The backend already maintains a route-level policy matrix at `backend/src/test/resources/runtime-authorization-matrix.json` (source blob `79e3761b17787c943596b3bee4d94c83444e04d6`). This is the canonical actor/scope/assignment crosswalk for mapped Spring MVC handlers; this GAP-01 document supplements it with service-method and persisted-resource evidence rather than duplicating its 285 endpoint entries.
+The backend already maintains a route-level policy matrix at `backend/src/test/resources/runtime-authorization-matrix.json` (source blob `ea76580eeafb6cfda6d8e8c1020ece92801fa2da`). This is the canonical actor/scope/assignment crosswalk for mapped Spring MVC handlers; this GAP-01 document supplements it with service-method and persisted-resource evidence rather than duplicating its 285 endpoint entries.
 
 | Matrix element | Current count | Meaning |
 |---|---:|---|
 | `actorProfiles` | 22 | Named persisted or negative actor profiles, including Platform, Vendor, Customer, assigned-resource peers, wrong tenant/customer, view-only and no-permission actors |
-| `runtimeScenarios` | 95 | Declared endpoint/actor/resource outcomes with expected status and source test references |
+| `runtimeScenarios` | 98 | Declared endpoint/actor/resource outcomes with expected status and source test references |
 | `operationPolicies` | 285 | One entry per live controller operation (`ControllerSimpleName#JavaMethodName`) with actor, scope, assignment and runtime-test metadata |
 | `actorContextAcceptance` | 18 | Explicit Customer/Vendor/Platform context separation, token-family and actor-marker acceptance cases |
 
@@ -253,6 +253,7 @@ The table below enumerates every persisted-role test currently present in `Runti
 | 29 | Two persisted global customers in the same vendor tenant see only their own linked Marketplace requests through full and optional-request-ID selectors; only the owning customer can confirm the associated site survey, while a guessed peer survey returns 404 without state change | `RuntimeAuthorizationPersistedRoleTest#persistedCustomerMarketplaceRequestAndSurveySelectorsStayInsideOwnedRequests` |
 | 30 | Same-tenant branch A/B persisted cashiers with the same view-only role can read their own POS return detail; each foreign-branch return ID returns non-disclosing 404 | `RuntimeAuthorizationPersistedRoleTest#persistedCashRefundSelectorsAndHistoryStayInsideAssignedBranch` |
 | 31 | Two persisted vendor identities in different tenants read only their own vendor profile; forged X-Tenant-ID/X-Tenant-Id headers cannot change the authenticated membership tenant, and a persisted view-only role cannot update the profile (403 with tenant profile audit/subscription counts unchanged) | `RuntimeAuthorizationPersistedRoleTest#forgedTenantHeaderCannotChangePersistedVendorMembershipScope`; `RuntimeAuthorizationPersistedRoleTest#everyMappedMutationRejectsPersistedViewOnlyActorBeforeAnySideEffect` |
+| 32 | Two persisted global customers read only their own CustomerProfile; query/header selectors naming the peer do not switch identity, and Customer A's update leaves Customer B's profile unchanged | `RuntimeAuthorizationPersistedRoleTest#persistedCustomerProfilesRemainBoundToAuthenticatedGlobalIdentity` |
 
 **What these tests do not prove:** they are persisted examples, not the complete role × actor-domain × tenant × branch × assigned-resource × operation × lifecycle cross-product. The generic route sweeps prove the tested authentication/permission-denial lanes, not every possible wrong actor, resource selector, or positive minimal grant for every route.
 

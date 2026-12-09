@@ -814,6 +814,102 @@ class ServiceBoundaryMethodInventoryTest {
         }
     }
 
+
+
+    @Test
+    void stockReceivingAndSerialTrackingMethodEvidenceFollowsDenialHelpers() throws Exception {
+        Path inventory = locateInventory();
+        Path repositoryRoot = inventory.getParent().getParent().getParent();
+        Path testsRoot = repositoryRoot.resolve("backend/src/test/java");
+        Path catalogFile = testsRoot.resolve(
+            "com/saumya/pos/catalog/CatalogProductSerialTrackingPolicyAuthorizationBoundaryTest.java");
+        Path stockFile = testsRoot.resolve(
+            "com/saumya/pos/inventory/StockReceivingServiceAuthorizationBoundaryTest.java");
+        Path matrix = inventory.getParent().resolve("GAP-01_AUTHORIZATION_MATRIX.md");
+        assertThat(catalogFile).isRegularFile();
+        assertThat(stockFile).isRegularFile();
+        assertThat(matrix).isRegularFile();
+
+        String catalog = Files.readString(catalogFile);
+        List<String> catalogScenarios = List.of(
+            "missingInventoryReceivePermissionIsDeniedBeforeProductLock",
+            "foreignTenantIsDeniedBeforeProductLock",
+            "foreignBranchIsDeniedBeforeProductLock",
+            "mismatchedActorIsDeniedBeforeProductLock",
+            "nonVendorActorIsDeniedBeforeProductLockEvenWhenPermissionIsForged");
+        for (String scenario : catalogScenarios) {
+            String testBody = referencedTestBody(catalog, scenario);
+            assertThat(testBody)
+                .as("serial-tracking scenario %s must route through the shared denial fixture", scenario)
+                .contains("assertDeniedBeforeProductRead(");
+        }
+        String catalogDenialHelper = referencedTestBody(catalog, "assertDeniedBeforeProductRead");
+        assertThat(catalogDenialHelper)
+            .contains("service.serialTrackingRequired(",
+                "assertThatThrownBy(",
+                "verifyNoInteractions(products)");
+
+        String stock = Files.readString(stockFile);
+        String receiveTest = referencedTestBody(
+            stock, "receiveRejectsCustomerActorsAndForgedTenantBranchOrActorBeforeAnyCollaboratorAccess");
+        String listTest = referencedTestBody(
+            stock, "listRejectsCustomerActorsAndForgedTenantOrBranchBeforeRepositoryRead");
+        assertThat(receiveTest).contains("assertReceiveDenied(");
+        assertThat(listTest).contains("assertListDenied(");
+
+        String receiveHelper = referencedTestBody(stock, "assertReceiveDenied");
+        String listHelper = referencedTestBody(stock, "assertListDenied");
+        String collaboratorGuard = referencedTestBody(stock, "verifyNoCollaboratorInteractions");
+        String denialHelper = referencedTestBody(stock, "assertDenied");
+        assertThat(receiveHelper)
+            .contains("fixture.service().receive(",
+                "assertDenied(",
+                "verifyNoCollaboratorInteractions(fixture)");
+        assertThat(listHelper)
+            .contains("fixture.service().list(",
+                "assertDenied(",
+                "verifyNoCollaboratorInteractions(fixture)");
+        assertThat(denialHelper)
+            .contains("assertThatThrownBy(",
+                ".isEqualTo(403)");
+        assertThat(collaboratorGuard)
+            .contains("verifyNoInteractions(",
+                "fixture.receipts()",
+                "fixture.stock()",
+                "fixture.trackingPolicy()",
+                "fixture.serialAssets()",
+                "fixture.jdbc()");
+
+        List<String> matrixLines = Files.readAllLines(matrix);
+        int start = matrixLines.indexOf("## 5. Method-level evidence crosswalk");
+        int end = matrixLines.indexOf("## 6. INV-SVC-008 method-level acceptance rules");
+        assertThat(start).isGreaterThanOrEqualTo(0);
+        assertThat(end).isGreaterThan(start);
+        String catalogRow = matrixLines.subList(start, end).stream()
+            .filter(line -> line.startsWith("| `CatalogProductSerialTrackingPolicy#serialTrackingRequired`"))
+            .findFirst().orElseThrow();
+        String[] catalogCells = catalogRow.split("\\|", -1);
+        var catalogAnchorPattern = java.util.regex.Pattern.compile(
+            "CatalogProductSerialTrackingPolicyAuthorizationBoundaryTest#([A-Za-z_$][A-Za-z0-9_$]*)");
+        var catalogAnchors = catalogAnchorPattern.matcher(catalogCells[4]);
+        Set<String> documentedCatalogScenarios = new TreeSet<>();
+        while (catalogAnchors.find()) documentedCatalogScenarios.add(catalogAnchors.group(1));
+        assertThat(documentedCatalogScenarios).containsExactlyInAnyOrderElementsOf(catalogScenarios);
+
+        List<String> stockRows = matrixLines.subList(start, end).stream()
+            .filter(line -> line.startsWith("| `StockReceivingService#"))
+            .toList();
+        assertThat(stockRows).hasSize(2);
+        assertThat(stockRows.stream().anyMatch(line ->
+            line.startsWith("| `StockReceivingService#receive`") &&
+            line.contains("StockReceivingServiceAuthorizationBoundaryTest#receiveRejectsCustomerActorsAndForgedTenantBranchOrActorBeforeAnyCollaboratorAccess")))
+            .isTrue();
+        assertThat(stockRows.stream().anyMatch(line ->
+            line.startsWith("| `StockReceivingService#list`") &&
+            line.contains("StockReceivingServiceAuthorizationBoundaryTest#listRejectsCustomerActorsAndForgedTenantOrBranchBeforeRepositoryRead")))
+            .isTrue();
+    }
+
     private static Map<String, Map<String, Set<Integer>>> invocationAritiesByTest(Path source)
             throws java.io.IOException {
         JavaCompiler compiler = ToolProvider.getSystemJavaCompiler();

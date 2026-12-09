@@ -993,3 +993,10 @@ No production authorization behavior, schema, migration, FK definition or busine
 - Updated the persisted selector evidence matrix with this branch/resource slice. This is test/acceptance metadata only; no production controller, service, grant, tenant/branch query, route, business rule, schema or migration changed.
 - This proves one additional same-tenant branch-bound ID-selector family, not the complete INV-SVC-007 cross-product. INV-SVC-007 and the remaining INV-SVC-008 method evidence remain **IN PROGRESS**; GAP-02 remains **ACCEPTED** for the unchanged V1 schema.
 
+### 10.80 CashRefundService method-level permission/register-denial evidence gate — 2026-12-09
+
+- Added `ServiceBoundaryMethodInventoryTest#cashRefundServiceMethodEvidenceMatchesPermissionAndRegisterDenials`. The guard checks all six public `CashRefundService` methods against the method crosswalk and the exact direct tests: every method must be invoked in the missing-permission 403 test; `get`, `byReturn`, `list` and `copy` must also be invoked in the assigned-register denial test.
+- The gate verifies both tests retain the shared 403 assertion and no-interaction checks for refund, refund-item, return, return-item, event, sale, allocation and rule collaborators. It is linked from the §9 service inventory and `EVID-077`.
+- Test/evidence-only change. No production authorization logic, permission catalogue, route, tenant/branch boundary, refund calculation, cash-handover rule, schema or migration changed.
+- This closes a six-method INV-SVC-008 evidence slice only. INV-SVC-007's exhaustive persisted selector cross-product and the remaining INV-SVC-008 method/caller evidence remain **IN PROGRESS**; GAP-02 remains **ACCEPTED** for the unchanged V1 schema.
+

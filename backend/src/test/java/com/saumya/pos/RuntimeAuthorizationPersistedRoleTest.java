@@ -3332,8 +3332,10 @@ class RuntimeAuthorizationPersistedRoleTest {
         db.update("INSERT INTO tenants(id,name,slug,legal_name,lifecycle_status) VALUES(91002,'Foreign Payment Tenant','foreign-payment-tenant','Foreign Payment Tenant','ACTIVE')");
         db.update("INSERT INTO branches(id,tenant_id,name) VALUES(91002,91002,'Foreign Payment Branch')");
         String foreignUser = "runtime.payment.foreign@example.test";
-        db.update("INSERT INTO users(id,username,password_hash,enabled) VALUES(91092,?,?,TRUE)",
-            foreignUser, passwords.encode("RuntimeForeignPaymentPassword!2026"));
+        Long foreignUserId = db.queryForObject(
+            "SELECT COALESCE(MAX(id),0)+1 FROM users", Long.class);
+        db.update("INSERT INTO users(id,username,password_hash,enabled) VALUES(?,?,?,TRUE)",
+            foreignUserId, foreignUser, passwords.encode("RuntimeForeignPaymentPassword!2026"));
         db.update("INSERT INTO employees(username,tenant_id,branch_id,enabled) VALUES(?,91002,91002,TRUE)",
             foreignUser);
 

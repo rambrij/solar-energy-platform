@@ -336,4 +336,94 @@ class ServiceBoundaryMethodInventoryTest {
         }
         throw new AssertionError("Could not find docs/security/SERVICE_BOUNDARY_AUTHORIZATION_INVENTORY.md from the test working directory");
     }
+
+    @Test
+    void directMethodEvidenceMustInvokeItsMethodInAReferencedTestBody() throws Exception {
+        Path inventory = locateInventory();
+        Path repositoryRoot = inventory.getParent().getParent().getParent();
+        Path testRoot = repositoryRoot.resolve("backend/src/test/java");
+        Path matrix = inventory.getParent().resolve("GAP-01_AUTHORIZATION_MATRIX.md");
+        assertThat(testRoot).as("backend test source root").isDirectory();
+        assertThat(matrix).as("GAP-01 method crosswalk").isRegularFile();
+
+        Map<String, Path> testSources = new HashMap<>();
+        try (var files = Files.walk(testRoot)) {
+            files.filter(Files::isRegularFile)
+                .filter(path -> path.toString().endsWith(".java"))
+                .forEach(path -> testSources.put(path.getFileName().toString().replaceFirst("\\\\.java$", ""), path));
+        }
+
+        Map<String, String> sourceCache = new HashMap<>();
+        List<String> missing = new ArrayList<>();
+        var anchorPattern = java.util.regex.Pattern.compile(
+            "([A-Za-z0-9_$]+Test)#([A-Za-z_$][A-Za-z0-9_$]*)");
+
+        for (String line : Files.readAllLines(matrix)) {
+            if (!line.startsWith("|")) continue;
+            String[] cells = line.split("\\\\|", -1);
+            if (cells.length < 7) continue;
+            String methodKey = cells[1].trim().replace(String.valueOf((char) 96), "");
+            String interpretation = cells[5].trim().replace(String.valueOf((char) 96), "");
+            if (!interpretation.startsWith("DIRECT")) continue;
+
+            int separator = methodKey.lastIndexOf('#');
+            if (separator < 1) {
+                missing.add(methodKey + " (invalid method key)");
+                continue;
+            }
+            String methodName = methodKey.substring(separator + 1)
+                .replaceFirst(" overload [0-9]+/[0-9]+$", "");
+            var anchors = anchorPattern.matcher(cells[4]);
+            boolean invoked = false;
+            boolean foundReference = false;
+            while (anchors.find()) {
+                String className = anchors.group(1);
+                String testMethod = anchors.group(2);
+                Path sourcePath = testSources.get(className);
+                if (sourcePath == null) continue;
+                foundReference = true;
+                String source = sourceCache.computeIfAbsent(className, ignored -> {
+                    try {
+                        return Files.readString(sourcePath);
+                    } catch (Exception failure) {
+                        throw new IllegalStateException("Could not read referenced test " + sourcePath, failure);
+                    }
+                });
+                String body = referencedTestBody(source, testMethod);
+                if (body == null) continue;
+                var invocation = java.util.regex.Pattern.compile(
+                    "(?:[A-Za-z_$][A-Za-z0-9_$]*\\\\s*\\\\.\\\\s*)?"
+                        + java.util.regex.Pattern.quote(methodName) + "\\\\s*\\\\(");
+                var methodReference = java.util.regex.Pattern.compile(
+                    "::\\\\s*" + java.util.regex.Pattern.quote(methodName) + "\\\\b");
+                if (invocation.matcher(body).find() || methodReference.matcher(body).find()) {
+                    invoked = true;
+                    break;
+                }
+            }
+            if (!foundReference || !invoked) {
+                missing.add(methodKey + (foundReference
+                    ? " (no referenced test body invokes this method)"
+                    : " (no referenced test source found)"));
+            }
+        }
+
+        assertThat(missing)
+            .as("DIRECT method rows need a referenced test body that invokes the named method")
+            .isEmpty();
+    }
+
+    private static String referencedTestBody(String source, String methodName) {
+        var declaration = java.util.regex.Pattern.compile(
+            "\\\\bvoid\\\\s+" + java.util.regex.Pattern.quote(methodName) + "\\\\s*\\\\([^)]*\\\\)");
+        var matcher = declaration.matcher(source);
+        if (!matcher.find()) return null;
+        int bodyStart = source.indexOf('{', matcher.end());
+        if (bodyStart < 0) return null;
+        bodyStart++;
+        int nextTest = source.indexOf("@Test", bodyStart);
+        int bodyEnd = nextTest < 0 ? source.length() : nextTest;
+        return source.substring(bodyStart, bodyEnd);
+    }
+
 }

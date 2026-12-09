@@ -1260,6 +1260,120 @@ class ServiceBoundaryMethodInventoryTest {
         return invocation.matcher(source).find() || reference.matcher(source).find();
     }
 
+
+    @Test
+    void installationServiceMethodEvidenceMatchesDenialAndOwnershipContracts() throws Exception {
+        Path inventory = locateInventory();
+        Path repositoryRoot = inventory.getParent().getParent().getParent();
+        Path testRoot = repositoryRoot.resolve("backend/src/test/java");
+        Path testFile = testRoot.resolve(
+            "com/saumya/pos/installation/InstallationServiceAuthorizationBoundaryTest.java");
+        Path matrix = inventory.getParent().resolve("GAP-01_AUTHORIZATION_MATRIX.md");
+        assertThat(testFile).isRegularFile();
+        assertThat(matrix).isRegularFile();
+
+        String source = Files.readString(testFile);
+        List<String> rows = Files.readAllLines(matrix);
+        int start = rows.indexOf("## 5. Method-level evidence crosswalk");
+        int end = rows.indexOf("## 6. INV-SVC-008 method-level acceptance rules");
+        assertThat(start).isGreaterThanOrEqualTo(0);
+        assertThat(end).isGreaterThan(start);
+
+        String vendorDenial = referencedTestBody(
+            source, "unrelatedShipmentGrantCannotReadOrMutateInstallationData");
+        String checklistDenial = referencedTestBody(
+            source, "engineerWithoutInstallationUpdateCannotCompleteChecklistBeforeAnyDatabaseOrOutboxAccess");
+        String transitionDenial = referencedTestBody(
+            source, "commissionAndCancelPermissionsAreRequiredBeforeInstallationLookup");
+        String customerList = referencedTestBody(
+            source, "customerListUsesOnlyPaidOrderReferencesReturnedForTheCustomer");
+        String customerGet = referencedTestBody(
+            source, "customerDetailPropagatesAuthenticatedOrderOwnershipDenialBeforeInstallationReads");
+
+        assertThat(vendorDenial)
+            .contains("assertThatThrownBy(",
+                "verifyNoInteractions(db,orders,eventOutbox)");
+        assertThat(checklistDenial)
+            .contains("service().completeChecklistItem(",
+                "assertThatThrownBy(",
+                "verifyNoInteractions(db,orders,eventOutbox)");
+        assertThat(transitionDenial)
+            .contains("service().updateStatus(",
+                "assertThatThrownBy(",
+                "verifyNoInteractions(db,orders,eventOutbox)");
+        assertThat(customerList)
+            .contains("service().customerList(\"customer@example.test\")",
+                "customerPaidOnlineOrderReferences(\"customer@example.test\")",
+                "verify(orders).customerPaidOnlineOrderReferences(\"customer@example.test\")",
+                "WHERE tenant_id=? AND order_id=?");
+        assertThat(customerGet)
+            .contains("service().customerGet(\"attacker@example.test\", 91)",
+                "customerPaidOnlineOrderReferences(\"attacker@example.test\")",
+                "isSameAs(denial)",
+                "verifyNoInteractions(db, eventOutbox)");
+
+        var anchorPattern = java.util.regex.Pattern.compile(
+            "InstallationServiceAuthorizationBoundaryTest#([A-Za-z_$][A-Za-z0-9_$]*)");
+        var required = new TreeSet<String>();
+        int checkedRows = 0;
+        for (String line : rows.subList(start, end)) {
+            if (!line.startsWith("| `InstallationService#")) continue;
+            String[] cells = line.split("\\|", -1);
+            assertThat(cells).hasSizeGreaterThan(6);
+            String methodKey = cells[1].trim().replace(String.valueOf((char) 96), "");
+            String methodName = methodKey.substring(methodKey.lastIndexOf('#') + 1);
+            String classification = cells[5].trim().replace(String.valueOf((char) 96), "");
+            required.add(methodKey);
+            checkedRows++;
+
+            if (classification.startsWith("DIRECT")) {
+                boolean invoked = false;
+                var anchors = anchorPattern.matcher(cells[4]);
+                while (anchors.find()) {
+                    String testMethod = anchors.group(1);
+                    String body = referencedTestBody(source, testMethod);
+                    if (body == null || !body.contains("assertThatThrownBy(")
+                            || !body.contains("verifyNoInteractions(db,orders,eventOutbox)")) continue;
+                    var invocation = java.util.regex.Pattern.compile(
+                        "(?<![A-Za-z0-9_$])(?:[A-Za-z_$][A-Za-z0-9_$]*\\s*\\.\\s*)?"
+                            + java.util.regex.Pattern.quote(methodName) + "\\s*\\(");
+                    var methodReference = java.util.regex.Pattern.compile(
+                        "::\\s*" + java.util.regex.Pattern.quote(methodName) + "\\b");
+                    if (invocation.matcher(body).find() || methodReference.matcher(body).find()) {
+                        invoked = true;
+                        break;
+                    }
+                }
+                assertThat(invoked)
+                    .as("%s needs its own linked direct-denial assertion and untouched collaborators", methodKey)
+                    .isTrue();
+            } else if (methodKey.equals("InstallationService#customerList")) {
+                assertThat(customerList).contains("service().customerList(");
+                assertThat(cells[4]).contains(
+                    "RuntimeAuthorizationPersistedRoleTest#persistedCustomerInstallationSelectorsStayInsideOwnedPaidOrders");
+            } else if (methodKey.equals("InstallationService#customerGet")) {
+                assertThat(customerGet).contains("service().customerGet(");
+                assertThat(cells[4]).contains(
+                    "RuntimeAuthorizationPersistedRoleTest#persistedCustomerInstallationSelectorsStayInsideOwnedPaidOrders");
+            } else {
+                throw new AssertionError("Unclassified InstallationService method evidence: " + methodKey);
+            }
+        }
+
+        assertThat(checkedRows).isEqualTo(10);
+        assertThat(required).contains(
+            "InstallationService#eligibleOrders",
+            "InstallationService#eligibleEngineers",
+            "InstallationService#vendorList",
+            "InstallationService#create",
+            "InstallationService#assign",
+            "InstallationService#completeChecklistItem",
+            "InstallationService#updateStatus",
+            "InstallationService#customerList",
+            "InstallationService#customerGet",
+            "InstallationService#vendorGet");
+    }
+
     private static Map<String, Map<String, Set<Integer>>> invocationAritiesByTest(Path source)
             throws java.io.IOException {
         JavaCompiler compiler = ToolProvider.getSystemJavaCompiler();

@@ -3639,6 +3639,13 @@ class RuntimeAuthorizationPersistedRoleTest {
     void persistedVendorCrmRelationshipAndForeignNoteSelectorsStayInsideAuthenticatedTenant() throws Exception {
         db.update("INSERT INTO tenants(id,name,slug,legal_name,lifecycle_status) VALUES(91002,'Foreign CRM Tenant','foreign-crm-tenant','Foreign CRM Tenant','ACTIVE')");
         db.update("INSERT INTO branches(id,tenant_id,name) VALUES(91002,91002,'Foreign CRM Branch')");
+        String foreignCrmEmployee = "runtime.crm.foreign.employee@example.test";
+        long foreignCrmEmployeeId = db.queryForObject(
+            "SELECT COALESCE(MAX(id),0)+1 FROM users", Long.class);
+        db.update("INSERT INTO users(id,username,password_hash,enabled) VALUES(?,?,?,TRUE)",
+            foreignCrmEmployeeId, foreignCrmEmployee, passwords.encode("RuntimeForeignCrmPassword!2026"));
+        db.update("INSERT INTO employees(username,tenant_id,branch_id,enabled) VALUES(?,91002,91002,TRUE)",
+            foreignCrmEmployee);
         db.update("""
             INSERT INTO users(id,username,password_hash,enabled)
             VALUES(939221,'runtime.crm.customer.a@example.test','not-a-login-hash',TRUE),
@@ -3720,7 +3727,7 @@ class RuntimeAuthorizationPersistedRoleTest {
             INSERT INTO vendor_customer_crm_notes(tenant_id,tenant_customer_id,note_text,created_by,updated_by,
                 created_at,updated_at,version)
             VALUES(91002,?,'Tenant B private CRM note',?,?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,0)
-            """, "93921200-0000-4000-8000-000000000002", USER, USER);
+            """, "93921200-0000-4000-8000-000000000002", foreignCrmEmployee, foreignCrmEmployee);
         long foreignNoteId = db.queryForObject(
             "SELECT id FROM vendor_customer_crm_notes WHERE tenant_id=91002 AND tenant_customer_id=?",
             Long.class, "93921200-0000-4000-8000-000000000002");

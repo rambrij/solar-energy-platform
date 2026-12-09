@@ -2563,7 +2563,7 @@ class ServiceBoundaryMethodInventoryTest {
             "verifyNoInteractions(db,orders,outbox)");
         assertThat(unrelatedGrant).contains("service()::vendorList", "HttpStatus.FORBIDDEN",
             "verifyNoInteractions(db,orders,outbox)");
-        assertThat(selectors).contains("eligibleAssignees()", "vendorGet(", "recordNote(",
+        assertThat(selectors).contains("service()::eligibleAssignees", "vendorGet(", "recordNote(",
             "HttpStatus.FORBIDDEN", "verifyNoInteractions(db,orders,outbox,serviceSla)");
         assertThat(transition).contains("updateStatus(", "HttpStatus.FORBIDDEN",
             "verifyNoInteractions(db,orders,outbox,serviceSla)");
@@ -2883,7 +2883,7 @@ class ServiceBoundaryMethodInventoryTest {
                 "VendorAccessAuditServiceAuthorizationBoundaryTest#" + denialMethod,
                 "VendorAccessAuditServiceAuthorizationBoundaryTest#nonVendorActorCannotWriteVendorAuditEvenWithLeadGrant",
                 "ServiceBoundaryMethodInventoryTest#vendorAccessAuditServiceMethodsPairVendorGrantAndActorDomainDenials");
-            assertThat(cells[5]).startsWith("`DIRECT DENIAL");
+            assertThat(cells[5].trim()).startsWith("`DIRECT DENIAL");
             seen.add(methodName);
         }
         assertThat(seen).containsExactlyInAnyOrderElementsOf(denialByMethod.keySet());
@@ -2943,7 +2943,7 @@ class ServiceBoundaryMethodInventoryTest {
                 "BranchPolicyServiceAuthorizationBoundaryTest#" + denialMethod,
                 "RuntimeAuthorizationPersistedRoleTest#persistedBranchSettingsManagerStaysInsideAssignedBranchAndOperationGrant",
                 "ServiceBoundaryMethodInventoryTest#branchPolicyServiceMethodsPairBranchAndOperationDenials");
-            assertThat(cells[5]).startsWith("`DIRECT DENIAL");
+            assertThat(cells[5].trim()).startsWith("`DIRECT DENIAL");
             seen.add(methodName);
         }
         assertThat(seen).containsExactlyInAnyOrderElementsOf(denialByMethod.keySet());
@@ -3021,7 +3021,7 @@ class ServiceBoundaryMethodInventoryTest {
                 "VendorCustomerCrmServiceAuthorizationBoundaryTest#customerActorIsRejectedBeforePersistenceAccess",
                 "VendorCustomerCrmServiceAuthorizationBoundaryTest#" + denialMethod,
                 "ServiceBoundaryMethodInventoryTest#vendorCustomerCrmServiceMethodsPairActorAndTenantOwnershipDenials");
-            assertThat(cells[5]).startsWith("`DIRECT DENIAL");
+            assertThat(cells[5].trim()).startsWith("`DIRECT DENIAL");
             if (methodName.equals("purchaseHistoryOwner")) {
                 assertThat(cells[4]).contains(
                     "VendorCustomerCrmServiceAuthorizationBoundaryTest#purchaseHistoryOwnerRequiresRelationshipViewWhenReportingViewIsPresentBeforeLookup",

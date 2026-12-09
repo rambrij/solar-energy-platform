@@ -991,11 +991,8 @@ class ServiceBoundaryMethodInventoryTest {
         Path testRoot = repositoryRoot.resolve("backend/src/test/java");
         Path testFile = testRoot.resolve("com/saumya/pos/PosServiceBoundaryTest.java");
         Path matrix = inventory.getParent().resolve("GAP-01_AUTHORIZATION_MATRIX.md");
-        Path runtimeFile = repositoryRoot.resolve(
-            "backend/src/test/java/com/saumya/pos/RuntimeAuthorizationPersistedRoleTest.java");
         assertThat(testFile).isRegularFile();
         assertThat(matrix).isRegularFile();
-        assertThat(runtimeFile).isRegularFile();
 
         String source = Files.readString(testFile);
         List<String> rows = Files.readAllLines(matrix);
@@ -1715,8 +1712,11 @@ class ServiceBoundaryMethodInventoryTest {
         Path testRoot = repositoryRoot.resolve("backend/src/test/java");
         Path testFile = testRoot.resolve(
             "com/saumya/pos/installation/InstallationServiceAuthorizationBoundaryTest.java");
+        Path runtimeFile = testRoot.resolve(
+            "com/saumya/pos/RuntimeAuthorizationPersistedRoleTest.java");
         Path matrix = inventory.getParent().resolve("GAP-01_AUTHORIZATION_MATRIX.md");
         assertThat(testFile).isRegularFile();
+        assertThat(runtimeFile).isRegularFile();
         assertThat(matrix).isRegularFile();
 
         String source = Files.readString(testFile);

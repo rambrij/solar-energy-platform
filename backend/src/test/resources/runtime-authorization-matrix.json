@@ -1711,6 +1711,56 @@
       "test": "RuntimeAuthorizationPersistedRoleTest#persistedQuotationSelectorsRespectAssignedLeadAndCustomerOwnership",
       "assertion": "Customer B cannot decide Customer A's Tenant B quotation; quotation, revision and audit records remain unchanged.",
       "sideEffect": "Tenant B quotation remains OPEN, its revision remains SENT, and the audit count for the three fixture quotations is unchanged."
+    },
+    {
+      "id": "GAP01-CUSTOMER-SHIPMENT-CROSS-VENDOR-FEED-OWN",
+      "actor": "CUSTOMER",
+      "endpoint": "GET /api/v1/customer/shipments",
+      "permission": "CUSTOMER",
+      "scope": "GLOBAL_CUSTOMER_A_OWN_SHIPMENTS_IN_TENANTS_91001_AND_91002_WITH_FORGED_TENANT_A_HEADER",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCustomerShipmentFeedTrackingAndSerialSelectorsStayInsideOwnedOrders",
+      "assertion": "Customer A receives its own Tenant A and Tenant B shipment summaries despite a forged Tenant A header; Customer B's shipment remains absent."
+    },
+    {
+      "id": "GAP01-CUSTOMER-SHIPMENT-CROSS-VENDOR-DETAIL-OWN",
+      "actor": "CUSTOMER",
+      "endpoint": "GET /api/v1/customer/orders/{orderId}/shipments",
+      "permission": "CUSTOMER",
+      "scope": "CUSTOMER_A_OWN_PAID_ORDER_AND_SHIPMENT_IN_TENANT_91002_WITH_FORGED_TENANT_91001_HEADER",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCustomerShipmentFeedTrackingAndSerialSelectorsStayInsideOwnedOrders",
+      "assertion": "Customer A opens its own Tenant B shipment and safe delivered event while the request header names Tenant A; internal reason and actor fields are not projected."
+    },
+    {
+      "id": "GAP01-CUSTOMER-SHIPMENT-CROSS-VENDOR-DETAIL-PEER-DENIED",
+      "actor": "WRONG_CUSTOMER",
+      "endpoint": "GET /api/v1/customer/orders/{orderId}/shipments",
+      "permission": "CUSTOMER",
+      "scope": "CUSTOMER_B_SELECTS_CUSTOMER_A_TENANT_91002_ORDER_AND_SHIPMENT",
+      "expected": 404,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCustomerShipmentFeedTrackingAndSerialSelectorsStayInsideOwnedOrders",
+      "assertion": "Customer B receives non-disclosing 404 for Customer A's Tenant B shipment despite a forged Tenant B header."
+    },
+    {
+      "id": "GAP01-CUSTOMER-SHIPMENT-CROSS-VENDOR-SERIALS-OWN",
+      "actor": "CUSTOMER",
+      "endpoint": "GET /api/v1/customer/orders/{orderId}/serial-assets",
+      "permission": "CUSTOMER",
+      "scope": "CUSTOMER_A_OWN_SERIAL_ASSET_IN_TENANT_91002_WITH_FORGED_TENANT_91001_HEADER",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCustomerShipmentFeedTrackingAndSerialSelectorsStayInsideOwnedOrders",
+      "assertion": "Customer A sees its Tenant B serial asset only through the tenant resolved from its authenticated paid-order reference."
+    },
+    {
+      "id": "GAP01-CUSTOMER-SHIPMENT-CROSS-VENDOR-SERIALS-PEER-DENIED",
+      "actor": "WRONG_CUSTOMER",
+      "endpoint": "GET /api/v1/customer/orders/{orderId}/serial-assets",
+      "permission": "CUSTOMER",
+      "scope": "CUSTOMER_B_SELECTS_CUSTOMER_A_TENANT_91002_SERIAL_ASSET",
+      "expected": 404,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCustomerShipmentFeedTrackingAndSerialSelectorsStayInsideOwnedOrders",
+      "assertion": "Customer B receives non-disclosing 404 for Customer A's Tenant B serial asset."
     }
   ],
   "notApplicableResources": [

@@ -2060,6 +2060,16 @@ class ServiceBoundaryMethodInventoryTest {
             "andExpect(status().isNotFound())","andExpect(status().isForbidden())",
             "shipment_serial_assets","vendor_access_audit_events");
 
+        String customerSelectors = referencedTestBody(
+            runtimeSource,"persistedCustomerShipmentFeedTrackingAndSerialSelectorsStayInsideOwnedOrders");
+        assertThat(customerSelectors).contains(
+            "runtime.shipment.vendor.b@example.test",
+            "orderASecondVendor",
+            "TRACK-A-TENANT-B",
+            "SERIAL-A-TENANT-B",
+            "X-Tenant-ID",
+            "/api/v1/customer/shipments",
+            "status().isNotFound()");
         List<String> matrixLines = Files.readAllLines(matrix);
         String selectorRow = matrixLines.stream()
             .filter(line -> line.startsWith("| 35 |"))
@@ -2077,6 +2087,14 @@ class ServiceBoundaryMethodInventoryTest {
         assertThat(inventoryText).contains(
             "RuntimeAuthorizationPersistedRoleTest#persistedVendorShipmentTenantSelectorsStayInsideAuthenticatedMembershipAndShipmentGrant",
             "ShipmentServiceAuthorizationBoundaryTest#vendorSerialAssetsRejectsMissingShipmentViewBeforeTenantScopedRead");
+        String crossVendorCustomerRow = matrixLines.stream()
+            .filter(line -> line.startsWith("| 48 |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing cross-vendor customer shipment selector row"));
+        assertThat(crossVendorCustomerRow).contains(
+            "persistedCustomerShipmentFeedTrackingAndSerialSelectorsStayInsideOwnedOrders",
+            "GAP01-CUSTOMER-SHIPMENT-CROSS-VENDOR-FEED-OWN",
+            "GAP01-CUSTOMER-SHIPMENT-CROSS-VENDOR-DETAIL-OWN",
+            "GAP01-CUSTOMER-SHIPMENT-CROSS-VENDOR-SERIALS-PEER-DENIED");
         String runtimeScenarios = Files.readString(runtimeMatrix);
         assertThat(runtimeScenarios).contains(
             "GAP01-SHIPMENT-QUEUE-TENANT-A","GAP01-SHIPMENT-QUEUE-TENANT-B",
@@ -2086,6 +2104,12 @@ class ServiceBoundaryMethodInventoryTest {
             "GAP01-SHIPMENT-VIEW-ONLY-CREATE-DENIED",
             "GAP01-SHIPMENT-VIEW-ONLY-CAPTURE-DENIED",
             "GAP01-SHIPMENT-VIEW-ONLY-EVENT-DENIED");
+        assertThat(runtimeScenarios).contains(
+            "GAP01-CUSTOMER-SHIPMENT-CROSS-VENDOR-FEED-OWN",
+            "GAP01-CUSTOMER-SHIPMENT-CROSS-VENDOR-DETAIL-OWN",
+            "GAP01-CUSTOMER-SHIPMENT-CROSS-VENDOR-DETAIL-PEER-DENIED",
+            "GAP01-CUSTOMER-SHIPMENT-CROSS-VENDOR-SERIALS-OWN",
+            "GAP01-CUSTOMER-SHIPMENT-CROSS-VENDOR-SERIALS-PEER-DENIED");
     }
 
 

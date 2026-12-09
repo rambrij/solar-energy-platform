@@ -2446,24 +2446,76 @@ class RuntimeAuthorizationPersistedRoleTest {
                   (91001,?,?,?,'SERIAL-B',?,'B-only serial record')
             """, shipmentA, orderA, productId, USER, shipmentB, orderB, productId, USER);
 
+        // The same global Customer A also owns a paid order at Vendor B.
+        // Shipment, event and serial rows use a real Vendor B employee so the
+        // tenant-qualified actor foreign keys remain part of this persisted proof.
+        db.update("""
+            INSERT INTO tenants(id,name,slug,legal_name,lifecycle_status)
+            VALUES(91002,'Runtime Shipment Vendor B','runtime-shipment-vendor-b',
+                   'Runtime Shipment Vendor B','ACTIVE')
+            """);
+        db.update("INSERT INTO branches(id,tenant_id,name) VALUES(91002,91002,'Runtime Shipment Branch B')");
+        String tenantBActor = "runtime.shipment.vendor.b@example.test";
+        long tenantBUserId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM users",Long.class);
+        db.update("INSERT INTO users(id,username,password_hash,enabled) VALUES(?,?,?,TRUE)",
+            tenantBUserId,tenantBActor,passwords.encode("RuntimeShipmentVendorBPassword!2026"));
+        db.update("INSERT INTO employees(username,tenant_id,branch_id,enabled) VALUES(?,91002,91002,TRUE)",
+            tenantBActor);
+
+        long tenantBProductId = db.queryForObject("SELECT COALESCE(MAX(id),919000)+1 FROM products",Long.class);
+        db.update("""
+            INSERT INTO products(id,tenant_id,sku,name,price,tax_rate,published,version)
+            VALUES(?,91002,'RUNTIME-SHIPMENT-TENANT-B','Runtime shipment Tenant B product',125.00,0.00,TRUE,0)
+            """,tenantBProductId);
+        String orderASecondVendor = UUID.randomUUID().toString();
+        db.update("""
+            INSERT INTO orders(id,tenant_id,customer_id,sales_channel,idempotency_key,
+                request_hash,total,tax_invoice,status,payment_method,created_at)
+            VALUES(?,91002,?,'ONLINE',?,?,125.00,FALSE,'PAID','MOCK_UPI',CURRENT_TIMESTAMP)
+            """,orderASecondVendor,profileAId,"runtime-shipment-vendor-b-"+UUID.randomUUID(),"d".repeat(64));
+        db.update("""
+            INSERT INTO order_items(tenant_id,order_id,product_id,name,quantity,price,tax_rate,tax,total,
+                list_price,discount,discount_percent,manual_discount)
+            VALUES(91002,?,?,?,1,125.00,0.00,0.00,125.00,125.00,0.00,0.00,0.00)
+            """,orderASecondVendor,tenantBProductId,"Runtime shipment Tenant B product");
+        db.update("""
+            INSERT INTO shipments(tenant_id,order_id,carrier,tracking_reference,tracking_url,created_by)
+            VALUES(91002,?,'Carrier A Vendor B','TRACK-A-TENANT-B','https://carrier.test/a-tenant-b',?)
+            """,orderASecondVendor,tenantBActor);
+        long shipmentASecondVendor = db.queryForObject(
+            "SELECT id FROM shipments WHERE tenant_id=91002 AND order_id=?",Long.class,orderASecondVendor);
+        db.update("""
+            INSERT INTO shipment_events(tenant_id,shipment_id,event_code,description,reason,actor_username)
+            VALUES(91002,?,'DELIVERED','Customer A Vendor B shipment delivered',
+                   'Vendor B internal reason',?)
+            """,shipmentASecondVendor,tenantBActor);
+        db.update("""
+            INSERT INTO shipment_serial_assets(tenant_id,shipment_id,order_id,product_id,serial_number,
+                recorded_by,reason)
+            VALUES(91002,?,?,?,'SERIAL-A-TENANT-B',?,'Vendor B internal serial reason')
+            """,shipmentASecondVendor,orderASecondVendor,tenantBProductId,tenantBActor);
+
         String tokenA = bearerToken(customerA, passwordA);
         String tokenB = bearerToken(customerB, passwordB);
 
         JsonNode feedA = json.readTree(mvc.perform(get("/api/v1/customer/shipments")
-                .header("Authorization", "Bearer " + tokenA))
+                .header("Authorization", "Bearer " + tokenA)
+                .header("X-Tenant-ID","91001"))
             .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
-        assertThat(feedA).hasSize(1);
-        assertThat(feedA.get(0).path("orderId").asText()).isEqualTo(orderA);
-        assertThat(feedA.get(0).path("trackingReference").asText()).isEqualTo("TRACK-A");
-        assertThat(feedA.toString()).doesNotContain(orderB, "TRACK-B", "SERIAL-B", "A-only internal reason");
+        assertThat(feedA).hasSize(2);
+        assertThat(feedA.toString()).contains(orderA,orderASecondVendor,"TRACK-A","TRACK-A-TENANT-B")
+            .doesNotContain(orderB,"TRACK-B","SERIAL-B","A-only internal reason",
+                "B-only internal reason","Vendor B internal reason","Vendor B internal serial reason");
 
         JsonNode feedB = json.readTree(mvc.perform(get("/api/v1/customer/shipments")
-                .header("Authorization", "Bearer " + tokenB))
+                .header("Authorization", "Bearer " + tokenB)
+                .header("X-Tenant-ID","91002"))
             .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
         assertThat(feedB).hasSize(1);
         assertThat(feedB.get(0).path("orderId").asText()).isEqualTo(orderB);
         assertThat(feedB.get(0).path("trackingReference").asText()).isEqualTo("TRACK-B");
-        assertThat(feedB.toString()).doesNotContain(orderA, "TRACK-A", "SERIAL-A", "B-only internal reason");
+        assertThat(feedB.toString()).doesNotContain(orderA,orderASecondVendor,"TRACK-A",
+            "TRACK-A-TENANT-B","SERIAL-A","SERIAL-A-TENANT-B","B-only internal reason");
 
         JsonNode shipmentsA = json.readTree(mvc.perform(get("/api/v1/customer/orders/" + orderA + "/shipments")
                 .header("Authorization", "Bearer " + tokenA))
@@ -2478,6 +2530,23 @@ class RuntimeAuthorizationPersistedRoleTest {
             .andExpect(status().isNotFound());
         mvc.perform(get("/api/v1/customer/orders/" + orderB + "/shipments")
                 .header("Authorization", "Bearer " + tokenA))
+            .andExpect(status().isNotFound());
+
+        JsonNode shipmentASecondVendorDetail = json.readTree(mvc.perform(
+                get("/api/v1/customer/orders/" + orderASecondVendor + "/shipments")
+                    .header("Authorization","Bearer " + tokenA)
+                    .header("X-Tenant-ID","91001"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(shipmentASecondVendorDetail).hasSize(1);
+        assertThat(shipmentASecondVendorDetail.get(0).path("id").asLong()).isEqualTo(shipmentASecondVendor);
+        assertThat(shipmentASecondVendorDetail.get(0).path("events").get(0).path("eventCode").asText())
+            .isEqualTo("DELIVERED");
+        assertThat(shipmentASecondVendorDetail.toString()).doesNotContain(
+            "reason","actorUsername","Vendor B internal reason");
+
+        mvc.perform(get("/api/v1/customer/orders/" + orderASecondVendor + "/shipments")
+                .header("Authorization","Bearer " + tokenB)
+                .header("X-Tenant-ID","91002"))
             .andExpect(status().isNotFound());
 
         JsonNode serialsA = json.readTree(mvc.perform(get("/api/v1/customer/orders/" + orderA + "/serial-assets")
@@ -2498,6 +2567,19 @@ class RuntimeAuthorizationPersistedRoleTest {
         mvc.perform(get("/api/v1/customer/orders/" + orderB + "/serial-assets")
                 .header("Authorization", "Bearer " + tokenA))
             .andExpect(status().isNotFound());
+        JsonNode serialsASecondVendor = json.readTree(mvc.perform(
+                get("/api/v1/customer/orders/" + orderASecondVendor + "/serial-assets")
+                    .header("Authorization","Bearer " + tokenA)
+                    .header("X-Tenant-ID","91001"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(serialsASecondVendor).hasSize(1);
+        assertThat(serialsASecondVendor.get(0).path("serialNumber").asText()).isEqualTo("SERIAL-A-TENANT-B");
+
+        mvc.perform(get("/api/v1/customer/orders/" + orderASecondVendor + "/serial-assets")
+                .header("Authorization","Bearer " + tokenB)
+                .header("X-Tenant-ID","91002"))
+            .andExpect(status().isNotFound());
+
     }
 
     @Test

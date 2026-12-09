@@ -506,7 +506,7 @@ No production authorization policy, tenant boundary, permission grant, repositor
 - Extended `RefundHistoryServiceTest`, `RefundReportServiceTest`, `ReturnAuditServiceTest` and `ReturnQueueServiceTest` with direct missing-permission denial cases.
 - Each denied call retains a valid vendor tenant/branch actor scope, returns 403 from the service authorization boundary, and proves that no refund aggregate, return case or return event repository is read.
 - The existing positive-path and input-validation checks remain unchanged. Controller-level authorization, tenant/branch scoping and assigned-register requirements are preserved.
-- GAP-01 remains IN PROGRESS: these four service methods add targeted direct-denial evidence but do not complete the full persisted role × tenant × branch × assigned-resource selector matrix or the remaining 407-method evidence classification.
+- GAP-01 remains IN PROGRESS: these four service methods add targeted direct-denial evidence but do not complete the full persisted role × tenant × branch × assigned-resource selector matrix or the remaining 409-method evidence classification.
 
 No production authorization policy, permission grant, tenant boundary, query, schema, API or business rule was changed in this increment.
 
@@ -525,7 +525,7 @@ No production authorization, tenant boundary, permission grant, schema, API or b
 - Added a real HTTP integration path in `PosTest#p006VendorWarrantyRegistrationIsTenantScopedOverPersistedHttpActor`. The fixture creates and pays an online customer order through the existing mock-payment flow, then calls the warranty registration route with JWTs issued from persisted vendor accounts.
 - Vendor A's persisted administrator registers the paid order item successfully (201), with one tenant-owned warranty record and one REGISTERED event. Vendor A's accountant without `SERVICE_CREATE` is rejected with 403 and cannot append an event. Vendor B's persisted administrator, despite having `SERVICE_CREATE`, receives 404 when attempting to register Vendor A's order; no Vendor B warranty or event is created.
 - Updated `P006-VENDOR-WARRANTY-TENANT-REGISTER` in the runtime authorization matrix to reference this integration test and describe its positive, missing-permission and cross-tenant outcomes.
-- GAP-01 remains IN PROGRESS. This closes one explicit persisted-actor route gap, not the full 407-method source classification or the persisted role × tenant × branch × assigned-resource selector matrix.
+- GAP-01 remains IN PROGRESS. This closes one explicit persisted-actor route gap, not the full 409-method source classification or the persisted role × tenant × branch × assigned-resource selector matrix.
 
 No production authorization policy, tenant boundary, permission grant, schema, API or warranty business rule was changed in this increment.
 
@@ -553,7 +553,7 @@ No production authorization policy, tenant boundary, permission grant, schema, A
 - Extended `CatalogPromotionAuthorizationBoundaryTest` so `PromotionService.approve` is invoked with both required promotion permissions while the tenant selector is changed to another tenant. The service returns 403 before product, promotion, pricing or audit collaborators are accessed.
 - The same test invokes the service using the active tenant but a substituted actor username; it also returns 403 before any domain collaborator is accessed.
 - The existing no-grant test remains, so the method now has direct evidence for missing permission, tenant substitution and actor substitution.
-- GAP-01 remains **IN PROGRESS**: this closes only additional cases for `PromotionService.approve`. The complete persisted role × tenant × branch × assigned-resource cross-product and the direct-denial or explicit source-backed public/trusted caller classification for all 407 public methods are not yet complete.
+- GAP-01 remains **IN PROGRESS**: this closes only additional cases for `PromotionService.approve`. The complete persisted role × tenant × branch × assigned-resource cross-product and the direct-denial or explicit source-backed public/trusted caller classification for all 409 public methods are not yet complete.
 
 ### GAP-02 — accepted composite-FK evidence
 
@@ -579,7 +579,7 @@ No production authorization rule, pricing behavior, tenant boundary, API, schema
 - The test inserts separate leads assigned to the primary actor, the peer actor and no employee. Through real JWT login and MockMvc, each actor sees only their own assigned lead in the inbox endpoint.
 - The optional `request` ID selector returns the lead to its assigned actor and an empty result to the other employee; an unassigned lead is also non-disclosing. The test runs transactionally so its extra identity and CRM fixtures roll back.
 - This closes one additional persisted role × tenant × branch × assigned-resource combination and verifies the selector path, not only the list query.
-- GAP-01 remains **IN PROGRESS**: the full resource-family/selector cross-product and source-backed denial or public/trusted caller classification for all 407 public methods are still outstanding.
+- GAP-01 remains **IN PROGRESS**: the full resource-family/selector cross-product and source-backed denial or public/trusted caller classification for all 409 public methods are still outstanding.
 
 No production authorization policy, role grant, tenant boundary, lead workflow, API contract or business rule was changed.
 
@@ -590,7 +590,7 @@ No production authorization policy, role grant, tenant boundary, lead workflow, 
 - The role grants `INSTALLATION_VIEW` but not `INSTALLATION_ASSIGN`. Two valid tenant-owned PAID ONLINE order parents and installation jobs are created, each assigned to one employee.
 - The vendor installation list returns only the current employee's assigned job. The direct ID selector returns 200 for the employee's own job and a non-disclosing 404 for the peer's job, verified in both directions.
 - Fixtures run in a transaction and roll back. No production policy, role permission, tenant boundary, installation assignment, business workflow, API or schema changed.
-- GAP-01 remains **IN PROGRESS**: this adds one persisted installation resource/selector slice only. The complete role × tenant × branch × assigned-resource cross-product and direct-denial/no-side-effect or explicit source-backed public/trusted-caller classification for all 407 methods are outstanding.
+- GAP-01 remains **IN PROGRESS**: this adds one persisted installation resource/selector slice only. The complete role × tenant × branch × assigned-resource cross-product and direct-denial/no-side-effect or explicit source-backed public/trusted-caller classification for all 409 methods are outstanding.
 - GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema and the previously recorded 225-edge / 97-table / 850-marker evidence. This increment changes no migration or FK definition; the normal exact-head workflow must still complete before the new GAP-01 evidence is considered verified.
 
 No production authorization rule, tenant boundary, role grant, database schema, API contract or business rule was changed.
@@ -602,7 +602,7 @@ No production authorization rule, tenant boundary, role grant, database schema, 
 - The role grants `SERVICE_VIEW` but not `SERVICE_ASSIGN`. Two valid tenant-owned PAID ONLINE order parents, two customer-originated service requests and two tenant-owned service visits are created, each visit assigned to a different employee.
 - The vendor service-visit list returns only the current employee's assigned visit. The direct ID selector returns 200 for the employee's own visit and a non-disclosing 404 for the peer's visit, verified in both directions.
 - Fixtures run in a transaction and roll back. No production policy, role permission, tenant boundary, assignment, case lifecycle, API contract or schema changed.
-- GAP-01 remains **IN PROGRESS**: this adds one persisted service-visit resource/selector slice only. The complete role × tenant × branch × assigned-resource cross-product and direct-denial/no-side-effect or explicit source-backed public/trusted-caller classification for all 407 methods remain outstanding.
+- GAP-01 remains **IN PROGRESS**: this adds one persisted service-visit resource/selector slice only. The complete role × tenant × branch × assigned-resource cross-product and direct-denial/no-side-effect or explicit source-backed public/trusted-caller classification for all 409 methods remain outstanding.
 - GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema and its previously recorded 225-edge / 97-table / 850-marker evidence. This increment changes no migration or FK definition; exact-head workflow verification is still required for the new test and documentation snapshot.
 
 No production authorization rule, tenant boundary, role grant, database schema, API contract or business rule was changed.
@@ -625,7 +625,7 @@ No new permission grant, role change, tenant-boundary change, database schema ch
 - Hardened `InstallationService.updateStatus` so the existing additional transition grants are checked before the tenant-qualified job lock/read. Every status change still requires `INSTALLATION_UPDATE`; `COMPLETED` additionally requires `INSTALLATION_COMMISSION`, and `CANCELLED` additionally requires `INSTALLATION_ASSIGN`.
 - Added direct service tests proving that an actor with `INSTALLATION_VIEW` and `INSTALLATION_UPDATE` but without the additional grant receives 403 for commission and cancellation before any job repository, order-history or event-outbox collaborator is touched.
 - The valid lifecycle, tenant/assignment scope, checklist completeness, optimistic concurrency, immutable history and outbox behavior are unchanged for authorized actors; no permission grant was added.
-- GAP-01 remains **IN PROGRESS** because this closes only two more direct-denial paths. The full 407-method direct-denial/trusted-caller classification and exhaustive persisted resource matrix remain outstanding.
+- GAP-01 remains **IN PROGRESS** because this closes only two more direct-denial paths. The full 409-method direct-denial/trusted-caller classification and exhaustive persisted resource matrix remain outstanding.
 - GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema; no migration or FK was modified.
 
 
@@ -642,7 +642,7 @@ No new permission grant, role change, tenant-boundary change, database schema ch
 - Extended the persisted same-role/same-tenant/same-branch acceptance test so employees with `SERVICE_VIEW` but without `SERVICE_ASSIGN` can read only their own service requests and service visits through both list and ID selectors.
 - Added warranty-claim direct-denial tests for vendor claim detail, inspection, decision, resolution, evidence upload and evidence download, proving missing operation permissions prevent JDBC/object-storage/outbox calls. Mismatched customer identities are rejected for claim list/detail, submission and evidence operations before ownership lookup.
 - No role grants, tenant boundary, database schema, API route, claim lifecycle or service-request state-machine behavior for authorized callers changed.
-- GAP-01 remains **IN PROGRESS**: these are incremental method/resource slices, not the full 407-method authorization classification or exhaustive persisted actor/resource cross-product. GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema.
+- GAP-01 remains **IN PROGRESS**: these are incremental method/resource slices, not the full 409-method authorization classification or exhaustive persisted actor/resource cross-product. GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema.
 
 
 ## 45. GAP-01 persisted site-survey assignment selector evidence — 2026-12-08
@@ -651,7 +651,7 @@ No new permission grant, role change, tenant-boundary change, database schema ch
 - Inserted a tenant-owned lead and site survey assigned to each employee, then authenticated both employees through login/JWT and queried the actual `GET /api/v1/vendor/site-surveys` endpoint.
 - Each employee receives exactly their own survey. This proves the service's list selector does not widen assigned-resource visibility when a user has LEAD_VIEW without LEAD_ASSIGN.
 - The fixture is transactional and rolls back. No production code, grant, tenant boundary, API contract, survey workflow or schema changed.
-- GAP-01 remains **IN PROGRESS**; this adds one persisted resource-family evidence slice but does not complete the exhaustive role × tenant × branch × assigned-resource matrix or the 407-method INV-SVC-008 classification. GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema.
+- GAP-01 remains **IN PROGRESS**; this adds one persisted resource-family evidence slice but does not complete the exhaustive role × tenant × branch × assigned-resource matrix or the 409-method INV-SVC-008 classification. GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema.
 
 
 ## 46. GAP-01 warranty customer-selector identity denial — 2026-12-08
@@ -659,7 +659,7 @@ No new permission grant, role change, tenant-boundary change, database schema ch
 - Added a direct boundary test for `WarrantyService.customerList` and `WarrantyService.customerGet` where the supplied username is not the authenticated customer identity.
 - The guarded `OrderHistoryService.customerPaidOnlineOrderReferences` ownership port returns 403, and WarrantyService propagates the denial without touching its database or event outbox. Existing positive behavior remains limited to returned customer-owned tenant/order references.
 - No production authorization rule, customer identity policy, API contract, schema or warranty workflow changed.
-- GAP-01 remains **IN PROGRESS**; this closes two delegated-denial method slices only and does not complete the 407-method INV-SVC-008 classification or exhaustive persisted role/resource matrix. GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema.
+- GAP-01 remains **IN PROGRESS**; this closes two delegated-denial method slices only and does not complete the 409-method INV-SVC-008 classification or exhaustive persisted role/resource matrix. GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema.
 
 
 ## 47. GAP-01 customer return-history identity mismatch denial — 2026-12-08
@@ -667,15 +667,15 @@ No new permission grant, role change, tenant-boundary change, database schema ch
 - Added a regression for `CustomerReturnHistoryService.history` with a customer username different from the authenticated identity.
 - The delegated owned-order boundary returns 403 and the service does not access return, return-item or cash-refund repositories.
 - Existing positive behavior remains limited to a customer's own PAID IN_STORE order and returns a restricted projection. No policy, workflow, API or schema changed.
-- GAP-01 remains **IN PROGRESS** because this addresses one delegated denial path only; INV-SVC-008 still requires complete 407-method classification/evidence and INV-SVC-007 still requires the exhaustive persisted actor/resource matrix. GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema.
+- GAP-01 remains **IN PROGRESS** because this addresses one delegated denial path only; INV-SVC-008 still requires complete 409-method classification/evidence and INV-SVC-007 still requires the exhaustive persisted actor/resource matrix. GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema.
 
 
 ## 48. GAP-01 sale-discount permission-before-policy-read evidence — 2026-12-08
 
-- Added a direct regression for `SaleDiscountService.calculate` using an applied line discount without `POS_DISCOUNT_APPLY`.
+- Added a direct regression for `SaleDiscountService.calculate` using an applied line discount without `POS_DISCOUNT_APPLY`. The service now additionally requires authenticated vendor membership, the existing POS_DISCOUNT_APPLY grant and an exact tenant match before policy reads; direct tests cover forged customer grants and cross-tenant calls, while the zero-discount customer checkout path remains unchanged and the sole production caller is source-pinned to POS-authorized CheckoutService.
 - The method returns the existing permission denial and does not invoke `DiscountPolicyService.maximum`, proving the tenant discount-policy read is behind the required permission check.
 - Zero-discount calculations and authorized discount pricing are unchanged. No grant, business rule, endpoint or schema changed.
-- GAP-01 remains **IN PROGRESS**; this closes one public-method denial-order slice only. The complete 407-method INV-SVC-008 classification and exhaustive INV-SVC-007 persisted actor/resource matrix remain outstanding. GAP-02 remains **ACCEPTED** for the unchanged schema.
+- GAP-01 remains **IN PROGRESS**; this closes one public-method denial-order slice only. The complete 409-method INV-SVC-008 classification and exhaustive INV-SVC-007 persisted actor/resource matrix remain outstanding. GAP-02 remains **ACCEPTED** for the unchanged schema.
 
 
 ## 49. GAP-01 service SLA trusted-caller classification — 2026-12-08
@@ -683,7 +683,7 @@ No new permission grant, role change, tenant-boundary change, database schema ch
 - Added `ServiceSlaTrustedCallerInventoryTest` to assert the exact component injection set for `ServiceSlaService` and the exact production call sites for its methods.
 - Public SLA ports that accept tenant or actor context are constrained to their intended callers: case clock creation from authorized case creation services, first-response/closure from service-domain collaborators, and breach processing from the scheduled worker using active tenant summaries. HTTP policies/dashboard operations remain behind the permission-protected controller.
 - No production code, grant, tenant policy, API contract or schema changed.
-- GAP-01 remains **IN PROGRESS**; the source-backed caller classification for the SLA family is an increment, not the complete 407-method INV-SVC-008 census or full INV-SVC-007 persisted matrix. GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema.
+- GAP-01 remains **IN PROGRESS**; the source-backed caller classification for the SLA family is an increment, not the complete 409-method INV-SVC-008 census or full INV-SVC-007 persisted matrix. GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema.
 
 
 ## 50. GAP-01 persisted warehouse-list branch selector evidence — 2026-12-08
@@ -691,7 +691,7 @@ No new permission grant, role change, tenant-boundary change, database schema ch
 - Extended `RuntimeAuthorizationPersistedRoleTest#persistedRoleIsBoundToSameTenantBranchAndAssignedRegisterResources` with persisted Branch A and Branch B warehouse records in the same tenant and real `INVENTORY_VIEW` actors authenticated through login/JWT.
 - The actual `GET /api/v1/vendor/inventory/warehouses` selector returns exactly the authenticated actor's branch warehouse in each direction; assertions verify the peer branch's warehouse ID and name are absent. The existing direct warehouse-stock ID selector also retains the expected owning-branch 200 and peer-branch 404 checks.
 - Fixed fixture cleanup removes branch-A warehouse stock and its warehouse before rebuilding the tenant. No production authorization code, permission grant, tenant/branch boundary, API contract, schema or business workflow changed.
-- This closes one additional persisted same-tenant × branch × warehouse-list selector slice for INV-SVC-007. GAP-01 remains **IN PROGRESS** because the complete resource-family/selector matrix and the 407-method INV-SVC-008 denial/no-side-effect or public/trusted-caller reconciliation are still outstanding. GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema.
+- This closes one additional persisted same-tenant × branch × warehouse-list selector slice for INV-SVC-007. GAP-01 remains **IN PROGRESS** because the complete resource-family/selector matrix and the 409-method INV-SVC-008 denial/no-side-effect or public/trusted-caller reconciliation are still outstanding. GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema.
 
 
 ## 51. GAP-01 public catalogue projection caller classification — 2026-12-08
@@ -699,7 +699,7 @@ No new permission grant, role change, tenant-boundary change, database schema ch
 - Added `PublicCatalogProjectionCallerInventoryTest` to pin the Spring consumer set and production call sites for `CatalogSearchService.search` and `ProductDetailService.detail`.
 - Catalogue search is injected only into `CatalogSearchController` and invoked only by its GET route; product detail is injected only into `ProductDetailController` and invoked only by its GET route. The test also asserts both routes retain their explicit `@PreAuthorize("permitAll()")` declarations.
 - Existing `CatalogSearchServiceTest` and `ProductDetailServiceTest` continue to cover selected seller, active tenant and published-product restrictions. The new source scan prevents unrelated controllers/services from gaining an unreviewed caller path.
-- This adds explicit source-backed public-projection classification for two of the 407 inventoried public methods under INV-SVC-008. GAP-01 remains **IN PROGRESS**; the remainder of INV-SVC-008 and the exhaustive INV-SVC-007 persisted role × tenant × branch × resource matrix remain outstanding. GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema.
+- This adds explicit source-backed public-projection classification for two of the 409 inventoried public methods under INV-SVC-008. GAP-01 remains **IN PROGRESS**; the remainder of INV-SVC-008 and the exhaustive INV-SVC-007 persisted role × tenant × branch × resource matrix remain outstanding. GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema.
 
 
 ## 52. GAP-01 MembershipService trusted-caller and provisioning-denial evidence — 2026-12-08
@@ -708,7 +708,7 @@ No new permission grant, role change, tenant-boundary change, database schema ch
 - Source scans pin production call sites for `resolve`, `access`, `hasMembership` and `provisionInitialVendorAdmin`, including the `PlatformMfaService` identity-separation check and the local-profile `LocalCustomerRequestMail` event consumer; a separate reflection check pins that adapter to its local profile and after-commit transaction boundary. The source scan also asserts that the public `require` method currently has no production call site. Resolver-interface consumer scanning counts interface-typed dependencies only; concrete implementation injection is tracked separately.
 - A direct service invocation using a Vendor actor attempts `provisionInitialVendorAdmin`; the existing platform-only guard returns 403 before membership, tenant, entitlement or JDBC collaborators are touched.
 - The increment adds source-backed caller classification for the five public MembershipService methods and direct-denial/no-side-effect evidence for initial provisioning. No production authorization code, grants, tenant boundaries, APIs, schema or business workflows changed.
-- GAP-01 remains **IN PROGRESS**: the complete 407-method INV-SVC-008 census and exhaustive INV-SVC-007 persisted role × tenant × branch × resource selector matrix remain outstanding. GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema.
+- GAP-01 remains **IN PROGRESS**: the complete 409-method INV-SVC-008 census and exhaustive INV-SVC-007 persisted role × tenant × branch × resource selector matrix remain outstanding. GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema.
 
 
 ## 53. GAP-01 transactional event projection trusted-caller evidence — 2026-12-08
@@ -724,7 +724,7 @@ No new permission grant, role change, tenant-boundary change, database schema ch
 
 - The first projection-caller scan exposed additional existing publishers beyond the initial one-publisher assumption. The inventory and regression now explicitly include both approved inventory publishers (`InventoryService`, `WarehouseInventoryService`) for stock-availability facts and both approved checkout/payment publishers (`CheckoutService`, `PaymentCheckoutService`) for cash-tender and POS draft-state facts.
 - The cash event scan also accepts the fully qualified event type used by both checkout implementations. No publisher was added or removed by this correction.
-- This is test/evidence alignment only: no production authorization code, service logic, event schema, permission grant, tenant/branch boundary, API or database schema changed. GAP-01 remains **IN PROGRESS** pending the remaining 407-method INV-SVC-008 evidence and exhaustive INV-SVC-007 persisted role × tenant × branch × resource matrix. GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema.
+- This is test/evidence alignment only: no production authorization code, service logic, event schema, permission grant, tenant/branch boundary, API or database schema changed. GAP-01 remains **IN PROGRESS** pending the remaining 409-method INV-SVC-008 evidence and exhaustive INV-SVC-007 persisted role × tenant × branch × resource matrix. GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema.
 
 
 ## 55. GAP-01 tenant lifecycle projection trusted-caller evidence — 2026-12-08
@@ -733,7 +733,7 @@ No new permission grant, role change, tenant-boundary change, database schema ch
 - The test pins `isActive` to `MembershipService` and the package-private `InboxService.consume` integration hook; `get` to `MembershipService`, `PlatformAdminService`, `CatalogService`, `LocalCustomerRequestMail`, `MarketplaceEnquiryService`, `PlatformSupportServiceImpl`, `VendorWorkspaceDisplayService`, `TenantSubscriptionServiceImpl` and `MockSubscriptionBillingJob`; `lockActive` to `MarketplaceEnquiryService.submit` after selected-seller slug resolution/consent, `PlatformConfigurationServiceImpl.put` after `PLATFORM_CONFIG_MANAGE`, and the scheduled `MockSubscriptionBillingJob`; and public seller/online-branch projections to `CatalogService` only.
 - Existing tests continue to prove selected-seller-only public shopping and ACTIVE-only worker enumeration; this increment protects their caller boundaries against unreviewed new service/controller consumers.
 - No production authorization code, permission grant, tenant/branch policy, public route, API, schema or business workflow changed.
-- This adds source-backed caller classification for seven more inventoried tenant-service methods under INV-SVC-008. GAP-01 remains **IN PROGRESS** because the rest of the 407-method method-by-method evidence and exhaustive INV-SVC-007 persisted role × tenant × branch × assigned-resource matrix remain outstanding. GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema.
+- This adds source-backed caller classification for seven more inventoried tenant-service methods under INV-SVC-008. GAP-01 remains **IN PROGRESS** because the rest of the 409-method method-by-method evidence and exhaustive INV-SVC-007 persisted role × tenant × branch × assigned-resource matrix remain outstanding. GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema.
 
 
 ## 56. GAP-01 tenant lifecycle caller inventory correction — 2026-12-08
@@ -741,7 +741,7 @@ No new permission grant, role change, tenant-boundary change, database schema ch
 - The H2 source-scan run exposed previously unlisted production consumers. The exact `get` inventory now includes `MarketplaceEnquiryService.customerRequests` (reads vendor names only for authenticated-customer-owned requests), `PlatformSupportServiceImpl.grant` (after `PLATFORM_SUPPORT_ACCESS` authorization), and `MockSubscriptionBillingJob` (inside the scheduled tenant billing flow), in addition to the six already reviewed adapters.
 - `InboxService` also uses `isActive` inside its package-private inbound-event consume hook. `lockActive` is called by `MarketplaceEnquiryService.submit` after public selected-seller slug resolution and consent validation, by `PlatformConfigurationServiceImpl.put` only after `PLATFORM_CONFIG_MANAGE`, and by `MockSubscriptionBillingJob` before active-subscription processing. The test now pins these source paths rather than treating the scheduled worker as the only caller.
 - These corrections describe existing code paths and do not introduce any new caller, route, provider callback, permission or production behavior. The normal background-entrypoint inventory continues to assert that no webhook/callback route has been exposed.
-- GAP-01 remains **IN PROGRESS** pending the remaining full 407-method INV-SVC-008 evidence and exhaustive INV-SVC-007 persisted role × tenant × branch × assigned-resource matrix. GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema.
+- GAP-01 remains **IN PROGRESS** pending the remaining full 409-method INV-SVC-008 evidence and exhaustive INV-SVC-007 persisted role × tenant × branch × assigned-resource matrix. GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema.
 
 
 ## 57. GAP-01 tenant directory and platform lookup caller evidence — 2026-12-08
@@ -750,7 +750,7 @@ No new permission grant, role change, tenant-boundary change, database schema ch
 - The same test pins `TenantService.search` to `PlatformAdminService.tenants` after `PLATFORM_TENANT_VIEW`, and `TenantService.statusCounts` to `PlatformAdminService.dashboard` after `PLATFORM_ANALYTICS_VIEW`; source-order assertions ensure each permission check remains before the read.
 - Existing `TenantServiceDirectoryValidationTest` directly rejects vendor actors on `search` and `statusCounts` before tenant repository access. Existing `ServiceSlaTrustedCallerInventoryTest` continues to pin `activeVendors` to the scheduled SLA worker and its active/nonblank selector.
 - No production code, role grant, authorization rule, API, tenant boundary, database schema or business workflow changed.
-- This classifies three additional public tenant-service methods under INV-SVC-008. GAP-01 remains **IN PROGRESS** pending the remainder of the 407-method evidence and the exhaustive INV-SVC-007 persisted role × tenant × branch × assigned-resource matrix. GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema.
+- This classifies three additional public tenant-service methods under INV-SVC-008. GAP-01 remains **IN PROGRESS** pending the remainder of the 409-method evidence and the exhaustive INV-SVC-007 persisted role × tenant × branch × assigned-resource matrix. GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema.
 
 
 ## 58. GAP-01 persisted customer warranty ownership selectors — 2026-12-08
@@ -759,7 +759,7 @@ No new permission grant, role change, tenant-boundary change, database schema ch
 - The actual customer warranty list endpoint returns exactly the warranty for the authenticated customer's own paid order. The detail endpoint returns 200 for the customer's own warranty and a non-disclosing 404 when the other customer's warranty ID is supplied, in both directions.
 - This exercises the persisted identity, order-ownership and tenant-qualified warranty path rather than mocked authorization collaborators. The test is transactional and rolls back its fixtures.
 - No production code, authorization grant, tenant policy, API, database schema or warranty business workflow changed.
-- This closes one additional persisted same-tenant × customer-identity × warranty list/detail slice for INV-SVC-007. GAP-01 remains **IN PROGRESS** because the exhaustive protected resource-family/selector cross-product and complete 407-method INV-SVC-008 evidence are still outstanding. GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema.
+- This closes one additional persisted same-tenant × customer-identity × warranty list/detail slice for INV-SVC-007. GAP-01 remains **IN PROGRESS** because the exhaustive protected resource-family/selector cross-product and complete 409-method INV-SVC-008 evidence are still outstanding. GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema.
 
 
 ## 59. GAP-01 stock-receiving direct-denial and branch-selector increment — 2026-12-08
@@ -768,7 +768,7 @@ No new permission grant, role change, tenant-boundary change, database schema ch
 - Direct `list` calls reject customer actors, forged tenant/branch selectors and callers lacking `INVENTORY_VIEW` before receipt or serial-asset repository reads.
 - The existing persisted `RuntimeAuthorizationPersistedRoleTest#persistedRoleIsBoundToSameTenantBranchAndAssignedRegisterResources` test exercises the actual authenticated API with persisted same-tenant actors in separate branches and proves the receipt-list selector returns only the caller's branch records.
 - Updated the method inventory to link the direct denial and persisted selector evidence to `StockReceivingService`. No production authorization code, route, permission, tenant/branch policy, schema, or business workflow changed.
-- This closes a focused direct-denial and persisted selector slice under INV-SVC-007/008 only. GAP-01 remains **IN PROGRESS** until the exhaustive protected resource-family/selector matrix and direct-denial/no-side-effect or source-backed public/trusted caller classification for all 407 inventoried public methods are complete. GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema.
+- This closes a focused direct-denial and persisted selector slice under INV-SVC-007/008 only. GAP-01 remains **IN PROGRESS** until the exhaustive protected resource-family/selector matrix and direct-denial/no-side-effect or source-backed public/trusted caller classification for all 409 inventoried public methods are complete. GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema.
 
 
 ## 60. GAP-01 POS stock-location scope denial increment — 2026-12-08
@@ -777,7 +777,7 @@ No new permission grant, role change, tenant-boundary change, database schema ch
 - Each call is rejected with 403 before `InventoryRepository.activePosStockLocations` or any other inventory repository interaction. This verifies the existing vendor-membership and exact tenant/branch checks at the service boundary without introducing a new permission requirement.
 - The public POS catalogue remains subject to the existing `CatalogService`/POS scope path; the existing public boolean availability projections continue to expose no exact stock quantity.
 - Updated the source-backed InventoryService method inventory with the direct-denial evidence. No production code, permission grant, route, tenant/branch policy, schema or business behavior changed.
-- This closes one additional direct-denial/no-side-effect slice under INV-SVC-008. GAP-01 remains **IN PROGRESS** until the exhaustive persisted resource-family/selector matrix and complete method-by-method direct-denial or public/trusted caller classification for all 407 inventoried public methods are satisfied. GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema.
+- This closes one additional direct-denial/no-side-effect slice under INV-SVC-008. GAP-01 remains **IN PROGRESS** until the exhaustive persisted resource-family/selector matrix and complete method-by-method direct-denial or public/trusted caller classification for all 409 inventoried public methods are satisfied. GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema.
 
 
 ## 61. GAP-01 inventory availability projection caller-boundary increment — 2026-12-08
@@ -786,7 +786,7 @@ No new permission grant, role change, tenant-boundary change, database schema ch
 - The test pins `CartService` as the only current consumer of `CatalogService.onlineAvailableAtLeast` and verifies that the catalog facade checks tenant ACTIVE state, selected-seller eligibility and the configured online branch before reading availability.
 - The test also verifies that the cart view revalidates the persisted cart's authenticated customer owner before requesting the online availability projection. The exposed projection remains boolean-only and does not return exact stock quantities.
 - Updated the InventoryService source method inventory and INV-SVC-002 caller graph. No production code, permission grant, route, schema, or business workflow changed.
-- This adds source-backed caller evidence for two of the 407 inventoried InventoryService methods under INV-SVC-008. GAP-01 remains **IN PROGRESS** pending the rest of the complete 407-method evidence and exhaustive INV-SVC-007 persisted role × tenant × branch × assigned-resource selector matrix. GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema.
+- This adds source-backed caller evidence for two of the 409 inventoried InventoryService methods under INV-SVC-008. GAP-01 remains **IN PROGRESS** pending the rest of the complete 409-method evidence and exhaustive INV-SVC-007 persisted role × tenant × branch × assigned-resource selector matrix. GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema.
 
 ## 62. GAP-01 draft-expiry trusted-worker caller boundary increment — 2026-12-08
 
@@ -794,21 +794,21 @@ No new permission grant, role change, tenant-boundary change, database schema ch
 - The source scan requires the first-100 due-`DRAFT` repository selector and the only production `CheckoutService.expire` invocation to remain inside `DraftExpiryJob`; it pins the compatibility facade's single production delegation to `scheduledCleanup`. It also preserves the scheduler enablement check and catches an unrelated production caller or new public worker method.
 - The expiry source-order assertion requires the dedicated `system:draft-expiry` principal name and `SYSTEM_DRAFT_EXPIRY` authority to be validated, then the tenant to be locked as ACTIVE, before the tenant-qualified draft row is locked. Existing `DraftExpiryAuthorizationTest` covers spoofed-principal denial, worker identity installation and SecurityContext restoration/clearing; `BackgroundEntryPointInventoryTest` pins the single scheduled worker entry point.
 - Updated the service-boundary inventory and GAP-01 register. No production code, permission grant, HTTP route, configuration default, order lifecycle, reservation behavior, tenant boundary or schema changed.
-- This strengthens source-backed trusted-caller classification for the checkout expiry worker and its delegated expiry method only. GAP-01 remains **IN PROGRESS** pending the complete 407-method INV-SVC-008 evidence and exhaustive INV-SVC-007 persisted role × tenant × branch × assigned-resource selector matrix. GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema.
+- This strengthens source-backed trusted-caller classification for the checkout expiry worker and its delegated expiry method only. GAP-01 remains **IN PROGRESS** pending the complete 409-method INV-SVC-008 evidence and exhaustive INV-SVC-007 persisted role × tenant × branch × assigned-resource selector matrix. GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema.
 
 ## 63. GAP-01 subscription grace-expiry trusted-worker caller boundary increment — 2026-12-08
 
 - Added `SubscriptionGraceExpiryTrustedCallerInventoryTest` to pin the package-private subscription grace-expiry component as a single-purpose scheduled worker. The test permits exactly one public method (`expireGrace`), verifies both `@Scheduled` and `@Transactional`, and source-scans production Java to require the worker's type declaration to remain isolated with no direct method invocations from other production components.
 - The source-order checks require the transactional scheduled method to select at most 100 persisted GRACE_PERIOD subscriptions due at the server clock, apply the model's state transition, and persist the attributed `system:subscription-grace-expiry` event in that transaction.
 - Existing `SubscriptionGraceExpiryJobTest` and `SubscriptionGraceExpiryPersistenceTest` continue to cover idempotent suspension, due-versus-future selection and persisted event attribution. No production code, billing behavior, subscription state machine, permissions, API, tenant boundary or schema changed.
-- This adds explicit trusted-scheduler caller classification for the grace-expiry worker under INV-SVC-008. GAP-01 remains **IN PROGRESS** pending all remaining 407-method classifications and exhaustive INV-SVC-007 persisted role × tenant × branch × assigned-resource selector coverage. GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema.
+- This adds explicit trusted-scheduler caller classification for the grace-expiry worker under INV-SVC-008. GAP-01 remains **IN PROGRESS** pending all remaining 409-method classifications and exhaustive INV-SVC-007 persisted role × tenant × branch × assigned-resource selector coverage. GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema.
 
 ## 64. GAP-01 mock subscription billing trusted-worker caller boundary increment — 2026-12-08
 
 - Added `MockSubscriptionBillingTrustedCallerInventoryTest` to pin the package-private mock billing component as a single-purpose scheduled worker. It permits exactly one public method (`runDueBilling`), verifies `@Scheduled` and `@Transactional`, and source-scans production code to require no direct invocation of the worker method from another component.
 - The test pins the opt-in configuration contract, the immediate return before repository work when disabled, the bounded selection of at most 50 ACTIVE subscription candidates, and the ACTIVE tenant lock before any per-subscription billing processing.
 - Existing `MockSubscriptionBillingJobPolicyTest` continues to cover local/test-only activation and explicit non-test opt-in; `TenantLifecycleTrustedCallerInventoryTest` pins the worker's existing tenant-lock and tenant-summary call sites. No production code, payment integration, invoice behavior, subscription lifecycle, permissions, API, tenant boundary or schema changed.
-- This adds explicit trusted-scheduler caller classification for the mock billing worker under INV-SVC-008. GAP-01 remains **IN PROGRESS** pending all remaining 407-method classifications and exhaustive INV-SVC-007 persisted role × tenant × branch × assigned-resource selector coverage. GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema.
+- This adds explicit trusted-scheduler caller classification for the mock billing worker under INV-SVC-008. GAP-01 remains **IN PROGRESS** pending all remaining 409-method classifications and exhaustive INV-SVC-007 persisted role × tenant × branch × assigned-resource selector coverage. GAP-02 remains **ACCEPTED** for the unchanged consolidated V1 schema.
 
 ## 65. GAP-01 integration outbox trusted caller boundary increment — 2026-12-08
 

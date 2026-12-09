@@ -2456,6 +2456,87 @@ class ServiceBoundaryMethodInventoryTest {
     }
 
     @Test
+    void saleDiscountServiceRequiresVendorTenantAndGrantBeforePolicyRead() throws Exception {
+        Path inventory = locateInventory();
+        Path repositoryRoot = inventory.getParent().getParent().getParent();
+        Path testRoot = repositoryRoot.resolve("backend/src/test/java");
+        Path mainRoot = repositoryRoot.resolve("backend/src/main/java");
+        Path serviceFile = mainRoot.resolve("com/saumya/pos/checkout/SaleDiscountService.java");
+        Path checkoutFile = mainRoot.resolve("com/saumya/pos/checkout/CheckoutService.java");
+        Path testFile = testRoot.resolve("com/saumya/pos/SaleDiscountServiceTest.java");
+        Path matrix = inventory.getParent().resolve("GAP-01_AUTHORIZATION_MATRIX.md");
+        assertThat(serviceFile).isRegularFile();
+        assertThat(checkoutFile).isRegularFile();
+        assertThat(testFile).isRegularFile();
+        assertThat(matrix).isRegularFile();
+
+        String service = Files.readString(serviceFile);
+        assertInSourceOrder(service,
+            "SaleDiscountService#calculate must resolve the current actor, verify active vendor membership, require POS_DISCOUNT_APPLY and bind the caller-supplied tenant before policy reads",
+            "var actor=authorization.current();",
+            "actor.requireVendorMembership();",
+            "actor.requirePermission(\"POS_DISCOUNT_APPLY\");",
+            "actor.requireTenant(tenant);",
+            "var maximum=policy.maximum(tenant);");
+
+        String tests = Files.readString(testFile);
+        String noDiscount = referencedTestBody(tests,"zeroDiscountNeedsNoOverridePermission");
+        assertThat(noDiscount).contains("service.calculate(1,lines,null)","verifyNoInteractions(authorization)");
+        String customerDenied = referencedTestBody(tests,
+            "customerActorWithForgedDiscountGrantIsRejectedBeforeTenantPolicyRead");
+        assertThat(customerDenied).contains("POS_DISCOUNT_APPLY","service.calculate(1,lines,request())","policyReads).isZero()");
+        String tenantDenied = referencedTestBody(tests,"vendorTenantMismatchIsRejectedBeforeTenantPolicyRead");
+        assertThat(tenantDenied).contains("service.calculate(8,lines,request())","policyReads).isZero()");
+        String missingGrant = referencedTestBody(tests,"missingPermissionDeniesAppliedDiscountBeforeTenantPolicyRead");
+        assertThat(missingGrant).contains("service.calculate(1,lines,request())","policyReads).isZero()");
+
+        String checkout = Files.readString(checkoutFile);
+        assertThat(checkout).contains(
+            "retail.authorize(scope,username,\"POS_VIEW\",\"POS_SALE_CREATE\")",
+            "retail.authorize(scope,username,\"POS_SALE_CREATE\",\"POS_TENDER_CASH_RECORD\",\"POS_RECEIPT_VIEW\")",
+            "private Draft create(",
+            "discounts.calculate(");
+        assertInSourceOrder(checkout,
+            "CheckoutService.pos must authorize its POS scope before reserving a draft and invoking the discount calculator",
+            "public Draft pos(String username, String clientKey, PosDraft request)",
+            "retail.authorize(scope,username,\"POS_VIEW\",\"POS_SALE_CREATE\")",
+            "return reservePos(scope, clientKey, request,");
+        assertInSourceOrder(checkout,
+            "CheckoutService.cashSale must authorize sale/tender/receipt grants before reserving a draft and invoking the discount calculator",
+            "public Map<String, Object> cashSale(String username, String clientKey, CashSale request)",
+            "retail.authorize(scope,username,\"POS_SALE_CREATE\",\"POS_TENDER_CASH_RECORD\",\"POS_RECEIPT_VIEW\")",
+            "var draft=reservePos(");
+        List<Path> discountCallers = new ArrayList<>();
+        try (var files = Files.walk(mainRoot)) {
+            for (Path file : files.filter(path -> path.toString().endsWith(".java")).toList()) {
+                if (Files.readString(file).contains("discounts.calculate(")) discountCallers.add(file);
+            }
+        }
+        assertThat(discountCallers).containsExactly(checkoutFile);
+
+        List<String> matrixLines = Files.readAllLines(matrix);
+        String methodRow = matrixLines.stream()
+            .filter(line -> line.startsWith("| `SaleDiscountService#calculate`")).findFirst()
+            .orElseThrow(() -> new AssertionError("Missing SaleDiscountService#calculate crosswalk row"));
+        assertThat(methodRow).contains(
+            "SaleDiscountServiceTest#customerActorWithForgedDiscountGrantIsRejectedBeforeTenantPolicyRead",
+            "SaleDiscountServiceTest#vendorTenantMismatchIsRejectedBeforeTenantPolicyRead",
+            "ServiceBoundaryMethodInventoryTest#saleDiscountServiceRequiresVendorTenantAndGrantBeforePolicyRead",
+            "TRUSTED POS CHECKOUT PORT");
+        String evidenceRow = matrixLines.stream().filter(line -> line.startsWith("| `EVID-046` |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing EVID-046"));
+        assertThat(evidenceRow).contains(
+            "SaleDiscountServiceTest#customerActorWithForgedDiscountGrantIsRejectedBeforeTenantPolicyRead",
+            "SaleDiscountServiceTest#vendorTenantMismatchIsRejectedBeforeTenantPolicyRead",
+            "ServiceBoundaryMethodInventoryTest#saleDiscountServiceRequiresVendorTenantAndGrantBeforePolicyRead");
+        String inventoryText = Files.readString(inventory);
+        assertThat(inventoryText).contains(
+            "SaleDiscountServiceTest#customerActorWithForgedDiscountGrantIsRejectedBeforeTenantPolicyRead",
+            "ServiceBoundaryMethodInventoryTest#saleDiscountServiceRequiresVendorTenantAndGrantBeforePolicyRead",
+            "### 10.92");
+    }
+
+    @Test
     void everyPersistedRuntimeScenarioHasAnExplicitActorProfile() throws Exception {
         Path inventory = locateInventory();
         Path repositoryRoot = inventory.getParent().getParent().getParent();

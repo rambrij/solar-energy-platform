@@ -1491,10 +1491,11 @@ class ServiceBoundaryMethodInventoryTest {
             }
 
             String methodKey = serviceName + "#report";
-            String row = rows.subList(start, end).stream()
+            List<String> serviceRows = rows.subList(start, end).stream()
                 .filter(line -> line.startsWith("| `" + methodKey + "`"))
-                .findFirst().orElseThrow(() -> new AssertionError("Missing crosswalk row " + methodKey));
-            String[] cells = row.split("\\|", -1);
+                .toList();
+            assertThat(serviceRows).as("one crosswalk row for %s", methodKey).hasSize(1);
+            String[] cells = serviceRows.getFirst().split("\\|", -1);
             assertThat(cells).hasSizeGreaterThan(6);
             assertThat(cells[5].trim().replace(String.valueOf((char) 96), ""))
                 .startsWith("DIRECT DENIAL");
@@ -1503,9 +1504,6 @@ class ServiceBoundaryMethodInventoryTest {
                     .contains(serviceName + "AuthorizationBoundaryTest#" + testMethod);
             }
             assertThat(cells[4]).contains(persistedAnchors.get(serviceName));
-            assertThat(rows.subList(start, end).stream()
-                .filter(line -> line.startsWith("| `" + methodKey + "`")))
-                .hasSize(1);
         }
     }
 

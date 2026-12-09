@@ -2561,7 +2561,7 @@ class ServiceBoundaryMethodInventoryTest {
 
         assertThat(viewOnly).contains("create(", "assign(", "HttpStatus.FORBIDDEN",
             "verifyNoInteractions(db,orders,outbox)");
-        assertThat(unrelatedGrant).contains("vendorList()", "HttpStatus.FORBIDDEN",
+        assertThat(unrelatedGrant).contains("service()::vendorList", "HttpStatus.FORBIDDEN",
             "verifyNoInteractions(db,orders,outbox)");
         assertThat(selectors).contains("eligibleAssignees()", "vendorGet(", "recordNote(",
             "HttpStatus.FORBIDDEN", "verifyNoInteractions(db,orders,outbox,serviceSla)");

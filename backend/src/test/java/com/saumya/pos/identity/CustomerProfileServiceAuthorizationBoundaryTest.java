@@ -31,6 +31,24 @@ class CustomerProfileServiceAuthorizationBoundaryTest {
         verifyNoInteractions(customers);
     }
 
+    @Test
+    void vendorActorCannotReadOrUpdateCustomerProfileBeforeRepositoryAccess() {
+        var authorization = mock(AuthorizationContext.class);
+        when(authorization.current()).thenReturn(new AuthorizationContext.Context(
+            "vendor-operator", 91001L, 91001L, "vendor-membership",
+            Set.of("PRODUCT_VIEW"), false, false, true));
+        var customers = mock(CustomerRepository.class);
+        var access = new CustomerAccess(customers, authorization);
+        var profiles = new CustomerProfileService(access, customers);
+
+        assertForbidden(() -> profiles.read("vendor-operator"));
+        assertForbidden(() -> profiles.update(
+            "vendor-operator", new CustomerProfileService.Update("Forged vendor profile")));
+
+        verify(authorization, org.mockito.Mockito.times(2)).current();
+        verifyNoInteractions(customers);
+    }
+
     private static void assertForbidden(
             org.assertj.core.api.ThrowableAssert.ThrowingCallable operation) {
         assertThatThrownBy(operation)

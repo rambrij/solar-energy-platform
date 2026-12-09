@@ -1176,3 +1176,10 @@ No new permission grant, role change, tenant-boundary change, database schema ch
 - No production source, report calculations, permission grant, route, tenant query, API contract or schema changed.
 - This closes two additional INV-SVC-008 method entries. GAP-01 remains **IN PROGRESS — NOT ACCEPTANCE-COMPLETE** pending the exhaustive INV-SVC-007 actor/tenant/branch/resource-selector matrix and the remaining INV-SVC-008 method-level or source-backed caller evidence.
 
+## 113. GAP-01 customer profile identity and actor-boundary evidence — 2026-12-09
+
+- Added `RuntimeAuthorizationPersistedRoleTest#persistedCustomerProfilesRemainBoundToAuthenticatedGlobalIdentity`: two persisted customer identities use real login/JWT sessions to read and update the global customer profile endpoint. Forged username, user ID, customer ID and tenant headers do not redirect either profile read; Customer A's update changes only Customer A's profile row, and Customer B's profile remains unchanged. Added three corresponding runtime scenarios; the route-policy and actor-profile totals remain 285 and 22, while persisted runtime scenarios increase from 95 to 98.
+- Added a real-`CustomerAccess` Vendor-actor denial for both `CustomerProfileService#read` and `#update`; each returns exact HTTP 403 before any `CustomerRepository` interaction. Added `ServiceBoundaryMethodInventoryTest#customerProfileServiceMethodsPairIdentityAndActorDenialsBeforeRepositoryAccess` to bind both method entries to the identity-mismatch denial, the Vendor-actor denial and the no-collaborator assertion. Updated §9, `EVID-038` and both method crosswalk rows.
+- Test and evidence documentation only; no production actor resolution, customer ownership, permission, API route, tenant boundary, schema or business rule changed.
+- This closes one persisted global-customer profile selector slice and two INV-SVC-008 method entries. GAP-01 remains **IN PROGRESS — NOT ACCEPTANCE-COMPLETE** pending the full INV-SVC-007 protected-route/resource cross-product and method-by-method direct-denial or source-backed public/trusted/delegated caller evidence for all remaining inventoried public methods.
+

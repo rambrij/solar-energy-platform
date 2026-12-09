@@ -1374,6 +1374,71 @@ class ServiceBoundaryMethodInventoryTest {
 
 
     @Test
+    void customerProfileServiceMethodsPairIdentityAndActorDenialsBeforeRepositoryAccess() throws Exception {
+        Path inventory = locateInventory();
+        Path repositoryRoot = inventory.getParent().getParent().getParent();
+        Path testRoot = repositoryRoot.resolve("backend/src/test/java");
+        Path testFile = testRoot.resolve(
+            "com/saumya/pos/identity/CustomerProfileServiceAuthorizationBoundaryTest.java");
+        Path matrix = inventory.getParent().resolve("GAP-01_AUTHORIZATION_MATRIX.md");
+        assertThat(testFile).isRegularFile();
+        assertThat(matrix).isRegularFile();
+
+        String source = Files.readString(testFile);
+        String identityDenial = referencedTestBody(
+            source, "mismatchedAuthenticatedCustomerCannotReadOrUpdateAnotherUsernameBeforeRepositoryAccess");
+        String vendorDenial = referencedTestBody(
+            source, "vendorActorCannotReadOrUpdateCustomerProfileBeforeRepositoryAccess");
+        String denialHelper = referencedTestBody(source, "assertForbidden");
+
+        assertThat(identityDenial)
+            .contains("profiles.read(\"attacker\")", "profiles.update(",
+                "assertForbidden", "verifyNoInteractions(customers)");
+        assertThat(vendorDenial)
+            .contains("profiles.read(\"vendor-operator\")",
+                "profiles.update(", "assertForbidden", "verifyNoInteractions(customers)");
+        assertThat(denialHelper)
+            .contains("assertThatThrownBy(operation)", ".isEqualTo(403)");
+
+        List<String> rows = Files.readAllLines(matrix);
+        int start = rows.indexOf("## 5. Method-level evidence crosswalk");
+        int end = rows.indexOf("## 6. INV-SVC-008 method-level acceptance rules");
+        assertThat(start).isGreaterThanOrEqualTo(0);
+        assertThat(end).isGreaterThan(start);
+
+        var required = new TreeSet<String>();
+        int checkedRows = 0;
+        for (String line : rows.subList(start, end)) {
+            if (!line.startsWith("| `CustomerProfileService#")) continue;
+            String[] cells = line.split("\\|", -1);
+            assertThat(cells).hasSizeGreaterThan(6);
+            String methodKey = cells[1].trim().replace(String.valueOf((char) 96), "");
+            String methodName = methodKey.substring(methodKey.lastIndexOf('#') + 1);
+            assertThat(cells[5].trim().replace(String.valueOf((char) 96), ""))
+                .startsWith("DIRECT DENIAL");
+            assertThat(cells[4])
+                .contains(
+                    "CustomerProfileServiceAuthorizationBoundaryTest#mismatchedAuthenticatedCustomerCannotReadOrUpdateAnotherUsernameBeforeRepositoryAccess",
+                    "CustomerProfileServiceAuthorizationBoundaryTest#vendorActorCannotReadOrUpdateCustomerProfileBeforeRepositoryAccess",
+                    "ServiceBoundaryMethodInventoryTest#customerProfileServiceMethodsPairIdentityAndActorDenialsBeforeRepositoryAccess");
+            assertThat(invocationOrReference(identityDenial, methodName))
+                .as("%s must be invoked by the identity-mismatch denial test", methodKey)
+                .isTrue();
+            assertThat(invocationOrReference(vendorDenial, methodName))
+                .as("%s must be invoked by the wrong-actor denial test", methodKey)
+                .isTrue();
+            required.add(methodKey);
+            checkedRows++;
+        }
+
+        assertThat(checkedRows).isEqualTo(2);
+        assertThat(required).containsExactlyInAnyOrder(
+            "CustomerProfileService#read",
+            "CustomerProfileService#update");
+    }
+
+
+    @Test
     void vendorTenantProfileMethodEvidencePairsBothOperationDenialsAndActorBoundary() throws Exception {
         Path inventory = locateInventory();
         Path repositoryRoot = inventory.getParent().getParent().getParent();

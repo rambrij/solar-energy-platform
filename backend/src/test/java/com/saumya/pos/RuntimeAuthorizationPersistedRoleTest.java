@@ -2561,6 +2561,77 @@ class RuntimeAuthorizationPersistedRoleTest {
     }
 
     @Test
+    @org.springframework.transaction.annotation.Transactional
+    void persistedCustomerProfilesRemainBoundToAuthenticatedGlobalIdentity() throws Exception {
+        String customerA = "runtime.customer-profile.a@example.test";
+        String customerB = "runtime.customer-profile.b@example.test";
+        String passwordA = "RuntimeCustomerProfilePasswordA!2026";
+        String passwordB = "RuntimeCustomerProfilePasswordB!2026";
+
+        long userAId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM users", Long.class);
+        db.update("INSERT INTO users(id,username,password_hash,enabled) VALUES(?,?,?,TRUE)",
+            userAId, customerA, passwords.encode(passwordA));
+        long profileAId = db.queryForObject(
+            "SELECT COALESCE(MAX(id),0)+1 FROM customer_profiles", Long.class);
+        db.update("INSERT INTO customer_profiles(id,user_id,display_name) VALUES(?,?,?)",
+            profileAId, userAId, "Customer Profile A Secret");
+
+        long userBId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM users", Long.class);
+        db.update("INSERT INTO users(id,username,password_hash,enabled) VALUES(?,?,?,TRUE)",
+            userBId, customerB, passwords.encode(passwordB));
+        long profileBId = db.queryForObject(
+            "SELECT COALESCE(MAX(id),0)+1 FROM customer_profiles", Long.class);
+        db.update("INSERT INTO customer_profiles(id,user_id,display_name) VALUES(?,?,?)",
+            profileBId, userBId, "Customer Profile B Secret");
+
+        String tokenA = bearerToken(customerA, passwordA);
+        String tokenB = bearerToken(customerB, passwordB);
+
+        JsonNode profileA = json.readTree(mvc.perform(get("/api/v1/customer/profile")
+                .param("username", customerB)
+                .header("X-User-ID", customerB)
+                .header("X-Customer-ID", Long.toString(profileBId))
+                .header("X-Tenant-ID", "91002")
+                .header("Authorization", "Bearer " + tokenA))
+            .andExpect(status().isOk())
+            .andReturn().getResponse().getContentAsString());
+        assertThat(profileA.path("id").asLong()).isEqualTo(profileAId);
+        assertThat(profileA.path("email").asText()).isEqualTo(customerA);
+        assertThat(profileA.path("displayName").asText()).isEqualTo("Customer Profile A Secret");
+        assertThat(profileA.toString()).doesNotContain(customerB, "Customer Profile B Secret");
+
+        mvc.perform(put("/api/v1/customer/profile").with(csrf())
+                .param("username", customerB)
+                .header("X-User-ID", customerB)
+                .header("X-Customer-ID", Long.toString(profileBId))
+                .header("X-Tenant-ID", "91002")
+                .header("Authorization", "Bearer " + tokenA)
+                .contentType(APPLICATION_JSON)
+                .content(json.writeValueAsString(Map.of("displayName", "Customer A Updated"))))
+            .andExpect(status().isOk());
+
+        assertThat(db.queryForObject(
+            "SELECT display_name FROM customer_profiles WHERE id=?", String.class, profileAId))
+            .isEqualTo("Customer A Updated");
+        assertThat(db.queryForObject(
+            "SELECT display_name FROM customer_profiles WHERE id=?", String.class, profileBId))
+            .isEqualTo("Customer Profile B Secret");
+
+        JsonNode profileBAfter = json.readTree(mvc.perform(get("/api/v1/customer/profile")
+                .param("username", customerA)
+                .header("X-User-ID", customerA)
+                .header("X-Customer-ID", Long.toString(profileAId))
+                .header("X-Tenant-ID", "91001")
+                .header("Authorization", "Bearer " + tokenB))
+            .andExpect(status().isOk())
+            .andReturn().getResponse().getContentAsString());
+        assertThat(profileBAfter.path("id").asLong()).isEqualTo(profileBId);
+        assertThat(profileBAfter.path("email").asText()).isEqualTo(customerB);
+        assertThat(profileBAfter.path("displayName").asText()).isEqualTo("Customer Profile B Secret");
+        assertThat(profileBAfter.toString()).doesNotContain(customerA, "Customer A Updated");
+    }
+
+    @Test
     void removingPersistedRoleAssignmentImmediatelyRemovesEffectivePermission() throws Exception {
         String token = bearerToken();
         mvc.perform(get("/api/v1/vendor/roles").header("Authorization", "Bearer " + token))

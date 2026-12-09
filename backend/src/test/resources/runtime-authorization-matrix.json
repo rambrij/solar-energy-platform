@@ -956,6 +956,36 @@
       "expected": 403,
       "test": "RuntimeAuthorizationPersistedRoleTest#everyMappedMutationRejectsPersistedViewOnlyActorBeforeAnySideEffect",
       "sideEffect": "tenant_profile_audit_events and tenant_subscriptions counts remain unchanged; the view-only actor cannot update the vendor tenant profile."
+    },
+    {
+      "id": "P006-CUSTOMER-PROFILE-A-SELF-READ",
+      "actor": "CUSTOMER_A",
+      "endpoint": "GET /api/v1/customer/profile",
+      "permission": "CUSTOMER",
+      "scope": "PERSISTED_GLOBAL_CUSTOMER_PROFILE_SELF",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCustomerProfilesRemainBoundToAuthenticatedGlobalIdentity",
+      "assertion": "Customer A receives only the profile resolved from its authenticated identity even when query and user/customer/tenant headers name Customer B."
+    },
+    {
+      "id": "P006-CUSTOMER-PROFILE-A-SELF-UPDATE",
+      "actor": "CUSTOMER_A",
+      "endpoint": "PUT /api/v1/customer/profile",
+      "permission": "CUSTOMER",
+      "scope": "PERSISTED_GLOBAL_CUSTOMER_PROFILE_SELF_AND_ROW_LOCK",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCustomerProfilesRemainBoundToAuthenticatedGlobalIdentity",
+      "assertion": "Customer A can update its own profile; forged query/header selectors naming Customer B do not alter Customer B's profile row."
+    },
+    {
+      "id": "P006-CUSTOMER-PROFILE-B-SELF-READ",
+      "actor": "CUSTOMER_B",
+      "endpoint": "GET /api/v1/customer/profile",
+      "permission": "CUSTOMER",
+      "scope": "PERSISTED_GLOBAL_CUSTOMER_PROFILE_SELF",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCustomerProfilesRemainBoundToAuthenticatedGlobalIdentity",
+      "assertion": "Customer B receives only its own profile despite query and user/customer/tenant headers naming Customer A."
     }
   ],
   "notApplicableResources": [

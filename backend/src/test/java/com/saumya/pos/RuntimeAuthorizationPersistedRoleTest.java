@@ -1030,8 +1030,31 @@ class RuntimeAuthorizationPersistedRoleTest {
                   (?,91001,?,CURRENT_TIMESTAMP,'RUNTIME_TEST')
             """, relationshipA, profileAId, relationshipB, profileBId);
 
+        db.update("""
+            INSERT INTO tenants(id,name,slug,legal_name,lifecycle_status)
+            VALUES(91002,'Runtime Marketplace Vendor B','runtime-marketplace-vendor-b',
+                   'Runtime Marketplace Vendor B','ACTIVE')
+            """);
+        db.update("INSERT INTO branches(id,tenant_id,name) VALUES(91002,91002,'Runtime Marketplace Branch B')");
+        String tenantBEmployee = "runtime.marketplace.vendor.b." + UUID.randomUUID() + "@example.test";
+        long tenantBUserId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM users",Long.class);
+        db.update("INSERT INTO users(id,username,password_hash,enabled) VALUES(?,?,?,TRUE)",
+            tenantBUserId,tenantBEmployee,passwords.encode("RuntimeMarketplaceVendorB!2026"));
+        db.update("INSERT INTO employees(username,tenant_id,branch_id,enabled) VALUES(?,91002,91002,TRUE)",
+            tenantBEmployee);
+        String relationshipASecondVendor = UUID.randomUUID().toString();
+        db.update("""
+            INSERT INTO tenant_customers(id,tenant_id,customer_id,consent_at,provenance)
+            VALUES(?,91002,?,CURRENT_TIMESTAMP,'RUNTIME_TEST')
+            """,relationshipASecondVendor,profileAId);
         String emailA = "runtime.marketplace.a." + UUID.randomUUID() + "@example.test";
         String emailB = "runtime.marketplace.b." + UUID.randomUUID() + "@example.test";
+        String emailASecondVendor = "runtime.marketplace.a.vendor.b." + UUID.randomUUID() + "@example.test";
+        db.update("""
+            INSERT INTO marketplace_enquiries
+                (tenant_id,customer_id,contact_name,contact_email,message,consent_at,requester_hash)
+            VALUES(91002,?,?,?,'Customer A private Marketplace request - Vendor B',CURRENT_TIMESTAMP,?)
+            """,profileAId,"Marketplace customer A Vendor B",emailASecondVendor,"c".repeat(64));
         db.update("""
             INSERT INTO marketplace_enquiries
                 (tenant_id,customer_id,contact_name,contact_email,message,consent_at,requester_hash)
@@ -1047,6 +1070,9 @@ class RuntimeAuthorizationPersistedRoleTest {
         long enquiryB = db.queryForObject(
             "SELECT id FROM marketplace_enquiries WHERE tenant_id=91001 AND contact_email=?",
             Long.class, emailB);
+        long enquiryASecondVendor = db.queryForObject(
+            "SELECT id FROM marketplace_enquiries WHERE tenant_id=91002 AND contact_email=?",
+            Long.class,emailASecondVendor);
 
         java.sql.Timestamp scheduledAt = java.sql.Timestamp.from(
             Instant.parse("2037-01-01T00:00:00Z"));
@@ -1064,20 +1090,32 @@ class RuntimeAuthorizationPersistedRoleTest {
         long surveyB = db.queryForObject(
             "SELECT id FROM site_surveys WHERE tenant_id=91001 AND enquiry_id=?",
             Long.class, enquiryB);
+        db.update("""
+            INSERT INTO site_surveys(tenant_id,enquiry_id,site_address,scheduled_at,status,
+                assigned_to,created_by,updated_by,created_at,updated_at,version)
+            VALUES(91002,?,?,?,'SCHEDULED',?,?,?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,0)
+            """,enquiryASecondVendor,"Customer A Vendor B site",scheduledAt,
+                tenantBEmployee,tenantBEmployee,tenantBEmployee);
+        long surveyASecondVendor = db.queryForObject(
+            "SELECT id FROM site_surveys WHERE tenant_id=91002 AND enquiry_id=?",
+            Long.class,enquiryASecondVendor);
 
         String tokenA = bearerToken(customerA, passwordA);
         String tokenB = bearerToken(customerB, passwordB);
 
         JsonNode requestsA = json.readTree(mvc.perform(get("/api/v1/customer/requests")
-                .header("Authorization", "Bearer " + tokenA))
+                .header("Authorization", "Bearer " + tokenA)
+                .header("X-Tenant-ID","91001"))
             .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
-        assertThat(requestsA).hasSize(1);
-        assertThat(requestsA.get(0).path("id").asLong()).isEqualTo(enquiryA);
-        assertThat(requestsA.toString()).contains("Customer A private Marketplace request")
+        assertThat(requestsA).hasSize(2);
+        assertThat(requestsA.toString()).contains(
+            "Customer A private Marketplace request",
+            "Customer A private Marketplace request - Vendor B")
             .doesNotContain("Customer B private Marketplace request");
 
         JsonNode requestsB = json.readTree(mvc.perform(get("/api/v1/customer/requests")
-                .header("Authorization", "Bearer " + tokenB))
+                .header("Authorization", "Bearer " + tokenB)
+                .header("X-Tenant-ID","91002"))
             .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
         assertThat(requestsB).hasSize(1);
         assertThat(requestsB.get(0).path("id").asLong()).isEqualTo(enquiryB);
@@ -1091,6 +1129,21 @@ class RuntimeAuthorizationPersistedRoleTest {
         assertThat(ownRequest).hasSize(1);
         assertThat(ownRequest.get(0).path("id").asLong()).isEqualTo(enquiryA);
 
+        JsonNode ownSecondVendorRequest = json.readTree(mvc.perform(get("/api/v1/customer/requests")
+                .param("request",String.valueOf(enquiryASecondVendor))
+                .header("Authorization","Bearer " + tokenA)
+                .header("X-Tenant-ID","91001"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(ownSecondVendorRequest).hasSize(1);
+        assertThat(ownSecondVendorRequest.get(0).path("id").asLong()).isEqualTo(enquiryASecondVendor);
+
+        JsonNode peerSecondVendorRequest = json.readTree(mvc.perform(get("/api/v1/customer/requests")
+                .param("request",String.valueOf(enquiryASecondVendor))
+                .header("Authorization","Bearer " + tokenB)
+                .header("X-Tenant-ID","91002"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(peerSecondVendorRequest).isEmpty();
+
         JsonNode guessedPeerRequest = json.readTree(mvc.perform(get("/api/v1/customer/requests")
                 .param("request", String.valueOf(enquiryB))
                 .header("Authorization", "Bearer " + tokenA))
@@ -1103,6 +1156,20 @@ class RuntimeAuthorizationPersistedRoleTest {
                 .contentType(APPLICATION_JSON)
                 .content(confirm))
             .andExpect(status().isOk());
+
+        mvc.perform(post("/api/v1/customer/site-surveys/" + surveyASecondVendor + "/confirmation").with(csrf())
+                .header("Authorization","Bearer " + tokenA)
+                .header("X-Tenant-ID","91001")
+                .contentType(APPLICATION_JSON)
+                .content(confirm))
+            .andExpect(status().isOk());
+
+        mvc.perform(post("/api/v1/customer/site-surveys/" + surveyASecondVendor + "/confirmation").with(csrf())
+                .header("Authorization","Bearer " + tokenB)
+                .header("X-Tenant-ID","91002")
+                .contentType(APPLICATION_JSON)
+                .content(confirm))
+            .andExpect(status().isNotFound());
 
         mvc.perform(post("/api/v1/customer/site-surveys/" + surveyB + "/confirmation").with(csrf())
                 .header("Authorization", "Bearer " + tokenA)
@@ -1119,6 +1186,9 @@ class RuntimeAuthorizationPersistedRoleTest {
         assertThat(db.queryForObject(
             "SELECT status FROM site_surveys WHERE tenant_id=91001 AND id=?",
             String.class, surveyB)).isEqualTo("SCHEDULED");
+        assertThat(db.queryForObject(
+            "SELECT customer_confirmed_at FROM site_surveys WHERE tenant_id=91002 AND id=?",
+            java.sql.Timestamp.class,surveyASecondVendor)).isNotNull();
     }
 
 

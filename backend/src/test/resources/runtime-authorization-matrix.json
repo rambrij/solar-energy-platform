@@ -1761,6 +1761,56 @@
       "expected": 404,
       "test": "RuntimeAuthorizationPersistedRoleTest#persistedCustomerShipmentFeedTrackingAndSerialSelectorsStayInsideOwnedOrders",
       "assertion": "Customer B receives non-disclosing 404 for Customer A's Tenant B serial asset."
+    },
+    {
+      "id": "GAP01-CUSTOMER-MARKETPLACE-REQUESTS-CROSS-VENDOR-LIST-OWN",
+      "actor": "CUSTOMER",
+      "endpoint": "GET /api/v1/customer/requests",
+      "permission": "CUSTOMER",
+      "scope": "GLOBAL_CUSTOMER_A_OWN_MARKETPLACE_REQUESTS_IN_TENANTS_91001_AND_91002_WITH_FORGED_TENANT_91001_HEADER",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCustomerMarketplaceRequestAndSurveySelectorsStayInsideOwnedRequests",
+      "assertion": "Customer A receives only its own Tenant A and Tenant B Marketplace requests despite a forged Tenant A header; Customer B's request remains absent."
+    },
+    {
+      "id": "GAP01-CUSTOMER-MARKETPLACE-REQUESTS-CROSS-VENDOR-ID-OWN",
+      "actor": "CUSTOMER",
+      "endpoint": "GET /api/v1/customer/requests",
+      "permission": "CUSTOMER",
+      "scope": "GLOBAL_CUSTOMER_A_OPTIONAL_REQUEST_SELECTOR_FOR_OWN_TENANT_91002_REQUEST_WITH_FORGED_TENANT_91001_HEADER",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCustomerMarketplaceRequestAndSurveySelectorsStayInsideOwnedRequests",
+      "assertion": "Customer A's optional request-ID selector returns its own Tenant B Marketplace request even when the request header names Tenant A."
+    },
+    {
+      "id": "GAP01-CUSTOMER-MARKETPLACE-REQUESTS-CROSS-VENDOR-ID-PEER-EMPTY",
+      "actor": "WRONG_CUSTOMER",
+      "endpoint": "GET /api/v1/customer/requests",
+      "permission": "CUSTOMER",
+      "scope": "GLOBAL_CUSTOMER_B_OPTIONAL_REQUEST_SELECTOR_FOR_CUSTOMER_A_TENANT_91002_REQUEST",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCustomerMarketplaceRequestAndSurveySelectorsStayInsideOwnedRequests",
+      "assertion": "Customer B's guessed request-ID selector returns an empty list for Customer A's Tenant B Marketplace request."
+    },
+    {
+      "id": "GAP01-CUSTOMER-MARKETPLACE-SURVEY-CROSS-VENDOR-CONFIRM-OWN",
+      "actor": "CUSTOMER",
+      "endpoint": "POST /api/v1/customer/site-surveys/{id}/confirmation",
+      "permission": "CUSTOMER",
+      "scope": "GLOBAL_CUSTOMER_A_OWN_TENANT_91002_SURVEY_CONFIRMATION_WITH_FORGED_TENANT_91001_HEADER",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCustomerMarketplaceRequestAndSurveySelectorsStayInsideOwnedRequests",
+      "assertion": "Customer A confirms its own Vendor B survey despite a forged Tenant A header; the Tenant B survey confirmation timestamp changes only for Customer A's owned survey."
+    },
+    {
+      "id": "GAP01-CUSTOMER-MARKETPLACE-SURVEY-CROSS-VENDOR-CONFIRM-PEER-DENIED",
+      "actor": "WRONG_CUSTOMER",
+      "endpoint": "POST /api/v1/customer/site-surveys/{id}/confirmation",
+      "permission": "CUSTOMER",
+      "scope": "GLOBAL_CUSTOMER_B_ATTEMPTS_CUSTOMER_A_TENANT_91002_SURVEY",
+      "expected": 404,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCustomerMarketplaceRequestAndSurveySelectorsStayInsideOwnedRequests",
+      "assertion": "Customer B receives non-disclosing 404 for Customer A's Tenant B site survey and the survey remains unchanged."
     }
   ],
   "notApplicableResources": [

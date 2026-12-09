@@ -2976,6 +2976,65 @@ class ServiceBoundaryMethodInventoryTest {
     }
 
     @Test
+    void marketplaceCustomerSelectorsPairCrossVendorIdentityWithSurveyOwnership() throws Exception {
+        Path inventory = locateInventory();
+        Path repositoryRoot = inventory.getParent().getParent().getParent();
+        Path runtimeFile = repositoryRoot.resolve(
+            "backend/src/test/java/com/saumya/pos/RuntimeAuthorizationPersistedRoleTest.java");
+        Path matrixFile = repositoryRoot.resolve("backend/src/test/resources/runtime-authorization-matrix.json");
+        Path gapFile = inventory.getParent().resolve("GAP-01_AUTHORIZATION_MATRIX.md");
+        assertThat(runtimeFile).isRegularFile();
+        assertThat(matrixFile).isRegularFile();
+        assertThat(gapFile).isRegularFile();
+
+        String source = Files.readString(runtimeFile);
+        String persisted = referencedTestBody(
+            source,"persistedCustomerMarketplaceRequestAndSurveySelectorsStayInsideOwnedRequests");
+        assertThat(persisted).contains(
+            "runtime.marketplace.vendor.b.",
+            "relationshipASecondVendor",
+            "enquiryASecondVendor",
+            "surveyASecondVendor",
+            "Customer A private Marketplace request - Vendor B",
+            "X-Tenant-ID",
+            "/api/v1/customer/requests",
+            "/api/v1/customer/site-surveys/",
+            "status().isNotFound()",
+            "customer_confirmed_at");
+
+        List<String> matrixRows = Files.readAllLines(gapFile);
+        String persistedRow = matrixRows.stream()
+            .filter(line -> line.startsWith("| 49 |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing cross-vendor Marketplace selector row"));
+        assertThat(persistedRow).contains(
+            "persistedCustomerMarketplaceRequestAndSurveySelectorsStayInsideOwnedRequests",
+            "GAP01-CUSTOMER-MARKETPLACE-REQUESTS-CROSS-VENDOR-LIST-OWN",
+            "GAP01-CUSTOMER-MARKETPLACE-SURVEY-CROSS-VENDOR-CONFIRM-PEER-DENIED");
+        String evidenceRow = matrixRows.stream()
+            .filter(line -> line.startsWith("| `EVID-009` |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing Marketplace EVID-009 row"));
+        String gateAnchor = "ServiceBoundaryMethodInventoryTest#marketplaceCustomerSelectorsPairCrossVendorIdentityWithSurveyOwnership";
+        assertThat(evidenceRow).contains(gateAnchor);
+        String inventoryText = Files.readString(inventory);
+        assertThat(inventoryText).contains(gateAnchor,
+            "RuntimeAuthorizationPersistedRoleTest#persistedCustomerMarketplaceRequestAndSurveySelectorsStayInsideOwnedRequests");
+        for (String method : List.of("customerRequests","confirmSurvey")) {
+            String row = matrixRows.stream()
+                .filter(line -> line.startsWith("| `MarketplaceEnquiryService#" + method + "`"))
+                .findFirst().orElseThrow(() -> new AssertionError("Missing MarketplaceEnquiryService#" + method + " row"));
+            assertThat(row).contains(gateAnchor);
+        }
+        String runtimeJson = Files.readString(matrixFile);
+        assertThat(runtimeJson).contains(
+            "GAP01-CUSTOMER-MARKETPLACE-REQUESTS-CROSS-VENDOR-LIST-OWN",
+            "GAP01-CUSTOMER-MARKETPLACE-REQUESTS-CROSS-VENDOR-ID-OWN",
+            "GAP01-CUSTOMER-MARKETPLACE-REQUESTS-CROSS-VENDOR-ID-PEER-EMPTY",
+            "GAP01-CUSTOMER-MARKETPLACE-SURVEY-CROSS-VENDOR-CONFIRM-OWN",
+            "GAP01-CUSTOMER-MARKETPLACE-SURVEY-CROSS-VENDOR-CONFIRM-PEER-DENIED");
+    }
+
+
+    @Test
     void everyPersistedRuntimeScenarioHasAnExplicitActorProfile() throws Exception {
         Path inventory = locateInventory();
         Path repositoryRoot = inventory.getParent().getParent().getParent();

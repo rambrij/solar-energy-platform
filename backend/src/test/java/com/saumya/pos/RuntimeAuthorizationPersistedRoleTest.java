@@ -197,26 +197,6 @@ class RuntimeAuthorizationPersistedRoleTest {
         db.update("INSERT INTO employees(username,tenant_id,branch_id,enabled) VALUES(?,91001,91003,TRUE)",
             branchUser);
 
-        long destinationUserId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM users", Long.class);
-        db.update("INSERT INTO users(id,username,password_hash,enabled) VALUES(?,?,?,TRUE)",
-            destinationUserId, "runtime.transfer.destination.viewer@example.test", passwords.encode("RuntimeTransferDestinationPassword!2026"));
-        db.update("INSERT INTO employees(username,tenant_id,branch_id,enabled) VALUES(?,91001,91004,TRUE)",
-            "runtime.transfer.destination.viewer@example.test");
-        db.update("""
-            INSERT INTO vendor_roles(tenant_id,role_key,display_name,active,created_by,updated_by)
-            VALUES(91001,'runtime-transfer-destination-viewer','Runtime transfer destination INVENTORY_VIEW',TRUE,?,?)
-            """, USER, USER);
-        long destinationRoleId = db.queryForObject(
-            "SELECT id FROM vendor_roles WHERE tenant_id=91001 AND role_key='runtime-transfer-destination-viewer'",
-            Long.class);
-        db.update("""
-            INSERT INTO vendor_role_permissions(tenant_id,role_id,permission,created_by)
-            VALUES(91001,?,'INVENTORY_VIEW',?)
-            """, destinationRoleId, USER);
-        db.update("""
-            INSERT INTO employee_role_assignments(tenant_id,branch_id,username,role_id,active,assigned_by)
-            VALUES(91001,91004,?,?,TRUE,?)
-            """, "runtime.transfer.destination.viewer@example.test", destinationRoleId, USER);
         db.update("""
             INSERT INTO vendor_roles(tenant_id,role_key,display_name,active,created_by,updated_by)
             VALUES(91001,'runtime-branch-viewer','Runtime branch INVENTORY_VIEW',TRUE,?,?)
@@ -480,6 +460,27 @@ class RuntimeAuthorizationPersistedRoleTest {
             branchUserId, branchUser, passwords.encode(branchPassword));
         db.update("INSERT INTO employees(username,tenant_id,branch_id,enabled) VALUES(?,91001,91003,TRUE)",
             branchUser);
+
+        long destinationUserId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM users", Long.class);
+        db.update("INSERT INTO users(id,username,password_hash,enabled) VALUES(?,?,?,TRUE)",
+            destinationUserId, "runtime.transfer.destination.viewer@example.test", passwords.encode("RuntimeTransferDestinationPassword!2026"));
+        db.update("INSERT INTO employees(username,tenant_id,branch_id,enabled) VALUES(?,91001,91004,TRUE)",
+            "runtime.transfer.destination.viewer@example.test");
+        db.update("""
+            INSERT INTO vendor_roles(tenant_id,role_key,display_name,active,created_by,updated_by)
+            VALUES(91001,'runtime-transfer-destination-viewer','Runtime transfer destination INVENTORY_VIEW',TRUE,?,?)
+            """, USER, USER);
+        long destinationRoleId = db.queryForObject(
+            "SELECT id FROM vendor_roles WHERE tenant_id=91001 AND role_key='runtime-transfer-destination-viewer'",
+            Long.class);
+        db.update("""
+            INSERT INTO vendor_role_permissions(tenant_id,role_id,permission,created_by)
+            VALUES(91001,?,'INVENTORY_VIEW',?)
+            """, destinationRoleId, USER);
+        db.update("""
+            INSERT INTO employee_role_assignments(tenant_id,branch_id,username,role_id,active,assigned_by)
+            VALUES(91001,91004,?,?,TRUE,?)
+            """, "runtime.transfer.destination.viewer@example.test", destinationRoleId, USER);
         db.update("""
             INSERT INTO vendor_roles(tenant_id,role_key,display_name,active,created_by,updated_by)
             VALUES(91001,'runtime-transfer-branch-viewer','Runtime transfer branch INVENTORY_VIEW',TRUE,?,?)

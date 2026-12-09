@@ -561,7 +561,7 @@ class ServiceBoundaryMethodInventoryTest {
         var required = new TreeSet<String>();
         int checkedRows = 0;
         for (String line : rows.subList(start, end)) {
-            if (!line.startsWith("| \\x60WarehouseInventoryService#")) continue;
+            if (!line.startsWith("| `WarehouseInventoryService#")) continue;
             String[] cells = line.split("\\|", -1);
             assertThat(cells).hasSizeGreaterThan(6);
             String methodKey = cells[1].trim().replace(String.valueOf((char) 96), "");

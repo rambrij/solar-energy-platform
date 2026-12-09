@@ -1139,3 +1139,11 @@ No new permission grant, role change, tenant-boundary change, database schema ch
 - Upgraded class-only §9 test references to exact `Test#method` links; strengthened the backend inventory test to require method-level anchors, compare the complete 409-entry matrix against §9, retain exact test anchors on each method row, and verify each `EVID-nnn` row mirrors the corresponding §9 test-method anchors.
 - The crosswalk distinguishes a resolvable test link from proven per-method behavior. INV-SVC-007 still needs the exhaustive persisted role × tenant × branch × assigned-resource selector matrix; INV-SVC-008 still needs assertion-body and trusted/public/delegated-caller review for every method or method group.
 - GAP-01 / P0-02 remains **IN PROGRESS — NOT ACCEPTANCE-COMPLETE**. No production authorization, permission, tenant/branch scope, actor identity, route, schema or business rule changed.
+
+## 108. GAP-01 ReturnService method-level denial evidence gate — 2026-12-09
+
+- Added `ServiceBoundaryMethodInventoryTest#returnServiceMethodEvidencePairsAllPublicMethodsWithDenialBeforeSideEffects` to verify that all five public `ReturnService` methods (`eligibility`, `create`, `review`, `inspect` and `get`) are invoked by the linked direct-denial test, reject an actor missing operation-specific return grants with HTTP 403, and leave return repositories, sale access and inventory collaborators untouched.
+- Updated the §9 service policy row and `EVID-083` so the evidence-set crosswalk includes the executable method-level guard. The method-level rows continue to reference the actual test body that invokes each service method.
+- Test and evidence documentation only; no production authorization, role grant, tenant/branch scope, route, business rule, schema or migration changed.
+- This closes one five-method INV-SVC-008 evidence slice. GAP-01 remains **IN PROGRESS — NOT ACCEPTANCE-COMPLETE** because INV-SVC-007 still requires the exhaustive persisted role × tenant × branch × assigned-resource matrix and INV-SVC-008 still requires equivalent reviewed evidence for every remaining method/public/trusted caller.
+

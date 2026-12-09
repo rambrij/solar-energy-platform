@@ -38,7 +38,7 @@ The backend already maintains a route-level policy matrix at `backend/src/test/r
 | Matrix element | Current count | Meaning |
 |---|---:|---|
 | `actorProfiles` | 22 | Named persisted or negative actor profiles, including Platform, Vendor, Customer, assigned-resource peers, wrong tenant/customer, view-only and no-permission actors |
-| `runtimeScenarios` | 75 | Declared endpoint/actor/resource outcomes with expected status and source test references |
+| `runtimeScenarios` | 91 | Declared endpoint/actor/resource outcomes with expected status and source test references |
 | `operationPolicies` | 285 | One entry per live controller operation (`ControllerSimpleName#JavaMethodName`) with actor, scope, assignment and runtime-test metadata |
 | `actorContextAcceptance` | 18 | Explicit Customer/Vendor/Platform context separation, token-family and actor-marker acceptance cases |
 
@@ -251,6 +251,7 @@ The table below enumerates every persisted-role test currently present in `Runti
 
 | 28 | Persisted same-tenant source-branch and destination-branch actors both see an inter-branch transfer in list/detail selectors; an unrelated branch omits the ID and detail returns 404 | `RuntimeAuthorizationPersistedRoleTest#persistedWarehouseTransferSelectorsStayInsideAssignedBranch` |
 | 29 | Two persisted global customers in the same vendor tenant see only their own linked Marketplace requests through full and optional-request-ID selectors; only the owning customer can confirm the associated site survey, while a guessed peer survey returns 404 without state change | `RuntimeAuthorizationPersistedRoleTest#persistedCustomerMarketplaceRequestAndSurveySelectorsStayInsideOwnedRequests` |
+| 30 | Same-tenant branch A/B persisted cashiers with the same view-only role can read their own POS return detail; each foreign-branch return ID returns non-disclosing 404 | `RuntimeAuthorizationPersistedRoleTest#persistedCashRefundSelectorsAndHistoryStayInsideAssignedBranch` |
 
 **What these tests do not prove:** they are persisted examples, not the complete role × actor-domain × tenant × branch × assigned-resource × operation × lifecycle cross-product. The generic route sweeps prove the tested authentication/permission-denial lanes, not every possible wrong actor, resource selector, or positive minimal grant for every route.
 

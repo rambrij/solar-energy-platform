@@ -946,6 +946,16 @@
       "expected": 200,
       "test": "RuntimeAuthorizationPersistedRoleTest#forgedTenantHeaderCannotChangePersistedVendorMembershipScope",
       "assertion": "A separate persisted employee in the second tenant can read that tenant's profile and receives no first-tenant profile data."
+    },
+    {
+      "id": "P006-VENDOR-PROFILE-VIEW-ONLY-UPDATE-DENY",
+      "actor": "VIEW_ONLY",
+      "endpoint": "PUT /api/v1/vendor/profile",
+      "permission": "TENANT_PROFILE_UPDATE",
+      "scope": "PERSISTED_VENDOR_ROLE_WITH_TENANT_PROFILE_VIEW_BUT_NO_UPDATE",
+      "expected": 403,
+      "test": "RuntimeAuthorizationPersistedRoleTest#everyMappedMutationRejectsPersistedViewOnlyActorBeforeAnySideEffect",
+      "sideEffect": "tenant_profile_audit_events and tenant_subscriptions counts remain unchanged; the view-only actor cannot update the vendor tenant profile."
     }
   ],
   "notApplicableResources": [

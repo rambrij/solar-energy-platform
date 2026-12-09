@@ -2054,15 +2054,19 @@ class ServiceBoundaryMethodInventoryTest {
             .findFirst().orElseThrow(() -> new AssertionError("Missing ShipmentService EVID-064 row"));
         String inventoryText = Files.readString(inventory);
         List<String> inventoryLines = Files.readAllLines(inventory);
-        int inventoryStart = inventoryLines.indexOf("## 9. Complete public business-method inventory");
-        assertThat(inventoryStart).isGreaterThanOrEqualTo(0);
+        int inventoryStart = -1;
         int inventoryEnd = -1;
-        for (int lineIndex = inventoryStart + 1; lineIndex < inventoryLines.size(); lineIndex++) {
-            if (inventoryLines.get(lineIndex).startsWith("### 9.1")) {
+        for (int lineIndex = 0; lineIndex < inventoryLines.size(); lineIndex++) {
+            String line = inventoryLines.get(lineIndex);
+            if (inventoryStart < 0
+                    && line.startsWith("## 9. Complete public business-method inventory")) {
+                inventoryStart = lineIndex;
+            } else if (inventoryStart >= 0 && line.startsWith("### 9.1")) {
                 inventoryEnd = lineIndex;
                 break;
             }
         }
+        assertThat(inventoryStart).isGreaterThanOrEqualTo(0);
         assertThat(inventoryEnd).isGreaterThan(inventoryStart);
         String componentRow = inventoryLines.subList(inventoryStart, inventoryEnd).stream()
             .filter(line -> line.startsWith("| ShipmentService |"))

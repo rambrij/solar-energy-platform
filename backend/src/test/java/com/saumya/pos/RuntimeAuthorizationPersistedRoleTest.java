@@ -109,6 +109,8 @@ class RuntimeAuthorizationPersistedRoleTest {
         db.update("DELETE FROM users WHERE username='runtime.branch.viewer@example.test'");
         db.update("DELETE FROM vendor_role_permissions WHERE role_id IN (SELECT id FROM vendor_roles WHERE tenant_id=91001 AND role_key='runtime-branch-viewer')");
         db.update("DELETE FROM vendor_roles WHERE tenant_id=91001 AND role_key='runtime-branch-viewer'");
+        db.update("DELETE FROM vendor_role_permissions WHERE role_id IN (SELECT id FROM vendor_roles WHERE tenant_id=91001 AND role_key='runtime-transfer-branch-viewer')");
+        db.update("DELETE FROM vendor_roles WHERE tenant_id=91001 AND role_key='runtime-transfer-branch-viewer'");
         db.update("DELETE FROM branches WHERE tenant_id=91001 AND id=91003");
 
         db.update("DELETE FROM identity_refresh_tokens WHERE username='runtime.same-role.unassigned@example.test'");

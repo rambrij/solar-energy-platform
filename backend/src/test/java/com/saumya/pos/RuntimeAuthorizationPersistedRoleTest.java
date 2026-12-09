@@ -4131,8 +4131,10 @@ class RuntimeAuthorizationPersistedRoleTest {
     @org.springframework.transaction.annotation.Transactional
     void persistedServiceSlaPoliciesStayInsideAuthenticatedVendorTenantAndViewGrant() throws Exception {
         String tenantAUser = "runtime.sla.primary@example.test";
+        String tenantAManager = "runtime.sla.manager@example.test";
         String tenantBUser = "runtime.sla.foreign@example.test";
         String passwordA = "RuntimeSlaPrimaryPassword!2026";
+        String passwordManager = "RuntimeSlaManagerPassword!2026";
         String passwordB = "RuntimeSlaForeignPassword!2026";
 
         long tenantAUserId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM users", Long.class);
@@ -4140,6 +4142,13 @@ class RuntimeAuthorizationPersistedRoleTest {
             tenantAUserId, tenantAUser, passwords.encode(passwordA));
         db.update("INSERT INTO employees(username,tenant_id,branch_id,enabled) VALUES(?,91001,91001,TRUE)",
             tenantAUser);
+        long managerUserId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM users", Long.class);
+        db.update("INSERT INTO users(id,username,password_hash,enabled) VALUES(?,?,?,TRUE)",
+            managerUserId, tenantAManager, passwords.encode(passwordManager));
+        db.update("INSERT INTO employees(username,tenant_id,branch_id,enabled) VALUES(?,91001,91001,TRUE)",
+            tenantAManager);
+        new com.saumya.pos.isolation.TenantIsolationFixture(db,passwords)
+            .seedEntitlements(91001,tenantAManager);
 
         db.update("INSERT INTO tenants(id,name,slug,legal_name,lifecycle_status) VALUES(91002,'Foreign SLA Tenant','foreign-sla-tenant','Foreign SLA Tenant','ACTIVE')");
         db.update("INSERT INTO branches(id,tenant_id,name) VALUES(91002,91002,'Foreign SLA Branch')");
@@ -4154,22 +4163,30 @@ class RuntimeAuthorizationPersistedRoleTest {
         db.update("""
             INSERT INTO vendor_roles(tenant_id,role_key,display_name,active,created_by,updated_by)
             VALUES(91001,'runtime-sla-primary-viewer','Runtime SLA SERVICE_VIEW only',TRUE,?,?),
+                  (91001,'runtime-sla-primary-manager','Runtime SLA SERVICE_VIEW and SERVICE_ASSIGN',TRUE,?,?),
                   (91002,'runtime-sla-foreign-viewer','Runtime SLA SERVICE_VIEW only',TRUE,?,?)
-            """,tenantAUser,tenantAUser,tenantBUser,tenantBUser);
+            """,tenantAUser,tenantAUser,tenantAManager,tenantAManager,tenantBUser,tenantBUser);
         Long roleA = db.queryForObject(
             "SELECT id FROM vendor_roles WHERE tenant_id=91001 AND role_key='runtime-sla-primary-viewer'",
+            Long.class);
+        Long managerRole = db.queryForObject(
+            "SELECT id FROM vendor_roles WHERE tenant_id=91001 AND role_key='runtime-sla-primary-manager'",
             Long.class);
         Long roleB = db.queryForObject(
             "SELECT id FROM vendor_roles WHERE tenant_id=91002 AND role_key='runtime-sla-foreign-viewer'",
             Long.class);
         db.update("""
             INSERT INTO vendor_role_permissions(tenant_id,role_id,permission,created_by)
-            VALUES(91001,?,'SERVICE_VIEW',?),(91002,?,'SERVICE_VIEW',?)
-            """,roleA,tenantAUser,roleB,tenantBUser);
+            VALUES(91001,?,'SERVICE_VIEW',?),
+                  (91001,?,'SERVICE_VIEW',?),(91001,?,'SERVICE_ASSIGN',?),
+                  (91002,?,'SERVICE_VIEW',?)
+            """,roleA,tenantAUser,managerRole,tenantAManager,managerRole,tenantAManager,
+            roleB,tenantBUser);
         db.update("""
             INSERT INTO employee_role_assignments(tenant_id,branch_id,username,role_id,active,assigned_by)
-            VALUES(91001,91001,?,?,TRUE,?),(91002,91002,?,?,TRUE,?)
-            """,tenantAUser,roleA,tenantAUser,tenantBUser,roleB,tenantBUser);
+            VALUES(91001,91001,?,?,TRUE,?),(91001,91001,?,?,TRUE,?),(91002,91002,?,?,TRUE,?)
+            """,tenantAUser,roleA,tenantAUser,tenantAManager,managerRole,tenantAManager,
+            tenantBUser,roleB,tenantBUser);
 
         java.sql.Timestamp configuredAt =
             java.sql.Timestamp.from(java.time.Instant.parse("2026-12-09T00:00:00Z"));
@@ -4182,6 +4199,7 @@ class RuntimeAuthorizationPersistedRoleTest {
         db.update(insertPolicy,91002L,999,1999,tenantBUser,"Tenant B private SLA target",configuredAt,configuredAt);
 
         String tokenA = bearerToken(tenantAUser,passwordA);
+        String tokenManager = bearerToken(tenantAManager,passwordManager);
         String tokenB = bearerToken(tenantBUser,passwordB);
         String policyUrl = "/api/v1/vendor/service-sla/policies";
 
@@ -4236,6 +4254,41 @@ class RuntimeAuthorizationPersistedRoleTest {
         assertThat(db.queryForObject(
             "SELECT COUNT(*) FROM service_sla_policy_audit WHERE tenant_id IN (91001,91002)",Long.class))
             .isEqualTo(auditCountBefore);
+
+        String managerUpdateBody = json.writeValueAsString(Map.of(
+            "caseType","SERVICE_REQUEST","priority","HIGH",
+            "responseTargetMinutes",222,"resolutionTargetMinutes",333,
+            "reason","Approved by persisted SERVICE_ASSIGN manager"));
+        JsonNode updatedPolicy = json.readTree(mvc.perform(put(policyUrl).with(csrf())
+                .header("Authorization","Bearer " + tokenManager)
+                .header("X-Tenant-ID","91002")
+                .header("X-Tenant-Id","91002")
+                .contentType(APPLICATION_JSON)
+                .content(managerUpdateBody))
+            .andExpect(status().isOk())
+            .andReturn().getResponse().getContentAsString());
+        assertThat(updatedPolicy.path("responseTargetMinutes").asInt()).isEqualTo(222);
+        assertThat(updatedPolicy.path("resolutionTargetMinutes").asInt()).isEqualTo(333);
+        assertThat(updatedPolicy.path("version").asLong()).isEqualTo(1L);
+        assertThat(db.queryForObject("""
+            SELECT response_target_minutes FROM service_sla_policies
+            WHERE tenant_id=91001 AND case_type='SERVICE_REQUEST' AND priority='HIGH'
+            """,Integer.class)).isEqualTo(222);
+        assertThat(db.queryForObject("""
+            SELECT response_target_minutes FROM service_sla_policies
+            WHERE tenant_id=91002 AND case_type='SERVICE_REQUEST' AND priority='HIGH'
+            """,Integer.class)).isEqualTo(999);
+        assertThat(db.queryForObject("""
+            SELECT resolution_target_minutes FROM service_sla_policies
+            WHERE tenant_id=91002 AND case_type='SERVICE_REQUEST' AND priority='HIGH'
+            """,Integer.class)).isEqualTo(1999);
+        assertThat(db.queryForObject("""
+            SELECT COUNT(*) FROM service_sla_policy_audit
+            WHERE tenant_id=91001 AND actor_username=?
+            """,Long.class,tenantAManager)).isEqualTo(1L);
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM service_sla_policy_audit WHERE tenant_id IN (91001,91002)",Long.class))
+            .isEqualTo(auditCountBefore + 1L);
     }
 
     @Test

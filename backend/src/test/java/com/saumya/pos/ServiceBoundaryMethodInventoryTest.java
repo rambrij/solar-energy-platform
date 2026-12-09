@@ -2191,6 +2191,51 @@ class ServiceBoundaryMethodInventoryTest {
     }
 
     @Test
+    void serviceSlaPolicyUpdateUsesPersistedServiceAssignAndAuthenticatedTenant() throws Exception {
+        Path inventory = locateInventory();
+        Path repositoryRoot = inventory.getParent().getParent().getParent();
+        Path testRoot = repositoryRoot.resolve("backend/src/test/java");
+        Path runtimeFile = testRoot.resolve("com/saumya/pos/RuntimeAuthorizationPersistedRoleTest.java");
+        Path matrix = inventory.getParent().resolve("GAP-01_AUTHORIZATION_MATRIX.md");
+        Path runtimeMatrix = repositoryRoot.resolve("backend/src/test/resources/runtime-authorization-matrix.json");
+        assertThat(runtimeFile).isRegularFile();
+        assertThat(matrix).isRegularFile();
+        assertThat(runtimeMatrix).isRegularFile();
+
+        String persisted = referencedTestBody(Files.readString(runtimeFile),
+            "persistedServiceSlaPoliciesStayInsideAuthenticatedVendorTenantAndViewGrant");
+        assertThat(persisted).contains(
+            "SERVICE_ASSIGN",
+            "tokenManager",
+            "status().isForbidden()",
+            "status().isOk()",
+            "X-Tenant-ID",
+            "SELECT response_target_minutes FROM service_sla_policies",
+            "SELECT COUNT(*) FROM service_sla_policy_audit");
+
+        String runtimeMatrixText = Files.readString(runtimeMatrix);
+        assertThat(runtimeMatrixText).contains(
+            "SLA_POLICY_TENANT_A_SERVICE_ASSIGN",
+            "GAP01-SLA-POLICY-TENANT-A-SERVICE-ASSIGN-UPDATE");
+
+        List<String> matrixLines = Files.readAllLines(matrix);
+        String updateRow = matrixLines.stream()
+            .filter(line -> line.startsWith("| `ServiceSlaService#updatePolicy`")).findFirst()
+            .orElseThrow(() -> new AssertionError("Missing ServiceSlaService#updatePolicy crosswalk row"));
+        assertThat(updateRow).contains(
+            "RuntimeAuthorizationPersistedRoleTest#persistedServiceSlaPoliciesStayInsideAuthenticatedVendorTenantAndViewGrant",
+            "ServiceBoundaryMethodInventoryTest#serviceSlaPolicyUpdateUsesPersistedServiceAssignAndAuthenticatedTenant",
+            "DIRECT DENIAL");
+        assertThat(matrixLines).anyMatch(line -> line.startsWith("| 39 |"));
+
+        String inventoryText = Files.readString(inventory);
+        assertThat(inventoryText).contains(
+            "RuntimeAuthorizationPersistedRoleTest#persistedServiceSlaPoliciesStayInsideAuthenticatedVendorTenantAndViewGrant",
+            "ServiceBoundaryMethodInventoryTest#serviceSlaPolicyUpdateUsesPersistedServiceAssignAndAuthenticatedTenant",
+            "### 10.89");
+    }
+
+    @Test
     void paymentCheckoutTenderMethodsRequireOperationGrantBeforeOrderAndTenderReads() throws Exception {
         Path inventory = locateInventory();
         Path repositoryRoot = inventory.getParent().getParent().getParent();

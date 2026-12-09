@@ -1079,3 +1079,12 @@ No production authorization behavior, schema, migration, FK definition or busine
 - Added explicit `actorProfiles` descriptions for every actor label used by the checked-in `runtimeScenarios` manifest, including the same-role assigned/unassigned POS register, two-tenant SLA, shipment, customer and warranty actor families.
 - Added `ServiceBoundaryMethodInventoryTest#everyPersistedRuntimeScenarioHasAnExplicitActorProfile`. The structural test parses the runtime authorization manifest and fails when any scenario uses a missing or blank actor profile, preventing new scenario labels from becoming ambiguous or undocumented.
 - The manifest now defines 40 explicit profile descriptions covering all 38 distinct runtime scenario actor labels. This improves traceability and reviewability; it does not substitute for the scenario's referenced behavioral test or change any authorization rules.
+
+### 10.89 Persisted SERVICE_ASSIGN policy mutation and tenant binding — 2026-12-09
+
+- Extended `RuntimeAuthorizationPersistedRoleTest#persistedServiceSlaPoliciesStayInsideAuthenticatedVendorTenantAndViewGrant` with a third persisted employee in Vendor A whose custom role grants `SERVICE_VIEW` and `SERVICE_ASSIGN`.
+- Retained the negative case: Vendor A's persisted `SERVICE_VIEW`-only actor receives 403 on policy update and leaves the target and audit counts unchanged.
+- Added the positive case: Vendor A's persisted `SERVICE_ASSIGN` manager successfully updates its own HIGH service-request policy even while sending both tenant-header variants naming Vendor B. Assertions prove Tenant A's target/version/audit update and Tenant B's response/resolution targets remain unchanged.
+- Added actor profile `SLA_POLICY_TENANT_A_SERVICE_ASSIGN`, runtime scenario `GAP01-SLA-POLICY-TENANT-A-SERVICE-ASSIGN-UPDATE`, persisted selector matrix row 39 and a direct method-evidence crosswalk link to `ServiceSlaService#updatePolicy`.
+- Added `ServiceBoundaryMethodInventoryTest#serviceSlaPolicyUpdateUsesPersistedServiceAssignAndAuthenticatedTenant` to bind the persisted test, actor/permission profile, scenario ID, matrix row and §9 method evidence.
+- This closes the persisted operation-grant positive/negative slice for the SLA policy update method only. It does not change production permissions, tenant scope, validation, audit, outbox, route or schema. The exhaustive INV-SVC-007 role × tenant × branch × resource matrix and remaining INV-SVC-008 method proof remain **IN PROGRESS — NOT ACCEPTANCE-COMPLETE**.

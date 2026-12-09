@@ -55,7 +55,8 @@
     "VENDOR_B_SHIPMENT_VIEW_ONLY": "Persisted Vendor B employee in tenant 91002 with SHIPMENT_VIEW only; shipment queues, lists and serial-asset selectors remain within Vendor B.",
     "POS_VIEW_BRANCH_A_ASSIGNED_REGISTER": "Persisted POS_VIEW employee in tenant 91001, branch 91001, with an active assignment to register 910910011; tender selectors remain in Branch A.",
     "POS_VIEW_BRANCH_B_ASSIGNED_REGISTER": "Persisted POS_VIEW employee in tenant 91001, branch 91003, with an active assignment to register 910910013; tender selectors remain in Branch B.",
-    "SAME_ROLE_POS_VIEW_NO_ACTIVE_REGISTER": "Persisted same-tenant/branch peer with the same POS_VIEW-only role as the assigned cashier but no active employee_register_assignments row; assigned-register tender selectors deny with 403."
+    "SAME_ROLE_POS_VIEW_NO_ACTIVE_REGISTER": "Persisted same-tenant/branch peer with the same POS_VIEW-only role as the assigned cashier but no active employee_register_assignments row; assigned-register tender selectors deny with 403.",
+    "SLA_POLICY_TENANT_A_SERVICE_ASSIGN": "Persisted Vendor A employee with SERVICE_VIEW and SERVICE_ASSIGN in tenant 91001; policy updates are permitted only against the authenticated tenant."
   },
   "runtimeScenarios": [
     {
@@ -1354,6 +1355,16 @@
       "expected": 200,
       "test": "RuntimeAuthorizationPersistedRoleTest#persistedServiceSlaDashboardStaysInsideTenantAndAssignedCaseSelectors",
       "assertion": "The Vendor B SERVICE_VIEW-only actor sees its own service request and warranty claim and neither Vendor A employee's cases or unassigned Tenant A cases."
+    },
+    {
+      "id": "GAP01-SLA-POLICY-TENANT-A-SERVICE-ASSIGN-UPDATE",
+      "actor": "SLA_POLICY_TENANT_A_SERVICE_ASSIGN",
+      "endpoint": "PUT /api/v1/vendor/service-sla/policies",
+      "permission": "SERVICE_ASSIGN",
+      "scope": "PERSISTED_TENANT_91001_WITH_FORGED_X_TENANT_ID_91002",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedServiceSlaPoliciesStayInsideAuthenticatedVendorTenantAndViewGrant",
+      "assertion": "A persisted SERVICE_ASSIGN manager updates only tenant 91001's policy despite forged tenant 91002 headers; tenant 91002 target and audit remain unchanged."
     }
   ],
   "notApplicableResources": [

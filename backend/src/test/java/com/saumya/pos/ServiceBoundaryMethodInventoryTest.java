@@ -1441,6 +1441,75 @@ class ServiceBoundaryMethodInventoryTest {
     }
 
 
+    @Test
+    void tenantReportingServiceMethodsPairPermissionDenialsAndPersistedTenantEvidence() throws Exception {
+        Path inventory = locateInventory();
+        Path repositoryRoot = inventory.getParent().getParent().getParent();
+        Path testRoot = repositoryRoot.resolve("backend/src/test/java");
+        Path matrix = inventory.getParent().resolve("GAP-01_AUTHORIZATION_MATRIX.md");
+        assertThat(matrix).isRegularFile();
+
+        Map<String, List<String>> denialMethods = Map.of(
+            "VendorTenantReportService", List.of(
+                "nonVendorActorCannotQueryTenantReportingData",
+                "vendorWithoutReportPermissionCannotQueryTenantReportingData",
+                "customerWithForgedReportPermissionCannotQueryTenantReportingData"),
+            "VendorTenantRefundAnalyticsService", List.of(
+                "vendorWithoutRefundPermissionIsRejectedBeforeReads",
+                "vendorWithoutReportPermissionIsRejectedBeforeReads",
+                "customerWithForgedRefundPermissionsIsRejectedBeforeReads"));
+        Map<String, String> sourcePaths = Map.of(
+            "VendorTenantReportService",
+            "com/saumya/pos/checkout/VendorTenantReportServiceAuthorizationBoundaryTest.java",
+            "VendorTenantRefundAnalyticsService",
+            "com/saumya/pos/returns/VendorTenantRefundAnalyticsServiceAuthorizationBoundaryTest.java");
+        Map<String, String> persistedAnchors = Map.of(
+            "VendorTenantReportService",
+            "RuntimeAuthorizationPersistedRoleTest#persistedVendorTenantReportTotalsAndTopProductsStayInsideAuthenticatedTenant",
+            "VendorTenantRefundAnalyticsService",
+            "RuntimeAuthorizationPersistedRoleTest#persistedVendorRefundReportAggregatesOnlyAuthenticatedTenantRefunds");
+
+        List<String> rows = Files.readAllLines(matrix);
+        int start = rows.indexOf("## 5. Method-level evidence crosswalk");
+        int end = rows.indexOf("## 6. INV-SVC-008 method-level acceptance rules");
+        assertThat(start).isGreaterThanOrEqualTo(0);
+        assertThat(end).isGreaterThan(start);
+
+        for (String serviceName : denialMethods.keySet()) {
+            Path testFile = testRoot.resolve(sourcePaths.get(serviceName));
+            assertThat(testFile).isRegularFile();
+            String source = Files.readString(testFile);
+            for (String testMethod : denialMethods.get(serviceName)) {
+                String body = referencedTestBody(source, testMethod);
+                assertThat(body)
+                    .as("%s#%s must invoke the report method, assert exact 403 and avoid repository access",
+                        serviceName, testMethod)
+                    .contains("service.report(null, null)",
+                        "assertThatThrownBy(",
+                        "isEqualTo(403)",
+                        "verifyNoInteractions(repository)");
+            }
+
+            String methodKey = serviceName + "#report";
+            String row = rows.subList(start, end).stream()
+                .filter(line -> line.startsWith("| `" + methodKey + "`"))
+                .findFirst().orElseThrow(() -> new AssertionError("Missing crosswalk row " + methodKey));
+            String[] cells = row.split("\\|", -1);
+            assertThat(cells).hasSizeGreaterThan(6);
+            assertThat(cells[5].trim().replace(String.valueOf((char) 96), ""))
+                .startsWith("DIRECT DENIAL");
+            for (String testMethod : denialMethods.get(serviceName)) {
+                assertThat(cells[4])
+                    .contains(serviceName + "AuthorizationBoundaryTest#" + testMethod);
+            }
+            assertThat(cells[4]).contains(persistedAnchors.get(serviceName));
+            assertThat(rows.subList(start, end).stream()
+                .filter(line -> line.startsWith("| `" + methodKey + "`")))
+                .hasSize(1);
+        }
+    }
+
+
     private static boolean invocationOrReference(String source, String method) {
         var invocation = java.util.regex.Pattern.compile(
             "(?<![A-Za-z0-9_$])(?:[A-Za-z_$][A-Za-z0-9_$]*\\s*\\.\\s*)?"

@@ -806,6 +806,56 @@
       "expected": 404,
       "test": "RuntimeAuthorizationPersistedRoleTest#persistedVendorCrmRelationshipAndForeignNoteSelectorsStayInsideAuthenticatedTenant",
       "sideEffect": "No CRM note or CRM_NOTE audit event is written."
+    },
+    {
+      "id": "P006-VENDOR-QUOTATION-ASSIGNED-LEAD-LIST",
+      "actor": "CUSTOM_VENDOR_ROLE",
+      "endpoint": "GET /api/v1/vendor/quotations",
+      "permission": "LEAD_VIEW",
+      "scope": "PERSISTED_TENANT_AND_ASSIGNED_LEAD_ONLY",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedQuotationSelectorsRespectAssignedLeadAndCustomerOwnership",
+      "assertion": "A persisted view-only vendor actor sees the quotation for its assigned lead and not a peer employee's assigned quotation."
+    },
+    {
+      "id": "P006-VENDOR-QUOTATION-PEER-LEAD-EXCLUDED",
+      "actor": "CUSTOM_VENDOR_ROLE",
+      "endpoint": "GET /api/v1/vendor/quotations",
+      "permission": "LEAD_VIEW",
+      "scope": "PERSISTED_SAME_TENANT_PEER_ASSIGNMENT",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedQuotationSelectorsRespectAssignedLeadAndCustomerOwnership",
+      "assertion": "A second persisted same-role actor sees only the quotation for its own assigned lead."
+    },
+    {
+      "id": "P006-CUSTOMER-QUOTATION-OWN-LIST",
+      "actor": "GLOBAL_CUSTOMER",
+      "endpoint": "GET /api/v1/customer/quotations",
+      "permission": "CUSTOMER",
+      "scope": "PERSISTED_AUTHENTICATED_CUSTOMER_ID",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedQuotationSelectorsRespectAssignedLeadAndCustomerOwnership",
+      "assertion": "Two persisted customer identities receive only their own quotation list rows."
+    },
+    {
+      "id": "P006-CUSTOMER-QUOTATION-FOREIGN-ID",
+      "actor": "GLOBAL_CUSTOMER",
+      "endpoint": "GET /api/v1/customer/quotations/{foreignQuotationId}",
+      "permission": "CUSTOMER",
+      "scope": "PERSISTED_CUSTOMER_OWNERSHIP_ID_SELECTOR",
+      "expected": 404,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedQuotationSelectorsRespectAssignedLeadAndCustomerOwnership",
+      "assertion": "Each customer receives non-disclosing 404 for the other customer's quotation ID."
+    },
+    {
+      "id": "P006-CUSTOMER-QUOTATION-FOREIGN-DECISION",
+      "actor": "GLOBAL_CUSTOMER",
+      "endpoint": "POST /api/v1/customer/quotations/{foreignQuotationId}/revisions/{revision}/decision",
+      "permission": "CUSTOMER",
+      "scope": "PERSISTED_CUSTOMER_OWNERSHIP_MUTATION",
+      "expected": 404,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedQuotationSelectorsRespectAssignedLeadAndCustomerOwnership",
+      "sideEffect": "Quotation status/revision and quotation audit event counts remain unchanged."
     }
   ],
   "notApplicableResources": [

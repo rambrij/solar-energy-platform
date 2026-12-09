@@ -978,3 +978,11 @@ No production authorization behavior, schema, migration, FK definition or busine
 - The guard requires each method to be invoked in a linked boundary-test body with a denial assertion and a check that JDBC, storage, outbox or SLA side effects remain untouched (or that writes are explicitly never reached). This covers vendor view/assignment/update/resolve grants, engineer assignment, customer paid-order ownership, evidence access and the persisted same-role assignment selector.
 - Customer list/detail/evidence methods remain classified as delegated customer guards, not vendor direct methods; their crosswalk rows retain the exact customer-identity denial test and the persisted role selector anchor. No production claim, coverage, tenant, permission or evidence-storage behavior changed.
 - Other service groups and full INV-SVC-007 selector cross-product remain open; INV-SVC-007/008 and GAP-01 / P0-02 remain **IN PROGRESS — NOT ACCEPTANCE-COMPLETE**.
+
+### 10.78 ReturnService method-level denial evidence gate — 2026-12-09
+
+- Added `ServiceBoundaryMethodInventoryTest#returnServiceMethodEvidencePairsAllPublicMethodsWithDenialBeforeSideEffects`. The guard reconciles all five `ReturnService` public methods against the method crosswalk, verifies each method is invoked by the linked direct-denial test, and checks the shared helper asserts HTTP 403 before repository, sales or inventory collaborators are touched.
+- Linked the guard from the §9 `ReturnService` policy row and `EVID-083`; the five method-level crosswalk rows remain anchored to the test that actually invokes the service methods.
+- This is a test/evidence-only increment. No production authorization logic, permission, route, tenant/branch boundary, lifecycle rule, API, schema or migration changed.
+- This closes the reviewed five-method `ReturnService` slice only. INV-SVC-007's exhaustive persisted role × tenant × branch × assigned-resource selector matrix and INV-SVC-008's per-method direct-denial or source-backed public/trusted-caller evidence for the remaining inventory remain **IN PROGRESS**. GAP-02 remains **ACCEPTED** for the unchanged V1 schema.
+

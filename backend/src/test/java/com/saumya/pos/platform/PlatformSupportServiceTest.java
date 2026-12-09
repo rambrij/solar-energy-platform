@@ -53,6 +53,16 @@ class PlatformSupportServiceTest {
         verifyNoInteractions(audit);
     }
 
+    @Test void recentDeniesVendorBeforeRepositoryRead(){
+        SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken("vendor","n/a",
+            List.of(new SimpleGrantedAuthority("VENDOR_AUDIT_VIEW"),
+                new SimpleGrantedAuthority(com.saumya.pos.security.AuthorizationContext.ACTOR_CONTEXT_VENDOR))));
+        var service=new PlatformSupportServiceImpl(repository,tenants,audit,Clock.systemUTC());
+
+        assertThatThrownBy(service::recent).isInstanceOf(ResponseStatusException.class);
+        verifyNoInteractions(repository,tenants,audit);
+    }
+
     @Test void supportGrantRevokeAndReadRequirePlatformAuthorityBeforePersistenceOrTenantLookup(){
         SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken("vendor","n/a",
             List.of(new SimpleGrantedAuthority("VENDOR_AUDIT_VIEW"),new SimpleGrantedAuthority(com.saumya.pos.security.AuthorizationContext.ACTOR_CONTEXT_VENDOR))));

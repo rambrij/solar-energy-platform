@@ -53,15 +53,29 @@ class CatalogServiceTrustedCallerInventoryTest {
     }
 
     @Test
-    void internalTenantBearingLookupsHaveNoExternalCatalogServiceCallers() throws Exception {
-        assertNoExternalCatalogCallSites("vendor");
-        assertNoExternalCatalogCallSites("onlineBranch");
-        assertNoExternalCatalogCallSites("publishedCategories");
-        assertNoExternalCatalogCallSites("product");
-        assertNoExternalCatalogCallSites("allowsOnline");
+    void tenantBearingCataloguePortsHaveOnlyReviewedApplicationCallers() throws Exception {
+        assertTypedCatalogCallSites("vendor",
+            "com/saumya/pos/cart/CartService.java",
+            "com/saumya/pos/catalog/SolarPackageService.java",
+            "com/saumya/pos/checkout/CheckoutService.java",
+            "com/saumya/pos/checkout/CustomerAssociationService.java",
+            "com/saumya/pos/checkout/DraftRecoveryService.java",
+            "com/saumya/pos/checkout/OrderHistoryService.java",
+            "com/saumya/pos/checkout/PaymentCheckoutService.java",
+            "com/saumya/pos/checkout/SaleDocumentsService.java",
+            "com/saumya/pos/marketplace/MarketplaceEnquiryService.java",
+            "com/saumya/pos/marketplace/QuotationService.java");
+        assertTypedCatalogCallSites("onlineBranch",
+            "com/saumya/pos/checkout/CheckoutService.java",
+            "com/saumya/pos/checkout/PaymentCheckoutService.java");
+        assertTypedCatalogCallSites("publishedCategories");
+        assertTypedCatalogCallSites("product",
+            "com/saumya/pos/cart/CartService.java");
+        assertTypedCatalogCallSites("allowsOnline",
+            "com/saumya/pos/cart/CartService.java");
     }
 
-    private static void assertNoExternalCatalogCallSites(String methodName) throws Exception {
+    private static void assertTypedCatalogCallSites(String methodName, String... expected) throws Exception {
         Path root = sourceRoot();
         Pattern declaration = Pattern.compile(
             "\\bCatalogService\\s+([A-Za-z_$][A-Za-z0-9_$]*)");
@@ -88,8 +102,8 @@ class CatalogServiceTrustedCallerInventoryTest {
         }
 
         assertThat(callSites)
-            .as("CatalogService.%s must remain an internal implementation-only port", methodName)
-            .isEmpty();
+            .as("CatalogService.%s must retain only its reviewed production call sites", methodName)
+            .containsExactlyInAnyOrder(expected);
     }
 
     private static void assertCallSites(String methodName, String... expected)

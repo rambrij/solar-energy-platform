@@ -15,12 +15,12 @@ class ShipmentServiceAuthorizationBoundaryTest {
   var db=mock(JdbcTemplate.class);var auth=mock(AuthorizationContext.class);
   when(auth.current()).thenReturn(new AuthorizationContext.Context("v@test",7L,1L,"7:v@test",Set.of("POS_VIEW"),false,false,true));
   var service=new ShipmentService(db,auth,mock(OrderHistoryService.class));
-  assertThatThrownBy(service::eligibleOrders).isInstanceOf(ResponseStatusException.class);
-  assertThatThrownBy(service::shipments).isInstanceOf(ResponseStatusException.class);
-  assertThatThrownBy(()->service.createShipment("o","c","t",null,"r")).isInstanceOf(ResponseStatusException.class);
-  assertThatThrownBy(()->service.addEvent(1,"IN_TRANSIT","moving","r")).isInstanceOf(ResponseStatusException.class);
-  assertThatThrownBy(()->service.captureSerialAssets(1,55,List.of("SN-1"),"r")).isInstanceOf(ResponseStatusException.class);
-  assertThatThrownBy(()->service.vendorSerialAssets(1)).isInstanceOf(ResponseStatusException.class);
+  assertThatThrownBy(service::eligibleOrders).isInstanceOfSatisfying(ResponseStatusException.class,e->assertThat(e.getStatusCode().value()).isEqualTo(403));
+  assertThatThrownBy(service::shipments).isInstanceOfSatisfying(ResponseStatusException.class,e->assertThat(e.getStatusCode().value()).isEqualTo(403));
+  assertThatThrownBy(()->service.createShipment("o","c","t",null,"r")).isInstanceOfSatisfying(ResponseStatusException.class,e->assertThat(e.getStatusCode().value()).isEqualTo(403));
+  assertThatThrownBy(()->service.addEvent(1,"IN_TRANSIT","moving","r")).isInstanceOfSatisfying(ResponseStatusException.class,e->assertThat(e.getStatusCode().value()).isEqualTo(403));
+  assertThatThrownBy(()->service.captureSerialAssets(1,55,List.of("SN-1"),"r")).isInstanceOfSatisfying(ResponseStatusException.class,e->assertThat(e.getStatusCode().value()).isEqualTo(403));
+  assertThatThrownBy(()->service.vendorSerialAssets(1)).isInstanceOfSatisfying(ResponseStatusException.class,e->assertThat(e.getStatusCode().value()).isEqualTo(403));
   verifyNoInteractions(db);
  }
 
@@ -30,15 +30,15 @@ class ShipmentServiceAuthorizationBoundaryTest {
    Set.of("SHIPMENT_VIEW","SHIPMENT_UPDATE"),false,true,false));
   var service=new ShipmentService(db,auth,mock(OrderHistoryService.class));
 
-  assertThatThrownBy(service::eligibleOrders).isInstanceOf(ResponseStatusException.class);
-  assertThatThrownBy(service::shipments).isInstanceOf(ResponseStatusException.class);
+  assertThatThrownBy(service::eligibleOrders).isInstanceOfSatisfying(ResponseStatusException.class,e->assertThat(e.getStatusCode().value()).isEqualTo(403));
+  assertThatThrownBy(service::shipments).isInstanceOfSatisfying(ResponseStatusException.class,e->assertThat(e.getStatusCode().value()).isEqualTo(403));
   assertThatThrownBy(()->service.createShipment("owned-order","Carrier","TRACK",null,"reason"))
-   .isInstanceOf(ResponseStatusException.class);
+   .isInstanceOfSatisfying(ResponseStatusException.class,e->assertThat(e.getStatusCode().value()).isEqualTo(403));
   assertThatThrownBy(()->service.addEvent(1L,"IN_TRANSIT","On the way","reason"))
-   .isInstanceOf(ResponseStatusException.class);
+   .isInstanceOfSatisfying(ResponseStatusException.class,e->assertThat(e.getStatusCode().value()).isEqualTo(403));
   assertThatThrownBy(()->service.captureSerialAssets(1L,55L,List.of("SERIAL-1"),"reason"))
-   .isInstanceOf(ResponseStatusException.class);
-  assertThatThrownBy(()->service.vendorSerialAssets(1L)).isInstanceOf(ResponseStatusException.class);
+   .isInstanceOfSatisfying(ResponseStatusException.class,e->assertThat(e.getStatusCode().value()).isEqualTo(403));
+  assertThatThrownBy(()->service.vendorSerialAssets(1L)).isInstanceOfSatisfying(ResponseStatusException.class,e->assertThat(e.getStatusCode().value()).isEqualTo(403));
 
   verify(auth,times(6)).current();
   verifyNoInteractions(db);
@@ -47,6 +47,7 @@ class ShipmentServiceAuthorizationBoundaryTest {
  @Test void customerShipmentMethodsPropagateAuthenticatedOrderOwnershipDenialBeforeJdbc(){
   var db=mock(JdbcTemplate.class);var history=mock(OrderHistoryService.class);
   var denied=new ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN,"Authenticated customer identity required");
+  assertThat(denied.getStatusCode().value()).isEqualTo(403);
   when(history.customerPaidOnlineOrderReferences("vendor@test")).thenThrow(denied);
   when(history.customerOrderTenant("vendor@test","owned-order")).thenThrow(denied);
   var service=new ShipmentService(db,mock(AuthorizationContext.class),history);

@@ -4859,6 +4859,98 @@ class RuntimeAuthorizationPersistedRoleTest {
             "SELECT COUNT(*) FROM shipment_serial_assets WHERE tenant_id IN (91001,91002)",Long.class)).isEqualTo(serialAssetsBefore);
         assertThat(db.queryForObject(
             "SELECT COUNT(*) FROM vendor_access_audit_events WHERE tenant_id IN (91001,91002)",Long.class)).isEqualTo(auditBefore);
+    
+        // A persisted employee with only SHIPMENT_UPDATE can mutate shipments only in
+        // the authenticated membership tenant, even when both tenant headers are forged.
+        String updater = "runtime.shipment.vendor.a.updater@example.test";
+        String updaterPassword = "RuntimeVendorShipmentUpdater!2026";
+        long updaterUserId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM users",Long.class);
+        db.update("INSERT INTO users(id,username,password_hash,enabled) VALUES(?,?,?,TRUE)",
+            updaterUserId,updater,passwords.encode(updaterPassword));
+        db.update("INSERT INTO employees(username,tenant_id,branch_id,enabled) VALUES(?,91001,91001,TRUE)",
+            updater);
+        db.update("""
+            INSERT INTO vendor_roles(tenant_id,role_key,display_name,active,created_by,updated_by)
+            VALUES(91001,'runtime-shipment-vendor-a-updater','Runtime shipment SHIPMENT_UPDATE only',TRUE,?,?)
+            """,updater,updater);
+        long updaterRole = db.queryForObject(
+            "SELECT id FROM vendor_roles WHERE tenant_id=91001 AND role_key='runtime-shipment-vendor-a-updater'",
+            Long.class);
+        db.update("""
+            INSERT INTO vendor_role_permissions(tenant_id,role_id,permission,created_by)
+            VALUES(91001,?,'SHIPMENT_UPDATE',?)
+            """,updaterRole,updater);
+        db.update("""
+            INSERT INTO employee_role_assignments(tenant_id,branch_id,username,role_id,active,assigned_by)
+            VALUES(91001,91001,?,?,TRUE,?)
+            """,updater,updaterRole,updater);
+
+        String updaterToken = bearerToken(updater,updaterPassword);
+        long tenantAShipmentsBefore = db.queryForObject(
+            "SELECT COUNT(*) FROM shipments WHERE tenant_id=91001",Long.class);
+        long tenantBShipmentsBefore = db.queryForObject(
+            "SELECT COUNT(*) FROM shipments WHERE tenant_id=91002",Long.class);
+        long tenantAEventsBefore = db.queryForObject(
+            "SELECT COUNT(*) FROM shipment_events WHERE tenant_id=91001",Long.class);
+        long tenantBEventsBefore = db.queryForObject(
+            "SELECT COUNT(*) FROM shipment_events WHERE tenant_id=91002",Long.class);
+        long tenantAAuditBefore = db.queryForObject(
+            "SELECT COUNT(*) FROM vendor_access_audit_events WHERE tenant_id=91001",Long.class);
+        long tenantBAuditBefore = db.queryForObject(
+            "SELECT COUNT(*) FROM vendor_access_audit_events WHERE tenant_id=91002",Long.class);
+
+        String authorizedCreateBody = json.writeValueAsString(Map.of(
+            "carrier","Tenant A authorized carrier",
+            "trackingReference","AUTHORIZED-A-TRACK",
+            "trackingUrl","https://carrier.test/authorized-a",
+            "reason","Persisted SHIPMENT_UPDATE grant"));
+        String createdShipmentBody = mvc.perform(post("/api/v1/vendor/orders/" + queueOrderA + "/shipments").with(csrf())
+                .header("Authorization","Bearer " + updaterToken)
+                .header("X-Tenant-ID","91002").header("X-Tenant-Id","91002")
+                .contentType(APPLICATION_JSON).content(authorizedCreateBody))
+            .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        JsonNode createdShipment = json.readTree(createdShipmentBody);
+        long createdShipmentId = createdShipment.path("id").asLong();
+        assertThat(createdShipment.path("orderId").asText()).isEqualTo(queueOrderA);
+        assertThat(createdShipmentId).isPositive();
+
+        String authorizedEventBody = json.writeValueAsString(Map.of(
+            "eventCode","IN_TRANSIT",
+            "description","Tenant A authorized shipment event",
+            "reason","Persisted SHIPMENT_UPDATE grant"));
+        mvc.perform(post(shipmentRoot + "/" + createdShipmentId + "/events").with(csrf())
+                .header("Authorization","Bearer " + updaterToken)
+                .header("X-Tenant-ID","91002").header("X-Tenant-Id","91002")
+                .contentType(APPLICATION_JSON).content(authorizedEventBody))
+            .andExpect(status().isCreated());
+
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM shipments WHERE tenant_id=91001 AND id=? AND order_id=?",
+            Long.class,createdShipmentId,queueOrderA)).isEqualTo(1L);
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM shipments WHERE tenant_id=91002 AND id=?",
+            Long.class,createdShipmentId)).isZero();
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM shipments WHERE tenant_id=91001",Long.class))
+            .isEqualTo(tenantAShipmentsBefore+1);
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM shipments WHERE tenant_id=91002",Long.class))
+            .isEqualTo(tenantBShipmentsBefore);
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM shipment_events WHERE tenant_id=91001 AND shipment_id=?",
+            Long.class,createdShipmentId)).isEqualTo(1L);
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM shipment_events WHERE tenant_id=91001",Long.class))
+            .isEqualTo(tenantAEventsBefore+1);
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM shipment_events WHERE tenant_id=91002",Long.class))
+            .isEqualTo(tenantBEventsBefore);
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM vendor_access_audit_events WHERE tenant_id=91001",Long.class))
+            .isEqualTo(tenantAAuditBefore+2);
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM vendor_access_audit_events WHERE tenant_id=91002",Long.class))
+            .isEqualTo(tenantBAuditBefore);
     }
 
 

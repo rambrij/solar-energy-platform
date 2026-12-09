@@ -2006,6 +2006,100 @@ class ServiceBoundaryMethodInventoryTest {
 
 
     @Test
+    void shipmentServiceMethodsPairVendorAndCustomerDenialsWithPersistedTenantEvidence() throws Exception {
+        Path inventory = locateInventory();
+        Path repositoryRoot = inventory.getParent().getParent().getParent();
+        Path testRoot = repositoryRoot.resolve("backend/src/test/java");
+        Path boundaryFile = testRoot.resolve(
+            "com/saumya/pos/fulfillment/ShipmentServiceAuthorizationBoundaryTest.java");
+        Path runtimeFile = testRoot.resolve(
+            "com/saumya/pos/RuntimeAuthorizationPersistedRoleTest.java");
+        Path matrix = inventory.getParent().resolve("GAP-01_AUTHORIZATION_MATRIX.md");
+        assertThat(boundaryFile).isRegularFile();
+        assertThat(runtimeFile).isRegularFile();
+        assertThat(matrix).isRegularFile();
+
+        String boundarySource = Files.readString(boundaryFile);
+        String missingGrant = referencedTestBody(
+            boundarySource,"deniedVendorCallsStopBeforePersistence");
+        String wrongActor = referencedTestBody(
+            boundarySource,"forgedCustomerShipmentPermissionsCannotEnterVendorMethods");
+        String customerDenied = referencedTestBody(
+            boundarySource,"customerShipmentMethodsPropagateAuthenticatedOrderOwnershipDenialBeforeJdbc");
+        assertThat(missingGrant).contains("verifyNoInteractions(db)","isEqualTo(403)");
+        assertThat(wrongActor).contains("verifyNoInteractions(db)","isEqualTo(403)");
+        assertThat(customerDenied).contains("verifyNoInteractions(db)","isEqualTo(403)");
+
+        List<String> vendorMethods = List.of(
+            "eligibleOrders","shipments","createShipment","addEvent","captureSerialAssets","vendorSerialAssets");
+        List<String> customerMethods = List.of(
+            "customerShipments","customerShipmentFeed","customerSerialAssets");
+        for (String method : vendorMethods) {
+            assertThat(invocationOrReference(missingGrant,method))
+                .as("ShipmentService#%s must be invoked by its missing-grant 403 probe",method)
+                .isTrue();
+            assertThat(invocationOrReference(wrongActor,method))
+                .as("ShipmentService#%s must be invoked by its forged customer actor 403 probe",method)
+                .isTrue();
+        }
+        for (String method : customerMethods) {
+            assertThat(invocationOrReference(customerDenied,method))
+                .as("ShipmentService#%s must propagate the owned-order actor denial before JDBC",method)
+                .isTrue();
+        }
+
+        List<String> matrixLines = Files.readAllLines(matrix);
+        String evidenceSet = matrixLines.stream()
+            .filter(line -> line.startsWith("| `EVID-064` |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing ShipmentService EVID-064 row"));
+        String inventoryText = Files.readString(inventory);
+        String componentRow = inventoryText.lines()
+            .filter(line -> line.startsWith("| ShipmentService |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing ShipmentService §9 row"));
+        String gateAnchor = "ServiceBoundaryMethodInventoryTest#shipmentServiceMethodsPairVendorAndCustomerDenialsWithPersistedTenantEvidence";
+        assertThat(evidenceSet).contains(gateAnchor);
+        assertThat(componentRow).contains(gateAnchor);
+
+        Set<String> expected = new LinkedHashSet<>();
+        expected.addAll(vendorMethods);
+        expected.addAll(customerMethods);
+        Set<String> seen = new LinkedHashSet<>();
+        for (String line : matrixLines) {
+            if (!line.startsWith("| `ShipmentService#")) continue;
+            String[] cells = line.split("\\|",-1);
+            assertThat(cells).hasSize(7);
+            String method = cells[1].trim().replace("`","");
+            boolean vendorMethod = vendorMethods.contains(method);
+            boolean customerMethod = customerMethods.contains(method);
+            assertThat(vendorMethod || customerMethod)
+                .as("Unexpected ShipmentService method crosswalk row: %s",method).isTrue();
+            assertThat(cells[4]).contains(gateAnchor);
+            if (vendorMethod) {
+                assertThat(cells[4]).contains(
+                    "ShipmentServiceAuthorizationBoundaryTest#deniedVendorCallsStopBeforePersistence",
+                    "ShipmentServiceAuthorizationBoundaryTest#forgedCustomerShipmentPermissionsCannotEnterVendorMethods");
+                assertThat(cells[5].trim()).startsWith("`DIRECT DENIAL");
+            } else {
+                assertThat(cells[4]).contains(
+                    "ShipmentServiceAuthorizationBoundaryTest#customerShipmentMethodsPropagateAuthenticatedOrderOwnershipDenialBeforeJdbc");
+                assertThat(cells[5].trim()).startsWith("`DELEGATED CUSTOMER GUARD");
+            }
+            assertThat(seen.add(method)).as("ShipmentService method appears once: %s",method).isTrue();
+        }
+        assertThat(seen).containsExactlyInAnyOrderElementsOf(expected);
+        String runtimeSource = Files.readString(runtimeFile);
+        String persistedShipment = referencedTestBody(
+            runtimeSource,"persistedVendorShipmentTenantSelectorsStayInsideAuthenticatedMembershipAndShipmentGrant");
+        assertThat(persistedShipment).contains(
+            "runtime.shipment.vendor.a.updater@example.test",
+            "'SHIPMENT_UPDATE'",
+            "X-Tenant-ID","X-Tenant-Id",
+            "status().isCreated()",
+            "tenantBShipmentsBefore","tenantBEventsBefore","tenantBAuditBefore");
+    }
+
+
+    @Test
     void serviceSlaPublicMethodsPairDirectDenialsWithReviewedTrustedCallers() throws Exception {
         Path inventory = locateInventory();
         Path repositoryRoot = inventory.getParent().getParent().getParent();

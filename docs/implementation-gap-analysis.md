@@ -1199,3 +1199,10 @@ Added persisted vendor A/B shipment authorization evidence on `feature/phase1-im
 The real vendor shipment queue, shipment list and shipment serial-asset endpoints are checked for both tenants while requests supply forged tenant headers. Each response is constrained to the authenticated vendor membership tenant; a guessed foreign shipment serial-assets ID returns 404. Attempts to create a shipment, capture serial assets or append an event with the view-only role return 403, with shipment, event, serial-asset and audit counts unchanged.
 
 The direct ShipmentService serial-assets permission denial is separately asserted before JDBC, and the service-boundary inventory gate checks its exact crosswalk/evidence links. No production policy, permission, schema or business behavior changed. This is one additional persisted selector/operation slice; INV-SVC-007, INV-SVC-008 and GAP-01 remain in progress pending exhaustive cross-product and method-by-method evidence reconciliation.
+
+
+## 116. INV-SVC-008 Service-SLA method evidence gate — 2026-12-09
+
+Added a method-evidence guard for the 13 public methods across `ServiceSlaService` and `ServiceSlaEscalationService`. It checks direct invocation of each interactive method in its operation-specific denial suite, no JDBC/outbox effects on denied calls, and source-backed callsite restrictions for internal case-clock ports and the scheduled due-processing methods.
+
+The gate is linked from the 13 GAP-01 crosswalk rows, both component inventory summaries, and evidence sets `EVID-033` / `EVID-034`. No production behavior changed; full INV-SVC-007 / INV-SVC-008 acceptance remains open.

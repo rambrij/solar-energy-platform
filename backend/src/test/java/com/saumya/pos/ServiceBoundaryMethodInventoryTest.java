@@ -2004,4 +2004,135 @@ class ServiceBoundaryMethodInventoryTest {
     }
 
 
+
+    @Test
+    void serviceSlaPublicMethodsPairDirectDenialsWithReviewedTrustedCallers() throws Exception {
+        Path inventory = locateInventory();
+        Path repositoryRoot = inventory.getParent().getParent().getParent();
+        Path testRoot = repositoryRoot.resolve("backend/src/test/java");
+        Path matrix = inventory.getParent().resolve("GAP-01_AUTHORIZATION_MATRIX.md");
+        Path slaBoundaryFile = testRoot.resolve(
+            "com/saumya/pos/service/ServiceSlaServiceAuthorizationBoundaryTest.java");
+        Path escalationBoundaryFile = testRoot.resolve(
+            "com/saumya/pos/service/ServiceSlaEscalationServiceAuthorizationBoundaryTest.java");
+        Path trustedFile = testRoot.resolve(
+            "com/saumya/pos/service/ServiceSlaTrustedCallerInventoryTest.java");
+        assertThat(matrix).isRegularFile();
+        assertThat(slaBoundaryFile).isRegularFile();
+        assertThat(escalationBoundaryFile).isRegularFile();
+        assertThat(trustedFile).isRegularFile();
+
+        String slaSource = Files.readString(slaBoundaryFile);
+        String slaDenied = referencedTestBody(
+            slaSource,"unrelatedVendorPermissionsCannotReadOrChangeServiceSla");
+        assertThat(slaDenied).contains("verifyNoInteractions(db,outbox)");
+        Map<String,String> slaDirect = Map.of(
+            "policies","policies",
+            "dashboard","dashboard",
+            "updatePolicy","updatePolicy",
+            "recordFirstResponse","recordFirstResponse",
+            "closeCase","closeCase");
+        for (var entry : slaDirect.entrySet()) {
+            assertThat(invocationOrReference(slaDenied,entry.getKey()))
+                .as("ServiceSlaService#%s must be invoked by its direct denial probe",entry.getKey())
+                .isTrue();
+        }
+
+        String escalationSource = Files.readString(escalationBoundaryFile);
+        String escalationDenied = referencedTestBody(
+            escalationSource,"policyQueueAndAcknowledgementCallsRequireOperationSpecificGrantBeforeJdbcOrOutbox");
+        assertThat(escalationDenied).contains("verifyNoInteractions(database, outbox)");
+        String forbiddenHelper = referencedTestBody(escalationSource,"assertForbidden");
+        assertThat(forbiddenHelper).contains("HttpStatus.FORBIDDEN");
+        for (String method : List.of("policies","savePolicy","queue","acknowledge")) {
+            assertThat(invocationOrReference(escalationDenied,method))
+                .as("ServiceSlaEscalationService#%s must be invoked by its operation-specific denial probe",method)
+                .isTrue();
+        }
+
+        String trustedSource = Files.readString(trustedFile);
+        String clockCreation = referencedTestBody(
+            trustedSource,"customerCaseClockCreationRemainsInsideAuthorizedCaseCreationServices");
+        assertThat(clockCreation).contains(
+            "startForServiceRequest","ServiceRequestService.java",
+            "startForWarrantyClaim","WarrantyClaimService.java");
+        String responseAndClosure = referencedTestBody(
+            trustedSource,"actorBoundResponseAndClosurePortsRemainInsideServiceDomainCollaborators");
+        assertThat(responseAndClosure).contains(
+            "recordFirstResponse","ServiceRequestService.java",
+            "ServiceVisitService.java","WarrantyClaimService.java",
+            "closeCase","ServiceRequestService.java");
+        String dueSlaWorker = referencedTestBody(
+            trustedSource,"dueSlaProcessingRemainsExclusiveToTheScheduledActiveTenantWorker");
+        assertThat(dueSlaWorker).contains(
+            "processDueForTenant","ServiceSlaEscalationWorker.java");
+        String dueEscalationWorker = referencedTestBody(
+            trustedSource,"tenantEscalationProcessingRemainsExclusiveToScheduledActiveTenantWorker");
+        assertThat(dueEscalationWorker).contains(
+            "processDueEscalationsForTenant","ServiceSlaEscalationWorker.java");
+
+        List<String> rows = Files.readAllLines(matrix);
+        int start = rows.indexOf("## 5. Method-level evidence crosswalk");
+        int end = rows.indexOf("## 6. INV-SVC-008 method-level acceptance rules");
+        assertThat(start).isGreaterThanOrEqualTo(0);
+        assertThat(end).isGreaterThan(start);
+        Map<String,String> expectedSla = Map.ofEntries(
+            Map.entry("policies","DIRECT"),
+            Map.entry("updatePolicy","DIRECT"),
+            Map.entry("startForServiceRequest","TRUSTED"),
+            Map.entry("startForWarrantyClaim","TRUSTED"),
+            Map.entry("recordFirstResponse","TRUSTED"),
+            Map.entry("closeCase","TRUSTED"),
+            Map.entry("dashboard","DIRECT"),
+            Map.entry("processDueForTenant","TRUSTED"));
+        Map<String,String> expectedEscalation = Map.of(
+            "policies","DIRECT",
+            "savePolicy","DIRECT",
+            "processDueEscalationsForTenant","TRUSTED",
+            "queue","DIRECT",
+            "acknowledge","DIRECT");
+        Set<String> seenSla = new TreeSet<>();
+        Set<String> seenEscalation = new TreeSet<>();
+        String gateAnchor = "ServiceBoundaryMethodInventoryTest#serviceSlaPublicMethodsPairDirectDenialsWithReviewedTrustedCallers";
+
+        for (String line : rows.subList(start,end)) {
+            if (!line.startsWith("| `ServiceSlaService#")
+                    && !line.startsWith("| `ServiceSlaEscalationService#")) continue;
+            String[] cells = line.split("\\|",-1);
+            assertThat(cells).hasSizeGreaterThan(6);
+            String methodKey = cells[1].trim().replace(String.valueOf((char)96),"");
+            String service = methodKey.substring(0,methodKey.indexOf('#'));
+            String method = methodKey.substring(methodKey.indexOf('#')+1);
+            String classification = cells[5].trim().replace(String.valueOf((char)96),"");
+            assertThat(cells[4]).contains(gateAnchor);
+            if ("ServiceSlaService".equals(service)) {
+                assertThat(expectedSla).containsKey(method);
+                if ("DIRECT".equals(expectedSla.get(method))) {
+                    assertThat(classification).startsWith("DIRECT");
+                    assertThat(cells[4]).contains(
+                        "ServiceSlaServiceAuthorizationBoundaryTest#unrelatedVendorPermissionsCannotReadOrChangeServiceSla");
+                } else {
+                    assertThat(classification).startsWith("TRUSTED");
+                    assertThat(cells[4]).contains("ServiceSlaTrustedCallerInventoryTest#");
+                }
+                seenSla.add(method);
+            } else {
+                assertThat(expectedEscalation).containsKey(method);
+                if ("DIRECT".equals(expectedEscalation.get(method))) {
+                    assertThat(classification).startsWith("DIRECT");
+                    assertThat(cells[4]).contains(
+                        "ServiceSlaEscalationServiceAuthorizationBoundaryTest#policyQueueAndAcknowledgementCallsRequireOperationSpecificGrantBeforeJdbcOrOutbox");
+                } else {
+                    assertThat(classification).startsWith("TRUSTED");
+                    assertThat(cells[4]).contains(
+                        "ServiceSlaTrustedCallerInventoryTest#tenantEscalationProcessingRemainsExclusiveToScheduledActiveTenantWorker");
+                }
+                seenEscalation.add(method);
+            }
+        }
+        assertThat(seenSla).containsExactlyInAnyOrderElementsOf(expectedSla.keySet());
+        assertThat(seenEscalation).containsExactlyInAnyOrderElementsOf(expectedEscalation.keySet());
+    }
+
+
 }

@@ -13,7 +13,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Pins CatalogService's privileged/tenant-bearing ports to the application
- * services that already establish the owning actor, order, quotation or POS scope.
+ * services and controllers that establish the owning actor, order, quotation or POS scope.
  * Direct policy checks remain in CatalogServiceAuthorizationBoundaryTest.
  */
 class CatalogServiceTrustedCallerInventoryTest {
@@ -71,9 +71,32 @@ class CatalogServiceTrustedCallerInventoryTest {
         assertTypedCatalogCallSites("publishedCategories",
             "com/saumya/pos/catalog/PosCatalogService.java");
         assertTypedCatalogCallSites("product",
-            "com/saumya/pos/cart/CartService.java");
+            "com/saumya/pos/cart/CartService.java",
+            "com/saumya/pos/marketplace/StockReceivingController.java");
         assertTypedCatalogCallSites("allowsOnline",
             "com/saumya/pos/cart/CartService.java");
+    }
+
+    @Test
+    void stockReceivingProductLookupRemainsBehindInventoryAndRetailScopeGuards() throws Exception {
+        Path controller = sourceRoot().resolve("com/saumya/pos/marketplace/StockReceivingController.java");
+        String source = Files.readString(controller);
+        int postMapping = source.indexOf("@PostMapping");
+        int nextMapping = source.indexOf("@GetMapping", postMapping);
+        assertThat(postMapping).isGreaterThanOrEqualTo(0);
+        assertThat(nextMapping).isGreaterThan(postMapping);
+        String receive = source.substring(postMapping, nextMapping);
+
+        assertThat(receive).contains("@PreAuthorize(\"hasAuthority('INVENTORY_RECEIVE')\")");
+        int scope = receive.indexOf("retail.scope()");
+        int locationLock = receive.indexOf("retail.lockInventoryOutlet(scope)");
+        int productLookup = receive.indexOf("catalog.product(scope.tenant(), input.productId())");
+        int receiptMutation = receive.indexOf("receiving.receive(scope.tenant(), scope.branch(), scope.cashier(), key, input)");
+
+        assertThat(scope).as("authenticated retail scope must be resolved").isGreaterThanOrEqualTo(0);
+        assertThat(locationLock).as("stock outlet must be locked before product lookup").isGreaterThan(scope);
+        assertThat(productLookup).as("tenant-scoped product lookup must follow both guards").isGreaterThan(locationLock);
+        assertThat(receiptMutation).as("receipt mutation must follow scoped product validation").isGreaterThan(productLookup);
     }
 
     private static void assertTypedCatalogCallSites(String methodName, String... expected) throws Exception {

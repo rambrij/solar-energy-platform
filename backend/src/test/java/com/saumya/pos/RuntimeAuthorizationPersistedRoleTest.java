@@ -3105,12 +3105,16 @@ class RuntimeAuthorizationPersistedRoleTest {
         Long roleId = db.queryForObject(
             "SELECT id FROM vendor_roles WHERE tenant_id=91001 AND role_key='runtime-matrix-viewer'",
             Long.class);
-        for (String permission : List.of("CUSTOMER_RELATION_VIEW","CRM_NOTE_VIEW","CRM_NOTE_CREATE")) {
-            db.update("""
-                INSERT INTO vendor_role_permissions(tenant_id,role_id,permission,created_by)
-                VALUES(91001,?,?,?)
-                """, roleId, permission, USER);
+        for (String permission : List.of("CUSTOMER_RELATION_VIEW","CRM_NOTE_VIEW")) {
+            assertThat(db.queryForObject("""
+                SELECT COUNT(*) FROM vendor_role_permissions
+                WHERE tenant_id=91001 AND role_id=? AND permission=?
+                """, Long.class, roleId, permission)).isEqualTo(1L);
         }
+        db.update("""
+            INSERT INTO vendor_role_permissions(tenant_id,role_id,permission,created_by)
+            VALUES(91001,?,'CRM_NOTE_CREATE',?)
+            """, roleId, USER);
         String token = bearerToken();
 
         JsonNode relationships = json.readTree(mvc.perform(get("/api/v1/vendor/customers")

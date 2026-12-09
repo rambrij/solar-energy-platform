@@ -2285,9 +2285,12 @@ class ServiceBoundaryMethodInventoryTest {
                 .filter(line -> line.startsWith("| `ProductImageService#" + method + "`"))
                 .findFirst().orElseThrow(() -> new AssertionError("Missing ProductImageService#" + method));
             assertThat(row).contains(
-                "ProductImageServiceAuthorizationBoundaryTest#vendorImageRejectsForeignImageIdBeforeObjectStorageRead",
                 "RuntimeAuthorizationPersistedRoleTest#persistedVendorProductImageSelectorsStayInsideAuthenticatedTenant",
                 "ServiceBoundaryMethodInventoryTest#productImageVendorSelectorsPairTenantFiltersWithPersistedActorEvidence");
+            if (method.equals("vendorImage")) {
+                assertThat(row).contains(
+                    "ProductImageServiceAuthorizationBoundaryTest#vendorImageRejectsForeignImageIdBeforeObjectStorageRead");
+            }
         }
         assertThat(matrixLines).anyMatch(line -> line.startsWith("| 37 |"));
 

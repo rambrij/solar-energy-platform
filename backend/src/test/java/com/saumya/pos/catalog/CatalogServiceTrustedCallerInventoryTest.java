@@ -52,6 +52,46 @@ class CatalogServiceTrustedCallerInventoryTest {
         assertCallSites("requirePosStockScope");
     }
 
+    @Test
+    void internalTenantBearingLookupsHaveNoExternalCatalogServiceCallers() throws Exception {
+        assertNoExternalCatalogCallSites("vendor");
+        assertNoExternalCatalogCallSites("onlineBranch");
+        assertNoExternalCatalogCallSites("publishedCategories");
+        assertNoExternalCatalogCallSites("product");
+        assertNoExternalCatalogCallSites("allowsOnline");
+    }
+
+    private static void assertNoExternalCatalogCallSites(String methodName) throws Exception {
+        Path root = sourceRoot();
+        Pattern declaration = Pattern.compile(
+            "\\bCatalogService\\s+([A-Za-z_$][A-Za-z0-9_$]*)");
+        Set<String> callSites = new TreeSet<>();
+
+        try (Stream<Path> paths = Files.walk(root)) {
+            for (Path file : paths.filter(Files::isRegularFile)
+                    .filter(path -> path.toString().endsWith(".java"))
+                    .filter(path -> !path.getFileName().toString().equals("CatalogService.java"))
+                    .toList()) {
+                String source = Files.readString(file);
+                var variables = declaration.matcher(source);
+                while (variables.find()) {
+                    String variable = variables.group(1);
+                    Pattern invocation = Pattern.compile(
+                        "\\b" + Pattern.quote(variable) + "\\s*\\.\\s*"
+                            + Pattern.quote(methodName) + "\\s*\\(");
+                    if (invocation.matcher(source).find()) {
+                        callSites.add(root.relativize(file).toString()
+                            .replace(File.separatorChar, '/'));
+                    }
+                }
+            }
+        }
+
+        assertThat(callSites)
+            .as("CatalogService.%s must remain an internal implementation-only port", methodName)
+            .isEmpty();
+    }
+
     private static void assertCallSites(String methodName, String... expected)
             throws Exception {
         Path sourceRoot = sourceRoot();

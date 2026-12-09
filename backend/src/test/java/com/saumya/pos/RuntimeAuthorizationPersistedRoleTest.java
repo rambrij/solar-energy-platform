@@ -2905,4 +2905,87 @@ class RuntimeAuthorizationPersistedRoleTest {
         return "P006-VALID-REF";
     }
 
+
+    @Test
+    void persistedCustomerInstallationSelectorsStayInsideOwnedPaidOrders() throws Exception {
+        String customerA = "runtime.installation.customer.a." + UUID.randomUUID() + "@example.test";
+        String customerB = "runtime.installation.customer.b." + UUID.randomUUID() + "@example.test";
+        String passwordA = "RuntimeInstallationCustomerA!2026";
+        String passwordB = "RuntimeInstallationCustomerB!2026";
+
+        long userAId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM users", Long.class);
+        db.update("INSERT INTO users(id,username,password_hash,enabled) VALUES(?,?,?,TRUE)",
+            userAId, customerA, passwords.encode(passwordA));
+        long profileAId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM customer_profiles", Long.class);
+        db.update("INSERT INTO customer_profiles(id,user_id,display_name) VALUES(?,?,?)",
+            profileAId, userAId, "Runtime installation customer A");
+
+        long userBId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM users", Long.class);
+        db.update("INSERT INTO users(id,username,password_hash,enabled) VALUES(?,?,?,TRUE)",
+            userBId, customerB, passwords.encode(passwordB));
+        long profileBId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM customer_profiles", Long.class);
+        db.update("INSERT INTO customer_profiles(id,user_id,display_name) VALUES(?,?,?)",
+            profileBId, userBId, "Runtime installation customer B");
+
+        String orderA = UUID.randomUUID().toString();
+        String orderB = UUID.randomUUID().toString();
+        String insertOrder = """
+            INSERT INTO orders(id,tenant_id,customer_id,sales_channel,idempotency_key,
+                request_hash,total,tax_invoice,status,created_at)
+            VALUES(?,91001,?,'ONLINE',?,?,100.00,FALSE,'PAID',CURRENT_TIMESTAMP)
+            """;
+        db.update(insertOrder, orderA, profileAId,
+            "runtime-install-customer-a-" + UUID.randomUUID(), "a".repeat(64));
+        db.update(insertOrder, orderB, profileBId,
+            "runtime-install-customer-b-" + UUID.randomUUID(), "b".repeat(64));
+
+        java.sql.Timestamp scheduled = java.sql.Timestamp.from(Instant.now().plusSeconds(3600));
+        String insertInstallation = """
+            INSERT INTO installation_jobs(order_id,tenant_id,site_address,scheduled_at,status,
+                assigned_to,created_by,updated_by,created_at,updated_at,version)
+            VALUES(?,91001,?,?,'ASSIGNED',?,?,?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,0)
+            """;
+        db.update(insertInstallation, orderA, "Customer A installation site", scheduled,
+            USER, USER, USER);
+        db.update(insertInstallation, orderB, "Customer B installation site", scheduled,
+            USER, USER, USER);
+
+        long installationA = db.queryForObject(
+            "SELECT id FROM installation_jobs WHERE tenant_id=91001 AND order_id=?",
+            Long.class, orderA);
+        long installationB = db.queryForObject(
+            "SELECT id FROM installation_jobs WHERE tenant_id=91001 AND order_id=?",
+            Long.class, orderB);
+
+        String tokenA = bearerToken(customerA, passwordA);
+        String tokenB = bearerToken(customerB, passwordB);
+
+        JsonNode installationsA = json.readTree(mvc.perform(get("/api/v1/customer/installations")
+                .header("Authorization", "Bearer " + tokenA))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(installationsA).hasSize(1);
+        assertThat(installationsA.get(0).path("id").asLong()).isEqualTo(installationA);
+        assertThat(installationsA.toString()).doesNotContain(orderB, "Customer B installation site");
+
+        JsonNode installationsB = json.readTree(mvc.perform(get("/api/v1/customer/installations")
+                .header("Authorization", "Bearer " + tokenB))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(installationsB).hasSize(1);
+        assertThat(installationsB.get(0).path("id").asLong()).isEqualTo(installationB);
+        assertThat(installationsB.toString()).doesNotContain(orderA, "Customer A installation site");
+
+        mvc.perform(get("/api/v1/customer/installations/" + installationA)
+                .header("Authorization", "Bearer " + tokenA))
+            .andExpect(status().isOk());
+        mvc.perform(get("/api/v1/customer/installations/" + installationB)
+                .header("Authorization", "Bearer " + tokenA))
+            .andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/customer/installations/" + installationB)
+                .header("Authorization", "Bearer " + tokenB))
+            .andExpect(status().isOk());
+        mvc.perform(get("/api/v1/customer/installations/" + installationA)
+                .header("Authorization", "Bearer " + tokenB))
+            .andExpect(status().isNotFound());
+    }
+
 }

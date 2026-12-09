@@ -77,6 +77,9 @@ class RuntimeAuthorizationPersistedRoleTest {
     @BeforeEach
     void seedPersistedViewOnlyActor() {
         db.update("DELETE FROM inventory_receipts WHERE id IN ('runtime-stock-receipt-branch-a','runtime-stock-receipt-branch-b')");
+        db.update("DELETE FROM solar_package_items WHERE package_id IN (919107,919108)");
+        db.update("DELETE FROM solar_packages WHERE id IN (919107,919108)");
+        db.update("DELETE FROM products WHERE id IN (919109,919110)");
         db.update("DELETE FROM products WHERE id=919122");
         db.update("DELETE FROM products WHERE id IN (919103,919104)");
         db.update("DELETE FROM catalog_categories WHERE id IN (919105,919106)");
@@ -2986,6 +2989,91 @@ class RuntimeAuthorizationPersistedRoleTest {
         mvc.perform(get("/api/v1/customer/installations/" + installationA)
                 .header("Authorization", "Bearer " + tokenB))
             .andExpect(status().isNotFound());
+    }
+
+
+    @Test
+    @org.springframework.transaction.annotation.Transactional
+    void persistedSolarPackageListAndForeignIdUpdateStayInsideAuthenticatedTenant() throws Exception {
+        db.update("INSERT INTO tenants(id,name,slug,legal_name,lifecycle_status) VALUES(91002,'Foreign Package Tenant','foreign-package-tenant','Foreign Package Tenant','ACTIVE')");
+        db.update("INSERT INTO branches(id,tenant_id,name) VALUES(91002,91002,'Foreign Package Branch')");
+
+        db.update("""
+            INSERT INTO products(id,tenant_id,sku,name,price,tax_rate,published,version)
+            VALUES(919109,91001,'RUNTIME-OWN-PACKAGE-COMPONENT','Tenant A package component',100.00,5.00,TRUE,0),
+                  (919110,91002,'RUNTIME-FOREIGN-PACKAGE-COMPONENT','TENANT-B-SECRET package component',200.00,5.00,TRUE,0)
+            """);
+        db.update("""
+            INSERT INTO solar_packages(id,tenant_id,sku,name,brand,system_type,battery_included,
+                warranty_summary,technical_specifications,description,system_capacity_kw,package_price,
+                tax_rate,published,version)
+            VALUES(919107,91001,'RUNTIME-OWN-PACKAGE','Tenant A solar package','Runtime','ON_GRID',FALSE,
+                'Tenant A warranty','Tenant A specifications','Tenant A package',3.000,1000.00,5.00,TRUE,0),
+                  (919108,91002,'RUNTIME-FOREIGN-PACKAGE','TENANT-B-SECRET solar package','Runtime','ON_GRID',FALSE,
+                'Tenant B warranty','Tenant B specifications','Tenant B package',3.000,1000.00,5.00,TRUE,0)
+            """);
+        db.update("""
+            INSERT INTO solar_package_items(tenant_id,package_id,product_id,quantity,component_role,
+                product_sku_snapshot,product_name_snapshot,unit_price_snapshot,tax_rate_snapshot)
+            VALUES(91001,919107,919109,1,'PANEL','RUNTIME-OWN-PACKAGE-COMPONENT','Tenant A package component',100.00,5.00),
+                  (91002,919108,919110,1,'PANEL','RUNTIME-FOREIGN-PACKAGE-COMPONENT','TENANT-B-SECRET package component',200.00,5.00)
+            """);
+
+        Long roleId = db.queryForObject(
+            "SELECT id FROM vendor_roles WHERE tenant_id=91001 AND role_key='runtime-matrix-viewer'",
+            Long.class);
+        db.update("""
+            INSERT INTO vendor_role_permissions(tenant_id,role_id,permission,created_by)
+            VALUES(91001,?,'PRODUCT_UPDATE',?)
+            """, roleId, USER);
+        String token = bearerToken();
+
+        JsonNode list = json.readTree(mvc.perform(get("/api/v1/vendor/packages")
+                .header("Authorization", "Bearer " + token))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(list.path("totalElements").asLong()).isEqualTo(1);
+        assertThat(list.path("items").findValuesAsText("id"))
+            .contains("919107").doesNotContain("919108");
+        assertThat(list.toString()).contains("Tenant A solar package")
+            .doesNotContain("TENANT-B-SECRET");
+
+        Map<String,Object> update = new LinkedHashMap<>();
+        update.put("sku","RUNTIME-FOREIGN-PACKAGE");
+        update.put("name","Tampered foreign package");
+        update.put("brand","Runtime");
+        update.put("systemType","ON_GRID");
+        update.put("batteryIncluded",false);
+        update.put("warrantySummary","Replacement warranty");
+        update.put("technicalSpecifications","Replacement specifications");
+        update.put("description","Attempted cross-tenant package update");
+        update.put("systemCapacityKw",new BigDecimal("3.000"));
+        update.put("packagePrice",new BigDecimal("1000.00"));
+        update.put("taxRate",new BigDecimal("5.00"));
+        update.put("published",false);
+        update.put("expectedVersion",0);
+        update.put("reason","Cross-tenant package selector regression");
+        update.put("items",List.of(Map.of("productId",919109,"quantity",1,"componentRole","PANEL")));
+
+        mvc.perform(put("/api/v1/vendor/packages/919108").with(csrf())
+                .header("Authorization","Bearer "+token)
+                .contentType(APPLICATION_JSON).content(json.writeValueAsString(update)))
+            .andExpect(status().isNotFound());
+
+        assertThat(db.queryForObject(
+            "SELECT name FROM solar_packages WHERE tenant_id=91001 AND id=919107", String.class))
+            .isEqualTo("Tenant A solar package");
+        assertThat(db.queryForObject(
+            "SELECT name FROM solar_packages WHERE tenant_id=91002 AND id=919108", String.class))
+            .isEqualTo("TENANT-B-SECRET solar package");
+        assertThat(db.queryForObject(
+            "SELECT version FROM solar_packages WHERE tenant_id=91002 AND id=919108", Long.class))
+            .isZero();
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM solar_package_items WHERE tenant_id=91002 AND package_id=919108", Long.class))
+            .isEqualTo(1);
+        assertThat(db.queryForObject(
+            "SELECT product_name_snapshot FROM solar_package_items WHERE tenant_id=91002 AND package_id=919108",
+            String.class)).isEqualTo("TENANT-B-SECRET package component");
     }
 
 }

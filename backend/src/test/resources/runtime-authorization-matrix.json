@@ -756,6 +756,26 @@
       "expected": 403,
       "test": "ServiceRequestServiceAuthorizationBoundaryTest#customerOwnedReadMethodsPropagateIdentityDenialBeforeRequestQueries",
       "sideEffect": "service-request JDBC, outbox and SLA collaborators untouched"
+    },
+    {
+      "id": "P006-VENDOR-SOLAR-PACKAGE-TENANT-LIST",
+      "actor": "CUSTOM_VENDOR_ROLE",
+      "endpoint": "GET /api/v1/vendor/packages",
+      "permission": "PRODUCT_VIEW",
+      "scope": "PERSISTED_AUTHENTICATED_TENANT_ONLY",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedSolarPackageListAndForeignIdUpdateStayInsideAuthenticatedTenant",
+      "assertion": "Only the authenticated vendor tenant's solar package and component snapshot are projected."
+    },
+    {
+      "id": "P006-VENDOR-SOLAR-PACKAGE-FOREIGN-ID",
+      "actor": "CUSTOM_VENDOR_ROLE",
+      "endpoint": "PUT /api/v1/vendor/packages/{foreignPackageId}",
+      "permission": "PRODUCT_UPDATE",
+      "scope": "PERSISTED_PACKAGE_TENANT_AND_FOREIGN_ID_SELECTOR",
+      "expected": 404,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedSolarPackageListAndForeignIdUpdateStayInsideAuthenticatedTenant",
+      "sideEffect": "Foreign package name/version and component snapshot remain unchanged."
     }
   ],
   "notApplicableResources": [

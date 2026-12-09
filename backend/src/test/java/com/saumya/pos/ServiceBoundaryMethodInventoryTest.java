@@ -222,6 +222,38 @@ class ServiceBoundaryMethodInventoryTest {
     }
 
     @Test
+    void gap01SharedReferencesAreExplicitlyNotIndependentBehavioralProof() throws Exception {
+        Path matrix = locateInventory().getParent().resolve("GAP-01_AUTHORIZATION_MATRIX.md");
+        String markdown = Files.readString(matrix);
+        assertThat(markdown).contains(
+            "Any row marked `UNVERIFIED SHARED REFERENCE` is explicitly open",
+            "must not be counted as INV-SVC-008 proof");
+
+        var rowPattern = java.util.regex.Pattern.compile(
+            "(?m)^\\| `[^|]+` \\| `SVC-[0-9]{3}` \\| `EVID-[0-9]{3}` \\| ([^|]+) \\| `([^|]+)` \\|$");
+        var matcher = rowPattern.matcher(markdown);
+        int rowCount = 0;
+        int unverifiedCount = 0;
+        while (matcher.find()) {
+            rowCount++;
+            String interpretation = matcher.group(2);
+            if (interpretation.contains("UNVERIFIED SHARED REFERENCE")) {
+                unverifiedCount++;
+                assertThat(interpretation)
+                    .as("a shared reference must never be counted as method-level proof")
+                    .contains("NOT INDEPENDENT BEHAVIORAL PROOF");
+            }
+        }
+
+        assertThat(rowCount)
+            .as("every public method crosswalk row must declare a coverage interpretation")
+            .isEqualTo(409);
+        assertThat(unverifiedCount)
+            .as("unreviewed method references remain visible as acceptance blockers")
+            .isGreaterThan(0);
+    }
+
+    @Test
     void gap01EvidenceSetsMirrorServiceInventoryTestMethodAnchors() throws Exception {
         Map<String, Entry> inventory = readInventory();
         Path matrix = locateInventory().getParent().resolve("GAP-01_AUTHORIZATION_MATRIX.md");

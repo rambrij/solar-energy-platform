@@ -856,6 +856,26 @@
       "expected": 404,
       "test": "RuntimeAuthorizationPersistedRoleTest#persistedQuotationSelectorsRespectAssignedLeadAndCustomerOwnership",
       "sideEffect": "Quotation status/revision and quotation audit event counts remain unchanged."
+    },
+    {
+      "id": "P006-VENDOR-PAYMENT-ACCOUNT-TENANT-LIST",
+      "actor": "CUSTOM_VENDOR_ROLE",
+      "endpoint": "GET /api/v1/vendor/payment-accounts",
+      "permission": "TENANT_PROFILE_VIEW",
+      "scope": "PERSISTED_AUTHENTICATED_TENANT_ONLY",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedVendorPaymentAccountListIsTenantScopedAndViewOnlyCannotSubmit",
+      "assertion": "The persisted view role sees only its tenant's merchant-account row and only the masked reference is projected."
+    },
+    {
+      "id": "P006-VENDOR-PAYMENT-ACCOUNT-VIEW-ONLY-SUBMIT",
+      "actor": "CUSTOM_VENDOR_ROLE",
+      "endpoint": "PUT /api/v1/vendor/payment-accounts",
+      "permission": "TENANT_PROFILE_UPDATE",
+      "scope": "PERSISTED_VIEW_ONLY_ROLE_MUTATION",
+      "expected": 403,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedVendorPaymentAccountListIsTenantScopedAndViewOnlyCannotSubmit",
+      "sideEffect": "Merchant-account reference/version and append-only event count remain unchanged."
     }
   ],
   "notApplicableResources": [

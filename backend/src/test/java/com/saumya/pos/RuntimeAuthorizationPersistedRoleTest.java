@@ -77,6 +77,10 @@ class RuntimeAuthorizationPersistedRoleTest {
     @BeforeEach
     void seedPersistedViewOnlyActor() {
         db.update("DELETE FROM inventory_receipts WHERE id IN ('runtime-stock-receipt-branch-a','runtime-stock-receipt-branch-b')");
+        db.update("DELETE FROM vendor_payment_account_events WHERE account_id IN (SELECT id FROM vendor_payment_accounts WHERE provider_key IN ('RUNTIME-GAP-P006','RUNTIME-FOREIGN-GAP-P006'))");
+        db.update("DELETE FROM vendor_payment_accounts WHERE provider_key IN ('RUNTIME-GAP-P006','RUNTIME-FOREIGN-GAP-P006')");
+        db.update("DELETE FROM employees WHERE username='runtime.payment.foreign@example.test'");
+        db.update("DELETE FROM users WHERE username='runtime.payment.foreign@example.test'");
         db.update("DELETE FROM solar_package_items WHERE package_id IN (919107,919108)");
         db.update("DELETE FROM solar_packages WHERE id IN (919107,919108)");
         db.update("DELETE FROM products WHERE id IN (919109,919110)");
@@ -3319,6 +3323,67 @@ class RuntimeAuthorizationPersistedRoleTest {
         assertThat(db.queryForObject(
             "SELECT COUNT(*) FROM quotation_audit_events WHERE tenant_id=91001 AND quotation_id IN (?,?)",
             Long.class, quotationA, quotationB)).isEqualTo(auditBefore);
+    }
+
+
+    @Test
+    @org.springframework.transaction.annotation.Transactional
+    void persistedVendorPaymentAccountListIsTenantScopedAndViewOnlyCannotSubmit() throws Exception {
+        db.update("INSERT INTO tenants(id,name,slug,legal_name,lifecycle_status) VALUES(91002,'Foreign Payment Tenant','foreign-payment-tenant','Foreign Payment Tenant','ACTIVE')");
+        db.update("INSERT INTO branches(id,tenant_id,name) VALUES(91002,91002,'Foreign Payment Branch')");
+        String foreignUser = "runtime.payment.foreign@example.test";
+        db.update("INSERT INTO users(id,username,password_hash,enabled) VALUES(91092,?,?,TRUE)",
+            foreignUser, passwords.encode("RuntimeForeignPaymentPassword!2026"));
+        db.update("INSERT INTO employees(username,tenant_id,branch_id,enabled) VALUES(?,91002,91002,TRUE)",
+            foreignUser);
+
+        db.update("""
+            INSERT INTO vendor_payment_accounts
+                (tenant_id,provider_key,merchant_account_reference,status,submitted_by,updated_by,
+                 submitted_at,updated_at,version)
+            VALUES
+                (91001,'RUNTIME-GAP-P006','merchant-account-A-SECRET-9876','PENDING_VERIFICATION',?,?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,0),
+                (91002,'RUNTIME-FOREIGN-GAP-P006','merchant-account-B-SECRET-4321','PENDING_VERIFICATION',?,?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,0)
+            """, USER, USER, foreignUser, foreignUser);
+
+        Long ownAccountId = db.queryForObject(
+            "SELECT id FROM vendor_payment_accounts WHERE tenant_id=91001 AND provider_key='RUNTIME-GAP-P006'",
+            Long.class);
+        long ownEventCount = db.queryForObject(
+            "SELECT COUNT(*) FROM vendor_payment_account_events WHERE tenant_id=91001 AND account_id=?",
+            Long.class, ownAccountId);
+
+        JsonNode accounts = json.readTree(mvc.perform(get("/api/v1/vendor/payment-accounts")
+                .header("Authorization","Bearer "+bearerToken()))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(accounts).hasSize(1);
+        assertThat(accounts.get(0).path("providerKey").asText()).isEqualTo("RUNTIME-GAP-P006");
+        assertThat(accounts.get(0).path("maskedMerchantAccountReference").asText())
+            .isEqualTo("••••9876");
+        assertThat(accounts.toString())
+            .doesNotContain("merchant-account-A-SECRET-9876")
+            .doesNotContain("merchant-account-B-SECRET-4321")
+            .doesNotContain("RUNTIME-FOREIGN-GAP-P006");
+
+        var deniedUpdate = Map.of(
+            "providerKey","RUNTIME-GAP-P006",
+            "merchantAccountReference","merchant-account-A-NEW-9876",
+            "expectedVersion",0,
+            "reason","View-only permission boundary test");
+        mvc.perform(put("/api/v1/vendor/payment-accounts").with(csrf())
+                .header("Authorization","Bearer "+bearerToken())
+                .contentType(APPLICATION_JSON).content(json.writeValueAsString(deniedUpdate)))
+            .andExpect(status().isForbidden());
+
+        assertThat(db.queryForObject(
+            "SELECT merchant_account_reference FROM vendor_payment_accounts WHERE tenant_id=91001 AND id=?",
+            String.class, ownAccountId)).isEqualTo("merchant-account-A-SECRET-9876");
+        assertThat(db.queryForObject(
+            "SELECT version FROM vendor_payment_accounts WHERE tenant_id=91001 AND id=?",
+            Long.class, ownAccountId)).isZero();
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM vendor_payment_account_events WHERE tenant_id=91001 AND account_id=?",
+            Long.class, ownAccountId)).isEqualTo(ownEventCount);
     }
 
 }

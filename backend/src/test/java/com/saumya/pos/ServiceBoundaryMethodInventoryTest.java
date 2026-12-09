@@ -2053,7 +2053,12 @@ class ServiceBoundaryMethodInventoryTest {
             .filter(line -> line.startsWith("| `EVID-064` |"))
             .findFirst().orElseThrow(() -> new AssertionError("Missing ShipmentService EVID-064 row"));
         String inventoryText = Files.readString(inventory);
-        String componentRow = inventoryText.lines()
+        List<String> inventoryLines = Files.readAllLines(inventory);
+        int inventoryStart = inventoryLines.indexOf("## 9. Complete public business-method inventory");
+        int inventoryEnd = inventoryLines.indexOf("### 9.1", inventoryStart);
+        assertThat(inventoryStart).isGreaterThanOrEqualTo(0);
+        assertThat(inventoryEnd).isGreaterThan(inventoryStart);
+        String componentRow = inventoryLines.subList(inventoryStart, inventoryEnd).stream()
             .filter(line -> line.startsWith("| ShipmentService |"))
             .findFirst().orElseThrow(() -> new AssertionError("Missing ShipmentService §9 row"));
         String gateAnchor = "ServiceBoundaryMethodInventoryTest#shipmentServiceMethodsPairVendorAndCustomerDenialsWithPersistedTenantEvidence";

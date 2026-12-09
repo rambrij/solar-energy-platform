@@ -1436,6 +1436,36 @@
       "expected": 404,
       "test": "RuntimeAuthorizationPersistedRoleTest#persistedCustomerWarrantySelectorsStayInsideOwnedOrders",
       "assertion": "Customer B receives a non-disclosing 404 for Customer A's warranty ID."
+    },
+    {
+      "id": "GAP01-CUSTOMER-ONLINE-RETURNS-A-LIST-FORGED-TENANT",
+      "actor": "CUSTOMER_A",
+      "endpoint": "GET /api/v1/customer/online-returns",
+      "permission": "CUSTOMER",
+      "scope": "CUSTOMER_A_OWN_PAID_ORDER_RETURN_WORKSPACE_WITH_FORGED_X_TENANT_ID_91002",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCustomerOnlineReturnWorkspaceAndCreateSelectorsStayInsideOwnedOrders",
+      "assertion": "Customer A sees only its own online-return workspace despite a forged Vendor B tenant header."
+    },
+    {
+      "id": "GAP01-CUSTOMER-ONLINE-RETURNS-B-LIST-FORGED-TENANT",
+      "actor": "CUSTOMER_B",
+      "endpoint": "GET /api/v1/customer/online-returns",
+      "permission": "CUSTOMER",
+      "scope": "CUSTOMER_B_OWN_PAID_ORDER_RETURN_WORKSPACE_WITH_FORGED_X_TENANT_ID_91002",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCustomerOnlineReturnWorkspaceAndCreateSelectorsStayInsideOwnedOrders",
+      "assertion": "Customer B sees only its own online-return workspace despite a forged Vendor B tenant header."
+    },
+    {
+      "id": "GAP01-CUSTOMER-ONLINE-RETURNS-A-CREATE-FOREIGN-ORDER-FORGED-TENANT",
+      "actor": "CUSTOMER_A",
+      "endpoint": "POST /api/v1/customer/online-returns",
+      "permission": "CUSTOMER",
+      "scope": "CUSTOMER_A_CREATES_AGAINST_CUSTOMER_B_ORDER_WITH_FORGED_X_TENANT_ID_91002",
+      "expected": 404,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCustomerOnlineReturnWorkspaceAndCreateSelectorsStayInsideOwnedOrders",
+      "assertion": "Customer A's cross-customer online-return create remains 404 and creates no return despite the forged tenant header."
     }
   ],
   "notApplicableResources": [

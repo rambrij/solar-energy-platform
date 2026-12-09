@@ -2739,4 +2739,92 @@ class ServiceBoundaryMethodInventoryTest {
         assertThat(seen).containsExactlyInAnyOrderElementsOf(denialByMethod.keySet());
     }
 
+
+    @Test
+    void orderHistoryServiceMethodsPairActorRegisterAndOwnershipDenials() throws Exception {
+        Path inventory = locateInventory();
+        Path repositoryRoot = inventory.getParent().getParent().getParent();
+        Path testRoot = repositoryRoot.resolve("backend/src/test/java");
+        Path unitTest = testRoot.resolve("com/saumya/pos/OrderHistoryServiceTest.java");
+        Path matrixFile = inventory.getParent().resolve("GAP-01_AUTHORIZATION_MATRIX.md");
+        assertThat(unitTest).isRegularFile();
+        assertThat(matrixFile).isRegularFile();
+
+        String source = Files.readString(unitTest);
+        String customerDenied = referencedTestBody(
+            source, "customerAuthorizationDenialStopsBeforeIdentityResolutionAndOrderReads");
+        String employeeDenied = referencedTestBody(source, "unavailableEmployeeStopsBeforeOrderAccess");
+        String registerDenied = referencedTestBody(
+            source, "missingAssignedRegisterDeniesPosHistoryAndDetailBeforeAnyRepositoryAccess");
+        String missingOrder = referencedTestBody(source, "missingScopedOrderReturnsGeneric404WithoutReadingLines");
+        String customerPositive = referencedTestBody(
+            source, "customerPageUsesBoundedStableSortingAndResolvesVendorOnce");
+
+        assertThat(customerDenied).contains("service.customer(", "service.customerPaidOnlineOrderReferences(",
+            "service.customerOrderTenant(", "service.customerDetail(", "403",
+            "reads).isZero()", "lineReads).isZero()", "paymentReads).isZero()", "vendorReads).isZero()");
+        assertThat(employeeDenied).contains("service.pos(", "service.posDetail(", "403",
+            "reads).isZero()", "lineReads).isZero()", "paymentReads).isZero()");
+        assertThat(registerDenied).contains("service.pos(", "service.posDetail(", "403",
+            "assignedRegisterChecks).isEqualTo(2)", "reads).isZero()", "lineReads).isZero()",
+            "paymentReads).isZero()", "vendorReads).isZero()");
+        assertThat(missingOrder).contains("service.posDetail(", "404", "reads).isEqualTo(1)",
+            "lineReads).isZero()");
+        assertThat(customerPositive).contains("service.customer(", "resolved).isEqualTo(\"buyer\")");
+
+        Map<String, String> denialByMethod = Map.of(
+            "customer", "customerAuthorizationDenialStopsBeforeIdentityResolutionAndOrderReads",
+            "pos", "unavailableEmployeeStopsBeforeOrderAccess",
+            "customerOrderTenant", "customerAuthorizationDenialStopsBeforeIdentityResolutionAndOrderReads",
+            "customerDetail", "customerAuthorizationDenialStopsBeforeIdentityResolutionAndOrderReads",
+            "posDetail", "unavailableEmployeeStopsBeforeOrderAccess",
+            "customerPaidOnlineOrderReferences", "customerAuthorizationDenialStopsBeforeIdentityResolutionAndOrderReads"
+        );
+
+        List<String> rows = Files.readAllLines(matrixFile);
+        int start = rows.indexOf("## 5. Method-level evidence crosswalk");
+        int end = rows.indexOf("## 6. INV-SVC-008 method-level acceptance rules");
+        assertThat(start).isGreaterThanOrEqualTo(0);
+        assertThat(end).isGreaterThan(start);
+
+        Set<String> seen = new TreeSet<>();
+        for (String line : rows.subList(start, end)) {
+            if (!line.startsWith("| `OrderHistoryService#")) continue;
+            String[] cells = line.split("\\|", -1);
+            assertThat(cells).hasSize(7);
+            String methodKey = cells[1].trim().replace("`", "");
+            String methodName = methodKey.substring(methodKey.lastIndexOf('#') + 1);
+            String denialMethod = denialByMethod.get(methodName);
+            assertThat(denialMethod).as("operation-specific denial for %s", methodKey).isNotNull();
+
+            String denialBody = referencedTestBody(source, denialMethod);
+            assertThat(invocationOrReference(denialBody, methodName))
+                .as("%s must be invoked by its referenced denial test", methodKey)
+                .isTrue();
+            assertThat(cells[4]).contains(
+                "OrderHistoryServiceTest#" + denialMethod,
+                "ServiceBoundaryMethodInventoryTest#orderHistoryServiceMethodsPairActorRegisterAndOwnershipDenials");
+
+            String classification = cells[5].trim().replace("`", "");
+            assertThat(classification).startsWith("DIRECT DENIAL");
+            assertThat(denialBody).contains("403");
+            if (methodName.equals("customer") || methodName.equals("customerPaidOnlineOrderReferences")
+                || methodName.equals("customerOrderTenant") || methodName.equals("customerDetail")) {
+                assertThat(denialBody).contains("reads).isZero()", "paymentReads).isZero()");
+            } else {
+                assertThat(denialBody).contains("lineReads).isZero()", "paymentReads).isZero()");
+            }
+            if (methodName.equals("customerPaidOnlineOrderReferences")) {
+                assertThat(cells[4]).contains(
+                    "RuntimeAuthorizationPersistedRoleTest#persistedCustomerOnlineReturnWorkspaceAndCreateSelectorsStayInsideOwnedOrders");
+            }
+            if (methodName.equals("posDetail")) {
+                assertThat(cells[4]).contains("OrderHistoryServiceTest#missingScopedOrderReturnsGeneric404WithoutReadingLines");
+                assertThat(missingOrder).contains("service.posDetail(", "lineReads).isZero()");
+            }
+            seen.add(methodName);
+        }
+        assertThat(seen).containsExactlyInAnyOrderElementsOf(denialByMethod.keySet());
+    }
+
 }

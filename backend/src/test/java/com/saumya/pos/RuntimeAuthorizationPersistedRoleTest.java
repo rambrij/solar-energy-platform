@@ -2185,14 +2185,16 @@ class RuntimeAuthorizationPersistedRoleTest {
         String tokenB = bearerToken(customerB, passwordB);
 
         JsonNode workspaceA = json.readTree(mvc.perform(get("/api/v1/customer/online-returns")
-                .header("Authorization", "Bearer " + tokenA))
+                .header("Authorization", "Bearer " + tokenA)
+                .header("X-Tenant-ID", "91002"))
             .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
         assertThat(workspaceA.path("returns")).hasSize(1);
         assertThat(workspaceA.path("returns").get(0).path("id").asText()).isEqualTo(returnA);
         assertThat(workspaceA.toString()).doesNotContain(orderB, returnB, "B-only return update");
 
         JsonNode workspaceB = json.readTree(mvc.perform(get("/api/v1/customer/online-returns")
-                .header("Authorization", "Bearer " + tokenB))
+                .header("Authorization", "Bearer " + tokenB)
+                .header("X-Tenant-Id", "91002"))
             .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
         assertThat(workspaceB.path("returns")).hasSize(1);
         assertThat(workspaceB.path("returns").get(0).path("id").asText()).isEqualTo(returnB);
@@ -2208,6 +2210,7 @@ class RuntimeAuthorizationPersistedRoleTest {
         ));
         mvc.perform(post("/api/v1/customer/online-returns").with(csrf())
                 .header("Authorization", "Bearer " + tokenA)
+                .header("X-Tenant-ID", "91002")
                 .header("Idempotency-Key", "cross-customer-return-key")
                 .contentType(APPLICATION_JSON).content(forgedCreate))
             .andExpect(status().isNotFound());

@@ -123,6 +123,8 @@ class OrderHistoryServiceTest {
         assertThat(reads).isZero();
         assertThat(lineReads).isZero();
         assertThat(vendorReads).isZero();
+        assertThat(paymentReads).isZero();
+        assertThat(assignedRegisterChecks).isZero();
     }
 
     @Test void unavailableEmployeeStopsBeforeOrderAccess(){
@@ -134,6 +136,8 @@ class OrderHistoryServiceTest {
         assertThat(reads).isZero();
         assertThat(lineReads).isZero();
         assertThat(vendorReads).isZero();
+        assertThat(paymentReads).isZero();
+        assertThat(assignedRegisterChecks).isZero();
     }
 
     @Test void missingAssignedRegisterDeniesPosHistoryAndDetailBeforeAnyRepositoryAccess(){

@@ -40,10 +40,22 @@
     "SAME_ROLE_ASSIGNED_LEAD": "Two persisted employees in the same tenant and branch share the exact role with LEAD_VIEW but not LEAD_ASSIGN; vendor lead inbox and request selectors expose only leads assigned to the authenticated employee and hide unassigned leads.",
     "VENDOR_A_PRODUCT_VIEW": "Persisted Vendor A employee with PRODUCT_VIEW in tenant 91001; tenant, product and image selectors derive from the authenticated membership.",
     "VENDOR_B_MINIMUM_PRODUCT_VIEW": "Persisted Vendor B employee with a minimum custom role granting only PRODUCT_VIEW in tenant 91002; tenant, product and image selectors derive from the authenticated membership.",
-    "SLA_DASHBOARD_TENANT_A_ASSIGNED_VIEW_ONLY": "Persisted Vendor A employee with SERVICE_VIEW only in tenant 91001; dashboard is restricted to service requests assigned to this exact authenticated employee.",
-    "SLA_DASHBOARD_TENANT_A_PEER_ASSIGNED_VIEW_ONLY": "Persisted same-tenant and same-branch peer with the same SERVICE_VIEW-only role as the primary Vendor A actor; dashboard is restricted to the peer's own assigned service requests.",
-    "SLA_DASHBOARD_TENANT_A_SERVICE_ASSIGN_MANAGER": "Persisted Vendor A employee with SERVICE_VIEW and SERVICE_ASSIGN in tenant 91001; may see all open service SLA cases inside tenant 91001, but no other tenant.",
-    "SLA_DASHBOARD_TENANT_B_ASSIGNED_VIEW_ONLY": "Persisted Vendor B employee with SERVICE_VIEW only in tenant 91002; dashboard is restricted to the case assigned to this exact authenticated employee and cannot be switched with tenant headers."
+    "SLA_DASHBOARD_TENANT_A_ASSIGNED_VIEW_ONLY": "Persisted Vendor A employee with SERVICE_VIEW only in tenant 91001; dashboard is restricted to service requests and warranty claims assigned to this exact authenticated employee.",
+    "SLA_DASHBOARD_TENANT_A_PEER_ASSIGNED_VIEW_ONLY": "Persisted same-tenant and same-branch peer with the same SERVICE_VIEW-only role as the primary Vendor A actor; dashboard is restricted to the peer's own assigned service requests and warranty claims.",
+    "SLA_DASHBOARD_TENANT_A_SERVICE_ASSIGN_MANAGER": "Persisted Vendor A employee with SERVICE_VIEW and SERVICE_ASSIGN in tenant 91001; may see all open service requests and warranty claims inside tenant 91001, but no other tenant.",
+    "SLA_DASHBOARD_TENANT_B_ASSIGNED_VIEW_ONLY": "Persisted Vendor B employee with SERVICE_VIEW only in tenant 91002; dashboard is restricted to service requests and warranty claims assigned to this exact authenticated employee and cannot be switched with tenant headers.",
+    "VENDOR_ENGINEER": "Persisted vendor employee in the authenticated tenant with SERVICE_VIEW and no assignment to the target warranty claim; the claim selector must return non-disclosing 404.",
+    "VENDOR_WITHOUT_SERVICE_ASSIGN": "Persisted vendor employee with service-view capability but without SERVICE_ASSIGN; the assignee directory is forbidden before employee and role-permission reads.",
+    "GLOBAL_CUSTOMER": "Persisted global customer identity with CUSTOMER context only, no vendor membership or tenant authority; quotation and profile selectors derive customer ownership from the authenticated principal.",
+    "CUSTOMER_A": "Persisted global customer A identity and customer_profiles row; profile reads and updates are bound to Customer A despite forged customer, user or tenant selectors.",
+    "CUSTOMER_B": "Persisted global customer B identity and customer_profiles row; profile reads are bound to Customer B despite forged customer, user or tenant selectors naming Customer A.",
+    "VENDOR_A_SERVICE_VIEW_UPDATE": "Persisted Vendor A employee in tenant 91001 with SERVICE_VIEW and SERVICE_UPDATE; may read its tenant's SLA escalation queue and acknowledge own-tenant escalations, but cannot read Vendor B data.",
+    "VENDOR_B_SERVICE_VIEW_ONLY": "Persisted Vendor B employee in tenant 91002 with SERVICE_VIEW only; can read own SLA escalation policy and queue but cannot mutate escalation policy or acknowledge escalations.",
+    "VENDOR_A_SHIPMENT_VIEW_ONLY": "Persisted Vendor A employee in tenant 91001 with SHIPMENT_VIEW only; shipment queues, lists and serial-asset selectors remain within Vendor A.",
+    "VENDOR_B_SHIPMENT_VIEW_ONLY": "Persisted Vendor B employee in tenant 91002 with SHIPMENT_VIEW only; shipment queues, lists and serial-asset selectors remain within Vendor B.",
+    "POS_VIEW_BRANCH_A_ASSIGNED_REGISTER": "Persisted POS_VIEW employee in tenant 91001, branch 91001, with an active assignment to register 910910011; tender selectors remain in Branch A.",
+    "POS_VIEW_BRANCH_B_ASSIGNED_REGISTER": "Persisted POS_VIEW employee in tenant 91001, branch 91003, with an active assignment to register 910910013; tender selectors remain in Branch B.",
+    "SAME_ROLE_POS_VIEW_NO_ACTIVE_REGISTER": "Persisted same-tenant/branch peer with the same POS_VIEW-only role as the assigned cashier but no active employee_register_assignments row; assigned-register tender selectors deny with 403."
   },
   "runtimeScenarios": [
     {
@@ -1301,7 +1313,7 @@
       "scope": "PERSISTED_TENANT_91001_ASSIGNED_TO_AUTHENTICATED_EMPLOYEE",
       "expected": 200,
       "test": "RuntimeAuthorizationPersistedRoleTest#persistedServiceSlaDashboardStaysInsideTenantAndAssignedCaseSelectors",
-      "assertion": "The SERVICE_VIEW-only actor sees its assigned SLA case, but not a same-role peer's case or tenant 91002 data."
+      "assertion": "The SERVICE_VIEW-only actor sees its assigned service request and warranty claim, but not a same-role peer's cases, unassigned Tenant A cases, or tenant 91002 data."
     },
     {
       "id": "GAP01-SLA-DASHBOARD-TENANT-A-FORGED-TENANT",
@@ -1311,7 +1323,7 @@
       "scope": "PERSISTED_TENANT_91001_WITH_FORGED_X_TENANT_ID_91002",
       "expected": 200,
       "test": "RuntimeAuthorizationPersistedRoleTest#persistedServiceSlaDashboardStaysInsideTenantAndAssignedCaseSelectors",
-      "assertion": "Forged tenant headers do not change the assigned-only Vendor A dashboard result."
+      "assertion": "Forged tenant headers do not change Vendor A's assigned-only service request and warranty-claim result; peer and unassigned cases remain absent."
     },
     {
       "id": "GAP01-SLA-DASHBOARD-TENANT-A-PEER-ASSIGNED-ONLY",
@@ -1321,7 +1333,7 @@
       "scope": "SAME_TENANT_BRANCH_AND_ROLE_DIFFERENT_EMPLOYEE_ASSIGNMENT",
       "expected": 200,
       "test": "RuntimeAuthorizationPersistedRoleTest#persistedServiceSlaDashboardStaysInsideTenantAndAssignedCaseSelectors",
-      "assertion": "An otherwise equivalent peer sees only the case assigned to the peer, not the primary employee's case."
+      "assertion": "An otherwise equivalent peer sees only the service request and warranty claim assigned to the peer, not the primary employee's or unassigned cases."
     },
     {
       "id": "GAP01-SLA-DASHBOARD-TENANT-A-SERVICE-ASSIGN-TENANT-WIDE",
@@ -1331,7 +1343,7 @@
       "scope": "PERSISTED_TENANT_91001_SERVICE_ASSIGN_ELEVATION",
       "expected": 200,
       "test": "RuntimeAuthorizationPersistedRoleTest#persistedServiceSlaDashboardStaysInsideTenantAndAssignedCaseSelectors",
-      "assertion": "SERVICE_ASSIGN permits visibility of both open Tenant A cases but does not expose the Tenant B case."
+      "assertion": "SERVICE_ASSIGN permits visibility of both assigned and unassigned Tenant A service requests and warranty claims, but does not expose Tenant B's request or claim."
     },
     {
       "id": "GAP01-SLA-DASHBOARD-TENANT-B-ASSIGNED-ONLY",
@@ -1341,7 +1353,7 @@
       "scope": "PERSISTED_TENANT_91002_ASSIGNED_TO_AUTHENTICATED_EMPLOYEE",
       "expected": 200,
       "test": "RuntimeAuthorizationPersistedRoleTest#persistedServiceSlaDashboardStaysInsideTenantAndAssignedCaseSelectors",
-      "assertion": "The Vendor B SERVICE_VIEW-only actor sees its own assigned SLA case and neither Vendor A case."
+      "assertion": "The Vendor B SERVICE_VIEW-only actor sees its own service request and warranty claim and neither Vendor A employee's cases or unassigned Tenant A cases."
     }
   ],
   "notApplicableResources": [

@@ -4026,6 +4026,58 @@ class RuntimeAuthorizationPersistedRoleTest {
         db.update(insertRequest,UUID.randomUUID().toString(),91002L,orderB,
             "Tenant B assigned SLA case","Private Tenant B case",tenantBUser,customerB,customerB);
 
+        // The SLA dashboard has a second independent resource selector for warranty claims.
+        db.update("""
+            INSERT INTO products(id,tenant_id,sku,name,price,tax_rate,published,version)
+            VALUES(919561,91001,'RUNTIME-SLA-DASH-A','SLA dashboard tenant A product',100.00,0.00,TRUE,0),
+                  (919562,91001,'RUNTIME-SLA-DASH-PEER','SLA dashboard tenant A peer product',100.00,0.00,TRUE,0),
+                  (919563,91002,'RUNTIME-SLA-DASH-B','SLA dashboard tenant B product',100.00,0.00,TRUE,0)
+            """);
+        db.update("""
+            INSERT INTO order_items(tenant_id,order_id,product_id,name,quantity,price,tax_rate,tax,total,
+                list_price,discount,discount_percent,manual_discount)
+            VALUES(91001,?,919561,'SLA dashboard tenant A product',1,100.00,0.00,0.00,100.00,100.00,0.00,0.00,0.00),
+                  (91001,?,919562,'SLA dashboard tenant A peer product',1,100.00,0.00,0.00,100.00,100.00,0.00,0.00,0.00),
+                  (91002,?,919563,'SLA dashboard tenant B product',1,100.00,0.00,0.00,100.00,100.00,0.00,0.00,0.00)
+            """,orderA,orderPeer,orderB);
+        java.sql.Date coverageStart = java.sql.Date.valueOf(java.time.LocalDate.of(2026,1,1));
+        java.sql.Date coverageEnd = java.sql.Date.valueOf(java.time.LocalDate.of(2031,1,1));
+        String insertWarranty = """
+            INSERT INTO warranty_records(tenant_id,order_id,product_id,coverage_start_date,coverage_end_date,
+                terms_summary,registration_reason,registered_by,registered_at)
+            VALUES(?,?,?,?,?,?,?, ?,CURRENT_TIMESTAMP)
+            """;
+        db.update(insertWarranty,91001L,orderA,919561L,coverageStart,coverageEnd,
+            "Tenant A SLA dashboard warranty terms","SLA dashboard selector fixture",tenantAUser);
+        db.update(insertWarranty,91001L,orderPeer,919562L,coverageStart,coverageEnd,
+            "Tenant A peer SLA dashboard warranty terms","SLA dashboard selector fixture",tenantAUser);
+        db.update(insertWarranty,91002L,orderB,919563L,coverageStart,coverageEnd,
+            "Tenant B SLA dashboard warranty terms","SLA dashboard selector fixture",tenantBUser);
+        long warrantyA = db.queryForObject(
+            "SELECT id FROM warranty_records WHERE tenant_id=91001 AND order_id=? AND product_id=919561",
+            Long.class,orderA);
+        long warrantyPeer = db.queryForObject(
+            "SELECT id FROM warranty_records WHERE tenant_id=91001 AND order_id=? AND product_id=919562",
+            Long.class,orderPeer);
+        long warrantyB = db.queryForObject(
+            "SELECT id FROM warranty_records WHERE tenant_id=91002 AND order_id=? AND product_id=919563",
+            Long.class,orderB);
+        String insertClaim = """
+            INSERT INTO warranty_claims(tenant_id,warranty_id,submitted_by,claim_key,subject,description,
+                status,assigned_to,submitted_at,updated_at,version)
+            VALUES(?,?,?,?,?,?,'SUBMITTED',?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,0)
+            """;
+        db.update(insertClaim,91001L,warrantyA,customerA,UUID.randomUUID().toString(),
+            "Tenant A own assigned SLA warranty claim","Private Tenant A warranty claim",tenantAUser);
+        db.update(insertClaim,91001L,warrantyPeer,customerA,UUID.randomUUID().toString(),
+            "Tenant A peer assigned SLA warranty claim","Private Tenant A peer warranty claim",tenantAPeer);
+        db.update(insertClaim,91002L,warrantyB,customerB,UUID.randomUUID().toString(),
+            "Tenant B assigned SLA warranty claim","Private Tenant B warranty claim",tenantBUser);
+        db.update(insertRequest,UUID.randomUUID().toString(),91001L,orderA,
+            "Tenant A unassigned SLA case","Private unassigned Tenant A case",null,customerA,customerA);
+        db.update(insertClaim,91001L,warrantyA,customerA,UUID.randomUUID().toString(),
+            "Tenant A unassigned SLA warranty claim","Private unassigned Tenant A warranty claim",null);
+
         String dashboardUrl = "/api/v1/vendor/service-sla";
         String tokenA = bearerToken(tenantAUser,vendorPassword);
         String tokenPeer = bearerToken(tenantAPeer,vendorPassword);
@@ -4036,32 +4088,43 @@ class RuntimeAuthorizationPersistedRoleTest {
                 .header("Authorization","Bearer "+tokenA)
                 .header("X-Tenant-ID","91002").header("X-Tenant-Id","91002"))
             .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
-        assertThat(dashboardA.size()).isEqualTo(1);
-        assertThat(dashboardA.toString()).contains("Tenant A own assigned SLA case")
-            .doesNotContain("Tenant A peer assigned SLA case","Tenant B assigned SLA case");
+        assertThat(dashboardA.size()).isEqualTo(2);
+        assertThat(dashboardA.toString()).contains(
+            "Tenant A own assigned SLA case","Tenant A own assigned SLA warranty claim")
+            .doesNotContain("Tenant A peer assigned SLA case","Tenant A peer assigned SLA warranty claim",
+                "Tenant A unassigned SLA case","Tenant A unassigned SLA warranty claim",
+                "Tenant B assigned SLA case","Tenant B assigned SLA warranty claim");
 
         JsonNode dashboardPeer = json.readTree(mvc.perform(get(dashboardUrl)
                 .header("Authorization","Bearer "+tokenPeer))
             .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
-        assertThat(dashboardPeer.size()).isEqualTo(1);
-        assertThat(dashboardPeer.toString()).contains("Tenant A peer assigned SLA case")
-            .doesNotContain("Tenant A own assigned SLA case","Tenant B assigned SLA case");
+        assertThat(dashboardPeer.size()).isEqualTo(2);
+        assertThat(dashboardPeer.toString()).contains(
+            "Tenant A peer assigned SLA case","Tenant A peer assigned SLA warranty claim")
+            .doesNotContain("Tenant A own assigned SLA case","Tenant A own assigned SLA warranty claim",
+                "Tenant A unassigned SLA case","Tenant A unassigned SLA warranty claim",
+                "Tenant B assigned SLA case","Tenant B assigned SLA warranty claim");
 
         JsonNode dashboardManager = json.readTree(mvc.perform(get(dashboardUrl)
                 .header("Authorization","Bearer "+tokenManager))
             .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
-        assertThat(dashboardManager.size()).isEqualTo(2);
+        assertThat(dashboardManager.size()).isEqualTo(6);
         assertThat(dashboardManager.toString()).contains(
-            "Tenant A own assigned SLA case","Tenant A peer assigned SLA case")
-            .doesNotContain("Tenant B assigned SLA case");
+            "Tenant A own assigned SLA case","Tenant A peer assigned SLA case",
+            "Tenant A unassigned SLA case",
+            "Tenant A own assigned SLA warranty claim","Tenant A peer assigned SLA warranty claim",
+            "Tenant A unassigned SLA warranty claim")
+            .doesNotContain("Tenant B assigned SLA case","Tenant B assigned SLA warranty claim");
 
         JsonNode dashboardB = json.readTree(mvc.perform(get(dashboardUrl)
                 .header("Authorization","Bearer "+tokenB)
                 .header("X-Tenant-ID","91001"))
             .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
-        assertThat(dashboardB.size()).isEqualTo(1);
-        assertThat(dashboardB.toString()).contains("Tenant B assigned SLA case")
-            .doesNotContain("Tenant A own assigned SLA case","Tenant A peer assigned SLA case");
+        assertThat(dashboardB.size()).isEqualTo(2);
+        assertThat(dashboardB.toString()).contains(
+            "Tenant B assigned SLA case","Tenant B assigned SLA warranty claim")
+            .doesNotContain("Tenant A own assigned SLA case","Tenant A peer assigned SLA case",
+                "Tenant A own assigned SLA warranty claim","Tenant A peer assigned SLA warranty claim");
     }
 
     @Test

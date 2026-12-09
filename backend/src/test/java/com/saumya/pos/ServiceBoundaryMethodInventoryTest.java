@@ -2357,4 +2357,33 @@ class ServiceBoundaryMethodInventoryTest {
             "### 10.87");
     }
 
+    @Test
+    void everyPersistedRuntimeScenarioHasAnExplicitActorProfile() throws Exception {
+        Path inventory = locateInventory();
+        Path repositoryRoot = inventory.getParent().getParent().getParent();
+        Path runtimeMatrix = repositoryRoot.resolve("backend/src/test/resources/runtime-authorization-matrix.json");
+        assertThat(runtimeMatrix).isRegularFile();
+
+        var root = new com.fasterxml.jackson.databind.ObjectMapper().readTree(Files.readString(runtimeMatrix));
+        var profiles = root.path("actorProfiles");
+        var scenarios = root.path("runtimeScenarios");
+        assertThat(profiles.isObject()).isTrue();
+        assertThat(scenarios.isArray()).isTrue();
+        assertThat(scenarios.size()).isPositive();
+
+        Set<String> actorProfiles = new TreeSet<>();
+        profiles.fieldNames().forEachRemaining(actorProfiles::add);
+        Set<String> scenarioActors = new TreeSet<>();
+        for (var scenario : scenarios) {
+            String actor = scenario.path("actor").asText();
+            assertThat(actor).as("every runtime scenario must name an actor profile").isNotBlank();
+            scenarioActors.add(actor);
+        }
+        assertThat(actorProfiles).containsAll(scenarioActors);
+        for (String actor : scenarioActors) {
+            assertThat(profiles.path(actor).asText())
+                .as("actor profile description for %s", actor).isNotBlank();
+        }
+    }
+
 }

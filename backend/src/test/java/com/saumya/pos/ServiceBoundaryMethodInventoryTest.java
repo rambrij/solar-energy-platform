@@ -711,11 +711,11 @@ class ServiceBoundaryMethodInventoryTest {
         try (var files = Files.walk(productionRoot)) {
             for (Path source : files.filter(Files::isRegularFile)
                     .filter(path -> path.toString().endsWith(".java")).toList()) {
-                String java = Files.readString(source);
+                String sourceText = Files.readString(source);
                 String relative = productionRoot.relativize(source).toString()
                     .replace(java.io.File.separatorChar, '/');
-                if (java.contains("VendorCustomerService")) productionTypeReferences.add(relative);
-                var calls = callPattern.matcher(java);
+                if (sourceText.contains("VendorCustomerService")) productionTypeReferences.add(relative);
+                var calls = callPattern.matcher(sourceText);
                 while (calls.find()) {
                     associationCallCount++;
                     associationCallSites.add(relative);
@@ -734,7 +734,7 @@ class ServiceBoundaryMethodInventoryTest {
         String association = Files.readString(customerAssociationFile);
         int approveStart = association.indexOf("public Preview approve(");
         int delegateStart = association.indexOf("private void associateWithVerifiedConsent(", approveStart);
-        int associationEnd = association.lastIndexOf("\\n}");
+        int associationEnd = association.lastIndexOf("\n}");
         assertThat(approveStart).isGreaterThanOrEqualTo(0);
         assertThat(delegateStart).isGreaterThan(approveStart);
         assertThat(associationEnd).isGreaterThan(delegateStart);
@@ -766,7 +766,7 @@ class ServiceBoundaryMethodInventoryTest {
         int shortOverload = port.indexOf("public void associate(long tenant,long customer,Instant consent){");
         int longOverload = port.indexOf(
             "public void associate(long tenant,long customer,Instant consent,String provenance){");
-        int portEnd = port.lastIndexOf("\\n}");
+        int portEnd = port.lastIndexOf("\n}");
         assertThat(shortOverload).isGreaterThanOrEqualTo(0);
         assertThat(longOverload).isGreaterThan(shortOverload);
         assertThat(portEnd).isGreaterThan(longOverload);

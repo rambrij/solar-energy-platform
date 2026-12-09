@@ -146,6 +146,13 @@ class RuntimeAuthorizationPersistedRoleTest {
         db.update("DELETE FROM employees WHERE username=?", USER);
         db.update("DELETE FROM users WHERE username=?", USER);
 
+        // Remove the second-tenant profile fixture, including authentication,
+        // membership and entitlement rows, before deleting its actor and tenant.
+        db.update("DELETE FROM identity_refresh_tokens WHERE username='runtime.foreign@example.test'");
+        db.update("DELETE FROM employee_register_assignments WHERE username='runtime.foreign@example.test'");
+        db.update("DELETE FROM employee_role_assignments WHERE username='runtime.foreign@example.test'");
+        db.update("DELETE FROM tenant_subscriptions WHERE tenant_id=91002");
+        db.update("DELETE FROM vendor_role_permissions WHERE role_id IN (SELECT id FROM vendor_roles WHERE tenant_id=91002)");
         // Remove tenant-owned rows before their creator employee to respect
         // the composite (tenant_id, created_by) foreign key on vendor_roles.
         db.update("DELETE FROM vendor_roles WHERE tenant_id=91002");

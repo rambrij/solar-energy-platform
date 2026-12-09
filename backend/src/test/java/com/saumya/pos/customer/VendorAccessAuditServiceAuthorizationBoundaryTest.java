@@ -21,20 +21,32 @@ class VendorAccessAuditServiceAuthorizationBoundaryTest {
         var service = new VendorAccessAuditService(repository, authorization);
 
         assertThatThrownBy(service::recordLeadAssigneesRead)
-            .isInstanceOf(ResponseStatusException.class);
+            .isInstanceOfSatisfying(ResponseStatusException.class,error ->
+                org.assertj.core.api.Assertions.assertThat(error.getStatusCode())
+                    .isEqualTo(org.springframework.http.HttpStatus.FORBIDDEN));
         assertThatThrownBy(() -> service.recordLeadMutation(
             101L, "employee@vendor.test", "LEAD_ASSIGNED", "P0-02 denial probe"))
-            .isInstanceOf(ResponseStatusException.class);
+            .isInstanceOfSatisfying(ResponseStatusException.class,error ->
+                org.assertj.core.api.Assertions.assertThat(error.getStatusCode())
+                    .isEqualTo(org.springframework.http.HttpStatus.FORBIDDEN));
         assertThatThrownBy(service::recordLeadInboxRead)
-            .isInstanceOf(ResponseStatusException.class);
+            .isInstanceOfSatisfying(ResponseStatusException.class,error ->
+                org.assertj.core.api.Assertions.assertThat(error.getStatusCode())
+                    .isEqualTo(org.springframework.http.HttpStatus.FORBIDDEN));
         assertThatThrownBy(service::recordSiteSurveyRead)
-            .isInstanceOf(ResponseStatusException.class);
+            .isInstanceOfSatisfying(ResponseStatusException.class,error ->
+                org.assertj.core.api.Assertions.assertThat(error.getStatusCode())
+                    .isEqualTo(org.springframework.http.HttpStatus.FORBIDDEN));
         assertThatThrownBy(() -> service.recordQuotationMutation(
             202L, "QUOTATION_SENT", "P0-02 denial probe"))
-            .isInstanceOf(ResponseStatusException.class);
+            .isInstanceOfSatisfying(ResponseStatusException.class,error ->
+                org.assertj.core.api.Assertions.assertThat(error.getStatusCode())
+                    .isEqualTo(org.springframework.http.HttpStatus.FORBIDDEN));
         assertThatThrownBy(() -> service.recordSiteSurveyMutation(
             303L, "SITE_SURVEY_CREATED", "P0-02 denial probe"))
-            .isInstanceOf(ResponseStatusException.class);
+            .isInstanceOfSatisfying(ResponseStatusException.class,error ->
+                org.assertj.core.api.Assertions.assertThat(error.getStatusCode())
+                    .isEqualTo(org.springframework.http.HttpStatus.FORBIDDEN));
 
         verify(authorization, times(6)).current();
         verifyNoInteractions(repository);
@@ -51,11 +63,33 @@ class VendorAccessAuditServiceAuthorizationBoundaryTest {
         var service = new VendorAccessAuditService(repository, authorization);
 
         assertThatThrownBy(service::recordLeadInboxRead)
-            .isInstanceOf(ResponseStatusException.class);
+            .isInstanceOfSatisfying(ResponseStatusException.class,error ->
+                org.assertj.core.api.Assertions.assertThat(error.getStatusCode())
+                    .isEqualTo(org.springframework.http.HttpStatus.FORBIDDEN));
+        assertThatThrownBy(service::recordLeadAssigneesRead)
+            .isInstanceOfSatisfying(ResponseStatusException.class,error ->
+                org.assertj.core.api.Assertions.assertThat(error.getStatusCode())
+                    .isEqualTo(org.springframework.http.HttpStatus.FORBIDDEN));
+        assertThatThrownBy(() -> service.recordLeadMutation(
+            101L, "customer@example.test", "LEAD_ASSIGNED", "P0-02 actor-domain probe"))
+            .isInstanceOfSatisfying(ResponseStatusException.class,error ->
+                org.assertj.core.api.Assertions.assertThat(error.getStatusCode())
+                    .isEqualTo(org.springframework.http.HttpStatus.FORBIDDEN));
+        assertThatThrownBy(service::recordSiteSurveyRead)
+            .isInstanceOfSatisfying(ResponseStatusException.class,error ->
+                org.assertj.core.api.Assertions.assertThat(error.getStatusCode())
+                    .isEqualTo(org.springframework.http.HttpStatus.FORBIDDEN));
         assertThatThrownBy(() -> service.recordQuotationMutation(
             202L, "QUOTATION_SENT", "P0-02 actor-domain probe"))
-            .isInstanceOf(ResponseStatusException.class);
-        verify(authorization, times(2)).current();
+            .isInstanceOfSatisfying(ResponseStatusException.class,error ->
+                org.assertj.core.api.Assertions.assertThat(error.getStatusCode())
+                    .isEqualTo(org.springframework.http.HttpStatus.FORBIDDEN));
+        assertThatThrownBy(() -> service.recordSiteSurveyMutation(
+            303L, "SITE_SURVEY_CREATED", "P0-02 actor-domain probe"))
+            .isInstanceOfSatisfying(ResponseStatusException.class,error ->
+                org.assertj.core.api.Assertions.assertThat(error.getStatusCode())
+                    .isEqualTo(org.springframework.http.HttpStatus.FORBIDDEN));
+        verify(authorization, times(6)).current();
         verifyNoInteractions(repository);
     }
 }

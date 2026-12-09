@@ -1233,3 +1233,12 @@ The gate is linked from the 13 GAP-01 crosswalk rows, both component inventory s
 - Extended `RuntimeAuthorizationPersistedRoleTest#persistedCustomerOnlineReturnWorkspaceAndCreateSelectorsStayInsideOwnedOrders` with forged `X-Tenant-ID` / `X-Tenant-Id` headers on Customer A/B workspace reads and Customer A's cross-customer create attempt. Added three runtime outcomes and persisted selector row 42.
 - Updated the component authorization inventory, `EVID-043`, and all six method crosswalk rows. No production order-history code, authentication, permissions, customer ownership, tenant isolation, route, schema or business rule changed.
 - This closes one six-method INV-SVC-008 evidence slice and adds a persisted global-customer tenant-header selector slice for INV-SVC-007. GAP-01 remains **IN PROGRESS — NOT ACCEPTANCE-COMPLETE** pending the exhaustive role × actor-domain × tenant × branch × assigned-resource × operation × lifecycle cross-product and remaining public/trusted/direct-denial method evidence.
+
+
+## 120. INV-SVC-008 VendorAccessAuditService actor-domain and method evidence — 2026-12-09
+
+- Strengthened all six `VendorAccessAuditService` direct missing-grant denials to assert exact HTTP 403 and zero audit-repository interaction.
+- Expanded the Customer actor test to call all six public methods while the actor carries forged `LEAD_UPDATE`, `LEAD_ASSIGN` and `LEAD_VIEW` grants; each is rejected with exact HTTP 403 before audit persistence.
+- Added `ServiceBoundaryMethodInventoryTest#vendorAccessAuditServiceMethodsPairVendorGrantAndActorDomainDenials`, which verifies the six service methods are individually invoked by both vendor missing-grant and wrong-actor denial test bodies, requires zero repository effects, and ties each method row to this gate.
+- Updated the component security inventory and `EVID-028`. No production authorization, audit event policy, permission grant, tenant identity, route, API, schema or business logic changed.
+- This closes one six-method INV-SVC-008 denial-evidence slice. GAP-01 remains **IN PROGRESS — NOT ACCEPTANCE-COMPLETE** pending the exhaustive INV-SVC-007 persisted selector/operation/lifecycle cross-product and equivalent per-method or source-backed caller evidence for the remaining 409-row inventory.

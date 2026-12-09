@@ -2827,4 +2827,66 @@ class ServiceBoundaryMethodInventoryTest {
         assertThat(seen).containsExactlyInAnyOrderElementsOf(denialByMethod.keySet());
     }
 
+
+    @Test
+    void vendorAccessAuditServiceMethodsPairVendorGrantAndActorDomainDenials() throws Exception {
+        Path inventory = locateInventory();
+        Path repositoryRoot = inventory.getParent().getParent().getParent();
+        Path testFile = repositoryRoot.resolve(
+            "backend/src/test/java/com/saumya/pos/customer/VendorAccessAuditServiceAuthorizationBoundaryTest.java");
+        Path matrixFile = inventory.getParent().resolve("GAP-01_AUTHORIZATION_MATRIX.md");
+        assertThat(testFile).isRegularFile();
+        assertThat(matrixFile).isRegularFile();
+
+        String source = Files.readString(testFile);
+        String missingGrant = referencedTestBody(source,
+            "everyDirectAuditEntryPointRequiresVendorMembershipAndOperationGrantBeforePersistence");
+        String wrongActor = referencedTestBody(source,
+            "nonVendorActorCannotWriteVendorAuditEvenWithLeadGrant");
+        assertThat(missingGrant).contains("Set.of()", "verify(authorization, times(6)).current()",
+            "verifyNoInteractions(repository)");
+        assertThat(wrongActor).contains("LEAD_UPDATE", "LEAD_ASSIGN", "LEAD_VIEW",
+            "verify(authorization, times(6)).current()", "verifyNoInteractions(repository)");
+
+        Map<String, String> denialByMethod = Map.of(
+            "recordLeadInboxRead", "everyDirectAuditEntryPointRequiresVendorMembershipAndOperationGrantBeforePersistence",
+            "recordLeadAssigneesRead", "everyDirectAuditEntryPointRequiresVendorMembershipAndOperationGrantBeforePersistence",
+            "recordLeadMutation", "everyDirectAuditEntryPointRequiresVendorMembershipAndOperationGrantBeforePersistence",
+            "recordSiteSurveyRead", "everyDirectAuditEntryPointRequiresVendorMembershipAndOperationGrantBeforePersistence",
+            "recordSiteSurveyMutation", "everyDirectAuditEntryPointRequiresVendorMembershipAndOperationGrantBeforePersistence",
+            "recordQuotationMutation", "everyDirectAuditEntryPointRequiresVendorMembershipAndOperationGrantBeforePersistence"
+        );
+
+        List<String> rows = Files.readAllLines(matrixFile);
+        int start = rows.indexOf("## 5. Method-level evidence crosswalk");
+        int end = rows.indexOf("## 6. INV-SVC-008 method-level acceptance rules");
+        assertThat(start).isGreaterThanOrEqualTo(0);
+        assertThat(end).isGreaterThan(start);
+
+        Set<String> seen = new TreeSet<>();
+        for (String line : rows.subList(start, end)) {
+            if (!line.startsWith("| `VendorAccessAuditService#")) continue;
+            String[] cells = line.split("\\|", -1);
+            assertThat(cells).hasSize(7);
+            String methodKey = cells[1].trim().replace("`", "");
+            String methodName = methodKey.substring(methodKey.lastIndexOf('#') + 1);
+            String denialMethod = denialByMethod.get(methodName);
+            assertThat(denialMethod).as("operation-specific test for %s", methodKey).isNotNull();
+
+            assertThat(invocationOrReference(missingGrant, methodName))
+                .as("%s must be invoked for the vendor missing-grant actor", methodKey)
+                .isTrue();
+            assertThat(invocationOrReference(wrongActor, methodName))
+                .as("%s must be invoked for the forged Customer actor", methodKey)
+                .isTrue();
+            assertThat(cells[4]).contains(
+                "VendorAccessAuditServiceAuthorizationBoundaryTest#" + denialMethod,
+                "VendorAccessAuditServiceAuthorizationBoundaryTest#nonVendorActorCannotWriteVendorAuditEvenWithLeadGrant",
+                "ServiceBoundaryMethodInventoryTest#vendorAccessAuditServiceMethodsPairVendorGrantAndActorDomainDenials");
+            assertThat(cells[5]).startsWith("`DIRECT DENIAL");
+            seen.add(methodName);
+        }
+        assertThat(seen).containsExactlyInAnyOrderElementsOf(denialByMethod.keySet());
+    }
+
 }

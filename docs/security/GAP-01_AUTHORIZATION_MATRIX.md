@@ -226,7 +226,7 @@ The table below enumerates every persisted-role test currently present in `Runti
 | 3 | Same-role employees with `LEAD_VIEW` but without `LEAD_ASSIGN` receive only their own assigned lead and site-survey list/optional-request selectors; peer and unassigned resources do not appear | `RuntimeAuthorizationPersistedRoleTest#persistedLeadAndSiteSurveyAssignmentRestrictSameRolePeersOnSelectors` |
 | 4 | Same-role service employees with `INSTALLATION_VIEW` but without `INSTALLATION_ASSIGN` receive only assigned installation list and ID selectors; peer-owned ID returns 404 | `RuntimeAuthorizationPersistedRoleTest#persistedInstallationAssignmentRestrictsSameRolePeersOnListAndIdSelectors` |
 | 5 | Same-role service employees with `SERVICE_VIEW` but without `SERVICE_ASSIGN` receive only assigned service-request and engineer-visit list/ID selectors | `RuntimeAuthorizationPersistedRoleTest#persistedServiceRequestAndVisitAssignmentsRestrictSameRolePeersOnListAndIdSelectors` |
-| 6 | Two persisted global customers in the same tenant see only their own eligible paid-order/service-request lists; foreign request detail and foreign-order create return 404 without insertion | `RuntimeAuthorizationPersistedRoleTest#persistedCustomerServiceRequestSelectorsStayInsideOwnedPaidOrders` |
+| 6 | One persisted global Customer A has paid online orders and service requests in Tenant A and Tenant B, while Customer B owns a separate Tenant A request; each customer's eligible-order/list selectors return only its own data across both vendors despite forged tenant headers, and foreign request IDs/foreign-order create attempts return 404 without insertion | `RuntimeAuthorizationPersistedRoleTest#persistedCustomerServiceRequestSelectorsStayInsideOwnedPaidOrders` |
 | 7 | Same-role service employees with `SERVICE_VIEW` but without `SERVICE_ASSIGN` receive only their own warranty claims; peer and unassigned claim IDs return 404 | `RuntimeAuthorizationPersistedRoleTest#persistedWarrantyClaimAssignmentRestrictsSameRolePeersOnListAndIdSelectors` |
 | 8 | Two persisted customer identities in one tenant receive only their own warranty list; another customer's guessed warranty ID returns 404 | `RuntimeAuthorizationPersistedRoleTest#persistedCustomerWarrantySelectorsStayInsideOwnedOrders` |
 | 9 | Two persisted customer identities with paid online orders see only their own online-return workspace; foreign-order create is 404 and does not add a return | `RuntimeAuthorizationPersistedRoleTest#persistedCustomerOnlineReturnWorkspaceAndCreateSelectorsStayInsideOwnedOrders` |
@@ -999,3 +999,12 @@ For every future public service method: add the method to §9, add its exact `Te
 - Customer A's installation list and detail selectors return only Customer A's records across both vendors, even with forged tenant headers. Customer B receives 404 for both of Customer A's guessed installation IDs, including the Tenant B ID.
 - The same persisted test is linked to the existing InstallationService customerList/customerGet crosswalk rows and the method-evidence gate.
 - This is a bounded cross-vendor selector proof, not completion of the full INV-SVC-007 role × tenant × branch × resource × operation × lifecycle matrix or remaining INV-SVC-008 public-method proofs.
+
+
+### 10.82 Persisted global-customer cross-vendor service-request selectors — 2026-12-09
+
+- Expanded the persisted service-request scenario to place one global Customer A's paid orders and service requests in Tenant A and Tenant B, alongside a separate Tenant A order/request owned by Customer B.
+- Customer A's eligible-order and service-request lists expose only its two records across vendors; Customer B sees only its own record. Both customers receive 404 for peer-owned request IDs, including Customer A's Tenant B request.
+- Foreign-order create attempts in both directions return 404 and the tenant-qualified service-request row counts remain unchanged.
+- Added explicit runtime authorization scenario rows and extended the ServiceRequestService method-evidence gate to pin the cross-vendor fixture and forged-header assertions.
+- This is a bounded global-customer cross-vendor selector increment, not completion of the full INV-SVC-007 actor/role/tenant/branch/resource/operation/lifecycle matrix or all remaining INV-SVC-008 public-method proofs.

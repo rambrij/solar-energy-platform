@@ -1125,8 +1125,8 @@ class RuntimeAuthorizationPersistedRoleTest {
     @Test
     @org.springframework.transaction.annotation.Transactional
     void persistedCustomerServiceRequestSelectorsStayInsideOwnedPaidOrders() throws Exception {
-        String customerA = "runtime.service-request.customer.a@example.test";
-        String customerB = "runtime.service-request.customer.b@example.test";
+        String customerA = "runtime.service-request.customer.a." + UUID.randomUUID() + "@example.test";
+        String customerB = "runtime.service-request.customer.b." + UUID.randomUUID() + "@example.test";
         String passwordA = "RuntimeServiceRequestCustomerPasswordA!2026";
         String passwordB = "RuntimeServiceRequestCustomerPasswordB!2026";
 
@@ -1144,106 +1144,143 @@ class RuntimeAuthorizationPersistedRoleTest {
         db.update("INSERT INTO customer_profiles(id,user_id,display_name) VALUES(?,?,?)",
             profileBId, userBId, "Runtime service-request customer B");
 
+        db.update("""
+            INSERT INTO tenants(id,name,slug,legal_name,lifecycle_status)
+            VALUES(91002,'Runtime Service Request Vendor B','runtime-service-request-vendor-b',
+                   'Runtime Service Request Vendor B','ACTIVE')
+            """);
+        db.update("INSERT INTO branches(id,tenant_id,name) VALUES(91002,91002,'Runtime Service Request Branch B')");
+
         String orderA = UUID.randomUUID().toString();
+        String orderASecondVendor = UUID.randomUUID().toString();
         String orderB = UUID.randomUUID().toString();
         String insertOrder = """
             INSERT INTO orders(id,tenant_id,customer_id,sales_channel,idempotency_key,
                 request_hash,total,tax_invoice,status,payment_method,created_at)
-            VALUES(?,91001,?,'ONLINE',?,?,100.00,FALSE,'PAID','MOCK_UPI',CURRENT_TIMESTAMP)
+            VALUES(?,?,?,'ONLINE',?,?,100.00,FALSE,'PAID','MOCK_UPI',CURRENT_TIMESTAMP)
             """;
-        db.update(insertOrder, orderA, profileAId,
-            "runtime-service-request-a-" + UUID.randomUUID(), "a".repeat(64));
-        db.update(insertOrder, orderB, profileBId,
-            "runtime-service-request-b-" + UUID.randomUUID(), "b".repeat(64));
+        db.update(insertOrder,orderA,91001L,profileAId,
+            "runtime-service-request-a-"+UUID.randomUUID(),"a".repeat(64));
+        db.update(insertOrder,orderASecondVendor,91002L,profileAId,
+            "runtime-service-request-a-vendor-b-"+UUID.randomUUID(),"b".repeat(64));
+        db.update(insertOrder,orderB,91001L,profileBId,
+            "runtime-service-request-b-"+UUID.randomUUID(),"c".repeat(64));
 
         String insertRequest = """
             INSERT INTO service_requests(request_key,tenant_id,order_id,subject,description,assigned_to,
                 created_by,created_by_actor,updated_by,updated_by_actor,created_at,updated_at)
-            VALUES(?,91001,?,?,?,NULL,?,'CUSTOMER',?,'CUSTOMER',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)
+            VALUES(?,?,?,?,?,NULL,?,'CUSTOMER',?,'CUSTOMER',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)
             """;
-        db.update(insertRequest, UUID.randomUUID().toString(), orderA,
-            "Customer A service request", "Private A service request", customerA, customerA);
-        db.update(insertRequest, UUID.randomUUID().toString(), orderB,
-            "Customer B service request", "Private B service request", customerB, customerB);
+        db.update(insertRequest,UUID.randomUUID().toString(),91001L,orderA,
+            "Customer A service request - Vendor A","Private Customer A request - Vendor A",customerA,customerA);
+        db.update(insertRequest,UUID.randomUUID().toString(),91002L,orderASecondVendor,
+            "Customer A service request - Vendor B","Private Customer A request - Vendor B",customerA,customerA);
+        db.update(insertRequest,UUID.randomUUID().toString(),91001L,orderB,
+            "Customer B service request - Vendor A","Private Customer B request - Vendor A",customerB,customerB);
+
         long requestA = db.queryForObject(
             "SELECT id FROM service_requests WHERE tenant_id=91001 AND order_id=?",
-            Long.class, orderA);
+            Long.class,orderA);
+        long requestASecondVendor = db.queryForObject(
+            "SELECT id FROM service_requests WHERE tenant_id=91002 AND order_id=?",
+            Long.class,orderASecondVendor);
         long requestB = db.queryForObject(
             "SELECT id FROM service_requests WHERE tenant_id=91001 AND order_id=?",
-            Long.class, orderB);
+            Long.class,orderB);
 
-        String tokenA = bearerToken(customerA, passwordA);
-        String tokenB = bearerToken(customerB, passwordB);
+        String tokenA = bearerToken(customerA,passwordA);
+        String tokenB = bearerToken(customerB,passwordB);
 
         JsonNode eligibleOrdersA = json.readTree(mvc.perform(get("/api/v1/customer/service-requests/orders")
-                .header("Authorization", "Bearer " + tokenA))
+                .header("Authorization","Bearer " + tokenA)
+                .header("X-Tenant-ID","91002").header("X-Tenant-Id","91002"))
             .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
-        assertThat(eligibleOrdersA).hasSize(1);
-        assertThat(eligibleOrdersA.get(0).path("orderId").asText()).isEqualTo(orderA);
-        assertThat(eligibleOrdersA.toString()).doesNotContain(orderB);
+        assertThat(eligibleOrdersA).hasSize(2);
+        assertThat(eligibleOrdersA.toString()).contains(orderA,orderASecondVendor).doesNotContain(orderB);
 
         JsonNode eligibleOrdersB = json.readTree(mvc.perform(get("/api/v1/customer/service-requests/orders")
-                .header("Authorization", "Bearer " + tokenB))
+                .header("Authorization","Bearer " + tokenB)
+                .header("X-Tenant-ID","91002").header("X-Tenant-Id","91002"))
             .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
         assertThat(eligibleOrdersB).hasSize(1);
-        assertThat(eligibleOrdersB.get(0).path("orderId").asText()).isEqualTo(orderB);
-        assertThat(eligibleOrdersB.toString()).doesNotContain(orderA);
+        assertThat(eligibleOrdersB.toString()).contains(orderB).doesNotContain(orderA,orderASecondVendor);
 
         JsonNode requestsA = json.readTree(mvc.perform(get("/api/v1/customer/service-requests")
-                .header("Authorization", "Bearer " + tokenA))
+                .header("Authorization","Bearer " + tokenA)
+                .header("X-Tenant-ID","91002").header("X-Tenant-Id","91002"))
             .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
-        assertThat(requestsA).hasSize(1);
-        assertThat(requestsA.get(0).path("id").asLong()).isEqualTo(requestA);
-        assertThat(requestsA.toString()).doesNotContain(orderB, "Customer B service request", "Private B");
+        assertThat(requestsA).hasSize(2);
+        assertThat(requestsA.toString()).contains(orderA,orderASecondVendor,
+            "Customer A service request - Vendor A","Customer A service request - Vendor B")
+            .doesNotContain(orderB,"Customer B service request - Vendor A","Private Customer B");
 
         JsonNode requestsB = json.readTree(mvc.perform(get("/api/v1/customer/service-requests")
-                .header("Authorization", "Bearer " + tokenB))
+                .header("Authorization","Bearer " + tokenB)
+                .header("X-Tenant-ID","91002").header("X-Tenant-Id","91002"))
             .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
         assertThat(requestsB).hasSize(1);
-        assertThat(requestsB.get(0).path("id").asLong()).isEqualTo(requestB);
-        assertThat(requestsB.toString()).doesNotContain(orderA, "Customer A service request", "Private A");
+        assertThat(requestsB.toString()).contains(orderB,"Customer B service request - Vendor A")
+            .doesNotContain(orderA,orderASecondVendor,
+                "Customer A service request - Vendor A","Customer A service request - Vendor B");
 
         mvc.perform(get("/api/v1/customer/service-requests/" + requestA)
-                .header("Authorization", "Bearer " + tokenA))
+                .header("Authorization","Bearer " + tokenA)
+                .header("X-Tenant-ID","91002"))
+            .andExpect(status().isOk());
+        mvc.perform(get("/api/v1/customer/service-requests/" + requestASecondVendor)
+                .header("Authorization","Bearer " + tokenA)
+                .header("X-Tenant-ID","91001"))
             .andExpect(status().isOk());
         mvc.perform(get("/api/v1/customer/service-requests/" + requestB)
-                .header("Authorization", "Bearer " + tokenA))
-            .andExpect(status().isNotFound());
-        mvc.perform(get("/api/v1/customer/service-requests/" + requestB)
-                .header("Authorization", "Bearer " + tokenB))
-            .andExpect(status().isOk());
-        mvc.perform(get("/api/v1/customer/service-requests/" + requestA)
-                .header("Authorization", "Bearer " + tokenB))
+                .header("Authorization","Bearer " + tokenA)
+                .header("X-Tenant-ID","91002"))
             .andExpect(status().isNotFound());
 
-        int requestsBefore = db.queryForObject(
-            "SELECT COUNT(*) FROM service_requests WHERE tenant_id=91001 AND order_id IN (?,?)",
-            Integer.class, orderA, orderB);
+        mvc.perform(get("/api/v1/customer/service-requests/" + requestB)
+                .header("Authorization","Bearer " + tokenB)
+                .header("X-Tenant-ID","91002"))
+            .andExpect(status().isOk());
+        mvc.perform(get("/api/v1/customer/service-requests/" + requestA)
+                .header("Authorization","Bearer " + tokenB)
+                .header("X-Tenant-ID","91002"))
+            .andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/customer/service-requests/" + requestASecondVendor)
+                .header("Authorization","Bearer " + tokenB)
+                .header("X-Tenant-ID","91001"))
+            .andExpect(status().isNotFound());
+
+        int requestsBefore = db.queryForObject("""
+            SELECT COUNT(*) FROM service_requests
+            WHERE (tenant_id=91001 AND order_id IN (?,?))
+               OR (tenant_id=91002 AND order_id=?)
+            """,Integer.class,orderA,orderB,orderASecondVendor);
         String forgedCreate = json.writeValueAsString(Map.of(
-            "orderId", orderB,
-            "subject", "Foreign service request",
-            "description", "Customer A must not create a request for Customer B order",
-            "priority", "NORMAL"));
+            "orderId",orderB,
+            "subject","Foreign service request",
+            "description","Customer A must not create a request for Customer B order",
+            "priority","NORMAL"));
         mvc.perform(post("/api/v1/customer/service-requests").with(csrf())
-                .header("Authorization", "Bearer " + tokenA)
-                .contentType(APPLICATION_JSON)
-                .content(forgedCreate))
+                .header("Authorization","Bearer " + tokenA)
+                .header("X-Tenant-ID","91002")
+                .contentType(APPLICATION_JSON).content(forgedCreate))
             .andExpect(status().isNotFound());
 
         String reverseForgedCreate = json.writeValueAsString(Map.of(
-            "orderId", orderA,
-            "subject", "Foreign service request",
-            "description", "Customer B must not create a request for Customer A order",
-            "priority", "NORMAL"));
+            "orderId",orderASecondVendor,
+            "subject","Foreign service request",
+            "description","Customer B must not create a request for Customer A order in Tenant B",
+            "priority","NORMAL"));
         mvc.perform(post("/api/v1/customer/service-requests").with(csrf())
-                .header("Authorization", "Bearer " + tokenB)
-                .contentType(APPLICATION_JSON)
-                .content(reverseForgedCreate))
+                .header("Authorization","Bearer " + tokenB)
+                .header("X-Tenant-ID","91001")
+                .contentType(APPLICATION_JSON).content(reverseForgedCreate))
             .andExpect(status().isNotFound());
 
-        int requestsAfter = db.queryForObject(
-            "SELECT COUNT(*) FROM service_requests WHERE tenant_id=91001 AND order_id IN (?,?)",
-            Integer.class, orderA, orderB);
+        int requestsAfter = db.queryForObject("""
+            SELECT COUNT(*) FROM service_requests
+            WHERE (tenant_id=91001 AND order_id IN (?,?))
+               OR (tenant_id=91002 AND order_id=?)
+            """,Integer.class,orderA,orderB,orderASecondVendor);
         assertThat(requestsAfter).isEqualTo(requestsBefore);
     }
 

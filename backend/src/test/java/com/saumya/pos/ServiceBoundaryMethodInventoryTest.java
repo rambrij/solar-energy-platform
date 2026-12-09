@@ -1590,8 +1590,11 @@ class ServiceBoundaryMethodInventoryTest {
         Path testRoot = repositoryRoot.resolve("backend/src/test/java");
         Path testFile = testRoot.resolve(
             "com/saumya/pos/service/ServiceRequestServiceAuthorizationBoundaryTest.java");
+        Path runtimeTestFile = repositoryRoot.resolve(
+            "backend/src/test/java/com/saumya/pos/RuntimeAuthorizationPersistedRoleTest.java");
         Path matrix = inventory.getParent().resolve("GAP-01_AUTHORIZATION_MATRIX.md");
         assertThat(testFile).isRegularFile();
+        assertThat(runtimeTestFile).isRegularFile();
         assertThat(matrix).isRegularFile();
 
         String source = Files.readString(testFile);
@@ -1624,6 +1627,15 @@ class ServiceBoundaryMethodInventoryTest {
         assertThat(customerCreate)
             .contains("createForCustomer(", "isEqualTo(403)",
                 "verifyNoInteractions(db, orders, outbox, serviceSla)");
+
+        String persistedCustomerRequests = referencedTestBody(
+            Files.readString(runtimeTestFile),"persistedCustomerServiceRequestSelectorsStayInsideOwnedPaidOrders");
+        assertThat(persistedCustomerRequests).contains(
+            "orderASecondVendor",
+            "runtime-service-request-vendor-b",
+            "X-Tenant-ID","X-Tenant-Id",
+            "hasSize(2)",
+            "status().isNotFound()");
 
         Map<String, String> denialByMethod = Map.ofEntries(
             Map.entry("eligibleVendorOrders", "unrelatedShipmentGrantCannotReadOrMutateServiceRequests"),

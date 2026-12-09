@@ -919,6 +919,129 @@ class RuntimeAuthorizationPersistedRoleTest {
     }
 
 
+
+    @Test
+    @org.springframework.transaction.annotation.Transactional
+    void persistedCustomerMarketplaceRequestAndSurveySelectorsStayInsideOwnedRequests() throws Exception {
+        String customerA = "runtime.marketplace.customer.a." + UUID.randomUUID() + "@example.test";
+        String customerB = "runtime.marketplace.customer.b." + UUID.randomUUID() + "@example.test";
+        String passwordA = "RuntimeMarketplaceCustomerA!2026";
+        String passwordB = "RuntimeMarketplaceCustomerB!2026";
+
+        long userAId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM users", Long.class);
+        db.update("INSERT INTO users(id,username,password_hash,enabled) VALUES(?,?,?,TRUE)",
+            userAId, customerA, passwords.encode(passwordA));
+        long profileAId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM customer_profiles", Long.class);
+        db.update("INSERT INTO customer_profiles(id,user_id,display_name) VALUES(?,?,?)",
+            profileAId, userAId, "Runtime Marketplace customer A");
+
+        long userBId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM users", Long.class);
+        db.update("INSERT INTO users(id,username,password_hash,enabled) VALUES(?,?,?,TRUE)",
+            userBId, customerB, passwords.encode(passwordB));
+        long profileBId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM customer_profiles", Long.class);
+        db.update("INSERT INTO customer_profiles(id,user_id,display_name) VALUES(?,?,?)",
+            profileBId, userBId, "Runtime Marketplace customer B");
+
+        String relationshipA = UUID.randomUUID().toString();
+        String relationshipB = UUID.randomUUID().toString();
+        db.update("""
+            INSERT INTO tenant_customers(id,tenant_id,customer_id,consent_at,provenance)
+            VALUES(?,91001,?,CURRENT_TIMESTAMP,'RUNTIME_TEST'),
+                  (?,91001,?,CURRENT_TIMESTAMP,'RUNTIME_TEST')
+            """, relationshipA, profileAId, relationshipB, profileBId);
+
+        String emailA = "runtime.marketplace.a." + UUID.randomUUID() + "@example.test";
+        String emailB = "runtime.marketplace.b." + UUID.randomUUID() + "@example.test";
+        db.update("""
+            INSERT INTO marketplace_enquiries
+                (tenant_id,customer_id,contact_name,contact_email,message,consent_at,requester_hash)
+            VALUES(91001,?,?,?,'Customer A private Marketplace request',CURRENT_TIMESTAMP,?),
+                  (91001,?,?,?,'Customer B private Marketplace request',CURRENT_TIMESTAMP,?)
+            """,
+            profileAId, "Marketplace customer A", emailA, "a".repeat(64),
+            profileBId, "Marketplace customer B", emailB, "b".repeat(64));
+
+        long enquiryA = db.queryForObject(
+            "SELECT id FROM marketplace_enquiries WHERE tenant_id=91001 AND contact_email=?",
+            Long.class, emailA);
+        long enquiryB = db.queryForObject(
+            "SELECT id FROM marketplace_enquiries WHERE tenant_id=91001 AND contact_email=?",
+            Long.class, emailB);
+
+        java.sql.Timestamp scheduledAt = java.sql.Timestamp.from(
+            Instant.parse("2037-01-01T00:00:00Z"));
+        db.update("""
+            INSERT INTO site_surveys(tenant_id,enquiry_id,site_address,scheduled_at,status,
+                assigned_to,created_by,updated_by,created_at,updated_at,version)
+            VALUES(91001,?,?,?,'SCHEDULED',?,?,?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,0),
+                  (91001,?,?,?,'SCHEDULED',?,?,?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,0)
+            """,
+            enquiryA, "Customer A site", scheduledAt, USER, USER, USER,
+            enquiryB, "Customer B site", scheduledAt, USER, USER, USER);
+        long surveyA = db.queryForObject(
+            "SELECT id FROM site_surveys WHERE tenant_id=91001 AND enquiry_id=?",
+            Long.class, enquiryA);
+        long surveyB = db.queryForObject(
+            "SELECT id FROM site_surveys WHERE tenant_id=91001 AND enquiry_id=?",
+            Long.class, enquiryB);
+
+        String tokenA = bearerToken(customerA, passwordA);
+        String tokenB = bearerToken(customerB, passwordB);
+
+        JsonNode requestsA = json.readTree(mvc.perform(get("/api/v1/customer/requests")
+                .header("Authorization", "Bearer " + tokenA))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(requestsA).hasSize(1);
+        assertThat(requestsA.get(0).path("id").asLong()).isEqualTo(enquiryA);
+        assertThat(requestsA.toString()).contains("Customer A private Marketplace request")
+            .doesNotContain("Customer B private Marketplace request");
+
+        JsonNode requestsB = json.readTree(mvc.perform(get("/api/v1/customer/requests")
+                .header("Authorization", "Bearer " + tokenB))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(requestsB).hasSize(1);
+        assertThat(requestsB.get(0).path("id").asLong()).isEqualTo(enquiryB);
+        assertThat(requestsB.toString()).contains("Customer B private Marketplace request")
+            .doesNotContain("Customer A private Marketplace request");
+
+        JsonNode ownRequest = json.readTree(mvc.perform(get("/api/v1/customer/requests")
+                .param("request", String.valueOf(enquiryA))
+                .header("Authorization", "Bearer " + tokenA))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(ownRequest).hasSize(1);
+        assertThat(ownRequest.get(0).path("id").asLong()).isEqualTo(enquiryA);
+
+        JsonNode guessedPeerRequest = json.readTree(mvc.perform(get("/api/v1/customer/requests")
+                .param("request", String.valueOf(enquiryB))
+                .header("Authorization", "Bearer " + tokenA))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(guessedPeerRequest).isEmpty();
+
+        String confirm = json.writeValueAsString(Map.of("expectedVersion", 0));
+        mvc.perform(post("/api/v1/customer/site-surveys/" + surveyA + "/confirmation").with(csrf())
+                .header("Authorization", "Bearer " + tokenA)
+                .contentType(APPLICATION_JSON)
+                .content(confirm))
+            .andExpect(status().isOk());
+
+        mvc.perform(post("/api/v1/customer/site-surveys/" + surveyB + "/confirmation").with(csrf())
+                .header("Authorization", "Bearer " + tokenA)
+                .contentType(APPLICATION_JSON)
+                .content(confirm))
+            .andExpect(status().isNotFound());
+
+        assertThat(db.queryForObject(
+            "SELECT customer_confirmed_at FROM site_surveys WHERE tenant_id=91001 AND id=?",
+            java.sql.Timestamp.class, surveyA)).isNotNull();
+        assertThat(db.queryForObject(
+            "SELECT customer_confirmed_at FROM site_surveys WHERE tenant_id=91001 AND id=?",
+            java.sql.Timestamp.class, surveyB)).isNull();
+        assertThat(db.queryForObject(
+            "SELECT status FROM site_surveys WHERE tenant_id=91001 AND id=?",
+            String.class, surveyB)).isEqualTo("SCHEDULED");
+    }
+
+
     @Test
     @org.springframework.transaction.annotation.Transactional
     void persistedCustomerServiceRequestSelectorsStayInsideOwnedPaidOrders() throws Exception {

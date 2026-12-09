@@ -92,6 +92,12 @@ class RuntimeAuthorizationPersistedRoleTest {
         db.update("DELETE FROM inventory_transfer_movements WHERE tenant_id=91001 AND transfer_id='runtime-branch-transfer-selector'");
         db.update("DELETE FROM inventory_transfer_events WHERE tenant_id=91001 AND transfer_id='runtime-branch-transfer-selector'");
         db.update("DELETE FROM inventory_transfers WHERE tenant_id=91001 AND id='runtime-branch-transfer-selector'");
+        db.update("DELETE FROM identity_refresh_tokens WHERE username='runtime.transfer.destination.viewer@example.test');
+        db.update("DELETE FROM employee_role_assignments WHERE username='runtime.transfer.destination.viewer@example.test');
+        db.update("DELETE FROM employees WHERE username='runtime.transfer.destination.viewer@example.test');
+        db.update("DELETE FROM users WHERE username='runtime.transfer.destination.viewer@example.test');
+        db.update("DELETE FROM vendor_role_permissions WHERE role_id IN (SELECT id FROM vendor_roles WHERE tenant_id=91001 AND role_key='runtime-transfer-destination-viewer');
+        db.update("DELETE FROM vendor_roles WHERE tenant_id=91001 AND role_key='runtime-transfer-destination-viewer');
         db.update("DELETE FROM branches WHERE tenant_id=91001 AND id=91004");
         db.update("DELETE FROM products WHERE id=919122");
         db.update("DELETE FROM products WHERE id IN (919103,919104)");
@@ -190,6 +196,27 @@ class RuntimeAuthorizationPersistedRoleTest {
             branchUserId, branchUser, passwords.encode(branchPassword));
         db.update("INSERT INTO employees(username,tenant_id,branch_id,enabled) VALUES(?,91001,91003,TRUE)",
             branchUser);
+
+        long destinationUserId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM users", Long.class);
+        db.update("INSERT INTO users(id,username,password_hash,enabled) VALUES(?,?,?,TRUE)",
+            destinationUserId, "runtime.transfer.destination.viewer@example.test", passwords.encode("RuntimeTransferDestinationPassword!2026"));
+        db.update("INSERT INTO employees(username,tenant_id,branch_id,enabled) VALUES(?,91001,91004,TRUE)",
+            "runtime.transfer.destination.viewer@example.test");
+        db.update("""
+            INSERT INTO vendor_roles(tenant_id,role_key,display_name,active,created_by,updated_by)
+            VALUES(91001,'runtime-transfer-destination-viewer','Runtime transfer destination INVENTORY_VIEW',TRUE,?,?)
+            """, USER, USER);
+        long destinationRoleId = db.queryForObject(
+            "SELECT id FROM vendor_roles WHERE tenant_id=91001 AND role_key='runtime-transfer-destination-viewer'",
+            Long.class);
+        db.update("""
+            INSERT INTO vendor_role_permissions(tenant_id,role_id,permission,created_by)
+            VALUES(91001,?,'INVENTORY_VIEW',?)
+            """, destinationRoleId, USER);
+        db.update("""
+            INSERT INTO employee_role_assignments(tenant_id,branch_id,username,role_id,active,assigned_by)
+            VALUES(91001,91004,?,?,TRUE,?)
+            """, "runtime.transfer.destination.viewer@example.test", destinationRoleId, USER);
         db.update("""
             INSERT INTO vendor_roles(tenant_id,role_key,display_name,active,created_by,updated_by)
             VALUES(91001,'runtime-branch-viewer','Runtime branch INVENTORY_VIEW',TRUE,?,?)
@@ -485,6 +512,7 @@ class RuntimeAuthorizationPersistedRoleTest {
 
         String primaryToken = bearerToken();
         String sourceBranchToken = bearerToken(branchUser, branchPassword);
+        String destinationBranchToken = bearerToken("runtime.transfer.destination.viewer@example.test", "RuntimeTransferDestinationPassword!2026");
         JsonNode primaryList = json.readTree(mvc.perform(get("/api/v1/vendor/inventory/transfers")
                 .header("Authorization", "Bearer " + primaryToken))
             .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
@@ -501,6 +529,16 @@ class RuntimeAuthorizationPersistedRoleTest {
                 .header("Authorization", "Bearer " + sourceBranchToken))
             .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
         assertThat(sourceBranchDetail.path("transfer").path("id").asText()).isEqualTo(transferId);
+
+
+        JsonNode destinationBranchList = json.readTree(mvc.perform(get("/api/v1/vendor/inventory/transfers")
+                .header("Authorization", "Bearer " + destinationBranchToken))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(destinationBranchList.toString()).contains(transferId);
+        JsonNode destinationBranchDetail = json.readTree(mvc.perform(get("/api/v1/vendor/inventory/transfers/" + transferId)
+                .header("Authorization", "Bearer " + destinationBranchToken))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(destinationBranchDetail.path("transfer").path("id").asText()).isEqualTo(transferId);
 
         assertThat(db.queryForObject(
             "SELECT COUNT(*) FROM inventory_transfers WHERE tenant_id=91001 AND id=?",

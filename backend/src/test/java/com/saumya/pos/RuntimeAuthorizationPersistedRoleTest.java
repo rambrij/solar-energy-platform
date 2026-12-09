@@ -5198,12 +5198,21 @@ class RuntimeAuthorizationPersistedRoleTest {
             """,productA,"RUNTIME-STOCK-RECEIPT-A-"+suffix,
                  productB,"RUNTIME-STOCK-RECEIPT-B-"+suffix);
         // inventory_receipts has a composite FK to the branch POS stock location.
-        // Seed the parent locations for both persisted tenants before inserting receipts.
+        // Insert and verify each parent independently before receipt rows are added.
         db.update("""
             INSERT INTO pos_stock_locations(tenant_id,branch_id,stock_location_id,location_code,display_name,active)
-            VALUES(91001,91001,91001,'POS_DEFAULT','Runtime stock receipt Tenant A POS',TRUE),
-                  (91002,91002,91002,'POS_DEFAULT','Runtime stock receipt Tenant B POS',TRUE)
+            VALUES(91001,91001,91001,'POS_DEFAULT','Runtime stock receipt Tenant A POS',TRUE)
             """);
+        db.update("""
+            INSERT INTO pos_stock_locations(tenant_id,branch_id,stock_location_id,location_code,display_name,active)
+            VALUES(91002,91002,91002,'POS_DEFAULT','Runtime stock receipt Tenant B POS',TRUE)
+            """);
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM pos_stock_locations WHERE tenant_id=91001 AND branch_id=91001",
+            Integer.class)).isEqualTo(1);
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM pos_stock_locations WHERE tenant_id=91002 AND branch_id=91002",
+            Integer.class)).isEqualTo(1);
         String receiptA = UUID.randomUUID().toString();
         String receiptB = UUID.randomUUID().toString();
         db.update("""

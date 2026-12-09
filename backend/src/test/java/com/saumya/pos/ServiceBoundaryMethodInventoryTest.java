@@ -983,6 +983,101 @@ class ServiceBoundaryMethodInventoryTest {
             .isTrue();
     }
 
+
+    @Test
+    void posServiceMethodEvidencePairsInvocationDenialAndNoSideEffects() throws Exception {
+        Path inventory = locateInventory();
+        Path repositoryRoot = inventory.getParent().getParent().getParent();
+        Path testRoot = repositoryRoot.resolve("backend/src/test/java");
+        Path testFile = testRoot.resolve("com/saumya/pos/PosServiceBoundaryTest.java");
+        Path matrix = inventory.getParent().resolve("GAP-01_AUTHORIZATION_MATRIX.md");
+        assertThat(testFile).isRegularFile();
+        assertThat(matrix).isRegularFile();
+
+        String source = Files.readString(testFile);
+        List<String> rows = Files.readAllLines(matrix);
+        int start = rows.indexOf("## 5. Method-level evidence crosswalk");
+        int end = rows.indexOf("## 6. INV-SVC-008 method-level acceptance rules");
+        assertThat(start).isGreaterThanOrEqualTo(0);
+        assertThat(end).isGreaterThan(start);
+
+        var anchorPattern = java.util.regex.Pattern.compile(
+            "PosServiceBoundaryTest#([A-Za-z_$][A-Za-z0-9_$]*)");
+        var required = new TreeSet<String>();
+        int checkedRows = 0;
+        for (String line : rows.subList(start, end)) {
+            if (!line.startsWith("| `PosService#")) continue;
+            String[] cells = line.split("\\|", -1);
+            assertThat(cells).hasSizeGreaterThan(6);
+
+            String methodKey = cells[1].trim().replace(String.valueOf((char) 96), "");
+            String methodName = methodKey.substring(methodKey.lastIndexOf('#') + 1)
+                .replaceFirst(" overload [0-9]+/[0-9]+$", "");
+            required.add(methodKey);
+            checkedRows++;
+
+            boolean pairedProof = false;
+            var anchors = anchorPattern.matcher(cells[4]);
+            while (anchors.find()) {
+                String testMethod = anchors.group(1);
+                String body = referencedTestBody(source, testMethod);
+                if (body == null) continue;
+                var invocation = java.util.regex.Pattern.compile(
+                    "(?<![A-Za-z0-9_$])(?:[A-Za-z_$][A-Za-z0-9_$]*\\s*\\.\\s*)?"
+                        + java.util.regex.Pattern.quote(methodName) + "\\s*\\(");
+                var methodReference = java.util.regex.Pattern.compile(
+                    "::\\s*" + java.util.regex.Pattern.quote(methodName) + "\\b");
+                boolean called = invocation.matcher(body).find() || methodReference.matcher(body).find();
+                boolean denied = body.contains("assertThatThrownBy(");
+                boolean noJdbcAccess = java.util.regex.Pattern.compile(
+                    "verifyNoInteractions\\s*\\(\\s*db\\b").matcher(body).find();
+                if (called && denied && noJdbcAccess) {
+                    pairedProof = true;
+                    break;
+                }
+            }
+            assertThat(pairedProof)
+                .as("%s needs a linked PosService test invocation, denial assertion and zero JDBC interactions",
+                    methodKey)
+                .isTrue();
+        }
+
+        assertThat(checkedRows).isEqualTo(32);
+        assertThat(required).contains(
+            "PosService#scope",
+            "PosService#authorize",
+            "PosService#authorizeCustomer",
+            "PosService#requireAssignedRegisterScope",
+            "PosService#requireOpenPosScope",
+            "PosService#products",
+            "PosService#activeSessions",
+            "PosService#sessionDetails",
+            "PosService#resume",
+            "PosService#open",
+            "PosService#reopen",
+            "PosService#requireOpen",
+            "PosService#requireOpenForTender",
+            "PosService#requireAssignedSession",
+            "PosService#requireOpenForPaymentReview",
+            "PosService#requireOpenResourceSession",
+            "PosService#requireAssignedResourceSession",
+            "PosService#requireOpenForCustomer",
+            "PosService#lockOutlet",
+            "PosService#lockInventoryOutlet",
+            "PosService#allocateReceipt",
+            "PosService#allocateReceiptForCustomer",
+            "PosService#draftAudit",
+            "PosService#customerDraftAudit",
+            "PosService#closeStatus",
+            "PosService#close overload 1/3",
+            "PosService#close overload 2/3",
+            "PosService#close overload 3/3",
+            "PosService#pendingVariances",
+            "PosService#reviewVariance",
+            "PosService#cashMovement",
+            "PosService#reconciliation");
+    }
+
     private static Map<String, Map<String, Set<Integer>>> invocationAritiesByTest(Path source)
             throws java.io.IOException {
         JavaCompiler compiler = ToolProvider.getSystemJavaCompiler();

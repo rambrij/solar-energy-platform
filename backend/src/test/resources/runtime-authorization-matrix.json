@@ -916,6 +916,36 @@
       "expected": 404,
       "test": "RuntimeAuthorizationPersistedRoleTest#persistedCashRefundSelectorsAndHistoryStayInsideAssignedBranch",
       "denial": "Branch B cashier receives non-disclosing 404 for the Branch A return ID."
+    },
+    {
+      "id": "P006-VENDOR-PROFILE-AUTHENTICATED-TENANT-READ",
+      "actor": "VENDOR_ADMIN",
+      "endpoint": "GET /api/v1/vendor/profile",
+      "permission": "TENANT_PROFILE_VIEW",
+      "scope": "PERSISTED_AUTHENTICATED_VENDOR_MEMBERSHIP_TENANT_ONLY",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#forgedTenantHeaderCannotChangePersistedVendorMembershipScope",
+      "assertion": "Vendor profile read returns tenantId and profile fields only for the active persisted membership tenant."
+    },
+    {
+      "id": "P006-VENDOR-PROFILE-FORGED-TENANT-HEADER-IGNORED",
+      "actor": "VENDOR_ADMIN",
+      "endpoint": "GET /api/v1/vendor/profile",
+      "permission": "TENANT_PROFILE_VIEW",
+      "scope": "PERSISTED_MEMBERSHIP_TENANT_IGNORES_CLIENT_TENANT_HEADERS",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#forgedTenantHeaderCannotChangePersistedVendorMembershipScope",
+      "assertion": "Supplying X-Tenant-ID/X-Tenant-Id for another tenant leaves the response bound to the authenticated membership tenant and excludes the foreign tenant profile."
+    },
+    {
+      "id": "P006-VENDOR-PROFILE-OTHER-TENANT-IDENTITY",
+      "actor": "WRONG_TENANT",
+      "endpoint": "GET /api/v1/vendor/profile",
+      "permission": "TENANT_PROFILE_VIEW",
+      "scope": "PERSISTED_SECOND_TENANT_MEMBERSHIP_PROFILE",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#forgedTenantHeaderCannotChangePersistedVendorMembershipScope",
+      "assertion": "A separate persisted employee in the second tenant can read that tenant's profile and receives no first-tenant profile data."
     }
   ],
   "notApplicableResources": [
@@ -2466,9 +2496,9 @@
     },
     "VendorTenantProfileController#read": {
       "actor": "VENDOR",
-      "scope": "ACTIVE_VENDOR_TENANT_PROFILE",
-      "assignment": "TENANT_PROFILE_VIEW; tenant ID derived from authenticated membership",
-      "runtimeTest": "VendorTenantProfileServiceTest"
+      "scope": "PERSISTED_AUTHENTICATED_VENDOR_MEMBERSHIP_TENANT_ONLY",
+      "assignment": "TENANT_PROFILE_VIEW; tenant ID derived only from authenticated membership; no client-selected tenant parameter",
+      "runtimeTest": "VendorTenantProfileServiceTest; RuntimeAuthorizationPersistedRoleTest"
     },
     "VendorTenantProfileController#update": {
       "actor": "VENDOR",

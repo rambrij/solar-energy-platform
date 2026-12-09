@@ -1670,8 +1670,49 @@
       "expected": 200,
       "test": "RuntimeAuthorizationPersistedRoleTest#persistedStockReceiptListSelectorsStayInsideAuthenticatedTenantBranchAndProductScope",
       "assertion": "A persisted Tenant B employee with only INVENTORY_RECEIVE creates a receipt for its own Tenant B product; forged Tenant A tenant/branch headers do not redirect stock or receipt writes."
+    },
+    {
+      "id": "P006-CUSTOMER-QUOTATION-CROSS-VENDOR-OWN-LIST",
+      "actor": "GLOBAL_CUSTOMER",
+      "endpoint": "GET /api/v1/customer/quotations",
+      "permission": "CUSTOMER",
+      "scope": "PERSISTED_GLOBAL_CUSTOMER_OWNERSHIP_ACROSS_VENDOR_TENANTS",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedQuotationSelectorsRespectAssignedLeadAndCustomerOwnership",
+      "assertion": "Customer A receives its own Tenant A and Tenant B quotations despite Tenant A tenant headers; Customer B receives only its own Tenant A quotation despite Tenant B tenant headers."
+    },
+    {
+      "id": "P006-CUSTOMER-QUOTATION-CROSS-VENDOR-OWN-DETAIL",
+      "actor": "GLOBAL_CUSTOMER",
+      "endpoint": "GET /api/v1/customer/quotations/{quotationId}",
+      "permission": "CUSTOMER",
+      "scope": "PERSISTED_GLOBAL_CUSTOMER_OWN_DETAIL_CROSS_VENDOR_TENANT",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedQuotationSelectorsRespectAssignedLeadAndCustomerOwnership",
+      "assertion": "Customer A can open its own Tenant B quotation even when both tenant headers name Tenant A."
+    },
+    {
+      "id": "P006-CUSTOMER-QUOTATION-CROSS-VENDOR-FOREIGN-DETAIL",
+      "actor": "GLOBAL_CUSTOMER",
+      "endpoint": "GET /api/v1/customer/quotations/{foreignQuotationId}",
+      "permission": "CUSTOMER",
+      "scope": "PERSISTED_FOREIGN_CUSTOMER_ID_CROSS_VENDOR_TENANT",
+      "expected": 404,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedQuotationSelectorsRespectAssignedLeadAndCustomerOwnership",
+      "assertion": "Customer B receives non-disclosing 404 for Customer A's Tenant B quotation despite forged Tenant A headers."
+    },
+    {
+      "id": "P006-CUSTOMER-QUOTATION-CROSS-VENDOR-FOREIGN-DECISION",
+      "actor": "GLOBAL_CUSTOMER",
+      "endpoint": "POST /api/v1/customer/quotations/{foreignQuotationId}/revisions/{revision}/decision",
+      "permission": "CUSTOMER",
+      "scope": "PERSISTED_FOREIGN_DECISION_CROSS_VENDOR_TENANT",
+      "expected": 404,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedQuotationSelectorsRespectAssignedLeadAndCustomerOwnership",
+      "assertion": "Customer B cannot decide Customer A's Tenant B quotation; quotation, revision and audit records remain unchanged.",
+      "sideEffect": "Tenant B quotation remains OPEN, its revision remains SENT, and the audit count for the three fixture quotations is unchanged."
     }
-],
+  ],
   "notApplicableResources": [
     {
       "actor": "CUSTOMER",

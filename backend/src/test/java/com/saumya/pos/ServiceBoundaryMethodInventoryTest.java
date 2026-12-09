@@ -2487,6 +2487,15 @@ class ServiceBoundaryMethodInventoryTest {
         assertThat(matrix).isRegularFile();
 
         String source = Files.readString(testFile);
+        Path runtimeFile = repositoryRoot.resolve(
+            "backend/src/test/java/com/saumya/pos/RuntimeAuthorizationPersistedRoleTest.java");
+        assertThat(runtimeFile).isRegularFile();
+        String runtimeSource = Files.readString(runtimeFile);
+        String persistedQuotation = referencedTestBody(
+            runtimeSource,"persistedQuotationSelectorsRespectAssignedLeadAndCustomerOwnership");
+        assertThat(persistedQuotation).contains(
+            "relationshipASecondVendor","quotationASecondVendor","customerQuotesA).hasSize(2)",
+            "X-Tenant-ID","quotation_audit_events","status().isNotFound()");
         String catalogueGrantDenied = referencedTestBody(
             source,"vendorCatalogueRequiresLeadViewBeforeDelegatingToCatalogue");
         String catalogueWrongActor = referencedTestBody(
@@ -2549,7 +2558,12 @@ class ServiceBoundaryMethodInventoryTest {
         String evidenceSet = matrixLines.stream()
             .filter(line -> line.startsWith("| `EVID-029` |"))
             .findFirst().orElseThrow(() -> new AssertionError("Missing QuotationService EVID-029 row"));
-        assertThat(evidenceSet).contains(gateAnchor);
+        assertThat(evidenceSet).contains(gateAnchor,
+            "RuntimeAuthorizationPersistedRoleTest#persistedQuotationSelectorsRespectAssignedLeadAndCustomerOwnership");
+        String persistedMatrixRow = matrixLines.stream()
+            .filter(line -> line.startsWith("| 26 |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing persisted quotation selector row 26"));
+        assertThat(persistedMatrixRow).contains("Tenant A","Tenant B");
 
         Set<String> expected = new LinkedHashSet<>();
         expected.addAll(vendorMethods);
@@ -2565,6 +2579,10 @@ class ServiceBoundaryMethodInventoryTest {
             assertThat(expected).contains(method);
             assertThat(cells[4]).contains(gateAnchor);
             assertThat(cells[5].trim()).startsWith("`DIRECT DENIAL / DELEGATED GUARD");
+            if (List.of("customerList","customerGet","decide").contains(method)) {
+                assertThat(cells[4]).contains(
+                    "RuntimeAuthorizationPersistedRoleTest#persistedQuotationSelectorsRespectAssignedLeadAndCustomerOwnership");
+            }
             assertThat(seen.add(method)).as("QuotationService method appears once: %s",method).isTrue();
         }
         assertThat(seen).containsExactlyInAnyOrderElementsOf(expected);
@@ -2586,7 +2604,8 @@ class ServiceBoundaryMethodInventoryTest {
         String quotationRow = inventoryLines.subList(inventoryStart,inventoryEnd).stream()
             .filter(line -> line.startsWith("| QuotationService |"))
             .findFirst().orElseThrow(() -> new AssertionError("Missing QuotationService §9 row"));
-        assertThat(quotationRow).contains(gateAnchor);
+        assertThat(quotationRow).contains(gateAnchor,
+            "RuntimeAuthorizationPersistedRoleTest#persistedQuotationSelectorsRespectAssignedLeadAndCustomerOwnership");
     }
 
 

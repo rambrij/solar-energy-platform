@@ -4024,6 +4024,25 @@ class RuntimeAuthorizationPersistedRoleTest {
                   (?,91001,?,CURRENT_TIMESTAMP,'RUNTIME_TEST')
             """, relationshipA, profileAId, relationshipB, profileBId);
 
+        db.update("""
+            INSERT INTO tenants(id,name,slug,legal_name,lifecycle_status)
+            VALUES(91002,'Runtime Quotation Vendor B','runtime-quotation-vendor-b',
+                   'Runtime Quotation Vendor B','ACTIVE')
+            """);
+        db.update("INSERT INTO branches(id,tenant_id,name) VALUES(91002,91002,'Runtime Quotation Branch B')");
+        String quotationVendorB = "runtime.quotation.vendor.b." + UUID.randomUUID() + "@example.test";
+        long quotationVendorBUserId = db.queryForObject(
+            "SELECT COALESCE(MAX(id),0)+1 FROM users",Long.class);
+        db.update("INSERT INTO users(id,username,password_hash,enabled) VALUES(?,?,?,TRUE)",
+            quotationVendorBUserId,quotationVendorB,passwords.encode("RuntimeQuotationVendorB!2026"));
+        db.update("INSERT INTO employees(username,tenant_id,branch_id,enabled) VALUES(?,91002,91002,TRUE)",
+            quotationVendorB);
+        String relationshipASecondVendor = UUID.randomUUID().toString();
+        db.update("""
+            INSERT INTO tenant_customers(id,tenant_id,customer_id,consent_at,provenance)
+            VALUES(?,91002,?,CURRENT_TIMESTAMP,'RUNTIME_TEST')
+            """,relationshipASecondVendor,profileAId);
+
         String enquiryEmailA = "runtime.quotation.a." + UUID.randomUUID() + "@example.test";
         String enquiryEmailB = "runtime.quotation.b." + UUID.randomUUID() + "@example.test";
         db.update("""
@@ -4034,6 +4053,14 @@ class RuntimeAuthorizationPersistedRoleTest {
             """,
             profileAId, "Quotation customer A", enquiryEmailA, "a".repeat(64), USER,
             profileBId, "Quotation customer B", enquiryEmailB, "b".repeat(64), peer);
+        String enquiryEmailASecondVendor =
+            "runtime.quotation.a.vendor.b." + UUID.randomUUID() + "@example.test";
+        db.update("""
+            INSERT INTO marketplace_enquiries
+                (tenant_id,customer_id,contact_name,contact_email,message,consent_at,requester_hash,assigned_to)
+            VALUES(91002,?,?,?,'Customer A Vendor B quotation request',CURRENT_TIMESTAMP,?,?)
+            """,profileAId,"Quotation customer A Vendor B",enquiryEmailASecondVendor,
+                "c".repeat(64),quotationVendorB);
 
         long enquiryA = db.queryForObject(
             "SELECT id FROM marketplace_enquiries WHERE tenant_id=91001 AND contact_email=?",
@@ -4041,6 +4068,9 @@ class RuntimeAuthorizationPersistedRoleTest {
         long enquiryB = db.queryForObject(
             "SELECT id FROM marketplace_enquiries WHERE tenant_id=91001 AND contact_email=?",
             Long.class, enquiryEmailB);
+        long enquiryASecondVendor = db.queryForObject(
+            "SELECT id FROM marketplace_enquiries WHERE tenant_id=91002 AND contact_email=?",
+            Long.class,enquiryEmailASecondVendor);
 
         db.update("""
             INSERT INTO quotations
@@ -4049,6 +4079,12 @@ class RuntimeAuthorizationPersistedRoleTest {
             VALUES(91001,?,?,1,'OPEN',?,?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,0),
                   (91001,?,?,1,'OPEN',?,?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,0)
             """, enquiryA, profileAId, USER, USER, enquiryB, profileBId, USER, USER);
+        db.update("""
+            INSERT INTO quotations
+                (tenant_id,enquiry_id,customer_id,latest_revision_number,status,
+                 created_by,updated_by,created_at,updated_at,version)
+            VALUES(91002,?,?,1,'OPEN',?,?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,0)
+            """,enquiryASecondVendor,profileAId,quotationVendorB,quotationVendorB);
 
         long quotationA = db.queryForObject(
             "SELECT id FROM quotations WHERE tenant_id=91001 AND enquiry_id=?",
@@ -4056,6 +4092,9 @@ class RuntimeAuthorizationPersistedRoleTest {
         long quotationB = db.queryForObject(
             "SELECT id FROM quotations WHERE tenant_id=91001 AND enquiry_id=?",
             Long.class, enquiryB);
+        long quotationASecondVendor = db.queryForObject(
+            "SELECT id FROM quotations WHERE tenant_id=91002 AND enquiry_id=?",
+            Long.class,enquiryASecondVendor);
         java.sql.Timestamp validUntil = java.sql.Timestamp.from(Instant.now().plusSeconds(86_400));
         db.update("""
             INSERT INTO quotation_revisions
@@ -4066,6 +4105,13 @@ class RuntimeAuthorizationPersistedRoleTest {
                   (91001,?,1,'SENT','INR',?,100.00,0.00,100.00,'Runtime tenant selector evidence',
                    ?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,0)
             """, quotationA, validUntil, USER, quotationB, validUntil, USER);
+        db.update("""
+            INSERT INTO quotation_revisions
+                (tenant_id,quotation_id,revision_number,status,currency,valid_until,
+                 subtotal,tax_total,total,terms,created_by,created_at,sent_at,version)
+            VALUES(91002,?,1,'SENT','INR',?,100.00,0.00,100.00,
+                   'Runtime cross-vendor quotation ownership evidence',?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,0)
+            """,quotationASecondVendor,validUntil,quotationVendorB);
 
         String vendorToken = bearerToken();
         String peerToken = bearerToken(peer, peerPassword);
@@ -4086,29 +4132,46 @@ class RuntimeAuthorizationPersistedRoleTest {
         assertThat(peerQuotes.toString()).doesNotContain(enquiryEmailA);
 
         JsonNode customerQuotesA = json.readTree(mvc.perform(get("/api/v1/customer/quotations")
-                .header("Authorization", "Bearer " + customerTokenA))
+                .header("Authorization", "Bearer " + customerTokenA)
+                .header("X-Tenant-ID","91001").header("X-Tenant-Id","91001"))
             .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
-        assertThat(customerQuotesA).hasSize(1);
-        assertThat(customerQuotesA.get(0).path("id").asLong()).isEqualTo(quotationA);
+        assertThat(customerQuotesA).hasSize(2);
+        Set<Long> customerAQuotationIds = new HashSet<>();
+        customerQuotesA.forEach(quote -> customerAQuotationIds.add(quote.path("id").asLong()));
+        assertThat(customerAQuotationIds).containsExactlyInAnyOrder(quotationA,quotationASecondVendor);
         JsonNode customerQuotesB = json.readTree(mvc.perform(get("/api/v1/customer/quotations")
-                .header("Authorization", "Bearer " + customerTokenB))
+                .header("Authorization", "Bearer " + customerTokenB)
+                .header("X-Tenant-ID","91002").header("X-Tenant-Id","91002"))
             .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
         assertThat(customerQuotesB).hasSize(1);
         assertThat(customerQuotesB.get(0).path("id").asLong()).isEqualTo(quotationB);
 
         mvc.perform(get("/api/v1/customer/quotations/" + quotationB)
-                .header("Authorization", "Bearer " + customerTokenA))
+                .header("Authorization", "Bearer " + customerTokenA)
+                .header("X-Tenant-ID","91002").header("X-Tenant-Id","91002"))
             .andExpect(status().isNotFound());
         mvc.perform(get("/api/v1/customer/quotations/" + quotationA)
-                .header("Authorization", "Bearer " + customerTokenB))
+                .header("Authorization", "Bearer " + customerTokenB)
+                .header("X-Tenant-ID","91002").header("X-Tenant-Id","91002"))
+            .andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/customer/quotations/" + quotationASecondVendor)
+                .header("Authorization", "Bearer " + customerTokenA)
+                .header("X-Tenant-ID","91001").header("X-Tenant-Id","91001"))
+            .andExpect(status().isOk());
+        mvc.perform(get("/api/v1/customer/quotations/" + quotationASecondVendor)
+                .header("Authorization", "Bearer " + customerTokenB)
+                .header("X-Tenant-ID","91001").header("X-Tenant-Id","91001"))
             .andExpect(status().isNotFound());
         mvc.perform(get("/api/v1/customer/quotations/" + quotationA)
-                .header("Authorization", "Bearer " + customerTokenA))
+                .header("Authorization", "Bearer " + customerTokenA)
+                .header("X-Tenant-ID","91002").header("X-Tenant-Id","91002"))
             .andExpect(status().isOk());
 
-        long auditBefore = db.queryForObject(
-            "SELECT COUNT(*) FROM quotation_audit_events WHERE tenant_id=91001 AND quotation_id IN (?,?)",
-            Long.class, quotationA, quotationB);
+        long auditBefore = db.queryForObject("""
+            SELECT COUNT(*) FROM quotation_audit_events
+            WHERE (tenant_id=91001 AND quotation_id IN (?,?))
+               OR (tenant_id=91002 AND quotation_id=?)
+            """,Long.class,quotationA,quotationB,quotationASecondVendor);
         mvc.perform(post("/api/v1/customer/quotations/" + quotationB + "/revisions/1/decision")
                 .with(csrf()).header("Authorization", "Bearer " + customerTokenA)
                 .contentType(APPLICATION_JSON)
@@ -4119,6 +4182,19 @@ class RuntimeAuthorizationPersistedRoleTest {
                 .contentType(APPLICATION_JSON)
                 .content(json.writeValueAsString(Map.of("accept", false, "reason", "Reverse cross-customer selector probe"))))
             .andExpect(status().isNotFound());
+        mvc.perform(post("/api/v1/customer/quotations/" + quotationASecondVendor + "/revisions/1/decision")
+                .with(csrf()).header("Authorization", "Bearer " + customerTokenB)
+                .header("X-Tenant-ID","91001").header("X-Tenant-Id","91001")
+                .contentType(APPLICATION_JSON)
+                .content(json.writeValueAsString(Map.of("accept", false, "reason", "Cross-vendor foreign quotation decision probe"))))
+            .andExpect(status().isNotFound());
+
+        assertThat(db.queryForObject(
+            "SELECT status FROM quotations WHERE tenant_id=91002 AND id=?",String.class,quotationASecondVendor))
+            .isEqualTo("OPEN");
+        assertThat(db.queryForObject(
+            "SELECT status FROM quotation_revisions WHERE tenant_id=91002 AND quotation_id=? AND revision_number=1",
+            String.class,quotationASecondVendor)).isEqualTo("SENT");
 
         assertThat(db.queryForObject(
             "SELECT status FROM quotations WHERE tenant_id=91001 AND id=?", String.class, quotationA))
@@ -4132,9 +4208,11 @@ class RuntimeAuthorizationPersistedRoleTest {
         assertThat(db.queryForObject(
             "SELECT status FROM quotation_revisions WHERE tenant_id=91001 AND quotation_id=? AND revision_number=1",
             String.class, quotationB)).isEqualTo("SENT");
-        assertThat(db.queryForObject(
-            "SELECT COUNT(*) FROM quotation_audit_events WHERE tenant_id=91001 AND quotation_id IN (?,?)",
-            Long.class, quotationA, quotationB)).isEqualTo(auditBefore);
+        assertThat(db.queryForObject("""
+            SELECT COUNT(*) FROM quotation_audit_events
+            WHERE (tenant_id=91001 AND quotation_id IN (?,?))
+               OR (tenant_id=91002 AND quotation_id=?)
+            """,Long.class,quotationA,quotationB,quotationASecondVendor)).isEqualTo(auditBefore);
     }
 
 

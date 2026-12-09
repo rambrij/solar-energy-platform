@@ -1373,6 +1373,74 @@ class ServiceBoundaryMethodInventoryTest {
     }
 
 
+    @Test
+    void vendorTenantProfileMethodEvidencePairsBothOperationDenialsAndActorBoundary() throws Exception {
+        Path inventory = locateInventory();
+        Path repositoryRoot = inventory.getParent().getParent().getParent();
+        Path testRoot = repositoryRoot.resolve("backend/src/test/java");
+        Path testFile = testRoot.resolve(
+            "com/saumya/pos/tenant/VendorTenantProfileServiceAuthorizationBoundaryTest.java");
+        Path matrix = inventory.getParent().resolve("GAP-01_AUTHORIZATION_MATRIX.md");
+        assertThat(testFile).isRegularFile();
+        assertThat(matrix).isRegularFile();
+
+        String source = Files.readString(testFile);
+        String readDenial = referencedTestBody(
+            source, "readRequiresTenantProfileViewBeforeTenantRepositoryRead");
+        String updateDenial = referencedTestBody(
+            source, "updateRequiresTenantProfileUpdateBeforeLockingOrAuditing");
+        String actorDenial = referencedTestBody(
+            source, "customerActorCannotReadOrUpdateVendorProfileWithForgedProfileGrants");
+        String denialHelper = referencedTestBody(source, "assertForbidden");
+        String noCollaborators = "verifyNoInteractions(tenants, audit)";
+
+        assertThat(readDenial)
+            .contains("service::read", "assertForbidden", noCollaborators);
+        assertThat(updateDenial)
+            .contains("service.update(request)", "assertForbidden", noCollaborators);
+        assertThat(actorDenial)
+            .contains("service::read", "service.update(request)", "assertForbidden", noCollaborators);
+        assertThat(denialHelper)
+            .contains("assertThatThrownBy(action)", "HttpStatus.FORBIDDEN");
+
+        List<String> rows = Files.readAllLines(matrix);
+        int start = rows.indexOf("## 5. Method-level evidence crosswalk");
+        int end = rows.indexOf("## 6. INV-SVC-008 method-level acceptance rules");
+        assertThat(start).isGreaterThanOrEqualTo(0);
+        assertThat(end).isGreaterThan(start);
+
+        var required = new TreeSet<String>();
+        int checkedRows = 0;
+        for (String line : rows.subList(start, end)) {
+            if (!line.startsWith("| `VendorTenantProfileService#")) continue;
+            String[] cells = line.split("\\|", -1);
+            assertThat(cells).hasSizeGreaterThan(6);
+            String methodKey = cells[1].trim().replace(String.valueOf((char) 96), "");
+            String methodName = methodKey.substring(methodKey.lastIndexOf('#') + 1);
+            assertThat(cells[5].trim().replace(String.valueOf((char) 96), ""))
+                .startsWith("DIRECT DENIAL");
+            assertThat(cells[4])
+                .contains("VendorTenantProfileServiceAuthorizationBoundaryTest#readRequiresTenantProfileViewBeforeTenantRepositoryRead",
+                    "VendorTenantProfileServiceAuthorizationBoundaryTest#updateRequiresTenantProfileUpdateBeforeLockingOrAuditing",
+                    "VendorTenantProfileServiceAuthorizationBoundaryTest#customerActorCannotReadOrUpdateVendorProfileWithForgedProfileGrants");
+            String operationDenial = "read".equals(methodName) ? readDenial : updateDenial;
+            assertThat(invocationOrReference(operationDenial, methodName))
+                .as("%s must be invoked by its operation-specific denial test", methodKey)
+                .isTrue();
+            assertThat(invocationOrReference(actorDenial, methodName))
+                .as("%s must also be invoked by the forged-customer actor denial test", methodKey)
+                .isTrue();
+            required.add(methodKey);
+            checkedRows++;
+        }
+
+        assertThat(checkedRows).isEqualTo(2);
+        assertThat(required).containsExactlyInAnyOrder(
+            "VendorTenantProfileService#read",
+            "VendorTenantProfileService#update");
+    }
+
+
     private static boolean invocationOrReference(String source, String method) {
         var invocation = java.util.regex.Pattern.compile(
             "(?<![A-Za-z0-9_$])(?:[A-Za-z_$][A-Za-z0-9_$]*\\s*\\.\\s*)?"

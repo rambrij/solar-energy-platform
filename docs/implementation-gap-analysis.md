@@ -1147,3 +1147,10 @@ No new permission grant, role change, tenant-boundary change, database schema ch
 - Test and evidence documentation only; no production authorization, role grant, tenant/branch scope, route, business rule, schema or migration changed.
 - This closes one five-method INV-SVC-008 evidence slice. GAP-01 remains **IN PROGRESS — NOT ACCEPTANCE-COMPLETE** because INV-SVC-007 still requires the exhaustive persisted role × tenant × branch × assigned-resource matrix and INV-SVC-008 still requires equivalent reviewed evidence for every remaining method/public/trusted caller.
 
+## 109. GAP-01 persisted same-tenant POS return branch-selector evidence — 2026-12-09
+
+- Extended `RuntimeAuthorizationPersistedRoleTest#persistedCashRefundSelectorsAndHistoryStayInsideAssignedBranch` with real login/JWT requests for two persisted same-role cashiers assigned to separate branches of one tenant. Each can read the POS return in their own branch; selecting the other branch's return ID returns non-disclosing 404 in both directions.
+- Added four expected outcomes to `runtime-authorization-matrix.json`, refined the `ReturnController#get` scope/assignment metadata, and added persisted selector evidence row 30 to `GAP-01_AUTHORIZATION_MATRIX.md`. The documented route-scenario count is now 91; actor profiles and operation-policy counts remain 22 and 285.
+- The extension uses fixture-owned branch, register, cashier, return and return-item records inside the existing rollback-managed test. No production authorization logic, permission grant, tenant query, API route, lifecycle/business rule, schema or migration changed.
+- This closes one persisted POS return branch-selector slice only. GAP-01 remains **IN PROGRESS — NOT ACCEPTANCE-COMPLETE** pending the complete INV-SVC-007 role × tenant × branch × assigned-resource × operation × lifecycle matrix and the remaining INV-SVC-008 service-method evidence.
+

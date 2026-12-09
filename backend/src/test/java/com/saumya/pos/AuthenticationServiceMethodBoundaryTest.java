@@ -2,6 +2,7 @@ package com.saumya.pos;
 
 import com.saumya.pos.identity.AuthenticationService;
 import com.saumya.pos.identity.CustomerEmailVerificationService;
+import com.saumya.pos.identity.JwtService;
 import com.saumya.pos.identity.internal.CustomerRepository;
 import com.saumya.pos.identity.internal.GlobalUserRepository;
 import com.saumya.pos.identity.internal.IdentitySequenceRepository;

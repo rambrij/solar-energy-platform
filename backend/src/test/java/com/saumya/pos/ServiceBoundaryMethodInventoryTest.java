@@ -685,6 +685,135 @@ class ServiceBoundaryMethodInventoryTest {
             "InventoryService#inspectReturn");
     }
 
+
+
+    @Test
+    void vendorCustomerAssociationPortHasOnlyVerifiedConsentProductionCaller() throws Exception {
+        Path inventory = locateInventory();
+        Path repositoryRoot = inventory.getParent().getParent().getParent();
+        Path productionRoot = repositoryRoot.resolve("backend/src/main/java");
+        Path testsRoot = repositoryRoot.resolve("backend/src/test/java");
+        Path customerAssociationFile = productionRoot.resolve(
+            "com/saumya/pos/checkout/CustomerAssociationService.java");
+        Path vendorCustomerFile = productionRoot.resolve(
+            "com/saumya/pos/customer/VendorCustomerService.java");
+        Path vendorCustomerTests = testsRoot.resolve(
+            "com/saumya/pos/VendorCustomerServiceTest.java");
+        assertThat(customerAssociationFile).isRegularFile();
+        assertThat(vendorCustomerFile).isRegularFile();
+        assertThat(vendorCustomerTests).isRegularFile();
+
+        Set<String> productionTypeReferences = new TreeSet<>();
+        Set<String> associationCallSites = new TreeSet<>();
+        int associationCallCount = 0;
+        var callPattern = java.util.regex.Pattern.compile(
+            "\\brelationships\\s*\\.\\s*associate\\s*\\(");
+        try (var files = Files.walk(productionRoot)) {
+            for (Path source : files.filter(Files::isRegularFile)
+                    .filter(path -> path.toString().endsWith(".java")).toList()) {
+                String java = Files.readString(source);
+                String relative = productionRoot.relativize(source).toString()
+                    .replace(java.io.File.separatorChar, '/');
+                if (java.contains("VendorCustomerService")) productionTypeReferences.add(relative);
+                var calls = callPattern.matcher(java);
+                while (calls.find()) {
+                    associationCallCount++;
+                    associationCallSites.add(relative);
+                }
+            }
+        }
+        assertThat(productionTypeReferences).containsExactlyInAnyOrder(
+            "com/saumya/pos/checkout/CustomerAssociationService.java",
+            "com/saumya/pos/customer/VendorCustomerService.java");
+        assertThat(associationCallCount)
+            .as("the trusted relationship port must have one reviewed production call site")
+            .isEqualTo(1);
+        assertThat(associationCallSites)
+            .containsExactly("com/saumya/pos/checkout/CustomerAssociationService.java");
+
+        String association = Files.readString(customerAssociationFile);
+        int approveStart = association.indexOf("public Preview approve(");
+        int delegateStart = association.indexOf("private void associateWithVerifiedConsent(", approveStart);
+        int associationEnd = association.lastIndexOf("\\n}");
+        assertThat(approveStart).isGreaterThanOrEqualTo(0);
+        assertThat(delegateStart).isGreaterThan(approveStart);
+        assertThat(associationEnd).isGreaterThan(delegateStart);
+        String approval = association.substring(approveStart, delegateStart);
+        String delegation = association.substring(delegateStart, associationEnd);
+        assertInSourceOrder(approval,
+            "explicit customer consent and owned, open POS draft are checked before the relationship write",
+            "if(!consent)",
+            "retail.authorizeCustomer(username)",
+            "customers.lock(customer)",
+            "challenges.locked(tokenHash)",
+            "orders.lock(challenge.tenant(),challenge.order())",
+            "retail.requireOpenForCustomer(",
+            "associateWithVerifiedConsent(",
+            "order.associate(customer)");
+        assertInSourceOrder(delegation,
+            "temporary internal authority is exact and the previous customer context is always restored",
+            "var previous=SecurityContextHolder.getContext()",
+            "SecurityContextHolder.createEmptyContext()",
+            "VendorCustomerService.APPROVAL_PRINCIPAL",
+            "VendorCustomerService.APPROVAL_AUTHORITY",
+            "SecurityContextHolder.setContext(delegated)",
+            "try{",
+            "relationships.associate(tenant,customer,consent)",
+            "finally{",
+            "SecurityContextHolder.setContext(previous)");
+
+        String port = Files.readString(vendorCustomerFile);
+        int shortOverload = port.indexOf("public void associate(long tenant,long customer,Instant consent){");
+        int longOverload = port.indexOf(
+            "public void associate(long tenant,long customer,Instant consent,String provenance){");
+        int portEnd = port.lastIndexOf("\\n}");
+        assertThat(shortOverload).isGreaterThanOrEqualTo(0);
+        assertThat(longOverload).isGreaterThan(shortOverload);
+        assertThat(portEnd).isGreaterThan(longOverload);
+        assertThat(port.substring(0, shortOverload))
+            .contains("@Transactional(propagation=Propagation.MANDATORY)");
+        assertThat(port.substring(shortOverload, longOverload))
+            .contains("associate(tenant,customer,consent,\"CUSTOMER_AUTHENTICATED_POS_CONSENT\")");
+        assertThat(port.substring(shortOverload, portEnd))
+            .contains("@Transactional(propagation=Propagation.MANDATORY)");
+        String guardedWrite = port.substring(longOverload, portEnd);
+        assertInSourceOrder(guardedWrite,
+            "the trusted principal and authority are checked before tenant/customer repository access",
+            "SecurityContextHolder.getContext().getAuthentication()",
+            "!APPROVAL_PRINCIPAL.equals(actor.getName())",
+            "APPROVAL_AUTHORITY.equals(grant.getAuthority())",
+            "relationships.existsByTenantAndCustomer(tenant,customer)",
+            "relationships.saveAndFlush(");
+        assertThat(guardedWrite)
+            .contains("MARKETPLACE_ENQUIRY_CONSENT")
+            .contains("CUSTOMER_AUTHENTICATED_POS_CONSENT");
+
+        String testSource = Files.readString(vendorCustomerTests);
+        String denied = referencedTestBody(
+            testSource, "associationWriteRejectsUntrustedCallersBeforeRepositoryAccess");
+        assertThat(denied)
+            .contains("service.associate(7,9,Instant.now())",
+                "service.associate(7,9,Instant.now(),VendorCustomerService.MARKETPLACE_ENQUIRY_CONSENT)",
+                "assertThatThrownBy",
+                "assertThat(calls).hasValue(0)");
+        String positive = referencedTestBody(
+            testSource, "repeatedVerifiedConsentDoesNotDuplicateOrQueryAnotherVendorRelationship");
+        assertThat(positive)
+            .contains("authorizeInternal()",
+                "service.associate(7,9,Instant.now())",
+                "assertThat(saved.get()).isEqualTo(1)");
+    }
+
+    private static void assertInSourceOrder(String source, String description, String... markers) {
+        int previous = -1;
+        for (String marker : markers) {
+            int next = source.indexOf(marker, previous + 1);
+            assertThat(next).as("%s; expected '%s' after offset %s", description, marker, previous)
+                .isGreaterThan(previous);
+            previous = next;
+        }
+    }
+
     private static Map<String, Map<String, Set<Integer>>> invocationAritiesByTest(Path source)
             throws java.io.IOException {
         JavaCompiler compiler = ToolProvider.getSystemJavaCompiler();

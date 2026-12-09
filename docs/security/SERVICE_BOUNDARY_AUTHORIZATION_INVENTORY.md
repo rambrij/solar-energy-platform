@@ -1000,3 +1000,11 @@ No production authorization behavior, schema, migration, FK definition or busine
 - Test/evidence-only change. No production authorization logic, permission catalogue, route, tenant/branch boundary, refund calculation, cash-handover rule, schema or migration changed.
 - This closes a six-method INV-SVC-008 evidence slice only. INV-SVC-007's exhaustive persisted selector cross-product and the remaining INV-SVC-008 method/caller evidence remain **IN PROGRESS**; GAP-02 remains **ACCEPTED** for the unchanged V1 schema.
 
+### 10.81 Persisted vendor profile tenant binding and method evidence — 2026-12-09
+
+- Extended `RuntimeAuthorizationPersistedRoleTest#forgedTenantHeaderCannotChangePersistedVendorMembershipScope` with a second active persisted vendor tenant and a minimal `TENANT_PROFILE_VIEW` role. Both identities read `GET /api/v1/vendor/profile` through real login/JWT authentication and each receives only its own tenant profile; the first identity also supplies both tenant-header casings for the second tenant and remains bound to tenant 91001.
+- Added three exact outcomes to `runtime-authorization-matrix.json` and persisted selector row 31 to `GAP-01_AUTHORIZATION_MATRIX.md`. The vendor-profile read policy now explicitly states that tenant identity is derived from authenticated membership and cannot be client-selected.
+- Added `ServiceBoundaryMethodInventoryTest#vendorTenantProfileMethodEvidencePairsBothOperationDenialsAndActorBoundary`. It verifies both public methods (`read`, `update`) are invoked by their operation-specific missing-grant tests and by the forged-Customer actor test, with HTTP 403 and no TenantRepository/TenantProfileAuditRepository interactions. Linked the guard from §9 and `EVID-086`.
+- This increment adds test/evidence coverage only. No production authorization logic, role grant, route, DTO, tenant query, business rule, schema or migration changed.
+- This closes one tenant-profile selector family and a two-method INV-SVC-008 slice. The exhaustive INV-SVC-007 role × actor-domain × tenant × branch × assigned-resource × operation × lifecycle cross-product and remaining INV-SVC-008 evidence are still **IN PROGRESS**.
+

@@ -5153,4 +5153,107 @@ class RuntimeAuthorizationPersistedRoleTest {
             .isEqualTo(branchAName);
     }
 
+    @Test
+    @org.springframework.transaction.annotation.Transactional
+    void persistedStockReceiptListSelectorsStayInsideAuthenticatedTenantBranchAndProductScope() throws Exception {
+        String vendorB = "runtime.stock.receipt.tenant.b@example.test";
+        String passwordB = "RuntimeStockReceiptTenantB!2026";
+        db.update("""
+            INSERT INTO tenants(id,name,slug,legal_name,lifecycle_status)
+            VALUES(91002,'Runtime Stock Receipt Tenant B','runtime-stock-receipt-tenant-b',
+                'Runtime Stock Receipt Tenant B','ACTIVE')
+            """);
+        db.update("INSERT INTO branches(id,tenant_id,name) VALUES(91002,91002,'Runtime Stock Receipt Branch B')");
+        long vendorBUserId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM users",Long.class);
+        db.update("INSERT INTO users(id,username,password_hash,enabled) VALUES(?,?,?,TRUE)",
+            vendorBUserId,vendorB,passwords.encode(passwordB));
+        db.update("INSERT INTO employees(username,tenant_id,branch_id,enabled) VALUES(?,91002,91002,TRUE)",
+            vendorB);
+        new com.saumya.pos.isolation.TenantIsolationFixture(db,passwords)
+            .seedEntitlements(91002,vendorB);
+
+        db.update("""
+            INSERT INTO vendor_roles(tenant_id,role_key,display_name,active,created_by,updated_by)
+            VALUES(91002,'runtime-stock-receipt-viewer','Runtime stock receipt INVENTORY_VIEW',TRUE,?,?)
+            """,vendorB,vendorB);
+        long roleB = db.queryForObject(
+            "SELECT id FROM vendor_roles WHERE tenant_id=91002 AND role_key='runtime-stock-receipt-viewer'",
+            Long.class);
+        db.update("""
+            INSERT INTO vendor_role_permissions(tenant_id,role_id,permission,created_by)
+            VALUES(91002,?,'INVENTORY_VIEW',?),(91002,?,'POS_VIEW',?)
+            """,roleB,vendorB,roleB,vendorB);
+        db.update("""
+            INSERT INTO employee_role_assignments(tenant_id,branch_id,username,role_id,active,assigned_by)
+            VALUES(91002,91002,?,?,TRUE,?)
+            """,vendorB,roleB,vendorB);
+
+        long productA = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM products",Long.class);
+        long productB = productA + 1;
+        String suffix = UUID.randomUUID().toString().replace("-","");
+        db.update("""
+            INSERT INTO products(id,tenant_id,sku,name,price,tax_rate,published,version)
+            VALUES(?,91001,?,'Runtime Tenant A Receipt Product',10.00,0.00,TRUE,0),
+                  (?,91002,?,'Runtime Tenant B Receipt Product',12.00,0.00,TRUE,0)
+            """,productA,"RUNTIME-STOCK-RECEIPT-A-"+suffix,
+                 productB,"RUNTIME-STOCK-RECEIPT-B-"+suffix);
+        String receiptA = UUID.randomUUID().toString();
+        String receiptB = UUID.randomUUID().toString();
+        db.update("""
+            INSERT INTO inventory_receipts(id,tenant_id,branch_id,product_id,quantity,actor,reason,
+                command_key,available_after,created_at)
+            VALUES(?,91001,91001,?,2,?,'Tenant A scoped receipt',?,2,CURRENT_TIMESTAMP),
+                  (?,91002,91002,?,3,?,'Tenant B scoped receipt',?,3,CURRENT_TIMESTAMP)
+            """,receiptA,productA,USER,"runtime-stock-receipt-a-"+suffix,
+                 receiptB,productB,vendorB,"runtime-stock-receipt-b-"+suffix);
+
+        String tokenA = bearerToken();
+        String tokenB = bearerToken(vendorB,passwordB);
+        String receiptsRoot = "/api/v1/vendor/inventory/receipts";
+
+        JsonNode tenantAReceipts = json.readTree(mvc.perform(get(receiptsRoot)
+                .param("productId",Long.toString(productA))
+                .header("Authorization","Bearer "+tokenA)
+                .header("X-Tenant-ID","91002").header("X-Branch-ID","91002"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(tenantAReceipts.path("items")).hasSize(1);
+        assertThat(tenantAReceipts.path("items").get(0).path("id").asText()).isEqualTo(receiptA);
+        assertThat(tenantAReceipts.toString()).contains("Tenant A scoped receipt")
+            .doesNotContain(receiptB,"Tenant B scoped receipt");
+
+        JsonNode tenantBReceipts = json.readTree(mvc.perform(get(receiptsRoot)
+                .param("productId",Long.toString(productB))
+                .header("Authorization","Bearer "+tokenB)
+                .header("X-Tenant-ID","91001").header("X-Branch-ID","91001"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(tenantBReceipts.path("items")).hasSize(1);
+        assertThat(tenantBReceipts.path("items").get(0).path("id").asText()).isEqualTo(receiptB);
+        assertThat(tenantBReceipts.toString()).contains("Tenant B scoped receipt")
+            .doesNotContain(receiptA,"Tenant A scoped receipt");
+
+        JsonNode foreignProductSelector = json.readTree(mvc.perform(get(receiptsRoot)
+                .param("productId",Long.toString(productB))
+                .header("Authorization","Bearer "+tokenA)
+                .header("X-Tenant-ID","91002").header("X-Branch-ID","91002"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(foreignProductSelector.path("items")).isEmpty();
+        assertThat(foreignProductSelector.path("totalElements").asLong()).isZero();
+        assertThat(foreignProductSelector.toString()).doesNotContain(receiptB,"Tenant B scoped receipt");
+
+        long receiptsBefore = db.queryForObject(
+            "SELECT COUNT(*) FROM inventory_receipts WHERE tenant_id IN (91001,91002)",Long.class);
+        String deniedReceive = json.writeValueAsString(Map.of(
+            "productId",productA,"quantity",1,"reason","View-only persisted role"));
+        mvc.perform(post(receiptsRoot).with(csrf())
+                .header("Authorization","Bearer "+tokenA)
+                .header("Idempotency-Key","runtime-stock-receive-denied-"+suffix)
+                .header("X-Tenant-ID","91002").header("X-Branch-ID","91002")
+                .contentType(APPLICATION_JSON).content(deniedReceive))
+            .andExpect(status().isForbidden());
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM inventory_receipts WHERE tenant_id IN (91001,91002)",Long.class))
+            .isEqualTo(receiptsBefore);
+    }
+
+
 }

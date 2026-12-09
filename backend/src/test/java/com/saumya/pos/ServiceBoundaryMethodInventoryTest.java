@@ -898,9 +898,11 @@ class ServiceBoundaryMethodInventoryTest {
             "com/saumya/pos/catalog/CatalogProductSerialTrackingPolicyAuthorizationBoundaryTest.java");
         Path stockFile = testsRoot.resolve(
             "com/saumya/pos/inventory/StockReceivingServiceAuthorizationBoundaryTest.java");
+        Path runtimeFile = testsRoot.resolve("com/saumya/pos/RuntimeAuthorizationPersistedRoleTest.java");
         Path matrix = inventory.getParent().resolve("GAP-01_AUTHORIZATION_MATRIX.md");
         assertThat(catalogFile).isRegularFile();
         assertThat(stockFile).isRegularFile();
+        assertThat(runtimeFile).isRegularFile();
         assertThat(matrix).isRegularFile();
 
         String catalog = Files.readString(catalogFile);
@@ -927,7 +929,7 @@ class ServiceBoundaryMethodInventoryTest {
             stock, "receiveRejectsCustomerActorsAndForgedTenantBranchOrActorBeforeAnyCollaboratorAccess");
         String listTest = referencedTestBody(
             stock, "listRejectsCustomerActorsAndForgedTenantOrBranchBeforeRepositoryRead");
-        assertThat(receiveTest).contains("assertReceiveDenied(");
+        assertThat(receiveTest).contains("assertReceiveDenied(", "Set.of(\"INVENTORY_VIEW\")");
         assertThat(listTest).contains("assertListDenied(");
 
         String receiveHelper = referencedTestBody(stock, "assertReceiveDenied");
@@ -981,6 +983,38 @@ class ServiceBoundaryMethodInventoryTest {
             line.startsWith("| `StockReceivingService#list`") &&
             line.contains("StockReceivingServiceAuthorizationBoundaryTest#listRejectsCustomerActorsAndForgedTenantOrBranchBeforeRepositoryRead")))
             .isTrue();
+
+        String persistedAnchor = "RuntimeAuthorizationPersistedRoleTest#persistedStockReceiptListSelectorsStayInsideAuthenticatedTenantBranchAndProductScope";
+        String persistedSource = Files.readString(runtimeFile);
+        String persistedReceipts = referencedTestBody(persistedSource,"persistedStockReceiptListSelectorsStayInsideAuthenticatedTenantBranchAndProductScope");
+        assertThat(persistedReceipts).contains(
+            "/api/v1/vendor/inventory/receipts","X-Tenant-ID","X-Branch-ID",
+            "totalElements","status().isForbidden()","inventory_receipts");
+        String evidenceSet = matrixLines.stream()
+            .filter(line -> line.startsWith("| `EVID-061` |")).findFirst().orElseThrow();
+        assertThat(evidenceSet).contains(persistedAnchor);
+        String stockListRow = stockRows.stream()
+            .filter(line -> line.startsWith("| `StockReceivingService#list`")).findFirst().orElseThrow();
+        assertThat(stockListRow).contains(persistedAnchor);
+        List<String> inventoryLines = Files.readAllLines(inventory);
+        int inventoryStart = -1;
+        int inventoryEnd = -1;
+        for (int lineIndex = 0; lineIndex < inventoryLines.size(); lineIndex++) {
+            String line = inventoryLines.get(lineIndex);
+            if (inventoryStart < 0
+                    && line.startsWith("## 9. Complete public business-method inventory")) {
+                inventoryStart = lineIndex;
+            } else if (inventoryStart >= 0 && line.startsWith("### 9.1")) {
+                inventoryEnd = lineIndex;
+                break;
+            }
+        }
+        assertThat(inventoryStart).isGreaterThanOrEqualTo(0);
+        assertThat(inventoryEnd).isGreaterThan(inventoryStart);
+        String stockInventoryRow = inventoryLines.subList(inventoryStart,inventoryEnd).stream()
+            .filter(line -> line.startsWith("| StockReceivingService |")).findFirst().orElseThrow();
+        assertThat(stockInventoryRow).contains(persistedAnchor);
+
     }
 
 

@@ -37,6 +37,10 @@ class StockReceivingServiceAuthorizationBoundaryTest {
             new AuthorizationContext.Context(
                 "customer", null, null, null, Set.of("CUSTOMER"), false, true, false),
             1L, 2L, "customer");
+        assertReceiveDenied(
+            new AuthorizationContext.Context(
+                "actor", 1L, 2L, "1:actor", Set.of("INVENTORY_VIEW"), false, false, true),
+            1L, 2L, "actor");
         assertReceiveDenied(vendor(), 9L, 2L, "actor");
         assertReceiveDenied(vendor(), 1L, 9L, "actor");
         assertReceiveDenied(vendor(), 1L, 2L, "different-actor");

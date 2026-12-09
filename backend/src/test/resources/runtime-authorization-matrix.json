@@ -1529,8 +1529,38 @@
       "expected": 404,
       "test": "RuntimeAuthorizationPersistedRoleTest#persistedVendorCrmRelationshipAndForeignNoteSelectorsStayInsideAuthenticatedTenant",
       "assertion": "Vendor A receives 404 for a Vendor B relationship/note and cannot change Vendor B's note or create a CRM_NOTE audit event."
+    },
+    {
+      "id": "GAP01-CUSTOMER-CROSS-VENDOR-INSTALLATION-LIST-OWN",
+      "actor": "CUSTOMER",
+      "endpoint": "GET /api/v1/customer/installations",
+      "permission": "CUSTOMER",
+      "scope": "GLOBAL_CUSTOMER_OWN_PAID_ORDERS_AND_INSTALLATIONS_IN_TENANTS_91001_AND_91002_DESPITE_FORGED_TENANT_HEADERS",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCustomerInstallationSelectorsStayInsideOwnedPaidOrders",
+      "assertion": "One authenticated global customer sees its two own paid-order installations across both vendor tenants; the other customer's installation is absent."
+    },
+    {
+      "id": "GAP01-CUSTOMER-CROSS-VENDOR-INSTALLATION-DETAIL-OWN",
+      "actor": "CUSTOMER",
+      "endpoint": "GET /api/v1/customer/installations/{tenantBInstallationId}",
+      "permission": "CUSTOMER",
+      "scope": "GLOBAL_CUSTOMER_OWN_PAID_ORDER_INSTALLATION_IN_TENANT_91002_WITH_FORGED_TENANT_ID_91001",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCustomerInstallationSelectorsStayInsideOwnedPaidOrders",
+      "assertion": "The global customer can open its own Tenant B installation even when the request header names Tenant A."
+    },
+    {
+      "id": "GAP01-CUSTOMER-CROSS-VENDOR-INSTALLATION-PEER-ID-DENIED",
+      "actor": "WRONG_CUSTOMER",
+      "endpoint": "GET /api/v1/customer/installations/{foreignCustomerInstallationId}",
+      "permission": "CUSTOMER",
+      "scope": "OTHER_GLOBAL_CUSTOMER_INSTALLATION_ID_IN_TENANT_91002_WITH_FORGED_TENANT_ID_91001",
+      "expected": 404,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCustomerInstallationSelectorsStayInsideOwnedPaidOrders",
+      "assertion": "A different global customer receives non-disclosing 404 for the peer customer's Tenant B installation ID."
     }
-  ],
+],
   "notApplicableResources": [
     {
       "actor": "CUSTOMER",

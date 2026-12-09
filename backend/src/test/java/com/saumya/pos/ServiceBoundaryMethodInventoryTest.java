@@ -991,8 +991,11 @@ class ServiceBoundaryMethodInventoryTest {
         Path testRoot = repositoryRoot.resolve("backend/src/test/java");
         Path testFile = testRoot.resolve("com/saumya/pos/PosServiceBoundaryTest.java");
         Path matrix = inventory.getParent().resolve("GAP-01_AUTHORIZATION_MATRIX.md");
+        Path runtimeFile = repositoryRoot.resolve(
+            "backend/src/test/java/com/saumya/pos/RuntimeAuthorizationPersistedRoleTest.java");
         assertThat(testFile).isRegularFile();
         assertThat(matrix).isRegularFile();
+        assertThat(runtimeFile).isRegularFile();
 
         String source = Files.readString(testFile);
         List<String> rows = Files.readAllLines(matrix);
@@ -1755,6 +1758,16 @@ class ServiceBoundaryMethodInventoryTest {
                 "customerPaidOnlineOrderReferences(\"attacker@example.test\")",
                 "isSameAs(denial)",
                 "verifyNoInteractions(db, eventOutbox)");
+
+        String persistedCustomerSelectors = referencedTestBody(
+            Files.readString(runtimeFile),"persistedCustomerInstallationSelectorsStayInsideOwnedPaidOrders");
+        assertThat(persistedCustomerSelectors).contains(
+            "runtime.installation.vendor.b.",
+            "orderASecondVendor",
+            "X-Tenant-ID","X-Tenant-Id",
+            "Customer A installation site - Vendor B",
+            "hasSize(2)",
+            "status().isNotFound()");
 
         var anchorPattern = java.util.regex.Pattern.compile(
             "InstallationServiceAuthorizationBoundaryTest#([A-Za-z_$][A-Za-z0-9_$]*)");

@@ -3467,6 +3467,7 @@ class RuntimeAuthorizationPersistedRoleTest {
 
 
     @Test
+    @org.springframework.transaction.annotation.Transactional
     void persistedCustomerInstallationSelectorsStayInsideOwnedPaidOrders() throws Exception {
         String customerA = "runtime.installation.customer.a." + UUID.randomUUID() + "@example.test";
         String customerB = "runtime.installation.customer.b." + UUID.randomUUID() + "@example.test";
@@ -3487,64 +3488,109 @@ class RuntimeAuthorizationPersistedRoleTest {
         db.update("INSERT INTO customer_profiles(id,user_id,display_name) VALUES(?,?,?)",
             profileBId, userBId, "Runtime installation customer B");
 
+        // Tenant B has a separate installer identity for the composite employee
+        // foreign keys on installation_jobs. The customer identity remains global.
+        db.update("""
+            INSERT INTO tenants(id,name,slug,legal_name,lifecycle_status)
+            VALUES(91002,'Runtime Installation Vendor B','runtime-installation-vendor-b',
+                   'Runtime Installation Vendor B','ACTIVE')
+            """);
+        db.update("INSERT INTO branches(id,tenant_id,name) VALUES(91002,91002,'Runtime Installation Branch B')");
+        String installationVendorB = "runtime.installation.vendor.b." + UUID.randomUUID() + "@example.test";
+        String installationVendorBPassword = "RuntimeInstallationVendorB!2026";
+        long installationVendorBUserId = db.queryForObject(
+            "SELECT COALESCE(MAX(id),0)+1 FROM users",Long.class);
+        db.update("INSERT INTO users(id,username,password_hash,enabled) VALUES(?,?,?,TRUE)",
+            installationVendorBUserId,installationVendorB,passwords.encode(installationVendorBPassword));
+        db.update("INSERT INTO employees(username,tenant_id,branch_id,enabled) VALUES(?,91002,91002,TRUE)",
+            installationVendorB);
+
         String orderA = UUID.randomUUID().toString();
+        String orderASecondVendor = UUID.randomUUID().toString();
         String orderB = UUID.randomUUID().toString();
         String insertOrder = """
             INSERT INTO orders(id,tenant_id,customer_id,sales_channel,idempotency_key,
                 request_hash,total,tax_invoice,status,created_at)
-            VALUES(?,91001,?,'ONLINE',?,?,100.00,FALSE,'PAID',CURRENT_TIMESTAMP)
+            VALUES(?,?,?,'ONLINE',?,?,100.00,FALSE,'PAID',CURRENT_TIMESTAMP)
             """;
-        db.update(insertOrder, orderA, profileAId,
-            "runtime-install-customer-a-" + UUID.randomUUID(), "a".repeat(64));
-        db.update(insertOrder, orderB, profileBId,
-            "runtime-install-customer-b-" + UUID.randomUUID(), "b".repeat(64));
+        db.update(insertOrder,orderA,91001L,profileAId,
+            "runtime-install-customer-a-"+UUID.randomUUID(),"a".repeat(64));
+        db.update(insertOrder,orderASecondVendor,91002L,profileAId,
+            "runtime-install-customer-a-vendor-b-"+UUID.randomUUID(),"b".repeat(64));
+        db.update(insertOrder,orderB,91001L,profileBId,
+            "runtime-install-customer-b-"+UUID.randomUUID(),"c".repeat(64));
 
         java.sql.Timestamp scheduled = java.sql.Timestamp.from(Instant.now().plusSeconds(3600));
         String insertInstallation = """
             INSERT INTO installation_jobs(order_id,tenant_id,site_address,scheduled_at,status,
                 assigned_to,created_by,updated_by,created_at,updated_at,version)
-            VALUES(?,91001,?,?,'ASSIGNED',?,?,?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,0)
+            VALUES(?,?,?,?,'ASSIGNED',?,?,?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,0)
             """;
-        db.update(insertInstallation, orderA, "Customer A installation site", scheduled,
-            USER, USER, USER);
-        db.update(insertInstallation, orderB, "Customer B installation site", scheduled,
-            USER, USER, USER);
+        db.update(insertInstallation,orderA,91001L,"Customer A installation site - Vendor A",scheduled,
+            USER,USER,USER);
+        db.update(insertInstallation,orderASecondVendor,91002L,"Customer A installation site - Vendor B",scheduled,
+            installationVendorB,installationVendorB,installationVendorB);
+        db.update(insertInstallation,orderB,91001L,"Customer B installation site - Vendor A",scheduled,
+            USER,USER,USER);
 
         long installationA = db.queryForObject(
             "SELECT id FROM installation_jobs WHERE tenant_id=91001 AND order_id=?",
-            Long.class, orderA);
+            Long.class,orderA);
+        long installationASecondVendor = db.queryForObject(
+            "SELECT id FROM installation_jobs WHERE tenant_id=91002 AND order_id=?",
+            Long.class,orderASecondVendor);
         long installationB = db.queryForObject(
             "SELECT id FROM installation_jobs WHERE tenant_id=91001 AND order_id=?",
-            Long.class, orderB);
+            Long.class,orderB);
 
-        String tokenA = bearerToken(customerA, passwordA);
-        String tokenB = bearerToken(customerB, passwordB);
+        String tokenA = bearerToken(customerA,passwordA);
+        String tokenB = bearerToken(customerB,passwordB);
 
         JsonNode installationsA = json.readTree(mvc.perform(get("/api/v1/customer/installations")
-                .header("Authorization", "Bearer " + tokenA))
+                .header("Authorization","Bearer " + tokenA)
+                .header("X-Tenant-ID","91002").header("X-Tenant-Id","91002"))
             .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
-        assertThat(installationsA).hasSize(1);
-        assertThat(installationsA.get(0).path("id").asLong()).isEqualTo(installationA);
-        assertThat(installationsA.toString()).doesNotContain(orderB, "Customer B installation site");
+        assertThat(installationsA).hasSize(2);
+        assertThat(installationsA.toString()).contains(orderA,orderASecondVendor,
+            "Customer A installation site - Vendor A","Customer A installation site - Vendor B")
+            .doesNotContain(orderB,"Customer B installation site - Vendor A");
 
         JsonNode installationsB = json.readTree(mvc.perform(get("/api/v1/customer/installations")
-                .header("Authorization", "Bearer " + tokenB))
+                .header("Authorization","Bearer " + tokenB)
+                .header("X-Tenant-ID","91002").header("X-Tenant-Id","91002"))
             .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
         assertThat(installationsB).hasSize(1);
-        assertThat(installationsB.get(0).path("id").asLong()).isEqualTo(installationB);
-        assertThat(installationsB.toString()).doesNotContain(orderA, "Customer A installation site");
+        assertThat(installationsB.toString()).contains(orderB,"Customer B installation site - Vendor A")
+            .doesNotContain(orderA,orderASecondVendor,
+                "Customer A installation site - Vendor A","Customer A installation site - Vendor B");
 
+        // Customer A can open its owned installation in each vendor tenant even
+        // when the request header points at the other tenant.
         mvc.perform(get("/api/v1/customer/installations/" + installationA)
-                .header("Authorization", "Bearer " + tokenA))
+                .header("Authorization","Bearer " + tokenA)
+                .header("X-Tenant-ID","91002").header("X-Tenant-Id","91002"))
+            .andExpect(status().isOk());
+        mvc.perform(get("/api/v1/customer/installations/" + installationASecondVendor)
+                .header("Authorization","Bearer " + tokenA)
+                .header("X-Tenant-ID","91001").header("X-Tenant-Id","91001"))
             .andExpect(status().isOk());
         mvc.perform(get("/api/v1/customer/installations/" + installationB)
-                .header("Authorization", "Bearer " + tokenA))
+                .header("Authorization","Bearer " + tokenA)
+                .header("X-Tenant-ID","91002"))
             .andExpect(status().isNotFound());
+
+        // Customer B cannot select either installation owned by Customer A.
         mvc.perform(get("/api/v1/customer/installations/" + installationB)
-                .header("Authorization", "Bearer " + tokenB))
+                .header("Authorization","Bearer " + tokenB)
+                .header("X-Tenant-ID","91002"))
             .andExpect(status().isOk());
         mvc.perform(get("/api/v1/customer/installations/" + installationA)
-                .header("Authorization", "Bearer " + tokenB))
+                .header("Authorization","Bearer " + tokenB)
+                .header("X-Tenant-ID","91002"))
+            .andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/customer/installations/" + installationASecondVendor)
+                .header("Authorization","Bearer " + tokenB)
+                .header("X-Tenant-ID","91001"))
             .andExpect(status().isNotFound());
     }
 

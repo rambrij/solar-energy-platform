@@ -249,8 +249,8 @@ class ServiceBoundaryMethodInventoryTest {
             .as("every public method crosswalk row must declare a coverage interpretation")
             .isEqualTo(409);
         assertThat(unverifiedCount)
-            .as("unreviewed method references remain visible as acceptance blockers")
-            .isGreaterThan(0);
+            .as("every public method must have method-specific or source-backed accepted evidence; unverified shared references cannot be counted")
+            .isZero();
     }
 
     @Test

@@ -1154,3 +1154,10 @@ No new permission grant, role change, tenant-boundary change, database schema ch
 - The extension uses fixture-owned branch, register, cashier, return and return-item records inside the existing rollback-managed test. No production authorization logic, permission grant, tenant query, API route, lifecycle/business rule, schema or migration changed.
 - This closes one persisted POS return branch-selector slice only. GAP-01 remains **IN PROGRESS — NOT ACCEPTANCE-COMPLETE** pending the complete INV-SVC-007 role × tenant × branch × assigned-resource × operation × lifecycle matrix and the remaining INV-SVC-008 service-method evidence.
 
+## 110. GAP-01 CashRefundService method-level permission/register evidence gate — 2026-12-09
+
+- Added `ServiceBoundaryMethodInventoryTest#cashRefundServiceMethodEvidenceMatchesPermissionAndRegisterDenials`, which verifies all six public `CashRefundService` methods are invoked by the direct missing-permission test and that the four read/copy operations are also covered by the assigned-register denial test.
+- The assertion contract requires HTTP 403 plus zero interactions with refund, item, return, event, sale, allocation and rule collaborators. Updated the §9 inventory and `EVID-077` evidence set to include this guard.
+- No production source, permission grant, authorization rule, tenant/branch query, route, business rule or schema changed.
+- This closes one six-method INV-SVC-008 slice. GAP-01 remains **IN PROGRESS — NOT ACCEPTANCE-COMPLETE** until the exhaustive INV-SVC-007 persisted role × tenant × branch × assigned-resource selector matrix and the remaining INV-SVC-008 direct-denial or trusted/public-caller evidence are complete.
+

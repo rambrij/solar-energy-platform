@@ -1161,3 +1161,11 @@ No new permission grant, role change, tenant-boundary change, database schema ch
 - No production source, permission grant, authorization rule, tenant/branch query, route, business rule or schema changed.
 - This closes one six-method INV-SVC-008 slice. GAP-01 remains **IN PROGRESS — NOT ACCEPTANCE-COMPLETE** until the exhaustive INV-SVC-007 persisted role × tenant × branch × assigned-resource selector matrix and the remaining INV-SVC-008 direct-denial or trusted/public-caller evidence are complete.
 
+## 111. GAP-01 vendor profile tenant isolation and method evidence increment — 2026-12-09
+
+- Extended `RuntimeAuthorizationPersistedRoleTest#forgedTenantHeaderCannotChangePersistedVendorMembershipScope` with a second persisted tenant, user, employee membership and minimal `TENANT_PROFILE_VIEW` role. The two persisted identities read their own vendor profiles via real login/JWT; forged `X-Tenant-ID` and `X-Tenant-Id` headers cannot switch the first actor to the other tenant's profile.
+- Added three declared runtime outcomes and updated `VendorTenantProfileController#read` metadata to identify authenticated membership as the only tenant source. Added persisted selector evidence row 31; the runtime matrix now contains 94 scenarios, 22 actor profiles and 285 operation policies.
+- Added `ServiceBoundaryMethodInventoryTest#vendorTenantProfileMethodEvidencePairsBothOperationDenialsAndActorBoundary` to enforce per-method denial evidence for `VendorTenantProfileService#read` and `#update`, including forged-Customer actor denial, HTTP 403 and no repository/audit interactions. Linked the guard into §9 and `EVID-086`.
+- No production source, authorization policy, role permission, route, business rule, API contract, schema or migration changed.
+- This closes one persisted tenant selector family and two INV-SVC-008 method entries. GAP-01 remains **IN PROGRESS — NOT ACCEPTANCE-COMPLETE** pending the full INV-SVC-007 resource/selector cross-product and the remaining INV-SVC-008 direct-denial or source-verified trusted/public-caller evidence.
+

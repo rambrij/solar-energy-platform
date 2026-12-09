@@ -2489,7 +2489,24 @@ class RuntimeAuthorizationPersistedRoleTest {
         db.update("INSERT INTO users(id,username,password_hash,enabled) VALUES(91002,'runtime.foreign@example.test',?,TRUE)",
             passwords.encode("ForeignRuntimePassword!2026"));
         db.update("INSERT INTO employees(username,tenant_id,branch_id,enabled) VALUES('runtime.foreign@example.test',91002,91002,TRUE)");
-        db.update("INSERT INTO vendor_roles(tenant_id,role_key,display_name,active,created_by,updated_by) VALUES(91002,'foreign-runtime-secret-role','Foreign Tenant Secret Role',TRUE,'runtime.foreign@example.test','runtime.foreign@example.test')");
+        new com.saumya.pos.isolation.TenantIsolationFixture(db,passwords)
+            .seedEntitlements(91002,"runtime.foreign@example.test");
+        db.update("""
+            INSERT INTO vendor_roles(tenant_id,role_key,display_name,active,created_by,updated_by)
+            VALUES(91002,'foreign-runtime-secret-role','Foreign Tenant Secret Role',TRUE,
+                'runtime.foreign@example.test','runtime.foreign@example.test')
+            """);
+        Long foreignProfileRoleId = db.queryForObject(
+            "SELECT id FROM vendor_roles WHERE tenant_id=91002 AND role_key='foreign-runtime-secret-role'",
+            Long.class);
+        db.update("""
+            INSERT INTO vendor_role_permissions(tenant_id,role_id,permission,created_by)
+            VALUES(91002,?,'TENANT_PROFILE_VIEW','runtime.foreign@example.test')
+            """,foreignProfileRoleId);
+        db.update("""
+            INSERT INTO employee_role_assignments(tenant_id,branch_id,username,role_id,active,assigned_by)
+            VALUES(91002,91002,'runtime.foreign@example.test',?,TRUE,'runtime.foreign@example.test')
+            """,foreignProfileRoleId);
 
         String token = bearerToken();
         String ownTenantResponse = mvc.perform(get("/api/v1/vendor/roles")
@@ -2507,6 +2524,33 @@ class RuntimeAuthorizationPersistedRoleTest {
             .andReturn().getResponse().getContentAsString();
         assertThat(forgedTenantResponse).contains("runtime-matrix-viewer");
         assertThat(forgedTenantResponse).doesNotContain("foreign-runtime-secret-role");
+
+        JsonNode ownProfile = json.readTree(mvc.perform(get("/api/v1/vendor/profile")
+                .header("Authorization", "Bearer " + token))
+            .andExpect(status().isOk())
+            .andReturn().getResponse().getContentAsString());
+        assertThat(ownProfile.path("tenantId").asLong()).isEqualTo(91001L);
+        assertThat(ownProfile.path("name").asText()).isEqualTo("Runtime Matrix Vendor");
+        assertThat(ownProfile.toString()).doesNotContain("Foreign Runtime Tenant");
+
+        JsonNode forgedProfile = json.readTree(mvc.perform(get("/api/v1/vendor/profile")
+                .header("Authorization", "Bearer " + token)
+                .header("X-Tenant-ID", "91002")
+                .header("X-Tenant-Id", "91002"))
+            .andExpect(status().isOk())
+            .andReturn().getResponse().getContentAsString());
+        assertThat(forgedProfile.path("tenantId").asLong()).isEqualTo(91001L);
+        assertThat(forgedProfile.path("name").asText()).isEqualTo("Runtime Matrix Vendor");
+        assertThat(forgedProfile.toString()).doesNotContain("Foreign Runtime Tenant");
+
+        String foreignToken = bearerToken("runtime.foreign@example.test","ForeignRuntimePassword!2026");
+        JsonNode foreignProfile = json.readTree(mvc.perform(get("/api/v1/vendor/profile")
+                .header("Authorization", "Bearer " + foreignToken))
+            .andExpect(status().isOk())
+            .andReturn().getResponse().getContentAsString());
+        assertThat(foreignProfile.path("tenantId").asLong()).isEqualTo(91002L);
+        assertThat(foreignProfile.path("name").asText()).isEqualTo("Foreign Runtime Tenant");
+        assertThat(foreignProfile.toString()).doesNotContain("Runtime Matrix Vendor");
     }
 
     @Test

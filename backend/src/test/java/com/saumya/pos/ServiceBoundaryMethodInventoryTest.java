@@ -3725,7 +3725,7 @@ class ServiceBoundaryMethodInventoryTest {
         assertThat(detailInvalid).contains("Must not look up an invalid ID","detail(\"solar\",0)");
         String detailInactive = referencedTestBody(
             detailTests,"inactiveVendorCannotReachProductLookup");
-        assertThat(detailInactive).contains("Must not look up product","detail(\"closed\",9)");
+        assertThat(detailInactive).contains("Product must stay private","detail(\"closed\",9)");
 
         String quotationDenial = referencedTestBody(
             authTests,"quotationAndSaleLocksRequireTheirOwnGrantBeforeProductOrPricingReads");

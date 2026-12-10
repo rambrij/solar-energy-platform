@@ -3648,7 +3648,8 @@ class ServiceBoundaryMethodInventoryTest {
                 assertThat(cells[4]).contains("`"+testReference+"`");
 
                 if (referenceParts[0].equals("TenantServiceDirectoryValidationTest")) {
-                    assertThat(body).contains("assertThatThrownBy(","HttpStatus.FORBIDDEN");
+                    assertThat(body).contains("assertThatThrownBy(","HttpStatus.FORBIDDEN",
+                        "AuthorizationContext.ACTOR_CONTEXT_VENDOR");
                     if (referenceParts[1].equals("directTenantCreationRequiresPlatformGrantBeforeSequenceOrRepositoryAccess")) {
                         assertThat(body).contains("verifyNoInteractions(repository)");
                     } else {

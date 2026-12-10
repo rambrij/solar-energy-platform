@@ -1233,3 +1233,10 @@ No production authorization behavior, schema, migration, FK definition or busine
 - Strengthened the six directly protected TenantService service-boundary cases (tenant creation, profile update, lifecycle transition, online-branch assignment, directory search and status counts) to assert the exact `HttpStatus.FORBIDDEN` outcome rather than merely requiring a ResponseStatusException.
 - The 15-method evidence gate now requires the exact 403 assertion and no repository/sequence interactions for those direct-denial methods. Trusted/public caller classifications retain their separate source-callsite proof.
 - Test-only change; tenant lifecycle rules, Platform grants, data access, API and production code remain unchanged.
+
+
+### 10.108 TenantService denial fixture explicitly uses persisted Vendor actor scope — 2026-12-10
+
+- Added the explicit Vendor actor marker to the shared TenantService direct-denial test identity so update/profile, lifecycle, branch assignment, platform search and analytics checks run under a Vendor actor carrying POS_VIEW rather than a generic non-Platform principal.
+- The 15-method evidence gate now requires both the explicit Vendor actor marker and exact HTTP 403 plus no repository/sequence interactions for the direct platform operation denials.
+- Test and evidence-only change; production PlatformAuthorization and Vendor permission policies remain unchanged.

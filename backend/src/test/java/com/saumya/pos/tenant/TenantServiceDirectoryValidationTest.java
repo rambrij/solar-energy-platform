@@ -91,7 +91,8 @@ class TenantServiceDirectoryValidationTest {
         var repository=mock(TenantRepository.class);
         var sequences=mock(com.saumya.pos.tenant.internal.TenantSequenceRepository.class);
         SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(
-            "vendor-operator","n/a",java.util.List.of(new SimpleGrantedAuthority("POS_VIEW"))));
+            "vendor-operator","n/a",java.util.List.of(new SimpleGrantedAuthority("POS_VIEW"),
+            new SimpleGrantedAuthority(com.saumya.pos.security.AuthorizationContext.ACTOR_CONTEXT_VENDOR))));
         var service=new TenantService(repository,sequences,Clock.systemUTC());
 
         assertThatThrownBy(()->service.updateProfile(7,null)).isInstanceOf(ResponseStatusException.class).hasFieldOrPropertyWithValue("status",HttpStatus.FORBIDDEN);

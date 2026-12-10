@@ -1307,3 +1307,9 @@ The gate is linked from the 13 GAP-01 crosswalk rows, both component inventory s
 - Tightened the TenantService direct service denial test cases so every protected platform mutation and platform directory/analytics read asserts exact HTTP 403 before repository/sequence interactions.
 - Updated the 15-method structural gate to require the exact 403 evidence for the six protected operations grouped across the service-boundary tests.
 - No production code or permission policy changed. GAP-01 acceptance remains in progress.
+
+
+## 129. TenantService direct-denial fixture actor-context strengthening — 2026-12-10
+
+- Explicitly marked the shared TenantService direct-denial test principal as a Vendor actor while retaining its POS_VIEW grant. The evidence gate requires that Vendor marker together with HTTP 403 and no repository/sequence interaction.
+- This narrows the test to the intended actor domain without changing any production identity, Platform grant or business rule.

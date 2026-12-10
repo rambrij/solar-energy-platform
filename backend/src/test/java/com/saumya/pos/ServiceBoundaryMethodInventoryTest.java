@@ -1124,15 +1124,16 @@ class ServiceBoundaryMethodInventoryTest {
                     "::\\s*" + java.util.regex.Pattern.quote(methodName) + "\\b");
                 boolean called = invocation.matcher(body).find() || methodReference.matcher(body).find();
                 boolean denied = body.contains("assertThatThrownBy(");
+                boolean exactForbiddenStatus = body.contains("isEqualTo(403)");
                 boolean noJdbcAccess = java.util.regex.Pattern.compile(
                     "verifyNoInteractions\\s*\\(\\s*db\\b").matcher(body).find();
-                if (called && denied && noJdbcAccess) {
+                if (called && denied && exactForbiddenStatus && noJdbcAccess) {
                     pairedProof = true;
                     break;
                 }
             }
             assertThat(pairedProof)
-                .as("%s needs a linked PosService test invocation, denial assertion and zero JDBC interactions",
+                .as("%s needs a linked PosService invocation, exact HTTP 403 assertion and zero JDBC interactions",
                     methodKey)
                 .isTrue();
         }

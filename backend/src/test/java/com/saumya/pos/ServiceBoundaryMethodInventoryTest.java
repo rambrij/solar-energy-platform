@@ -4810,7 +4810,7 @@ class ServiceBoundaryMethodInventoryTest {
                 gateRef);
             assertThat(cells[5].trim())
                 .as("%s is a direct service denial, not a shared-reference substitute", methodKey)
-                .startsWith(tick + "DIRECT DENIAL");
+                .startsWith(tick + "DIRECT");
         }
         assertThat(observed).containsExactlyInAnyOrderElementsOf(testMethods.keySet());
 

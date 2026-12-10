@@ -1313,3 +1313,11 @@ The gate is linked from the 13 GAP-01 crosswalk rows, both component inventory s
 
 - Explicitly marked the shared TenantService direct-denial test principal as a Vendor actor while retaining its POS_VIEW grant. The evidence gate requires that Vendor marker together with HTTP 403 and no repository/sequence interaction.
 - This narrows the test to the intended actor domain without changing any production identity, Platform grant or business rule.
+
+
+## 130. INV-SVC-008 MembershipService five-method caller and provisioning gate — 2026-12-10
+
+- Added a method-specific evidence guard for all five public MembershipService methods. It reconciles identity resolution, permission-bearing membership access, `hasMembership`, the currently unused `require` port, and initial Vendor Admin provisioning with the source-backed production caller inventory.
+- The direct provisioning denial remains an explicit Vendor actor 403 before all membership/tenant/JDBC/entitlement collaborators. Trusted ports retain exact caller sets; no public or unreviewed consumer is introduced.
+- Updated all five crosswalk rows, `EVID-063` and the §9 service inventory. No production source or permission behavior changed.
+- INV-SVC-007/008 and GAP-01 remain IN PROGRESS pending the remaining 409-method method-specific review and full persisted resource/selector/operation/lifecycle matrix.

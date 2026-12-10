@@ -3707,4 +3707,93 @@ class ServiceBoundaryMethodInventoryTest {
     }
 
 
+
+    @Test
+    void membershipServiceMethodsPairTrustedCallerAndProvisioningDenialEvidence() throws Exception {
+        String gateRef = "ServiceBoundaryMethodInventoryTest#membershipServiceMethodsPairTrustedCallerAndProvisioningDenialEvidence";
+        Path inventory = locateInventory();
+        Path repositoryRoot = inventory.getParent().getParent().getParent();
+        Path testRoot = repositoryRoot.resolve("backend/src/test/java");
+        Path matrix = inventory.getParent().resolve("GAP-01_AUTHORIZATION_MATRIX.md");
+        Path trustedTest = testRoot.resolve(
+            "com/saumya/pos/membership/MembershipServiceTrustedCallerInventoryTest.java");
+        assertThat(trustedTest).isRegularFile();
+        String source = Files.readString(trustedTest);
+
+        Map<String,String> classifications = Map.of(
+            "resolve","TRUSTED IDENTITY PORT",
+            "access","TRUSTED MEMBERSHIP PORT",
+            "hasMembership","TRUSTED IDENTITY PORT",
+            "require","NO PRODUCTION CALLER",
+            "provisionInitialVendorAdmin","DIRECT DENIAL"
+        );
+        Map<String,List<String>> expectedConsumers = Map.of(
+            "resolve",List.of("AuthenticationService.java","AuthorizationContext.java"),
+            "access",List.of("VendorRoleService.java","LocalCustomerRequestMail.java"),
+            "hasMembership",List.of("AuthenticationService.java","PlatformMfaService.java"),
+            "require",List.of(),
+            "provisionInitialVendorAdmin",List.of("PlatformAdminService.java")
+        );
+        Map<String,String> callsitePatterns = Map.of(
+            "resolve","memberships\\s*\\.\\s*resolve",
+            "access","memberships\\s*\\.\\s*access",
+            "hasMembership","memberships\\s*\\.\\s*hasMembership",
+            "require","memberships\\s*\\.\\s*require",
+            "provisionInitialVendorAdmin","memberships\\s*\\.\\s*provisionInitialVendorAdmin"
+        );
+
+        String callerBody = referencedTestBody(source,"eachMembershipMethodRetainsItsReviewedProductionCallSites");
+        assertThat(callerBody).isNotNull();
+        String provisionBody = referencedTestBody(source,
+            "initialVendorAdminProvisioningRejectsVendorBeforeMembershipTenantOrJdbcAccess");
+        assertThat(provisionBody).contains("getStatusCode().value()).isEqualTo(403)",
+            "verifyNoInteractions(membershipRepository, tenants, jdbc, entitlements)");
+
+        List<String> rows = Files.readAllLines(matrix);
+        int start = rows.indexOf("## 5. Method-level evidence crosswalk");
+        int end = rows.indexOf("## 6. INV-SVC-008 method-level acceptance rules");
+        assertThat(start).isGreaterThanOrEqualTo(0);
+        assertThat(end).isGreaterThan(start);
+
+        Set<String> observed = new TreeSet<>();
+        int checkedRows = 0;
+        for (String line : rows.subList(start,end)) {
+            if (!line.startsWith("| `MembershipService#")) continue;
+            String[] cells = line.split("\\|",-1);
+            assertThat(cells).hasSize(7);
+            String methodKey = cells[1].trim().replace(String.valueOf((char)96),"");
+            String methodName = methodKey.substring(methodKey.lastIndexOf('#')+1);
+            assertThat(classifications).containsKey(methodName);
+            assertThat(cells[4]).contains(gateRef,
+                "MembershipServiceTrustedCallerInventoryTest#eachMembershipMethodRetainsItsReviewedProductionCallSites");
+            assertThat(cells[5].trim()).startsWith("`"+classifications.get(methodName));
+            assertThat(callerBody).contains("Pattern.compile",callsitePatterns.get(methodName));
+
+            for (String consumer : expectedConsumers.get(methodName)) {
+                assertThat(callerBody).contains(consumer);
+            }
+            if (methodName.equals("require")) {
+                assertThat(callerBody).contains("memberships\\s*\\.\\s*require");
+                assertThat(callerBody).contains("assertCallSites(");
+            }
+            if (methodName.equals("provisionInitialVendorAdmin")) {
+                assertThat(cells[4]).contains(
+                    "MembershipServiceTrustedCallerInventoryTest#initialVendorAdminProvisioningRejectsVendorBeforeMembershipTenantOrJdbcAccess");
+                assertThat(provisionBody).contains("provisionInitialVendorAdmin",
+                    "AuthorizationContext.ACTOR_CONTEXT_VENDOR");
+            }
+            observed.add(methodKey);
+            checkedRows++;
+        }
+
+        assertThat(checkedRows).isEqualTo(5);
+        assertThat(observed).containsExactlyInAnyOrder(
+            "MembershipService#resolve",
+            "MembershipService#access",
+            "MembershipService#hasMembership",
+            "MembershipService#require",
+            "MembershipService#provisionInitialVendorAdmin");
+    }
+
+
 }

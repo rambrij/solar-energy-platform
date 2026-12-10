@@ -1350,3 +1350,12 @@ The gate is linked from the 13 GAP-01 crosswalk rows, both component inventory s
 - Both H2 and MySQL 8.4 failed the same structural evidence assertion: the `TenantService#allowsOnline` crosswalk did not list the already-implemented `TenantServiceDirectoryValidationTest#publicShoppingIsUnavailableWhenNoSellerIsSelectedOrTheSelectedTenantIsInactive` test.
 - Added that checked-in test reference to the `GAP-01_AUTHORIZATION_MATRIX.md` method crosswalk and `SERVICE_BOUNDARY_AUTHORIZATION_INVENTORY.md` component evidence row. The fail-closed selected-seller behavior itself was already tested; this change aligns the evidence index with the required per-method caller classification.
 - No production Java, permission grants, marketplace seller-selection rules, tenant/branch isolation, routes, schema or business behavior changed. GAP-01 and INV-SVC-007/008 remain IN PROGRESS until the exact-head full validation and remaining acceptance cross-products are complete.
+
+
+## 137. TenantService selected-seller evidence crosswalk and EVID-087 reconciliation — 2026-12-10
+
+- H2 workflow run [#48499293719](https://github.com/rambrij/solar-energy-platform/actions/runs/48499293719) identified two remaining evidence-index failures after the initial no-seller test reference correction.
+- Updated `TenantService#selectedOnlineVendor` as well as `TenantService#allowsOnline` to reference `TenantServiceDirectoryValidationTest#publicShoppingIsUnavailableWhenNoSellerIsSelectedOrTheSelectedTenantIsInactive`. The test exercises both no configured seller and an inactive selected tenant.
+- Updated `EVID-087` to mirror the same checked-in test anchor and keep the evidence-set/index structural invariant consistent.
+- The latest H2 result contained 1,372 tests with two failures, both limited to these structural evidence references in `ServiceBoundaryMethodInventoryTest`; frontend tests and build passed. MySQL validation for the prior head was still running when this correction was prepared.
+- No production Java, actor resolution, permission grants, tenant/branch policy, selected-seller behavior, routes, schema or migrations changed. GAP-01 and INV-SVC-007/008 remain IN PROGRESS until the corrected exact-head full workflow succeeds and remaining acceptance matrices are closed.

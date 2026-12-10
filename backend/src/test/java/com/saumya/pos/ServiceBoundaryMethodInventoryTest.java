@@ -197,10 +197,41 @@ class ServiceBoundaryMethodInventoryTest {
         Path matrix = locateInventory().getParent().resolve("GAP-01_AUTHORIZATION_MATRIX.md");
         assertThat(matrix).as("GAP-01 authorization matrix").isRegularFile();
         String markdown = Files.readString(matrix);
-        assertThat(markdown).contains("## 5. Method-level evidence crosswalk");
+        int componentStart = markdown.indexOf("## 4. Component policy and evidence-set index");
+        int crosswalkStart = markdown.indexOf("## 5. Method-level evidence crosswalk");
+        int crosswalkEnd = markdown.indexOf("## 6. INV-SVC-008 method-level acceptance rules");
+        assertThat(componentStart).isGreaterThanOrEqualTo(0);
+        assertThat(crosswalkStart).isGreaterThan(componentStart);
+        assertThat(crosswalkEnd).isGreaterThan(crosswalkStart);
 
-        List<String> expected = new ArrayList<>();
+        // Reconcile each component row in §4 with the authoritative §9 service
+        // inventory: component identity, sequential SVC/EVID IDs and method count.
+        Map<String, String> actualComponents = new LinkedHashMap<>();
+        var componentPattern = java.util.regex.Pattern.compile(
+            "(?m)^\\| \\x60(SVC-[0-9]{3})\\x60 \\| \\x60([^\\x60]+)\\x60 \\| ([0-9]+) \\| \\x60(EVID-[0-9]{3})\\x60 \\|$");
+        var componentMatcher = componentPattern.matcher(
+            markdown.substring(componentStart, crosswalkStart));
+        while (componentMatcher.find()) {
+            String component = componentMatcher.group(2);
+            String mapping = componentMatcher.group(1) + "|"
+                + componentMatcher.group(3) + "|" + componentMatcher.group(4);
+            assertThat(actualComponents.put(component, mapping))
+                .as("component %s must occur once in §4", component)
+                .isNull();
+        }
+
+        Map<String, String> expectedComponents = new LinkedHashMap<>();
+        Map<String, String> expectedMethods = new LinkedHashMap<>();
+        int componentOrdinal = 0;
+        int expectedMethodCount = 0;
         for (var entry : inventory.entrySet()) {
+            componentOrdinal++;
+            String service = entry.getKey();
+            String policyId = String.format("SVC-%03d", componentOrdinal);
+            String evidenceId = String.format("EVID-%03d", componentOrdinal);
+            expectedComponents.put(service, policyId + "|"
+                + entry.getValue().methods().size() + "|" + evidenceId);
+
             Map<String, Integer> totals = new HashMap<>();
             for (String method : entry.getValue().methods()) {
                 totals.merge(method, 1, Integer::sum);
@@ -208,31 +239,51 @@ class ServiceBoundaryMethodInventoryTest {
             Map<String, Integer> occurrences = new HashMap<>();
             for (String method : entry.getValue().methods()) {
                 int ordinal = occurrences.merge(method, 1, Integer::sum);
-                String methodEntry = entry.getKey() + "#" + method;
+                String methodEntry = service + "#" + method;
                 if (totals.get(method) > 1) {
                     methodEntry += " overload " + ordinal + "/" + totals.get(method);
                 }
-                expected.add(methodEntry);
+                assertThat(expectedMethods.put(methodEntry, policyId + "|" + evidenceId))
+                    .as("method entry %s must be unique in the service inventory", methodEntry)
+                    .isNull();
+                expectedMethodCount++;
             }
         }
-        List<String> actual = new ArrayList<>();
+        assertThat(inventory).as("all managed components, including zero-public-method components")
+            .hasSize(90);
+        assertThat(actualComponents)
+            .as("§4 must reconcile every SVC/EVID component row with §9")
+            .containsExactlyInAnyOrderEntriesOf(expectedComponents);
+
+        // Check all 409 crosswalk entries by their exact component and evidence
+        // IDs, not merely by row count and method name.
+        Map<String, String> actualMethods = new LinkedHashMap<>();
         var rowPattern = java.util.regex.Pattern.compile(
-            "(?m)^\\| \\x60([A-Za-z0-9_$]+#[A-Za-z0-9_$]+(?: overload [0-9]+/[0-9]+)?)\\x60 \\| \\x60SVC-[0-9]{3}\\x60 \\| \\x60EVID-[0-9]{3}\\x60 \\| ([^|]+) \\|");
-        var matcher = rowPattern.matcher(markdown);
+            "(?m)^\\| \\x60([^\\x60]+)\\x60 \\| \\x60(SVC-[0-9]{3})\\x60 \\| \\x60(EVID-[0-9]{3})\\x60 \\| ([^|]+) \\| ([^|]+) \\|$");
+        var matcher = rowPattern.matcher(markdown.substring(crosswalkStart, crosswalkEnd));
         var evidencePattern = java.util.regex.Pattern.compile(
             "\\b[A-Za-z0-9_$]+Test#[A-Za-z_$][A-Za-z0-9_$]*\\b");
         while (matcher.find()) {
-            assertThat(evidencePattern.matcher(matcher.group(2)).find())
-                .as("method crosswalk row %s must retain an exact Test#method anchor", matcher.group(1))
+            String methodEntry = matcher.group(1);
+            String mapping = matcher.group(2) + "|" + matcher.group(3);
+            assertThat(evidencePattern.matcher(matcher.group(4)).find())
+                .as("method crosswalk row %s must retain an exact Test#method anchor", methodEntry)
                 .isTrue();
-            actual.add(matcher.group(1));
+            assertThat(matcher.group(5).trim()).as("coverage interpretation for %s", methodEntry)
+                .isNotBlank();
+            assertThat(actualMethods.put(methodEntry, mapping))
+                .as("method crosswalk row %s must occur exactly once", methodEntry)
+                .isNull();
         }
 
-        assertThat(expected).hasSize(409);
-        assertThat(actual)
-            .as("the matrix must index every public method exactly once")
+        assertThat(expectedMethodCount).isEqualTo(409);
+        assertThat(expectedMethods)
+            .as("§9 must contain exactly 409 public method entries")
+            .hasSize(409);
+        assertThat(actualMethods)
+            .as("§5 must map all 409 methods to the correct SVC/EVID pair")
             .hasSize(409)
-            .containsExactlyInAnyOrderElementsOf(expected);
+            .containsExactlyInAnyOrderEntriesOf(expectedMethods);
     }
 
     @Test

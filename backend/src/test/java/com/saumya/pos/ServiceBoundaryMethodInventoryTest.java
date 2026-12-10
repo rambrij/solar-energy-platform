@@ -1682,6 +1682,7 @@ class ServiceBoundaryMethodInventoryTest {
 
     @Test
     void persistedServiceAssignmentLifecycleSelectorsAreRevalidatedForRequestsAndVisits() throws Exception {
+        String gateName = "ServiceBoundaryMethodInventoryTest#persistedServiceAssignmentLifecycleSelectorsAreRevalidatedForRequestsAndVisits";
         Path inventory = locateInventory();
         Path repositoryRoot = inventory.getParent().getParent().getParent();
         Path runtimeTest = repositoryRoot.resolve(

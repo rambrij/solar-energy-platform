@@ -3685,11 +3685,11 @@ class ServiceBoundaryMethodInventoryTest {
                 String body = referencedTestBody(
                     testSources.get("TenantLifecycleTrustedCallerInventoryTest"),
                     "platformTenantDirectoryAndStatusCountsRemainBehindDistinctReadPermissions");
-                assertThat(body).contains("PlatformAdminService.java");
+                assertThat(body).contains("PlatformAdminService.java", "assertInvocationFollowsGuard");
                 if (methodName.equals("search")) {
-                    assertThat(body).contains("require(\"PLATFORM_TENANT_VIEW\");","tenants.search(");
+                    assertThat(body).contains("PLATFORM_TENANT_VIEW", "tenants.search(");
                 } else {
-                    assertThat(body).contains("require(\"PLATFORM_ANALYTICS_VIEW\");","tenants.statusCounts(");
+                    assertThat(body).contains("PLATFORM_ANALYTICS_VIEW", "tenants.statusCounts(");
                 }
             }
             if (methodName.equals("activeVendors")) {

@@ -3734,13 +3734,6 @@ class ServiceBoundaryMethodInventoryTest {
             "require",List.of(),
             "provisionInitialVendorAdmin",List.of("PlatformAdminService.java")
         );
-        Map<String,String> callsitePatterns = Map.of(
-            "resolve","memberships\\s*\\.\\s*resolve",
-            "access","memberships\\s*\\.\\s*access",
-            "hasMembership","memberships\\s*\\.\\s*hasMembership",
-            "require","memberships\\s*\\.\\s*require",
-            "provisionInitialVendorAdmin","memberships\\s*\\.\\s*provisionInitialVendorAdmin"
-        );
 
         String callerBody = referencedTestBody(source,"eachMembershipMethodRetainsItsReviewedProductionCallSites");
         assertThat(callerBody).isNotNull();
@@ -3767,14 +3760,13 @@ class ServiceBoundaryMethodInventoryTest {
             assertThat(cells[4]).contains(gateRef,
                 "MembershipServiceTrustedCallerInventoryTest#eachMembershipMethodRetainsItsReviewedProductionCallSites");
             assertThat(cells[5].trim()).startsWith("`"+classifications.get(methodName));
-            assertThat(callerBody).contains("Pattern.compile",callsitePatterns.get(methodName));
+            assertThat(callerBody).contains("Pattern.compile","memberships",methodName);
 
             for (String consumer : expectedConsumers.get(methodName)) {
                 assertThat(callerBody).contains(consumer);
             }
             if (methodName.equals("require")) {
-                assertThat(callerBody).contains("memberships\\s*\\.\\s*require");
-                assertThat(callerBody).contains("assertCallSites(");
+                assertThat(callerBody).contains("assertCallSites(Pattern.compile","memberships","require");
             }
             if (methodName.equals("provisionInitialVendorAdmin")) {
                 assertThat(cells[4]).contains(

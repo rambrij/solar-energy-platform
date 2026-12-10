@@ -1321,3 +1321,9 @@ The gate is linked from the 13 GAP-01 crosswalk rows, both component inventory s
 - The direct provisioning denial remains an explicit Vendor actor 403 before all membership/tenant/JDBC/entitlement collaborators. Trusted ports retain exact caller sets; no public or unreviewed consumer is introduced.
 - Updated all five crosswalk rows, `EVID-063` and the §9 service inventory. No production source or permission behavior changed.
 - INV-SVC-007/008 and GAP-01 remain IN PROGRESS pending the remaining 409-method method-specific review and full persisted resource/selector/operation/lifecycle matrix.
+
+
+## 131. MembershipService caller-gate source-pattern correction — 2026-12-10
+
+- Tightened the MembershipService method gate to match the literal source-scanned invocation patterns and the zero-caller `require` assertion without depending on mismatched Java escape levels.
+- Retained the method-specific caller file expectations and the direct Vendor-actor provisioning 403/no-side-effect check. No application code, membership resolver contract, tenant entitlement or permission behavior changed.

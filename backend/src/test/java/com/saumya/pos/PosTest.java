@@ -2277,6 +2277,34 @@ class PosTest {
   var q=as("manager", () -> refunds.quote(returned,paying));
   return new com.saumya.pos.returns.CashRefundService.Pay(returned,paying,"Independent cash handover",q.quoteHash(),"CASH_HANDED_TO_BUYER");
  }
+ @org.junit.jupiter.params.ParameterizedTest
+ @org.junit.jupiter.params.provider.ValueSource(strings={"CARD","UPI"})
+ void inspectedTerminalReturnCannotBeRefundedFromCashDrawer(String method){
+  enableReturns();
+  enableTerminal();
+  var sale=as("alice",()->checkout.pos("alice","terminal-refund-original",posDraft()));
+  var tender=terminal("alice",sale.id(),method);
+  as("manager",()->tenderReviews.review("manager",sale.id(),terminalReview(tender.attemptId(),"CONFIRM")));
+  var returned=as("alice",()->returns.create("terminal-refund-intake",returnRequest(sale.id(),1)));
+  as("manager",()->returns.review(returned.id(),approveReturn()));
+  as("manager",()->returns.inspect(returned.id(),inspectReturn("DAMAGED","QUARANTINE")));
+  String paying=refundSession("200");
+  update("UPDATE branches SET cash_refunds_enabled=TRUE WHERE id=1");
+  var command=new com.saumya.pos.returns.CashRefundService.Pay(returned.id(),paying,
+      "Cash must not substitute for the original tender","0".repeat(64),"CASH_HANDED_TO_BUYER");
+
+  assertThatThrownBy(()->as("manager",()->refunds.quote(returned.id(),paying)))
+      .isInstanceOfSatisfying(org.springframework.web.server.ResponseStatusException.class,
+          error->assertThat(error.getStatusCode().value()).isEqualTo(404));
+  assertThatThrownBy(()->as("manager",()->refunds.pay("terminal-cash-denied",command)))
+      .isInstanceOfSatisfying(org.springframework.web.server.ResponseStatusException.class,
+          error->assertThat(error.getStatusCode().value()).isEqualTo(404));
+  assertThat(as("manager",()->service.reconciliation(new PosService.Scope(1,1,"manager"),paying)).expectedCash())
+      .isEqualByComparingTo("200");
+  assertThat(as("alice",()->returns.get(returned.id())).refundStatus()).isEqualTo("NOT_INITIATED");
+  assertThat(as("alice",()->payments.tenderStatus("alice",sale.id())).orderStatus()).isEqualTo("PAID");
+ }
+
  @Test void cashRefundIsOnceOnlyAndDebitsPayingDrawerWithoutChangingOriginalSale(){
   String returned=inspectedRefundReturn(),paying=refundSession("200");
   assertThatThrownBy(()->as("manager", () -> refunds.quote(returned,paying))).isInstanceOf(org.springframework.web.server.ResponseStatusException.class);

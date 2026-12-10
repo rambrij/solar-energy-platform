@@ -2859,6 +2859,96 @@ class ServiceBoundaryMethodInventoryTest {
             "### 10.87");
     }
 
+
+    @Test
+    void productImagePublicSelectorsPairSelectedSellerAndPublishedProductGuards() throws Exception {
+        Path inventory = locateInventory();
+        Path repositoryRoot = inventory.getParent().getParent().getParent();
+        Path testRoot = repositoryRoot.resolve("backend/src/test/java");
+        Path mainRoot = repositoryRoot.resolve("backend/src/main/java");
+        Path directFile = testRoot.resolve("com/saumya/pos/catalog/ProductImageServiceAuthorizationBoundaryTest.java");
+        Path serviceFile = mainRoot.resolve("com/saumya/pos/catalog/ProductImageService.java");
+        Path controllerFile = mainRoot.resolve("com/saumya/pos/marketplace/ProductImageController.java");
+        Path matrix = inventory.getParent().resolve("GAP-01_AUTHORIZATION_MATRIX.md");
+        assertThat(directFile).isRegularFile();
+        assertThat(serviceFile).isRegularFile();
+        assertThat(controllerFile).isRegularFile();
+        assertThat(matrix).isRegularFile();
+
+        String directSource = Files.readString(directFile);
+        String unselected = referencedTestBody(directSource,
+            "publicImageRoutesRejectAnUnselectedSellerBeforeImageRepositoryOrStorageAccess");
+        assertThat(unselected).contains("service.publicList(", "service.publicImage(",
+            "verify(catalog, times(2)).requireSelectedOnlineVendor",
+            "verifyNoInteractions(products, images, storage, events)");
+        String unpublished = referencedTestBody(directSource,
+            "publicImageMethodsRequirePublishedProductBeforeImageMetadataOrStorage");
+        assertThat(unpublished).contains("service.publicList(", "service.publicImage(",
+            "catalog.published(7L, 101L)", "verify(catalog, times(2)).published(7L, 101L)",
+            "verifyNoInteractions(products, images, storage, events)");
+        String notFound = referencedTestBody(directSource, "assertNotFound");
+        assertThat(notFound).contains("HttpStatus.NOT_FOUND", "error.getStatusCode()");
+
+        String service = Files.readString(serviceFile);
+        int listStart = service.indexOf("public List<ImageView> publicList(");
+        int imageStart = service.indexOf("public ImageContent publicImage(");
+        int serviceEnd = service.lastIndexOf("\n}");
+        assertThat(listStart).isGreaterThanOrEqualTo(0);
+        assertThat(imageStart).isGreaterThan(listStart);
+        assertThat(serviceEnd).isGreaterThan(imageStart);
+        assertInSourceOrder(service.substring(listStart,imageStart),
+            "publicList must select seller and published product before image metadata lookup",
+            "catalog.requireSelectedOnlineVendor(slug)",
+            "catalog.published(vendor.id(),productId)",
+            "images.findByTenantIdAndProductIdAndDeletedAtIsNullOrderByCreatedAtDesc(vendor.id(),productId)");
+        assertInSourceOrder(service.substring(imageStart,serviceEnd),
+            "publicImage must select seller and published product before image lookup/storage",
+            "catalog.requireSelectedOnlineVendor(slug)",
+            "catalog.published(vendor.id(),productId)",
+            "images.findByTenantIdAndProductIdAndIdAndDeletedAtIsNull(vendor.id(),productId,imageId)",
+            "storage.get(image.objectKey())");
+
+        String controller = Files.readString(controllerFile);
+        assertInSourceOrder(controller,"public image routes are public and delegate to guarded service methods",
+            "@GetMapping(\"/api/v1/marketplace/vendors/{slug}/products/{productId}/images\")",
+            "@PreAuthorize(\"permitAll()\")",
+            "public List<ProductImageService.ImageView> listPublic(",
+            "return service.publicList(slug,productId);",
+            "@GetMapping(\"/api/v1/marketplace/vendors/{slug}/products/{productId}/images/{imageId}\")",
+            "@PreAuthorize(\"permitAll()\")",
+            "public ResponseEntity<byte[]> readPublic(",
+            "return response(service.publicImage(slug,productId,imageId));");
+
+        List<String> rows = Files.readAllLines(matrix);
+        int start = rows.indexOf("## 5. Method-level evidence crosswalk");
+        int end = rows.indexOf("## 6. INV-SVC-008 method-level acceptance rules");
+        assertThat(start).isGreaterThanOrEqualTo(0);
+        assertThat(end).isGreaterThan(start);
+        String gate = "ServiceBoundaryMethodInventoryTest#productImagePublicSelectorsPairSelectedSellerAndPublishedProductGuards";
+        List<String> publicRows = rows.subList(start,end).stream()
+            .filter(line -> line.startsWith("| \`ProductImageService#publicList\`")
+                || line.startsWith("| \`ProductImageService#publicImage\`")).toList();
+        assertThat(publicRows).hasSize(2);
+        for(String row:publicRows) {
+            String[] cells = row.split("\\\\|",-1);
+            assertThat(cells).hasSize(7);
+            assertThat(cells[4]).contains(
+                "ProductImageServiceAuthorizationBoundaryTest#publicImageRoutesRejectAnUnselectedSellerBeforeImageRepositoryOrStorageAccess",
+                "ProductImageServiceAuthorizationBoundaryTest#publicImageMethodsRequirePublishedProductBeforeImageMetadataOrStorage",
+                gate);
+            assertThat(cells[5].trim()).contains("PUBLIC FILTERED READ");
+        }
+        String evidence = rows.stream().filter(line -> line.startsWith("| \`EVID-013\` |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing EVID-013"));
+        assertThat(evidence).contains(gate);
+        String inventoryText = Files.readString(inventory);
+        String component = Files.readAllLines(inventory).stream()
+            .filter(line -> line.startsWith("| ProductImageService |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing ProductImageService"));
+        assertThat(component).contains(gate);
+        assertThat(inventoryText).contains("### 10.120");
+    }
+
     @Test
     void saleDiscountServiceRequiresVendorTenantAndGrantBeforePolicyRead() throws Exception {
         Path inventory = locateInventory();

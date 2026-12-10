@@ -110,6 +110,28 @@ class ProductImageServiceAuthorizationBoundaryTest {
         verifyNoInteractions(products, images, storage, events, catalog);
     }
 
+
+    @Test
+    void publicImageMethodsRequirePublishedProductBeforeImageMetadataOrStorage() {
+        var products = mock(ProductRepository.class);
+        var images = mock(ProductImageRepository.class);
+        var storage = mock(ObjectStoragePort.class);
+        var events = mock(CatalogChangeEventRepository.class);
+        var authorization = mock(AuthorizationContext.class);
+        var catalog = mock(CatalogService.class);
+        when(catalog.requireSelectedOnlineVendor("selected-seller"))
+            .thenReturn(new CatalogService.VendorInfo(7L, "selected-seller", "Selected Seller", true));
+        when(catalog.published(7L, 101L))
+            .thenThrow(new ResponseStatusException(HttpStatus.NOT_FOUND, "Catalogue resource unavailable"));
+        var service = new ProductImageService(products, images, storage, events,
+            authorization, catalog, Clock.systemUTC());
+        assertNotFound(() -> service.publicList("selected-seller", 101L));
+        assertNotFound(() -> service.publicImage("selected-seller", 101L, "image-1"));
+        verify(catalog, times(2)).requireSelectedOnlineVendor("selected-seller");
+        verify(catalog, times(2)).published(7L, 101L);
+        verifyNoInteractions(products, images, storage, events);
+    }
+
     private static void assertForbidden(org.assertj.core.api.ThrowableAssert.ThrowingCallable action) {
         assertThatThrownBy(action).isInstanceOfSatisfying(ResponseStatusException.class,
             error -> org.assertj.core.api.Assertions.assertThat(error.getStatusCode())

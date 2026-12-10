@@ -2698,6 +2698,34 @@ class RuntimeAuthorizationPersistedRoleTest {
     }
 
     @Test
+    void sameBearerLosesAndRegainsVendorScopeWhenTenantIsSuspendedAndReactivated() throws Exception {
+        String token = bearerToken();
+        mvc.perform(get("/api/v1/vendor/products").header("Authorization","Bearer "+token))
+            .andExpect(status().isOk());
+
+        try {
+            int suspended = db.update(
+                "UPDATE tenants SET lifecycle_status='SUSPENDED' WHERE id=?", 91001);
+            assertThat(suspended).isEqualTo(1);
+
+            mvc.perform(get("/api/v1/vendor/products").header("Authorization","Bearer "+token))
+                .andExpect(status().isForbidden());
+            var current = mvc.perform(get("/api/v1/auth/me")
+                    .header("Authorization","Bearer "+token))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+            assertThat(json.readTree(current).path("permissions").size()).isZero();
+        } finally {
+            int restored = db.update(
+                "UPDATE tenants SET lifecycle_status='ACTIVE' WHERE id=?", 91001);
+            assertThat(restored).isEqualTo(1);
+        }
+
+        mvc.perform(get("/api/v1/vendor/products").header("Authorization","Bearer "+token))
+            .andExpect(status().isOk());
+    }
+
+    @Test
     void persistedRoleViewGrantAllowsRoleReadButNeverRoleCreation() throws Exception {
         String token = bearerToken();
 

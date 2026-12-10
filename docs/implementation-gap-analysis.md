@@ -1342,3 +1342,11 @@ The gate is linked from the 13 GAP-01 crosswalk rows, both component inventory s
 - The TenantService method gate now checks the selected-seller, no-selected/inactive seller and active-vendor enumeration test bodies through their actual positive/negative result assertions. It no longer incorrectly requires the source-callsite scanning helper in those direct behavioral tests.
 - Caller-source pattern checks remain for the TenantLifecycle and Service SLA trusted-caller inventory tests; protected operations still require exact Vendor actor 403/no-side-effect evidence.
 - The H2 run identified only this test-evidence scope mismatch; no production source or permissions were modified. A new exact-head run is required.
+
+
+## 136. TenantService selected-seller projection evidence-index CI correction — 2026-12-10
+
+- Investigated failed full workflow run [#48487486103](https://github.com/rambrij/solar-energy-platform/actions/runs/48487486103) on commit `1aa5136bcc7520f7ef06ee47b8f2eef6438713ce`.
+- Both H2 and MySQL 8.4 failed the same structural evidence assertion: the `TenantService#allowsOnline` crosswalk did not list the already-implemented `TenantServiceDirectoryValidationTest#publicShoppingIsUnavailableWhenNoSellerIsSelectedOrTheSelectedTenantIsInactive` test.
+- Added that checked-in test reference to the `GAP-01_AUTHORIZATION_MATRIX.md` method crosswalk and `SERVICE_BOUNDARY_AUTHORIZATION_INVENTORY.md` component evidence row. The fail-closed selected-seller behavior itself was already tested; this change aligns the evidence index with the required per-method caller classification.
+- No production Java, permission grants, marketplace seller-selection rules, tenant/branch isolation, routes, schema or business behavior changed. GAP-01 and INV-SVC-007/008 remain IN PROGRESS until the exact-head full validation and remaining acceptance cross-products are complete.

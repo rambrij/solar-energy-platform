@@ -1940,6 +1940,16 @@
       "expected": 200,
       "test": "RuntimeAuthorizationPersistedRoleTest#persistedWarehouseTransferLifecycleRequiresTheCorrectSourceAndDestinationBranchAndOperationGrant",
       "assertion": "Final receipt closes the transfer and only the destination branch inventory is credited."
+    },
+    {
+      "id": "GAP01-INVENTORY-RECEIPTS-FOREIGN-TENANT-PRODUCT-EMPTY",
+      "actor": "VENDOR_ADMIN",
+      "endpoint": "GET /api/v1/vendor/inventory/receipts?productId={foreignTenantProductId}",
+      "permission": "INVENTORY_VIEW",
+      "scope": "AUTHENTICATED_TENANT_WITH_FOREIGN_TENANT_PRODUCT_SELECTOR_AND_FORGED_TENANT_BRANCH_HEADERS",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedStockReceiptListSelectorsStayInsideAuthenticatedTenantBranchAndProductScope",
+      "assertion": "Tenant A receives an empty collection for Tenant B's product ID even when Tenant B tenant and branch headers are supplied; Tenant B receipt identifiers and reasons remain hidden."
     }
   ],
   "notApplicableResources": [

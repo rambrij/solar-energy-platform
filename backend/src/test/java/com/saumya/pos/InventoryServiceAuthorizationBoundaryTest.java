@@ -77,6 +77,43 @@ class InventoryServiceAuthorizationBoundaryTest {
         verifyNoInteractions(balances);
     }
 
+    @Test
+    void customerActorWithForgedInventoryAndPosGrantsIsDeniedBeforeAnyProtectedDataPlaneAccess() {
+        var authorization = mock(AuthorizationContext.class);
+        when(authorization.current()).thenReturn(new AuthorizationContext.Context(
+            "customer", null, null, null,
+            Set.of("CUSTOMER", "INVENTORY_VIEW", "POS_VIEW", "INVENTORY_ADJUST",
+                "INVENTORY_RECEIVE", "POS_RETURN_INSPECT"), false, true, false));
+
+        var balances = mock(InventoryRepository.class);
+        var reservations = mock(ReservationRepository.class);
+        var dispositions = mock(ReturnDispositionRepository.class);
+        var issues = mock(InventoryIssueRepository.class);
+        var events = mock(ApplicationEventPublisher.class);
+        var customers = mock(CustomerAccess.class);
+        var orders = mock(InventoryOrderRepository.class);
+        var approvedReturns = mock(InventoryApprovedReturnRepository.class);
+        var service = new InventoryService(
+            balances, reservations, dispositions, issues, events,
+            authorization, customers, orders, approvedReturns);
+
+        // Forged permission strings never turn a customer into a vendor member.
+        // Customer-owned reserve/release/consume paths remain governed by their order-owner checks.
+        denied(() -> service.available(92001L, 92003L));
+        denied(() -> service.atBranch(92001L, 92002L, 92003L));
+        denied(() -> service.atBranchForPos(92001L, 92002L, 92003L));
+        denied(() -> service.requirePosStockLocation(92001L, 92002L));
+        denied(() -> service.requirePosStockScope(92001L, 92002L));
+        denied(() -> service.issue(92001L, 92002L, 92003L, 1));
+        denied(() -> service.receive(92001L, 92002L, 92003L, 1));
+        denied(() -> service.inspectReturn(92001L, 92002L, "foreign-return",
+            92003L, 1, "RESTOCK", "SELLABLE", "customer", Instant.now()));
+
+        verifyNoInteractions(
+            balances, reservations, dispositions, issues, events,
+            customers, orders, approvedReturns);
+    }
+
     private static void denied(org.assertj.core.api.ThrowableAssert.ThrowingCallable operation) {
         assertThatThrownBy(operation)
             .isInstanceOfSatisfying(ResponseStatusException.class,

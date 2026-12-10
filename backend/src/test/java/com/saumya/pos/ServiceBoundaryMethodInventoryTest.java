@@ -1679,6 +1679,97 @@ class ServiceBoundaryMethodInventoryTest {
     }
 
 
+
+    @Test
+    void persistedServiceAssignmentLifecycleSelectorsAreRevalidatedForRequestsAndVisits() throws Exception {
+        Path inventory = locateInventory();
+        Path repositoryRoot = inventory.getParent().getParent().getParent();
+        Path runtimeTest = repositoryRoot.resolve(
+            "backend/src/test/java/com/saumya/pos/RuntimeAuthorizationPersistedRoleTest.java");
+        Path runtimeMatrix = repositoryRoot.resolve(
+            "backend/src/test/resources/runtime-authorization-matrix.json");
+        Path gapMatrix = inventory.getParent().resolve("GAP-01_AUTHORIZATION_MATRIX.md");
+        assertThat(runtimeTest).isRegularFile();
+        assertThat(runtimeMatrix).isRegularFile();
+        assertThat(gapMatrix).isRegularFile();
+
+        String source = Files.readString(runtimeTest);
+        String lifecycle = referencedTestBody(source,
+            "persistedServiceRequestAndVisitAssignmentsRestrictSameRolePeersOnListAndIdSelectors");
+        assertThat(lifecycle).contains(
+            "UPDATE service_requests SET assigned_to=NULL",
+            "UPDATE service_visits SET assigned_to=NULL",
+            "UPDATE service_requests SET assigned_to=?",
+            "UPDATE service_visits SET assigned_to=?",
+            "primaryToken", "peerToken", "X-Tenant-ID", "X-Branch-ID",
+            "/api/v1/vendor/service-requests", "/api/v1/vendor/service-visits",
+            "status().isNotFound()", "status().isOk()",
+            "requestCountBeforeAssignmentLifecycle", "visitCountBeforeAssignmentLifecycle",
+            "doesNotContain(Long.toString(primaryRequestId))",
+            "doesNotContain(Long.toString(primaryVisitId))");
+
+        String matrixText = Files.readString(runtimeMatrix);
+        var parsed = new com.fasterxml.jackson.databind.ObjectMapper().readTree(matrixText);
+        Map<String, Integer> expected = Map.ofEntries(
+            Map.entry("GAP01-SERVICE-REQUEST-UNASSIGNED-PRIMARY-404", 404),
+            Map.entry("GAP01-SERVICE-REQUEST-TRANSFERRED-OLD-OWNER-404", 404),
+            Map.entry("GAP01-SERVICE-REQUEST-TRANSFERRED-NEW-OWNER-200", 200),
+            Map.entry("GAP01-SERVICE-REQUEST-RESTORED-OWNER-200", 200),
+            Map.entry("GAP01-SERVICE-VISIT-UNASSIGNED-PRIMARY-404", 404),
+            Map.entry("GAP01-SERVICE-VISIT-TRANSFERRED-OLD-OWNER-404", 404),
+            Map.entry("GAP01-SERVICE-VISIT-TRANSFERRED-NEW-OWNER-200", 200),
+            Map.entry("GAP01-SERVICE-VISIT-RESTORED-OWNER-200", 200));
+        Set<String> found = new TreeSet<>();
+        for (var scenario : parsed.path("runtimeScenarios")) {
+            String id = scenario.path("id").asText();
+            if (!expected.containsKey(id)) continue;
+            found.add(id);
+            assertThat(scenario.path("expected").asInt()).isEqualTo(expected.get(id));
+            assertThat(scenario.path("test").asText()).isEqualTo(
+                "RuntimeAuthorizationPersistedRoleTest#persistedServiceRequestAndVisitAssignmentsRestrictSameRolePeersOnListAndIdSelectors");
+        }
+        assertThat(found).containsExactlyInAnyOrderElementsOf(expected.keySet());
+
+        List<String> rows = Files.readAllLines(gapMatrix);
+        String requestScenario = rows.stream().filter(line -> line.startsWith("| 54 |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing GAP-01 selector row 54"));
+        String visitScenario = rows.stream().filter(line -> line.startsWith("| 55 |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing GAP-01 selector row 55"));
+        assertThat(requestScenario).contains(
+            "persistedServiceRequestAndVisitAssignmentsRestrictSameRolePeersOnListAndIdSelectors",
+            "GAP01-SERVICE-REQUEST-UNASSIGNED-PRIMARY-404",
+            "GAP01-SERVICE-REQUEST-TRANSFERRED-OLD-OWNER-404",
+            "GAP01-SERVICE-REQUEST-TRANSFERRED-NEW-OWNER-200",
+            "GAP01-SERVICE-REQUEST-RESTORED-OWNER-200");
+        assertThat(visitScenario).contains(
+            "persistedServiceRequestAndVisitAssignmentsRestrictSameRolePeersOnListAndIdSelectors",
+            "GAP01-SERVICE-VISIT-UNASSIGNED-PRIMARY-404",
+            "GAP01-SERVICE-VISIT-TRANSFERRED-OLD-OWNER-404",
+            "GAP01-SERVICE-VISIT-TRANSFERRED-NEW-OWNER-200",
+            "GAP01-SERVICE-VISIT-RESTORED-OWNER-200");
+
+        String backtick = String.valueOf((char) 96);
+        for (String method : List.of(
+                "ServiceRequestService#vendorList", "ServiceRequestService#vendorGet",
+                "ServiceVisitService#vendorList", "ServiceVisitService#vendorGet")) {
+            String prefix = "| " + backtick + method + backtick + " |";
+            String row = rows.stream().filter(line -> line.startsWith(prefix))
+                .findFirst().orElseThrow(() -> new AssertionError("Missing method crosswalk row " + method));
+            assertThat(row).contains(gateName);
+        }
+
+        String inventoryText = Files.readString(inventory);
+        assertThat(inventoryText).contains(gateName);
+        String requestEvidence = rows.stream()
+            .filter(line -> line.startsWith("| " + backtick + "EVID-031" + backtick + " |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing EVID-031"));
+        String visitEvidence = rows.stream()
+            .filter(line -> line.startsWith("| " + backtick + "EVID-032" + backtick + " |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing EVID-032"));
+        assertThat(requestEvidence).contains(gateName);
+        assertThat(visitEvidence).contains(gateName);
+    }
+
     @Test
     void serviceRequestServiceMethodEvidenceMatchesActorAndOwnershipDenials() throws Exception {
         Path inventory = locateInventory();

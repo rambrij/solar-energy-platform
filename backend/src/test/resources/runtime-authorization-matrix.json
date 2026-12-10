@@ -1978,6 +1978,94 @@
       "scope": "PERSISTED_ROLE_ASSIGNMENT_REVOKED_AND_RESTORED_AFTER_BEARER_ISSUANCE",
       "expected": 403,
       "test": "RuntimeAuthorizationPersistedRoleTest#removingPersistedRoleAssignmentImmediatelyRemovesEffectivePermission"
+    },
+    {
+      "id": "GAP01-SERVICE-REQUEST-UNASSIGNED-PRIMARY-404",
+      "actor": "SAME_ROLE_ASSIGNED_SERVICE_REQUEST",
+      "endpoint": "GET /api/v1/vendor/service-requests/{id}",
+      "permission": "SERVICE_VIEW",
+      "scope": "PERSISTED_SERVICE_VIEW_ONLY_REQUEST_ASSIGNMENT_REMOVED_FOR_BOTH_SAME_ROLE_EMPLOYEES",
+      "expected": 404,
+      "assertion": "The original employee and same-role peer both receive non-disclosing 404 for the now-unassigned request; neither list contains the ID despite forged tenant and branch headers.",
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedServiceRequestAndVisitAssignmentsRestrictSameRolePeersOnListAndIdSelectors",
+      "sideEffect": "GET list/detail probes leave service request and service visit row counts unchanged; fixture ends with original assigned_to values restored."
+    },
+    {
+      "id": "GAP01-SERVICE-REQUEST-TRANSFERRED-OLD-OWNER-404",
+      "actor": "SAME_ROLE_ASSIGNED_SERVICE_REQUEST",
+      "endpoint": "GET /api/v1/vendor/service-requests/{id}",
+      "permission": "SERVICE_VIEW",
+      "scope": "PERSISTED_SERVICE_REQUEST_REASSIGNED_FROM_PRIMARY_TO_SAME_ROLE_PEER",
+      "expected": 404,
+      "assertion": "The prior owner loses the ID selector immediately after assignment moves to the peer; the prior owner's list omits the request.",
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedServiceRequestAndVisitAssignmentsRestrictSameRolePeersOnListAndIdSelectors",
+      "sideEffect": "GET list/detail probes leave service request and service visit row counts unchanged; fixture ends with original assigned_to values restored."
+    },
+    {
+      "id": "GAP01-SERVICE-REQUEST-TRANSFERRED-NEW-OWNER-200",
+      "actor": "SAME_ROLE_ASSIGNED_SERVICE_REQUEST",
+      "endpoint": "GET /api/v1/vendor/service-requests/{id}",
+      "permission": "SERVICE_VIEW",
+      "scope": "PERSISTED_SERVICE_REQUEST_REASSIGNED_TO_AUTHENTICATED_SAME_ROLE_PEER",
+      "expected": 200,
+      "assertion": "The new assignee can read the request and sees it in the list only after the persisted assigned_to value is moved to that peer.",
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedServiceRequestAndVisitAssignmentsRestrictSameRolePeersOnListAndIdSelectors",
+      "sideEffect": "GET list/detail probes leave service request and service visit row counts unchanged; fixture ends with original assigned_to values restored."
+    },
+    {
+      "id": "GAP01-SERVICE-REQUEST-RESTORED-OWNER-200",
+      "actor": "SAME_ROLE_ASSIGNED_SERVICE_REQUEST",
+      "endpoint": "GET /api/v1/vendor/service-requests/{id}",
+      "permission": "SERVICE_VIEW",
+      "scope": "PERSISTED_SERVICE_REQUEST_ASSIGNMENT_RESTORED_TO_ORIGINAL_OWNER",
+      "expected": 200,
+      "assertion": "The same original bearer regains detail/list access after assignment restoration; the peer's detail selector returns 404 and its list omits the request.",
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedServiceRequestAndVisitAssignmentsRestrictSameRolePeersOnListAndIdSelectors",
+      "sideEffect": "GET list/detail probes leave service request and service visit row counts unchanged; fixture ends with original assigned_to values restored."
+    },
+    {
+      "id": "GAP01-SERVICE-VISIT-UNASSIGNED-PRIMARY-404",
+      "actor": "SAME_ROLE_ASSIGNED_SERVICE_VISIT",
+      "endpoint": "GET /api/v1/vendor/service-visits/{id}",
+      "permission": "SERVICE_VIEW",
+      "scope": "PERSISTED_SERVICE_VIEW_ONLY_VISIT_ASSIGNMENT_REMOVED_FOR_BOTH_SAME_ROLE_EMPLOYEES",
+      "expected": 404,
+      "assertion": "The original employee and same-role peer both receive non-disclosing 404 for the now-unassigned visit; neither list contains the ID despite forged tenant and branch headers.",
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedServiceRequestAndVisitAssignmentsRestrictSameRolePeersOnListAndIdSelectors",
+      "sideEffect": "GET list/detail probes leave service request and service visit row counts unchanged; fixture ends with original assigned_to values restored."
+    },
+    {
+      "id": "GAP01-SERVICE-VISIT-TRANSFERRED-OLD-OWNER-404",
+      "actor": "SAME_ROLE_ASSIGNED_SERVICE_VISIT",
+      "endpoint": "GET /api/v1/vendor/service-visits/{id}",
+      "permission": "SERVICE_VIEW",
+      "scope": "PERSISTED_SERVICE_VISIT_REASSIGNED_FROM_PRIMARY_TO_SAME_ROLE_PEER",
+      "expected": 404,
+      "assertion": "The prior owner loses the ID selector immediately after assignment moves to the peer; the prior owner's list omits the visit.",
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedServiceRequestAndVisitAssignmentsRestrictSameRolePeersOnListAndIdSelectors",
+      "sideEffect": "GET list/detail probes leave service request and service visit row counts unchanged; fixture ends with original assigned_to values restored."
+    },
+    {
+      "id": "GAP01-SERVICE-VISIT-TRANSFERRED-NEW-OWNER-200",
+      "actor": "SAME_ROLE_ASSIGNED_SERVICE_VISIT",
+      "endpoint": "GET /api/v1/vendor/service-visits/{id}",
+      "permission": "SERVICE_VIEW",
+      "scope": "PERSISTED_SERVICE_VISIT_REASSIGNED_TO_AUTHENTICATED_SAME_ROLE_PEER",
+      "expected": 200,
+      "assertion": "The new assignee can read the visit and sees it in the list only after the persisted assigned_to value is moved to that peer.",
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedServiceRequestAndVisitAssignmentsRestrictSameRolePeersOnListAndIdSelectors",
+      "sideEffect": "GET list/detail probes leave service request and service visit row counts unchanged; fixture ends with original assigned_to values restored."
+    },
+    {
+      "id": "GAP01-SERVICE-VISIT-RESTORED-OWNER-200",
+      "actor": "SAME_ROLE_ASSIGNED_SERVICE_VISIT",
+      "endpoint": "GET /api/v1/vendor/service-visits/{id}",
+      "permission": "SERVICE_VIEW",
+      "scope": "PERSISTED_SERVICE_VISIT_ASSIGNMENT_RESTORED_TO_ORIGINAL_OWNER",
+      "expected": 200,
+      "assertion": "The same original bearer regains detail/list access after assignment restoration; the peer's detail selector returns 404 and its list omits the visit.",
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedServiceRequestAndVisitAssignmentsRestrictSameRolePeersOnListAndIdSelectors",
+      "sideEffect": "GET list/detail probes leave service request and service visit row counts unchanged; fixture ends with original assigned_to values restored."
     }
   ],
   "notApplicableResources": [

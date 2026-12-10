@@ -99,6 +99,11 @@ class RuntimeAuthorizationPersistedRoleTest {
         db.update("DELETE FROM vendor_role_permissions WHERE role_id IN (SELECT id FROM vendor_roles WHERE tenant_id=91001 AND role_key='runtime-transfer-destination-viewer')");
         db.update("DELETE FROM vendor_roles WHERE tenant_id=91001 AND role_key='runtime-transfer-destination-viewer'");
         db.update("DELETE FROM branches WHERE tenant_id=91001 AND id=91004");
+        db.update("DELETE FROM pos_sessions WHERE id IN ('runtime-pos-catalogue-tenant-a','runtime-pos-catalogue-tenant-b')");
+        db.update("DELETE FROM employee_register_assignments WHERE tenant_id IN (91001,91002) AND register_id IN (910910014,910910015)");
+        db.update("DELETE FROM registers WHERE id IN (910910014,910910015)");
+        db.update("DELETE FROM catalog_stock WHERE tenant_id=91001 AND product_id=919122");
+        db.update("DELETE FROM catalog_stock WHERE product_id IN (SELECT id FROM products WHERE sku LIKE 'RUNTIME-STOCK-RECEIPT-A-%' OR sku LIKE 'RUNTIME-STOCK-RECEIPT-B-%')");
         db.update("DELETE FROM products WHERE id=919122");
         db.update("DELETE FROM products WHERE id IN (919103,919104)");
         db.update("DELETE FROM catalog_categories WHERE id IN (919105,919106)");
@@ -318,6 +323,10 @@ class RuntimeAuthorizationPersistedRoleTest {
             VALUES(?,91001,'RUNTIME-BRANCH-RECEIPT','Runtime branch receipt product',10.00,0.00,TRUE,0)
             """, receiptProductId);
         db.update("""
+            INSERT INTO catalog_stock(tenant_id,branch_id,product_id,available)
+            VALUES(91001,91001,?,7),(91001,91003,?,2)
+            """, receiptProductId, receiptProductId);
+        db.update("""
             INSERT INTO inventory_receipts(id,tenant_id,branch_id,product_id,quantity,actor,reason,
                 command_key,available_after,created_at)
             VALUES('runtime-stock-receipt-branch-a',91001,91001,?,2,?,'Branch A inventory receipt',
@@ -513,6 +522,53 @@ class RuntimeAuthorizationPersistedRoleTest {
         // Return audit checks register assignment before resolving this valid,
         // deliberately absent return ID: assigned actor reaches the 404,
         // unassigned same-role peer is denied at the assignment boundary.
+        // POS catalogue search/scan must use the authenticated branch's
+        // materialized stock projection, never a caller-supplied tenant/branch header.
+        String posCatalogueRoot = "/api/v1/vendor/pos/catalogue";
+        JsonNode branchACatalogue = json.readTree(mvc.perform(get(posCatalogueRoot)
+                .param("q", "RUNTIME-BRANCH-RECEIPT")
+                .header("Authorization", "Bearer " + tenantBranchToken)
+                .header("X-Tenant-ID", "91002").header("X-Branch-ID", "91003"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(branchACatalogue.path("items")).hasSize(1);
+        assertThat(branchACatalogue.path("items").get(0).path("id").asLong()).isEqualTo(919122L);
+        assertThat(branchACatalogue.path("items").get(0).path("quantity").asLong()).isEqualTo(7L);
+
+        JsonNode branchBCatalogue = json.readTree(mvc.perform(get(posCatalogueRoot)
+                .param("q", "RUNTIME-BRANCH-RECEIPT")
+                .header("Authorization", "Bearer " + secondBranchToken)
+                .header("X-Tenant-ID", "91002").header("X-Branch-ID", "91001"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(branchBCatalogue.path("items")).hasSize(1);
+        assertThat(branchBCatalogue.path("items").get(0).path("id").asLong()).isEqualTo(919122L);
+        assertThat(branchBCatalogue.path("items").get(0).path("quantity").asLong()).isEqualTo(2L);
+
+        JsonNode branchAScan = json.readTree(mvc.perform(get(posCatalogueRoot + "/scan")
+                .param("code", "RUNTIME-BRANCH-RECEIPT")
+                .header("Authorization", "Bearer " + tenantBranchToken))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(branchAScan.path("quantity").asLong()).isEqualTo(7L);
+        JsonNode branchBScan = json.readTree(mvc.perform(get(posCatalogueRoot + "/scan")
+                .param("code", "RUNTIME-BRANCH-RECEIPT")
+                .header("Authorization", "Bearer " + secondBranchToken))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(branchBScan.path("quantity").asLong()).isEqualTo(2L);
+
+        mvc.perform(get(posCatalogueRoot).param("q", "RUNTIME-BRANCH-RECEIPT")
+                .header("Authorization", "Bearer " + unassignedPeerToken))
+            .andExpect(status().isForbidden());
+
+        // An assigned cashier whose only OPEN session is closed loses POS
+        // catalogue access before the product selector is queried.
+        db.update("UPDATE pos_sessions SET state='CLOSED' WHERE id='runtime-assigned-session'");
+        try {
+            mvc.perform(get(posCatalogueRoot).param("q", "RUNTIME-BRANCH-RECEIPT")
+                    .header("Authorization", "Bearer " + tenantBranchToken))
+                .andExpect(status().isForbidden());
+        } finally {
+            db.update("UPDATE pos_sessions SET state='OPEN' WHERE id='runtime-assigned-session'");
+        }
+
         String absentReturnId = "runtime-assigned-no-return";
         mvc.perform(get("/api/v1/vendor/pos/returns/" + absentReturnId + "/events")
                 .header("Authorization", "Bearer " + tenantBranchToken))
@@ -5624,12 +5680,13 @@ class RuntimeAuthorizationPersistedRoleTest {
         long productA = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM products",Long.class);
         long productB = productA + 1;
         String suffix = UUID.randomUUID().toString().replace("-","");
+        String skuA = "RUNTIME-STOCK-RECEIPT-A-" + suffix;
+        String skuB = "RUNTIME-STOCK-RECEIPT-B-" + suffix;
         db.update("""
             INSERT INTO products(id,tenant_id,sku,name,price,tax_rate,published,version)
             VALUES(?,91001,?,'Runtime Tenant A Receipt Product',10.00,0.00,TRUE,0),
                   (?,91002,?,'Runtime Tenant B Receipt Product',12.00,0.00,TRUE,0)
-            """,productA,"RUNTIME-STOCK-RECEIPT-A-"+suffix,
-                 productB,"RUNTIME-STOCK-RECEIPT-B-"+suffix);
+            """,productA,skuA,productB,skuB);
         // inventory_receipts has a composite FK to the branch POS stock location.
         // Insert and verify each parent independently before receipt rows are added.
         db.update("""
@@ -5646,6 +5703,10 @@ class RuntimeAuthorizationPersistedRoleTest {
         assertThat(db.queryForObject(
             "SELECT COUNT(*) FROM pos_stock_locations WHERE tenant_id=91002 AND branch_id=91002",
             Integer.class)).isEqualTo(1);
+        db.update("""
+            INSERT INTO catalog_stock(tenant_id,branch_id,product_id,available)
+            VALUES(91001,91001,?,6),(91002,91002,?,3)
+            """,productA,productB);
         String receiptA = UUID.randomUUID().toString();
         String receiptB = UUID.randomUUID().toString();
         db.update("""
@@ -5658,6 +5719,17 @@ class RuntimeAuthorizationPersistedRoleTest {
 
         String tokenA = bearerToken();
         String tokenB = bearerToken(vendorB,passwordB);
+        // Give each persisted POS_VIEW employee one real assigned OPEN register session.
+        db.update("INSERT INTO registers(id,tenant_id,branch_id) VALUES(910910014,91001,91001),(910910015,91002,91002)");
+        db.update("""
+            INSERT INTO employee_register_assignments(tenant_id,branch_id,username,register_id,active,assigned_by)
+            VALUES(91001,91001,?,910910014,TRUE,?),(91002,91002,?,910910015,TRUE,?)
+            """,USER,USER,vendorB,vendorB);
+        db.update("""
+            INSERT INTO pos_sessions(id,tenant_id,branch_id,cashier,register_id,state,opening_float)
+            VALUES('runtime-pos-catalogue-tenant-a',91001,91001,?,910910014,'OPEN',0.00),
+                  ('runtime-pos-catalogue-tenant-b',91002,91002,?,910910015,'OPEN',0.00)
+            """,USER,vendorB);
         String receiptsRoot = "/api/v1/vendor/inventory/receipts";
 
         JsonNode tenantAReceipts = json.readTree(mvc.perform(get(receiptsRoot)
@@ -5688,6 +5760,41 @@ class RuntimeAuthorizationPersistedRoleTest {
         assertThat(foreignProductSelector.path("items")).isEmpty();
         assertThat(foreignProductSelector.path("totalElements").asLong()).isZero();
         assertThat(foreignProductSelector.toString()).doesNotContain(receiptB,"Tenant B scoped receipt");
+
+        // The POS product selector is independently tenant-bound and the quantity
+        // projection is branch stock, even when both scope headers are forged.
+        String posCatalogueRoot = "/api/v1/vendor/pos/catalogue";
+        JsonNode tenantACatalogue = json.readTree(mvc.perform(get(posCatalogueRoot)
+                .param("q",skuA)
+                .header("Authorization","Bearer "+tokenA)
+                .header("X-Tenant-ID","91002").header("X-Branch-ID","91002"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(tenantACatalogue.path("items")).hasSize(1);
+        assertThat(tenantACatalogue.path("items").get(0).path("id").asLong()).isEqualTo(productA);
+        assertThat(tenantACatalogue.path("items").get(0).path("quantity").asLong()).isEqualTo(6L);
+        JsonNode tenantASeesNoTenantBProduct = json.readTree(mvc.perform(get(posCatalogueRoot)
+                .param("q",skuB).header("Authorization","Bearer "+tokenA))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(tenantASeesNoTenantBProduct.path("items")).isEmpty();
+        mvc.perform(get(posCatalogueRoot + "/scan").param("code",skuB)
+                .header("Authorization","Bearer "+tokenA))
+            .andExpect(status().isNotFound());
+
+        JsonNode tenantBCatalogue = json.readTree(mvc.perform(get(posCatalogueRoot)
+                .param("q",skuB)
+                .header("Authorization","Bearer "+tokenB)
+                .header("X-Tenant-ID","91001").header("X-Branch-ID","91001"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(tenantBCatalogue.path("items")).hasSize(1);
+        assertThat(tenantBCatalogue.path("items").get(0).path("id").asLong()).isEqualTo(productB);
+        assertThat(tenantBCatalogue.path("items").get(0).path("quantity").asLong()).isEqualTo(3L);
+        JsonNode tenantBSeesNoTenantAProduct = json.readTree(mvc.perform(get(posCatalogueRoot)
+                .param("q",skuA).header("Authorization","Bearer "+tokenB))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(tenantBSeesNoTenantAProduct.path("items")).isEmpty();
+        mvc.perform(get(posCatalogueRoot + "/scan").param("code",skuA)
+                .header("Authorization","Bearer "+tokenB))
+            .andExpect(status().isNotFound());
 
         long receiptsBefore = db.queryForObject(
             "SELECT COUNT(*) FROM inventory_receipts WHERE tenant_id IN (91001,91002)",Long.class);

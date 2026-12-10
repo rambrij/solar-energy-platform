@@ -3123,7 +3123,7 @@ class ServiceBoundaryMethodInventoryTest {
         String mutationDenials = referencedTestBody(
             serviceTests,"leadAssigneeAndMutationMethodsRejectMissingSpecificGrantsBeforeJdbcOrRepositoryAccess");
         assertThat(mutationDenials).contains(
-            "service.leadAssignees()","service.updateLeadStatus(","service.assignLead(",
+            "service::leadAssignees","service.updateLeadStatus(","service.assignLead(",
             "verifyNoInteractions(enquiries,audit,jdbc)");
         for (String permission : List.of("LEAD_VIEW","LEAD_ASSIGN","LEAD_UPDATE")) {
             String guard = "actor.requirePermission(" + (char)34 + permission + (char)34 + ");";

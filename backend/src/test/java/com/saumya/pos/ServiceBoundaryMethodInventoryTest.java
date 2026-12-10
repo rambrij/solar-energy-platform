@@ -3637,7 +3637,6 @@ class ServiceBoundaryMethodInventoryTest {
                 "CatalogServiceTrustedCallerInventoryTest#posStockAndCataloguePortsRemainInsidePosService")),
             Map.entry("requirePosStockScope",List.of(
                 "CatalogServiceAuthorizationBoundaryTest#posCatalogueOperationsRequirePosViewAndExactTenantBranchBeforeStockOrProductReads",
-                "CatalogServicePaymentReviewAuthorizationTest#posCatalogueAndStockScopeRequirePosViewBeforeAnyProductOrInventoryRead",
                 "CatalogServiceTrustedCallerInventoryTest#posStockAndCataloguePortsRemainInsidePosService")),
             Map.entry("lockForSale",List.of(
                 "CatalogServiceAuthorizationBoundaryTest#quotationAndSaleLocksRequireTheirOwnGrantBeforeProductOrPricingReads",
@@ -3652,7 +3651,6 @@ class ServiceBoundaryMethodInventoryTest {
                 "CatalogServiceTrustedCallerInventoryTest#saleAndQuotationLocksRemainInsideTheirOwnerServices")),
             Map.entry("posProducts",List.of(
                 "CatalogServiceAuthorizationBoundaryTest#posCatalogueOperationsRequirePosViewAndExactTenantBranchBeforeStockOrProductReads",
-                "CatalogServicePaymentReviewAuthorizationTest#posCatalogueAndStockScopeRequirePosViewBeforeAnyProductOrInventoryRead",
                 "CatalogServiceTrustedCallerInventoryTest#posStockAndCataloguePortsRemainInsidePosService"))
         );
         Map<String,String> classifications = Map.ofEntries(

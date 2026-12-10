@@ -3214,6 +3214,180 @@ class ServiceBoundaryMethodInventoryTest {
 
 
     @Test
+    void solarPackageMethodsPairPermissionAndSelectedSellerEvidenceWithPersistedTenantScope() throws Exception {
+        String gateRef = "ServiceBoundaryMethodInventoryTest#solarPackageMethodsPairPermissionAndSelectedSellerEvidenceWithPersistedTenantScope";
+        Path inventory = locateInventory();
+        Path repositoryRoot = inventory.getParent().getParent().getParent();
+        Path testRoot = repositoryRoot.resolve("backend/src/test/java");
+        Path authorizationFile = testRoot.resolve(
+            "com/saumya/pos/catalog/SolarPackageServiceAuthorizationBoundaryTest.java");
+        Path trustedFile = testRoot.resolve(
+            "com/saumya/pos/catalog/SolarPackageServiceTrustedCallerInventoryTest.java");
+        Path runtimeFile = testRoot.resolve(
+            "com/saumya/pos/RuntimeAuthorizationPersistedRoleTest.java");
+        Path implementationFile = repositoryRoot.resolve(
+            "backend/src/main/java/com/saumya/pos/catalog/SolarPackageService.java");
+        Path matrix = inventory.getParent().resolve("GAP-01_AUTHORIZATION_MATRIX.md");
+        assertThat(authorizationFile).isRegularFile();
+        assertThat(trustedFile).isRegularFile();
+        assertThat(runtimeFile).isRegularFile();
+        assertThat(implementationFile).isRegularFile();
+        assertThat(matrix).isRegularFile();
+
+        String authorizationTests = Files.readString(authorizationFile);
+        String trustedTests = Files.readString(trustedFile);
+        String runtimeTests = Files.readString(runtimeFile);
+        String implementation = Files.readString(implementationFile);
+        Map<String,List<String>> methodTests = Map.ofEntries(
+            Map.entry("list",List.of(
+                "vendorPackageListCreateAndUpdateRequireTheirOwnPermissionBeforePersistence")),
+            Map.entry("publicList",List.of(
+                "publicPackageReadsRejectAnUnselectedSellerBeforePackageOrComponentReads")),
+            Map.entry("publicPackage",List.of(
+                "publicPackageReadsRejectAnUnselectedSellerBeforePackageOrComponentReads")),
+            Map.entry("publicPackageForCheckout",List.of(
+                "publicPackageReadsRejectAnUnselectedSellerBeforePackageOrComponentReads")),
+            Map.entry("publicPackageForPaymentValidation",List.of(
+                "everyPaymentValidationPathLoadsTheOwningOrderBeforePackageRevalidation",
+                "paymentValidationPortHasOnlyTheReviewedPaymentCheckoutCaller")),
+            Map.entry("create",List.of(
+                "vendorPackageListCreateAndUpdateRequireTheirOwnPermissionBeforePersistence")),
+            Map.entry("update",List.of(
+                "vendorPackageListCreateAndUpdateRequireTheirOwnPermissionBeforePersistence"))
+        );
+        Map<String,List<String>> persistedTests = Map.ofEntries(
+            Map.entry("list",List.of(
+                "persistedSolarPackageListAndForeignIdUpdateStayInsideAuthenticatedTenant")),
+            Map.entry("update",List.of(
+                "persistedSolarPackageListAndForeignIdUpdateStayInsideAuthenticatedTenant"))
+        );
+        Map<String,String> classifications = Map.ofEntries(
+            Map.entry("list","DIRECT DENIAL"),
+            Map.entry("publicList","PUBLIC SELECTED-SELLER READ"),
+            Map.entry("publicPackage","PUBLIC SELECTED-SELLER READ"),
+            Map.entry("publicPackageForCheckout","TRUSTED CHECKOUT PORT"),
+            Map.entry("publicPackageForPaymentValidation","TRUSTED DELEGATED PORT"),
+            Map.entry("create","DIRECT DENIAL"),
+            Map.entry("update","DIRECT DENIAL")
+        );
+
+        String vendorDenials = referencedTestBody(
+            authorizationTests,"vendorPackageListCreateAndUpdateRequireTheirOwnPermissionBeforePersistence");
+        assertThat(vendorDenials).contains(
+            "service.list(0, 20)","service.create(null)","service.update(101L, null)",
+            "HttpStatus.FORBIDDEN","verifyNoInteractions(packages, items, products, sequences, events, catalog, images)");
+        String publicDenials = referencedTestBody(
+            authorizationTests,"publicPackageReadsRejectAnUnselectedSellerBeforePackageOrComponentReads");
+        assertThat(publicDenials).contains(
+            "service.publicList(\"former-seller\")",
+            "service.publicPackage(\"former-seller\", 101L, 1)",
+            "service.publicPackageForCheckout(\"former-seller\", 101L, 1)",
+            "requireSelectedOnlineVendor(\"former-seller\")",
+            "verifyNoInteractions(packages, items, products, sequences, events, authorization, images)");
+        String paymentScope = referencedTestBody(
+            trustedTests,"everyPaymentValidationPathLoadsTheOwningOrderBeforePackageRevalidation");
+        assertThat(paymentScope).contains(
+            "owned(username,id,false)","owned(username,id,true)",
+            "supervisorOrder(scope, id)","payable(order");
+        String paymentCallers = referencedTestBody(
+            trustedTests,"paymentValidationPortHasOnlyTheReviewedPaymentCheckoutCaller");
+        assertThat(paymentCallers).contains(
+            "publicPackageForPaymentValidation","containsExactly(PAYMENT_CHECKOUT)");
+        String persistedScope = referencedTestBody(
+            runtimeTests,"persistedSolarPackageListAndForeignIdUpdateStayInsideAuthenticatedTenant");
+        assertThat(persistedScope).contains(
+            "/api/v1/vendor/packages","Tenant A solar package","TENANT-B-SECRET",
+            "status().isNotFound()","SELECT version FROM solar_packages",
+            "SELECT product_name_snapshot FROM solar_package_items");
+
+        String tick = String.valueOf((char)96);
+        Map<String,String> requiredGuards = Map.of(
+            "PRODUCT_VIEW","public Page list(int page,int size)",
+            "PRODUCT_CREATE","public View create(Input request)",
+            "PRODUCT_UPDATE","public View update(long id,Input request)");
+        for (Map.Entry<String,String> entry : requiredGuards.entrySet()) {
+            String guard = "actor(" + (char)34 + entry.getKey() + (char)34 + ")";
+            int method = implementation.indexOf(entry.getValue());
+            assertThat(method).as("production method %s exists",entry.getValue()).isGreaterThanOrEqualTo(0);
+            int bodyStart = implementation.indexOf('{',method);
+            assertThat(bodyStart).isGreaterThan(method);
+            int guardAt = implementation.indexOf(guard,bodyStart);
+            int bodyEnd = implementation.indexOf("\n    }",bodyStart);
+            assertThat(guardAt).as("%s guard must be present inside its method",entry.getKey())
+                .isGreaterThan(bodyStart).isLessThan(bodyEnd);
+        }
+        assertThat(implementation).contains(
+            "catalog.requireSelectedOnlineVendor(vendorSlug)",
+            "var vendor=catalog.vendor(orderTenantId)",
+            "packages.locked(orderTenantId,packageId)");
+
+        List<String> rows = Files.readAllLines(matrix);
+        int start = rows.indexOf("## 5. Method-level evidence crosswalk");
+        int end = rows.indexOf("## 6. INV-SVC-008 method-level acceptance rules");
+        assertThat(start).isGreaterThanOrEqualTo(0);
+        assertThat(end).isGreaterThan(start);
+        Set<String> observed = new TreeSet<>();
+        int checkedRows = 0;
+        for (String line : rows.subList(start,end)) {
+            if (!line.startsWith("| " + tick + "SolarPackageService#")) continue;
+            String[] cells = line.split("\\|",-1);
+            assertThat(cells).hasSize(7);
+            String methodKey = cells[1].trim().replace(tick,"");
+            String methodName = methodKey.substring(methodKey.lastIndexOf('#')+1);
+            List<String> requiredTests = methodTests.get(methodName);
+            assertThat(requiredTests).as("method evidence definition for %s",methodKey).isNotNull();
+            assertThat(cells[4]).contains(gateRef);
+            assertThat(cells[5].trim().replace(tick,""))
+                .startsWith(classifications.get(methodName));
+            for (String testMethod : requiredTests) {
+                String source = testMethod.startsWith("everyPaymentValidationPath")
+                    || testMethod.startsWith("paymentValidationPort")
+                    ? trustedTests : authorizationTests;
+                String body = referencedTestBody(source,testMethod);
+                assertThat(body).as("checked-in evidence body %s",testMethod).isNotNull();
+                if (!"publicPackageForPaymentValidation".equals(methodName)) {
+                    assertThat(invocationOrReference(body,methodName))
+                        .as("%s must be exercised by %s",methodKey,testMethod).isTrue();
+                }
+                String className = source == trustedTests
+                    ? "SolarPackageServiceTrustedCallerInventoryTest"
+                    : "SolarPackageServiceAuthorizationBoundaryTest";
+                assertThat(cells[4]).contains(className+"#"+testMethod);
+            }
+            for (String testMethod : persistedTests.getOrDefault(methodName,List.of())) {
+                String body = referencedTestBody(runtimeTests,testMethod);
+                assertThat(body).isNotNull();
+                assertThat(cells[4]).contains(
+                    "RuntimeAuthorizationPersistedRoleTest#"+testMethod);
+            }
+            observed.add(methodKey);
+            checkedRows++;
+        }
+        assertThat(checkedRows).isEqualTo(7);
+        assertThat(observed).containsExactlyInAnyOrder(
+            "SolarPackageService#list",
+            "SolarPackageService#publicList",
+            "SolarPackageService#publicPackage",
+            "SolarPackageService#publicPackageForCheckout",
+            "SolarPackageService#publicPackageForPaymentValidation",
+            "SolarPackageService#create",
+            "SolarPackageService#update");
+
+        String evidenceRow = rows.stream()
+            .filter(line -> line.startsWith("| " + tick + "EVID-012" + tick + " |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing SolarPackageService EVID-012 row"));
+        assertThat(evidenceRow).contains(gateRef,
+            "RuntimeAuthorizationPersistedRoleTest#persistedSolarPackageListAndForeignIdUpdateStayInsideAuthenticatedTenant");
+        String inventoryText = Files.readString(inventory);
+        String serviceRow = inventoryText.lines()
+            .filter(line -> line.startsWith("| SolarPackageService |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing SolarPackageService inventory row"));
+        assertThat(serviceRow).contains(gateRef,
+            "RuntimeAuthorizationPersistedRoleTest#persistedSolarPackageListAndForeignIdUpdateStayInsideAuthenticatedTenant");
+    }
+
+
+    @Test
     void everyPersistedRuntimeScenarioHasAnExplicitActorProfile() throws Exception {
         Path inventory = locateInventory();
         Path repositoryRoot = inventory.getParent().getParent().getParent();

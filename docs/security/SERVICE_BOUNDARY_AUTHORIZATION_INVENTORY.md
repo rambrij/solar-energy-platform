@@ -1248,3 +1248,10 @@ No production authorization behavior, schema, migration, FK definition or busine
 - The gate confirms the resolver and identity ports retain their narrowly reviewed authentication/MFA/AuthorizationContext consumers, membership access remains with VendorRoleService and the local-profile mail adapter, `require` has zero production callers, and provisioning remains exclusive to Platform Admin onboarding.
 - The provisioning method must reject a persisted Vendor actor with exact HTTP 403 before membership, tenant, JDBC or entitlement interactions. All five crosswalk rows, EVID-063 and the §9 component inventory now link this gate.
 - No production membership resolution, actor context, tenant entitlement or provisioning policy changed. This closes one five-method INV-SVC-008 evidence group only; GAP-01 remains IN PROGRESS.
+
+
+### 10.111 TenantService evidence-gate public projection classification correction — 2026-12-10
+
+- Narrowed the TenantService gate's exact Vendor-actor / HTTP 403 / no-side-effect requirement to the two actual platform-protected denial test bodies. Selected-seller and public catalogue tests remain source-backed public filtered projections; they are not incorrectly treated as Vendor-denial tests.
+- The MembershipService gate on this branch already uses the corrected literal caller-pattern and zero-production-caller checks; no additional change to that matcher was needed in this correction.
+- CI reported one H2 evidence-test assertion failure in the new TenantService gate. It was a test classification error, not an application authorization failure. No production code, permission grant, actor resolution, tenant scope, API or business rule changed.

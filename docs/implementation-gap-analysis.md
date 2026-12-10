@@ -1327,3 +1327,11 @@ The gate is linked from the 13 GAP-01 crosswalk rows, both component inventory s
 
 - Tightened the MembershipService method gate to match the literal source-scanned invocation patterns and the zero-caller `require` assertion without depending on mismatched Java escape levels.
 - Retained the method-specific caller file expectations and the direct Vendor-actor provisioning 403/no-side-effect check. No application code, membership resolver contract, tenant entitlement or permission behavior changed.
+
+
+## 133. TenantService public projection classification correction — 2026-12-10
+
+- The TenantService evidence gate now requires an explicit Vendor actor, exact HTTP 403 and no repository/sequence side effects only for the two checked-in direct platform-denial test bodies. Public selected-seller projections continue to be evaluated through their own filtered-public caller evidence.
+- The current MembershipService method gate already contains its corrected caller-pattern and zero-caller checks; this commit leaves that gate unchanged.
+- The prior H2 run failed only the new TenantService classification assertion; production authorization and application source were not changed. A fresh exact-head workflow is required to verify the corrected gate.
+- INV-SVC-007, INV-SVC-008 and GAP-01 remain IN PROGRESS — NOT ACCEPTANCE-COMPLETE.

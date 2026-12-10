@@ -35,7 +35,7 @@ class StockReceivingServiceAuthorizationBoundaryTest {
     void receiveRejectsCustomerActorsAndForgedTenantBranchOrActorBeforeAnyCollaboratorAccess() {
         assertReceiveDenied(
             new AuthorizationContext.Context(
-                "customer", null, null, null, Set.of("CUSTOMER"), false, true, false),
+                "customer", null, null, null, Set.of("CUSTOMER", "INVENTORY_VIEW", "INVENTORY_RECEIVE"), false, true, false),
             1L, 2L, "customer");
         assertReceiveDenied(
             new AuthorizationContext.Context(
@@ -50,7 +50,7 @@ class StockReceivingServiceAuthorizationBoundaryTest {
     void listRejectsCustomerActorsAndForgedTenantOrBranchBeforeRepositoryRead() {
         assertListDenied(
             new AuthorizationContext.Context(
-                "customer", null, null, null, Set.of("CUSTOMER"), false, true, false),
+                "customer", null, null, null, Set.of("CUSTOMER", "INVENTORY_VIEW", "INVENTORY_RECEIVE"), false, true, false),
             1L, 2L);
         assertListDenied(vendor(), 9L, 2L);
         assertListDenied(vendor(), 1L, 9L);

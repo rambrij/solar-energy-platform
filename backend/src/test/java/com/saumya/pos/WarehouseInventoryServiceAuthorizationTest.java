@@ -92,6 +92,38 @@ class WarehouseInventoryServiceAuthorizationTest {
     }
 
     @Test
+    void customerActorWithForgedInventoryPermissionsIsDeniedBeforeAnyWarehouseReadOrMutation() {
+        JdbcTemplate jdbc=mock(JdbcTemplate.class);
+        AuthorizationContext authorization=mock(AuthorizationContext.class);
+        org.springframework.context.ApplicationEventPublisher events =
+            mock(org.springframework.context.ApplicationEventPublisher.class);
+        when(authorization.current()).thenReturn(new AuthorizationContext.Context(
+            "customer",null,null,null,
+            Set.of("CUSTOMER","INVENTORY_VIEW","INVENTORY_TRANSFER"),false,true,false));
+        WarehouseInventoryService service=new WarehouseInventoryService(
+            jdbc,authorization,Clock.systemUTC(),events);
+
+        assertForbidden(service::warehouses);
+        assertForbidden(()->service.warehouseStock(7));
+        assertForbidden(service::transfers);
+        assertForbidden(()->service.transfer("transfer-1"));
+        assertForbidden(()->service.createWarehouse("MAIN","Main Warehouse","reason"));
+        assertForbidden(()->service.updateWarehouse(7,0,"Main Warehouse",true,"reason"));
+        assertForbidden(()->service.createTransfer("command-key-03","BRANCH",null,
+            "BRANCH",null,20,7,3,"reason"));
+        assertForbidden(()->service.createTransfer("command-key-04","BRANCH",null,
+            "BRANCH",null,20,7,3,"reason",java.util.List.of("SERIAL-1")));
+        assertForbidden(()->service.approve("transfer-1",0,"reason"));
+        assertForbidden(()->service.cancel("transfer-1",0,"reason"));
+        assertForbidden(()->service.dispatch("transfer-1",0,"reason"));
+        assertForbidden(()->service.receive("transfer-1",0,1,true,"receipt-key-03","reason"));
+        assertForbidden(()->service.receive("transfer-1",0,1,true,"receipt-key-04","reason",
+            java.util.List.of("SERIAL-1")));
+
+        verifyNoInteractions(jdbc,events);
+    }
+
+    @Test
     void warehouseStockLookupCannotResolveSameTenantWarehouseFromAnotherBranch() {
         JdbcTemplate jdbc=mock(JdbcTemplate.class);
         AuthorizationContext authorization=mock(AuthorizationContext.class);

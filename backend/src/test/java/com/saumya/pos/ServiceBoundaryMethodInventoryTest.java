@@ -428,7 +428,7 @@ class ServiceBoundaryMethodInventoryTest {
             String[] cells = line.split("\\|", -1);
             if (cells.length < 7) continue;
             String methodKey = cells[1].trim().replace(String.valueOf((char) 96), "");
-            String interpretation = cells[5].trim().replace(String.valueOf((char) 96), "");
+            String interpretation = cells[5].replace(String.valueOf((char) 96), "").trim();
             if (!interpretation.startsWith("DIRECT")) continue;
 
             int separator = methodKey.lastIndexOf('#');
@@ -687,7 +687,7 @@ class ServiceBoundaryMethodInventoryTest {
             if (!line.startsWith("| `InventoryService#")) continue;
             String[] cells = line.split("\\|", -1);
             assertThat(cells).hasSizeGreaterThan(6);
-            String interpretation = cells[5].trim().replace(String.valueOf((char) 96), "");
+            String interpretation = cells[5].replace(String.valueOf((char) 96), "").trim();
             if (!interpretation.startsWith("DIRECT")) continue;
 
             String methodKey = cells[1].trim().replace(String.valueOf((char) 96), "");

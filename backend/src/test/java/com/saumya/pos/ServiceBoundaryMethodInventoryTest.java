@@ -4796,7 +4796,7 @@ class ServiceBoundaryMethodInventoryTest {
 
         Set<String> observed = new TreeSet<>();
         for (String row : methodRows) {
-            String[] cells = row.split("\\\\|", -1);
+            String[] cells = row.split("\\|", -1);
             assertThat(cells).hasSize(7);
             String methodKey = cells[1].trim().replace(tick, "");
             observed.add(methodKey);

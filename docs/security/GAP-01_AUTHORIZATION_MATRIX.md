@@ -1169,3 +1169,11 @@ For every future public service method: add the method to §9, add its exact `Te
 - It scans production Java call sites and pins the nine controller entry points to PaymentCheckoutController and the two evidence verification/finalization ports to TenderReviewService. It also verifies the controller's CUSTOMER/POS permissions, conditional tender grants, and that TenderReviewService verifies evidence before finalization.
 - Existing per-operation tests continue to check missing POS_SALE_CREATE and CASH/EXTERNAL tender grants before tenant-qualified order/tender reads; persisted Branch A/B, cross-branch and unassigned-register selector cases remain separately linked.
 - This is a bounded INV-SVC-008 evidence increment only. INV-SVC-007's complete tenant × branch × resource × assignment × lifecycle cross-product and the remaining public-method audits are still open. INV-SVC-008 and GAP-01 remain **IN PROGRESS — NOT ACCEPTANCE-COMPLETE**.
+
+
+### 10.119 POS service exact HTTP 403 method evidence — 2026-12-10
+
+- Strengthened the 32-method `PosService` direct-denial gate (including all three `close` overloads) to require an exact HTTP 403 assertion in the referenced test body and zero JDBC interactions.
+- Updated all 35 denied invocations in `PosServiceBoundaryTest` to assert `ResponseStatusException.getStatusCode().value() == 403`. The test covers wrong actor, wrong customer identity, missing operation grant, register/session guard and trusted internal POS port denial paths.
+- The `SVC-074` / `EVID-074` mapping remains anchored to `PosServiceBoundaryTest` and `ServiceBoundaryMethodInventoryTest#posServiceMethodEvidencePairsInvocationDenialAndNoSideEffects`; the structural gate now rejects a method row whose linked test only throws an exception without proving exact 403.
+- This is a bounded INV-SVC-008 quality increment. It does not expand permissions or change production authorization, session/register assignment, tenant/branch isolation or POS workflows. INV-SVC-007 and GAP-01 remain **IN PROGRESS — NOT ACCEPTANCE-COMPLETE**.

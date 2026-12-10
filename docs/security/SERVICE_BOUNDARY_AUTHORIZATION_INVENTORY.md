@@ -1273,7 +1273,7 @@ No production authorization behavior, schema, migration, FK definition or busine
 
 ### 10.115 MarketplaceEnquiryService method-by-method denial and persisted scope evidence — 2026-12-10
 
-- Added \`ServiceBoundaryMethodInventoryTest#marketplaceEnquiryServiceMethodsPairDenialsWithPersistedScopeEvidence\` to bind all eight MarketplaceEnquiryService method rows, including both \`leads\` overloads, to their exact consent, actor, LEAD_VIEW, LEAD_ASSIGN and LEAD_UPDATE tests.
+- Added `ServiceBoundaryMethodInventoryTest#marketplaceEnquiryServiceMethodsPairDenialsWithPersistedScopeEvidence` to bind all eight MarketplaceEnquiryService method rows, including both `leads` overloads, to their exact consent, actor, LEAD_VIEW, LEAD_ASSIGN and LEAD_UPDATE tests.
 - The gate verifies denial before enquiry/repository, JDBC and audit collaborators; it also pins the positive tenant-bound inbox path and the delegated customer-consent context restoration.
 - Linked the method gate to the persisted same-role assigned-lead selector fixture and the global-customer cross-vendor Marketplace request/survey fixture in EVID-009, the eight method crosswalk rows and the §9 component inventory.
 - This is a bounded INV-SVC-008/GAP-01 evidence increment. The complete protected-resource role × tenant × branch × assigned-resource × operation × lifecycle matrix remains open under INV-SVC-007; no production permission, route, tenant resolution, customer ownership rule or business workflow changed.

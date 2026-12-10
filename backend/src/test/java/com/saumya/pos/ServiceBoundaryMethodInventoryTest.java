@@ -3387,6 +3387,176 @@ class ServiceBoundaryMethodInventoryTest {
     }
 
 
+
+    @Test
+    void vendorSiteSurveyServiceMethodsPairAssignmentDenialsWithPersistedSelectorEvidence() throws Exception {
+        String gateRef = "ServiceBoundaryMethodInventoryTest#vendorSiteSurveyServiceMethodsPairAssignmentDenialsWithPersistedSelectorEvidence";
+        Path inventory = locateInventory();
+        Path repositoryRoot = inventory.getParent().getParent().getParent();
+        Path testRoot = repositoryRoot.resolve("backend/src/test/java");
+        Path serviceTestFile = testRoot.resolve(
+            "com/saumya/pos/marketplace/VendorSiteSurveyServiceAuthorizationBoundaryTest.java");
+        Path runtimeTestFile = testRoot.resolve(
+            "com/saumya/pos/RuntimeAuthorizationPersistedRoleTest.java");
+        Path implementationFile = repositoryRoot.resolve(
+            "backend/src/main/java/com/saumya/pos/marketplace/VendorSiteSurveyService.java");
+        Path matrix = inventory.getParent().resolve("GAP-01_AUTHORIZATION_MATRIX.md");
+        assertThat(serviceTestFile).isRegularFile();
+        assertThat(runtimeTestFile).isRegularFile();
+        assertThat(implementationFile).isRegularFile();
+        assertThat(matrix).isRegularFile();
+
+        String serviceTests = Files.readString(serviceTestFile);
+        String runtimeTests = Files.readString(runtimeTestFile);
+        String implementation = Files.readString(implementationFile);
+        Map<String,List<String>> methodTests = Map.of(
+            "list",List.of(
+                "customerCannotReadVendorSurveysBeforeAnyTenantQuery",
+                "surveyReadRequiresDedicatedPermissionBeforeQuerying",
+                "employeeListUsesOnlyAuthenticatedTenantAndOwnAssignment"),
+            "create",List.of(
+                "employeeCannotScheduleSurveyAgainstAnotherEmployeesLead",
+                "managerCanScheduleSurveyOnlyForLeadInItsAuthenticatedTenant",
+                "createAndUpdateRequireLeadUpdateBeforeAnyRepositoryOrAuditAccess"),
+            "update",List.of(
+                "employeeCannotUpdateAnotherEmployeesSurvey",
+                "createAndUpdateRequireLeadUpdateBeforeAnyRepositoryOrAuditAccess"));
+        Map<String,List<String>> persistedTests = Map.of(
+            "list",List.of("persistedLeadAndSiteSurveyAssignmentRestrictSameRolePeersOnSelectors"));
+        Map<String,String> classifications = Map.of(
+            "list","DIRECT DENIAL + ASSIGNMENT FILTER",
+            "create","DIRECT DENIAL + LEAD OWNERSHIP",
+            "update","DIRECT DENIAL + ASSIGNMENT FILTER");
+
+        String customerListDenial = referencedTestBody(
+            serviceTests,"customerCannotReadVendorSurveysBeforeAnyTenantQuery");
+        assertThat(customerListDenial).contains(
+            ".list()","HttpStatus.FORBIDDEN","verifyNoInteractions(surveys,enquiries,audit)");
+        String permissionListDenial = referencedTestBody(
+            serviceTests,"surveyReadRequiresDedicatedPermissionBeforeQuerying");
+        assertThat(permissionListDenial).contains(
+            ".list()","CRM_NOTE_VIEW","HttpStatus.FORBIDDEN",
+            "verifyNoInteractions(surveys,enquiries,audit)");
+        String assignedList = referencedTestBody(
+            serviceTests,"employeeListUsesOnlyAuthenticatedTenantAndOwnAssignment");
+        assertThat(assignedList).contains(
+            ".list()","findTop100ByTenantIdAndAssignedToOrderByScheduledAtDescIdDesc(71L",
+            "verify(audit).recordSiteSurveyRead()");
+        String foreignLead = referencedTestBody(
+            serviceTests,"employeeCannotScheduleSurveyAgainstAnotherEmployeesLead");
+        assertThat(foreignLead).contains(
+            ".create(44L,request)","HttpStatus.NOT_FOUND","verifyNoInteractions(surveys,audit)");
+        String managerCreate = referencedTestBody(
+            serviceTests,"managerCanScheduleSurveyOnlyForLeadInItsAuthenticatedTenant");
+        assertThat(managerCreate).contains(
+            ".create(44L,request)","LEAD_ASSIGN","recordSiteSurveyMutation(9L,\"SITE_SURVEY_CREATED\"");
+        String employeeUpdate = referencedTestBody(
+            serviceTests,"employeeCannotUpdateAnotherEmployeesSurvey");
+        assertThat(employeeUpdate).contains(
+            ".update(9L,request)","HttpStatus.NOT_FOUND","verifyNoInteractions(audit)");
+        String missingUpdateGrant = referencedTestBody(
+            serviceTests,"createAndUpdateRequireLeadUpdateBeforeAnyRepositoryOrAuditAccess");
+        assertThat(missingUpdateGrant).contains(
+            "service.create(44L,null)","service.update(9L,null)",
+            "HttpStatus.FORBIDDEN","verifyNoInteractions(surveys,enquiries,audit)");
+
+        int listStart = implementation.indexOf("public List<View> list()");
+        int createStart = implementation.indexOf("public View create(long enquiryId,Create request)");
+        int updateStart = implementation.indexOf("public View update(long id,Update request)");
+        int helperStart = implementation.indexOf("private void requireFutureAppointment");
+        assertThat(listStart).isGreaterThanOrEqualTo(0);
+        assertThat(createStart).isGreaterThan(listStart);
+        assertThat(updateStart).isGreaterThan(createStart);
+        assertThat(helperStart).isGreaterThan(updateStart);
+        String listBody = implementation.substring(listStart,createStart);
+        String createBody = implementation.substring(createStart,updateStart);
+        String updateBody = implementation.substring(updateStart,helperStart);
+        String membershipGuard = "actor.requireVendorMembership();";
+        String leadViewGuard = "actor.requirePermission(" + (char)34 + "LEAD_VIEW" + (char)34 + ");";
+        String leadUpdateGuard = "actor.requirePermission(" + (char)34 + "LEAD_UPDATE" + (char)34 + ");";
+        assertThat(listBody).contains(membershipGuard,leadViewGuard,
+            "findTop100ByTenantIdOrderByScheduledAtDescIdDesc(actor.tenantId())",
+            "findTop100ByTenantIdAndAssignedToOrderByScheduledAtDescIdDesc(");
+        assertThat(listBody.indexOf(leadViewGuard)).isLessThan(
+            listBody.indexOf("surveys.findTop100ByTenantId"));
+        assertThat(createBody).contains(membershipGuard,leadUpdateGuard,
+            "findByTenantIdAndIdForUpdate(actor.tenantId(),enquiryId)",
+            "requireLeadScope(actor,lead)");
+        assertThat(createBody.indexOf(leadUpdateGuard)).isLessThan(
+            createBody.indexOf("enquiries.findByTenantIdAndIdForUpdate"));
+        assertThat(updateBody).contains(membershipGuard,leadUpdateGuard,
+            "findByTenantIdAndIdForUpdate(actor.tenantId(),id)",
+            "requireSurveyScope(actor,survey)");
+        assertThat(updateBody.indexOf(leadUpdateGuard)).isLessThan(
+            updateBody.indexOf("surveys.findByTenantIdAndIdForUpdate"));
+        assertThat(implementation).contains(
+            "!actor.hasPermission(" + (char)34 + "LEAD_ASSIGN" + (char)34 + ")",
+            "Objects.equals(lead.assignedTo(),actor.username())",
+            "actor.username().equals(survey.assignedTo())");
+
+        String persistedScope = referencedTestBody(
+            runtimeTests,"persistedLeadAndSiteSurveyAssignmentRestrictSameRolePeersOnSelectors");
+        assertThat(persistedScope).contains(
+            "LEAD_VIEW","LEAD_ASSIGN","insertSurvey",
+            "get(\"/api/v1/vendor/site-surveys\")",
+            "primarySurveys","peerSurveys","primarySurveyId","peerSurveyId");
+
+        String tick = String.valueOf((char)96);
+        List<String> rows = Files.readAllLines(matrix);
+        int start = rows.indexOf("## 5. Method-level evidence crosswalk");
+        int end = rows.indexOf("## 6. INV-SVC-008 method-level acceptance rules");
+        assertThat(start).isGreaterThanOrEqualTo(0);
+        assertThat(end).isGreaterThan(start);
+        Set<String> observed = new TreeSet<>();
+        int checkedRows = 0;
+        for (String line : rows.subList(start,end)) {
+            if (!line.startsWith("| " + tick + "VendorSiteSurveyService#")) continue;
+            String[] cells = line.split("\\|",-1);
+            assertThat(cells).hasSize(7);
+            String methodKey = cells[1].trim().replace(tick,"");
+            String methodName = methodKey.substring(methodKey.lastIndexOf('#')+1);
+            List<String> required = methodTests.get(methodName);
+            assertThat(required).as("method evidence definition for %s",methodKey).isNotNull();
+            assertThat(cells[4]).contains(gateRef);
+            assertThat(cells[5].trim().replace(tick,""))
+                .startsWith(classifications.get(methodName));
+            for (String testMethod : required) {
+                String body = referencedTestBody(serviceTests,testMethod);
+                assertThat(body).as("checked-in boundary test %s",testMethod).isNotNull();
+                assertThat(invocationOrReference(body,methodName))
+                    .as("%s must be exercised by %s",methodKey,testMethod).isTrue();
+                assertThat(cells[4]).contains(
+                    "VendorSiteSurveyServiceAuthorizationBoundaryTest#"+testMethod);
+            }
+            for (String testMethod : persistedTests.getOrDefault(methodName,List.of())) {
+                String body = referencedTestBody(runtimeTests,testMethod);
+                assertThat(body).as("persisted selector evidence %s",testMethod).isNotNull();
+                assertThat(cells[4]).contains(
+                    "RuntimeAuthorizationPersistedRoleTest#"+testMethod);
+            }
+            observed.add(methodKey);
+            checkedRows++;
+        }
+        assertThat(checkedRows).isEqualTo(3);
+        assertThat(observed).containsExactlyInAnyOrder(
+            "VendorSiteSurveyService#list",
+            "VendorSiteSurveyService#create",
+            "VendorSiteSurveyService#update");
+
+        String evidenceRow = rows.stream()
+            .filter(line -> line.startsWith("| " + tick + "EVID-010" + tick + " |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing VendorSiteSurveyService EVID-010 row"));
+        assertThat(evidenceRow).contains(gateRef,
+            "RuntimeAuthorizationPersistedRoleTest#persistedLeadAndSiteSurveyAssignmentRestrictSameRolePeersOnSelectors");
+        String inventoryText = Files.readString(inventory);
+        String serviceRow = inventoryText.lines()
+            .filter(line -> line.startsWith("| VendorSiteSurveyService |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing VendorSiteSurveyService inventory row"));
+        assertThat(serviceRow).contains(gateRef,
+            "RuntimeAuthorizationPersistedRoleTest#persistedLeadAndSiteSurveyAssignmentRestrictSameRolePeersOnSelectors");
+    }
+
+
     @Test
     void everyPersistedRuntimeScenarioHasAnExplicitActorProfile() throws Exception {
         Path inventory = locateInventory();

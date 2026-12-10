@@ -77,4 +77,24 @@ class PosCatalogServiceAuthorizationBoundaryTest {
         verify(stock, times(2)).requirePosStockScope(7L, 12L);
         verifyNoInteractions(products, catalogue);
     }
+    @Test
+    void customerActorWithForgedPosViewCannotInvokeSearchOrScanBeforeAnyDataAccess() {
+        AuthorizationContext auth = mock(AuthorizationContext.class);
+        when(auth.current()).thenReturn(new AuthorizationContext.Context(
+            "customer", null, null, null,
+            Set.of("CUSTOMER", "POS_VIEW", "INVENTORY_VIEW"), false, true, false));
+        PosCatalogRepository products = mock(PosCatalogRepository.class);
+        CatalogService catalogue = mock(CatalogService.class);
+        InventoryService stock = mock(InventoryService.class);
+        PosCatalogService service = new PosCatalogService(products, catalogue, auth, stock);
+
+        assertThatThrownBy(() -> service.search(7L, 12L, "", "all", "", "name", false, 0, 20))
+            .isInstanceOf(ResponseStatusException.class)
+            .hasFieldOrPropertyWithValue("status", HttpStatus.FORBIDDEN);
+        assertThatThrownBy(() -> service.scan(7L, 12L, "SKU-1"))
+            .isInstanceOf(ResponseStatusException.class)
+            .hasFieldOrPropertyWithValue("status", HttpStatus.FORBIDDEN);
+
+        verifyNoInteractions(products, catalogue, stock);
+    }
 }

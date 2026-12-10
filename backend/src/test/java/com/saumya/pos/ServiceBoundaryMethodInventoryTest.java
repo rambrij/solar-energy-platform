@@ -3454,6 +3454,7 @@ class ServiceBoundaryMethodInventoryTest {
 
     @Test
     void tenantSubscriptionServiceMethodsPairPlatformPermissionDenialsAndTenantScopedReads() throws Exception {
+        String gateRef = "ServiceBoundaryMethodInventoryTest#tenantSubscriptionServiceMethodsPairPlatformPermissionDenialsAndTenantScopedReads";
         Path inventory = locateInventory();
         Path repositoryRoot = inventory.getParent().getParent().getParent();
         Path testRoot = repositoryRoot.resolve("backend/src/test/java");

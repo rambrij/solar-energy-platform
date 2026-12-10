@@ -1211,3 +1211,9 @@ No production authorization behavior, schema, migration, FK definition or busine
 - Mirrored the new persisted warehouse-transfer lifecycle test anchor into EVID-062 and the eight-method platform subscription gate into EVID-085, keeping each evidence set aligned with its §9 component inventory.
 - Corrected the documented actor profile total to 47 as reported by runtime-authorization-matrix.json; scenario total remains 190 and controller operation-policy total remains 285.
 - This is test and assurance-documentation correction only. It does not change production authorization, permissions, tenant/branch selectors, transfer lifecycle rules, subscription policy, API, route or schema.
+
+
+### 10.105 Subscription method-evidence gate compile correction — 2026-12-10
+
+- Declared the exact test-gate crosswalk reference as a local constant within the eight-method subscription evidence test after CI identified the missing declaration at test-compile time.
+- The evidence assertions and mapped test methods are unchanged; no production authorization or subscription behavior changed.

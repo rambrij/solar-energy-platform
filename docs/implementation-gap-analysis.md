@@ -1285,3 +1285,10 @@ The gate is linked from the 13 GAP-01 crosswalk rows, both component inventory s
 - The same workflow also identified that the new warehouse lifecycle method reference had been added to the §9 service inventory but not mirrored in evidence set EVID-062. Reconciled that reference. Updated the platform-subscription method-evidence gate into EVID-085 and corrected the actor-profile total to the actual runtime JSON count (47).
 - The H2 and MySQL runs for the earlier commit failed on the fixture error and evidence index. The corrected changes require a fresh exact-head workflow before their evidence is treated as passing.
 - GAP-01, INV-SVC-007 and INV-SVC-008 remain IN PROGRESS — NOT ACCEPTANCE-COMPLETE.
+
+
+## 126. GAP-01 subscription method-gate compile correction — 2026-12-10
+
+- The first build of the new subscription method-evidence gate caught an undeclared local gate-reference identifier. Added the exact `ServiceBoundaryMethodInventoryTest#tenantSubscriptionServiceMethodsPairPlatformPermissionDenialsAndTenantScopedReads` reference to the test method.
+- This is a test compile correction only; it does not change the eight method policies, permissions, tenant scope, subscription state transitions, API, or persistence.
+- The latest full workflow must pass before the new method evidence is counted as verified. GAP-01 / INV-SVC-007 / INV-SVC-008 remain IN PROGRESS.

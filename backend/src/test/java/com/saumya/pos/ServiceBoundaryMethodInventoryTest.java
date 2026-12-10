@@ -3277,7 +3277,7 @@ class ServiceBoundaryMethodInventoryTest {
             "service.list(0, 20)","service.create(null)","service.update(101L, null)",
             "verifyNoInteractions(packages, items, products, sequences, events, catalog, images)");
         assertThat(authorizationTests).contains(
-            "hasFieldOrPropertyWithValue(\"status\", HttpStatus.FORBIDDEN)");
+            "error.getStatusCode()", ".isEqualTo(HttpStatus.FORBIDDEN)");
         String publicDenials = referencedTestBody(
             authorizationTests,"publicPackageReadsRejectAnUnselectedSellerBeforePackageOrComponentReads");
         assertThat(publicDenials).contains(

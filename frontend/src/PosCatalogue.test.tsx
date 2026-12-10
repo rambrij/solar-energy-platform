@@ -1,4 +1,4 @@
-import { cleanup,fireEvent,render,screen,waitFor } from '@testing-library/react';
+import { act,cleanup,fireEvent,render,screen,waitFor } from '@testing-library/react';
 import { afterEach,expect,it,vi } from 'vitest';
 import PosCatalogue,{type PosProduct} from './PosCatalogue';
 import { api,ApiError } from './api';
@@ -44,4 +44,24 @@ it('ignores a stale page response after a newer branch filter read completes',as
 
 it('selects audit reference without adding a bill line or fetching audit data',async()=>{
  const audit=vi.fn();vi.mocked(api).mockResolvedValue(page);render(<PosCatalogue {...props} onPromotionHistory={audit}/>);fireEvent.click(await screen.findByText('Discount history for Panel'));expect(audit).toHaveBeenCalledWith(1);expect(props.onAdd).not.toHaveBeenCalled();expect(vi.mocked(api).mock.calls.some(([path])=>path.includes('/history'))).toBe(false);
+});
+
+it('releases an abandoned scan lock and ignores the response after leaving the catalogue',async()=>{
+ let completeScan!:(value:PosProduct)=>void;
+ vi.mocked(api).mockImplementation(async path=>path.startsWith('/catalogue/scan?')
+  ?new Promise(resolve=>{completeScan=resolve;})
+  :page);
+ const view=render(<PosCatalogue {...props}/>);
+ await screen.findByText('Add Panel');
+ const input=screen.getByLabelText('Search name, SKU or scan barcode');
+ fireEvent.change(input,{target:{value:'123'}});
+ fireEvent.submit(input.closest('form')!);
+ fireEvent.submit(input.closest('form')!);
+ expect(vi.mocked(api).mock.calls.filter(([path])=>path.startsWith('/catalogue/scan?'))).toHaveLength(1);
+ expect(props.onBusyChange.mock.calls).toEqual([[true]]);
+ view.unmount();
+ expect(props.onBusyChange.mock.calls).toEqual([[true],[false]]);
+ await act(async()=>completeScan(product));
+ expect(props.onAdd).not.toHaveBeenCalled();
+ expect(props.onBusyChange.mock.calls).toEqual([[true],[false]]);
 });

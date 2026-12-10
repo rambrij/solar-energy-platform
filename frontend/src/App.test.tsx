@@ -1,4 +1,4 @@
-import {render,screen,fireEvent,waitFor,cleanup} from '@testing-library/react';
+import {act,render,screen,fireEvent,waitFor,cleanup} from '@testing-library/react';
 import {afterEach,beforeEach,expect,it,vi} from 'vitest';
 import App from './App';
 import {api,ApiError,vendorApi} from './api';
@@ -247,4 +247,27 @@ it('blocks a direct Enquiries URL without lead access',()=>{
  expect(screen.queryByRole('heading',{name:'Enquiries',level:1})).toBeNull();
  expect(screen.queryByRole('link',{name:'Enquiries'})).toBeNull();
  expect(vendorApi).not.toHaveBeenCalledWith('/leads');
+});
+
+it('keeps the bill usable when a cashier leaves an unfinished barcode lookup', async () => {
+ retailMock();
+ const original = vi.mocked(api).getMockImplementation()!;
+ const product = { id: 1, name: 'Panel', sku: 'P1', barcode: '123', price: 90, tax_rate: 10, quantity: 2 };
+ let finishScan!: (value: typeof product) => void;
+ vi.mocked(api).mockImplementation((path, body, key) => path.startsWith('/catalogue/scan?')
+  ? new Promise(resolve => { finishScan = resolve; })
+  : original(path, body, key));
+
+ render(<App/>);
+ fireEvent.click(await screen.findByText('Add Panel'));
+ const search = screen.getByLabelText('Search name, SKU or scan barcode');
+ fireEvent.change(search, { target: { value: '123' } });
+ fireEvent.submit(search.closest('form')!);
+
+ visitPos('/vendor/pos/current-sale');
+ const cash = await screen.findByLabelText('Cash received') as HTMLInputElement;
+ expect(cash.disabled).toBe(false);
+ await act(async () => finishScan(product));
+ expect(screen.getByText('1 items')).toBeTruthy();
+ expect(cash.disabled).toBe(false);
 });

@@ -9,8 +9,13 @@ export default function PosCatalogue({locked,canCreateSale,quantities,revision,o
  const [search,setSearch]=useState(''),[query,setQuery]=useState(''),[category,setCategory]=useState('all'),[sort,setSort]=useState('name'),[stockOnly,setStockOnly]=useState(false),[page,setPage]=useState(0),[retry,setRetry]=useState(0);
  const [brand,setBrand]=useState('');
  const [result,setResult]=useState<Page>(),[loaded,setLoaded]=useState(''),[error,setError]=useState(''),[notice,setNotice]=useState(''),[scanning,setScanning]=useState(false),[focusRequested,setFocusRequested]=useState(false);
- const input=useRef<HTMLInputElement>(null),alive=useRef(true);
- useEffect(()=>{alive.current=true;return()=>{alive.current=false;};},[]);
+ const input=useRef<HTMLInputElement>(null),scanPending=useRef<symbol|null>(null);
+ useEffect(()=>()=>{
+  if(scanPending.current){
+   scanPending.current=null;
+   onBusyChange(false);
+  }
+ },[onBusyChange]);
  useEffect(()=>{if(focusRequested&&!scanning&&!locked){input.current?.focus();input.current?.select();setFocusRequested(false);}},[focusRequested,scanning,locked]);
  useEffect(()=>{if(search.trim()===query)return;const timer=setTimeout(()=>{setQuery(search.trim());setPage(0);},250);return()=>clearTimeout(timer);},[search,query]);
  const key=JSON.stringify([query,category,brand,sort,stockOnly,page,revision,retry]);
@@ -25,10 +30,10 @@ export default function PosCatalogue({locked,canCreateSale,quantities,revision,o
   if(!onAdd(product)){setNotice('Sale is locked or the bill line limit was reached.');return;}
   setNotice(`Added ${product.name}`);if(scan){setSearch('');setQuery('');setCategory('all');setBrand('');setPage(0);setFocusRequested(true);}
  }
- async function scan(event:React.FormEvent){event.preventDefault();if(locked||!canCreateSale||scanning||!search.trim())return;setScanning(true);onBusyChange(true);setNotice('');
-  try{const product:PosProduct=await api(`/catalogue/scan?${new URLSearchParams({code:search.trim()})}`);if(alive.current)add(product,true);}
-  catch(e){if(alive.current)setNotice(e instanceof ApiError&&e.status===404?'No exact SKU or barcode match. Use product search and Add.':e instanceof ApiError&&e.status===409?'More than one barcode match. Select the correct product.':e instanceof ApiError&&e.status===400?'Enter a SKU or barcode up to 80 characters, or use product search and Add.':'Scan lookup was not confirmed. Retry the scan; no item was added.');}
-  finally{if(alive.current){setScanning(false);setFocusRequested(true);onBusyChange(false);}}
+ async function scan(event:React.FormEvent){event.preventDefault();if(locked||!canCreateSale||scanPending.current||!search.trim())return;const request=Symbol();scanPending.current=request;setScanning(true);onBusyChange(true);setNotice('');
+  try{const product:PosProduct=await api(`/catalogue/scan?${new URLSearchParams({code:search.trim()})}`);if(scanPending.current===request)add(product,true);}
+  catch(e){if(scanPending.current===request)setNotice(e instanceof ApiError&&e.status===404?'No exact SKU or barcode match. Use product search and Add.':e instanceof ApiError&&e.status===409?'More than one barcode match. Select the correct product.':e instanceof ApiError&&e.status===400?'Enter a SKU or barcode up to 80 characters, or use product search and Add.':'Scan lookup was not confirmed. Retry the scan; no item was added.');}
+  finally{if(scanPending.current===request){scanPending.current=null;setScanning(false);setFocusRequested(true);onBusyChange(false);}}
  }
  return <section id="checkout" className="catalogue-panel" aria-label="POS catalogue" aria-busy={loading||scanning}><div className="section-heading"><h2>Solar essentials</h2><span className="badge">{result?.catalogueTotal??0} products</span></div>
  <form className="barcode-search" onSubmit={scan}><label>Search name, SKU or scan barcode <input ref={input} autoComplete="off" maxLength={120} disabled={scanning} value={search} placeholder="Scan barcode or enter SKU, then press Enter" onChange={e=>setSearch(e.target.value)}/></label>{canCreateSale&&<button disabled={locked||scanning||!search.trim()}>{scanning?'Checking code...':'Add exact match'}</button>}</form>{notice&&<p role="status" className="scan-notice">{notice}</p>}

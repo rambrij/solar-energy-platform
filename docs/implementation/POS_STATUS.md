@@ -80,9 +80,9 @@ POS-028/POS-033/POS-040 now include a scoped, read-only JPA worklist beyond the 
 
 POS-022/POS-023/POS-025/POS-040 now include a cashier-owned, assigned-branch paged JPA history of recorded CLOSED drawer snapshots. UTC close-date/session-prefix filters, deterministic paging and a read-only responsive screen preserve saved command recovery. V16 adds an index only; pending-review and other-cashier shifts are excluded. See [CLOSED_SHIFT_HISTORY.md](CLOSED_SHIFT_HISTORY.md).
 
-## Marketplace vendor discovery increment
+## Marketplace seller selection
 
-Marketplace vendor selection now uses an anonymous bounded JPA directory with name/slug substring search, stable name/ID pages and public-card projections. The responsive UI preserves the selected storefront/cart and existing explicit vendor-switch controls; the legacy vendor-list API remains compatible. No schema or payment-policy change is introduced. See [VENDOR_DIRECTORY.md](VENDOR_DIRECTORY.md).
+Public catalogue and shopping are restricted to the active vendor selected by Platform Administration. Other vendors use their authenticated POS workspace. Seller selection and archived cart eligibility follow the approved sales-channel policy in both requirements documents.
 
 ## Responsive navigation increment
 
@@ -114,4 +114,8 @@ DOC-001/DOC-003/POS-026/POS-027/POS-036/POS-040 now include a documents-owned Op
 
 ## Vendor payment and customer receipt increments
 
-Reserved ONLINE checkout supports default-disabled, explicitly labelled vendor-scoped simulation, durable attempts, exact retries, current-read locks under MySQL REPEATABLE READ, atomic shared stock/invoice completion and cart preservation. IN_STORE tender preparation and independent supervisor confirmation are documented in [TERMINAL_TENDER_VERIFICATION.md](TERMINAL_TENDER_VERIFICATION.md). See [VENDOR_PAYMENT_CHECKOUT.md](VENDOR_PAYMENT_CHECKOUT.md). Paid online orders also expose customer-owned saved receipt/invoice details and audited printable copies without financial writes; see [ONLINE_RECEIPTS.md](ONLINE_RECEIPTS.md). Live provider collection, split tender and original-provider refunds remain required release work.
+Reserved ONLINE checkout supports default-disabled, explicitly labelled vendor-scoped simulation, durable attempts, exact retries, current-read locks under MySQL REPEATABLE READ, atomic shared stock/invoice completion and cart preservation. IN_STORE tender preparation and independent supervisor confirmation are documented in [TERMINAL_TENDER_VERIFICATION.md](TERMINAL_TENDER_VERIFICATION.md). See [VENDOR_PAYMENT_CHECKOUT.md](VENDOR_PAYMENT_CHECKOUT.md). Paid online orders also expose customer-owned saved receipt/invoice details and audited printable copies without financial writes; see [ONLINE_RECEIPTS.md](ONLINE_RECEIPTS.md). The reserved POS workflow records split tenders with independent supervisor verification for terminal tenders. Provider-backed settlement and original-provider refunds require a provider integration. Payment and WhatsApp remain mock-only for this delivery.
+
+## Commercial MVP acceptance
+
+See the [POS acceptance traceability](POS_ACCEPTANCE_TRACEABILITY.md) for the POS-001–046 test entry points and unresolved verification.

@@ -1081,3 +1081,10 @@ For every future public service method: add the method to §9, add its exact `Te
 - Mirrored the same test anchor into the shared `EVID-087` set so it matches the TenantService component row and all relevant method-level rows.
 - The previous increment had already added the anchor to the `allowsOnline` row and §9 component evidence. This increment closes the remaining `selectedOnlineVendor` and evidence-set references.
 - No production code, permission, seller selection, route, schema or business rule changed. The next exact-head H2/MySQL 8.4 workflow must verify the updated evidence checks.
+
+### 10.102 MarketplaceEnquiryService method-level denial and persisted scope gate — 2026-12-10
+
+- Added `ServiceBoundaryMethodInventoryTest#marketplaceEnquiryServiceMethodsPairDenialsWithPersistedScopeEvidence` and linked it to all eight MarketplaceEnquiryService method entries, including both `leads` overloads.
+- The gate ties public submission consent, delegated customer identity, vendor inbox permission and tenant checks, lead assignment/status grants, and the persisted same-role lead/survey and cross-vendor customer request fixtures to their exact test bodies.
+- EVID-009, the method crosswalk, and the §9 service inventory now share the gate and persisted scope references. No production authorization, membership, customer ownership, routes, or business rules changed.
+- This is a bounded INV-SVC-008/GAP-01 increment. The full INV-SVC-007 actor × role × tenant × branch × assigned-resource × operation × lifecycle cross-product remains open.

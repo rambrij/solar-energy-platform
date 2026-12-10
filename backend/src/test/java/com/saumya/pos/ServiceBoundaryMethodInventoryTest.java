@@ -5202,4 +5202,165 @@ class ServiceBoundaryMethodInventoryTest {
             .findFirst().orElseThrow(() -> new AssertionError("Missing AuthenticationService inventory row"));
         assertThat(componentRow).contains(gate);
     }
+    @Test
+    void platformAdminMethodsPairExact403WithPlatformActorAndControllerCallerEvidence() throws Exception {
+        Path inventory=locateInventory();
+        Path repositoryRoot=inventory.getParent().getParent().getParent();
+        Path productionRoot=repositoryRoot.resolve("backend/src/main/java");
+        Path testRoot=repositoryRoot.resolve("backend/src/test/java");
+        Path matrix=inventory.getParent().resolve("GAP-01_AUTHORIZATION_MATRIX.md");
+
+        String directTests=Files.readString(testRoot.resolve(
+            "com/saumya/pos/platform/PlatformAdminServiceAuthorizationTest.java"));
+        String service=Files.readString(productionRoot.resolve(
+            "com/saumya/pos/platform/PlatformAdminService.java"));
+        String controller=Files.readString(productionRoot.resolve(
+            "com/saumya/pos/platform/PlatformAdminController.java"));
+        String authorization=Files.readString(productionRoot.resolve(
+            "com/saumya/pos/security/PlatformAuthorization.java"));
+
+        assertThat(directTests).contains(
+            "everyPlatformAdminMethodRejectsVendorActorWithExact403BeforeCollaboratorAccess",
+            "tenantUpdateRequiresTenantUpdatePermissionBeforeTenantReadsOrWrites",
+            "tenantTransitionRequiresTheSpecificLifecyclePermissionBeforeTenantReadsOrWrites",
+            "tenantDirectoryRequiresTenantViewPermissionBeforeSearch",
+            "dashboardRequiresAnalyticsPermissionAtApplicationService",
+            "assertThat(error.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN)",
+            "verifyNoInteractions(f.tenants(),f.branches(),f.memberships(),f.identities(),",
+            "private static void denied(");
+        assertThat(service).contains(
+            "require(actor,\"PLATFORM_TENANT_CREATE\")",
+            "require(actor,\"PLATFORM_TENANT_UPDATE\")",
+            "require(actor,permission)",
+            "require(\"PLATFORM_TENANT_VIEW\")",
+            "require(\"PLATFORM_ANALYTICS_VIEW\")",
+            "PlatformAuthorization.require(permission,actor)");
+        assertThat(controller).contains(
+            "@RequestMapping(\"/api/v1/platform\")",
+            "@GetMapping(\"/dashboard\")", "admin.dashboard()",
+            "@GetMapping(\"/tenants\")", "admin.tenants(q,status,page,size)",
+            "@PostMapping(\"/tenants\")", "admin.onboard(",
+            "@PatchMapping(\"/tenants/{id}\")", "admin.update(",
+            "@PostMapping(\"/tenants/{id}/lifecycle\")", "admin.transition(");
+        assertThat(authorization).contains(
+            "ACTOR_CONTEXT_PLATFORM","auth.getName()",
+            "authorities.contains(permission)",
+            "HttpStatus.FORBIDDEN");
+
+        List<String> rows=Files.readAllLines(matrix);
+        int start=rows.indexOf("## 5. Method-level evidence crosswalk");
+        int end=rows.indexOf("## 6. INV-SVC-008 method-level acceptance rules");
+        assertThat(start).isGreaterThanOrEqualTo(0);
+        assertThat(end).isGreaterThan(start);
+        String gate="ServiceBoundaryMethodInventoryTest#platformAdminMethodsPairExact403WithPlatformActorAndControllerCallerEvidence";
+        List<String> methods=List.of(
+            "PlatformAdminService#onboard","PlatformAdminService#update",
+            "PlatformAdminService#transition","PlatformAdminService#tenants",
+            "PlatformAdminService#dashboard");
+        for(String method:methods){
+            String row=rows.subList(start,end).stream()
+                .filter(line->line.startsWith("| "+String.valueOf((char)96)+method+String.valueOf((char)96)+" |"))
+                .findFirst().orElseThrow(()->new AssertionError("Missing method crosswalk row "+method));
+            assertThat(row).contains(gate,"DIRECT DENIAL");
+        }
+        String evidence=rows.stream().filter(line->line.startsWith("| "+String.valueOf((char)96)+"EVID-066"+String.valueOf((char)96)+" |"))
+            .findFirst().orElseThrow(()->new AssertionError("Missing EVID-066"));
+        assertThat(evidence).contains(gate);
+
+        String component=Files.readAllLines(inventory).stream()
+            .filter(line->line.startsWith("| PlatformAdminService |"))
+            .findFirst().orElseThrow(()->new AssertionError("Missing PlatformAdminService inventory row"));
+        assertThat(component).contains(gate);
+    }
+
+
+    @Test
+    void identityProvisioningMethodsPairExactStatusWithPlatformVendorAndPublicTokenCallers() throws Exception {
+        Path inventory=locateInventory();
+        Path repositoryRoot=inventory.getParent().getParent().getParent();
+        Path productionRoot=repositoryRoot.resolve("backend/src/main/java");
+        Path testRoot=repositoryRoot.resolve("backend/src/test/java");
+        Path matrix=inventory.getParent().resolve("GAP-01_AUTHORIZATION_MATRIX.md");
+
+        String directTests=Files.readString(testRoot.resolve(
+            "com/saumya/pos/IdentityProvisioningServiceTest.java"));
+        String source=Files.readString(productionRoot.resolve(
+            "com/saumya/pos/identity/IdentityProvisioningServiceImpl.java"));
+        String platformCaller=Files.readString(productionRoot.resolve(
+            "com/saumya/pos/platform/PlatformAdminService.java"));
+        String vendorCaller=Files.readString(productionRoot.resolve(
+            "com/saumya/pos/membership/VendorRoleService.java"));
+        String publicController=Files.readString(productionRoot.resolve(
+            "com/saumya/pos/identity/IdentityInvitationController.java"));
+
+        assertThat(directTests).contains(
+            "directInvitationWithoutTrustedPlatformOrVendorActorIsDeniedBeforePersistence",
+            "ensureVendorEligibilityRequiresPlatformTenantCreateBeforeIdentityLookup",
+            "platformInvitationRequiresTenantCreateBeforeAnyIdentityLookupOrSequenceAllocation",
+            "vendorInvitationRequiresUserCreateBeforeEligibilityOrPersistenceLookup",
+            "vendorInvitationStoresOnlyHashAndCanBeConsumedOnce",
+            "acceptInvitationRejectsMalformedTokenBeforeAnyIdentityOrInvitationReads",
+            "invitationStatusDistinguishesPendingExpiredAndActiveAccounts",
+            "platformIdentityCannotBeReusedAsVendorAdmin",
+            "expectStatus(HttpStatus.UNAUTHORIZED",
+            "expectStatus(HttpStatus.FORBIDDEN",
+            "expectStatus(HttpStatus.BAD_REQUEST",
+            "expectStatus(HttpStatus.GONE",
+            "expectStatus(HttpStatus.CONFLICT",
+            "verifyNoInteractions(users,sequences,invitations,platform,customers)",
+            "verify(invitations,times(2)).locked(anyString())");
+        assertThat(source).contains(
+            "public void ensureVendorEligible(String requested)",
+            "public Invitation issueInvitation(String requested)",
+            "public IdentityInvitationPort.InvitationStatus invitationStatus(String requested)",
+            "public void acceptInvitation(String rawToken,String newPassword)",
+            "context.requirePermission(\"PLATFORM_TENANT_CREATE\")",
+            "context.requirePermission(\"USER_CREATE\")",
+            "invitations.locked(hash(rawToken))",
+            "invitation.usableAt(clock.instant())",
+            "invitation.consume(clock.instant())",
+            "BAD_REQUEST","GONE","CONFLICT");
+        assertThat(platformCaller).contains(
+            "require(actor,\"PLATFORM_TENANT_CREATE\")",
+            "identities.ensureVendorEligible(tenant.initialVendorAdminUsername())",
+            "identities.issueInvitation(tenant.initialVendorAdminUsername())");
+        assertThat(vendorCaller).contains(
+            "var c=require(\"USER_VIEW\");String subject=subject(c,username)",
+            "employeeRow(c,subject)",
+            "return invitations.invitationStatus(subject)",
+            "var c=require(\"USER_CREATE\");c.requirePermission(\"ROLE_ASSIGN\")",
+            "invitations.issueInvitation(normalized)",
+            "invitations.issueInvitation(subject)");
+        assertThat(publicController).contains(
+            "@RequestMapping(\"/api/v1/auth/invitations\")",
+            "@PostMapping(\"/accept\") @PreAuthorize(\"permitAll()\")",
+            "invitations.acceptInvitation(request.token(),request.password())");
+
+        List<String> rows=Files.readAllLines(matrix);
+        int start=rows.indexOf("## 5. Method-level evidence crosswalk");
+        int end=rows.indexOf("## 6. INV-SVC-008 method-level acceptance rules");
+        assertThat(start).isGreaterThanOrEqualTo(0);
+        assertThat(end).isGreaterThan(start);
+        String gate="ServiceBoundaryMethodInventoryTest#identityProvisioningMethodsPairExactStatusWithPlatformVendorAndPublicTokenCallers";
+        List<String> methods=List.of(
+            "IdentityProvisioningServiceImpl#ensureVendorEligible",
+            "IdentityProvisioningServiceImpl#issueInvitation",
+            "IdentityProvisioningServiceImpl#invitationStatus",
+            "IdentityProvisioningServiceImpl#acceptInvitation");
+        for(String method:methods){
+            String row=rows.subList(start,end).stream()
+                .filter(line->line.startsWith("| "+String.valueOf((char)96)+method+String.valueOf((char)96)+" |"))
+                .findFirst().orElseThrow(()->new AssertionError("Missing method crosswalk row "+method));
+            assertThat(row).contains(gate);
+        }
+        String evidence=rows.stream().filter(line->line.startsWith("| "+String.valueOf((char)96)+"EVID-056"+String.valueOf((char)96)+" |"))
+            .findFirst().orElseThrow(()->new AssertionError("Missing EVID-056"));
+        assertThat(evidence).contains(gate);
+
+        String component=Files.readAllLines(inventory).stream()
+            .filter(line->line.startsWith("| IdentityProvisioningServiceImpl |"))
+            .findFirst().orElseThrow(()->new AssertionError("Missing IdentityProvisioningServiceImpl inventory row"));
+        assertThat(component).contains(gate);
+    }
+
 }

@@ -9,6 +9,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.*;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.test.util.ReflectionTestUtils;
 import static org.assertj.core.api.Assertions.*;
@@ -22,6 +24,12 @@ class IdentityProvisioningServiceTest {
     }
     private AuthorizationContext.Context vendorActor(){return new AuthorizationContext.Context("vendor-admin", 1L, 1L, String.valueOf(1L) + ":" + ("vendor-admin"), java.util.Set.of("USER_CREATE"), false, false, true);}
     private AuthorizationContext.Context platformActor(){return new AuthorizationContext.Context("platform-admin", null, null, null, java.util.Set.of("PLATFORM_TENANT_CREATE"), true, false, false);}
+    private static void expectStatus(HttpStatus expected,
+            org.assertj.core.api.ThrowableAssert.ThrowingCallable operation) {
+        assertThatThrownBy(operation)
+            .isInstanceOfSatisfying(ResponseStatusException.class,
+                error -> assertThat(error.getStatusCode()).isEqualTo(expected));
+    }
     @Mock GlobalUserRepository users;
     @Mock IdentitySequenceRepository sequences;
     @Mock IdentityInvitationRepository invitations;
@@ -29,18 +37,15 @@ class IdentityProvisioningServiceTest {
     @Mock CustomerRepository customers;
     @Test void directInvitationWithoutTrustedPlatformOrVendorActorIsDeniedBeforePersistence(){
         var service=new IdentityProvisioningServiceImpl(users,sequences,invitations,platform,customers,new BCryptPasswordEncoder(4),Clock.systemUTC());
-        assertThatThrownBy(()->service.issueInvitation("new-employee@vendor.test"))
-            .isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
-        verifyNoInteractions(users,sequences,invitations);
+        expectStatus(HttpStatus.UNAUTHORIZED,()->service.issueInvitation("new-employee@vendor.test"));
+        verifyNoInteractions(users,sequences,invitations,platform,customers);
     }
     @Test void ensureVendorEligibilityRequiresPlatformTenantCreateBeforeIdentityLookup(){
         var service=new IdentityProvisioningServiceImpl(users,sequences,invitations,platform,customers,
             new BCryptPasswordEncoder(4),Clock.systemUTC());
         authorize(service,new AuthorizationContext.Context("platform-support",null,null,null,
             java.util.Set.of("PLATFORM_TENANT_VIEW"),true,false,false));
-        assertThatThrownBy(()->service.ensureVendorEligible("new-admin@vendor.test"))
-            .isInstanceOfSatisfying(org.springframework.web.server.ResponseStatusException.class,
-                error->assertThat(error.getStatusCode()).isEqualTo(org.springframework.http.HttpStatus.FORBIDDEN));
+        expectStatus(HttpStatus.FORBIDDEN,()->service.ensureVendorEligible("new-admin@vendor.test"));
         verifyNoInteractions(users,sequences,invitations,platform,customers);
     }
 
@@ -49,9 +54,7 @@ class IdentityProvisioningServiceTest {
             new BCryptPasswordEncoder(4),Clock.systemUTC());
         authorize(service,new AuthorizationContext.Context("platform-support",null,null,null,
             java.util.Set.of("PLATFORM_TENANT_VIEW"),true,false,false));
-        assertThatThrownBy(()->service.issueInvitation("new-admin@vendor.test"))
-            .isInstanceOfSatisfying(org.springframework.web.server.ResponseStatusException.class,
-                error->assertThat(error.getStatusCode()).isEqualTo(org.springframework.http.HttpStatus.FORBIDDEN));
+        expectStatus(HttpStatus.FORBIDDEN,()->service.issueInvitation("new-admin@vendor.test"));
         verifyNoInteractions(users,sequences,invitations,platform,customers);
     }
 
@@ -60,9 +63,7 @@ class IdentityProvisioningServiceTest {
             new BCryptPasswordEncoder(4),Clock.systemUTC());
         authorize(service,new AuthorizationContext.Context("employee@vendor.test",7L,11L,
             "7:employee@vendor.test",java.util.Set.of("PRODUCT_VIEW"),false,false,true));
-        assertThatThrownBy(()->service.issueInvitation("new-employee@vendor.test"))
-            .isInstanceOfSatisfying(org.springframework.web.server.ResponseStatusException.class,
-                error->assertThat(error.getStatusCode()).isEqualTo(org.springframework.http.HttpStatus.FORBIDDEN));
+        expectStatus(HttpStatus.FORBIDDEN,()->service.issueInvitation("new-employee@vendor.test"));
         verifyNoInteractions(users,sequences,invitations,platform,customers);
     }
 
@@ -85,9 +86,19 @@ class IdentityProvisioningServiceTest {
         assertThat(user.enabled()).isTrue();
         assertThat(encoder.matches("StrongVendorPassword2026",user.password())).isTrue();
         assertThat(saved[0].consumedAt()).isEqualTo(now);
-        assertThatThrownBy(()->service.acceptInvitation(invitation.token(),"AnotherStrongPassword2026"))
-            .isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
+        expectStatus(HttpStatus.GONE,()->service.acceptInvitation(invitation.token(),"AnotherStrongPassword2026"));
+        assertThat(saved[0].consumedAt()).isEqualTo(now);
+        verify(invitations,times(2)).locked(anyString());
+        verify(users,times(2)).findByUsername("admin@vendor.test");
     }
+    @Test void acceptInvitationRejectsMalformedTokenBeforeAnyIdentityOrInvitationReads(){
+        var service=new IdentityProvisioningServiceImpl(users,sequences,invitations,platform,customers,
+            new BCryptPasswordEncoder(4),Clock.systemUTC());
+        expectStatus(HttpStatus.BAD_REQUEST,
+            ()->service.acceptInvitation("malformed-token","StrongVendorPassword2026"));
+        verifyNoInteractions(users,sequences,invitations,platform,customers);
+    }
+
     @Test void invitationStatusDistinguishesPendingExpiredAndActiveAccounts(){
         Instant now=Instant.parse("2026-11-26T00:00:00Z");
         var pending=new IdentityInvitation("pending-hash","pending@vendor.test",now.plusSeconds(3600),now.minusSeconds(60));
@@ -128,9 +139,9 @@ class IdentityProvisioningServiceTest {
         when(platform.permissions("platform@saumya.test")).thenReturn(java.util.List.of("PLATFORM_TENANT_CREATE"));
         var service=new IdentityProvisioningServiceImpl(users,sequences,invitations,platform,customers,new BCryptPasswordEncoder(4),Clock.systemUTC());
         authorize(service,platformActor());
-        assertThatThrownBy(()->service.ensureVendorEligible("platform@saumya.test"))
-            .isInstanceOf(org.springframework.web.server.ResponseStatusException.class)
-            .hasMessageContaining("Platform identities cannot receive vendor membership");
+        expectStatus(HttpStatus.CONFLICT,()->service.ensureVendorEligible("platform@saumya.test"));
+        verify(platform).permissions("platform@saumya.test");
+        verifyNoInteractions(users,sequences,invitations,customers);
         verifyNoInteractions(users,sequences,invitations);
     }
 }

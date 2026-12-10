@@ -569,6 +569,60 @@ class RuntimeAuthorizationPersistedRoleTest {
             db.update("UPDATE pos_sessions SET state='OPEN' WHERE id='runtime-assigned-session'");
         }
 
+        // Revoking the persisted role assignment immediately removes POS catalogue
+        // authority from this same bearer; restoring the assignment restores access.
+        Long primaryRoleId = db.queryForObject("""
+            SELECT role_id FROM employee_role_assignments
+            WHERE tenant_id=91001 AND branch_id=91001 AND username=?
+            """, Long.class, USER);
+        int removedRole = db.update("""
+            DELETE FROM employee_role_assignments
+            WHERE tenant_id=91001 AND branch_id=91001 AND username=? AND role_id=?
+            """, USER, primaryRoleId);
+        assertThat(removedRole).isEqualTo(1);
+        try {
+            mvc.perform(get(posCatalogueRoot).param("q", "RUNTIME-BRANCH-RECEIPT")
+                    .header("Authorization", "Bearer " + tenantBranchToken))
+                .andExpect(status().isForbidden());
+        } finally {
+            int restoredRole = db.update("""
+                INSERT INTO employee_role_assignments(
+                    tenant_id, branch_id, username, role_id, active, assigned_by
+                ) VALUES(91001,91001,?,?,TRUE,?)
+                """, USER, primaryRoleId, USER);
+            assertThat(restoredRole).isEqualTo(1);
+        }
+        JsonNode roleRestoredCatalogue = json.readTree(mvc.perform(get(posCatalogueRoot)
+                .param("q", "RUNTIME-BRANCH-RECEIPT")
+                .header("Authorization", "Bearer " + tenantBranchToken))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(roleRestoredCatalogue.path("items").get(0).path("quantity").asLong()).isEqualTo(7L);
+
+        // Register assignment is a separate scope boundary. Revoking it denies
+        // the same bearer; restoring it restores the same branch quantity.
+        int removedRegister = db.update("""
+            DELETE FROM employee_register_assignments
+            WHERE tenant_id=91001 AND branch_id=91001 AND username=? AND register_id=910910011
+            """, USER);
+        assertThat(removedRegister).isEqualTo(1);
+        try {
+            mvc.perform(get(posCatalogueRoot).param("q", "RUNTIME-BRANCH-RECEIPT")
+                    .header("Authorization", "Bearer " + tenantBranchToken))
+                .andExpect(status().isForbidden());
+        } finally {
+            int restoredRegister = db.update("""
+                INSERT INTO employee_register_assignments(
+                    tenant_id, branch_id, username, register_id, active, assigned_by
+                ) VALUES(91001,91001,?,910910011,TRUE,?)
+                """, USER, USER);
+            assertThat(restoredRegister).isEqualTo(1);
+        }
+        JsonNode registerRestoredCatalogue = json.readTree(mvc.perform(get(posCatalogueRoot)
+                .param("q", "RUNTIME-BRANCH-RECEIPT")
+                .header("Authorization", "Bearer " + tenantBranchToken))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(registerRestoredCatalogue.path("items").get(0).path("quantity").asLong()).isEqualTo(7L);
+
         String absentReturnId = "runtime-assigned-no-return";
         mvc.perform(get("/api/v1/vendor/pos/returns/" + absentReturnId + "/events")
                 .header("Authorization", "Bearer " + tenantBranchToken))

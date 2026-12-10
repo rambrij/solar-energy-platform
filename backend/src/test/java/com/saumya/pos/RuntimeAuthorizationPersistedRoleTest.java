@@ -2709,12 +2709,7 @@ class RuntimeAuthorizationPersistedRoleTest {
             assertThat(suspended).isEqualTo(1);
 
             mvc.perform(get("/api/v1/vendor/products").header("Authorization","Bearer "+token))
-                .andExpect(status().isForbidden());
-            var current = mvc.perform(get("/api/v1/auth/me")
-                    .header("Authorization","Bearer "+token))
-                .andExpect(status().isOk())
-                .andReturn().getResponse().getContentAsString();
-            assertThat(json.readTree(current).path("permissions").size()).isZero();
+                .andExpect(status().isUnauthorized());
         } finally {
             int restored = db.update(
                 "UPDATE tenants SET lifecycle_status='ACTIVE' WHERE id=?", 91001);

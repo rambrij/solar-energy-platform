@@ -397,6 +397,15 @@
       "test": "RuntimeAuthorizationPersistedRoleTest#disabledPersistedIdentityCannotAuthenticate"
     },
     {
+      "id": "P006-DISABLED-BEARER-REVALIDATION",
+      "actor": "DISABLED",
+      "endpoint": "GET /api/v1/vendor/products",
+      "permission": "PRODUCT_VIEW",
+      "scope": "PERSISTED_IDENTITY_DISABLED_AFTER_BEARER_ISSUANCE",
+      "expected": 401,
+      "test": "RuntimeAuthorizationPersistedRoleTest#sameBearerLosesAndRegainsVendorScopeWhenUserIsDisabledAndReenabled"
+    },
+    {
       "id": "P006-PLATFORM-TO-CUSTOMER-BOUNDARY",
       "actor": "PLATFORM_SUPER_ADMIN",
       "endpoint": "GET /api/v1/customer/cart",

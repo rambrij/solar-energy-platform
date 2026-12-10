@@ -2698,6 +2698,29 @@ class RuntimeAuthorizationPersistedRoleTest {
     }
 
     @Test
+    void sameBearerLosesAndRegainsVendorScopeWhenUserIsDisabledAndReenabled() throws Exception {
+        String token = bearerToken();
+        mvc.perform(get("/api/v1/vendor/products").header("Authorization","Bearer "+token))
+            .andExpect(status().isOk());
+
+        try {
+            int disabled = db.update(
+                "UPDATE users SET enabled=FALSE WHERE username=?", USER);
+            assertThat(disabled).isEqualTo(1);
+
+            mvc.perform(get("/api/v1/vendor/products").header("Authorization","Bearer "+token))
+                .andExpect(status().isUnauthorized());
+        } finally {
+            int restored = db.update(
+                "UPDATE users SET enabled=TRUE WHERE username=?", USER);
+            assertThat(restored).isEqualTo(1);
+        }
+
+        mvc.perform(get("/api/v1/vendor/products").header("Authorization","Bearer "+token))
+            .andExpect(status().isOk());
+    }
+
+    @Test
     void sameBearerLosesAndRegainsVendorScopeWhenTenantIsSuspendedAndReactivated() throws Exception {
         String token = bearerToken();
         mvc.perform(get("/api/v1/vendor/products").header("Authorization","Bearer "+token))

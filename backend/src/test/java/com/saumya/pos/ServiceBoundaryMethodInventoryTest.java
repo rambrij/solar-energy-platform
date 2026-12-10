@@ -3034,6 +3034,185 @@ class ServiceBoundaryMethodInventoryTest {
     }
 
 
+
+    @Test
+    void marketplaceEnquiryServiceMethodsPairDenialsWithPersistedScopeEvidence() throws Exception {
+        String gateRef = "ServiceBoundaryMethodInventoryTest#marketplaceEnquiryServiceMethodsPairDenialsWithPersistedScopeEvidence";
+        Path inventory = locateInventory();
+        Path repositoryRoot = inventory.getParent().getParent().getParent();
+        Path testRoot = repositoryRoot.resolve("backend/src/test/java");
+        Path serviceTestFile = testRoot.resolve(
+            "com/saumya/pos/MarketplaceEnquiryServiceAuthorizationBoundaryTest.java");
+        Path runtimeTestFile = testRoot.resolve(
+            "com/saumya/pos/RuntimeAuthorizationPersistedRoleTest.java");
+        Path implementationFile = repositoryRoot.resolve(
+            "backend/src/main/java/com/saumya/pos/marketplace/MarketplaceEnquiryService.java");
+        Path matrix = inventory.getParent().resolve("GAP-01_AUTHORIZATION_MATRIX.md");
+        assertThat(serviceTestFile).isRegularFile();
+        assertThat(runtimeTestFile).isRegularFile();
+        assertThat(implementationFile).isRegularFile();
+        assertThat(matrix).isRegularFile();
+
+        String serviceTests = Files.readString(serviceTestFile);
+        String runtimeTests = Files.readString(runtimeTestFile);
+        String implementation = Files.readString(implementationFile);
+        Map<String,List<String>> methodTests = Map.ofEntries(
+            Map.entry("submit",List.of(
+                "publicSubmissionRequiresExplicitSharingConsentBeforeTenantLookup",
+                "linkedEnquiryUsesExactDelegatedConsentAndRestoresCustomerContext")),
+            Map.entry("customerRequests",List.of(
+                "customerHistoryAndSurveyConfirmationRejectVendorBeforeCustomerOwnedQueries")),
+            Map.entry("confirmSurvey",List.of(
+                "customerHistoryAndSurveyConfirmationRejectVendorBeforeCustomerOwnedQueries")),
+            Map.entry("leads",List.of(
+                "vendorInboxRejectsCustomerBeforeAnyPersistenceAccess",
+                "vendorInboxRequiresDedicatedLeadPermissionBeforeQuerying",
+                "vendorInboxUsesOnlyAuthenticatedTenantAndAuditsTheRead")),
+            Map.entry("leadAssignees",List.of(
+                "leadAssigneeAndMutationMethodsRejectMissingSpecificGrantsBeforeJdbcOrRepositoryAccess")),
+            Map.entry("updateLeadStatus",List.of(
+                "leadAssigneeAndMutationMethodsRejectMissingSpecificGrantsBeforeJdbcOrRepositoryAccess")),
+            Map.entry("assignLead",List.of(
+                "leadAssigneeAndMutationMethodsRejectMissingSpecificGrantsBeforeJdbcOrRepositoryAccess"))
+        );
+        Map<String,List<String>> persistedTests = Map.ofEntries(
+            Map.entry("leads",List.of(
+                "persistedLeadAndSiteSurveyAssignmentRestrictSameRolePeersOnSelectors")),
+            Map.entry("customerRequests",List.of(
+                "persistedCustomerMarketplaceRequestAndSurveySelectorsStayInsideOwnedRequests")),
+            Map.entry("confirmSurvey",List.of(
+                "persistedCustomerMarketplaceRequestAndSurveySelectorsStayInsideOwnedRequests"))
+        );
+        Map<String,String> classifications = Map.ofEntries(
+            Map.entry("submit","PUBLIC CONSENT-GATED ENTRY"),
+            Map.entry("customerRequests","DELEGATED CUSTOMER GUARD"),
+            Map.entry("confirmSurvey","DELEGATED CUSTOMER GUARD"),
+            Map.entry("leads","DIRECT DENIAL + TENANT FILTER"),
+            Map.entry("leadAssignees","DIRECT DENIAL"),
+            Map.entry("updateLeadStatus","DIRECT DENIAL"),
+            Map.entry("assignLead","DIRECT DENIAL")
+        );
+
+        String submitConsent = referencedTestBody(
+            serviceTests,"publicSubmissionRequiresExplicitSharingConsentBeforeTenantLookup");
+        assertThat(submitConsent).contains(
+            "service.submit(","HttpStatus.BAD_REQUEST",
+            "verifyNoInteractions(catalogue,enquiries,customers,relationships,tenants)");
+        String linkedEnquiry = referencedTestBody(
+            serviceTests,"linkedEnquiryUsesExactDelegatedConsentAndRestoresCustomerContext");
+        assertThat(linkedEnquiry).contains(
+            "service.submit(","VendorCustomerService.APPROVAL_AUTHORITY",
+            "SecurityContextHolder.getContext()).isSameAs(original)");
+        String customerDenial = referencedTestBody(
+            serviceTests,"customerHistoryAndSurveyConfirmationRejectVendorBeforeCustomerOwnedQueries");
+        assertThat(customerDenial).contains(
+            "customerRequests(","confirmSurvey(","HttpStatus.FORBIDDEN","verifyNoInteractions(enquiries)");
+        String vendorInboxDenial = referencedTestBody(
+            serviceTests,"vendorInboxRejectsCustomerBeforeAnyPersistenceAccess");
+        assertThat(vendorInboxDenial).contains(
+            "service::leads","service.leads(44L)","verifyNoInteractions(enquiries,audit)");
+        String leadViewDenial = referencedTestBody(
+            serviceTests,"vendorInboxRequiresDedicatedLeadPermissionBeforeQuerying");
+        assertThat(leadViewDenial).contains(
+            "CUSTOMER_RELATION_VIEW","service::leads","verifyNoInteractions(enquiries,audit)");
+        String tenantBoundInbox = referencedTestBody(
+            serviceTests,"vendorInboxUsesOnlyAuthenticatedTenantAndAuditsTheRead");
+        assertThat(tenantBoundInbox).contains(
+            "findAllByTenantIdOrderByCreatedAtDescIdDesc(71L",
+            "verify(audit).recordLeadInboxRead()");
+        String mutationDenials = referencedTestBody(
+            serviceTests,"leadAssigneeAndMutationMethodsRejectMissingSpecificGrantsBeforeJdbcOrRepositoryAccess");
+        assertThat(mutationDenials).contains(
+            "service.leadAssignees()","service.updateLeadStatus(","service.assignLead(",
+            "verifyNoInteractions(enquiries,audit,jdbc)");
+        for (String permission : List.of("LEAD_VIEW","LEAD_ASSIGN","LEAD_UPDATE")) {
+            String guard = "actor.requirePermission(" + (char)34 + permission + (char)34 + ");";
+            assertThat(implementation).contains(guard);
+        }
+
+        String persistedLeads = referencedTestBody(
+            runtimeTests,"persistedLeadAndSiteSurveyAssignmentRestrictSameRolePeersOnSelectors");
+        assertThat(persistedLeads).contains(
+            "LEAD_VIEW","LEAD_ASSIGN","primaryInbox","peerInbox","unassignedLeadId",
+            "/api/v1/vendor/leads","status().isOk()","isEmpty()");
+        String persistedCustomerRequests = referencedTestBody(
+            runtimeTests,"persistedCustomerMarketplaceRequestAndSurveySelectorsStayInsideOwnedRequests");
+        assertThat(persistedCustomerRequests).contains(
+            "relationshipASecondVendor","enquiryASecondVendor","surveyASecondVendor",
+            "Customer A private Marketplace request - Vendor B","X-Tenant-ID",
+            "status().isNotFound()","customer_confirmed_at");
+
+        List<String> rows = Files.readAllLines(matrix);
+        int start = rows.indexOf("## 5. Method-level evidence crosswalk");
+        int end = rows.indexOf("## 6. INV-SVC-008 method-level acceptance rules");
+        assertThat(start).isGreaterThanOrEqualTo(0);
+        assertThat(end).isGreaterThan(start);
+
+        String tick = String.valueOf((char)96);
+        Set<String> observed = new TreeSet<>();
+        int checkedRows = 0;
+        for (String line : rows.subList(start,end)) {
+            if (!line.startsWith("| " + tick + "MarketplaceEnquiryService#")) continue;
+            String[] cells = line.split("\\|",-1);
+            assertThat(cells).hasSize(7);
+            String methodKey = cells[1].trim().replace(tick,"");
+            String methodName = methodKey.substring(methodKey.lastIndexOf('#')+1);
+            if (methodName.startsWith("leads overload ")) methodName = "leads";
+
+            List<String> requiredTests = methodTests.get(methodName);
+            assertThat(requiredTests).as("method evidence definition for %s",methodKey).isNotNull();
+            assertThat(cells[4]).contains(gateRef);
+            assertThat(cells[5].trim().replace(tick,""))
+                .startsWith(classifications.get(methodName));
+
+            for (String testMethod : requiredTests) {
+                String body = referencedTestBody(serviceTests,testMethod);
+                assertThat(body).as("checked-in denial/positive body %s",testMethod).isNotNull();
+                assertThat(invocationOrReference(body,methodName))
+                    .as("%s must be exercised by %s",methodKey,testMethod).isTrue();
+                assertThat(cells[4]).contains(
+                    "MarketplaceEnquiryServiceAuthorizationBoundaryTest#"+testMethod);
+            }
+            for (String testMethod : persistedTests.getOrDefault(methodName,List.of())) {
+                String body = referencedTestBody(runtimeTests,testMethod);
+                assertThat(body).as("persisted scope evidence %s",testMethod).isNotNull();
+                assertThat(cells[4]).contains(
+                    "RuntimeAuthorizationPersistedRoleTest#"+testMethod);
+            }
+            if (Set.of("customerRequests","confirmSurvey").contains(methodName)) {
+                assertThat(cells[4]).contains(
+                    "ServiceBoundaryMethodInventoryTest#marketplaceCustomerSelectorsPairCrossVendorIdentityWithSurveyOwnership");
+            }
+            observed.add(methodKey);
+            checkedRows++;
+        }
+
+        assertThat(checkedRows).isEqualTo(8);
+        assertThat(observed).containsExactlyInAnyOrder(
+            "MarketplaceEnquiryService#submit",
+            "MarketplaceEnquiryService#customerRequests",
+            "MarketplaceEnquiryService#confirmSurvey",
+            "MarketplaceEnquiryService#leads overload 1/2",
+            "MarketplaceEnquiryService#leads overload 2/2",
+            "MarketplaceEnquiryService#leadAssignees",
+            "MarketplaceEnquiryService#updateLeadStatus",
+            "MarketplaceEnquiryService#assignLead");
+
+        String evidenceRow = rows.stream()
+            .filter(line -> line.startsWith("| " + tick + "EVID-009" + tick + " |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing Marketplace EVID-009 row"));
+        assertThat(evidenceRow).contains(gateRef,
+            "RuntimeAuthorizationPersistedRoleTest#persistedLeadAndSiteSurveyAssignmentRestrictSameRolePeersOnSelectors",
+            "RuntimeAuthorizationPersistedRoleTest#persistedCustomerMarketplaceRequestAndSurveySelectorsStayInsideOwnedRequests");
+        String inventoryText = Files.readString(inventory);
+        String serviceRow = inventoryText.lines()
+            .filter(line -> line.startsWith("| MarketplaceEnquiryService |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing MarketplaceEnquiryService inventory row"));
+        assertThat(serviceRow).contains(gateRef,
+            "RuntimeAuthorizationPersistedRoleTest#persistedLeadAndSiteSurveyAssignmentRestrictSameRolePeersOnSelectors");
+    }
+
+
     @Test
     void everyPersistedRuntimeScenarioHasAnExplicitActorProfile() throws Exception {
         Path inventory = locateInventory();

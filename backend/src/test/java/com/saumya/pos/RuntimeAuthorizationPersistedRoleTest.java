@@ -5688,4 +5688,242 @@ class RuntimeAuthorizationPersistedRoleTest {
     }
 
 
+
+    @Test
+    @org.springframework.transaction.annotation.Transactional
+    void persistedWarehouseTransferLifecycleRequiresTheCorrectSourceAndDestinationBranchAndOperationGrant() throws Exception {
+        long sourceBranch = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM branches",Long.class);
+        long destinationBranch = sourceBranch + 1;
+        String suffix = UUID.randomUUID().toString().replace("-","");
+        String creator = "runtime.wh.creator."+suffix.substring(0,10)+"@example.test";
+        String checker = "runtime.wh.checker."+suffix.substring(0,10)+"@example.test";
+        String receiver = "runtime.wh.receiver."+suffix.substring(0,10)+"@example.test";
+        String creatorPassword = "RuntimeWarehouseCreator!2026";
+        String checkerPassword = "RuntimeWarehouseChecker!2026";
+        String receiverPassword = "RuntimeWarehouseReceiver!2026";
+
+        db.update("INSERT INTO branches(id,tenant_id,name) VALUES(?,?,?),(?,?,?)",
+            sourceBranch,91001,"Runtime transfer source "+suffix,
+            destinationBranch,91001,"Runtime transfer destination "+suffix);
+
+        Object[][] actors = {
+            {creator,creatorPassword,sourceBranch},
+            {checker,checkerPassword,sourceBranch},
+            {receiver,receiverPassword,destinationBranch}
+        };
+        for (Object[] actor : actors) {
+            String username = (String)actor[0];
+            String password = (String)actor[1];
+            long branchId = ((Number)actor[2]).longValue();
+            long userId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM users",Long.class);
+            db.update("INSERT INTO users(id,username,password_hash,enabled) VALUES(?,?,?,TRUE)",
+                userId,username,passwords.encode(password));
+            db.update("INSERT INTO employees(username,tenant_id,branch_id,enabled) VALUES(?,91001,?,TRUE)",
+                username,branchId);
+        }
+
+        String roleKey = "runtime-wh-transfer-"+suffix.substring(0,12);
+        db.update("""
+            INSERT INTO vendor_roles(tenant_id,role_key,display_name,active,created_by,updated_by)
+            VALUES(91001,?,'Runtime warehouse transfer operator',TRUE,?,?)
+            """,roleKey,USER,USER);
+        long roleId = db.queryForObject(
+            "SELECT id FROM vendor_roles WHERE tenant_id=91001 AND role_key=?",
+            Long.class,roleKey);
+        db.update("""
+            INSERT INTO vendor_role_permissions(tenant_id,role_id,permission,created_by)
+            VALUES(91001,?,'INVENTORY_VIEW',?),(91001,?,'INVENTORY_TRANSFER',?)
+            """,roleId,USER,roleId,USER);
+        Object[][] assignments = {
+            {creator,sourceBranch},
+            {checker,sourceBranch},
+            {receiver,destinationBranch}
+        };
+        for (Object[] assignment : assignments) {
+            db.update("""
+                INSERT INTO employee_role_assignments(tenant_id,branch_id,username,role_id,active,assigned_by)
+                VALUES(91001,?,?,?,TRUE,?)
+                """,(String)assignment[0],((Number)assignment[1]).longValue(),roleId,USER);
+        }
+
+        // Branch inventory exists only at the two authenticated transfer endpoints.
+        db.update("""
+            INSERT INTO pos_stock_locations(tenant_id,branch_id,stock_location_id,location_code,display_name,active)
+            VALUES(91001,?,?, 'POS_DEFAULT','Runtime transfer source',TRUE),
+                  (91001,?,?, 'POS_DEFAULT','Runtime transfer destination',TRUE)
+            """,sourceBranch,sourceBranch,destinationBranch,destinationBranch);
+        long productId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM products",Long.class);
+        db.update("""
+            INSERT INTO products(id,tenant_id,sku,name,price,tax_rate,published,version)
+            VALUES(?,91001,?,'Runtime transfer lifecycle product',10.00,0.00,TRUE,0)
+            """,productId,"RUNTIME-WH-TRANSFER-"+suffix);
+        db.update("""
+            INSERT INTO inventory(tenant_id,branch_id,product_id,quantity,reserved)
+            VALUES(91001,?,?,5,0),(91001,?,?,0,0)
+            """,sourceBranch,productId,destinationBranch,productId);
+
+        String creatorToken = bearerToken(creator,creatorPassword);
+        String checkerToken = bearerToken(checker,checkerPassword);
+        String receiverToken = bearerToken(receiver,receiverPassword);
+        String commandKey = "runtime-wh-transfer-"+suffix.substring(0,20);
+        Map<String,Object> createBody = new LinkedHashMap<>();
+        createBody.put("sourceType","BRANCH");
+        createBody.put("sourceWarehouseId",null);
+        createBody.put("destinationType","BRANCH");
+        createBody.put("destinationWarehouseId",null);
+        createBody.put("destinationBranchId",destinationBranch);
+        createBody.put("productId",productId);
+        createBody.put("quantity",3);
+        createBody.put("reason","Persisted source-to-destination branch authorization");
+        createBody.put("serialNumbers",List.of());
+
+        JsonNode created = json.readTree(mvc.perform(post("/api/v1/vendor/inventory/transfers").with(csrf())
+                .header("Authorization","Bearer "+creatorToken)
+                .header("Idempotency-Key",commandKey)
+                .contentType(APPLICATION_JSON).content(json.writeValueAsString(createBody)))
+            .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString());
+        String transferId = created.path("id").asText();
+        assertThat(transferId).isNotBlank();
+        assertThat(created.path("status").asText()).isEqualTo("DRAFT");
+
+        JsonNode sourceList = json.readTree(mvc.perform(get("/api/v1/vendor/inventory/transfers")
+                .header("Authorization","Bearer "+creatorToken))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        JsonNode destinationList = json.readTree(mvc.perform(get("/api/v1/vendor/inventory/transfers")
+                .header("Authorization","Bearer "+receiverToken)
+                .header("X-Tenant-ID","91002").header("X-Branch-ID",Long.toString(sourceBranch)))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(sourceList.toString()).contains(transferId);
+        assertThat(destinationList.toString()).contains(transferId);
+
+        String primaryToken = bearerToken();
+        JsonNode unrelatedBranchList = json.readTree(mvc.perform(get("/api/v1/vendor/inventory/transfers")
+                .header("Authorization","Bearer "+primaryToken))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(unrelatedBranchList.toString()).doesNotContain(transferId);
+        mvc.perform(get("/api/v1/vendor/inventory/transfers/"+transferId)
+                .header("Authorization","Bearer "+primaryToken))
+            .andExpect(status().isNotFound());
+
+        long eventCountBeforeDenied = db.queryForObject(
+            "SELECT COUNT(*) FROM inventory_transfer_events WHERE tenant_id=91001 AND transfer_id=?",
+            Long.class,transferId);
+        long movementCountBeforeDenied = db.queryForObject(
+            "SELECT COUNT(*) FROM inventory_transfer_movements WHERE tenant_id=91001 AND transfer_id=?",
+            Long.class,transferId);
+
+        Map<String,Object> actionBody = Map.of("expectedVersion",0,"reason","Authorization boundary probe");
+        String transferUrl = "/api/v1/vendor/inventory/transfers/"+transferId;
+        // A destination employee may see the transfer but cannot approve, cancel or dispatch it.
+        mvc.perform(post(transferUrl+"/approve").with(csrf())
+                .header("Authorization","Bearer "+receiverToken)
+                .contentType(APPLICATION_JSON).content(json.writeValueAsString(actionBody)))
+            .andExpect(status().isNotFound());
+        mvc.perform(post(transferUrl+"/cancel").with(csrf())
+                .header("Authorization","Bearer "+receiverToken)
+                .contentType(APPLICATION_JSON).content(json.writeValueAsString(actionBody)))
+            .andExpect(status().isNotFound());
+        mvc.perform(post(transferUrl+"/dispatch").with(csrf())
+                .header("Authorization","Bearer "+receiverToken)
+                .contentType(APPLICATION_JSON).content(json.writeValueAsString(actionBody)))
+            .andExpect(status().isNotFound());
+        // The creator cannot approve their own transfer (maker/checker rule).
+        mvc.perform(post(transferUrl+"/approve").with(csrf())
+                .header("Authorization","Bearer "+creatorToken)
+                .contentType(APPLICATION_JSON).content(json.writeValueAsString(actionBody)))
+            .andExpect(status().isConflict());
+        assertThat(db.queryForObject(
+            "SELECT status FROM inventory_transfers WHERE tenant_id=91001 AND id=?",
+            String.class,transferId)).isEqualTo("DRAFT");
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM inventory_transfer_events WHERE tenant_id=91001 AND transfer_id=?",
+            Long.class,transferId)).isEqualTo(eventCountBeforeDenied);
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM inventory_transfer_movements WHERE tenant_id=91001 AND transfer_id=?",
+            Long.class,transferId)).isEqualTo(movementCountBeforeDenied);
+        assertThat(db.queryForObject(
+            "SELECT quantity FROM inventory WHERE tenant_id=91001 AND branch_id=? AND product_id=?",
+            Integer.class,sourceBranch,productId)).isEqualTo(5);
+        assertThat(db.queryForObject(
+            "SELECT quantity FROM inventory WHERE tenant_id=91001 AND branch_id=? AND product_id=?",
+            Integer.class,destinationBranch,productId)).isZero();
+
+        Map<String,Object> approveBody = Map.of("expectedVersion",0,"reason","Independent source-branch checker");
+        mvc.perform(post(transferUrl+"/approve").with(csrf())
+                .header("Authorization","Bearer "+checkerToken)
+                .contentType(APPLICATION_JSON).content(json.writeValueAsString(approveBody)))
+            .andExpect(status().isOk());
+
+        Map<String,Object> dispatchBody = Map.of("expectedVersion",1,"reason","Approved source-branch dispatch");
+        mvc.perform(post(transferUrl+"/dispatch").with(csrf())
+                .header("Authorization","Bearer "+receiverToken)
+                .contentType(APPLICATION_JSON).content(json.writeValueAsString(dispatchBody)))
+            .andExpect(status().isNotFound());
+        mvc.perform(post(transferUrl+"/dispatch").with(csrf())
+                .header("Authorization","Bearer "+checkerToken)
+                .contentType(APPLICATION_JSON).content(json.writeValueAsString(dispatchBody)))
+            .andExpect(status().isOk());
+
+        // Receipt is a destination-branch operation, not a source-branch operation.
+        Map<String,Object> firstReceipt = Map.of(
+            "expectedVersion",2,"quantity",1,"finalReceipt",false,
+            "commandKey","runtime-wh-partial-"+suffix.substring(0,12),
+            "reason","Destination partial receipt","serialNumbers",List.of());
+        mvc.perform(post(transferUrl+"/receive").with(csrf())
+                .header("Authorization","Bearer "+creatorToken)
+                .contentType(APPLICATION_JSON).content(json.writeValueAsString(firstReceipt)))
+            .andExpect(status().isNotFound());
+        assertThat(db.queryForObject(
+            "SELECT status FROM inventory_transfers WHERE tenant_id=91001 AND id=?",
+            String.class,transferId)).isEqualTo("IN_TRANSIT");
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM inventory_transfer_events WHERE tenant_id=91001 AND transfer_id=?",
+            Long.class,transferId)).isEqualTo(3);
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM inventory_transfer_movements WHERE tenant_id=91001 AND transfer_id=?",
+            Long.class,transferId)).isEqualTo(1);
+        assertThat(db.queryForObject(
+            "SELECT quantity FROM inventory WHERE tenant_id=91001 AND branch_id=? AND product_id=?",
+            Integer.class,sourceBranch,productId)).isEqualTo(2);
+        assertThat(db.queryForObject(
+            "SELECT quantity FROM inventory WHERE tenant_id=91001 AND branch_id=? AND product_id=?",
+            Integer.class,destinationBranch,productId)).isZero();
+
+        mvc.perform(post(transferUrl+"/receive").with(csrf())
+                .header("Authorization","Bearer "+receiverToken)
+                .contentType(APPLICATION_JSON).content(json.writeValueAsString(firstReceipt)))
+            .andExpect(status().isOk())
+            .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.status").value("PARTIALLY_RECEIVED"));
+
+        Map<String,Object> finalReceipt = Map.of(
+            "expectedVersion",3,"quantity",2,"finalReceipt",true,
+            "commandKey","runtime-wh-final-"+suffix.substring(0,12),
+            "reason","Destination final receipt","serialNumbers",List.of());
+        mvc.perform(post(transferUrl+"/receive").with(csrf())
+                .header("Authorization","Bearer "+receiverToken)
+                .contentType(APPLICATION_JSON).content(json.writeValueAsString(finalReceipt)))
+            .andExpect(status().isOk())
+            .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.status").value("RECEIVED"));
+
+        assertThat(db.queryForObject(
+            "SELECT status FROM inventory_transfers WHERE tenant_id=91001 AND id=?",
+            String.class,transferId)).isEqualTo("RECEIVED");
+        assertThat(db.queryForObject(
+            "SELECT received_quantity FROM inventory_transfers WHERE tenant_id=91001 AND id=?",
+            Integer.class,transferId)).isEqualTo(3);
+        assertThat(db.queryForObject(
+            "SELECT quantity FROM inventory WHERE tenant_id=91001 AND branch_id=? AND product_id=?",
+            Integer.class,sourceBranch,productId)).isEqualTo(2);
+        assertThat(db.queryForObject(
+            "SELECT quantity FROM inventory WHERE tenant_id=91001 AND branch_id=? AND product_id=?",
+            Integer.class,destinationBranch,productId)).isEqualTo(3);
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM inventory_transfer_events WHERE tenant_id=91001 AND transfer_id=?",
+            Long.class,transferId)).isEqualTo(5);
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM inventory_transfer_movements WHERE tenant_id=91001 AND transfer_id=?",
+            Long.class,transferId)).isEqualTo(3);
+    }
+
+
 }

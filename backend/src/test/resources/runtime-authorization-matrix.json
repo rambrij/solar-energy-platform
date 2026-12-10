@@ -59,7 +59,10 @@
     "SLA_POLICY_TENANT_A_SERVICE_ASSIGN": "Persisted Vendor A employee with SERVICE_VIEW and SERVICE_ASSIGN in tenant 91001; policy updates are permitted only against the authenticated tenant.",
     "VENDOR_PAYMENT_ACCOUNT_TENANT_A_UPDATE_ONLY": "Persisted Vendor A employee in tenant 91001 with TENANT_PROFILE_UPDATE only; may submit a merchant-account reference only for its own tenant, without profile-view authority.",
     "BRANCH_SETTINGS_BRANCH_B_MANAGER": "Persisted Vendor employee in tenant 91001, branch 91003, with POS_SETTINGS_MANAGE only; may update that assigned branch's settings, but lacks POS_VIEW and cannot read branch settings or create a register.",
-    "TENANT_B_INVENTORY_RECEIVE_ONLY": "Persisted Vendor B employee in tenant 91002, branch 91002, with the exact INVENTORY_RECEIVE permission only; can receive stock only in its authenticated tenant/branch, and forged tenant/branch headers do not redirect writes."
+    "TENANT_B_INVENTORY_RECEIVE_ONLY": "Persisted Vendor B employee in tenant 91002, branch 91002, with the exact INVENTORY_RECEIVE permission only; can receive stock only in its authenticated tenant/branch, and forged tenant/branch headers do not redirect writes.",
+    "WAREHOUSE_TRANSFER_SOURCE_OPERATOR": "Persisted same-tenant source-branch employee with INVENTORY_VIEW and INVENTORY_TRANSFER; may create, approve with maker-checker separation, and dispatch transfers sourced at its assigned branch, but cannot receive at a different destination branch.",
+    "WAREHOUSE_TRANSFER_SOURCE_CHECKER": "Persisted same-tenant source-branch employee with the same transfer role as the maker; may approve only another employee's transfer and dispatch only from the authenticated source branch.",
+    "WAREHOUSE_TRANSFER_DESTINATION_OPERATOR": "Persisted same-tenant destination-branch employee with INVENTORY_VIEW and INVENTORY_TRANSFER; may view and receive transfers destined for its assigned branch, but cannot create, approve, cancel or dispatch a source-branch transfer."
   },
   "runtimeScenarios": [
     {
@@ -1811,6 +1814,132 @@
       "expected": 404,
       "test": "RuntimeAuthorizationPersistedRoleTest#persistedCustomerMarketplaceRequestAndSurveySelectorsStayInsideOwnedRequests",
       "assertion": "Customer B receives non-disclosing 404 for Customer A's Tenant B site survey and the survey remains unchanged."
+    },
+    {
+      "id": "GAP01-WH-TRANSFER-SOURCE-CREATE",
+      "actor": "WAREHOUSE_TRANSFER_SOURCE_OPERATOR",
+      "endpoint": "POST /api/v1/vendor/inventory/transfers",
+      "permission": "INVENTORY_TRANSFER",
+      "scope": "PERSISTED_SOURCE_BRANCH_ONLY_WITH_INVENTORY_VIEW_AND_FORGED_CLIENT_SCOPE_HEADERS",
+      "expected": 201,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedWarehouseTransferLifecycleRequiresTheCorrectSourceAndDestinationBranchAndOperationGrant",
+      "assertion": "Source branch operator creates a draft transfer for a same-tenant destination; source inventory remains unchanged until dispatch."
+    },
+    {
+      "id": "GAP01-WH-TRANSFER-DESTINATION-VIEW",
+      "actor": "WAREHOUSE_TRANSFER_DESTINATION_OPERATOR",
+      "endpoint": "GET /api/v1/vendor/inventory/transfers",
+      "permission": "INVENTORY_VIEW",
+      "scope": "PERSISTED_DESTINATION_BRANCH_SELECTOR_WITH_FORGED_TENANT_AND_SOURCE_BRANCH_HEADERS",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedWarehouseTransferLifecycleRequiresTheCorrectSourceAndDestinationBranchAndOperationGrant",
+      "assertion": "Destination branch operator can see a transfer addressed to its branch; request headers do not select tenant or branch."
+    },
+    {
+      "id": "GAP01-WH-TRANSFER-OTHER-BRANCH-DETAIL",
+      "actor": "WRONG_ASSIGNMENT",
+      "endpoint": "GET /api/v1/vendor/inventory/transfers/{transferId}",
+      "permission": "INVENTORY_VIEW",
+      "scope": "SAME_TENANT_UNRELATED_BRANCH_SELECTOR",
+      "expected": 404,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedWarehouseTransferLifecycleRequiresTheCorrectSourceAndDestinationBranchAndOperationGrant",
+      "assertion": "A same-tenant employee assigned to neither endpoint branch cannot list or open the transfer.",
+      "sideEffect": "Transfer state, event/movement counts and source/destination stock are asserted unchanged."
+    },
+    {
+      "id": "GAP01-WH-TRANSFER-DESTINATION-APPROVE-DENIED",
+      "actor": "WAREHOUSE_TRANSFER_DESTINATION_OPERATOR",
+      "endpoint": "POST /api/v1/vendor/inventory/transfers/{transferId}/approve",
+      "permission": "INVENTORY_TRANSFER",
+      "scope": "PERSISTED_DESTINATION_BRANCH_ATTEMPTS_SOURCE_APPROVAL",
+      "expected": 404,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedWarehouseTransferLifecycleRequiresTheCorrectSourceAndDestinationBranchAndOperationGrant",
+      "assertion": "Destination actor receives a non-disclosing 404 and the draft, events and movements remain unchanged.",
+      "sideEffect": "Transfer state, event/movement counts and source/destination stock are asserted unchanged."
+    },
+    {
+      "id": "GAP01-WH-TRANSFER-DESTINATION-CANCEL-DENIED",
+      "actor": "WAREHOUSE_TRANSFER_DESTINATION_OPERATOR",
+      "endpoint": "POST /api/v1/vendor/inventory/transfers/{transferId}/cancel",
+      "permission": "INVENTORY_TRANSFER",
+      "scope": "PERSISTED_DESTINATION_BRANCH_ATTEMPTS_SOURCE_CANCELLATION",
+      "expected": 404,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedWarehouseTransferLifecycleRequiresTheCorrectSourceAndDestinationBranchAndOperationGrant",
+      "assertion": "Destination actor receives a non-disclosing 404 without cancelling the draft or appending an event.",
+      "sideEffect": "Transfer state, event/movement counts and source/destination stock are asserted unchanged."
+    },
+    {
+      "id": "GAP01-WH-TRANSFER-MAKER-SELF-APPROVAL-DENIED",
+      "actor": "WAREHOUSE_TRANSFER_SOURCE_OPERATOR",
+      "endpoint": "POST /api/v1/vendor/inventory/transfers/{transferId}/approve",
+      "permission": "INVENTORY_TRANSFER",
+      "scope": "PERSISTED_SOURCE_MAKER_ATTEMPTS_SELF_APPROVAL",
+      "expected": 409,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedWarehouseTransferLifecycleRequiresTheCorrectSourceAndDestinationBranchAndOperationGrant",
+      "assertion": "The maker cannot approve their own transfer; status and all transfer side effects remain unchanged.",
+      "sideEffect": "Transfer state, event/movement counts and source/destination stock are asserted unchanged."
+    },
+    {
+      "id": "GAP01-WH-TRANSFER-SOURCE-CHECKER-APPROVE",
+      "actor": "WAREHOUSE_TRANSFER_SOURCE_CHECKER",
+      "endpoint": "POST /api/v1/vendor/inventory/transfers/{transferId}/approve",
+      "permission": "INVENTORY_TRANSFER",
+      "scope": "PERSISTED_SOURCE_BRANCH_DIFFERENT_EMPLOYEE_MAKER_CHECKER",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedWarehouseTransferLifecycleRequiresTheCorrectSourceAndDestinationBranchAndOperationGrant",
+      "assertion": "A second employee assigned to the source branch approves the draft."
+    },
+    {
+      "id": "GAP01-WH-TRANSFER-DESTINATION-DISPATCH-DENIED",
+      "actor": "WAREHOUSE_TRANSFER_DESTINATION_OPERATOR",
+      "endpoint": "POST /api/v1/vendor/inventory/transfers/{transferId}/dispatch",
+      "permission": "INVENTORY_TRANSFER",
+      "scope": "PERSISTED_DESTINATION_BRANCH_ATTEMPTS_SOURCE_DISPATCH",
+      "expected": 404,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedWarehouseTransferLifecycleRequiresTheCorrectSourceAndDestinationBranchAndOperationGrant",
+      "assertion": "Destination actor cannot dispatch stock from the source branch; no inventory or movement changes occur.",
+      "sideEffect": "Transfer state, event/movement counts and source/destination stock are asserted unchanged."
+    },
+    {
+      "id": "GAP01-WH-TRANSFER-SOURCE-DISPATCH",
+      "actor": "WAREHOUSE_TRANSFER_SOURCE_CHECKER",
+      "endpoint": "POST /api/v1/vendor/inventory/transfers/{transferId}/dispatch",
+      "permission": "INVENTORY_TRANSFER",
+      "scope": "PERSISTED_SOURCE_BRANCH_DISPATCH_AFTER_APPROVAL",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedWarehouseTransferLifecycleRequiresTheCorrectSourceAndDestinationBranchAndOperationGrant",
+      "assertion": "An authorized source-branch checker dispatches the approved transfer, debiting only source inventory."
+    },
+    {
+      "id": "GAP01-WH-TRANSFER-SOURCE-RECEIVE-DENIED",
+      "actor": "WAREHOUSE_TRANSFER_SOURCE_OPERATOR",
+      "endpoint": "POST /api/v1/vendor/inventory/transfers/{transferId}/receive",
+      "permission": "INVENTORY_TRANSFER",
+      "scope": "PERSISTED_SOURCE_BRANCH_ATTEMPTS_DESTINATION_RECEIPT",
+      "expected": 404,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedWarehouseTransferLifecycleRequiresTheCorrectSourceAndDestinationBranchAndOperationGrant",
+      "assertion": "Source branch actor cannot receive its own transfer; status, events, movements and destination stock remain unchanged.",
+      "sideEffect": "Transfer state, event/movement counts and source/destination stock are asserted unchanged."
+    },
+    {
+      "id": "GAP01-WH-TRANSFER-DESTINATION-PARTIAL-RECEIVE",
+      "actor": "WAREHOUSE_TRANSFER_DESTINATION_OPERATOR",
+      "endpoint": "POST /api/v1/vendor/inventory/transfers/{transferId}/receive",
+      "permission": "INVENTORY_TRANSFER",
+      "scope": "PERSISTED_DESTINATION_BRANCH_PARTIAL_RECEIPT",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedWarehouseTransferLifecycleRequiresTheCorrectSourceAndDestinationBranchAndOperationGrant",
+      "assertion": "Destination branch actor accepts an idempotent partial receipt and transfer status becomes PARTIALLY_RECEIVED."
+    },
+    {
+      "id": "GAP01-WH-TRANSFER-DESTINATION-FINAL-RECEIVE",
+      "actor": "WAREHOUSE_TRANSFER_DESTINATION_OPERATOR",
+      "endpoint": "POST /api/v1/vendor/inventory/transfers/{transferId}/receive",
+      "permission": "INVENTORY_TRANSFER",
+      "scope": "PERSISTED_DESTINATION_BRANCH_FINAL_RECEIPT",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedWarehouseTransferLifecycleRequiresTheCorrectSourceAndDestinationBranchAndOperationGrant",
+      "assertion": "Final receipt closes the transfer and only the destination branch inventory is credited."
     }
   ],
   "notApplicableResources": [
@@ -3519,37 +3648,37 @@
       "actor": "VENDOR",
       "scope": "AUTHENTICATED_TENANT_AND_ACTIVE_BRANCH; TENANT_QUALIFIED_WAREHOUSE_OR_TRANSFER",
       "assignment": "SOURCE_BRANCH_FOR_CREATE_APPROVE_DISPATCH; DESTINATION_BRANCH_FOR_RECEIVE; MAKER_CHECKER_APPROVAL",
-      "runtimeTest": "WarehouseInventoryControllerAuthorizationTest; WarehouseInventoryServiceAuthorizationTest; RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest#persistedWarehouseTransferSelectorsStayInsideAssignedBranch"
+      "runtimeTest": "WarehouseInventoryControllerAuthorizationTest; WarehouseInventoryServiceAuthorizationTest; RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest#persistedWarehouseTransferSelectorsStayInsideAssignedBranch; RuntimeAuthorizationPersistedRoleTest#persistedWarehouseTransferLifecycleRequiresTheCorrectSourceAndDestinationBranchAndOperationGrant"
     },
     "WarehouseInventoryController#transfer": {
       "actor": "VENDOR",
       "scope": "AUTHENTICATED_TENANT_AND_ACTIVE_BRANCH; TENANT_QUALIFIED_WAREHOUSE_OR_TRANSFER",
       "assignment": "SOURCE_BRANCH_FOR_CREATE_APPROVE_DISPATCH; DESTINATION_BRANCH_FOR_RECEIVE; MAKER_CHECKER_APPROVAL",
-      "runtimeTest": "WarehouseInventoryControllerAuthorizationTest; WarehouseInventoryServiceAuthorizationTest; RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest#persistedWarehouseTransferSelectorsStayInsideAssignedBranch"
+      "runtimeTest": "WarehouseInventoryControllerAuthorizationTest; WarehouseInventoryServiceAuthorizationTest; RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest#persistedWarehouseTransferSelectorsStayInsideAssignedBranch; RuntimeAuthorizationPersistedRoleTest#persistedWarehouseTransferLifecycleRequiresTheCorrectSourceAndDestinationBranchAndOperationGrant"
     },
     "WarehouseInventoryController#createTransfer": {
       "actor": "VENDOR",
       "scope": "AUTHENTICATED_TENANT_AND_ACTIVE_BRANCH; TENANT_QUALIFIED_WAREHOUSE_OR_TRANSFER",
       "assignment": "SOURCE_BRANCH_FOR_CREATE_APPROVE_DISPATCH; DESTINATION_BRANCH_FOR_RECEIVE; MAKER_CHECKER_APPROVAL",
-      "runtimeTest": "WarehouseInventoryControllerAuthorizationTest; WarehouseInventoryServiceAuthorizationTest; RuntimeAuthorizationEndpointInventoryTest"
+      "runtimeTest": "WarehouseInventoryControllerAuthorizationTest; WarehouseInventoryServiceAuthorizationTest; RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest#persistedWarehouseTransferLifecycleRequiresTheCorrectSourceAndDestinationBranchAndOperationGrant"
     },
     "WarehouseInventoryController#approve": {
       "actor": "VENDOR",
       "scope": "AUTHENTICATED_TENANT_AND_ACTIVE_BRANCH; TENANT_QUALIFIED_WAREHOUSE_OR_TRANSFER",
       "assignment": "SOURCE_BRANCH_FOR_CREATE_APPROVE_DISPATCH; DESTINATION_BRANCH_FOR_RECEIVE; MAKER_CHECKER_APPROVAL",
-      "runtimeTest": "WarehouseInventoryControllerAuthorizationTest; WarehouseInventoryServiceAuthorizationTest; RuntimeAuthorizationEndpointInventoryTest"
+      "runtimeTest": "WarehouseInventoryControllerAuthorizationTest; WarehouseInventoryServiceAuthorizationTest; RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest#persistedWarehouseTransferLifecycleRequiresTheCorrectSourceAndDestinationBranchAndOperationGrant"
     },
     "WarehouseInventoryController#dispatch": {
       "actor": "VENDOR",
       "scope": "AUTHENTICATED_TENANT_AND_ACTIVE_BRANCH; TENANT_QUALIFIED_WAREHOUSE_OR_TRANSFER",
       "assignment": "SOURCE_BRANCH_FOR_CREATE_APPROVE_DISPATCH; DESTINATION_BRANCH_FOR_RECEIVE; MAKER_CHECKER_APPROVAL",
-      "runtimeTest": "WarehouseInventoryControllerAuthorizationTest; WarehouseInventoryServiceAuthorizationTest; RuntimeAuthorizationEndpointInventoryTest"
+      "runtimeTest": "WarehouseInventoryControllerAuthorizationTest; WarehouseInventoryServiceAuthorizationTest; RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest#persistedWarehouseTransferLifecycleRequiresTheCorrectSourceAndDestinationBranchAndOperationGrant"
     },
     "WarehouseInventoryController#receive": {
       "actor": "VENDOR",
       "scope": "AUTHENTICATED_TENANT_AND_ACTIVE_BRANCH; TENANT_QUALIFIED_WAREHOUSE_OR_TRANSFER",
       "assignment": "SOURCE_BRANCH_FOR_CREATE_APPROVE_DISPATCH; DESTINATION_BRANCH_FOR_RECEIVE; MAKER_CHECKER_APPROVAL",
-      "runtimeTest": "WarehouseInventoryControllerAuthorizationTest; WarehouseInventoryServiceAuthorizationTest; RuntimeAuthorizationEndpointInventoryTest"
+      "runtimeTest": "WarehouseInventoryControllerAuthorizationTest; WarehouseInventoryServiceAuthorizationTest; RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest#persistedWarehouseTransferLifecycleRequiresTheCorrectSourceAndDestinationBranchAndOperationGrant"
     },
     "WarehouseInventoryController#warehouseStock": {
       "actor": "VENDOR",
@@ -3561,7 +3690,7 @@
       "actor": "VENDOR",
       "scope": "AUTHENTICATED_TENANT_AND_SOURCE_BRANCH; TENANT_QUALIFIED_TRANSFER",
       "assignment": "SOURCE_BRANCH_ONLY; DRAFT_CREATOR_OR_APPROVED_TRANSFER_MANAGER; UNDISPATCHED_STATE",
-      "runtimeTest": "WarehouseInventoryControllerAuthorizationTest; WarehouseInventoryServiceAuthorizationTest; RuntimeAuthorizationEndpointInventoryTest"
+      "runtimeTest": "WarehouseInventoryControllerAuthorizationTest; WarehouseInventoryServiceAuthorizationTest; RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest#persistedWarehouseTransferLifecycleRequiresTheCorrectSourceAndDestinationBranchAndOperationGrant"
     },
     "OnlineOrderController#customerWorkspace": {
       "actor": "CUSTOMER",

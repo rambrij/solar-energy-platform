@@ -1109,3 +1109,10 @@ For every future public service method: add the method to §9, add its exact `Te
 - The gate verifies exact caller sets for selected-seller public reads, product detail, cart stock projections, tenant-bearing lookup ports, POS scope, sale/quotation and manual-tender-review locks. Direct service denials retain no-product/no-pricing/no-stock side-effect assertions.
 - EVID-011 and the §9 component inventory now include the method gate. No production service, tenant boundary, selected-seller policy, POS grant, payment-review grant or public route changed.
 - INV-SVC-007 and remaining INV-SVC-008 evidence remain IN PROGRESS; this does not close GAP-01.
+
+### 10.106 Four-service public-method evidence continuation — 2026-12-10
+
+- Published method-specific evidence gates for 37 public methods across `MarketplaceEnquiryService` (8), `SolarPackageService` (7), `VendorSiteSurveyService` (3) and `CatalogService` (19). Each method row is linked to its exact test/caller evidence and the corresponding §9 service inventory entry.
+- Reconciled the matrix integrity checks: all 409 inventoried public method rows parse exactly once; all 90 EVID rows contain 461 distinct `Test#method` references across 104 checked-in test classes.
+- The new gates cover consent and delegated-customer flows, selected-seller visibility, trusted checkout/payment caller scope, lead/survey assignment, POS branch scoping, and tenant-bearing catalogue lookups. No production authorization code, role grants, route behavior, tenant/branch isolation or business rules changed.
+- This closes only these bounded INV-SVC-008 method-evidence groups. INV-SVC-007 remains **IN PROGRESS** because its complete persisted actor × role × tenant × branch × assigned-resource × operation × lifecycle cross-product is not complete. INV-SVC-008 and GAP-01 remain **IN PROGRESS — NOT ACCEPTANCE-COMPLETE** pending the remaining public-method assertion/caller reviews and full persisted selector matrix.

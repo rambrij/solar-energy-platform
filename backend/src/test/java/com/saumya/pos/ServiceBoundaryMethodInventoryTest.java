@@ -4833,6 +4833,9 @@ class ServiceBoundaryMethodInventoryTest {
                 break;
             }
         }
+        // The inventory is currently a single §9 section; support an optional
+        // future §9.1 subsection without making its absence a test failure.
+        if (inventoryEnd < 0) inventoryEnd = inventoryLines.size();
         assertThat(inventoryStart).isGreaterThanOrEqualTo(0);
         assertThat(inventoryEnd).isGreaterThan(inventoryStart);
 

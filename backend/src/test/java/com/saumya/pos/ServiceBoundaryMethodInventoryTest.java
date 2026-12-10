@@ -4578,4 +4578,154 @@ class ServiceBoundaryMethodInventoryTest {
     }
 
 
+
+    @Test
+    void paymentCheckoutServiceMethodsPairEveryDirectDenialWithExactStatusNoSideEffectsAndReviewedControllerCallers() throws Exception {
+        String gateRef = "ServiceBoundaryMethodInventoryTest#paymentCheckoutServiceMethodsPairEveryDirectDenialWithExactStatusNoSideEffectsAndReviewedControllerCallers";
+        Path inventory = locateInventory();
+        Path repositoryRoot = inventory.getParent().getParent().getParent();
+        Path testRoot = repositoryRoot.resolve("backend/src/test/java");
+        Path productionRoot = repositoryRoot.resolve("backend/src/main/java");
+        Path matrix = inventory.getParent().resolve("GAP-01_AUTHORIZATION_MATRIX.md");
+        Path unitFile = testRoot.resolve("com/saumya/pos/PaymentCheckoutServiceTest.java");
+        Path controllerFile = productionRoot.resolve("com/saumya/pos/checkout/PaymentCheckoutController.java");
+        Path reviewFile = productionRoot.resolve("com/saumya/pos/checkout/TenderReviewService.java");
+        assertThat(unitFile).isRegularFile();
+        assertThat(controllerFile).isRegularFile();
+        assertThat(reviewFile).isRegularFile();
+        assertThat(productionRoot).isDirectory();
+        assertThat(matrix).isRegularFile();
+
+        String unitSource = Files.readString(unitFile);
+        String denialBody = referencedTestBody(unitSource,
+            "everyPublicPaymentEntryPointRejectsMissingActorBeforePersistenceOrProviderAccess");
+        String denialHelper = referencedTestBody(unitSource, "assertDenied");
+        assertThat(denialBody).isNotNull();
+        assertThat(denialHelper).isNotNull();
+        List<String> methods = List.of("tenderStatus", "tender", "finalizeTenders", "status", "start", "confirm", "unknown", "reviewStatus", "awaitingReview", "finalizeVerified", "verifyEvidence");
+        for (String method : methods) {
+            assertThat(denialBody)
+                .as("PaymentCheckoutService#%s is directly invoked by the missing-actor sweep", method)
+                .contains("service." + method + "(");
+        }
+        assertThat(denialBody).contains(
+            "assertDenied(",
+            "verifyNoInteractions(orders,lines,attempts,customers,catalogue,stock,adapter)");
+        assertThat(denialHelper).contains(
+            "ResponseStatusException.class",
+            "HttpStatus.FORBIDDEN");
+
+        String controller = Files.readString(controllerFile);
+        String review = Files.readString(reviewFile);
+        assertThat(controller).contains(
+            "@GetMapping(\"/api/v1/customer/checkout/drafts/{id}/payment\")",
+            "@PreAuthorize(\"hasAuthority('CUSTOMER')\")",
+            "payments.status(p.getName(),id)",
+            "@PostMapping(\"/api/v1/customer/checkout/drafts/{id}/payment\")",
+            "payments.start(p.getName(),id,r.method())",
+            "@PostMapping(\"/api/v1/customer/checkout/drafts/{id}/payment/confirm\")",
+            "payments.confirm(p.getName(),id,r.attemptId())",
+            "@GetMapping(\"/api/v1/vendor/pos/sales/{id}/tenders\")",
+            "@PreAuthorize(\"hasAuthority('POS_VIEW')\")",
+            "payments.tenderStatus(p.getName(),id)",
+            "@PreAuthorize(\"hasAuthority('POS_SALE_CREATE') and (#r.method() == 'CASH' ? hasAuthority('POS_TENDER_CASH_RECORD') : hasAuthority('POS_TENDER_EXTERNAL_RECORD'))\")",
+            "payments.tender(p.getName(),id,key,r)",
+            "@PostMapping(\"/api/v1/vendor/pos/sales/{id}/finalize\")",
+            "@PreAuthorize(\"hasAuthority('POS_SALE_CREATE')\")",
+            "payments.finalizeTenders(p.getName(),id)",
+            "@PostMapping(\"/api/v1/vendor/pos/sales/{id}/tenders/{attemptId}/unknown\")",
+"@PreAuthorize(\"hasAuthority('POS_TENDER_EXTERNAL_RECORD')\")",
+            "payments.unknown(p.getName(),id,attemptId)",
+            "@GetMapping(\"/api/v1/vendor/pos/payments/awaiting-review\")",
+"@PreAuthorize(\"hasAuthority('POS_TENDER_MANUAL_VERIFY')\")",
+            "payments.awaitingReview(p.getName())",
+            "@GetMapping(\"/api/v1/vendor/pos/payments/review/{id}\")",
+"@PostMapping(\"/api/v1/vendor/pos/payments/review/{id}\")",
+            "payments.reviewStatus(p.getName(),id)",
+            "reviews.review(p.getName(),id,r)");
+        assertInSourceOrder(review,
+            "TenderReviewService must persist/verify evidence before finalization",
+            "payments.verifyEvidence(username,order,request)",
+            "if(!\"CONFIRMED\".equals(evidence.state()))return evidence;",
+            "payments.finalizeVerified(username,order,request.attemptId())");
+
+        Map<String,String> expectedCallers = Map.ofEntries(
+            Map.entry("tenderStatus","backend/src/main/java/com/saumya/pos/checkout/PaymentCheckoutController.java"),
+            Map.entry("tender","backend/src/main/java/com/saumya/pos/checkout/PaymentCheckoutController.java"),
+            Map.entry("finalizeTenders","backend/src/main/java/com/saumya/pos/checkout/PaymentCheckoutController.java"),
+            Map.entry("status","backend/src/main/java/com/saumya/pos/checkout/PaymentCheckoutController.java"),
+            Map.entry("start","backend/src/main/java/com/saumya/pos/checkout/PaymentCheckoutController.java"),
+            Map.entry("confirm","backend/src/main/java/com/saumya/pos/checkout/PaymentCheckoutController.java"),
+            Map.entry("unknown","backend/src/main/java/com/saumya/pos/checkout/PaymentCheckoutController.java"),
+            Map.entry("reviewStatus","backend/src/main/java/com/saumya/pos/checkout/PaymentCheckoutController.java"),
+            Map.entry("awaitingReview","backend/src/main/java/com/saumya/pos/checkout/PaymentCheckoutController.java"),
+            Map.entry("finalizeVerified","backend/src/main/java/com/saumya/pos/checkout/TenderReviewService.java"),
+            Map.entry("verifyEvidence","backend/src/main/java/com/saumya/pos/checkout/TenderReviewService.java")
+        );
+        Map<String,Set<String>> actualCallers = new TreeMap<>();
+        for (String method : expectedCallers.keySet()) {
+            actualCallers.put(method, new TreeSet<>());
+        }
+        try (var sources = Files.walk(productionRoot)) {
+            for (Path source : sources.filter(Files::isRegularFile)
+                    .filter(path -> path.toString().endsWith(".java")).toList()) {
+                String sourceText = Files.readString(source);
+                String relative = repositoryRoot.relativize(source).toString().replace((char)92, '/');
+                for (String method : expectedCallers.keySet()) {
+                    var call = java.util.regex.Pattern.compile(
+                        "\\bpayments\\s*\\.\\s*" + java.util.regex.Pattern.quote(method) + "\\s*\\(");
+                    if (call.matcher(sourceText).find()) {
+                        actualCallers.get(method).add(relative);
+                    }
+                }
+            }
+        }
+        for (String method : methods) {
+            assertThat(actualCallers.get(method))
+                .as("production call sites for PaymentCheckoutService#%s remain reviewed and bounded", method)
+                .containsExactly(expectedCallers.get(method));
+        }
+
+        List<String> matrixLines = Files.readAllLines(matrix);
+        int crosswalkStart = matrixLines.indexOf("## 5. Method-level evidence crosswalk");
+        int crosswalkEnd = matrixLines.indexOf("## 6. INV-SVC-008 method-level acceptance rules");
+        assertThat(crosswalkStart).isGreaterThanOrEqualTo(0);
+        assertThat(crosswalkEnd).isGreaterThan(crosswalkStart);
+        List<String> methodRows = matrixLines.subList(crosswalkStart,crosswalkEnd).stream()
+            .filter(line -> line.startsWith("| `PaymentCheckoutService#"))
+            .toList();
+        assertThat(methodRows).hasSize(11);
+        Set<String> observed = new TreeSet<>();
+        int directCount = 0;
+        int delegatedCount = 0;
+        for (String row : methodRows) {
+            String[] cells = row.split("\\|",-1);
+            assertThat(cells).hasSize(7);
+            String methodKey = cells[1].trim().replace(String.valueOf((char)96),"");
+            String method = methodKey.substring(methodKey.indexOf('#')+1);
+            observed.add(method);
+            assertThat(cells[4]).contains(
+                "PaymentCheckoutServiceTest#everyPublicPaymentEntryPointRejectsMissingActorBeforePersistenceOrProviderAccess",
+                gateRef);
+            String classification = cells[5].trim();
+            if (classification.startsWith("`DIRECT")) directCount++;
+            if (classification.startsWith("`DELEGATED AUTHORIZATION GUARD")) delegatedCount++;
+        }
+        assertThat(observed).containsExactlyInAnyOrderElementsOf(new TreeSet<>(List.of("tenderStatus", "tender", "finalizeTenders", "status", "start", "confirm", "unknown", "reviewStatus", "awaitingReview", "finalizeVerified", "verifyEvidence")));
+        assertThat(directCount).isEqualTo(10);
+        assertThat(delegatedCount).isEqualTo(1);
+
+        String inventoryText = Files.readString(inventory);
+        String inventoryRow = Files.readAllLines(inventory).stream()
+            .filter(line -> line.startsWith("| PaymentCheckoutService |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing PaymentCheckoutService §9 inventory row"));
+        assertThat(inventoryRow).contains(gateRef,
+            "PaymentCheckoutServiceTest#everyPublicPaymentEntryPointRejectsMissingActorBeforePersistenceOrProviderAccess");
+        String evidenceRow = matrixLines.stream()
+            .filter(line -> line.startsWith("| `EVID-045` |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing EVID-045"));
+        assertThat(evidenceRow).contains(gateRef);
+        assertThat(inventoryText).contains(gateRef);
+    }
+
 }

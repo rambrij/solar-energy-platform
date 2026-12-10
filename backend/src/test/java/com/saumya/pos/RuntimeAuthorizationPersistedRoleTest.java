@@ -5772,6 +5772,13 @@ class RuntimeAuthorizationPersistedRoleTest {
         assertThat(tenantACatalogue.path("items")).hasSize(1);
         assertThat(tenantACatalogue.path("items").get(0).path("id").asLong()).isEqualTo(productA);
         assertThat(tenantACatalogue.path("items").get(0).path("quantity").asLong()).isEqualTo(6L);
+        JsonNode tenantAScan = json.readTree(mvc.perform(get(posCatalogueRoot + "/scan")
+                .param("code",skuA)
+                .header("Authorization","Bearer "+tokenA)
+                .header("X-Tenant-ID","91002").header("X-Branch-ID","91002"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(tenantAScan.path("id").asLong()).isEqualTo(productA);
+        assertThat(tenantAScan.path("quantity").asLong()).isEqualTo(6L);
         JsonNode tenantASeesNoTenantBProduct = json.readTree(mvc.perform(get(posCatalogueRoot)
                 .param("q",skuB).header("Authorization","Bearer "+tokenA))
             .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
@@ -5788,6 +5795,13 @@ class RuntimeAuthorizationPersistedRoleTest {
         assertThat(tenantBCatalogue.path("items")).hasSize(1);
         assertThat(tenantBCatalogue.path("items").get(0).path("id").asLong()).isEqualTo(productB);
         assertThat(tenantBCatalogue.path("items").get(0).path("quantity").asLong()).isEqualTo(3L);
+        JsonNode tenantBScan = json.readTree(mvc.perform(get(posCatalogueRoot + "/scan")
+                .param("code",skuB)
+                .header("Authorization","Bearer "+tokenB)
+                .header("X-Tenant-ID","91001").header("X-Branch-ID","91001"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(tenantBScan.path("id").asLong()).isEqualTo(productB);
+        assertThat(tenantBScan.path("quantity").asLong()).isEqualTo(3L);
         JsonNode tenantBSeesNoTenantAProduct = json.readTree(mvc.perform(get(posCatalogueRoot)
                 .param("q",skuA).header("Authorization","Bearer "+tokenB))
             .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());

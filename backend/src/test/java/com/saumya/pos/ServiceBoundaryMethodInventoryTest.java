@@ -5009,4 +5009,198 @@ class ServiceBoundaryMethodInventoryTest {
             .findFirst().orElseThrow(() -> new AssertionError("Missing PosCatalogService inventory row"));
         assertThat(componentRow).contains(gate, branchSelector, tenantSelector);
     }
+    @Test
+    void productAndCategoryAdminMethodsPairDirectPermissionDenialWithPersistedTenantSelectors() throws Exception {
+        Path inventory = locateInventory();
+        Path repositoryRoot = inventory.getParent().getParent().getParent();
+        Path productionRoot = repositoryRoot.resolve("backend/src/main/java");
+        Path testRoot = repositoryRoot.resolve("backend/src/test/java");
+        Path matrix = inventory.getParent().resolve("GAP-01_AUTHORIZATION_MATRIX.md");
+
+        String productTests = Files.readString(testRoot.resolve(
+            "com/saumya/pos/catalog/ProductAdminServiceAuthorizationBoundaryTest.java"));
+        String categoryTests = Files.readString(testRoot.resolve(
+            "com/saumya/pos/catalog/CategoryAdminServiceAuthorizationBoundaryTest.java"));
+        String persistedTests = Files.readString(testRoot.resolve(
+            "com/saumya/pos/RuntimeAuthorizationPersistedRoleTest.java"));
+        String productService = Files.readString(productionRoot.resolve(
+            "com/saumya/pos/catalog/ProductAdminService.java"));
+        String categoryService = Files.readString(productionRoot.resolve(
+            "com/saumya/pos/catalog/CategoryAdminService.java"));
+        String productController = Files.readString(productionRoot.resolve(
+            "com/saumya/pos/marketplace/ProductAdminController.java"));
+        String categoryController = Files.readString(productionRoot.resolve(
+            "com/saumya/pos/marketplace/CategoryAdminController.java"));
+
+        assertThat(productTests).contains(
+            "listSearchCreateAndUpdateRequireTheirOwnProductPermissionsBeforePersistence",
+            "productMethodsRejectAClientSelectedForeignTenantBeforeRepositoryReads",
+            "service.list(", "service.search(", "service.create(", "service.update(",
+            "assertForbidden(", "HttpStatus.FORBIDDEN",
+            "verifyNoInteractions(products, categories, assignments, sequences, events)");
+        assertThat(categoryTests).contains(
+            "listCreateAndUpdateRequireProductPermissionsBeforeCategoryOrAssignmentAccess",
+            "categoryMethodsRejectForeignTenantBeforeRepositoryReads",
+            "service.list(", "service.create(", "service.update(",
+            "assertForbidden(", "HttpStatus.FORBIDDEN",
+            "verifyNoInteractions(categories, assignments, sequence, events)");
+        assertThat(persistedTests).contains(
+            "persistedProductListSearchAndIdSelectorStayInsideAuthenticatedTenant",
+            "persistedCategoryListAndIdSelectorStayInsideAuthenticatedTenant",
+            "TENANT-B-SECRET solar panel", "TENANT-B-SECRET category");
+
+        assertThat(productService).contains(
+            "context.requireVendorMembership();context.requireTenant(tenant);",
+            "authorize(tenant,null,\"PRODUCT_VIEW\")",
+            "authorize(tenant,actor,\"PRODUCT_CREATE\")",
+            "authorize(tenant,actor,\"PRODUCT_UPDATE\")",
+            "products.findByTenantIdOrderByNameAscIdAsc(tenant",
+            "products.search(tenant,term,published,categoryId");
+        assertThat(categoryService).contains(
+            "context.requireVendorMembership();context.requireTenant(tenant);",
+            "authorize(tenant,null,\"PRODUCT_VIEW\")",
+            "authorize(tenant,actor,\"PRODUCT_CREATE\")",
+            "authorize(tenant,actor,\"PRODUCT_UPDATE\")",
+            "categories.findByTenantIdOrderByNameAscIdAsc(tenant",
+            "categories.locked(tenant,id)");
+        assertThat(productController).contains(
+            "@RequestMapping(\"/api/v1/vendor/products\")",
+            "ctx.requireVendorMembership()",
+            "products.list(ctx.tenantId(), page, size)",
+            "products.search(ctx.tenantId(), page, size, query, published, categoryId, brand)",
+            "products.create(ctx.tenantId(), ctx.username(), request)",
+            "products.update(ctx.tenantId(), ctx.username(), id, request)");
+        assertThat(categoryController).contains(
+            "@RequestMapping(\"/api/v1/vendor/categories\")",
+            "ctx.requireVendorMembership()",
+            "categories.list(ctx.tenantId(), page, size)",
+            "categories.create(ctx.tenantId(), ctx.username(), request)",
+            "categories.update(ctx.tenantId(), ctx.username(), id, request)");
+
+        List<String> matrixLines = Files.readAllLines(matrix);
+        int start = matrixLines.indexOf("## 5. Method-level evidence crosswalk");
+        int end = matrixLines.indexOf("## 6. INV-SVC-008 method-level acceptance rules");
+        assertThat(start).isGreaterThanOrEqualTo(0);
+        assertThat(end).isGreaterThan(start);
+        String gate = "ServiceBoundaryMethodInventoryTest#productAndCategoryAdminMethodsPairDirectPermissionDenialWithPersistedTenantSelectors";
+        List<String> expectedMethods = List.of(
+            "CategoryAdminService#list", "CategoryAdminService#create", "CategoryAdminService#update",
+            "ProductAdminService#list", "ProductAdminService#search",
+            "ProductAdminService#create", "ProductAdminService#update");
+        for (String method : expectedMethods) {
+            String row = matrixLines.subList(start, end).stream()
+                .filter(line -> line.startsWith("| " + String.valueOf((char)96) + method + String.valueOf((char)96) + " |"))
+                .findFirst().orElseThrow(() -> new AssertionError("Missing method crosswalk row " + method));
+            assertThat(row).contains(gate, "DIRECT DENIAL");
+        }
+        for (String evidenceId : List.of("EVID-014", "EVID-017")) {
+            String row = matrixLines.stream()
+                .filter(line -> line.startsWith("| " + String.valueOf((char)96) + evidenceId + String.valueOf((char)96) + " |"))
+                .findFirst().orElseThrow(() -> new AssertionError("Missing evidence set " + evidenceId));
+            assertThat(row).contains(gate);
+        }
+
+        List<String> inventoryLines = Files.readAllLines(inventory);
+        for (String component : List.of("CategoryAdminService", "ProductAdminService")) {
+            String row = inventoryLines.stream()
+                .filter(line -> line.startsWith("| " + component + " |"))
+                .findFirst().orElseThrow(() -> new AssertionError("Missing service inventory row " + component));
+            assertThat(row).contains(gate);
+        }
+    }
+
+
+    @Test
+    void authenticationServiceMethodsPairExactStatusDelegationAndTrustedControllerEvidence() throws Exception {
+        Path inventory = locateInventory();
+        Path repositoryRoot = inventory.getParent().getParent().getParent();
+        Path productionRoot = repositoryRoot.resolve("backend/src/main/java");
+        Path testRoot = repositoryRoot.resolve("backend/src/test/java");
+        Path matrix = inventory.getParent().resolve("GAP-01_AUTHORIZATION_MATRIX.md");
+
+        String directTests = Files.readString(testRoot.resolve(
+            "com/saumya/pos/AuthenticationServiceMethodBoundaryTest.java"));
+        String persistedTests = Files.readString(testRoot.resolve(
+            "com/saumya/pos/RuntimeAuthorizationPersistedRoleTest.java"));
+        String service = Files.readString(productionRoot.resolve(
+            "com/saumya/pos/identity/AuthenticationService.java"));
+        String controller = Files.readString(productionRoot.resolve(
+            "com/saumya/pos/identity/AuthenticationController.java"));
+        String security = Files.readString(productionRoot.resolve("com/saumya/pos/Security.java"));
+
+        assertThat(directTests).contains(
+            "loginWithoutOptionalActorContextRejectsUnknownUserBeforeSessionWrite",
+            "loginWithTotpOverloadRejectsUnknownUserBeforeSessionWrite",
+            "loginWithExplicitActorOverloadRejectsUnknownUserBeforeSessionWrite",
+            "expectStatus(HttpStatus.UNAUTHORIZED,",
+            "expectStatus(HttpStatus.BAD_REQUEST,",
+            "expectStatus(HttpStatus.FORBIDDEN,",
+            "registerRejectsInvalidInputBeforeSequenceOrIdentityAccess",
+            "refreshRejectsMalformedTokenBeforeSessionLookup",
+            "logoutIgnoresMalformedTokenWithoutSessionLookup",
+            "authenticateRejectsMissingSessionFamilyBeforeSessionLookup",
+            "switchContextRequiresAuthenticatedPrincipalBeforeSessionLookup",
+            "revokeOtherSessionsRejectsVendorActorDespiteForgedCustomerGrant",
+            "meRejectsAnonymousCallerBeforeIdentityLookup",
+            "verifyCustomerEmailDelegatesOpaqueTokenToVerificationService",
+            "resendCustomerVerificationDelegatesAddressToEnumerationSafeService",
+            "verifyNoInteractions(sequence, users, customers, emailVerification)",
+            "verifyNoInteractions(customers, users, sessions, securityEvents)",
+            "verifyNoInteractions(users, sessions)",
+            "verify(emailVerification).verify(\"opaque-token\")",
+            "verify(emailVerification).resend(\"buyer@example.test\")");
+
+        assertThat(service).contains(
+            "private ResponseStatusException denied(){return new ResponseStatusException(UNAUTHORIZED",
+            "public Session login(String username,String password)",
+            "public Session login(String username,String password,String totpCode)",
+            "public RegistrationResult register(String username,String password)",
+            "public Session refresh(String token)",
+            "public void logout(String token)",
+            "public org.springframework.security.oauth2.jwt.Jwt",
+            "public int revokeOtherSessions(String username)",
+            "@org.springframework.security.access.prepost.PreAuthorize(\"hasAuthority('CUSTOMER')\")",
+            "public Account me(String username)",
+            "public void verifyCustomerEmail(String token){emailVerification.verify(token);}",
+            "public void resendCustomerVerification(String email){emailVerification.resend(email);}",
+            "public org.springframework.security.authentication.AbstractAuthenticationToken authenticate(");
+
+        assertThat(controller).contains(
+            "@PostMapping(\"/login\")", "service.login(credentials.username()",
+            "@PostMapping(\"/register\")", "service.register(credentials.username()",
+            "@PostMapping(\"/email-verification/verify\")", "service.verifyCustomerEmail(request.token())",
+            "@PostMapping(\"/email-verification/resend\")", "service.resendCustomerVerification(request.email())",
+            "@PostMapping(\"/refresh\")", "service.refresh(token)",
+            "@PostMapping(\"/context\")", "service.switchContext(actor.getName()",
+            "@PostMapping(\"/logout\")", "service.logout(token)",
+            "@PostMapping(\"/sessions/revoke-others\")", "service.revokeOtherSessions(actor.getName())",
+            "@GetMapping(\"/me\")", "service.me(actor.getName())");
+        assertThat(security).contains(".jwtAuthenticationConverter(identities::authenticate)");
+
+        assertThat(persistedTests).contains(
+            "sameBearerLosesAndRegainsVendorScopeWhenUserIsDisabledAndReenabled",
+            "sameBearerLosesAndRegainsVendorScopeWhenEmployeeMembershipIsDisabledAndReenabled");
+
+        List<String> matrixLines = Files.readAllLines(matrix);
+        int start = matrixLines.indexOf("## 5. Method-level evidence crosswalk");
+        int end = matrixLines.indexOf("## 6. INV-SVC-008 method-level acceptance rules");
+        assertThat(start).isGreaterThanOrEqualTo(0);
+        assertThat(end).isGreaterThan(start);
+        String gate = "ServiceBoundaryMethodInventoryTest#authenticationServiceMethodsPairExactStatusDelegationAndTrustedControllerEvidence";
+        List<String> authenticationRows = matrixLines.subList(start, end).stream()
+            .filter(line -> line.startsWith("| " + String.valueOf((char)96) + "AuthenticationService#"))
+            .toList();
+        assertThat(authenticationRows).hasSize(12);
+        for (String row : authenticationRows) assertThat(row).contains(gate);
+        String evidenceRow = matrixLines.stream()
+            .filter(line -> line.startsWith("| " + String.valueOf((char)96) + "EVID-054" + String.valueOf((char)96) + " |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing EVID-054"));
+        assertThat(evidenceRow).contains(gate);
+
+        List<String> inventoryLines = Files.readAllLines(inventory);
+        String componentRow = inventoryLines.stream()
+            .filter(line -> line.startsWith("| AuthenticationService |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing AuthenticationService inventory row"));
+        assertThat(componentRow).contains(gate);
+    }
 }

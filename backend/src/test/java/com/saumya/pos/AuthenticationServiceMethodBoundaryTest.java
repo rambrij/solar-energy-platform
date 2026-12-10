@@ -20,6 +20,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.env.MockEnvironment;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -69,39 +70,46 @@ class AuthenticationServiceMethodBoundaryTest {
         SecurityContextHolder.clearContext();
     }
 
+    private static void expectStatus(HttpStatus expected,
+            org.assertj.core.api.ThrowableAssert.ThrowingCallable operation) {
+        assertThatThrownBy(operation)
+            .isInstanceOfSatisfying(ResponseStatusException.class,
+                error -> org.assertj.core.api.Assertions.assertThat(error.getStatusCode()).isEqualTo(expected));
+    }
+
     @Test
     void loginWithoutOptionalActorContextRejectsUnknownUserBeforeSessionWrite() {
-        assertThatThrownBy(() -> service.login("unknown@example.test", "wrong-password"))
-            .isInstanceOf(ResponseStatusException.class);
+        expectStatus(HttpStatus.UNAUTHORIZED,
+            () -> service.login("unknown@example.test", "wrong-password"));
         verifyNoInteractions(sessions);
     }
 
     @Test
     void loginWithTotpOverloadRejectsUnknownUserBeforeSessionWrite() {
-        assertThatThrownBy(() -> service.login("unknown@example.test", "wrong-password", "000000"))
-            .isInstanceOf(ResponseStatusException.class);
+        expectStatus(HttpStatus.UNAUTHORIZED,
+            () -> service.login("unknown@example.test", "wrong-password", "000000"));
         verifyNoInteractions(sessions);
     }
 
     @Test
     void loginWithExplicitActorOverloadRejectsUnknownUserBeforeSessionWrite() {
-        assertThatThrownBy(() -> service.login("unknown@example.test", "wrong-password",
-            "000000", AuthenticationService.ActorType.VENDOR, 10L))
-            .isInstanceOf(ResponseStatusException.class);
+        expectStatus(HttpStatus.UNAUTHORIZED,
+            () -> service.login("unknown@example.test", "wrong-password",
+                "000000", AuthenticationService.ActorType.VENDOR, 10L));
         verifyNoInteractions(sessions);
     }
 
     @Test
     void registerRejectsInvalidInputBeforeSequenceOrIdentityAccess() {
-        assertThatThrownBy(() -> service.register("invalid-address", "short"))
-            .isInstanceOf(ResponseStatusException.class);
+        expectStatus(HttpStatus.BAD_REQUEST,
+            () -> service.register("invalid-address", "short"));
         verifyNoInteractions(sequence, users, customers, emailVerification);
     }
 
     @Test
     void refreshRejectsMalformedTokenBeforeSessionLookup() {
-        assertThatThrownBy(() -> service.refresh("not-a-refresh-token"))
-            .isInstanceOf(ResponseStatusException.class);
+        expectStatus(HttpStatus.UNAUTHORIZED,
+            () -> service.refresh("not-a-refresh-token"));
         verifyNoInteractions(sessions);
     }
 
@@ -120,14 +128,14 @@ class AuthenticationServiceMethodBoundaryTest {
 
         assertThatThrownBy(() -> service.authenticate(token))
             .isInstanceOf(org.springframework.security.authentication.BadCredentialsException.class);
-        verifyNoInteractions(sessions);
+        verifyNoInteractions(users, sessions);
     }
 
     @Test
     void switchContextRequiresAuthenticatedPrincipalBeforeSessionLookup() {
-        assertThatThrownBy(() -> service.switchContext("buyer@example.test", "A".repeat(43),
-            AuthenticationService.ActorType.CUSTOMER, null))
-            .isInstanceOf(ResponseStatusException.class);
+        expectStatus(HttpStatus.UNAUTHORIZED,
+            () -> service.switchContext("buyer@example.test", "A".repeat(43),
+                AuthenticationService.ActorType.CUSTOMER, null));
         verifyNoInteractions(sessions);
     }
 
@@ -139,15 +147,15 @@ class AuthenticationServiceMethodBoundaryTest {
         authentication.setDetails(new ActorSessionDetails("VENDOR", 10L, "10:vendor@example.test", "family"));
         SecurityContextHolder.getContext().setAuthentication(authentication);
 
-        assertThatThrownBy(() -> service.revokeOtherSessions("vendor@example.test"))
-            .isInstanceOf(ResponseStatusException.class);
+        expectStatus(HttpStatus.FORBIDDEN,
+            () -> service.revokeOtherSessions("vendor@example.test"));
         verifyNoInteractions(customers, users, sessions, securityEvents);
     }
 
     @Test
     void meRejectsAnonymousCallerBeforeIdentityLookup() {
-        assertThatThrownBy(() -> service.me("buyer@example.test"))
-            .isInstanceOf(ResponseStatusException.class);
+        expectStatus(HttpStatus.UNAUTHORIZED,
+            () -> service.me("buyer@example.test"));
         verifyNoInteractions(users, customers, memberships, platform);
     }
 

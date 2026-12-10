@@ -3657,6 +3657,19 @@ class ServiceBoundaryMethodInventoryTest {
                     } else {
                         assertThat(body).contains("verifyNoInteractions(repository,sequences)");
                     }
+                } else if (referenceParts[0].equals("TenantServiceDirectoryValidationTest")) {
+                    if (referenceParts[1].equals("onlyThePlatformSelectedActiveTenantIsAvailableToPublicShopping")) {
+                        assertThat(body).contains("service.selectedOnlineVendor()",
+                            "service.allowsOnline(", "service.activeVendor(",
+                            "HttpStatus.NOT_FOUND");
+                    } else if (referenceParts[1].equals("publicShoppingIsUnavailableWhenNoSellerIsSelectedOrTheSelectedTenantIsInactive")) {
+                        assertThat(body).contains("service.selectedOnlineVendor()",
+                            "service.allowsOnline(", "Optional.empty()");
+                    } else if (referenceParts[1].equals("activeVendorEnumerationUsesOnlyActiveNonblankTenantRowsForScheduledWorkers")) {
+                        assertThat(body).contains("service.activeVendors()",
+                            "findByLifecycleStatusAndSlugIsNotNullOrderByNameAscIdAsc",
+                            "TenantStatus.ACTIVE");
+                    }
                 } else {
                     assertThat(body).contains("assertCallSites","Pattern.compile");
                 }

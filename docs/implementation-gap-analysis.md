@@ -1335,3 +1335,10 @@ The gate is linked from the 13 GAP-01 crosswalk rows, both component inventory s
 - The current MembershipService method gate already contains its corrected caller-pattern and zero-caller checks; this commit leaves that gate unchanged.
 - The prior H2 run failed only the new TenantService classification assertion; production authorization and application source were not changed. A fresh exact-head workflow is required to verify the corrected gate.
 - INV-SVC-007, INV-SVC-008 and GAP-01 remain IN PROGRESS — NOT ACCEPTANCE-COMPLETE.
+
+
+## 135. TenantService selected-seller and worker-positive evidence gate correction — 2026-12-10
+
+- The TenantService method gate now checks the selected-seller, no-selected/inactive seller and active-vendor enumeration test bodies through their actual positive/negative result assertions. It no longer incorrectly requires the source-callsite scanning helper in those direct behavioral tests.
+- Caller-source pattern checks remain for the TenantLifecycle and Service SLA trusted-caller inventory tests; protected operations still require exact Vendor actor 403/no-side-effect evidence.
+- The H2 run identified only this test-evidence scope mismatch; no production source or permissions were modified. A new exact-head run is required.

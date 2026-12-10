@@ -1255,3 +1255,10 @@ No production authorization behavior, schema, migration, FK definition or busine
 - Narrowed the TenantService gate's exact Vendor-actor / HTTP 403 / no-side-effect requirement to the two actual platform-protected denial test bodies. Selected-seller and public catalogue tests remain source-backed public filtered projections; they are not incorrectly treated as Vendor-denial tests.
 - The MembershipService gate on this branch already uses the corrected literal caller-pattern and zero-production-caller checks; no additional change to that matcher was needed in this correction.
 - CI reported one H2 evidence-test assertion failure in the new TenantService gate. It was a test classification error, not an application authorization failure. No production code, permission grant, actor resolution, tenant scope, API or business rule changed.
+
+
+### 10.113 TenantService positive projection evidence assertion correction — 2026-12-10
+
+- Updated the TenantService structural gate to validate its selected-seller, inactive-seller and active-vendor enumeration tests using their actual result/ordering assertions rather than requiring source-scanner calls in those positive behavioural tests.
+- Source-callsite pattern assertions remain required for TenantLifecycleTrustedCallerInventoryTest and ServiceSlaTrustedCallerInventoryTest; direct platform denials still require explicit Vendor actor, exact 403 and no repository/sequence side effects.
+- The second H2 failure was another incorrect assertion scope in the new evidence gate; production application code and authorization policy remain unchanged.

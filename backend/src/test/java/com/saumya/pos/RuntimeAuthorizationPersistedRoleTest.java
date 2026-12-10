@@ -2698,6 +2698,29 @@ class RuntimeAuthorizationPersistedRoleTest {
     }
 
     @Test
+    void sameBearerLosesAndRegainsVendorScopeWhenEmployeeMembershipIsDisabledAndReenabled() throws Exception {
+        String token = bearerToken();
+        mvc.perform(get("/api/v1/vendor/products").header("Authorization","Bearer "+token))
+            .andExpect(status().isOk());
+
+        try {
+            int disabled = db.update(
+                "UPDATE employees SET enabled=FALSE WHERE tenant_id=? AND username=?", 91001L, USER);
+            assertThat(disabled).isEqualTo(1);
+
+            mvc.perform(get("/api/v1/vendor/products").header("Authorization","Bearer "+token))
+                .andExpect(status().isUnauthorized());
+        } finally {
+            int restored = db.update(
+                "UPDATE employees SET enabled=TRUE WHERE tenant_id=? AND username=?", 91001L, USER);
+            assertThat(restored).isEqualTo(1);
+        }
+
+        mvc.perform(get("/api/v1/vendor/products").header("Authorization","Bearer "+token))
+            .andExpect(status().isOk());
+    }
+
+    @Test
     void sameBearerLosesAndRegainsVendorScopeWhenUserIsDisabledAndReenabled() throws Exception {
         String token = bearerToken();
         mvc.perform(get("/api/v1/vendor/products").header("Authorization","Bearer "+token))
@@ -3153,10 +3176,30 @@ class RuntimeAuthorizationPersistedRoleTest {
         mvc.perform(get("/api/v1/vendor/roles").header("Authorization", "Bearer " + token))
             .andExpect(status().isOk());
 
-        db.update("DELETE FROM employee_role_assignments WHERE username=?", USER);
+        Long roleId = db.queryForObject(
+            "SELECT role_id FROM employee_role_assignments WHERE tenant_id=91001 AND username=?",
+            Long.class, USER);
+        int removed = db.update(
+            "DELETE FROM employee_role_assignments WHERE tenant_id=91001 AND username=?", USER);
+        assertThat(removed).isEqualTo(1);
+
+        try {
+            mvc.perform(get("/api/v1/vendor/roles").header("Authorization", "Bearer " + token))
+                .andExpect(status().isForbidden());
+            assertThat(db.queryForObject(
+                "SELECT COUNT(*) FROM employee_role_assignments WHERE tenant_id=91001 AND username=?",
+                Integer.class, USER)).isZero();
+        } finally {
+            int restored = db.update("""
+                INSERT INTO employee_role_assignments(
+                    tenant_id, branch_id, username, role_id, active, assigned_by
+                ) VALUES(91001, 91001, ?, ?, TRUE, ?)
+                """, USER, roleId, USER);
+            assertThat(restored).isEqualTo(1);
+        }
 
         mvc.perform(get("/api/v1/vendor/roles").header("Authorization", "Bearer " + token))
-            .andExpect(status().isForbidden());
+            .andExpect(status().isOk());
     }
 
     @Test

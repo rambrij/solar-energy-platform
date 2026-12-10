@@ -62,7 +62,8 @@
     "TENANT_B_INVENTORY_RECEIVE_ONLY": "Persisted Vendor B employee in tenant 91002, branch 91002, with the exact INVENTORY_RECEIVE permission only; can receive stock only in its authenticated tenant/branch, and forged tenant/branch headers do not redirect writes.",
     "WAREHOUSE_TRANSFER_SOURCE_OPERATOR": "Persisted same-tenant source-branch employee with INVENTORY_VIEW and INVENTORY_TRANSFER; may create, approve with maker-checker separation, and dispatch transfers sourced at its assigned branch, but cannot receive at a different destination branch.",
     "WAREHOUSE_TRANSFER_SOURCE_CHECKER": "Persisted same-tenant source-branch employee with the same transfer role as the maker; may approve only another employee's transfer and dispatch only from the authenticated source branch.",
-    "WAREHOUSE_TRANSFER_DESTINATION_OPERATOR": "Persisted same-tenant destination-branch employee with INVENTORY_VIEW and INVENTORY_TRANSFER; may view and receive transfers destined for its assigned branch, but cannot create, approve, cancel or dispatch a source-branch transfer."
+    "WAREHOUSE_TRANSFER_DESTINATION_OPERATOR": "Persisted same-tenant destination-branch employee with INVENTORY_VIEW and INVENTORY_TRANSFER; may view and receive transfers destined for its assigned branch, but cannot create, approve, cancel or dispatch a source-branch transfer.",
+    "ROLE_ASSIGNMENT_REVOKED": "Persisted vendor employee with a live bearer whose active role assignment is revoked and later restored; required grants must disappear until re-assignment."
   },
   "runtimeScenarios": [
     {
@@ -404,6 +405,15 @@
       "scope": "PERSISTED_IDENTITY_DISABLED_AFTER_BEARER_ISSUANCE",
       "expected": 401,
       "test": "RuntimeAuthorizationPersistedRoleTest#sameBearerLosesAndRegainsVendorScopeWhenUserIsDisabledAndReenabled"
+    },
+    {
+      "id": "P006-DISABLED-MEMBERSHIP-BEARER-REVALIDATION",
+      "actor": "DISABLED",
+      "endpoint": "GET /api/v1/vendor/products",
+      "permission": "PRODUCT_VIEW",
+      "scope": "PERSISTED_EMPLOYEE_MEMBERSHIP_DISABLED_AFTER_BEARER_ISSUANCE",
+      "expected": 401,
+      "test": "RuntimeAuthorizationPersistedRoleTest#sameBearerLosesAndRegainsVendorScopeWhenEmployeeMembershipIsDisabledAndReenabled"
     },
     {
       "id": "P006-PLATFORM-TO-CUSTOMER-BOUNDARY",
@@ -1959,6 +1969,15 @@
       "expected": 200,
       "test": "RuntimeAuthorizationPersistedRoleTest#persistedStockReceiptListSelectorsStayInsideAuthenticatedTenantBranchAndProductScope",
       "assertion": "Tenant A receives an empty collection for Tenant B's product ID even when Tenant B tenant and branch headers are supplied; Tenant B receipt identifiers and reasons remain hidden."
+    },
+    {
+      "id": "P006-ROLE-ASSIGNMENT-LIFECYCLE",
+      "actor": "ROLE_ASSIGNMENT_REVOKED",
+      "endpoint": "GET /api/v1/vendor/roles",
+      "permission": "ROLE_VIEW",
+      "scope": "PERSISTED_ROLE_ASSIGNMENT_REVOKED_AND_RESTORED_AFTER_BEARER_ISSUANCE",
+      "expected": 403,
+      "test": "RuntimeAuthorizationPersistedRoleTest#removingPersistedRoleAssignmentImmediatelyRemovesEffectivePermission"
     }
   ],
   "notApplicableResources": [

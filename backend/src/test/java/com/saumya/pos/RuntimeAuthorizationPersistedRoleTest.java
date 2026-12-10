@@ -1242,10 +1242,10 @@ class RuntimeAuthorizationPersistedRoleTest {
                 .header("Authorization", "Bearer " + peerToken)
                 .header("X-Tenant-ID", "99999").header("X-Branch-ID", "99998"))
             .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
-        assertThat(primaryRequestsAfterRestore.toString()).contains(Long.toString(primaryRequestId));
-        assertThat(peerRequestsAfterRestore.toString()).doesNotContain(Long.toString(primaryRequestId));
-        assertThat(primaryVisitsAfterRestore.toString()).contains(Long.toString(primaryVisitId));
-        assertThat(peerVisitsAfterRestore.toString()).doesNotContain(Long.toString(primaryVisitId));
+        assertThat(primaryRequestsAfterRestore.findValuesAsText("id")).contains(Long.toString(primaryRequestId));
+        assertThat(peerRequestsAfterRestore.findValuesAsText("id")).doesNotContain(Long.toString(primaryRequestId));
+        assertThat(primaryVisitsAfterRestore.findValuesAsText("id")).contains(Long.toString(primaryVisitId));
+        assertThat(peerVisitsAfterRestore.findValuesAsText("id")).doesNotContain(Long.toString(primaryVisitId));
         assertThat(db.queryForObject(
             "SELECT COUNT(*) FROM service_requests WHERE tenant_id=91001", Long.class))
             .isEqualTo(requestCountBeforeAssignmentLifecycle);

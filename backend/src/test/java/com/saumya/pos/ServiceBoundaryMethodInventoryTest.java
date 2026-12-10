@@ -3557,6 +3557,258 @@ class ServiceBoundaryMethodInventoryTest {
     }
 
 
+
+    @Test
+    void catalogServiceMethodsPairDistinctTrustedAndPublicCallerEvidence() throws Exception {
+        String gateRef = "ServiceBoundaryMethodInventoryTest#catalogServiceMethodsPairDistinctTrustedAndPublicCallerEvidence";
+        Path inventory = locateInventory();
+        Path repositoryRoot = inventory.getParent().getParent().getParent();
+        Path testRoot = repositoryRoot.resolve("backend/src/test/java");
+        Path implementationFile = repositoryRoot.resolve(
+            "backend/src/main/java/com/saumya/pos/catalog/CatalogService.java");
+        Path authFile = testRoot.resolve("com/saumya/pos/CatalogServiceAuthorizationBoundaryTest.java");
+        Path paymentFile = testRoot.resolve("com/saumya/pos/CatalogServicePaymentReviewAuthorizationTest.java");
+        Path trustedFile = testRoot.resolve("com/saumya/pos/catalog/CatalogServiceTrustedCallerInventoryTest.java");
+        Path publicFile = testRoot.resolve("com/saumya/pos/PublicCatalogProjectionCallerInventoryTest.java");
+        Path detailFile = testRoot.resolve("com/saumya/pos/ProductDetailServiceTest.java");
+        Path matrix = inventory.getParent().resolve("GAP-01_AUTHORIZATION_MATRIX.md");
+        for (Path requiredFile : List.of(
+                implementationFile,authFile,paymentFile,trustedFile,publicFile,detailFile,matrix)) {
+            assertThat(requiredFile).as("required CatalogService evidence file").isRegularFile();
+        }
+
+        String implementation = Files.readString(implementationFile);
+        String authTests = Files.readString(authFile);
+        String paymentTests = Files.readString(paymentFile);
+        String trustedTests = Files.readString(trustedFile);
+        String publicTests = Files.readString(publicFile);
+        String detailTests = Files.readString(detailFile);
+        Map<String,String> sources = Map.of(
+            "CatalogServiceAuthorizationBoundaryTest",authTests,
+            "CatalogServicePaymentReviewAuthorizationTest",paymentTests,
+            "CatalogServiceTrustedCallerInventoryTest",trustedTests,
+            "PublicCatalogProjectionCallerInventoryTest",publicTests,
+            "ProductDetailServiceTest",detailTests);
+
+        Map<String,List<String>> methodEvidence = Map.ofEntries(
+            Map.entry("categories",List.of(
+                "CatalogServiceTrustedCallerInventoryTest#selectedSellerAndPublicCatalogueProjectionsRemainBehindReviewedAdapters",
+                "PublicCatalogProjectionCallerInventoryTest#catalogueSearchRemainsExclusiveToItsSelectedSellerPublicController")),
+            Map.entry("publishedCategories",List.of(
+                "CatalogServiceTrustedCallerInventoryTest#tenantBearingCataloguePortsHaveOnlyReviewedApplicationCallers")),
+            Map.entry("selectedOnlineVendor",List.of(
+                "CatalogServiceTrustedCallerInventoryTest#selectedSellerAndPublicCatalogueProjectionsRemainBehindReviewedAdapters")),
+            Map.entry("activeVendor",List.of(
+                "PublicCatalogProjectionCallerInventoryTest#productDetailRemainsExclusiveToItsSelectedSellerPublicController",
+                "ProductDetailServiceTest#detailUsesActiveVendorPublicationAndSharedPerLineRounding",
+                "ProductDetailServiceTest#invalidReferenceStopsBeforeCatalogueLookup",
+                "ProductDetailServiceTest#inactiveVendorCannotReachProductLookup")),
+            Map.entry("allowsOnline",List.of(
+                "CatalogServiceTrustedCallerInventoryTest#tenantBearingCataloguePortsHaveOnlyReviewedApplicationCallers",
+                "PublicCatalogProjectionCallerInventoryTest#inventoryAvailabilityProjectionsRemainBehindSelectedSellerCatalogFacade")),
+            Map.entry("vendor",List.of(
+                "CatalogServiceTrustedCallerInventoryTest#tenantBearingCataloguePortsHaveOnlyReviewedApplicationCallers")),
+            Map.entry("onlineBranch",List.of(
+                "CatalogServiceTrustedCallerInventoryTest#tenantBearingCataloguePortsHaveOnlyReviewedApplicationCallers")),
+            Map.entry("onlineAvailableAtLeast",List.of(
+                "PublicCatalogProjectionCallerInventoryTest#inventoryAvailabilityProjectionsRemainBehindSelectedSellerCatalogFacade")),
+            Map.entry("onlineInStock",List.of(
+                "PublicCatalogProjectionCallerInventoryTest#productDetailRemainsExclusiveToItsSelectedSellerPublicController",
+                "ProductDetailServiceTest#detailUsesActiveVendorPublicationAndSharedPerLineRounding")),
+            Map.entry("products",List.of(
+                "CatalogServiceTrustedCallerInventoryTest#selectedSellerAndPublicCatalogueProjectionsRemainBehindReviewedAdapters",
+                "PublicCatalogProjectionCallerInventoryTest#catalogueSearchRemainsExclusiveToItsSelectedSellerPublicController")),
+            Map.entry("product",List.of(
+                "CatalogServiceTrustedCallerInventoryTest#tenantBearingCataloguePortsHaveOnlyReviewedApplicationCallers",
+                "CatalogServiceTrustedCallerInventoryTest#stockReceivingProductLookupRemainsBehindInventoryAndRetailScopeGuards")),
+            Map.entry("published",List.of(
+                "PublicCatalogProjectionCallerInventoryTest#productDetailRemainsExclusiveToItsSelectedSellerPublicController",
+                "ProductDetailServiceTest#detailUsesActiveVendorPublicationAndSharedPerLineRounding",
+                "ProductDetailServiceTest#invalidReferenceStopsBeforeCatalogueLookup",
+                "ProductDetailServiceTest#inactiveVendorCannotReachProductLookup")),
+            Map.entry("quotationCatalogue",List.of(
+                "CatalogServiceAuthorizationBoundaryTest#quotationAndSaleLocksRequireTheirOwnGrantBeforeProductOrPricingReads",
+                "CatalogServiceTrustedCallerInventoryTest#saleAndQuotationLocksRemainInsideTheirOwnerServices")),
+            Map.entry("requirePosStockLocation",List.of(
+                "CatalogServiceAuthorizationBoundaryTest#posCatalogueOperationsRequirePosViewAndExactTenantBranchBeforeStockOrProductReads",
+                "CatalogServicePaymentReviewAuthorizationTest#saleLockRequiresSaleGrantAndRejectsForgedTenantBeforeProductOrStockAccess",
+                "CatalogServiceTrustedCallerInventoryTest#posStockAndCataloguePortsRemainInsidePosService")),
+            Map.entry("requirePosStockScope",List.of(
+                "CatalogServiceAuthorizationBoundaryTest#posCatalogueOperationsRequirePosViewAndExactTenantBranchBeforeStockOrProductReads",
+                "CatalogServicePaymentReviewAuthorizationTest#posCatalogueAndStockScopeRequirePosViewBeforeAnyProductOrInventoryRead",
+                "CatalogServiceTrustedCallerInventoryTest#posStockAndCataloguePortsRemainInsidePosService")),
+            Map.entry("lockForSale",List.of(
+                "CatalogServiceAuthorizationBoundaryTest#quotationAndSaleLocksRequireTheirOwnGrantBeforeProductOrPricingReads",
+                "CatalogServicePaymentReviewAuthorizationTest#saleLockRequiresSaleGrantAndRejectsForgedTenantBeforeProductOrStockAccess",
+                "CatalogServiceTrustedCallerInventoryTest#saleAndQuotationLocksRemainInsideTheirOwnerServices")),
+            Map.entry("lockForSaleForPaymentReview",List.of(
+                "CatalogServiceAuthorizationBoundaryTest#quotationAndSaleLocksRequireTheirOwnGrantBeforeProductOrPricingReads",
+                "CatalogServicePaymentReviewAuthorizationTest#paymentReviewProductLockRequiresManualVerifyBeforeRepositoryLookup",
+                "CatalogServiceTrustedCallerInventoryTest#saleAndQuotationLocksRemainInsideTheirOwnerServices")),
+            Map.entry("lockForQuotation",List.of(
+                "CatalogServiceAuthorizationBoundaryTest#quotationAndSaleLocksRequireTheirOwnGrantBeforeProductOrPricingReads",
+                "CatalogServiceTrustedCallerInventoryTest#saleAndQuotationLocksRemainInsideTheirOwnerServices")),
+            Map.entry("posProducts",List.of(
+                "CatalogServiceAuthorizationBoundaryTest#posCatalogueOperationsRequirePosViewAndExactTenantBranchBeforeStockOrProductReads",
+                "CatalogServicePaymentReviewAuthorizationTest#posCatalogueAndStockScopeRequirePosViewBeforeAnyProductOrInventoryRead",
+                "CatalogServiceTrustedCallerInventoryTest#posStockAndCataloguePortsRemainInsidePosService"))
+        );
+        Map<String,String> classifications = Map.ofEntries(
+            Map.entry("categories","DIRECT + PUBLIC FILTER"),
+            Map.entry("publishedCategories","INTERNAL POS FACADE PORT"),
+            Map.entry("selectedOnlineVendor","PUBLIC SELECTED-SELLER PROJECTION"),
+            Map.entry("activeVendor","PUBLIC FILTERED READ"),
+            Map.entry("allowsOnline","INTERNAL SELECTED-SELLER PREDICATE"),
+            Map.entry("vendor","INTERNAL TENANT LOOKUP"),
+            Map.entry("onlineBranch","INTERNAL TENANT BRANCH LOOKUP"),
+            Map.entry("onlineAvailableAtLeast","PUBLIC STOCK PROJECTION"),
+            Map.entry("onlineInStock","PUBLIC STOCK PROJECTION"),
+            Map.entry("products","PUBLIC CATALOGUE FILTER"),
+            Map.entry("product","INTERNAL TENANT PRODUCT LOOKUP"),
+            Map.entry("published","PUBLIC PUBLISHED PRODUCT DETAIL"),
+            Map.entry("quotationCatalogue","DIRECT DENIAL + TRUSTED CALLER"),
+            Map.entry("requirePosStockLocation","DIRECT TENANT/BRANCH GUARD"),
+            Map.entry("requirePosStockScope","DIRECT DENIAL + NO CALLER"),
+            Map.entry("lockForSale","DIRECT DENIAL + TRUSTED CHECKOUT"),
+            Map.entry("lockForSaleForPaymentReview","DIRECT DENIAL + TRUSTED REVIEW"),
+            Map.entry("lockForQuotation","DIRECT DENIAL + TRUSTED QUOTATION"),
+            Map.entry("posProducts","DIRECT POS DENIAL + TRUSTED CALLER")
+        );
+
+        String selectedSeller = referencedTestBody(
+            trustedTests,"selectedSellerAndPublicCatalogueProjectionsRemainBehindReviewedAdapters");
+        assertThat(selectedSeller).contains(
+            "assertCallSites(\"selectedOnlineVendor\"",
+            "assertCallSites(\"products\"",
+            "assertCallSites(\"categories\"");
+        String saleQuotationCallers = referencedTestBody(
+            trustedTests,"saleAndQuotationLocksRemainInsideTheirOwnerServices");
+        assertThat(saleQuotationCallers).contains(
+            "assertCallSites(\"lockForSale\"",
+            "assertCallSites(\"lockForSaleForPaymentReview\"",
+            "assertCallSites(\"lockForQuotation\"",
+            "assertCallSites(\"quotationCatalogue\"");
+        String posCallers = referencedTestBody(
+            trustedTests,"posStockAndCataloguePortsRemainInsidePosService");
+        assertThat(posCallers).contains(
+            "assertCallSites(\"requirePosStockLocation\"",
+            "assertCallSites(\"posProducts\"",
+            "assertCallSites(\"requirePosStockScope\"");
+        String tenantCallers = referencedTestBody(
+            trustedTests,"tenantBearingCataloguePortsHaveOnlyReviewedApplicationCallers");
+        assertThat(tenantCallers).contains(
+            "assertTypedCatalogCallSites(\"vendor\"",
+            "assertTypedCatalogCallSites(\"onlineBranch\"",
+            "assertTypedCatalogCallSites(\"publishedCategories\"",
+            "assertTypedCatalogCallSites(\"product\"",
+            "assertTypedCatalogCallSites(\"allowsOnline\"");
+        String stockReceiving = referencedTestBody(
+            trustedTests,"stockReceivingProductLookupRemainsBehindInventoryAndRetailScopeGuards");
+        assertThat(stockReceiving).contains(
+            "retail.scope()","retail.lockInventoryOutlet(scope)",
+            "catalog.product(scope.tenant(), input.productId())");
+        String availability = referencedTestBody(
+            publicTests,"inventoryAvailabilityProjectionsRemainBehindSelectedSellerCatalogFacade");
+        assertThat(availability).contains(
+            "publicAvailableAtLeast","onlineAvailableAtLeast",
+            "requireCustomer(cart.customerId())");
+        String publicDetail = referencedTestBody(
+            publicTests,"productDetailRemainsExclusiveToItsSelectedSellerPublicController");
+        assertThat(publicDetail).contains(
+            "ProductDetailService.class","ProductDetailController.class","assertPublicReadEndpoint");
+        String detailPositive = referencedTestBody(
+            detailTests,"detailUsesActiveVendorPublicationAndSharedPerLineRounding");
+        assertThat(detailPositive).contains(
+            "activeVendor(","published(","onlineInStock(","requireSelectedOnlineVendor(");
+        String detailInvalid = referencedTestBody(
+            detailTests,"invalidReferenceStopsBeforeCatalogueLookup");
+        assertThat(detailInvalid).contains("Must not look up an invalid ID","detail(\"solar\",0)");
+        String detailInactive = referencedTestBody(
+            detailTests,"inactiveVendorCannotReachProductLookup");
+        assertThat(detailInactive).contains("Must not look up product","detail(\"closed\",9)");
+
+        String quotationDenial = referencedTestBody(
+            authTests,"quotationAndSaleLocksRequireTheirOwnGrantBeforeProductOrPricingReads");
+        assertThat(quotationDenial).contains(
+            "lockForQuotation","quotationCatalogue","lockForSale",
+            "lockForSaleForPaymentReview","verifyNoInteractions(f.products(), f.stock(), f.categories(), f.promotions())");
+        String posDenial = referencedTestBody(
+            authTests,"posCatalogueOperationsRequirePosViewAndExactTenantBranchBeforeStockOrProductReads");
+        assertThat(posDenial).contains(
+            "requirePosStockScope","posProducts","requirePosStockLocation",
+            "verifyNoInteractions(f.products(), f.stock(), f.categories(), f.promotions())");
+        String paymentReviewDenial = referencedTestBody(
+            paymentTests,"paymentReviewProductLockRequiresManualVerifyBeforeRepositoryLookup");
+        assertThat(paymentReviewDenial).contains(
+            "lockForSaleForPaymentReview","POS_VIEW","verifyNoInteractions(products)");
+        String saleDenial = referencedTestBody(
+            paymentTests,"saleLockRequiresSaleGrantAndRejectsForgedTenantBeforeProductOrStockAccess");
+        assertThat(saleDenial).contains(
+            "lockForSale","requirePosStockLocation","POS_VIEW","verifyNoInteractions(products,stock)");
+        String posPermissionDenial = referencedTestBody(
+            paymentTests,"posCatalogueAndStockScopeRequirePosViewBeforeAnyProductOrInventoryRead");
+        assertThat(posPermissionDenial).contains(
+            "requirePosStockScope","posProducts","PRODUCT_VIEW","verifyNoInteractions(products,stock)");
+
+        String tick = String.valueOf((char)96);
+        List<String> rows = Files.readAllLines(matrix);
+        int start = rows.indexOf("## 5. Method-level evidence crosswalk");
+        int end = rows.indexOf("## 6. INV-SVC-008 method-level acceptance rules");
+        assertThat(start).isGreaterThanOrEqualTo(0);
+        assertThat(end).isGreaterThan(start);
+        Set<String> observed = new TreeSet<>();
+        int checkedRows = 0;
+        for (String line : rows.subList(start,end)) {
+            if (!line.startsWith("| " + tick + "CatalogService#")) continue;
+            String[] cells = line.split("\\|",-1);
+            assertThat(cells).hasSize(7);
+            String methodKey = cells[1].trim().replace(tick,"");
+            String methodName = methodKey.substring(methodKey.lastIndexOf('#')+1);
+            List<String> required = methodEvidence.get(methodName);
+            assertThat(required).as("method evidence definition for %s",methodKey).isNotNull();
+            assertThat(cells[4]).contains(gateRef);
+            assertThat(cells[5].trim().replace(tick,""))
+                .startsWith(classifications.get(methodName));
+            for (String reference : required) {
+                String className = reference.substring(0,reference.indexOf('#'));
+                String testName = reference.substring(reference.indexOf('#')+1);
+                String source = sources.get(className);
+                assertThat(source).as("source file for %s",reference).isNotNull();
+                String body = referencedTestBody(source,testName);
+                assertThat(body).as("checked-in source/caller body %s",reference).isNotNull();
+                assertThat(cells[4]).contains(reference);
+            }
+            observed.add(methodKey);
+            checkedRows++;
+        }
+        assertThat(checkedRows).isEqualTo(19);
+        assertThat(observed).containsExactlyInAnyOrder(
+            "CatalogService#categories","CatalogService#publishedCategories",
+            "CatalogService#selectedOnlineVendor","CatalogService#activeVendor",
+            "CatalogService#allowsOnline","CatalogService#vendor","CatalogService#onlineBranch",
+            "CatalogService#onlineAvailableAtLeast","CatalogService#onlineInStock",
+            "CatalogService#products","CatalogService#product","CatalogService#published",
+            "CatalogService#quotationCatalogue","CatalogService#requirePosStockLocation",
+            "CatalogService#requirePosStockScope","CatalogService#lockForSale",
+            "CatalogService#lockForSaleForPaymentReview","CatalogService#lockForQuotation",
+            "CatalogService#posProducts");
+
+        String evidenceRow = rows.stream()
+            .filter(line -> line.startsWith("| " + tick + "EVID-011" + tick + " |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing CatalogService EVID-011 row"));
+        assertThat(evidenceRow).contains(gateRef,
+            "CatalogServiceTrustedCallerInventoryTest#tenantBearingCataloguePortsHaveOnlyReviewedApplicationCallers",
+            "PublicCatalogProjectionCallerInventoryTest#productDetailRemainsExclusiveToItsSelectedSellerPublicController");
+        String inventoryText = Files.readString(inventory);
+        String serviceRow = inventoryText.lines()
+            .filter(line -> line.startsWith("| CatalogService |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing CatalogService inventory row"));
+        assertThat(serviceRow).contains(gateRef,
+            "CatalogServiceTrustedCallerInventoryTest#tenantBearingCataloguePortsHaveOnlyReviewedApplicationCallers",
+            "CatalogServiceTrustedCallerInventoryTest#stockReceivingProductLookupRemainsBehindInventoryAndRetailScopeGuards");
+    }
+
+
     @Test
     void everyPersistedRuntimeScenarioHasAnExplicitActorProfile() throws Exception {
         Path inventory = locateInventory();

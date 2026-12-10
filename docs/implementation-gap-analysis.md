@@ -1371,6 +1371,6 @@ The gate is linked from the 13 GAP-01 crosswalk rows, both component inventory s
 ## 139. CatalogService 19-method public and trusted caller evidence continuation — 2026-12-10
 
 - Added a method-specific structural evidence gate for all 19 public CatalogService methods. It binds selected-seller public catalogue reads, ProductDetailService projections, cart stock checks, tenant-bearing internal lookups, POS stock scope, checkout/quotation locks and manual tender-review locks to their exact checked-in caller and denial tests.
-- The gate reconciles all 19 rows with the §9 inventory and EVID-011, and confirms no method row has been silently dropped by the strict matrix parser. The 90 evidence rows now carry 439 distinct `Test#method` anchors across 104 checked-in test classes.
+- The gate reconciles all 19 rows with the §9 inventory and EVID-011, and confirms no method row has been silently dropped by the strict matrix parser. The 90 evidence rows now carry 461 distinct `Test#method` anchors across 104 checked-in test classes.
 - No production authorization code, public seller selection, permission grant, tenant/branch boundary, POS/payment workflow, route, schema or business rule changed.
 - INV-SVC-008 remains open pending the remaining method groups and their behavioral/caller review. INV-SVC-007 remains open pending the full persisted role × tenant × branch × assigned-resource × operation × lifecycle cross-product. GAP-01 remains **IN PROGRESS — NOT ACCEPTANCE-COMPLETE**.

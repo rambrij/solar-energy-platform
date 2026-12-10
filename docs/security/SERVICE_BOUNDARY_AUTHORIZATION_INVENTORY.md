@@ -1366,3 +1366,11 @@ No production authorization behavior, schema, migration, FK definition or busine
 - Every phase checks both list and ID selectors with forged tenant/branch headers. Resources assigned outside the two tested same-role employees are hidden from both; the former owner receives 404 after transfer; the peer receives 200 only while assigned; restoration lets the original bearer regain access and hides the resource from the peer again.
 - Added eight explicit persisted runtime scenarios and GAP-01 selector rows 54-55, then linked the structural lifecycle gate to both services' vendorList/vendorGet rows, EVID-031/EVID-032 and the §9 component inventory.
 - This closes one bounded INV-SVC-007 assignment-lifecycle slice only. The full tenant × branch × resource × assignment × operation × lifecycle cross-product, the remaining INV-SVC-008 methods and GAP-01 acceptance remain IN PROGRESS. No production authorization, assignment policy, routes, schema or business workflow changed.
+
+
+### 10.122 ProductImageService vendor direct-denial gate reconciliation — 2026-12-10
+
+- Extended `ServiceBoundaryMethodInventoryTest#productImageVendorSelectorsPairTenantFiltersWithPersistedActorEvidence` to reconcile each of `listVendor`, `upload`, `deactivate` and `vendorImage` against its exact direct-denial invocation.
+- The structural gate verifies the shared denial helper returns exact HTTP 403, both the missing-permission vendor sweep and forged-customer-actor sweep invoke all four methods, and no product/image repository, object-storage, event or catalogue collaborator is reached.
+- The GAP-01 `upload` and `deactivate` rows now link to this structural gate; their crosswalks do not imply persisted-resource selector coverage. Existing persisted tenant/product/image selector evidence remains scoped to list/detail reads.
+- This closes only the named INV-SVC-008 direct-denial linkage gap. The exhaustive persisted selector cross-product, remaining public/trusted-caller review and GAP-01 acceptance remain open. No production behavior or authorization rule changed.

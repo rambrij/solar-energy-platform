@@ -1162,10 +1162,10 @@ class RuntimeAuthorizationPersistedRoleTest {
                 .header("Authorization", "Bearer " + peerToken)
                 .header("X-Tenant-ID", "99999").header("X-Branch-ID", "99998"))
             .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
-        assertThat(primaryRequestsAfterUnassign.toString()).doesNotContain(Long.toString(primaryRequestId));
-        assertThat(peerRequestsAfterUnassign.toString()).doesNotContain(Long.toString(primaryRequestId));
-        assertThat(primaryVisitsAfterUnassign.toString()).doesNotContain(Long.toString(primaryVisitId));
-        assertThat(peerVisitsAfterUnassign.toString()).doesNotContain(Long.toString(primaryVisitId));
+        assertThat(primaryRequestsAfterUnassign.findValuesAsText("id")).doesNotContain(Long.toString(primaryRequestId));
+        assertThat(peerRequestsAfterUnassign.findValuesAsText("id")).doesNotContain(Long.toString(primaryRequestId));
+        assertThat(primaryVisitsAfterUnassign.findValuesAsText("id")).doesNotContain(Long.toString(primaryVisitId));
+        assertThat(peerVisitsAfterUnassign.findValuesAsText("id")).doesNotContain(Long.toString(primaryVisitId));
 
         // Phase 2: transfer both assignments to the peer. The same old owner
         // remains denied; the peer gains access only after persisted reassignment.

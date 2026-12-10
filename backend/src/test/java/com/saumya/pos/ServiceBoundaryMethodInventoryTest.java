@@ -2895,6 +2895,20 @@ class ServiceBoundaryMethodInventoryTest {
         assertThat(runtimeMatrix).isRegularFile();
 
         String directSource = Files.readString(directFile);
+        String deniedVendorMethods = referencedTestBody(directSource,
+            "everyVendorImageOperationRequiresItsOwnPermissionBeforeRepositoryOrObjectStorageAccess");
+        assertThat(deniedVendorMethods).contains(
+            "assertForbidden(() -> service.listVendor(",
+            "assertForbidden(() -> service.upload(",
+            "assertForbidden(() -> service.deactivate(",
+            "assertForbidden(() -> service.vendorImage(",
+            "verifyNoInteractions(products, images, storage, events, catalog)");
+        String forbiddenHelper = referencedTestBody(directSource, "assertForbidden");
+        assertThat(forbiddenHelper).contains(
+            "assertThatThrownBy(action)",
+            "error.getStatusCode()",
+            "HttpStatus.FORBIDDEN");
+
         String customerActorDenied = referencedTestBody(directSource,
             "customerActorCannotInvokeVendorImageOperationsEvenWithForgedProductPermissions");
         assertThat(customerActorDenied).contains(
@@ -2931,13 +2945,18 @@ class ServiceBoundaryMethodInventoryTest {
             "GAP01-PRODUCT-IMAGES-CROSS-IMAGE-ID-B");
 
         List<String> matrixLines = Files.readAllLines(matrix);
-        for (String method : List.of("listVendor", "vendorImage")) {
+        for (String method : List.of("listVendor", "upload", "deactivate", "vendorImage")) {
             String row = matrixLines.stream()
                 .filter(line -> line.startsWith("| `ProductImageService#" + method + "`"))
                 .findFirst().orElseThrow(() -> new AssertionError("Missing ProductImageService#" + method));
             assertThat(row).contains(
-                "RuntimeAuthorizationPersistedRoleTest#persistedVendorProductImageSelectorsStayInsideAuthenticatedTenant",
+                "ProductImageServiceAuthorizationBoundaryTest#everyVendorImageOperationRequiresItsOwnPermissionBeforeRepositoryOrObjectStorageAccess",
+                "ProductImageServiceAuthorizationBoundaryTest#customerActorCannotInvokeVendorImageOperationsEvenWithForgedProductPermissions",
                 "ServiceBoundaryMethodInventoryTest#productImageVendorSelectorsPairTenantFiltersWithPersistedActorEvidence");
+            if (method.equals("listVendor") || method.equals("vendorImage")) {
+                assertThat(row).contains(
+                    "RuntimeAuthorizationPersistedRoleTest#persistedVendorProductImageSelectorsStayInsideAuthenticatedTenant");
+            }
             if (method.equals("vendorImage")) {
                 assertThat(row).contains(
                     "ProductImageServiceAuthorizationBoundaryTest#vendorImageRejectsForeignImageIdBeforeObjectStorageRead");

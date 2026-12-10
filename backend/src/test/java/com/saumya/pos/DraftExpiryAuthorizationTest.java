@@ -81,8 +81,10 @@ class DraftExpiryAuthorizationTest {
         authenticate("attacker");
 
         assertThatThrownBy(() -> service.expire(7L, "draft-1"))
-            .isInstanceOf(ResponseStatusException.class)
-            .hasMessageContaining("Trusted draft-expiry worker required");
+            .isInstanceOfSatisfying(ResponseStatusException.class, error -> {
+                assertThat(error.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+                assertThat(error).hasMessageContaining("Trusted draft-expiry worker required");
+            });
 
         verifyNoInteractions(orders);
     }

@@ -19,6 +19,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -128,6 +129,28 @@ class CheckoutServiceAuthorizationBoundaryTest {
             platform.orders(), platform.lines(), platform.carts(), platform.customers(),
             platform.catalogue(), platform.stock(), platform.pricing(), platform.events()
         );
+    }
+
+
+    @Test
+    void acceptedQuotationConversionRejectsMismatchedAuthenticatedCustomerBeforeCheckoutPersistence() {
+        var f = fixture(vendor(Set.of()));
+        when(f.customers().resolve("verified-buyer")).thenReturn(88L);
+        SecurityContextHolder.getContext().setAuthentication(
+            UsernamePasswordAuthenticationToken.authenticated("verified-buyer", null, List.of()));
+
+        var snapshot = new CheckoutService.QuotationLineSnapshot(
+            101L, "Solar panel", 1, BigDecimal.TEN, BigDecimal.TEN,
+            BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.TEN);
+        assertThatThrownBy(() -> f.service().fromAcceptedQuotation(
+                7L, 77L, 9001L, BigDecimal.TEN, List.of(snapshot), null))
+            .isInstanceOfSatisfying(ResponseStatusException.class, error ->
+                assertThat(error.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN));
+
+        verify(f.customers()).resolve("verified-buyer");
+        verifyNoMoreInteractions(f.customers());
+        verifyNoInteractions(f.orders(), f.lines(), f.carts(), f.catalogue(),
+            f.stock(), f.pricing(), f.events());
     }
 
     @Test

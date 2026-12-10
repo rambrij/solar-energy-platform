@@ -4986,6 +4986,198 @@ class ServiceBoundaryMethodInventoryTest {
 
 
 
+
+    @Test
+    void checkoutServiceMethodsPairDirectDenialAndTrustedCallerEvidence() throws Exception {
+        String gateRef = "ServiceBoundaryMethodInventoryTest#checkoutServiceMethodsPairDirectDenialAndTrustedCallerEvidence";
+        Path inventory = locateInventory();
+        Path repositoryRoot = inventory.getParent().getParent().getParent();
+        Path testRoot = repositoryRoot.resolve("backend/src/test/java");
+        Path productionRoot = repositoryRoot.resolve("backend/src/main/java");
+        Path directFile = testRoot.resolve("com/saumya/pos/CheckoutServiceAuthorizationBoundaryTest.java");
+        Path expiryFile = testRoot.resolve("com/saumya/pos/DraftExpiryAuthorizationTest.java");
+        Path checkoutTrustedFile = testRoot.resolve("com/saumya/pos/checkout/CheckoutServiceTrustedCallerInventoryTest.java");
+        Path expiryTrustedFile = testRoot.resolve("com/saumya/pos/checkout/DraftExpiryTrustedCallerInventoryTest.java");
+        Path controllerFile = productionRoot.resolve("com/saumya/pos/checkout/CheckoutController.java");
+        Path quotationFile = productionRoot.resolve("com/saumya/pos/marketplace/QuotationService.java");
+        Path workerFile = productionRoot.resolve("com/saumya/pos/checkout/DraftExpiryJob.java");
+        Path matrix = inventory.getParent().resolve("GAP-01_AUTHORIZATION_MATRIX.md");
+        for (Path required : List.of(directFile, expiryFile, checkoutTrustedFile, expiryTrustedFile,
+                controllerFile, quotationFile, workerFile, matrix)) {
+            assertThat(required).as("CheckoutService authorization evidence source").isRegularFile();
+        }
+        assertThat(productionRoot).isDirectory();
+
+        String directSource = Files.readString(directFile);
+        String vendorDenied = referencedTestBody(directSource,
+            "viewOnlyVendorCannotInvokeAnyCheckoutMutationDirectly");
+        String customerDenied = referencedTestBody(directSource,
+            "customerCheckoutCommandsRejectVendorActorBeforeCustomerOrOrderAccess");
+        String actorDomainDenied = referencedTestBody(directSource,
+            "platformAndCustomerActorsCannotEnterVendorCheckoutBoundaries");
+        String anonymousDenied = referencedTestBody(directSource,
+            "anonymousDirectCheckoutCallsFailBeforeAnyCollaborator");
+        String quoteMismatchDenied = referencedTestBody(directSource,
+            "acceptedQuotationConversionRejectsMismatchedAuthenticatedCustomerBeforeCheckoutPersistence");
+        assertThat(vendorDenied).contains(
+            "f.service().pos(", "f.service().cashSale(", "f.service().cancelPos(",
+            "f.service().finalizeCash(", "verifyNoInteractions(",
+            "f.orders()", "f.lines()", "f.carts()", "f.customers()", "f.catalogue()",
+            "f.stock()", "f.pricing()", "f.events()");
+        assertThat(customerDenied).contains(
+            "f.service().online(", "f.service().onlineList(", "f.service().cancelOnline(",
+            "verifyNoInteractions(", "f.orders()", "f.lines()", "f.carts()",
+            "f.customers()", "f.catalogue()", "f.stock()", "f.pricing()", "f.events()");
+        assertThat(actorDomainDenied).contains(
+            "customer.service().pos(", "customer.service().cashSale(", "customer.service().posList(",
+            "platform.service().pos(", "platform.service().cashSale(", "platform.service().posList(",
+            "verifyNoInteractions(");
+        assertThat(anonymousDenied).contains(
+            "f.service().pos(", "f.service().online(", "unauthorized(",
+            "verifyNoInteractions(", "f.orders()", "f.lines()", "f.carts()");
+        assertThat(quoteMismatchDenied).contains(
+            "fromAcceptedQuotation(", "customers().resolve(", "HttpStatus.FORBIDDEN",
+            "verifyNoMoreInteractions(f.customers())", "verifyNoInteractions(",
+            "f.orders()", "f.lines()", "f.carts()", "f.catalogue()", "f.stock()", "f.pricing()", "f.events()");
+
+        String forbiddenHelper = referencedTestBody(directSource, "forbidden");
+        String unauthorizedHelper = referencedTestBody(directSource, "unauthorized");
+        assertThat(forbiddenHelper).contains(
+            "ResponseStatusException.class", "error.getStatusCode()", "HttpStatus.FORBIDDEN");
+        assertThat(unauthorizedHelper).contains(
+            "ResponseStatusException.class", "error.getStatusCode()", "HttpStatus.UNAUTHORIZED");
+
+        String expirySource = Files.readString(expiryFile);
+        String spoofedExpiry = referencedTestBody(expirySource,
+            "checkoutExpiryRejectsSpoofedSystemGrantBeforeDraftRepositoryAccess");
+        String suspendedExpiry = referencedTestBody(expirySource,
+            "expiryRejectsTenantSuspendedAfterSchedulingBeforeOrderLookup");
+        assertThat(spoofedExpiry).contains(
+            "service.expire(", "HttpStatus.FORBIDDEN", "verifyNoInteractions(orders)");
+        assertThat(suspendedExpiry).contains(
+            "service.expire(", "tenants.lockActive(7L)", "HttpStatus.FORBIDDEN",
+            "verifyNoInteractions(orders)");
+
+        String checkoutTrustedSource = Files.readString(checkoutTrustedFile);
+        String quoteCallerInventory = referencedTestBody(checkoutTrustedSource,
+            "acceptedQuotationConversionPortRemainsInsideQuotationService");
+        String quoteGuard = referencedTestBody(checkoutTrustedSource,
+            "acceptedQuotationPortRevalidatesAuthenticatedCustomerBeforeTenantAndOrderAccess");
+        assertThat(quoteCallerInventory).contains(
+            "assertCallSites", "fromAcceptedQuotation", "QuotationService.java");
+        assertThat(quoteGuard).contains(
+            "authentication==null||!authentication.isAuthenticated()",
+            "customers.resolve(authentication.getName())",
+            "resolved!=customer", "customers.lock(customer)",
+            "orders.findByTenantIdAndKey(tenant,orderKey)", "checkout.fromAcceptedQuotation(");
+
+        String expiryTrustedSource = Files.readString(expiryTrustedFile);
+        String workerInventory = referencedTestBody(expiryTrustedSource,
+            "workerRemainsTheOnlyScheduledComponentWithTwoReviewedPublicEntryPoints");
+        String workerCallers = referencedTestBody(expiryTrustedSource,
+            "dueRowSelectionBatchEntryAndCheckoutElevationRemainExclusiveToWorker");
+        String workerGuard = referencedTestBody(expiryTrustedSource,
+            "checkoutExpiryChecksWorkerIdentityAndActiveTenantBeforeLockingTheDraft");
+        assertThat(workerInventory).contains(
+            "getAnnotation(Component.class)", "getAnnotation(Scheduled.class)",
+            "DraftExpiryJob.java", "ReservationCleanup.java");
+        assertThat(workerCallers).contains(
+            "assertCallSites", "Pattern.compile", "expire", "DraftExpiryJob.java",
+            "asSystem", "findTop100ByStatusAndExpiresAtLessThanEqualOrderByExpiresAtAsc");
+        assertThat(workerGuard).contains(
+            "SYSTEM_DRAFT_EXPIRY", "system:draft-expiry",
+            "tenantLifecycle.lockActive(tenant)", "orders.lock(tenant,id)");
+
+        String controller = Files.readString(controllerFile);
+        assertThat(controller).contains(
+            "@PostMapping(\"/api/v1/vendor/pos/sales\")",
+            "hasAuthority('POS_SALE_CREATE')", "hasAuthority('POS_TENDER_CASH_RECORD')",
+            "hasAuthority('POS_RECEIPT_VIEW')", "checkout.cashSale(",
+            "@PostMapping(\"/api/v1/customer/checkout/drafts\")",
+            "@PreAuthorize(\"hasAuthority('CUSTOMER')\")", "checkout.online(",
+            "@GetMapping(\"/api/v1/customer/checkout/drafts\")", "checkout.onlineList(",
+            "@PostMapping(\"/api/v1/customer/checkout/drafts/{id}/cancel\")", "checkout.cancelOnline(",
+            "@PostMapping(\"/api/v1/vendor/pos/drafts\")", "hasAuthority('POS_VIEW')",
+            "checkout.pos(", "@GetMapping(\"/api/v1/vendor/pos/drafts\")", "checkout.posList(",
+            "@PostMapping(\"/api/v1/vendor/pos/drafts/{id}/cancel\")",
+            "hasAuthority('POS_SALE_CANCEL')", "checkout.cancelPos(",
+            "@PostMapping(\"/api/v1/vendor/pos/drafts/{id}/finalize-cash\")",
+            "checkout.finalizeCash(");
+        assertThat(controller).doesNotContain("checkout.fromAcceptedQuotation(", "checkout.expire(");
+
+        String quotation = Files.readString(quotationFile);
+        assertThat(quotation).contains(
+            "checkout.fromAcceptedQuotation(", "customers.resolve(username)",
+            "customers.lock(customer)", "quotations.lockByCustomerIdAndId(customer,quotationId)");
+        String worker = Files.readString(workerFile);
+        assertThat(worker).contains(
+            "@Scheduled", "asSystem(() -> checkout.expire(order.tenant(), order.id()))",
+            "findTop100ByStatusAndExpiresAtLessThanEqualOrderByExpiresAtAsc");
+
+        List<String> matrixLines = Files.readAllLines(matrix);
+        int crosswalkStart = matrixLines.indexOf("## 5. Method-level evidence crosswalk");
+        int crosswalkEnd = matrixLines.indexOf("## 6. INV-SVC-008 method-level acceptance rules");
+        assertThat(crosswalkStart).isGreaterThanOrEqualTo(0);
+        assertThat(crosswalkEnd).isGreaterThan(crosswalkStart);
+        List<String> methodRows = matrixLines.subList(crosswalkStart, crosswalkEnd).stream()
+            .filter(line -> line.startsWith("| `CheckoutService#"))
+            .toList();
+        assertThat(methodRows).hasSize(10);
+        Set<String> observed = new TreeSet<>();
+        for (String row : methodRows) {
+            String[] cells = row.split("\\|", -1);
+            assertThat(cells).hasSize(7);
+            String key = cells[1].trim().replace(String.valueOf((char) 96), "");
+            String method = key.substring(key.lastIndexOf('#') + 1);
+            observed.add(method);
+            assertThat(cells[2]).contains("SVC-023");
+            assertThat(cells[3]).contains("EVID-023");
+            assertThat(cells[4]).contains(gateRef);
+            if (method.equals("fromAcceptedQuotation")) {
+                assertThat(cells[4]).contains(
+                    "CheckoutServiceAuthorizationBoundaryTest#acceptedQuotationConversionRejectsMismatchedAuthenticatedCustomerBeforeCheckoutPersistence",
+                    "CheckoutServiceTrustedCallerInventoryTest#acceptedQuotationConversionPortRemainsInsideQuotationService",
+                    "CheckoutServiceTrustedCallerInventoryTest#acceptedQuotationPortRevalidatesAuthenticatedCustomerBeforeTenantAndOrderAccess");
+                assertThat(cells[5]).contains("TRUSTED DELEGATED PORT");
+            } else if (method.equals("expire")) {
+                assertThat(cells[4]).contains(
+                    "DraftExpiryAuthorizationTest#checkoutExpiryRejectsSpoofedSystemGrantBeforeDraftRepositoryAccess",
+                    "DraftExpiryAuthorizationTest#expiryRejectsTenantSuspendedAfterSchedulingBeforeOrderLookup",
+                    "DraftExpiryTrustedCallerInventoryTest#dueRowSelectionBatchEntryAndCheckoutElevationRemainExclusiveToWorker",
+                    "DraftExpiryTrustedCallerInventoryTest#checkoutExpiryChecksWorkerIdentityAndActiveTenantBeforeLockingTheDraft");
+                assertThat(cells[5]).contains("TRUSTED WORKER PORT");
+            } else {
+                assertThat(cells[4]).contains("CheckoutServiceAuthorizationBoundaryTest#");
+                assertThat(cells[5]).contains("DIRECT");
+            }
+        }
+        assertThat(observed).containsExactlyInAnyOrderElementsOf(new TreeSet<>(List.of(
+            "online", "fromAcceptedQuotation", "pos", "cashSale", "onlineList",
+            "posList", "cancelOnline", "cancelPos", "finalizeCash", "expire")));
+
+        String inventoryText = Files.readString(inventory);
+        List<String> checkoutInventoryRows = Files.readAllLines(inventory).stream()
+            .filter(line -> line.startsWith("| CheckoutService |"))
+            .toList();
+        assertThat(checkoutInventoryRows).hasSize(2);
+        for (String row : checkoutInventoryRows) {
+            assertThat(row).contains(
+                gateRef,
+                "CheckoutServiceAuthorizationBoundaryTest#acceptedQuotationConversionRejectsMismatchedAuthenticatedCustomerBeforeCheckoutPersistence",
+                "DraftExpiryAuthorizationTest#checkoutExpiryRejectsSpoofedSystemGrantBeforeDraftRepositoryAccess",
+                "DraftExpiryAuthorizationTest#expiryRejectsTenantSuspendedAfterSchedulingBeforeOrderLookup");
+        }
+        String evidenceRow = matrixLines.stream()
+            .filter(line -> line.startsWith("| `EVID-023` |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing EVID-023"));
+        assertThat(evidenceRow).contains(gateRef,
+            "CheckoutServiceAuthorizationBoundaryTest#acceptedQuotationConversionRejectsMismatchedAuthenticatedCustomerBeforeCheckoutPersistence",
+            "DraftExpiryAuthorizationTest#checkoutExpiryRejectsSpoofedSystemGrantBeforeDraftRepositoryAccess",
+            "DraftExpiryAuthorizationTest#expiryRejectsTenantSuspendedAfterSchedulingBeforeOrderLookup");
+        assertThat(inventoryText).contains(gateRef);
+    }
+
+
     @Test
     void readOnlyPosServiceMethodsPairExact403NoInteractionsAndTrustedCallerPolicies() throws Exception {
         String gateRef = "ServiceBoundaryMethodInventoryTest#readOnlyPosServiceMethodsPairExact403NoInteractionsAndTrustedCallerPolicies";

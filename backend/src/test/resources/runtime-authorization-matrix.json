@@ -1837,7 +1837,7 @@
     },
     {
       "id": "GAP01-WH-TRANSFER-OTHER-BRANCH-DETAIL",
-      "actor": "WRONG_ASSIGNMENT",
+      "actor": "SAME_TENANT_OTHER_BRANCH",
       "endpoint": "GET /api/v1/vendor/inventory/transfers/{transferId}",
       "permission": "INVENTORY_VIEW",
       "scope": "SAME_TENANT_UNRELATED_BRANCH_SELECTOR",

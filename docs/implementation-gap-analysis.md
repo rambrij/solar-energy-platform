@@ -1269,3 +1269,11 @@ The gate is linked from the 13 GAP-01 crosswalk rows, both component inventory s
 - Wrong-branch approve/cancel/dispatch/receive requests return 404; maker self-approval returns 409. The test asserts rejected commands do not change transfer state, stock, event rows or movement rows, then checks the final source and destination inventory balances.
 - Added 12 persisted runtime scenarios, selector matrix row 50 and method-crosswalk references for the relevant WarehouseInventoryService methods. No production authorization policy, permission grant, API, schema, migration, route or business behavior changed.
 - The complete INV-SVC-007 resource/selector/operation/lifecycle cross-product and the 409-method INV-SVC-008 review are still outstanding. GAP-01 remains **IN PROGRESS — NOT ACCEPTANCE-COMPLETE** until both inventories are fully reconciled and the exact final head passes H2, MySQL 8.4, frontend/build, browser E2E and backup/restore verification.
+
+
+## 124. INV-SVC-008 platform subscription method-evidence continuation — 2026-12-10
+
+- Added a dedicated structural gate for all eight public `TenantSubscriptionServiceImpl` methods. It maps each method to the exact vendor-actor or missing-platform-grant denial test, checks the linked 403 and no-collaborator assertions, and verifies the per-method crosswalk/evidence links.
+- The gate also pins stale-version transition failure to no event write and confirms mock-invoice detail lookup is constrained by the persisted subscription ID and tenant ID.
+- Combined with the preceding warehouse-transfer selector increment, the persisted runtime manifest now contains 190 scenarios and 46 actor profiles; the 285 controller operation policies are unchanged. The warehouse transfer row now enumerates all 12 new scenario IDs and uses the correct same-tenant other-branch profile for the unrelated selector denial.
+- This closes one eight-method INV-SVC-008 evidence group and corrects the runtime matrix evidence metadata. It does not close the remaining public-method groups, the exhaustive INV-SVC-007 resource/selector/operation/lifecycle cross-product or GAP-01. Acceptance remains **IN PROGRESS — NOT ACCEPTANCE-COMPLETE**.

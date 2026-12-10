@@ -3451,4 +3451,102 @@ class ServiceBoundaryMethodInventoryTest {
         assertThat(seen).containsExactlyInAnyOrderElementsOf(denialByMethod.keySet());
     }
 
+
+    @Test
+    void tenantSubscriptionServiceMethodsPairPlatformPermissionDenialsAndTenantScopedReads() throws Exception {
+        Path inventory = locateInventory();
+        Path repositoryRoot = inventory.getParent().getParent().getParent();
+        Path testRoot = repositoryRoot.resolve("backend/src/test/java");
+        Path serviceTest = testRoot.resolve(
+            "com/saumya/pos/subscription/TenantSubscriptionServiceAuthorizationTest.java");
+        Path matrix = inventory.getParent().resolve("GAP-01_AUTHORIZATION_MATRIX.md");
+        assertThat(serviceTest).isRegularFile();
+        assertThat(matrix).isRegularFile();
+
+        String source = Files.readString(serviceTest);
+        String deniedHelper = referencedTestBody(source,"denied");
+        assertThat(deniedHelper).contains("HttpStatus.FORBIDDEN");
+
+        Map<String,List<String>> evidenceByMethod = Map.ofEntries(
+            Map.entry("create",List.of(
+                "subscriptionWritesAndReadsRejectVendorBeforeAnyPersistenceOrTenantLookup",
+                "platformActorWithoutSubscriptionAdjustCannotCreateOrTransitionBeforeAnyAccess")),
+            Map.entry("transition",List.of(
+                "subscriptionWritesAndReadsRejectVendorBeforeAnyPersistenceOrTenantLookup",
+                "platformActorWithoutSubscriptionAdjustCannotCreateOrTransitionBeforeAnyAccess",
+                "staleSubscriptionVersionCannotChangeStatusOrWriteHistory")),
+            Map.entry("forTenant",List.of(
+                "subscriptionWritesAndReadsRejectVendorBeforeAnyPersistenceOrTenantLookup",
+                "platformActorWithoutSubscriptionViewCannotReadSubscriptionDetailsBeforeAnyAccess")),
+            Map.entry("all",List.of(
+                "subscriptionWritesAndReadsRejectVendorBeforeAnyPersistenceOrTenantLookup",
+                "platformActorWithoutSubscriptionViewCannotReadSubscriptionDetailsBeforeAnyAccess")),
+            Map.entry("statusCounts",List.of(
+                "subscriptionMetricsRequirePlatformAnalyticsBeforeReadingAggregateCounts")),
+            Map.entry("events",List.of(
+                "subscriptionWritesAndReadsRejectVendorBeforeAnyPersistenceOrTenantLookup",
+                "platformActorWithoutSubscriptionViewCannotReadSubscriptionDetailsBeforeAnyAccess")),
+            Map.entry("billingHistory",List.of(
+                "subscriptionWritesAndReadsRejectVendorBeforeAnyPersistenceOrTenantLookup",
+                "platformActorWithoutSubscriptionViewCannotReadSubscriptionDetailsBeforeAnyAccess")),
+            Map.entry("mockInvoice",List.of(
+                "subscriptionWritesAndReadsRejectVendorBeforeAnyPersistenceOrTenantLookup",
+                "platformActorWithoutSubscriptionViewCannotReadSubscriptionDetailsBeforeAnyAccess",
+                "mockInvoiceUsesTheResolvedTenantAndReturnsNotFoundForAnUnrelatedInvoice"))
+        );
+
+        List<String> rows = Files.readAllLines(matrix);
+        int start = rows.indexOf("## 5. Method-level evidence crosswalk");
+        int end = rows.indexOf("## 6. INV-SVC-008 method-level acceptance rules");
+        assertThat(start).isGreaterThanOrEqualTo(0);
+        assertThat(end).isGreaterThan(start);
+
+        Set<String> observed = new TreeSet<>();
+        int checkedRows = 0;
+        for (String line : rows.subList(start,end)) {
+            if (!line.startsWith("| `TenantSubscriptionServiceImpl#")) continue;
+            String[] cells = line.split("\\|",-1);
+            assertThat(cells).hasSize(7);
+            String methodKey = cells[1].trim().replace(String.valueOf((char)96),"");
+            String methodName = methodKey.substring(methodKey.lastIndexOf('#')+1);
+            List<String> requiredTests = evidenceByMethod.get(methodName);
+            assertThat(requiredTests).as("method evidence definition for %s",methodKey).isNotNull();
+            assertThat(cells[4]).contains(gateRef);
+            assertThat(cells[5].trim()).startsWith("`DIRECT");
+
+            for (String testMethod : requiredTests) {
+                String body = referencedTestBody(source,testMethod);
+                assertThat(body).as("exact checked-in test body for %s",testMethod).isNotNull();
+                assertThat(invocationOrReference(body,methodName))
+                    .as("%s must be invoked by %s",methodKey,testMethod).isTrue();
+                if (testMethod.equals("staleSubscriptionVersionCannotChangeStatusOrWriteHistory")) {
+                    assertThat(body).contains("HttpStatus.CONFLICT","verifyNoInteractions(events)");
+                } else if (testMethod.equals("mockInvoiceUsesTheResolvedTenantAndReturnsNotFoundForAnUnrelatedInvoice")) {
+                    assertThat(body).contains(
+                        "subscription.tenantId()",
+                        "findByIdAndSubscriptionIdAndTenantId",
+                        "HttpStatus.NOT_FOUND");
+                } else {
+                    assertThat(body).contains("denied(","verifyNoInteractions(");
+                }
+                assertThat(cells[4]).contains(
+                    "TenantSubscriptionServiceAuthorizationTest#"+testMethod);
+            }
+            observed.add(methodKey);
+            checkedRows++;
+        }
+
+        assertThat(checkedRows).isEqualTo(8);
+        assertThat(observed).containsExactlyInAnyOrder(
+            "TenantSubscriptionServiceImpl#create",
+            "TenantSubscriptionServiceImpl#transition",
+            "TenantSubscriptionServiceImpl#forTenant",
+            "TenantSubscriptionServiceImpl#all",
+            "TenantSubscriptionServiceImpl#statusCounts",
+            "TenantSubscriptionServiceImpl#events",
+            "TenantSubscriptionServiceImpl#billingHistory",
+            "TenantSubscriptionServiceImpl#mockInvoice");
+    }
+
+
 }

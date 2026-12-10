@@ -27,7 +27,8 @@ class TenantServiceDirectoryValidationTest {
             new SimpleGrantedAuthority(com.saumya.pos.security.AuthorizationContext.ACTOR_CONTEXT_VENDOR))));
         var service=new TenantService(repository,null,Clock.systemUTC());
         assertThatThrownBy(()->service.create(null)).isInstanceOf(ResponseStatusException.class)
-            .hasMessageContaining("Explicit Platform actor context required");
+            .hasMessageContaining("Explicit Platform actor context required")
+            .hasFieldOrPropertyWithValue("status",HttpStatus.FORBIDDEN);
         verifyNoInteractions(repository);
     }
 
@@ -93,11 +94,11 @@ class TenantServiceDirectoryValidationTest {
             "vendor-operator","n/a",java.util.List.of(new SimpleGrantedAuthority("POS_VIEW"))));
         var service=new TenantService(repository,sequences,Clock.systemUTC());
 
-        assertThatThrownBy(()->service.updateProfile(7,null)).isInstanceOf(ResponseStatusException.class);
-        assertThatThrownBy(()->service.transition(7,TenantStatus.SUSPENDED)).isInstanceOf(ResponseStatusException.class);
-        assertThatThrownBy(()->service.assignOnlineBranch(7,12)).isInstanceOf(ResponseStatusException.class);
-        assertThatThrownBy(service::statusCounts).isInstanceOf(ResponseStatusException.class);
-        assertThatThrownBy(()->service.search(null,null,0,20)).isInstanceOf(ResponseStatusException.class);
+        assertThatThrownBy(()->service.updateProfile(7,null)).isInstanceOf(ResponseStatusException.class).hasFieldOrPropertyWithValue("status",HttpStatus.FORBIDDEN);
+        assertThatThrownBy(()->service.transition(7,TenantStatus.SUSPENDED)).isInstanceOf(ResponseStatusException.class).hasFieldOrPropertyWithValue("status",HttpStatus.FORBIDDEN);
+        assertThatThrownBy(()->service.assignOnlineBranch(7,12)).isInstanceOf(ResponseStatusException.class).hasFieldOrPropertyWithValue("status",HttpStatus.FORBIDDEN);
+        assertThatThrownBy(service::statusCounts).isInstanceOf(ResponseStatusException.class).hasFieldOrPropertyWithValue("status",HttpStatus.FORBIDDEN);
+        assertThatThrownBy(()->service.search(null,null,0,20)).isInstanceOf(ResponseStatusException.class).hasFieldOrPropertyWithValue("status",HttpStatus.FORBIDDEN);
 
         verifyNoInteractions(repository,sequences);
     }

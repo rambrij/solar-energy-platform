@@ -1226,3 +1226,10 @@ No production authorization behavior, schema, migration, FK definition or busine
 - Direct platform mutations and administrative reads require a denial plus no-repository/sequence interactions; delegated/public/trusted methods require their source caller inventory and, where relevant, the operation guard order or selected active seller proof.
 - Linked all 15 method rows, the `EVID-087` evidence set and the §9 component inventory. No production tenant authorization, seller selection, membership, platform permission, worker identity, API or schema changed.
 - This closes one 15-method INV-SVC-008 evidence group only. INV-SVC-007's full persisted resource/selector/operation/lifecycle cross-product and the remaining public method groups remain open; GAP-01 remains IN PROGRESS.
+
+
+### 10.107 TenantService direct-denial evidence strengthened to exact 403 — 2026-12-10
+
+- Strengthened the six directly protected TenantService service-boundary cases (tenant creation, profile update, lifecycle transition, online-branch assignment, directory search and status counts) to assert the exact `HttpStatus.FORBIDDEN` outcome rather than merely requiring a ResponseStatusException.
+- The 15-method evidence gate now requires the exact 403 assertion and no repository/sequence interactions for those direct-denial methods. Trusted/public caller classifications retain their separate source-callsite proof.
+- Test-only change; tenant lifecycle rules, Platform grants, data access, API and production code remain unchanged.

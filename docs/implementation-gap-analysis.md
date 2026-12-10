@@ -1300,3 +1300,10 @@ The gate is linked from the 13 GAP-01 crosswalk rows, both component inventory s
 - The gate checks the matching source-backed trust classification and the test evidence links in the GAP-01 method crosswalk; the five directly protected administrative methods must retain their no-repository/no-sequence denial assertions.
 - Linked the gate into all 15 method rows, `EVID-087` and the §9 service inventory. No application source or production behavior was changed.
 - INV-SVC-007 and INV-SVC-008 remain IN PROGRESS — the remaining public method groups and exhaustive protected resource selector/operation/lifecycle cross-product are still required for GAP-01 acceptance.
+
+
+## 128. TenantService direct-denial assertions tightened — 2026-12-10
+
+- Tightened the TenantService direct service denial test cases so every protected platform mutation and platform directory/analytics read asserts exact HTTP 403 before repository/sequence interactions.
+- Updated the 15-method structural gate to require the exact 403 evidence for the six protected operations grouped across the service-boundary tests.
+- No production code or permission policy changed. GAP-01 acceptance remains in progress.

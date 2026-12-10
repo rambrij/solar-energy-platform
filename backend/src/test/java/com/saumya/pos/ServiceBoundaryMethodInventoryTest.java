@@ -4728,4 +4728,195 @@ class ServiceBoundaryMethodInventoryTest {
         assertThat(inventoryText).contains(gateRef);
     }
 
+
+
+    @Test
+    void readOnlyPosServiceMethodsPairExact403NoInteractionsAndTrustedCallerPolicies() throws Exception {
+        String gateRef = "ServiceBoundaryMethodInventoryTest#readOnlyPosServiceMethodsPairExact403NoInteractionsAndTrustedCallerPolicies";
+        Path inventory = locateInventory();
+        Path repositoryRoot = inventory.getParent().getParent().getParent();
+        Path testRoot = repositoryRoot.resolve("backend/src/test/java");
+        Path productionRoot = repositoryRoot.resolve("backend/src/main/java");
+        Path testFile = testRoot.resolve("com/saumya/pos/ReadOnlyServiceAuthorizationBoundaryTest.java");
+        Path matrix = inventory.getParent().resolve("GAP-01_AUTHORIZATION_MATRIX.md");
+        assertThat(testFile).isRegularFile();
+        assertThat(matrix).isRegularFile();
+        assertThat(productionRoot).isDirectory();
+
+        String source = Files.readString(testFile);
+        String deniedHelper = referencedTestBody(source, "denied");
+        assertThat(deniedHelper)
+            .contains("ResponseStatusException.class",
+                ".hasFieldOrPropertyWithValue(\"status\",HttpStatus.FORBIDDEN)");
+
+        Map<String, String> testMethods = Map.ofEntries(
+            Map.entry("CashierSalesService#report", "salesReportsAndCashierSalesDenyBeforeAggregateRepositories"),
+            Map.entry("SalesReportService#report", "salesReportsAndCashierSalesDenyBeforeAggregateRepositories"),
+            Map.entry("RefundReportService#report", "refundReportsDenyBeforeAggregateRepositoryReads"),
+            Map.entry("ReturnQueueService#queue", "returnQueueAndAuditHistoryDenyBeforeReturnOrEventRepositoryReads"),
+            Map.entry("ReturnAuditService#history", "returnQueueAndAuditHistoryDenyBeforeReturnOrEventRepositoryReads"),
+            Map.entry("RegisterDirectoryService#directory", "registerAndShiftHistoryDenyBeforeDirectoryOrHistoryQueries"),
+            Map.entry("ShiftHistoryService#history", "registerAndShiftHistoryDenyBeforeDirectoryOrHistoryQueries"),
+            Map.entry("CheckoutReceiptService#receipt", "receiptAndReprintDenyBeforeOrderLineInvoiceTenderOrBuyerReads"),
+            Map.entry("CheckoutReceiptService#reprint", "receiptAndReprintDenyBeforeOrderLineInvoiceTenderOrBuyerReads")
+        );
+        Map<String, String> invocations = Map.ofEntries(
+            Map.entry("CashierSalesService#report", "denied(()->cashier.report("),
+            Map.entry("SalesReportService#report", "denied(()->sales.report("),
+            Map.entry("RefundReportService#report", "denied(()->service.report("),
+            Map.entry("ReturnQueueService#queue", "denied(()->queue.queue("),
+            Map.entry("ReturnAuditService#history", "denied(()->audit.history("),
+            Map.entry("RegisterDirectoryService#directory", "denied(()->directory.directory("),
+            Map.entry("ShiftHistoryService#history", "denied(()->history.history("),
+            Map.entry("CheckoutReceiptService#receipt", "denied(()->service.receipt("),
+            Map.entry("CheckoutReceiptService#reprint", "denied(()->service.reprint(")
+        );
+        Map<String, String> noInteractions = Map.ofEntries(
+            Map.entry("CashierSalesService#report", "verifyNoInteractions(salesRows,cashierRows)"),
+            Map.entry("SalesReportService#report", "verifyNoInteractions(salesRows,cashierRows)"),
+            Map.entry("RefundReportService#report", "verifyNoInteractions(rows)"),
+            Map.entry("ReturnQueueService#queue", "verifyNoInteractions(returns,events)"),
+            Map.entry("ReturnAuditService#history", "verifyNoInteractions(returns,events)"),
+            Map.entry("RegisterDirectoryService#directory", "verifyNoInteractions(registers,shifts)"),
+            Map.entry("ShiftHistoryService#history", "verifyNoInteractions(registers,shifts)"),
+            Map.entry("CheckoutReceiptService#receipt", "verifyNoInteractions(orders,lines,invoices,tenders,buyers)"),
+            Map.entry("CheckoutReceiptService#reprint", "verifyNoInteractions(orders,lines,invoices,tenders,buyers)")
+        );
+
+        List<String> matrixLines = Files.readAllLines(matrix);
+        int crosswalkStart = matrixLines.indexOf("## 5. Method-level evidence crosswalk");
+        int crosswalkEnd = matrixLines.indexOf("## 6. INV-SVC-008 method-level acceptance rules");
+        assertThat(crosswalkStart).isGreaterThanOrEqualTo(0);
+        assertThat(crosswalkEnd).isGreaterThan(crosswalkStart);
+        String tick = String.valueOf((char)96);
+        List<String> methodRows = matrixLines.subList(crosswalkStart, crosswalkEnd).stream()
+            .filter(line -> testMethods.keySet().stream().anyMatch(key -> line.startsWith("| " + tick + key + tick)))
+            .toList();
+        assertThat(methodRows).hasSize(9);
+
+        Set<String> observed = new TreeSet<>();
+        for (String row : methodRows) {
+            String[] cells = row.split("\\\\|", -1);
+            assertThat(cells).hasSize(7);
+            String methodKey = cells[1].trim().replace(tick, "");
+            observed.add(methodKey);
+            String testMethod = testMethods.get(methodKey);
+            assertThat(testMethod).as("direct-denial test mapping for %s", methodKey).isNotNull();
+            String body = referencedTestBody(source, testMethod);
+            assertThat(body).as("referenced direct-denial body for %s", methodKey).isNotNull();
+            assertThat(body).contains(invocations.get(methodKey), "denied(", noInteractions.get(methodKey));
+            assertThat(cells[4]).contains(
+                "ReadOnlyServiceAuthorizationBoundaryTest#" + testMethod,
+                gateRef);
+            assertThat(cells[5].trim())
+                .as("%s is a direct service denial, not a shared-reference substitute", methodKey)
+                .startsWith(tick + "DIRECT DENIAL");
+        }
+        assertThat(observed).containsExactlyInAnyOrderElementsOf(testMethods.keySet());
+
+        Map<String, String> evidenceByComponent = Map.ofEntries(
+            Map.entry("CashierSalesService", "EVID-021"),
+            Map.entry("CheckoutReceiptService", "EVID-022"),
+            Map.entry("SalesReportService", "EVID-047"),
+            Map.entry("RegisterDirectoryService", "EVID-075"),
+            Map.entry("ShiftHistoryService", "EVID-076"),
+            Map.entry("RefundReportService", "EVID-079"),
+            Map.entry("ReturnAuditService", "EVID-080"),
+            Map.entry("ReturnQueueService", "EVID-081")
+        );
+        List<String> inventoryLines = Files.readAllLines(inventory);
+        int inventoryStart = inventoryLines.indexOf("## 9. Complete public business-method inventory");
+        int inventoryEnd = -1;
+        for (int i = inventoryStart + 1; i < inventoryLines.size(); i++) {
+            if (inventoryLines.get(i).startsWith("### 9.1")) {
+                inventoryEnd = i;
+                break;
+            }
+        }
+        assertThat(inventoryStart).isGreaterThanOrEqualTo(0);
+        assertThat(inventoryEnd).isGreaterThan(inventoryStart);
+
+        for (var entry : evidenceByComponent.entrySet()) {
+            String component = entry.getKey();
+            String evidenceId = entry.getValue();
+            String componentRow = inventoryLines.subList(inventoryStart, inventoryEnd).stream()
+                .filter(line -> line.startsWith("| " + component + " |"))
+                .findFirst().orElseThrow(() -> new AssertionError("Missing inventory component " + component));
+            assertThat(componentRow).contains("ReadOnlyServiceAuthorizationBoundaryTest#", gateRef);
+            String evidenceRow = matrixLines.stream()
+                .filter(line -> line.startsWith("| " + tick + evidenceId + tick + " |"))
+                .findFirst().orElseThrow(() -> new AssertionError("Missing " + evidenceId));
+            assertThat(evidenceRow).contains(gateRef, "ReadOnlyServiceAuthorizationBoundaryTest#");
+        }
+
+        String cashierController = Files.readString(productionRoot.resolve(
+            "com/saumya/pos/checkout/CashierSalesController.java"));
+        String salesController = Files.readString(productionRoot.resolve(
+            "com/saumya/pos/checkout/SalesReportController.java"));
+        String refundController = Files.readString(productionRoot.resolve(
+            "com/saumya/pos/returns/RefundReportController.java"));
+        String auditController = Files.readString(productionRoot.resolve(
+            "com/saumya/pos/returns/ReturnAuditController.java"));
+        String queueController = Files.readString(productionRoot.resolve(
+            "com/saumya/pos/returns/ReturnQueueController.java"));
+        String registerController = Files.readString(productionRoot.resolve(
+            "com/saumya/pos/retail/RegisterDirectoryController.java"));
+        String shiftController = Files.readString(productionRoot.resolve(
+            "com/saumya/pos/retail/ShiftHistoryController.java"));
+        String receiptController = Files.readString(productionRoot.resolve(
+            "com/saumya/pos/documents/SaleReceiptController.java"));
+        String receiptDocumentService = Files.readString(productionRoot.resolve(
+            "com/saumya/pos/documents/ReceiptDocumentService.java"));
+        String checkoutReceiptService = Files.readString(productionRoot.resolve(
+            "com/saumya/pos/checkout/CheckoutReceiptService.java"));
+
+        assertThat(cashierController).contains(
+            "@GetMapping(\"/api/v1/vendor/pos/reports/cashier-sales\")",
+            "hasAuthority('POS_VIEW') and hasAuthority('POS_REPORT_VIEW') and hasAuthority('POS_CASHIER_REPORT_VIEW')",
+            "service.report(");
+        assertThat(salesController).contains(
+            "@GetMapping(\"/api/v1/vendor/pos/reports/sales\")",
+            "hasAuthority('POS_VIEW') and hasAuthority('POS_REPORT_VIEW')",
+            "reports.report(");
+        assertThat(refundController).contains(
+            "@GetMapping(\"/api/v1/vendor/pos/reports/cash-refunds\")",
+            "hasAuthority('POS_VIEW') and hasAuthority('POS_REPORT_VIEW') and hasAuthority('POS_REFUND_VIEW')",
+            "service.report(");
+        assertThat(auditController).contains(
+            "@GetMapping(\"/api/v1/vendor/pos/returns/{id}/events\")",
+            "hasAuthority('POS_VIEW') and hasAuthority('POS_RETURN_VIEW') and hasAuthority('POS_RETURN_AUDIT_VIEW')",
+            "service.history(");
+        assertThat(queueController).contains(
+            "@GetMapping(\"/api/v1/vendor/pos/returns/queue\")",
+            "hasAuthority('POS_VIEW') and hasAuthority('POS_RETURN_VIEW')",
+            "service.queue(");
+        assertThat(registerController).contains(
+            "@GetMapping(\"/api/v1/vendor/pos/registers\")",
+            "hasAuthority('POS_VIEW') and hasAuthority('POS_SESSION_OPEN')",
+            "registers.directory(");
+        assertThat(shiftController).contains(
+            "@GetMapping(\"/api/v1/vendor/pos/sessions/history\")",
+            "@PreAuthorize(\"hasAuthority('POS_VIEW')\")",
+            "service.history(");
+        assertThat(receiptController).contains(
+            "@GetMapping(\"/{id}\")",
+            "@PreAuthorize(\"hasAuthority('POS_RECEIPT_VIEW')\")",
+            "receipts.receipt(scope, id)",
+            "@PostMapping(\"/{id}/reprint\")",
+            "@PreAuthorize(\"hasAuthority('POS_RECEIPT_REPRINT')\")",
+            "receipts.reprint(scope, id)");
+        assertThat(receiptDocumentService).contains(
+            "@PreAuthorize(\"hasAuthority('POS_VIEW') and hasAuthority('POS_RECEIPT_VIEW') and hasAuthority('POS_RECEIPT_REPRINT')\")",
+            "retail.authorize(scope,username,\"POS_VIEW\",\"POS_RECEIPT_VIEW\",\"POS_RECEIPT_REPRINT\")",
+            "receipts.receipt(scope, order)");
+        assertThat(checkoutReceiptService).contains(
+            "@Service @Transactional",
+            "@PreAuthorize(\"hasAuthority('POS_RECEIPT_VIEW')\")",
+            "@PreAuthorize(\"hasAuthority('POS_RECEIPT_VIEW') and hasAuthority('POS_RECEIPT_REPRINT')\")",
+            "retail.authorize(scope,scope.cashier(),\"POS_RECEIPT_VIEW\")",
+            "retail.requireAssignedRegisterScope(scope,\"POS_RECEIPT_VIEW\")",
+            "retail.requireAssignedResourceSession(scope,order.cashier(),order.session(),\"POS_RECEIPT_VIEW\")",
+            "retail.authorize(current,current.cashier(),\"POS_RECEIPT_VIEW\",\"POS_RECEIPT_REPRINT\")");
+    }
+
 }

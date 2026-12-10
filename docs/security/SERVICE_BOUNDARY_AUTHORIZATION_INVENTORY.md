@@ -1362,7 +1362,7 @@ No production authorization behavior, schema, migration, FK definition or busine
 
 ### 10.121 Persisted service-request and service-visit assignment lifecycle revalidation — 2026-12-10
 
-- Extended the persisted same-role SERVICE_VIEW-only selector fixture to revalidate the same issued primary and peer bearers after the request and visit assignments are removed, transferred to the peer, and restored to the original employee.
-- Every phase checks both list and ID selectors with forged tenant/branch headers. Unassigned resources are hidden from both same-role employees; the former owner receives 404 after transfer; the peer receives 200 only while assigned; restoration lets the original bearer regain access and hides the resource from the peer again.
+- Extended the persisted same-role SERVICE_VIEW-only selector fixture to revalidate the same issued primary and peer bearers after the request and visit assignments are transferred to a same-tenant employee without SERVICE_VIEW, transferred to the peer, and restored to the original employee.
+- Every phase checks both list and ID selectors with forged tenant/branch headers. Resources assigned outside the two tested same-role employees are hidden from both; the former owner receives 404 after transfer; the peer receives 200 only while assigned; restoration lets the original bearer regain access and hides the resource from the peer again.
 - Added eight explicit persisted runtime scenarios and GAP-01 selector rows 54-55, then linked the structural lifecycle gate to both services' vendorList/vendorGet rows, EVID-031/EVID-032 and the §9 component inventory.
 - This closes one bounded INV-SVC-007 assignment-lifecycle slice only. The full tenant × branch × resource × assignment × operation × lifecycle cross-product, the remaining INV-SVC-008 methods and GAP-01 acceptance remain IN PROGRESS. No production authorization, assignment policy, routes, schema or business workflow changed.

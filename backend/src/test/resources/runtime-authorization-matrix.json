@@ -1980,13 +1980,13 @@
       "test": "RuntimeAuthorizationPersistedRoleTest#removingPersistedRoleAssignmentImmediatelyRemovesEffectivePermission"
     },
     {
-      "id": "GAP01-SERVICE-REQUEST-UNASSIGNED-PRIMARY-404",
+      "id": "GAP01-SERVICE-REQUEST-OUTSIDE-PEER-SCOPE-404",
       "actor": "SAME_ROLE_ASSIGNED_SERVICE_REQUEST",
       "endpoint": "GET /api/v1/vendor/service-requests/{id}",
       "permission": "SERVICE_VIEW",
-      "scope": "PERSISTED_SERVICE_VIEW_ONLY_REQUEST_ASSIGNMENT_REMOVED_FOR_BOTH_SAME_ROLE_EMPLOYEES",
+      "scope": "PERSISTED_SERVICE_REQUEST_ASSIGNED_TO_THIRD_SAME_TENANT_EMPLOYEE_WITHOUT_SERVICE_VIEW",
       "expected": 404,
-      "assertion": "The original employee and same-role peer both receive non-disclosing 404 for the now-unassigned request; neither list contains the ID despite forged tenant and branch headers.",
+      "assertion": "The primary employee and same-role peer both receive non-disclosing 404 after the request is assigned to a third same-tenant employee without SERVICE_VIEW; neither list contains the request despite forged tenant and branch headers.",
       "test": "RuntimeAuthorizationPersistedRoleTest#persistedServiceRequestAndVisitAssignmentsRestrictSameRolePeersOnListAndIdSelectors",
       "sideEffect": "GET list/detail probes leave service request and service visit row counts unchanged; fixture ends with original assigned_to values restored."
     },
@@ -2024,13 +2024,13 @@
       "sideEffect": "GET list/detail probes leave service request and service visit row counts unchanged; fixture ends with original assigned_to values restored."
     },
     {
-      "id": "GAP01-SERVICE-VISIT-UNASSIGNED-PRIMARY-404",
+      "id": "GAP01-SERVICE-VISIT-OUTSIDE-PEER-SCOPE-404",
       "actor": "SAME_ROLE_ASSIGNED_SERVICE_VISIT",
       "endpoint": "GET /api/v1/vendor/service-visits/{id}",
       "permission": "SERVICE_VIEW",
-      "scope": "PERSISTED_SERVICE_VIEW_ONLY_VISIT_ASSIGNMENT_REMOVED_FOR_BOTH_SAME_ROLE_EMPLOYEES",
+      "scope": "PERSISTED_SERVICE_VISIT_ASSIGNED_TO_THIRD_SAME_TENANT_EMPLOYEE_WITHOUT_SERVICE_VIEW",
       "expected": 404,
-      "assertion": "The original employee and same-role peer both receive non-disclosing 404 for the now-unassigned visit; neither list contains the ID despite forged tenant and branch headers.",
+      "assertion": "The primary employee and same-role peer both receive non-disclosing 404 after the visit is assigned to a third same-tenant employee without SERVICE_VIEW; neither list contains the visit despite forged tenant and branch headers.",
       "test": "RuntimeAuthorizationPersistedRoleTest#persistedServiceRequestAndVisitAssignmentsRestrictSameRolePeersOnListAndIdSelectors",
       "sideEffect": "GET list/detail probes leave service request and service visit row counts unchanged; fixture ends with original assigned_to values restored."
     },

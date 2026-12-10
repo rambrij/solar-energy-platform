@@ -972,6 +972,12 @@ class RuntimeAuthorizationPersistedRoleTest {
             peerUserId, peer, passwords.encode(peerPassword));
         db.update("INSERT INTO employees(username,tenant_id,branch_id,enabled) VALUES(?,91001,91001,TRUE)",
             peer);
+        String outsideAssignment = "runtime.service-visit.outside-scope@example.test";
+        long outsideUserId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM users", Long.class);
+        db.update("INSERT INTO users(id,username,password_hash,enabled) VALUES(?,?,?,TRUE)",
+            outsideUserId, outsideAssignment, passwords.encode("RuntimeServiceVisitOutsideScopePassword!2026"));
+        db.update("INSERT INTO employees(username,tenant_id,branch_id,enabled) VALUES(?,91001,91001,TRUE)",
+            outsideAssignment);
 
         long roleId = db.queryForObject(
             "SELECT id FROM vendor_roles WHERE tenant_id=91001 AND role_key='runtime-matrix-viewer'",
@@ -1120,12 +1126,13 @@ class RuntimeAuthorizationPersistedRoleTest {
         long visitCountBeforeAssignmentLifecycle = db.queryForObject(
             "SELECT COUNT(*) FROM service_visits WHERE tenant_id=91001", Long.class);
 
-        // Phase 1: revoke the primary employee's resource assignment. Both
-        // same-role employees lose the ID selector and both lists omit it.
-        db.update("UPDATE service_requests SET assigned_to=NULL WHERE tenant_id=91001 AND id=?",
-            primaryRequestId);
-        db.update("UPDATE service_visits SET assigned_to=NULL WHERE tenant_id=91001 AND id=?",
-            primaryVisitId);
+        // Phase 1: move both assignments outside the two tested SERVICE_VIEW-only
+        // peers. The third same-tenant employee has no SERVICE_VIEW role assignment,
+        // so neither peer may read the resource through list or ID selectors.
+        db.update("UPDATE service_requests SET assigned_to=? WHERE tenant_id=91001 AND id=?",
+            outsideAssignment, primaryRequestId);
+        db.update("UPDATE service_visits SET assigned_to=? WHERE tenant_id=91001 AND id=?",
+            outsideAssignment, primaryVisitId);
         mvc.perform(get(requestPrimaryUrl).header("Authorization", "Bearer " + primaryToken)
                 .header("X-Tenant-ID", "99999").header("X-Branch-ID", "99998"))
             .andExpect(status().isNotFound());

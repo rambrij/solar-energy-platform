@@ -1698,8 +1698,10 @@ class ServiceBoundaryMethodInventoryTest {
         String lifecycle = referencedTestBody(source,
             "persistedServiceRequestAndVisitAssignmentsRestrictSameRolePeersOnListAndIdSelectors");
         assertThat(lifecycle).contains(
-            "UPDATE service_requests SET assigned_to=NULL",
-            "UPDATE service_visits SET assigned_to=NULL",
+            "UPDATE service_requests SET assigned_to=?",
+            "UPDATE service_visits SET assigned_to=?",
+            "outsideAssignment",
+            "runtime.service-visit.outside-scope@example.test",
             "UPDATE service_requests SET assigned_to=?",
             "UPDATE service_visits SET assigned_to=?",
             "primaryToken", "peerToken", "X-Tenant-ID", "X-Branch-ID",
@@ -1712,11 +1714,11 @@ class ServiceBoundaryMethodInventoryTest {
         String matrixText = Files.readString(runtimeMatrix);
         var parsed = new com.fasterxml.jackson.databind.ObjectMapper().readTree(matrixText);
         Map<String, Integer> expected = Map.ofEntries(
-            Map.entry("GAP01-SERVICE-REQUEST-UNASSIGNED-PRIMARY-404", 404),
+            Map.entry("GAP01-SERVICE-REQUEST-OUTSIDE-PEER-SCOPE-404", 404),
             Map.entry("GAP01-SERVICE-REQUEST-TRANSFERRED-OLD-OWNER-404", 404),
             Map.entry("GAP01-SERVICE-REQUEST-TRANSFERRED-NEW-OWNER-200", 200),
             Map.entry("GAP01-SERVICE-REQUEST-RESTORED-OWNER-200", 200),
-            Map.entry("GAP01-SERVICE-VISIT-UNASSIGNED-PRIMARY-404", 404),
+            Map.entry("GAP01-SERVICE-VISIT-OUTSIDE-PEER-SCOPE-404", 404),
             Map.entry("GAP01-SERVICE-VISIT-TRANSFERRED-OLD-OWNER-404", 404),
             Map.entry("GAP01-SERVICE-VISIT-TRANSFERRED-NEW-OWNER-200", 200),
             Map.entry("GAP01-SERVICE-VISIT-RESTORED-OWNER-200", 200));
@@ -1738,13 +1740,13 @@ class ServiceBoundaryMethodInventoryTest {
             .findFirst().orElseThrow(() -> new AssertionError("Missing GAP-01 selector row 55"));
         assertThat(requestScenario).contains(
             "persistedServiceRequestAndVisitAssignmentsRestrictSameRolePeersOnListAndIdSelectors",
-            "GAP01-SERVICE-REQUEST-UNASSIGNED-PRIMARY-404",
+            "GAP01-SERVICE-REQUEST-OUTSIDE-PEER-SCOPE-404",
             "GAP01-SERVICE-REQUEST-TRANSFERRED-OLD-OWNER-404",
             "GAP01-SERVICE-REQUEST-TRANSFERRED-NEW-OWNER-200",
             "GAP01-SERVICE-REQUEST-RESTORED-OWNER-200");
         assertThat(visitScenario).contains(
             "persistedServiceRequestAndVisitAssignmentsRestrictSameRolePeersOnListAndIdSelectors",
-            "GAP01-SERVICE-VISIT-UNASSIGNED-PRIMARY-404",
+            "GAP01-SERVICE-VISIT-OUTSIDE-PEER-SCOPE-404",
             "GAP01-SERVICE-VISIT-TRANSFERRED-OLD-OWNER-404",
             "GAP01-SERVICE-VISIT-TRANSFERRED-NEW-OWNER-200",
             "GAP01-SERVICE-VISIT-RESTORED-OWNER-200");

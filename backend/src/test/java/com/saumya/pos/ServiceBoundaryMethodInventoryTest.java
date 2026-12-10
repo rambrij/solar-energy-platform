@@ -2925,12 +2925,13 @@ class ServiceBoundaryMethodInventoryTest {
         assertThat(start).isGreaterThanOrEqualTo(0);
         assertThat(end).isGreaterThan(start);
         String gate = "ServiceBoundaryMethodInventoryTest#productImagePublicSelectorsPairSelectedSellerAndPublishedProductGuards";
+        String backtick = String.valueOf((char) 96);
         List<String> publicRows = rows.subList(start,end).stream()
-            .filter(line -> line.startsWith("| \`ProductImageService#publicList\`")
-                || line.startsWith("| \`ProductImageService#publicImage\`")).toList();
+            .filter(line -> line.startsWith("| " + backtick + "ProductImageService#publicList" + backtick)
+                || line.startsWith("| " + backtick + "ProductImageService#publicImage" + backtick)).toList();
         assertThat(publicRows).hasSize(2);
         for(String row:publicRows) {
-            String[] cells = row.split("\\\\|",-1);
+            String[] cells = row.split("\\|",-1);
             assertThat(cells).hasSize(7);
             assertThat(cells[4]).contains(
                 "ProductImageServiceAuthorizationBoundaryTest#publicImageRoutesRejectAnUnselectedSellerBeforeImageRepositoryOrStorageAccess",
@@ -2938,7 +2939,7 @@ class ServiceBoundaryMethodInventoryTest {
                 gate);
             assertThat(cells[5].trim()).contains("PUBLIC FILTERED READ");
         }
-        String evidence = rows.stream().filter(line -> line.startsWith("| \`EVID-013\` |"))
+        String evidence = rows.stream().filter(line -> line.startsWith("| " + backtick + "EVID-013" + backtick + " |"))
             .findFirst().orElseThrow(() -> new AssertionError("Missing EVID-013"));
         assertThat(evidence).contains(gate);
         String inventoryText = Files.readString(inventory);

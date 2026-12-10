@@ -5178,6 +5178,132 @@ class ServiceBoundaryMethodInventoryTest {
     }
 
 
+
+    @Test
+    void platformMfaMethodsPairExactDenialAndControllerTrustedCallerEvidence() throws Exception {
+        String gateRef = "ServiceBoundaryMethodInventoryTest#platformMfaMethodsPairExactDenialAndControllerTrustedCallerEvidence";
+        Path inventory = locateInventory();
+        Path repositoryRoot = inventory.getParent().getParent().getParent();
+        Path testRoot = repositoryRoot.resolve("backend/src/test/java");
+        Path productionRoot = repositoryRoot.resolve("backend/src/main/java");
+        Path directFile = testRoot.resolve("com/saumya/pos/PlatformMfaTest.java");
+        Path serviceFile = productionRoot.resolve("com/saumya/pos/identity/PlatformMfaService.java");
+        Path identityControllerFile = productionRoot.resolve("com/saumya/pos/identity/PlatformIdentityController.java");
+        Path mfaControllerFile = productionRoot.resolve("com/saumya/pos/identity/PlatformMfaController.java");
+        Path matrix = inventory.getParent().resolve("GAP-01_AUTHORIZATION_MATRIX.md");
+        for (Path required : List.of(directFile, serviceFile, identityControllerFile, mfaControllerFile, matrix)) {
+            assertThat(required).as("Platform MFA method evidence source").isRegularFile();
+        }
+
+        String directSource = Files.readString(directFile);
+        String actorDenied = referencedTestBody(directSource,
+            "platformMfaServiceRejectsVendorDirectCallsBeforeAnyRepositoryOrAuditAccess");
+        String malformedTokenDenied = referencedTestBody(directSource,
+            "platformMfaTokenEntryPointsRejectMalformedTokensBeforeAnyPersistenceOrCryptoAdapter");
+        assertThat(actorDenied).contains(
+            "service.issueEnrollment(", "service.status(", "platformWithoutManage",
+            "platformWithoutAudit", "HttpStatus.FORBIDDEN",
+            "verifyNoInteractions(users,grants,tokens,sessions,customers,memberships,crypto,totp,audit)");
+        assertThat(malformedTokenDenied).contains(
+            "service.start(", "service.complete(", "HttpStatus.GONE",
+            "verifyNoInteractions(users,grants,tokens,sessions,customers,memberships,crypto,totp,audit)");
+
+        String service = Files.readString(serviceFile);
+        assertThat(service).contains(
+            "if(!actor.isPlatformUser())throw new ResponseStatusException(FORBIDDEN,\"Platform identity required\")",
+            "actor.requirePermission(\"PLATFORM_IDENTITY_MANAGE\")",
+            "String hash=hashToken(token)",
+            "if(!row.usableAt(clock.instant()))throw expired()",
+            "if(!row.usableAt(clock.instant())||!row.pendingAt(clock.instant()))throw expired()",
+            "actor.requirePermission(\"PLATFORM_AUDIT_VIEW\")",
+            "private ResponseStatusException expired(){return new ResponseStatusException(GONE,");
+        String hashGuard = service.substring(service.indexOf("private String hashToken"), service.indexOf("private ResponseStatusException expired"));
+        assertThat(hashGuard).contains("token==null", "[A-Za-z0-9_-]{43}", "throw expired()");
+
+        String identityController = Files.readString(identityControllerFile);
+        assertThat(identityController).contains(
+            "@PreAuthorize(\"hasAuthority('PLATFORM_IDENTITY_MANAGE')\")",
+            "@PostMapping(\"/{username}/mfa-enrollment\")",
+            "context.requirePermission(\"PLATFORM_IDENTITY_MANAGE\")",
+            "mfa.issueEnrollment(");
+        String mfaController = Files.readString(mfaControllerFile);
+        assertThat(mfaController).contains(
+            "@PostMapping(\"/start\") @PreAuthorize(\"permitAll()\")", "service.start(",
+            "@PostMapping(\"/complete\") @PreAuthorize(\"permitAll()\")", "service.complete(",
+            "@GetMapping(\"/status\") @PreAuthorize(\"hasAuthority('PLATFORM_AUDIT_VIEW')\")",
+            "service.status(actor.getName())");
+
+        List<String> productionCallers = new ArrayList<>();
+        try (var javaFiles = Files.walk(productionRoot)) {
+            for (Path file : javaFiles.filter(path -> path.toString().endsWith(".java")).toList()) {
+                String source = Files.readString(file);
+                if (source.contains("PlatformMfaService")
+                    && (source.contains("mfa.issueEnrollment(") || source.contains("service.start(")
+                        || source.contains("service.complete(") || source.contains("service.status("))) {
+                    productionCallers.add(productionRoot.relativize(file).toString().replace('\\', '/'));
+                }
+            }
+        }
+        assertThat(productionCallers).containsExactlyInAnyOrder(
+            "com/saumya/pos/identity/PlatformIdentityController.java",
+            "com/saumya/pos/identity/PlatformMfaController.java");
+        assertThat(identityController.split(java.util.regex.Pattern.quote("mfa.issueEnrollment("), -1)).hasSize(2);
+        assertThat(mfaController.split(java.util.regex.Pattern.quote("service.start("), -1)).hasSize(2);
+        assertThat(mfaController.split(java.util.regex.Pattern.quote("service.complete("), -1)).hasSize(2);
+        assertThat(mfaController.split(java.util.regex.Pattern.quote("service.status("), -1)).hasSize(2);
+
+        List<String> matrixLines = Files.readAllLines(matrix);
+        int crosswalkStart = matrixLines.indexOf("## 5. Method-level evidence crosswalk");
+        int crosswalkEnd = matrixLines.indexOf("## 6. INV-SVC-008 method-level acceptance rules");
+        assertThat(crosswalkStart).isGreaterThanOrEqualTo(0);
+        assertThat(crosswalkEnd).isGreaterThan(crosswalkStart);
+        List<String> methodRows = matrixLines.subList(crosswalkStart, crosswalkEnd).stream()
+            .filter(line -> line.startsWith("| `PlatformMfaService#"))
+            .toList();
+        assertThat(methodRows).hasSize(4);
+        Set<String> observed = new TreeSet<>();
+        for (String row : methodRows) {
+            String[] cells = row.split("\\|", -1);
+            assertThat(cells).hasSize(7);
+            String method = cells[1].trim().replace(String.valueOf((char) 96), "");
+            method = method.substring(method.lastIndexOf('#') + 1);
+            observed.add(method);
+            assertThat(cells[2]).contains("SVC-058");
+            assertThat(cells[3]).contains("EVID-058");
+            assertThat(cells[4]).contains(gateRef);
+            switch (method) {
+                case "issueEnrollment" -> {
+                    assertThat(cells[4]).contains("PlatformMfaTest#platformMfaServiceRejectsVendorDirectCallsBeforeAnyRepositoryOrAuditAccess");
+                    assertThat(cells[5]).contains("PLATFORM_IDENTITY_MANAGE");
+                }
+                case "start" -> {
+                    assertThat(cells[4]).contains("PlatformMfaTest#platformMfaTokenEntryPointsRejectMalformedTokensBeforeAnyPersistenceOrCryptoAdapter");
+                    assertThat(cells[5]).contains("permitAll", "ONE-TIME TOKEN");
+                }
+                case "complete" -> {
+                    assertThat(cells[4]).contains("PlatformMfaTest#platformMfaTokenEntryPointsRejectMalformedTokensBeforeAnyPersistenceOrCryptoAdapter");
+                    assertThat(cells[5]).contains("permitAll", "ONE-TIME TOKEN");
+                }
+                case "status" -> {
+                    assertThat(cells[4]).contains("PlatformMfaTest#platformMfaServiceRejectsVendorDirectCallsBeforeAnyRepositoryOrAuditAccess");
+                    assertThat(cells[5]).contains("PLATFORM_AUDIT_VIEW");
+                }
+                default -> throw new AssertionError("Unexpected PlatformMfaService method " + method);
+            }
+        }
+        assertThat(observed).containsExactlyInAnyOrder("issueEnrollment", "start", "complete", "status");
+        String evidenceRow = matrixLines.stream()
+            .filter(line -> line.startsWith("| `EVID-058` |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing EVID-058"));
+        assertThat(evidenceRow).contains(gateRef);
+        List<String> inventoryRows = Files.readAllLines(inventory).stream()
+            .filter(line -> line.startsWith("| PlatformMfaService |")).toList();
+        assertThat(inventoryRows).hasSize(1);
+        assertThat(inventoryRows.get(0)).contains(gateRef,
+            "PLATFORM_IDENTITY_MANAGE", "PLATFORM_AUDIT_VIEW", "permitAll");
+    }
+
+
     @Test
     void readOnlyPosServiceMethodsPairExact403NoInteractionsAndTrustedCallerPolicies() throws Exception {
         String gateRef = "ServiceBoundaryMethodInventoryTest#readOnlyPosServiceMethodsPairExact403NoInteractionsAndTrustedCallerPolicies";

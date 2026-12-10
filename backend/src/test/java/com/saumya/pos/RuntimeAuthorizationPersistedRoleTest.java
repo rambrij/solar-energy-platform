@@ -1106,6 +1106,152 @@ class RuntimeAuthorizationPersistedRoleTest {
                 .header("Authorization", "Bearer " + peerToken)
                 .header("X-Tenant-ID", "99999"))
             .andExpect(status().isNotFound());
+
+        // Revalidate the same issued bearers as persisted assignment ownership
+        // changes. SERVICE_VIEW without SERVICE_ASSIGN is never tenant-wide:
+        // removing, transferring or restoring assigned_to must immediately
+        // change both list and ID selectors without reissuing either token.
+        String requestListUrl = "/api/v1/vendor/service-requests";
+        String visitListUrl = "/api/v1/vendor/service-visits";
+        String requestPrimaryUrl = requestListUrl + "/" + primaryRequestId;
+        String visitPrimaryUrl = visitListUrl + "/" + primaryVisitId;
+        long requestCountBeforeAssignmentLifecycle = db.queryForObject(
+            "SELECT COUNT(*) FROM service_requests WHERE tenant_id=91001", Long.class);
+        long visitCountBeforeAssignmentLifecycle = db.queryForObject(
+            "SELECT COUNT(*) FROM service_visits WHERE tenant_id=91001", Long.class);
+
+        // Phase 1: revoke the primary employee's resource assignment. Both
+        // same-role employees lose the ID selector and both lists omit it.
+        db.update("UPDATE service_requests SET assigned_to=NULL WHERE tenant_id=91001 AND id=?",
+            primaryRequestId);
+        db.update("UPDATE service_visits SET assigned_to=NULL WHERE tenant_id=91001 AND id=?",
+            primaryVisitId);
+        mvc.perform(get(requestPrimaryUrl).header("Authorization", "Bearer " + primaryToken)
+                .header("X-Tenant-ID", "99999").header("X-Branch-ID", "99998"))
+            .andExpect(status().isNotFound());
+        mvc.perform(get(requestPrimaryUrl).header("Authorization", "Bearer " + peerToken)
+                .header("X-Tenant-ID", "99999").header("X-Branch-ID", "99998"))
+            .andExpect(status().isNotFound());
+        mvc.perform(get(visitPrimaryUrl).header("Authorization", "Bearer " + primaryToken)
+                .header("X-Tenant-ID", "99999").header("X-Branch-ID", "99998"))
+            .andExpect(status().isNotFound());
+        mvc.perform(get(visitPrimaryUrl).header("Authorization", "Bearer " + peerToken)
+                .header("X-Tenant-ID", "99999").header("X-Branch-ID", "99998"))
+            .andExpect(status().isNotFound());
+
+        JsonNode primaryRequestsAfterUnassign = json.readTree(mvc.perform(get(requestListUrl)
+                .header("Authorization", "Bearer " + primaryToken)
+                .header("X-Tenant-ID", "99999").header("X-Branch-ID", "99998"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        JsonNode peerRequestsAfterUnassign = json.readTree(mvc.perform(get(requestListUrl)
+                .header("Authorization", "Bearer " + peerToken)
+                .header("X-Tenant-ID", "99999").header("X-Branch-ID", "99998"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        JsonNode primaryVisitsAfterUnassign = json.readTree(mvc.perform(get(visitListUrl)
+                .header("Authorization", "Bearer " + primaryToken)
+                .header("X-Tenant-ID", "99999").header("X-Branch-ID", "99998"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        JsonNode peerVisitsAfterUnassign = json.readTree(mvc.perform(get(visitListUrl)
+                .header("Authorization", "Bearer " + peerToken)
+                .header("X-Tenant-ID", "99999").header("X-Branch-ID", "99998"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(primaryRequestsAfterUnassign.toString()).doesNotContain(Long.toString(primaryRequestId));
+        assertThat(peerRequestsAfterUnassign.toString()).doesNotContain(Long.toString(primaryRequestId));
+        assertThat(primaryVisitsAfterUnassign.toString()).doesNotContain(Long.toString(primaryVisitId));
+        assertThat(peerVisitsAfterUnassign.toString()).doesNotContain(Long.toString(primaryVisitId));
+
+        // Phase 2: transfer both assignments to the peer. The same old owner
+        // remains denied; the peer gains access only after persisted reassignment.
+        db.update("UPDATE service_requests SET assigned_to=? WHERE tenant_id=91001 AND id=?",
+            peer, primaryRequestId);
+        db.update("UPDATE service_visits SET assigned_to=? WHERE tenant_id=91001 AND id=?",
+            peer, primaryVisitId);
+        mvc.perform(get(requestPrimaryUrl).header("Authorization", "Bearer " + primaryToken)
+                .header("X-Tenant-ID", "99999").header("X-Branch-ID", "99998"))
+            .andExpect(status().isNotFound());
+        mvc.perform(get(requestPrimaryUrl).header("Authorization", "Bearer " + peerToken)
+                .header("X-Tenant-ID", "99999").header("X-Branch-ID", "99998"))
+            .andExpect(status().isOk());
+        mvc.perform(get(visitPrimaryUrl).header("Authorization", "Bearer " + primaryToken)
+                .header("X-Tenant-ID", "99999").header("X-Branch-ID", "99998"))
+            .andExpect(status().isNotFound());
+        mvc.perform(get(visitPrimaryUrl).header("Authorization", "Bearer " + peerToken)
+                .header("X-Tenant-ID", "99999").header("X-Branch-ID", "99998"))
+            .andExpect(status().isOk());
+
+        JsonNode primaryRequestsAfterTransfer = json.readTree(mvc.perform(get(requestListUrl)
+                .header("Authorization", "Bearer " + primaryToken)
+                .header("X-Tenant-ID", "99999").header("X-Branch-ID", "99998"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        JsonNode peerRequestsAfterTransfer = json.readTree(mvc.perform(get(requestListUrl)
+                .header("Authorization", "Bearer " + peerToken)
+                .header("X-Tenant-ID", "99999").header("X-Branch-ID", "99998"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        JsonNode primaryVisitsAfterTransfer = json.readTree(mvc.perform(get(visitListUrl)
+                .header("Authorization", "Bearer " + primaryToken)
+                .header("X-Tenant-ID", "99999").header("X-Branch-ID", "99998"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        JsonNode peerVisitsAfterTransfer = json.readTree(mvc.perform(get(visitListUrl)
+                .header("Authorization", "Bearer " + peerToken)
+                .header("X-Tenant-ID", "99999").header("X-Branch-ID", "99998"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(primaryRequestsAfterTransfer.toString()).doesNotContain(Long.toString(primaryRequestId));
+        assertThat(peerRequestsAfterTransfer.toString()).contains(Long.toString(primaryRequestId));
+        assertThat(primaryVisitsAfterTransfer.toString()).doesNotContain(Long.toString(primaryVisitId));
+        assertThat(peerVisitsAfterTransfer.toString()).contains(Long.toString(primaryVisitId));
+
+        // Phase 3: restore the original assignee. The original token regains
+        // access and the peer immediately loses it, for both list and ID routes.
+        db.update("UPDATE service_requests SET assigned_to=? WHERE tenant_id=91001 AND id=?",
+            USER, primaryRequestId);
+        db.update("UPDATE service_visits SET assigned_to=? WHERE tenant_id=91001 AND id=?",
+            USER, primaryVisitId);
+        mvc.perform(get(requestPrimaryUrl).header("Authorization", "Bearer " + primaryToken)
+                .header("X-Tenant-ID", "99999").header("X-Branch-ID", "99998"))
+            .andExpect(status().isOk());
+        mvc.perform(get(requestPrimaryUrl).header("Authorization", "Bearer " + peerToken)
+                .header("X-Tenant-ID", "99999").header("X-Branch-ID", "99998"))
+            .andExpect(status().isNotFound());
+        mvc.perform(get(visitPrimaryUrl).header("Authorization", "Bearer " + primaryToken)
+                .header("X-Tenant-ID", "99999").header("X-Branch-ID", "99998"))
+            .andExpect(status().isOk());
+        mvc.perform(get(visitPrimaryUrl).header("Authorization", "Bearer " + peerToken)
+                .header("X-Tenant-ID", "99999").header("X-Branch-ID", "99998"))
+            .andExpect(status().isNotFound());
+
+        JsonNode primaryRequestsAfterRestore = json.readTree(mvc.perform(get(requestListUrl)
+                .header("Authorization", "Bearer " + primaryToken)
+                .header("X-Tenant-ID", "99999").header("X-Branch-ID", "99998"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        JsonNode peerRequestsAfterRestore = json.readTree(mvc.perform(get(requestListUrl)
+                .header("Authorization", "Bearer " + peerToken)
+                .header("X-Tenant-ID", "99999").header("X-Branch-ID", "99998"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        JsonNode primaryVisitsAfterRestore = json.readTree(mvc.perform(get(visitListUrl)
+                .header("Authorization", "Bearer " + primaryToken)
+                .header("X-Tenant-ID", "99999").header("X-Branch-ID", "99998"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        JsonNode peerVisitsAfterRestore = json.readTree(mvc.perform(get(visitListUrl)
+                .header("Authorization", "Bearer " + peerToken)
+                .header("X-Tenant-ID", "99999").header("X-Branch-ID", "99998"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(primaryRequestsAfterRestore.toString()).contains(Long.toString(primaryRequestId));
+        assertThat(peerRequestsAfterRestore.toString()).doesNotContain(Long.toString(primaryRequestId));
+        assertThat(primaryVisitsAfterRestore.toString()).contains(Long.toString(primaryVisitId));
+        assertThat(peerVisitsAfterRestore.toString()).doesNotContain(Long.toString(primaryVisitId));
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM service_requests WHERE tenant_id=91001", Long.class))
+            .isEqualTo(requestCountBeforeAssignmentLifecycle);
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM service_visits WHERE tenant_id=91001", Long.class))
+            .isEqualTo(visitCountBeforeAssignmentLifecycle);
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM service_requests WHERE tenant_id=91001 AND id=? AND assigned_to=?",
+            Long.class, primaryRequestId, USER)).isEqualTo(1L);
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM service_visits WHERE tenant_id=91001 AND id=? AND assigned_to=?",
+            Long.class, primaryVisitId, USER)).isEqualTo(1L);
+
     }
 
 

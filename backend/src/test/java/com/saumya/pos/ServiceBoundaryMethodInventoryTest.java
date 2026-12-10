@@ -4825,7 +4825,13 @@ class ServiceBoundaryMethodInventoryTest {
             Map.entry("ReturnQueueService", "EVID-081")
         );
         List<String> inventoryLines = Files.readAllLines(inventory);
-        int inventoryStart = inventoryLines.indexOf("## 9. Complete public business-method inventory");
+        int inventoryStart = -1;
+        for (int i = 0; i < inventoryLines.size(); i++) {
+            if (inventoryLines.get(i).startsWith("## 9. Complete public business-method inventory")) {
+                inventoryStart = i;
+                break;
+            }
+        }
         int inventoryEnd = -1;
         for (int i = inventoryStart + 1; i < inventoryLines.size(); i++) {
             if (inventoryLines.get(i).startsWith("### 9.1")) {

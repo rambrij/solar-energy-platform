@@ -4928,4 +4928,85 @@ class ServiceBoundaryMethodInventoryTest {
             "retail.authorize(current,current.cashier(),\"POS_RECEIPT_VIEW\",\"POS_RECEIPT_REPRINT\")");
     }
 
+    @Test
+    void posCatalogServiceMethodsPairDirectDenialPersistedSelectorsAndTrustedControllerCaller() throws Exception {
+        Path inventory = locateInventory();
+        Path repositoryRoot = inventory.getParent().getParent().getParent();
+        Path productionRoot = repositoryRoot.resolve("backend/src/main/java");
+        Path testRoot = repositoryRoot.resolve("backend/src/test/java");
+        Path matrix = inventory.getParent().resolve("GAP-01_AUTHORIZATION_MATRIX.md");
+
+        String directTests = Files.readString(testRoot.resolve(
+            "com/saumya/pos/PosCatalogServiceAuthorizationBoundaryTest.java"));
+        String persistedTests = Files.readString(testRoot.resolve(
+            "com/saumya/pos/RuntimeAuthorizationPersistedRoleTest.java"));
+        String service = Files.readString(productionRoot.resolve(
+            "com/saumya/pos/catalog/PosCatalogService.java"));
+        String controller = Files.readString(productionRoot.resolve(
+            "com/saumya/pos/retail/PosCatalogController.java"));
+        String stockService = Files.readString(productionRoot.resolve(
+            "com/saumya/pos/inventory/InventoryService.java"));
+
+        assertThat(directTests).contains(
+            "searchAndExactScanRejectMissingPosViewBeforeAnyCatalogueOrStockRead",
+            "searchAndExactScanRejectForeignTenantOrBranchBeforeAnyCatalogueOrStockRead",
+            "assignedPosStockScopeIsRevalidatedBeforeRepositoryAccess",
+            "customerActorWithForgedPosViewCannotInvokeSearchOrScanBeforeAnyDataAccess",
+            "service.search(", "service.scan(",
+            "HttpStatus.FORBIDDEN", "HttpStatus.NOT_FOUND",
+            "verifyNoInteractions(products, catalogue, stock)");
+
+        assertThat(persistedTests).contains(
+            "persistedRoleIsBoundToSameTenantBranchAndAssignedRegisterResources",
+            "persistedStockReceiptListSelectorsStayInsideAuthenticatedTenantBranchAndProductScope",
+            "RUNTIME-BRANCH-RECEIPT", "path(\"quantity\").asLong()).isEqualTo(7L)",
+            "path(\"quantity\").asLong()).isEqualTo(2L)",
+            "runtime-assigned-session", "runtime-pos-catalogue-tenant-a",
+            "runtime-pos-catalogue-tenant-b", "skuA", "skuB");
+
+        assertThat(service).contains(
+            "context.requireVendorMembership()",
+            "context.requirePermission(\"POS_VIEW\")",
+            "stock.requirePosStockScope(tenant,branch)",
+            "products.search(tenant,branch");
+        assertThat(controller).contains(
+            "@RequestMapping(\"/api/v1/vendor/pos/catalogue\")",
+            "@PreAuthorize(\"hasAuthority('POS_VIEW')\")",
+            "var scope = retail.scope();",
+            "catalogue.search(scope.tenant(), scope.branch()",
+            "catalogue.scan(scope.tenant(), scope.branch()");
+        assertThat(stockService).contains(
+            "public void requirePosStockScope(long tenant,long branch)",
+            "designatedLocation(tenant,branch);requireAssignedRegister(context,tenant,branch);requireCurrentOpenSession(context,tenant,branch);");
+
+        List<String> matrixLines = Files.readAllLines(matrix);
+        int crosswalkStart = matrixLines.indexOf("## 5. Method-level evidence crosswalk");
+        int crosswalkEnd = matrixLines.indexOf("## 6. INV-SVC-008 method-level acceptance rules");
+        assertThat(crosswalkStart).isGreaterThanOrEqualTo(0);
+        assertThat(crosswalkEnd).isGreaterThan(crosswalkStart);
+
+        String gate = "ServiceBoundaryMethodInventoryTest#posCatalogServiceMethodsPairDirectDenialPersistedSelectorsAndTrustedControllerCaller";
+        String branchSelector = "RuntimeAuthorizationPersistedRoleTest#persistedRoleIsBoundToSameTenantBranchAndAssignedRegisterResources";
+        String tenantSelector = "RuntimeAuthorizationPersistedRoleTest#persistedStockReceiptListSelectorsStayInsideAuthenticatedTenantBranchAndProductScope";
+        for (String method : List.of("PosCatalogService#search", "PosCatalogService#scan")) {
+            String row = matrixLines.subList(crosswalkStart, crosswalkEnd).stream()
+                .filter(line -> line.startsWith("| " + String.valueOf((char)96) + method + String.valueOf((char)96) + " |"))
+                .findFirst().orElseThrow(() -> new AssertionError("Missing method crosswalk row " + method));
+            assertThat(row).contains(
+                "PosCatalogServiceAuthorizationBoundaryTest#customerActorWithForgedPosViewCannotInvokeSearchOrScanBeforeAnyDataAccess",
+                gate, branchSelector, tenantSelector);
+            assertThat(row).contains("DIRECT DENIAL");
+        }
+
+        String evidenceRow = matrixLines.stream()
+            .filter(line -> line.startsWith("| `EVID-016` |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing EVID-016"));
+        assertThat(evidenceRow).contains(gate, branchSelector, tenantSelector);
+
+        List<String> inventoryLines = Files.readAllLines(inventory);
+        String componentRow = inventoryLines.stream()
+            .filter(line -> line.startsWith("| PosCatalogService |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing PosCatalogService inventory row"));
+        assertThat(componentRow).contains(gate, branchSelector, tenantSelector);
+    }
 }

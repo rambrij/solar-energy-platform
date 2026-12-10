@@ -1275,5 +1275,13 @@ The gate is linked from the 13 GAP-01 crosswalk rows, both component inventory s
 
 - Added a dedicated structural gate for all eight public `TenantSubscriptionServiceImpl` methods. It maps each method to the exact vendor-actor or missing-platform-grant denial test, checks the linked 403 and no-collaborator assertions, and verifies the per-method crosswalk/evidence links.
 - The gate also pins stale-version transition failure to no event write and confirms mock-invoice detail lookup is constrained by the persisted subscription ID and tenant ID.
-- Combined with the preceding warehouse-transfer selector increment, the persisted runtime manifest now contains 190 scenarios and 46 actor profiles; the 285 controller operation policies are unchanged. The warehouse transfer row now enumerates all 12 new scenario IDs and uses the correct same-tenant other-branch profile for the unrelated selector denial.
+- Combined with the preceding warehouse-transfer selector increment, the persisted runtime manifest now contains 190 scenarios and 47 actor profiles; the 285 controller operation policies are unchanged. The warehouse transfer row now enumerates all 12 new scenario IDs and uses the correct same-tenant other-branch profile for the unrelated selector denial.
 - This closes one eight-method INV-SVC-008 evidence group and corrects the runtime matrix evidence metadata. It does not close the remaining public-method groups, the exhaustive INV-SVC-007 resource/selector/operation/lifecycle cross-product or GAP-01. Acceptance remains **IN PROGRESS — NOT ACCEPTANCE-COMPLETE**.
+
+
+## 125. GAP-01 CI fixture and evidence-index reconciliation — 2026-12-10
+
+- The first validation of the warehouse-transfer lifecycle increment exposed a test-fixture bind-order error in the employee_role_assignments insert: branch ID and username were supplied in the reverse order. Corrected the test arguments to match the declared SQL column order; no production authorization or inventory code was changed.
+- The same workflow also identified that the new warehouse lifecycle method reference had been added to the §9 service inventory but not mirrored in evidence set EVID-062. Reconciled that reference. Updated the platform-subscription method-evidence gate into EVID-085 and corrected the actor-profile total to the actual runtime JSON count (47).
+- The H2 and MySQL runs for the earlier commit failed on the fixture error and evidence index. The corrected changes require a fresh exact-head workflow before their evidence is treated as passing.
+- GAP-01, INV-SVC-007 and INV-SVC-008 remain IN PROGRESS — NOT ACCEPTANCE-COMPLETE.

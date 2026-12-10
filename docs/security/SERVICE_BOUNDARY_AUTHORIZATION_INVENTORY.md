@@ -1203,3 +1203,11 @@ No production authorization behavior, schema, migration, FK definition or busine
 - Added `ServiceBoundaryMethodInventoryTest#tenantSubscriptionServiceMethodsPairPlatformPermissionDenialsAndTenantScopedReads`, which binds all eight public methods of `TenantSubscriptionServiceImpl` to exact vendor-actor, missing PLATFORM_SUBSCRIPTION_ADJUST / PLATFORM_SUBSCRIPTION_VIEW / PLATFORM_ANALYTICS_VIEW and stale-version denial test bodies.
 - The guard checks exact method invocation, 403 before tenant/plan/subscription/invoice/payment repository interactions, no event writes on stale-version transition, and subscription/tenant-qualified mock invoice lookup.
 - Updated the §9 component entry, `EVID-085` and all eight GAP-01 method crosswalk rows. No production code, platform permission, subscription lifecycle, billing data, API or schema changed. Other method groups and INV-SVC-007 remain open.
+
+
+### 10.104 Warehouse-transfer lifecycle fixture correction and subscription evidence-index reconciliation — 2026-12-10
+
+- Corrected the persisted warehouse-transfer fixture role-assignment parameter order to match (tenant_id, branch_id, username, role_id, active, assigned_by) exactly. H2 and MySQL had both rejected the previous test fixture before it reached the transfer assertions.
+- Mirrored the new persisted warehouse-transfer lifecycle test anchor into EVID-062 and the eight-method platform subscription gate into EVID-085, keeping each evidence set aligned with its §9 component inventory.
+- Corrected the documented actor profile total to 47 as reported by runtime-authorization-matrix.json; scenario total remains 190 and controller operation-policy total remains 285.
+- This is test and assurance-documentation correction only. It does not change production authorization, permissions, tenant/branch selectors, transfer lifecycle rules, subscription policy, API, route or schema.

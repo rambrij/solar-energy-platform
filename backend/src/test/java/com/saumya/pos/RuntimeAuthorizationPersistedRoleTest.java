@@ -5743,7 +5743,7 @@ class RuntimeAuthorizationPersistedRoleTest {
             db.update("""
                 INSERT INTO employee_role_assignments(tenant_id,branch_id,username,role_id,active,assigned_by)
                 VALUES(91001,?,?,?,TRUE,?)
-                """,(String)assignment[0],((Number)assignment[1]).longValue(),roleId,USER);
+                """,((Number)assignment[1]).longValue(),(String)assignment[0],roleId,USER);
         }
 
         // Branch inventory exists only at the two authenticated transfer endpoints.

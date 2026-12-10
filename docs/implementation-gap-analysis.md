@@ -1292,3 +1292,11 @@ The gate is linked from the 13 GAP-01 crosswalk rows, both component inventory s
 - The first build of the new subscription method-evidence gate caught an undeclared local gate-reference identifier. Added the exact `ServiceBoundaryMethodInventoryTest#tenantSubscriptionServiceMethodsPairPlatformPermissionDenialsAndTenantScopedReads` reference to the test method.
 - This is a test compile correction only; it does not change the eight method policies, permissions, tenant scope, subscription state transitions, API, or persistence.
 - The latest full workflow must pass before the new method evidence is counted as verified. GAP-01 / INV-SVC-007 / INV-SVC-008 remain IN PROGRESS.
+
+
+## 127. INV-SVC-008 TenantService method-level caller and denial continuation — 2026-12-10
+
+- Added a structural evidence gate for all 15 public `TenantService` methods. It ties every method row to exact test bodies for direct platform-grant denial, selected online seller/publication, Platform Configuration and Platform Admin delegation, active-tenant identity revalidation, tenant lifecycle locking and the SLA scheduled worker.
+- The gate checks the matching source-backed trust classification and the test evidence links in the GAP-01 method crosswalk; the five directly protected administrative methods must retain their no-repository/no-sequence denial assertions.
+- Linked the gate into all 15 method rows, `EVID-087` and the §9 service inventory. No application source or production behavior was changed.
+- INV-SVC-007 and INV-SVC-008 remain IN PROGRESS — the remaining public method groups and exhaustive protected resource selector/operation/lifecycle cross-product are still required for GAP-01 acceptance.

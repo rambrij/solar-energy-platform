@@ -3550,4 +3550,160 @@ class ServiceBoundaryMethodInventoryTest {
     }
 
 
+
+    @Test
+    void tenantServiceMethodsPairPlatformDenialsAndReviewedCallerClassifications() throws Exception {
+        String gateRef = "ServiceBoundaryMethodInventoryTest#tenantServiceMethodsPairPlatformDenialsAndReviewedCallerClassifications";
+        Path inventory = locateInventory();
+        Path repositoryRoot = inventory.getParent().getParent().getParent();
+        Path testRoot = repositoryRoot.resolve("backend/src/test/java");
+        Path matrix = inventory.getParent().resolve("GAP-01_AUTHORIZATION_MATRIX.md");
+
+        Map<String,String> testSources = Map.of(
+            "TenantServiceDirectoryValidationTest",
+            Files.readString(testRoot.resolve("com/saumya/pos/tenant/TenantServiceDirectoryValidationTest.java")),
+            "TenantLifecycleTrustedCallerInventoryTest",
+            Files.readString(testRoot.resolve("com/saumya/pos/tenant/TenantLifecycleTrustedCallerInventoryTest.java")),
+            "ServiceSlaTrustedCallerInventoryTest",
+            Files.readString(testRoot.resolve("com/saumya/pos/service/ServiceSlaTrustedCallerInventoryTest.java"))
+        );
+
+        Map<String,List<String>> evidenceByMethod = Map.ofEntries(
+            Map.entry("create",List.of("TenantServiceDirectoryValidationTest#directTenantCreationRequiresPlatformGrantBeforeSequenceOrRepositoryAccess")),
+            Map.entry("updateProfile",List.of("TenantServiceDirectoryValidationTest#everyPlatformTenantMutationAndAdministrativeReadRejectVendorBeforeRepositoryOrSequence")),
+            Map.entry("transition",List.of("TenantServiceDirectoryValidationTest#everyPlatformTenantMutationAndAdministrativeReadRejectVendorBeforeRepositoryOrSequence")),
+            Map.entry("assignOnlineBranch",List.of("TenantServiceDirectoryValidationTest#everyPlatformTenantMutationAndAdministrativeReadRejectVendorBeforeRepositoryOrSequence")),
+            Map.entry("get",List.of("TenantLifecycleTrustedCallerInventoryTest#tenantSummaryReadsRemainInsideReviewedIdentityPlatformAndDomainAdapters")),
+            Map.entry("findBySlug",List.of("TenantLifecycleTrustedCallerInventoryTest#platformMarketplaceSlugLookupRemainsBehindConfigurationWritePermission")),
+            Map.entry("selectedOnlineVendor",List.of(
+                "TenantLifecycleTrustedCallerInventoryTest#publicSellerAndOnlineBranchProjectionsRemainBehindCatalogService",
+                "TenantServiceDirectoryValidationTest#onlyThePlatformSelectedActiveTenantIsAvailableToPublicShopping",
+                "TenantServiceDirectoryValidationTest#publicShoppingIsUnavailableWhenNoSellerIsSelectedOrTheSelectedTenantIsInactive")),
+            Map.entry("activeVendor",List.of(
+                "TenantLifecycleTrustedCallerInventoryTest#publicSellerAndOnlineBranchProjectionsRemainBehindCatalogService",
+                "TenantServiceDirectoryValidationTest#onlyThePlatformSelectedActiveTenantIsAvailableToPublicShopping")),
+            Map.entry("activeVendors",List.of(
+                "TenantServiceDirectoryValidationTest#activeVendorEnumerationUsesOnlyActiveNonblankTenantRowsForScheduledWorkers",
+                "ServiceSlaTrustedCallerInventoryTest#activeTenantEnumerationRemainsExclusiveToTheScheduledSlaWorker")),
+            Map.entry("isActive",List.of("TenantLifecycleTrustedCallerInventoryTest#membershipStateRevalidationRemainsInsideMembershipService")),
+            Map.entry("lockActive",List.of("TenantLifecycleTrustedCallerInventoryTest#tenantLifecycleRowLockRemainsInsideReviewedMarketplacePlatformAndScheduledCallers")),
+            Map.entry("onlineBranch",List.of("TenantLifecycleTrustedCallerInventoryTest#publicSellerAndOnlineBranchProjectionsRemainBehindCatalogService")),
+            Map.entry("statusCounts",List.of(
+                "TenantLifecycleTrustedCallerInventoryTest#platformTenantDirectoryAndStatusCountsRemainBehindDistinctReadPermissions",
+                "TenantServiceDirectoryValidationTest#everyPlatformTenantMutationAndAdministrativeReadRejectVendorBeforeRepositoryOrSequence")),
+            Map.entry("search",List.of(
+                "TenantLifecycleTrustedCallerInventoryTest#platformTenantDirectoryAndStatusCountsRemainBehindDistinctReadPermissions",
+                "TenantServiceDirectoryValidationTest#everyPlatformTenantMutationAndAdministrativeReadRejectVendorBeforeRepositoryOrSequence")),
+            Map.entry("allowsOnline",List.of(
+                "TenantLifecycleTrustedCallerInventoryTest#publicSellerAndOnlineBranchProjectionsRemainBehindCatalogService",
+                "TenantServiceDirectoryValidationTest#onlyThePlatformSelectedActiveTenantIsAvailableToPublicShopping",
+                "TenantServiceDirectoryValidationTest#publicShoppingIsUnavailableWhenNoSellerIsSelectedOrTheSelectedTenantIsInactive"))
+        );
+
+        Map<String,String> classifications = Map.ofEntries(
+            Map.entry("create","DIRECT DENIAL"),
+            Map.entry("updateProfile","DIRECT DENIAL"),
+            Map.entry("transition","DIRECT DENIAL"),
+            Map.entry("assignOnlineBranch","DIRECT DENIAL"),
+            Map.entry("get","TRUSTED DELEGATED READ"),
+            Map.entry("findBySlug","TRUSTED DELEGATED LOOKUP"),
+            Map.entry("selectedOnlineVendor","PUBLIC SELECTED-SELLER PROJECTION"),
+            Map.entry("activeVendor","PUBLIC SELECTED-SELLER PROJECTION"),
+            Map.entry("activeVendors","TRUSTED WORKER ENUMERATION"),
+            Map.entry("isActive","TRUSTED IDENTITY/INGRESS CHECK"),
+            Map.entry("lockActive","TRUSTED TRANSACTIONAL LOCK"),
+            Map.entry("onlineBranch","PUBLIC SELECTED-SELLER PROJECTION"),
+            Map.entry("statusCounts","DELEGATED PLATFORM ANALYTICS"),
+            Map.entry("search","DELEGATED PLATFORM DIRECTORY"),
+            Map.entry("allowsOnline","PUBLIC SELECTED-SELLER PROJECTION")
+        );
+
+        List<String> rows = Files.readAllLines(matrix);
+        int start = rows.indexOf("## 5. Method-level evidence crosswalk");
+        int end = rows.indexOf("## 6. INV-SVC-008 method-level acceptance rules");
+        assertThat(start).isGreaterThanOrEqualTo(0);
+        assertThat(end).isGreaterThan(start);
+
+        Set<String> observed = new TreeSet<>();
+        int checkedRows = 0;
+        for (String line : rows.subList(start,end)) {
+            if (!line.startsWith("| `TenantService#")) continue;
+            String[] cells = line.split("\\|",-1);
+            assertThat(cells).hasSize(7);
+            String methodKey = cells[1].trim().replace(String.valueOf((char)96),"");
+            String methodName = methodKey.substring(methodKey.lastIndexOf('#')+1);
+            List<String> requiredTests = evidenceByMethod.get(methodName);
+            assertThat(requiredTests).as("method evidence definition for %s",methodKey).isNotNull();
+            assertThat(cells[4]).contains(gateRef);
+            assertThat(cells[5].trim()).startsWith("`"+classifications.get(methodName));
+
+            for (String testReference : requiredTests) {
+                String[] referenceParts = testReference.split("#",2);
+                assertThat(referenceParts).hasSize(2);
+                String source = testSources.get(referenceParts[0]);
+                assertThat(source).as("checked-in test source %s",referenceParts[0]).isNotNull();
+                String body = referencedTestBody(source,referenceParts[1]);
+                assertThat(body).as("checked-in evidence body %s",testReference).isNotNull();
+                assertThat(body).contains(methodName);
+                assertThat(cells[4]).contains("`"+testReference+"`");
+
+                if (referenceParts[0].equals("TenantServiceDirectoryValidationTest")) {
+                    assertThat(body).contains("assertThatThrownBy(");
+                    if (referenceParts[1].equals("directTenantCreationRequiresPlatformGrantBeforeSequenceOrRepositoryAccess")) {
+                        assertThat(body).contains("verifyNoInteractions(repository)");
+                    } else {
+                        assertThat(body).contains("verifyNoInteractions(repository,sequences)");
+                    }
+                } else {
+                    assertThat(body).contains("assertCallSites","Pattern.compile");
+                }
+            }
+
+            if (methodName.equals("findBySlug")) {
+                String body = referencedTestBody(
+                    testSources.get("TenantLifecycleTrustedCallerInventoryTest"),
+                    "platformMarketplaceSlugLookupRemainsBehindConfigurationWritePermission");
+                assertThat(body).contains("PlatformConfigurationServiceImpl.java","requireActor(actor);","tenants.findBySlug(");
+            }
+            if (methodName.equals("search") || methodName.equals("statusCounts")) {
+                String body = referencedTestBody(
+                    testSources.get("TenantLifecycleTrustedCallerInventoryTest"),
+                    "platformTenantDirectoryAndStatusCountsRemainBehindDistinctReadPermissions");
+                assertThat(body).contains("PlatformAdminService.java");
+                if (methodName.equals("search")) {
+                    assertThat(body).contains("require(\"PLATFORM_TENANT_VIEW\");","tenants.search(");
+                } else {
+                    assertThat(body).contains("require(\"PLATFORM_ANALYTICS_VIEW\");","tenants.statusCounts(");
+                }
+            }
+            if (methodName.equals("activeVendors")) {
+                String body = referencedTestBody(
+                    testSources.get("ServiceSlaTrustedCallerInventoryTest"),
+                    "activeTenantEnumerationRemainsExclusiveToTheScheduledSlaWorker");
+                assertThat(body).contains("ServiceSlaEscalationWorker.java","activeVendors");
+            }
+            observed.add(methodKey);
+            checkedRows++;
+        }
+
+        assertThat(checkedRows).isEqualTo(15);
+        assertThat(observed).containsExactlyInAnyOrder(
+            "TenantService#create",
+            "TenantService#updateProfile",
+            "TenantService#transition",
+            "TenantService#assignOnlineBranch",
+            "TenantService#get",
+            "TenantService#findBySlug",
+            "TenantService#selectedOnlineVendor",
+            "TenantService#activeVendor",
+            "TenantService#activeVendors",
+            "TenantService#isActive",
+            "TenantService#lockActive",
+            "TenantService#onlineBranch",
+            "TenantService#statusCounts",
+            "TenantService#search",
+            "TenantService#allowsOnline");
+    }
+
+
 }

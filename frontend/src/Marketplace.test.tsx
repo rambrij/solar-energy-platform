@@ -271,10 +271,14 @@ it('loads own archived carts and requires confirmation before restoring', async 
     return path.startsWith('/api/v1/customer/') ? cart : publicResult(path);
   });
   window.history.replaceState({},'','/customer/saved-carts');render(<Marketplace />); fireEvent.click(await screen.findByText('Load archived carts'));
-  fireEvent.click(await screen.findByText('Restore Saved Vendor cart'));
-  await screen.findByRole('dialog');
+  const trigger = await screen.findByRole('button', { name: 'Restore Saved Vendor cart' });
+  trigger.focus();
+  fireEvent.click(trigger);
+  await screen.findByRole('dialog', { name: 'Restore archived vendor cart?' });
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Keep active cart' }));
   expect(vi.mocked(marketplaceApi).mock.calls.some(call => call[0].endsWith('/restore'))).toBe(false);
   fireEvent.click(screen.getByText('Keep active cart')); expect(screen.queryByRole('dialog')).toBeNull();
+  expect(document.activeElement).toBe(trigger);
   fireEvent.click(screen.getByText('Restore Saved Vendor cart')); fireEvent.click(screen.getByText('Confirm cart restore'));
   await screen.findByText(/Archived cart restored with current prices/);
   expect(marketplaceApi).toHaveBeenCalledWith('/api/v1/customer/cart/restore', 'POST', { archivedCartId: 'saved-cart', expectedCartId: 'cart-a' });

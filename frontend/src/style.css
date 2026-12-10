@@ -1048,14 +1048,14 @@ button+button {
 }
 
 /* Product details and branch reporting follow the shared solar palette. */
-.product-dialog {
+.modal-dialog {
   width:min(600px,calc(100vw - 28px)); max-height:calc(100dvh - 32px); overflow:auto;
   border:1px solid #d4e1eb; border-radius:18px; padding:28px; color:var(--navy);
   background:#fff; box-shadow:0 28px 100px #102f5040;
 }
-.product-dialog::backdrop { background:#0a233cc2; }
-.product-dialog .section-heading { align-items:center; }
-.product-dialog .section-heading button { font-size:.76rem; }
+.modal-dialog::backdrop { background:#0a233cc2; }
+.modal-dialog .section-heading { align-items:center; }
+.modal-dialog .section-heading button { font-size:.76rem; }
 .detail-visual { height:140px; display:grid; place-items:center; background:linear-gradient(135deg,#eaf3fa,#fff3d2); border-radius:12px; margin-bottom:24px; }
 .detail-visual .panel-illustration { transform:scale(1.3) perspective(120px) rotateX(25deg) rotateZ(-13deg); }
 .product-facts,.channel-facts { margin:20px 0; }
@@ -1085,9 +1085,9 @@ button+button {
   .insight-filters { grid-template-columns:1fr 1fr; }
 }
 @media(max-width:520px) {
-  .product-dialog { padding:20px; border-radius:13px; }
-  .product-dialog .section-heading { flex-wrap:wrap; }
-  .product-dialog .section-heading button { margin-left:auto; }
+  .modal-dialog { padding:20px; border-radius:13px; }
+  .modal-dialog .section-heading { flex-wrap:wrap; }
+  .modal-dialog .section-heading button { margin-left:auto; }
   .insight-filters { gap:12px; }
   .insight-filters button,.insight-filters label:nth-child(3) { grid-column:1/-1; }
   .insight-kpis { gap:10px; }
@@ -1714,8 +1714,8 @@ tbody tr:hover { background: #fbfcfd; }
 .marketplace-workspace .product-action-group .product-buy-now:hover:not(:disabled) { background: #f0f5f8; }
 .product-detail-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 12px 0 4px; }
 .product-detail-actions button { width: 100%; margin: 0; }
-.product-dialog .detail-buy-now { border: 1px solid #cbd9e4; background: #fff; color: #1b4564; }
-.product-dialog .detail-buy-now:hover:not(:disabled) { background: #f0f5f8; }
+.modal-dialog .detail-buy-now { border: 1px solid #cbd9e4; background: #fff; color: #1b4564; }
+.modal-dialog .detail-buy-now:hover:not(:disabled) { background: #f0f5f8; }
 .marketplace-notice { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .marketplace-notice a { font-weight: 800; color: #174f80; }
 .customer-cart { min-width: 0; }

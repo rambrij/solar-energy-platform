@@ -14,3 +14,7 @@ The sign-in email is read-only in this slice. Email verification, email change, 
 ## Browser verification
 
 The Playwright customer account-security journey signs the same global customer identity in from two isolated browser contexts. It confirms both sessions initially access the same customer-owned profile, revokes other sessions from the first browser after explicit confirmation, verifies the second browser is returned to the sign-in boundary on refresh, and verifies the initiating browser remains authenticated. The test uses the existing session API and seeded demo identity; it creates no customer data and introduces no new policy or persistence.
+
+## Keyboard confirmation
+
+Signing out other devices opens a named modal and focuses **Keep other sessions**. Escape dismisses the confirmation and returns focus to the launch button. While the request is running, dismissal and repeat submission are disabled. If it fails, the error is announced in the dialog and the customer can retry.

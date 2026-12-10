@@ -14,6 +14,7 @@ import CustomerWarranties from './CustomerWarranties';
 import CustomerWarrantyClaims from './CustomerWarrantyClaims';
 import CustomerServiceVisits from './CustomerServiceVisits';
 import CustomerOnlineReturns from './CustomerOnlineReturns';
+import ModalDialog from './ModalDialog';
 import ProductDetails from './ProductDetails';
 import ProductArtwork, { type ProductImagePreview } from './ProductArtwork';
 import CategoryNav, { type CategoryChoice } from './CategoryNav';
@@ -468,7 +469,7 @@ function MarketplaceContent({ canShop }: { canShop: boolean }) {
       <button disabled={busy || confirming} onClick={loadHistory}>Load archived carts</button>
       {history && (history.length ? <ul>{history.map(saved => <li key={saved.id}><h2>{saved.vendorName}</h2>
         <p>{[...saved.items.map(line => `${line.name} × ${line.quantity}`),...(saved.packages??[]).map(line => `Solar Package: ${line.name} × ${line.quantity}`)].join(', ')} · Current estimate {money(saved.total)}</p>
-        <button disabled={busy || confirming || (!saved.items.length&&!(saved.packages??[]).length)} onClick={() => setRestoreTarget(saved)}>Restore {saved.vendorName} cart</button>
+        <button disabled={busy || (!saved.items.length&&!(saved.packages??[]).length)} onClick={() => setRestoreTarget(saved)}>Restore {saved.vendorName} cart</button>
       </li>)}</ul> : <p>No archived carts found.</p>)}
     </section></RouteOutlet>
     <RouteOutlet id="customer-dashboard" mode="online"><CustomerDashboard/></RouteOutlet>
@@ -481,9 +482,9 @@ function MarketplaceContent({ canShop }: { canShop: boolean }) {
     <RouteOutlet id="customer-online-returns" mode="online"><CustomerOnlineReturns/></RouteOutlet>
     <RouteOutlet id="customer-purchases" mode="online"><OrderHistory mode="online"/></RouteOutlet>
     <RouteOutlet id="customer-profile" mode="online"><CustomerProfile onDisplayNameSaved={setCustomerDisplayName}/></RouteOutlet>
-    {restoreTarget && <RouteOutlet id="saved-vendor-carts" mode="online"><section role="dialog" aria-modal="true" aria-labelledby="restore-title"><h2 id="restore-title">Restore archived vendor cart?</h2>
-      <p>Restore your saved {restoreTarget.vendorName} cart using current prices. Your active cart will be archived with its items retained. This does not reserve stock or place an order.</p>
+    {restoreTarget && <RouteOutlet id="saved-vendor-carts" mode="online"><ModalDialog titleId="restore-title" descriptionId="restore-description" busy={busy} onDismiss={() => setRestoreTarget(undefined)}><h2 id="restore-title">Restore archived vendor cart?</h2>
+      <p id="restore-description">Restore your saved {restoreTarget.vendorName} cart using current prices. Your active cart will be archived with its items retained. This does not reserve stock or place an order.</p>
       <button disabled={busy} onClick={() => setRestoreTarget(undefined)}>Keep active cart</button><button disabled={busy} onClick={restore}>Confirm cart restore</button>
-    </section></RouteOutlet>}
+    </ModalDialog></RouteOutlet>}
   </Shell>;
 }

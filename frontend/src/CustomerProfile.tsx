@@ -1,4 +1,5 @@
 import {useEffect,useState} from 'react';
+import ModalDialog from './ModalDialog';
 import {marketplaceApi} from './marketplaceApi';
 
 type Profile={id:number;displayName:string|null;email:string};
@@ -43,13 +44,14 @@ function CustomerSessionSecurity(){
  return <section aria-labelledby="customer-security-title" className="customer-security">
   <h2 id="customer-security-title">Account security</h2>
   <p>Sign out other active sessions for this global account. This device will remain signed in.</p>
-  {error&&<p role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}
+  {notice&&<p role="status">{notice}</p>}
   <button type="button" className="secondary" disabled={busy} onClick={()=>{setError('');setNotice('');setConfirm(true);}}>Sign out other devices</button>
-  {confirm&&<section role="dialog" aria-modal="true" aria-labelledby="customer-revoke-title">
+  {confirm&&<ModalDialog titleId="customer-revoke-title" descriptionId="customer-revoke-description" busy={busy} onDismiss={()=>setConfirm(false)}>
    <h3 id="customer-revoke-title">Sign out other sessions?</h3>
-   <p>All other active sessions will be revoked. Your current device remains active.</p>
+   <p id="customer-revoke-description">All other active sessions will be revoked. Your current device remains active.</p>
+   {error&&<p role="alert">{error}</p>}
    <button type="button" className="secondary" disabled={busy} onClick={()=>setConfirm(false)}>Keep other sessions</button>
    <button type="button" disabled={busy} onClick={()=>void revoke()}>{busy?'Signing out…':'Confirm sign out'}</button>
-  </section>}
+  </ModalDialog>}
  </section>;
 }

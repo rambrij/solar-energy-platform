@@ -1132,6 +1132,7 @@ button+button {
 .barcode-search input { min-height:48px; border-color:#b4cadc; background:#f7fafc; font-size:.85rem; }
 .barcode-search button { min-height:48px; font-size:.75rem; }
 .scan-notice { background:#edf7f1; color:#216c4c; border-radius:8px; padding:10px 12px; font-size:.8rem; }
+.scan-notice:empty { margin:0; padding:0; }
 .pos-workspace .catalogue-panel>.category-navigation { display:flex; flex-wrap:wrap; gap:6px; padding:9px; margin:15px 0; }
 .pos-workspace .catalogue-panel>.category-navigation h3 { display:none; }
 .pos-workspace .catalogue-panel>.category-navigation .category-choice { width:auto; margin:0; gap:7px; padding:8px 11px; min-height:38px; }

@@ -59,6 +59,9 @@ it('releases an abandoned scan lock and ignores the response after leaving the c
  fireEvent.submit(input.closest('form')!);
  expect(vi.mocked(api).mock.calls.filter(([path])=>path.startsWith('/catalogue/scan?'))).toHaveLength(1);
  expect(props.onBusyChange.mock.calls).toEqual([[true]]);
+ const lookupStatus=screen.getByText('Checking SKU or barcode…');
+ expect(lookupStatus.getAttribute('role')).toBe('status');
+ expect(lookupStatus.closest('[aria-busy=true]')).toBeNull();
  view.unmount();
  expect(props.onBusyChange.mock.calls).toEqual([[true],[false]]);
  await act(async()=>completeScan(product));

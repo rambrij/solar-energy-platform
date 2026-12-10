@@ -420,7 +420,7 @@ test('Expired refresh session: protected POS route returns to the sign-in bounda
   await expect(page.getByRole('form', { name: 'Vendor sign in' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Create a customer account' })).toHaveCount(0);
 });
-test('Cashier: resume assigned register, complete a cash sale and receive its receipt', async ({ page }) => {
+test('Cashier: resume assigned register, scan a barcode and complete a guest cash sale', async ({ page }) => {
   const token = await signIn(page, demo.cashier.username, demo.cashier.password);
   await page.goto('/vendor/pos');
   await expect(page.getByRole('heading', { name: 'Open cashier session' })).toBeVisible();
@@ -461,14 +461,40 @@ test('Cashier: resume assigned register, complete a cash sale and receive its re
   await expect.poll(async () => (await resume.count()) > 0, { timeout: 15_000 }).toBe(true);
   await resume.first().click();
 
-  await expect(page.locator('.product-grid')).toBeVisible();
-  await expect(page.locator('.product-grid button:not([disabled])').first()).toBeVisible();
-  await page.locator('.product-grid button:not([disabled])').first().click();
+  const catalogue = await apiAs(page, token, '/api/v1/vendor/pos/catalogue?inStock=true&page=0&size=48');
+  expect(catalogue.status).toBe(200);
+  const product = catalogue.body.items.find((item: { barcode: string | null }) => item.barcode);
+  expect(product).toBeTruthy();
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  const scanner = page.getByRole('textbox', { name: 'Search name, SKU or scan barcode' });
+  await scanner.fill(product.barcode);
+  const scanned = page.waitForResponse(response => {
+    const url = new URL(response.url());
+    return url.pathname === '/api/v1/vendor/pos/catalogue/scan' && url.searchParams.get('code') === product.barcode;
+  });
+  await scanner.press('Enter');
+  expect((await scanned).status()).toBe(200);
+  await expect(page.getByText('Added ' + product.name, { exact: true })).toBeVisible();
+  await expect(scanner).toBeFocused();
+  await expect(scanner).toHaveValue('');
+
+  for (const width of [390, 768, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(scanner).toBeVisible();
+    await expect.poll(() => page.evaluate(() =>
+      document.documentElement.scrollWidth - document.documentElement.clientWidth
+    )).toBeLessThanOrEqual(0);
+  }
+
   await page.getByRole('link', { name: 'Current Bill' }).click();
   await expect(page.getByRole('heading', { name: 'Current sale', level: 2 })).toBeVisible();
+  await expect(page.getByText(product.name, { exact: true })).toBeVisible();
   await page.getByLabel('Cash received').fill('1000000');
   await page.getByRole('button', { name: 'Complete cash sale' }).click();
-  await expect(page.getByText('Vendor sale receipt')).toBeVisible({ timeout: 30_000 });
+  const receipt = page.getByRole('region', { name: 'Sale receipt' });
+  await expect(receipt.getByText('Vendor sale receipt')).toBeVisible({ timeout: 30_000 });
+  await expect(receipt.getByText(product.name, { exact: true })).toBeVisible();
 });
 test('Revoked custom Sales role loses existing bearer access and protected route after refresh', async ({ page, browser }) => {
   const adminContext = await browser.newContext();

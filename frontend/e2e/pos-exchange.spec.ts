@@ -6,7 +6,7 @@ const pos = '/api/v1/vendor/pos';
 const fixtureReason = 'POS exchange browser acceptance';
 
 type Employee = { username: string; roleIds: number[]; registerIds: number[] };
-type Product = { id: number; sku: string; name: string; quantity: number };
+type Product = { id: number; sku: string; name: string };
 type Receipt = {
   id: string;
   branch_id: number;
@@ -27,6 +27,22 @@ async function openOrResume(page: Page, token: string, registerId: number): Prom
   const opened = await apiAs(page, token, pos + '/sessions', 'POST', { registerId, openingFloat: 0 });
   expect(opened.status, JSON.stringify(opened.body)).toBe(200);
   return opened.body.id;
+}
+
+async function createStockedProduct(page: Page, token: string, suffix: string, price: number): Promise<Product> {
+  const created = await apiAs(page, token, '/api/v1/vendor/products', 'POST', {
+    sku: 'E2E-EXCHANGE-' + suffix,
+    name: 'Exchange fixture ' + suffix,
+    price, taxRate: 0, published: true, expectedVersion: 0, reason: fixtureReason,
+  });
+  expect(created.status, JSON.stringify(created.body)).toBe(200);
+  const product = created.body as Product;
+  expect(product.id).toBeGreaterThan(0);
+  const receipt = await apiAs(page, token, '/api/v1/vendor/inventory/receipts', 'POST', {
+    productId: product.id, quantity: 4, reason: fixtureReason,
+  }, randomUUID());
+  expect(receipt.status, JSON.stringify(receipt.body)).toBe(200);
+  return product;
 }
 
 test('POS exchange simulates both price directions and recovers the original receipts', async ({ page, browser }) => {
@@ -75,13 +91,9 @@ test('POS exchange simulates both price directions and recovers the original rec
     const cashier = await signIn(makerPage, demo.cashier.username, demo.cashier.password);
     const makerSession = await openOrResume(makerPage, cashier, maker.registerIds[0]);
     const reviewerSession = await openOrResume(page, admin, reviewer.registerIds[0]);
-    const catalogue = await apiAs(makerPage, cashier, pos + '/catalogue?inStock=true&page=0&size=48');
-    expect(catalogue.status).toBe(200);
-    const products = catalogue.body.items as Product[];
-    const lower = products.find(product => product.sku === 'SS-PANEL-440')!;
-    const higher = products.find(product => product.sku === 'SS-PANEL-550')!;
-    expect(lower.quantity).toBeGreaterThanOrEqual(2);
-    expect(higher.quantity).toBeGreaterThanOrEqual(2);
+    const suffix = randomUUID().slice(0, 8);
+    const lower = await createStockedProduct(page, admin, 'LOW-' + suffix, 10);
+    const higher = await createStockedProduct(page, admin, 'HIGH-' + suffix, 20);
 
     for (const direction of [
       { original: lower, replacement: higher, label: 'Mock collection', sign: 1 },
@@ -131,7 +143,7 @@ test('POS exchange simulates both price directions and recovers the original rec
       expect(response.status(), await response.text()).toBe(200);
       const receipt = await response.json() as Receipt;
       expect(receipt.exchange_return_id).toBe(returnId);
-      expect(Math.sign(receipt.exchange_difference)).toBe(direction.sign);
+      expect(receipt.exchange_difference).toBe(direction.sign * 10);
       expect(receipt.payment_mode).toBe('MOCK');
       expect(receipt.cash_received).toBe(0);
 

@@ -1,12 +1,12 @@
 import { randomUUID } from 'node:crypto';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { apiAs, demo, signIn } from './helpers';
+import { createStockedProduct, openOrResume } from './pos-fixtures';
 
 const pos = '/api/v1/vendor/pos';
 const fixtureReason = 'POS exchange browser acceptance';
 
 type Employee = { username: string; roleIds: number[]; registerIds: number[] };
-type Product = { id: number; sku: string; name: string };
 type Receipt = {
   id: string;
   branch_id: number;
@@ -16,34 +16,6 @@ type Receipt = {
   payment_mode: string;
   cash_received: number;
 };
-
-async function openOrResume(page: Page, token: string, registerId: number): Promise<string> {
-  const active = await apiAs(page, token, pos + '/sessions/active');
-  expect(active.status).toBe(200);
-  const session = active.body.find((row: { registerId: number; state: string }) =>
-    row.registerId === registerId && row.state === 'OPEN');
-  if (session) return session.id;
-
-  const opened = await apiAs(page, token, pos + '/sessions', 'POST', { registerId, openingFloat: 0 });
-  expect(opened.status, JSON.stringify(opened.body)).toBe(200);
-  return opened.body.id;
-}
-
-async function createStockedProduct(page: Page, token: string, suffix: string, price: number): Promise<Product> {
-  const created = await apiAs(page, token, '/api/v1/vendor/products', 'POST', {
-    sku: 'E2E-EXCHANGE-' + suffix,
-    name: 'Exchange fixture ' + suffix,
-    price, taxRate: 0, published: true, expectedVersion: 0, reason: fixtureReason,
-  });
-  expect(created.status, JSON.stringify(created.body)).toBe(200);
-  const product = created.body as Product;
-  expect(product.id).toBeGreaterThan(0);
-  const receipt = await apiAs(page, token, '/api/v1/vendor/inventory/receipts', 'POST', {
-    productId: product.id, quantity: 4, reason: fixtureReason,
-  }, randomUUID());
-  expect(receipt.status, JSON.stringify(receipt.body)).toBe(200);
-  return product;
-}
 
 test('POS exchange simulates both price directions and recovers the original receipts', async ({ page, browser }) => {
   test.setTimeout(120_000);
@@ -92,8 +64,8 @@ test('POS exchange simulates both price directions and recovers the original rec
     const makerSession = await openOrResume(makerPage, cashier, maker.registerIds[0]);
     const reviewerSession = await openOrResume(page, admin, reviewer.registerIds[0]);
     const suffix = randomUUID().slice(0, 8);
-    const lower = await createStockedProduct(page, admin, 'LOW-' + suffix, 10);
-    const higher = await createStockedProduct(page, admin, 'HIGH-' + suffix, 20);
+    const lower = await createStockedProduct(page, admin, 'E2E-EXCHANGE-LOW-' + suffix, 10, fixtureReason);
+    const higher = await createStockedProduct(page, admin, 'E2E-EXCHANGE-HIGH-' + suffix, 20, fixtureReason);
 
     for (const direction of [
       { original: lower, replacement: higher, label: 'Mock collection', sign: 1 },

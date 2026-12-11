@@ -1,0 +1,34 @@
+import { randomUUID } from 'node:crypto';
+import { expect, type Page } from '@playwright/test';
+import { apiAs } from './helpers';
+
+const posFixturePath = '/api/v1/vendor/pos';
+type Product = { id: number; sku: string; name: string };
+
+export async function openOrResume(page: Page, token: string, registerId: number): Promise<string> {
+  const active = await apiAs(page, token, posFixturePath + '/sessions/active');
+  expect(active.status).toBe(200);
+  const session = active.body.find((row: { registerId: number; state: string }) =>
+    row.registerId === registerId && row.state === 'OPEN');
+  if (session) return session.id;
+
+  const opened = await apiAs(page, token, posFixturePath + '/sessions', 'POST', { registerId, openingFloat: 0 });
+  expect(opened.status, JSON.stringify(opened.body)).toBe(200);
+  return opened.body.id;
+}
+
+export async function createStockedProduct(page: Page, token: string, sku: string, price: number, reason: string): Promise<Product> {
+  const created = await apiAs(page, token, '/api/v1/vendor/products', 'POST', {
+    sku,
+    name: 'Browser fixture ' + sku,
+    price, taxRate: 0, published: true, expectedVersion: 0, reason,
+  });
+  expect(created.status, JSON.stringify(created.body)).toBe(200);
+  const product = created.body as Product;
+  expect(product.id).toBeGreaterThan(0);
+  const receipt = await apiAs(page, token, '/api/v1/vendor/inventory/receipts', 'POST', {
+    productId: product.id, quantity: 4, reason,
+  }, randomUUID());
+  expect(receipt.status, JSON.stringify(receipt.body)).toBe(200);
+  return product;
+}

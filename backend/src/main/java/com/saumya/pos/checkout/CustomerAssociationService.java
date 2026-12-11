@@ -38,15 +38,34 @@ public class CustomerAssociationService {
   challenges.saveAndFlush(new CustomerChallenge(hash(token),order.tenant(),id,expires));retail.draftAudit(scope,"CUSTOMER_ASSOCIATION_REQUEST",id);return new Challenge(token,expires);
  }
  @PreAuthorize("hasAuthority('CUSTOMER')")
- public Preview preview(String username,String token){String tokenHash=hash(token);retail.authorizeCustomer(username);long customer=customers.resolve(username);var challenge=challenges.findById(tokenHash).orElseThrow(this::missing);if(challenge.customer()==null&&!challenge.expires().isAfter(clock.instant())||challenge.customer()!=null&&challenge.customer()!=customer)throw missing();var order=orders.findByTenantIdAndId(challenge.tenant(),challenge.order()).orElseThrow(this::missing);return new Preview(catalog.vendor(order.tenant()).name(),order.total(),challenge.customer()==null?"AWAITING_CUSTOMER_CONSENT":"ASSOCIATED");}
+ public Preview preview(String username,String token){
+  String tokenHash=hash(token);
+  retail.authorizeCustomer(username);
+  long customer=customers.resolve(username);
+  var challenge=challenges.findById(tokenHash).orElseThrow(this::missing);
+  if(challenge.customer()!=null&&challenge.customer()!=customer)throw missing();
+  var order=orders.findByTenantIdAndId(challenge.tenant(),challenge.order()).orElseThrow(this::missing);
+  if(challenge.customer()!=null){
+   return new Preview(catalog.vendor(order.tenant()).name(),order.total(),"ASSOCIATED");
+  }
+  requirePendingAssociation(challenge,order);
+  return new Preview(catalog.vendor(order.tenant()).name(),order.total(),"AWAITING_CUSTOMER_CONSENT");
+ }
+
+ private void requirePendingAssociation(CustomerChallenge challenge,DraftOrder order){
+  Instant now=clock.instant();
+  if(!challenge.expires().isAfter(now)||!"IN_STORE".equals(order.channel())||
+      !"DRAFT".equals(order.status())||order.customer()!=null||!order.expires().isAfter(now))throw missing();
+ }
+
  @PreAuthorize("hasAuthority('CUSTOMER')")
  public Preview approve(String username,String token,boolean consent){
   if(!consent)throw new ResponseStatusException(BAD_REQUEST,"Explicit customer consent required");
   String tokenHash=hash(token);retail.authorizeCustomer(username);
   long customer=customers.resolve(username);customers.lock(customer);var challenge=challenges.locked(tokenHash).orElseThrow(this::missing);
   if(challenge.customer()!=null){if(challenge.customer()!=customer)throw missing();return preview(username,token);}
-  if(!challenge.expires().isAfter(clock.instant()))throw missing();var order=orders.lock(challenge.tenant(),challenge.order()).orElseThrow(this::missing);
-  if(!"IN_STORE".equals(order.channel())||!"DRAFT".equals(order.status())||order.customer()!=null||!order.expires().isAfter(clock.instant()))throw missing();
+  var order=orders.lock(challenge.tenant(),challenge.order()).orElseThrow(this::missing);
+  requirePendingAssociation(challenge,order);
   if(!catalog.vendor(order.tenant()).active())throw missing();retail.requireOpenForCustomer(order.tenant(),order.branch(),customer,order.id(),order.cashier(),order.session());
   associateWithVerifiedConsent(order.tenant(),customer,clock.instant());
   order.associate(customer);challenge.approve(customer);orders.flush();challenges.flush();retail.customerDraftAudit(order.tenant(),order.branch(),customer,"CUSTOMER_ASSOCIATION_APPROVE",order.id());return new Preview(catalog.vendor(order.tenant()).name(),order.total(),"ASSOCIATED");

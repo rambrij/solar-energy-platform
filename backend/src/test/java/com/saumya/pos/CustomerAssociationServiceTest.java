@@ -54,6 +54,32 @@ class CustomerAssociationServiceTest {
   verifyNoInteractions(challenges,orders,customers,relationships,catalog);
  }
 
+ @Test void unusedLinkCannotPreviewCancelledExpiredOrAlreadyLinkedSale() {
+  var customers=mock(CustomerAccess.class);
+  var retail=mock(PosService.class);
+  var challenges=mock(CustomerChallengeRepository.class);
+  var orders=mock(DraftRepository.class);
+  var catalog=mock(CatalogService.class);
+  var now=java.time.Instant.parse("2026-12-11T00:00:00Z");
+  var challenge=new com.saumya.pos.checkout.internal.CustomerChallenge("hash",7L,"sale",now.plusSeconds(300));
+  var draft=mock(com.saumya.pos.checkout.internal.DraftOrder.class);
+  when(challenges.findById(anyString())).thenReturn(java.util.Optional.of(challenge));
+  when(orders.findByTenantIdAndId(7L,"sale")).thenReturn(java.util.Optional.of(draft));
+  when(draft.channel()).thenReturn("IN_STORE");
+  when(draft.status()).thenReturn("CANCELLED","DRAFT","DRAFT");
+  when(draft.expires()).thenReturn(now);
+  when(draft.customer()).thenReturn(null,9L);
+  var service=new CustomerAssociationService(challenges,orders,customers,null,catalog,retail,
+      Clock.fixed(now,java.time.ZoneOffset.UTC));
+
+  for(int attempt=0;attempt<3;attempt++){
+   assertThatThrownBy(()->service.preview("buyer","A".repeat(43)))
+       .isInstanceOfSatisfying(ResponseStatusException.class,error->
+           assertThat(error.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND));
+  }
+  verifyNoInteractions(catalog);
+ }
+
  private static void assertDenied(org.assertj.core.api.ThrowableAssert.ThrowingCallable operation){
   assertThatThrownBy(operation).isInstanceOfSatisfying(ResponseStatusException.class,error->
       assertThat(error.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN));

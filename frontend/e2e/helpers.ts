@@ -8,6 +8,7 @@ export const demo = {
   accountant: { username: 'saumya.accountant@somya.local', password: 'Somya-Saumya-ACC-2026!' },
   platformAdmin: { username: 'platform.superadmin@somya.local', password: 'Somya-Platform-2026!' },
   customer: { username: 'customer.asha@somya.local', password: 'Somya-Asha-Buyer-2026!' },
+  secondCustomer: { username: 'customer.rahul@somya.local', password: 'Somya-Rahul-Buyer-2026!' },
 };
 
 export async function signIn(page: Page, username: string, password: string): Promise<string> {

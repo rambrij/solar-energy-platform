@@ -2113,6 +2113,21 @@
       "backendOperation": "GET /api/v1/vendor/pos/refunds/quote/{returnId}"
     },
     {
+      "id": "pos-exchange-estimate",
+      "component": "ExchangeEstimate.tsx",
+      "trigger": "submit",
+      "method": "GET",
+      "endpoint": "/api/v1/vendor/pos/refunds/quote/{returnId}",
+      "permissions": [
+        "POS_VIEW",
+        "POS_REFUND_VIEW",
+        "POS_REFUND_APPROVE",
+        "POS_REFUND_CASH_RECORD"
+      ],
+      "actor": "VENDOR",
+      "backendOperation": "GET /api/v1/vendor/pos/refunds/quote/{returnId}"
+    },
+    {
       "id": "pos-refund-read",
       "component": "RefundJournal.tsx",
       "trigger": "load",
@@ -4500,6 +4515,12 @@
       "component": "CashRefunds.tsx",
       "trigger": "button",
       "backendOperation": "POST /api/v1/vendor/pos/refunds"
+    },
+    {
+      "id": "pos-exchange-estimate",
+      "component": "ExchangeEstimate.tsx",
+      "trigger": "submit",
+      "backendOperation": "GET /api/v1/vendor/pos/refunds/quote/{returnId}"
     },
     {
       "id": "pos-refunds-export",

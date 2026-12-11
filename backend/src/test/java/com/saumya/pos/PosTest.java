@@ -2346,6 +2346,34 @@ class PosTest {
   assertThat(as("alice",()->payments.tenderStatus("alice",sale.id())).orderStatus()).isEqualTo("PAID");
  }
 
+ @Test void exchangeEstimateUsesPaidReturnValueAndScopedReplacementPriceWithoutWrites() throws Exception {
+  String returned=inspectedRefundReturn(), paying=refundSession("200");
+  update("UPDATE branches SET cash_refunds_enabled=TRUE WHERE id=1");
+  update("INSERT INTO products(id,tenant_id,sku,name,price,tax_rate,published) VALUES(3,1,'REPLACE','Replacement panel',60,10,TRUE)");
+  update("INSERT INTO inventory(tenant_id,branch_id,product_id,quantity) VALUES(1,1,3,2)");
+  String path="/api/v1/vendor/pos/refunds/quote/"+returned;
+  var authorised=user("manager").authorities(()->"POS_VIEW",()->"POS_REFUND_VIEW",()->"POS_REFUND_APPROVE",
+      ()->"POS_REFUND_CASH_RECORD",()->"POS_SALE_CREATE");
+
+  mvc.perform(get(path).param("sessionId",paying).param("replacementCode","REPLACE")
+      .param("replacementQuantity","2").with(authorised))
+      .andExpect(status().isOk()).andExpect(jsonPath("$.replacementTotal").value(132))
+      .andExpect(jsonPath("$.returnValue").value(110)).andExpect(jsonPath("$.difference").value(22));
+  mvc.perform(get(path).param("sessionId",paying).param("replacementCode","REPLACE")
+      .param("replacementQuantity","1").with(authorised))
+      .andExpect(status().isOk()).andExpect(jsonPath("$.difference").value(-44));
+  mvc.perform(get(path).param("sessionId",paying).param("replacementCode","REPLACE")
+      .param("replacementQuantity","3").with(authorised)).andExpect(status().isConflict());
+  mvc.perform(get(path).param("sessionId",paying).param("replacementCode","REPLACE")
+      .param("replacementQuantity","1").with(user("manager").authorities(()->"POS_VIEW",()->"POS_REFUND_VIEW",
+          ()->"POS_REFUND_APPROVE",()->"POS_REFUND_CASH_RECORD"))).andExpect(status().isForbidden());
+
+  assertThat(db.queryForObject("SELECT COUNT(*) FROM pos_cash_refunds",Integer.class)).isZero();
+  assertThat(db.queryForObject("SELECT COUNT(*) FROM orders",Integer.class)).isEqualTo(1);
+  assertThat(db.queryForObject("SELECT quantity-reserved FROM inventory WHERE tenant_id=1 AND branch_id=1 AND product_id=3",
+      Integer.class)).isEqualTo(2);
+ }
+
  @Test void cashRefundIsOnceOnlyAndDebitsPayingDrawerWithoutChangingOriginalSale(){
   String returned=inspectedRefundReturn(),paying=refundSession("200");
   assertThatThrownBy(()->as("manager", () -> refunds.quote(returned,paying,false))).isInstanceOf(org.springframework.web.server.ResponseStatusException.class);

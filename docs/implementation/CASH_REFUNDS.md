@@ -51,4 +51,6 @@ A supervisor with the existing cash-refund grants and `POS_TENDER_MANUAL_VERIFY`
 
 The quote uses the original paid line snapshots and cumulative refund caps. Submission uses the same retry key and exact quote hash envelope as cash refunds, with explicit `SIMULATE_ORIGINAL_TENDER` confirmation. Successful simulations are labeled `MOCK_REFUNDED`; the application records the original tender identifier without contacting a provider. Mock FAILURE and PENDING outcomes create no successful refund record. Cash drawer reconciliation, cash refund history and cash reports exclude simulations. Migration `V2__pos_mock_refund_journal.sql` preserves existing cash rows with the CASH default.
 
-Different-SKU exchange settlement remains open.
+## Different-SKU exchange estimate
+
+From the inspected return quote, an employee with the refund grants and `POS_SALE_CREATE` can enter a replacement SKU or barcode and quantity. The server compares the allocated original return value with the current branch-scoped replacement price and tax. The preview shows the estimated amount to collect or refund. It does not reserve replacement stock or settle the exchange.

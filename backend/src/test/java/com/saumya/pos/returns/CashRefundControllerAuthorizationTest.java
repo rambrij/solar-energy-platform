@@ -24,6 +24,15 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @WebMvcTest(CashRefundController.class)
 @Import(AuthorizationTestSecurityConfiguration.class)
 class CashRefundControllerAuthorizationTest {
+    @org.springframework.boot.test.mock.mockito.MockBean
+    private com.saumya.pos.retail.PosService retail;
+
+    @org.springframework.boot.test.mock.mockito.MockBean
+    private com.saumya.pos.catalog.PosCatalogService catalogue;
+
+    @org.springframework.boot.test.mock.mockito.MockBean
+    private com.saumya.pos.shared.Pricing pricing;
+
     
     @Autowired
     private MockMvc mvc;

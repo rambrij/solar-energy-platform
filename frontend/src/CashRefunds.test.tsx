@@ -82,3 +82,21 @@ it('submits an explicitly confirmed mock original-tender refund with no cash han
  await waitFor(()=>expect(props.onRecorded).toHaveBeenCalledWith(simulated));
  expect(api).toHaveBeenCalledWith('/refunds',expect.objectContaining({confirmation:'SIMULATE_ORIGINAL_TENDER'}),expect.any(String));
 });
+
+it('estimates a replacement price difference without enabling refund submission in the preview',async()=>{
+ const state=vi.mocked(useSession).getMockImplementation()!();
+ vi.mocked(useSession).mockReturnValue({...state,account:{...state.account!,permissions:[...state.account!.permissions,'POS_SALE_CREATE']}});
+ vi.mocked(api).mockImplementation(async path=>path.includes('replacementCode=')
+  ?{replacementName:'Replacement panel',quantity:2,replacementTotal:132,returnValue:110,difference:22}:quote);
+ render(<CashRefunds {...props}/>);
+ await review();
+ fireEvent.click(screen.getByText('Estimate a replacement exchange'));
+ expect(screen.queryByText('Approve & record cash handover')).toBeNull();
+ fireEvent.change(screen.getByLabelText('Replacement SKU or barcode'),{target:{value:'REPLACE'}});
+ fireEvent.change(screen.getByLabelText('Replacement quantity'),{target:{value:'2'}});
+ fireEvent.click(screen.getByText('Calculate exchange difference'));
+ await screen.findByText('Estimated amount to collect');
+ expect(screen.getByText('22.00')).toBeTruthy();
+ expect(api).toHaveBeenLastCalledWith('/refunds/quote/return-1?sessionId=shift-1&simulated=false&replacementCode=REPLACE&replacementQuantity=2');
+ expect(props.onRecorded).not.toHaveBeenCalled();
+});

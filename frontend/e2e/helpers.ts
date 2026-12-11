@@ -28,17 +28,18 @@ export async function signIn(page: Page, username: string, password: string): Pr
   return session.accessToken;
 }
 
-export async function apiAs(page: Page, accessToken: string, path: string, method = 'GET', body?: unknown): Promise<{ status: number; body: any }> {
+export async function apiAs(page: Page, accessToken: string, path: string, method = 'GET', body?: unknown, idempotencyKey?: string): Promise<{ status: number; body: any }> {
   return page.evaluate(async input => {
     const csrfResponse = await fetch('/api/v1/auth/csrf', { credentials: 'same-origin', cache: 'no-store' });
     const csrf = csrfResponse.ok ? (await csrfResponse.json()).token as string : '';
     const headers: Record<string, string> = { Authorization: 'Bearer ' + input.accessToken, 'Content-Type': 'application/json' };
     if (input.method !== 'GET' && csrf) headers['X-XSRF-TOKEN'] = csrf;
+    if (input.idempotencyKey) headers['Idempotency-Key'] = input.idempotencyKey;
     const response = await fetch(input.path, { method: input.method, credentials: 'same-origin', headers, ...(input.body === undefined ? {} : { body: JSON.stringify(input.body) }) });
     let value: any = null;
     try { value = await response.json(); } catch { /* empty response */ }
     return { status: response.status, body: value };
-  }, { path, method, body, accessToken });
+  }, { path, method, body, accessToken, idempotencyKey });
 }
 
 export async function ensureCustomSalesRole(page: Page, accessToken: string): Promise<number> {

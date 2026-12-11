@@ -19,8 +19,8 @@ import type {BuyerDetails} from './BuyerDetailsForm';
 import {countDrafts,filterDrafts,formatTimeLeft,heldTabs,type HeldTab} from './heldBills';
 
 type Attempt = { action: 'create' | 'cancel' | 'cash'; id?: string; body: unknown; key?: string; needsDeliveryAddress?: boolean };
-type Props = { mode: 'online' | 'pos'; session?: string; cartId?: string | null; cartLoading?: boolean; cartSummary?: {vendorName:string;total:number}; items?: { productId: number; quantity: number }[]; invoiceRequested?: boolean; buyer?:BuyerDetails; discounts?:SaleDiscounts; disabled?: boolean; createDisabled?: boolean; onBlocked?: (value: boolean) => void; onReceipt?: (value: Receipt, finalized: boolean) => void; onStockChange?: () => void; onPaymentComplete?: () => void };
-export default function ReservedDrafts({ mode, session, cartId, cartLoading = false, cartSummary, items = [], invoiceRequested = false, buyer, discounts, disabled = false, createDisabled = false, onBlocked, onReceipt, onStockChange, onPaymentComplete }: Props) {
+type Props = { mode: 'online' | 'pos'; session?: string; cartId?: string | null; cartLoading?: boolean; cartSummary?: {vendorName:string;total:number}; items?: { productId: number; quantity: number }[]; invoiceRequested?: boolean; buyer?:BuyerDetails; discounts?:SaleDiscounts; disabled?: boolean; createDisabled?: boolean; onBlocked?: (value: boolean) => void; onReceipt?: (value: Receipt, finalized: boolean) => void; onStockChange?: () => void; onDraftCreated?: () => void; onPaymentComplete?: () => void };
+export default function ReservedDrafts({ mode, session, cartId, cartLoading = false, cartSummary, items = [], invoiceRequested = false, buyer, discounts, disabled = false, createDisabled = false, onBlocked, onReceipt, onStockChange, onDraftCreated, onPaymentComplete }: Props) {
   const {account}=useSession();
   const canCreate=mode!=='pos'||!!account?.permissions.includes('POS_SALE_CREATE');
   const canCancel=mode!=='pos'||!!account?.permissions.includes('POS_SALE_CANCEL');
@@ -77,13 +77,15 @@ export default function ReservedDrafts({ mode, session, cartId, cartLoading = fa
       const value = await request(suffix, body, attempt.key);
       if (attempt.action === 'cash') { setRecovered(previous=>previous&&previous.id===attempt.id?{...previous,status:'PAID',expired:false,message:'Cash sale completed. Do not collect cash again.'}:previous);setDrafts(rows => rows.map(row => row.id === attempt.id ? { ...row, status: 'PAID', expired:false, message:'Cash sale completed. Do not collect cash again.' } : row)); onReceipt?.(value,true); setCashByDraft(values=>{const next={...values};delete next[attempt.id!];return next;}); }
       else {setRecovered(previous=>previous&&previous.id===value.id?value:previous);setDrafts(rows => [value, ...rows.filter(row => row.id !== value.id)]);}
-      sessionStorage.removeItem(storageKey); setPending(undefined); if(attempt.needsDeliveryAddress)setDeliveryAddress(''); setReasonByDraft(values=>{const next={...values};if(attempt.id)delete next[attempt.id];return next;}); onStockChange?.();
+      sessionStorage.removeItem(storageKey); setPending(undefined);
+      if (mode === 'pos' && attempt.action === 'create') onDraftCreated?.();
+      if(attempt.needsDeliveryAddress)setDeliveryAddress(''); setReasonByDraft(values=>{const next={...values};if(attempt.id)delete next[attempt.id];return next;}); onStockChange?.();
       await reload();
     } catch (e) {
       const status = e instanceof ApiError || e instanceof MarketplaceError ? e.status : undefined;
       if (!wasPending && status && [400,403,404,409].includes(status)) {
         sessionStorage.removeItem(storageKey); setPending(undefined);
-        setError(mode==='online'&&e instanceof MarketplaceError ? e.message : 'Request rejected. Check the open session, stock, prices, vendor stock location and permissions; resolve any existing draft first.');
+        setError((mode==='online'&&e instanceof MarketplaceError)||(e instanceof ApiError&&e.code==='BUYER_DETAILS_REQUIRED') ? e.message : 'Request rejected. Check the open session, stock, prices, vendor stock location and permissions; resolve any existing draft first.');
         await reload();
       } else setError(mode==='online'?'The order status is uncertain. Retry the saved request before starting another order.':'Draft outcome is uncertain. Retry the same operation; do not collect cash again or create another draft.');
     } finally { setBusy(false); }

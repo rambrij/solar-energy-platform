@@ -25,9 +25,9 @@ public class CheckoutReceiptService {
         if (scope.tenant() != requested.tenant() || scope.branch() != requested.branch()) throw missing();
         var order = orders.lock(scope.tenant(), id).orElseThrow(this::missing);
         em.refresh(order, jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
+  if(!"PAID".equals(order.status())||!"IN_STORE".equals(order.channel())||!Objects.equals(order.branch(),scope.branch()))throw missing();
   if(!scope.cashier().equals(order.cashier()))
       retail.authorize(scope,scope.cashier(),"POS_RECEIPT_VIEW","POS_TENDER_MANUAL_VERIFY");
-  if(!"PAID".equals(order.status())||!"IN_STORE".equals(order.channel())||!Objects.equals(order.branch(),scope.branch()))throw missing();
         retail.requireAssignedResourceSession(scope,order.cashier(),order.session(),"POS_RECEIPT_VIEW");
   var receipt=fields("id",order.id(),"branch_id",order.branch(),"sales_channel",order.channel(),"customer_id",order.customer(),"total",order.total(),"cash_received",order.cash(),"change_given",order.change(),"payment_method",order.paymentMethod(),"payment_mode",order.paymentMode(),"payment_reference",order.paymentReference(),"receipt_number",order.receiptNumber(),"tax_invoice",order.taxInvoice(),"created_at",timestamp(order.created()),"issued_at",timestamp(order.changed()==null?order.created():order.changed()),"receipt_seller_name",order.receiptSeller(),"receipt_outlet_name",order.receiptOutlet());
   if(order.exchangeReturnId()!=null){

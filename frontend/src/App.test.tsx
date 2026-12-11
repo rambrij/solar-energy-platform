@@ -183,7 +183,16 @@ it('can finalize an owned reservation after its hold reduces free catalogue stoc
   if (path === '/drafts/d1/finalize-cash') { paid = true; return receipt; }
   return original(path, body, key);
  });
- render(<App/>); fireEvent.click(await screen.findByText('Add Panel'));visitPos('/vendor/pos/current-sale');await screen.findByText('Reserve walk-in sale without payment'); fireEvent.click(screen.getByText('Reserve walk-in sale without payment'));
+ render(<App/>);
+ fireEvent.click(await screen.findByText('Add Panel'));
+ visitPos('/vendor/pos/current-sale');
+ const include = screen.getByLabelText('Include buyer details supplied for this sale') as HTMLInputElement;
+ fireEvent.click(include);
+ fireEvent.change(screen.getByLabelText('Buyer name'), { target: { value: 'Walk-in buyer' } });
+ fireEvent.click(await screen.findByText('Reserve walk-in sale without payment'));
+ await waitFor(() => expect(include.checked).toBe(false));
+ expect(api).toHaveBeenCalledWith('/drafts', expect.objectContaining({ buyer: { name: 'Walk-in buyer' } }), expect.any(String));
+ expect(screen.queryByLabelText('Buyer name')).toBeNull();
  visitPos('/vendor/pos'); await screen.findByText('0 available'); visitPos('/vendor/pos/current-sale');
  fireEvent.change(await screen.findByLabelText('Cash received for reserved sale'), { target: { value: '100' } }); const complete = screen.getByText('Complete reserved cash sale'); expect((complete as HTMLButtonElement).disabled).toBe(false); fireEvent.click(complete);
  await screen.findByLabelText('Sale receipt'); expect(api).toHaveBeenCalledWith('/drafts/d1/finalize-cash', { cashReceived: '100' }, undefined);

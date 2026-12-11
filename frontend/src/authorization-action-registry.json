@@ -2113,6 +2113,18 @@
       "backendOperation": "GET /api/v1/vendor/pos/refunds/quote/{returnId}"
     },
     {
+      "id": "pos-exchange-replacement-search",
+      "component": "ExchangeEstimate.tsx",
+      "trigger": "submit",
+      "method": "GET",
+      "endpoint": "/api/v1/vendor/pos/catalogue",
+      "permissions": [
+        "POS_VIEW"
+      ],
+      "actor": "VENDOR",
+      "backendOperation": "GET /api/v1/vendor/pos/catalogue"
+    },
+    {
       "id": "pos-exchange-estimate",
       "component": "ExchangeEstimate.tsx",
       "trigger": "submit",
@@ -4515,6 +4527,12 @@
       "component": "CashRefunds.tsx",
       "trigger": "button",
       "backendOperation": "POST /api/v1/vendor/pos/refunds"
+    },
+    {
+      "id": "pos-exchange-replacement-search",
+      "component": "ExchangeEstimate.tsx",
+      "trigger": "submit",
+      "backendOperation": "GET /api/v1/vendor/pos/catalogue"
     },
     {
       "id": "pos-exchange-estimate",

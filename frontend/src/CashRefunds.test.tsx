@@ -100,3 +100,27 @@ it('estimates a replacement price difference without enabling refund submission 
  expect(api).toHaveBeenLastCalledWith('/refunds/quote/return-1?sessionId=shift-1&simulated=false&replacementCode=REPLACE&replacementQuantity=2');
  expect(props.onRecorded).not.toHaveBeenCalled();
 });
+
+it('finds an in-stock replacement by name and uses its SKU for the server estimate',async()=>{
+ const state=vi.mocked(useSession).getMockImplementation()!();
+ vi.mocked(useSession).mockReturnValue({...state,account:{...state.account!,permissions:[...state.account!.permissions,'POS_SALE_CREATE']}});
+ vi.mocked(api).mockImplementation(async path=>{
+  if(path.startsWith('/catalogue?'))return {items:[{id:3,name:'Replacement panel',sku:'REPLACE',quantity:4}]};
+  if(path.includes('replacementCode='))return {replacementName:'Replacement panel',quantity:1,replacementTotal:66,returnValue:110,difference:-44};
+  return quote;
+ });
+ render(<CashRefunds {...props}/>);
+ await review();
+ fireEvent.click(screen.getByText('Estimate a replacement exchange'));
+ fireEvent.click(screen.getByText('Find replacement by name'));
+ fireEvent.change(screen.getByLabelText('Replacement product name'),{target:{value:'Replacement panel'}});
+ fireEvent.click(screen.getByText('Search replacement products'));
+ fireEvent.click(await screen.findByRole('button',{name:'Select Replacement panel (REPLACE)'}));
+ expect(api).toHaveBeenCalledWith('/catalogue?q=Replacement+panel&inStock=true&size=12');
+ expect(screen.getByLabelText<HTMLInputElement>('Replacement SKU or barcode').value).toBe('REPLACE');
+ fireEvent.click(screen.getByText('Calculate exchange difference'));
+ await screen.findByText('Estimated amount to refund');
+ expect(screen.getByText('44.00')).toBeTruthy();
+ expect(api).toHaveBeenLastCalledWith('/refunds/quote/return-1?sessionId=shift-1&simulated=false&replacementCode=REPLACE&replacementQuantity=1');
+ expect(props.onRecorded).not.toHaveBeenCalled();
+});

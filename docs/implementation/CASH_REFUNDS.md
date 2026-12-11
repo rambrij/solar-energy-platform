@@ -53,4 +53,4 @@ The quote uses the original paid line snapshots and cumulative refund caps. Subm
 
 ## Different-SKU exchange estimate
 
-From the inspected return quote, an employee with the refund grants and `POS_SALE_CREATE` can enter a replacement SKU or barcode and quantity. The server compares the allocated original return value with the current branch-scoped replacement price and tax. The preview shows the estimated amount to collect or refund. It does not reserve replacement stock or settle the exchange.
+From the inspected return quote, an employee with the refund grants and `POS_SALE_CREATE` can enter a replacement SKU or barcode and quantity. The name search shows up to 12 in-stock matches from the assigned branch, and selecting a match fills its SKU for the server estimate. The server compares the allocated original return value with the current branch-scoped replacement price and tax. The preview shows the estimated amount to collect or refund. It does not reserve replacement stock or settle the exchange.

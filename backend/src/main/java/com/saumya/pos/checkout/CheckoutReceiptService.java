@@ -30,6 +30,11 @@ public class CheckoutReceiptService {
   if(!"PAID".equals(order.status())||!"IN_STORE".equals(order.channel())||!Objects.equals(order.branch(),scope.branch()))throw missing();
         retail.requireAssignedResourceSession(scope,order.cashier(),order.session(),"POS_RECEIPT_VIEW");
   var receipt=fields("id",order.id(),"branch_id",order.branch(),"sales_channel",order.channel(),"customer_id",order.customer(),"total",order.total(),"cash_received",order.cash(),"change_given",order.change(),"payment_method",order.paymentMethod(),"payment_mode",order.paymentMode(),"payment_reference",order.paymentReference(),"receipt_number",order.receiptNumber(),"tax_invoice",order.taxInvoice(),"created_at",timestamp(order.created()),"issued_at",timestamp(order.changed()==null?order.created():order.changed()),"receipt_seller_name",order.receiptSeller(),"receipt_outlet_name",order.receiptOutlet());
+  if(order.exchangeReturnId()!=null){
+   receipt.put("exchange_return_id",order.exchangeReturnId());
+   receipt.put("exchange_credit",order.exchangeReturnValue());
+   receipt.put("exchange_difference",order.total().subtract(order.exchangeReturnValue()));
+  }
   receipt.put("items",lines.lockedLines(order.tenant(),id).stream().map(line->fields("name",line.name(),"quantity",line.quantity(),"price",line.price(),"tax_rate",line.rate(),"tax",line.tax(),"total",line.total(),"list_price",line.listPrice(),"discount",line.discount(),"discount_percent",line.discountPercent())).toList());
   var invoice=invoices.findById(new InvoiceSnapshot.Key(order.tenant(),id));invoice.ifPresent(row->em.refresh(row,jakarta.persistence.LockModeType.PESSIMISTIC_WRITE));receipt.put("invoices",invoice.map(row->List.of(fields("invoice_number",row.number(),"seller_name",row.seller(),"outlet_name",row.outlet(),"total",row.total(),"issued_at",timestamp(row.issuedAt())))).orElseGet(List::of));
   var confirmed=tenders.findAllByTenantAndOrderOrderByCreatedAscIdAsc(order.tenant(),id).stream().filter(row->"CONFIRMED".equals(row.state())).map(row->new PaymentCheckoutService.ReceiptTender(row.method(),row.amount(),row.orderTotal(),row.cash(),row.change(),row.reference(),row.paymentMode(),row.collectedBy(),row.collectedAt())).toList();if(!confirmed.isEmpty())receipt.put("tenders",confirmed);

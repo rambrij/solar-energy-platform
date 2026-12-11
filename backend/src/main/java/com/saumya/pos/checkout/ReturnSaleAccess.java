@@ -37,10 +37,12 @@ public class ReturnSaleAccess {
  public record Sale(String id,Instant paidAt,int windowDays,List<Line> items){}
  public record CashLine(long productId,String name,int quantity,BigDecimal price,BigDecimal tax){}
  public record CashSale(String id,long receiptNumber,BigDecimal total,boolean taxInvoice,boolean refundsEnabled,List<CashLine> items,String method,String originalAttempt){}
- @Transactional(propagation=Propagation.MANDATORY) public CashSale cashSale(long tenant,long branch,String id,boolean simulated){
+ @Transactional(propagation=Propagation.MANDATORY) public CashSale cashSale(long tenant,long branch,String id,boolean simulated,String returnId){
   var actor=scope(tenant,branch);
   requireCashRefundScope(actor);
   if(simulated)actor.requirePermission("POS_TENDER_MANUAL_VERIFY");
+  if(returnId!=null&&!orders.findByTenantIdAndBranchIdAndExchangeReturnIdAndStatus(tenant,branch,returnId,"PAID").isEmpty())
+   throw new ResponseStatusException(HttpStatus.CONFLICT,"The inspected return has already been used for an exchange");
   var order=orders.lock(tenant,id).orElseThrow(this::missing);em.refresh(order,jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
   if(!"IN_STORE".equals(order.channel())||!Objects.equals(order.branch(),branch)||!"PAID".equals(order.status()))throw missing();
   String attemptId=null;

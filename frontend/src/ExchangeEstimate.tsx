@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { api } from './api';
 import type { PosProduct } from './PosCatalogue';
+import type { Receipt } from './types';
 
 type Estimate = {
   replacementName: string;
@@ -11,10 +12,10 @@ type Estimate = {
   returnQuoteHash?: string;
 };
 
-type Props = { returnId: string; sessionId: string; simulated: boolean; disabled: boolean; canReserve: boolean };
+type Props = { returnId: string; sessionId: string; simulated: boolean; disabled: boolean; canReserve: boolean; onReceipt?: (receipt: Receipt) => void };
 const money = (amount: number) => Number(amount).toFixed(2);
 
-export default function ExchangeEstimate({ returnId, sessionId, simulated, disabled, canReserve }: Props) {
+export default function ExchangeEstimate({ returnId, sessionId, simulated, disabled, canReserve, onReceipt }: Props) {
   const [code, setCode] = useState('');
   const [quantity, setQuantity] = useState('1');
   const [estimate, setEstimate] = useState<Estimate>();
@@ -25,6 +26,7 @@ export default function ExchangeEstimate({ returnId, sessionId, simulated, disab
   const [results, setResults] = useState<PosProduct[]>();
   const [searchError, setSearchError] = useState('');
   const [reservationKey, setReservationKey] = useState('');
+  const [confirmed, setConfirmed] = useState(false);
   const [hold, setHold] = useState<{ id: string; expiresAt: string; status: string }>();
   const locked = disabled || busy || searching;
   const units = Number(quantity);
@@ -94,9 +96,27 @@ export default function ExchangeEstimate({ returnId, sessionId, simulated, disab
     }
   }
 
+  async function settle() {
+    if (locked || !confirmed || !hold || !estimate?.returnQuoteHash || !onReceipt) return;
+    setBusy(true);
+    setError('');
+    try {
+      const receipt: Receipt = await api('/refunds', {
+        returnId, sessionId, reason: 'Simulated replacement exchange', quoteHash: estimate.returnQuoteHash,
+        confirmation: 'SETTLE_EXCHANGE_MOCK',
+        exchangeSettlement: { replacementOrderId: hold.id, difference: estimate.difference, originalTerminal: simulated },
+      }, reservationKey);
+      onReceipt(receipt);
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : 'Exchange settlement is unconfirmed. Retry the same hold.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return <section aria-label="Exchange estimate">
-    <p>Estimate only. Stock is not reserved and no payment or refund is recorded.</p>
-    <details>
+    <p>Review the difference, reserve the replacement, then confirm the simulated adjustment.</p>
+    <details hidden={!!hold}>
       <summary>Find replacement by name</summary>
       <form onSubmit={findReplacements}>
         <label>Replacement product name
@@ -116,7 +136,7 @@ export default function ExchangeEstimate({ returnId, sessionId, simulated, disab
         </li>)}
       </ul>}
     </details>
-    <form onSubmit={calculate}>
+    <form onSubmit={calculate} hidden={!!hold}>
       <label>Replacement SKU or barcode
         <input value={code} maxLength={80} disabled={locked}
           onChange={event => chooseCode(event.target.value)}/>
@@ -143,5 +163,15 @@ export default function ExchangeEstimate({ returnId, sessionId, simulated, disab
       Replacement reservation {hold.id} · {hold.status} · Expires {new Date(hold.expiresAt).toLocaleString()}.
       Open Held &amp; Completed Bills to cancel it. No payment or refund has been recorded.
     </p>}
+    {hold?.status === 'DRAFT' && onReceipt && <>
+      <label className="checkbox-label">
+        <input type="checkbox" checked={confirmed} disabled={locked}
+          onChange={event => setConfirmed(event.target.checked)}/>
+        Confirm mock exchange adjustment. No funds will move.
+      </label>
+      <button type="button" disabled={locked || !confirmed} onClick={() => void settle()}>
+        Settle mock exchange and open receipt
+      </button>
+    </>}
   </section>;
 }

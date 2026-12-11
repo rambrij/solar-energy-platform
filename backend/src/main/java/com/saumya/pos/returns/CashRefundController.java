@@ -81,6 +81,22 @@ public class CashRefundController {
             "hasAuthority('POS_VIEW') and hasAuthority('POS_REFUND_VIEW') and hasAuthority('POS_REFUND_APPROVE') and hasAuthority('POS_REFUND_CASH_RECORD')"
     )
     Object pay(@RequestHeader("Idempotency-Key") String key, @Valid @RequestBody CashRefundService.Pay request) {
+        if (request.exchangeSettlement() != null) {
+            if (request.exchangeReservation() != null || !"SETTLE_EXCHANGE_MOCK".equals(request.confirmation()))
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Explicit mock exchange settlement confirmation required");
+
+            var scope = retail.scope();
+            var command = request.exchangeSettlement();
+            var settlement = new CheckoutService.ExchangeSettlement(command.replacementOrderId(), request.returnId(),
+                    command.difference(), () -> {
+                        var current = service.quote(request.returnId(), request.sessionId(), command.originalTerminal());
+                        if (!current.quoteHash().equals(request.quoteHash()))
+                            throw new ResponseStatusException(HttpStatus.CONFLICT, "Return value changed; refresh the exchange estimate");
+                        return current.amount();
+                    });
+            return checkout.cashSale(scope.cashier(), key,
+                    new CheckoutService.CashSale(request.sessionId(), List.of(), BigDecimal.ZERO, false, null, null, settlement));
+        }
         if (request.exchangeReservation() == null) return service.pay(key, request);
         if (!"RESERVE_EXCHANGE".equals(request.confirmation())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Explicit exchange reservation confirmation required");

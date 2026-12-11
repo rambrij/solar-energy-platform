@@ -170,7 +170,7 @@ export default function App() {
     <RouteOutlet id="order-history" mode="pos"><OrderHistory mode="pos" onReturn={has('POS_RETURN_CREATE')?startReturn:undefined} onReceipt={has('POS_RECEIPT_VIEW')?value=>{displayReceipt(value);navigateWorkspace('pos','sale-receipt');}:undefined}/></RouteOutlet>
     <RouteOutlet id="pos-returns" mode="pos"><PosReturns session={session} sessionState={sessionState} disabled={refundPending||busy||!!pending||movementPending||closePending} initialOrderId={returnOrderId} refundedReturnId={refundReceipt?.returnId} recordedRefundStatus={refundReceipt?.status} onStockChange={()=>{setCatalogueRevision(value=>value+1);}}/></RouteOutlet>
     <RouteOutlet id="cash-refunds" mode="pos"><>
-      <CashRefunds session={session} sessionState={sessionState} disabled={busy||!!pending||movementPending||closePending||reservedBlocked||checkingSession} onPendingChange={setRefundPending} onBusyChange={setBusy} onRecorded={value=>{setRefundReceipt(value);setDrawerRevision(previous=>previous+1);}}/>
+      <CashRefunds session={session} sessionState={sessionState} disabled={busy||!!pending||movementPending||closePending||reservedBlocked||checkingSession} onPendingChange={setRefundPending} onBusyChange={setBusy} onRecorded={value=>{setRefundReceipt(value);setDrawerRevision(previous=>previous+1);}} onExchangeReceipt={value=>{displayReceipt(value);setCatalogueRevision(previous=>previous+1);}}/>
       {refundReceipt&&<CashRefundReceipt value={refundReceipt} disabled={busy||refundPending} onCopy={setRefundReceipt}/>}
     </></RouteOutlet>
     <RouteOutlet id="promotion-history" mode="pos"><PromotionHistory initialProduct={promotionProduct} disabled={busy||checkingSession}/></RouteOutlet>

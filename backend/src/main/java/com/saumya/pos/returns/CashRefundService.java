@@ -24,11 +24,16 @@ public class CashRefundService {
  public CashRefundService(CashRefundRepository refunds,CashRefundItemRepository amounts,ReturnRepository returns,ReturnItemRepository returnedItems,ReturnEventRepository events,ReturnSaleAccess sales,PosService retail,RefundAllocation allocation,ReturnRules rules,Clock clock){this.refunds=refunds;this.amounts=amounts;this.returns=returns;this.returnedItems=returnedItems;this.events=events;this.sales=sales;this.retail=retail;this.allocation=allocation;this.rules=rules;this.clock=clock;}
  public record ExchangeReservation(@NotBlank @Size(max=80) String code,@Min(1) @Max(10000) int quantity,
      boolean simulated,@NotNull @DecimalMin("0.00") BigDecimal replacementTotal){}
+ public record ExchangeSettlement(@NotBlank @Size(max=36) String replacementOrderId,
+     @NotNull @Digits(integer=12,fraction=2) BigDecimal difference,boolean originalTerminal){}
  public record Pay(@NotBlank @Size(max=36) String returnId,@NotBlank @Size(max=36) String sessionId,
      @NotBlank @Size(max=250) String reason,@NotBlank @Pattern(regexp="[0-9a-f]{64}") String quoteHash,
-     @NotBlank String confirmation,@jakarta.validation.Valid ExchangeReservation exchangeReservation){
+     @NotBlank String confirmation,@jakarta.validation.Valid ExchangeReservation exchangeReservation,@jakarta.validation.Valid ExchangeSettlement exchangeSettlement){
   public Pay(String returnId,String sessionId,String reason,String quoteHash,String confirmation){
-   this(returnId,sessionId,reason,quoteHash,confirmation,null);
+   this(returnId,sessionId,reason,quoteHash,confirmation,null,null);
+  }
+  public Pay(String returnId,String sessionId,String reason,String quoteHash,String confirmation,ExchangeReservation reservation){
+   this(returnId,sessionId,reason,quoteHash,confirmation,reservation,null);
   }
  }
  public record Line(long productId,String name,int quantity,BigDecimal net,BigDecimal tax,BigDecimal amount){}
@@ -42,7 +47,7 @@ public class CashRefundService {
  private void event(CashRefund refund,String actor,String action){events.save(new ReturnEvent(refund.tenant(),refund.returned(),actor,action,("CASH".equals(refund.method())?"Cash refund ":"Mock "+refund.method()+" refund ")+refund.id(),clock.instant()));}
  private Context context(PosService.Scope scope,String returned,boolean simulated){
   var initial=returns.findByTenantAndBranchAndId(scope.tenant(),scope.branch(),returned).orElseThrow(this::missing);
-  var sale=sales.cashSale(scope.tenant(),scope.branch(),initial.order(),simulated);
+  var sale=sales.cashSale(scope.tenant(),scope.branch(),initial.order(),simulated,returned);
   var record=returns.locked(scope.tenant(),scope.branch(),returned).orElseThrow(this::missing);em.refresh(record,jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
   if(!"INSPECTED".equals(record.state()))conflict("Independent return approval and inspection are required first");
   rules.independent(record.requester(),scope.cashier());
@@ -90,7 +95,7 @@ public class CashRefundService {
  }
  
  public View pay(String clientKey, Pay request) {
-  if (request == null || request.exchangeReservation()!=null || clientKey == null || !clientKey.matches("[A-Za-z0-9_-]{8,80}") || request.returnId() == null || request.returnId().isBlank() || request.returnId().length() > 36 || request.sessionId() == null || request.sessionId().isBlank() || request.sessionId().length() > 36 || request.reason() == null || request.reason().isBlank() || request.reason().length() > 250 || request.quoteHash() == null || !request.quoteHash().matches("[0-9a-f]{64}") || !("CASH_HANDED_TO_BUYER".equals(request.confirmation()) || "SIMULATE_ORIGINAL_TENDER".equals(request.confirmation())))
+  if (request == null || (request.exchangeReservation()!=null || request.exchangeSettlement()!=null) || clientKey == null || !clientKey.matches("[A-Za-z0-9_-]{8,80}") || request.returnId() == null || request.returnId().isBlank() || request.returnId().length() > 36 || request.sessionId() == null || request.sessionId().isBlank() || request.sessionId().length() > 36 || request.reason() == null || request.reason().isBlank() || request.reason().length() > 250 || request.quoteHash() == null || !request.quoteHash().matches("[0-9a-f]{64}") || !("CASH_HANDED_TO_BUYER".equals(request.confirmation()) || "SIMULATE_ORIGINAL_TENDER".equals(request.confirmation())))
    bad("Exact quote, reason, explicit refund confirmation and retry key required");
   var scope = retail.scope();retail.authorize(scope,scope.cashier(),"POS_VIEW","POS_REFUND_VIEW","POS_REFUND_APPROVE","POS_REFUND_CASH_RECORD");
   boolean simulated="SIMULATE_ORIGINAL_TENDER".equals(request.confirmation());

@@ -941,7 +941,7 @@ class PosTest {
   assertThatThrownBy(()->as("alice", () -> tenderReviews.review("alice",draft.id(),terminalReview(attempt.attemptId(),"CONFIRM"))));
   as("manager", () -> tenderReviews.review("manager",draft.id(),terminalReview(attempt.attemptId(),"CONFIRM")));var receipt=as("alice", () -> receiptReader.receipt(a,draft.id()));assertThat(receipt.get("payment_method")).isEqualTo("CARD");assertThat(receipt.get("payment_reference")).isEqualTo("terminal-result-123");assertThat(receipt.get("cash_received")).isEqualTo(new BigDecimal("0.00"));assertThat(asScope(a, () -> service.reconciliation(a,session)).expectedCash()).isEqualByComparingTo("50");
   assertThat(db.queryForObject("SELECT COUNT(*) FROM customer_profiles",Integer.class)).isZero();
-  assertThatThrownBy(()->new org.springframework.transaction.support.TransactionTemplate(transactions).executeWithoutResult(tx->returnSaleAccess.cashSale(1,1,draft.id(),false))).isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
+  assertThatThrownBy(()->new org.springframework.transaction.support.TransactionTemplate(transactions).executeWithoutResult(tx->returnSaleAccess.cashSale(1,1,draft.id(),false,null))).isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
  }
 
  @Test void independentTenderSupervisorCanFinalizeWithoutSaleCreatePermission(){
@@ -2352,6 +2352,62 @@ class PosTest {
   assertThat(as("manager",()->service.reconciliation(new PosService.Scope(1,1,"manager"),paying)).expectedCash())
       .isEqualByComparingTo("200");
   assertThat(as("alice",()->payments.tenderStatus("alice",sale.id())).orderStatus()).isEqualTo("PAID");
+ }
+
+ @org.junit.jupiter.params.ParameterizedTest
+ @org.junit.jupiter.params.provider.CsvSource({"60,-44,false","100,0,false","120,22,false","60,-44,true"})
+ void mockExchangeSettlesDifferenceAndIssuesExactlyOneReceipt(int unitPrice,int difference,boolean originalTerminal) throws Exception {
+  String returned;
+  if(originalTerminal){
+   enableReturns();
+   enableTerminal();
+   var originalDraft=as("alice",()->checkout.pos("alice","exchange-original-card",
+       new CheckoutService.PosDraft(session,List.of(new CheckoutService.Item(1,1)),false,null,null)));
+   var attempt=terminal("alice",originalDraft.id(),"CARD");
+   as("manager",()->tenderReviews.review("manager",originalDraft.id(),terminalReview(attempt.attemptId(),"CONFIRM")));
+   var returnedCase=as("alice",()->returns.create("exchange-original-card-return",returnRequest(originalDraft.id(),1)));
+   as("manager",()->returns.review(returnedCase.id(),approveReturn()));
+   as("manager",()->returns.inspect(returnedCase.id(),inspectReturn("DAMAGED","QUARANTINE")));
+   returned=returnedCase.id();
+  }else returned=inspectedRefundReturn();
+  String paying=refundSession("200");
+  update("UPDATE branches SET cash_refunds_enabled=TRUE WHERE id=1");
+  update("INSERT INTO products(id,tenant_id,sku,name,price,tax_rate,published) VALUES(3,1,'REPLACE','Replacement panel',?,10,TRUE)",unitPrice);
+  update("INSERT INTO inventory(tenant_id,branch_id,product_id,quantity) VALUES(1,1,3,1)");
+  var current=as("manager",()->refunds.quote(returned,paying,originalTerminal));
+  var hold=new com.saumya.pos.returns.CashRefundService.Pay(returned,paying,"Hold replacement",
+      current.quoteHash(),"RESERVE_EXCHANGE",new com.saumya.pos.returns.CashRefundService.ExchangeReservation(
+          "REPLACE",1,originalTerminal,BigDecimal.valueOf(110+difference)));
+  String path="/api/v1/vendor/pos/refunds";
+  var actor=bearer("manager","StaffPasswordForTests");
+  var result=mvc.perform(post(path).with(csrf()).with(actor).header("Idempotency-Key","mock-exchange-hold")
+      .contentType("application/json").content(json.writeValueAsString(hold))).andExpect(status().isOk())
+      .andReturn().getResponse();
+  String id=json.readTree(result.getContentAsString()).get("id").asText();
+  var settle=new com.saumya.pos.returns.CashRefundService.Pay(returned,paying,"Simulation",
+      current.quoteHash(),"SETTLE_EXCHANGE_MOCK",null,
+      new com.saumya.pos.returns.CashRefundService.ExchangeSettlement(id,BigDecimal.valueOf(difference),originalTerminal));
+  var mismatched=new com.saumya.pos.returns.CashRefundService.Pay(returned,paying,"Simulation",
+      current.quoteHash(),"SETTLE_EXCHANGE_MOCK",null,
+      new com.saumya.pos.returns.CashRefundService.ExchangeSettlement(id,BigDecimal.valueOf(difference+1),originalTerminal));
+  mvc.perform(post(path).with(csrf()).with(actor).header("Idempotency-Key","wrong-exchange-difference")
+      .contentType("application/json").content(json.writeValueAsString(mismatched))).andExpect(status().isConflict());
+  assertThat(db.queryForObject("SELECT reserved FROM inventory WHERE tenant_id=1 AND product_id=3",Integer.class)).isEqualTo(1);
+
+  for(int replay=0;replay<2;replay++){
+   mvc.perform(post(path).with(csrf()).with(actor).header("Idempotency-Key","mock-exchange-settle")
+       .contentType("application/json").content(json.writeValueAsString(settle)))
+       .andExpect(status().isOk()).andExpect(jsonPath("$.id").value(id))
+       .andExpect(jsonPath("$.exchange_return_id").value(returned)).andExpect(jsonPath("$.exchange_credit").value(110))
+       .andExpect(jsonPath("$.exchange_difference").value(difference)).andExpect(jsonPath("$.receipt_number").value(2))
+       .andExpect(jsonPath("$.payment_mode").value("MOCK")).andExpect(jsonPath("$.cash_received").value(0));
+  }
+  assertThat(db.queryForObject("SELECT COUNT(*) FROM inventory_ledger WHERE order_id=?",Integer.class,id)).isEqualTo(1);
+  assertThat(db.queryForObject("SELECT COUNT(*) FROM pos_cash_refunds",Integer.class)).isZero();
+  assertThat(as("manager",()->service.reconciliation(new PosService.Scope(1,1,"manager"),paying)).expectedCash())
+      .isEqualByComparingTo("200");
+  assertThatThrownBy(()->as("manager",()->refunds.quote(returned,paying,originalTerminal)))
+      .hasMessageContaining("already been used for an exchange");
  }
 
  @Test void exchangeHoldReservesReplacementAndBlocksOrdinaryTenderAndReleasesOnCancel() throws Exception {

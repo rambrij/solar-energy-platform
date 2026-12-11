@@ -58,8 +58,8 @@ class ReturnSaleAccessAuthorizationBoundaryTest {
     void cashSaleRequiresAllRefundPermissionsBeforeOrderOrPolicyLookup() {
         var f = fixture(vendor(Set.of("POS_VIEW", "POS_REFUND_VIEW", "POS_REFUND_APPROVE")));
 
-        forbidden(() -> f.service().cashSale(7, 12, "order-1",false));
-        forbidden(() -> f.service().cashSale(7, 12, "order-1",true));
+        forbidden(() -> f.service().cashSale(7, 12, "order-1",false,null));
+        forbidden(() -> f.service().cashSale(7, 12, "order-1",true,null));
         verifyNoInteractions(f.orders(), f.items(), f.policies());
     }
 
@@ -72,7 +72,7 @@ class ReturnSaleAccessAuthorizationBoundaryTest {
 
         forbidden(() -> f.service().read(8, 12, "order-1"));
         forbidden(() -> f.service().lock(7, 13, "order-1"));
-        forbidden(() -> f.service().cashSale(8, 12, "order-1",false));
+        forbidden(() -> f.service().cashSale(8, 12, "order-1",false,null));
         verifyNoInteractions(f.orders(), f.items(), f.policies());
     }
 
@@ -84,7 +84,7 @@ class ReturnSaleAccessAuthorizationBoundaryTest {
 
         var platform = fixture(new AuthorizationContext.Context("platform-admin", null, null, null, Set.of("PLATFORM_TENANT_VIEW", "POS_VIEW", "POS_RETURN_VIEW", "POS_RETURN_CREATE"), true, false, false));
         forbidden(() -> platform.service().read(7, 12, "order-1"));
-        forbidden(() -> platform.service().cashSale(7, 12, "order-1",false));
+        forbidden(() -> platform.service().cashSale(7, 12, "order-1",false,null));
 
         verifyNoInteractions(
             customer.orders(), customer.items(), customer.policies(),

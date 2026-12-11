@@ -64,5 +64,10 @@ public class DraftOrder {
     public void payTenders(String method,String reference,BigDecimal received,BigDecimal change,long receipt,boolean invoice,Instant now){paymentMethod=method;paymentMode="CASH".equals(method)?"CASH":"SPLIT".equals(method)?"MIXED":"TERMINAL";paymentReference=reference;cashReceived=received;changeGiven=change;receiptNumber=receipt;taxInvoice=invoice;finish("PAID",now);}
     public void finish(String state,Instant now){status=state;draftOwner=null;statusChangedAt=now.truncatedTo(java.time.temporal.ChronoUnit.MICROS);}
     public void cancel(String reason,Instant now){cancellationReason=reason;finish("CANCELLED",now);}
+    public void settleExchange(long receipt,Instant now){
+        if(exchangeReturnId==null||!"DRAFT".equals(status))throw new IllegalStateException("Order is not an exchange hold");
+        paymentMethod="EXCHANGE";paymentMode="MOCK";receiptNumber=receipt;
+        cashReceived=BigDecimal.ZERO;changeGiven=BigDecimal.ZERO;finish("PAID",now);
+    }
     public void pay(BigDecimal cash,long receipt,boolean invoice,Instant now){paymentMethod="CASH";paymentMode="CASH";cashReceived=cash;changeGiven=cash.subtract(total);receiptNumber=receipt;taxInvoice=invoice;finish("PAID",now);}
 }

@@ -3,7 +3,7 @@ import { expect, type Page } from '@playwright/test';
 import { apiAs } from './helpers';
 
 const posFixturePath = '/api/v1/vendor/pos';
-type Product = { id: number; sku: string; name: string };
+type Product = { id: number; sku: string; name: string; version: number };
 
 export async function openOrResume(page: Page, token: string, registerId: number): Promise<string> {
   const active = await apiAs(page, token, posFixturePath + '/sessions/active');

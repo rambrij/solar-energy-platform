@@ -29,7 +29,7 @@ public class BillPricing {
   var result=new ArrayList<Line>();
   for(int i=0;i<sorted.size();i++){
    var input=sorted.get(i);var net=nets.get(i).subtract(allocations.get(i));
-   var tax=net.multiply(input.taxRate()).divide(new BigDecimal("100"),2,RoundingMode.HALF_UP);
+   var tax=Pricing.taxOn(net,input.taxRate());
    result.add(new Line(input.product(),input.price().multiply(BigDecimal.valueOf(input.quantity())).subtract(net),tax,net.add(tax)));
   }
   return List.copyOf(result);

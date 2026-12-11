@@ -319,13 +319,15 @@ public class CheckoutService {
         if(productCount+packageCount==0||productCount+packageCount>100)
             throw new ResponseStatusException(BAD_REQUEST,"Draft requires 1..100 distinct products or solar packages");
         if(orders.existsByTenantIdAndDraftOwner(tenant,owner))conflict("Resolve the existing reserved draft first");
-        String id=UUID.randomUUID().toString();Instant expires=clock.instant().plusSeconds(ttl);BigDecimal total=BigDecimal.ZERO;
-        var saved=new ArrayList<DraftLine>();var seen=new HashSet<Long>();
+        String id=UUID.randomUUID().toString();Instant expires=clock.instant().plusSeconds(ttl);
+        record ProductQuote(CatalogService.ProductInfo product, int quantity) {}
+        var quoted = new ArrayList<ProductQuote>();
+        var seen = new HashSet<Long>();
         var requiredStock=new LinkedHashMap<Long,Integer>();
         for(var item:items.stream().sorted(Comparator.comparingLong(Item::productId)).toList()){
             if(!seen.add(item.productId()))conflict("Duplicate product");
-            var p=catalogue.lockForSale(tenant,item.productId());var amount=pricing.line(p.price(),p.taxRate(),item.quantity());total=total.add(amount.total());
-            saved.add(new DraftLine(tenant,id,p.id(),p.name(),item.quantity(),p.price(),p.taxRate(),amount.tax(),amount.total(),p.listPrice(),p.discountPercent()));
+            var p=catalogue.lockForSale(tenant,item.productId());
+            quoted.add(new ProductQuote(p, item.quantity()));
             requiredStock.put(p.id(),item.quantity());
         }
         var packageHeaders=new ArrayList<com.saumya.pos.checkout.internal.OrderPackageLine>();
@@ -362,12 +364,22 @@ public class CheckoutService {
         // The legacy product discount calculator requires at least one product line.
         // Package-only carts are priced/taxed by the package header above and must not
         // be forced through a synthetic or zero-value product line.
-        var priced=saved.isEmpty()?List.<com.saumya.pos.shared.BillPricing.Line>of():
-            discounts.calculate(tenant,saved.stream().map(l->new com.saumya.pos.shared.BillPricing.Input(
-                l.product(),l.price(),l.quantity(),l.rate(),BigDecimal.ZERO)).toList(),discountRequest);
-        total=BigDecimal.ZERO;
-        for(int i=0;i<saved.size();i++){var value=priced.get(i);saved.get(i).manualDiscount(value.manualDiscount(),value.tax(),value.total());total=total.add(value.total());}
-        total=total.add(packageTotal);
+        var priced=quoted.isEmpty()?List.<com.saumya.pos.shared.BillPricing.Line>of():
+            discounts.calculate(tenant,quoted.stream().map(line->new com.saumya.pos.shared.BillPricing.Input(
+                line.product().id(),line.product().price(),line.quantity(),line.product().taxRate(),BigDecimal.ZERO)).toList(),
+                discountRequest);
+        var saved = new ArrayList<DraftLine>();
+        BigDecimal total = packageTotal;
+        for (int i = 0; i < quoted.size(); i++) {
+            var quote = quoted.get(i);
+            var product = quote.product();
+            var amount = priced.get(i);
+            var line = new DraftLine(tenant,id,product.id(),product.name(),quote.quantity(),product.price(),
+                    product.taxRate(),amount.tax(),amount.total(),product.listPrice(),product.discountPercent());
+            line.manualDiscount(amount.manualDiscount(),amount.tax(),amount.total());
+            saved.add(line);
+            total = total.add(amount.total());
+        }
         var order=orders.saveAndFlush(new DraftOrder(id,tenant,customer,posBranch,cashier,session,channel,key,hash,total,branch,owner,expires,invoice));
         if(discountRequest!=null)order.discountReason(discountRequest.reason());
         lines.saveAllAndFlush(saved);

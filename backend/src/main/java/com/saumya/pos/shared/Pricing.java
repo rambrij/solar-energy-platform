@@ -10,7 +10,11 @@ public class Pricing {
     public record Amounts(BigDecimal net,BigDecimal tax,BigDecimal total) {}
     public Amounts line(BigDecimal price,BigDecimal taxRate,int quantity) {
         BigDecimal net=price.multiply(BigDecimal.valueOf(quantity));
-        BigDecimal tax=net.multiply(taxRate).divide(new BigDecimal("100"),2,RoundingMode.HALF_UP);
+        BigDecimal tax=taxOn(net,taxRate);
         return new Amounts(net,tax,net.add(tax));
+    }
+
+    static BigDecimal taxOn(BigDecimal net, BigDecimal taxRate) {
+        return net.multiply(taxRate).movePointLeft(2).setScale(2, RoundingMode.HALF_UP);
     }
 }

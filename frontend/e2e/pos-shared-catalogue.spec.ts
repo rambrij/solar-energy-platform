@@ -1,0 +1,161 @@
+import { randomUUID } from 'node:crypto';
+import { expect, test } from '@playwright/test';
+import { apiAs, demo, signIn } from './helpers';
+import { createStockedProduct, openOrResume } from './pos-fixtures';
+
+const pos = '/api/v1/vendor/pos';
+const storefront = '/api/v1/marketplace/vendors/saumya-rooftops';
+const drafts = '/api/v1/customer/checkout/drafts';
+const reason = 'POS-006 shared catalogue acceptance';
+
+test('POS-006 shares published catalogue and paid amounts with the selected online storefront', async ({ page, browser, request }) => {
+  test.setTimeout(120_000);
+  const admin = await signIn(page, demo.vendorAdmin.username, demo.vendorAdmin.password);
+  const suffix = randomUUID().slice(0, 8);
+  const product = await createStockedProduct(page, admin, 'POS006-' + suffix, 7.49, reason, { taxRate: 9.2 });
+  const promotion = await apiAs(page, admin, '/api/v1/vendor/catalog/products/' + product.id + '/promotion', 'PUT',
+    { percent: 50, reason });
+  expect(promotion.status, JSON.stringify(promotion.body)).toBe(200);
+  expect(promotion.body).toEqual({ listPrice: 7.49, price: 3.75, percent: 50 });
+  const query = '?q=' + encodeURIComponent(product.sku);
+  const scanPath = pos + '/catalogue/scan?code=' + encodeURIComponent(product.sku);
+  const detailPath = storefront + '/products/' + product.id;
+  const posProjection = { id: product.id, price: 3.75, list_price: 7.49, discount_percent: 50, tax_rate: 9.2 };
+  const publicProjection = { id: product.id, price: 3.75, listPrice: 7.49, discountPercent: 50, taxRate: 9.2 };
+
+  const searchPos = await apiAs(page, admin, pos + '/catalogue' + query);
+  expect(searchPos.status).toBe(200);
+  expect(searchPos.body.items).toMatchObject([posProjection]);
+  const scan = await apiAs(page, admin, scanPath);
+  expect(scan.status).toBe(200);
+  expect(scan.body).toMatchObject(posProjection);
+  const searchOnline = await request.get(storefront + '/catalogue' + query);
+  expect(searchOnline.ok()).toBeTruthy();
+  expect((await searchOnline.json()).items).toMatchObject([publicProjection]);
+  const detail = await request.get(detailPath);
+  expect(detail.ok()).toBeTruthy();
+  expect(await detail.json()).toMatchObject({
+    id: product.id, unitPrice: 3.75, listPrice: 7.49, discountPercent: 50, taxRate: 9.2, unitTax: 0.35, unitTotal: 4.10,
+  });
+
+  const foreignContext = await browser.newContext();
+  try {
+    const foreignPage = await foreignContext.newPage();
+    const foreignAdmin = await signIn(foreignPage, demo.vendorBAdmin.username, demo.vendorBAdmin.password);
+    const foreignProduct = await createStockedProduct(foreignPage, foreignAdmin, 'HELIO-' + product.sku, 99, reason);
+    const foreignSearch = await apiAs(foreignPage, foreignAdmin, pos + '/catalogue' + query);
+    expect(foreignSearch.status).toBe(200);
+    expect(foreignSearch.body.items).toMatchObject([{ id: foreignProduct.id, price: 99 }]);
+    expect((await apiAs(foreignPage, foreignAdmin, scanPath)).status).toBe(404);
+    expect((await request.get(storefront + '/products/' + foreignProduct.id)).status()).toBe(404);
+    expect((await request.get('/api/v1/marketplace/vendors/helio-rural/catalogue' + query)).status()).toBe(404);
+  } finally {
+    await foreignContext.close();
+  }
+
+  const employees = await apiAs(page, admin, '/api/v1/vendor/employees');
+  expect(employees.status).toBe(200);
+  const registerId = employees.body.find((row: { username: string }) =>
+    row.username === demo.vendorAdmin.username)?.registerIds[0];
+  expect(registerId).toBeTruthy();
+  await openOrResume(page, admin, registerId);
+  await page.goto('/vendor/pos');
+  await page.getByRole('button', { name: 'Resume register ' + registerId, exact: true }).click();
+  const scanner = page.getByRole('textbox', { name: 'Search name, SKU or scan barcode' });
+  await scanner.fill(product.sku);
+  await scanner.press('Enter');
+  await expect(page.getByText('Added ' + product.name, { exact: true })).toBeVisible();
+  await page.getByRole('link', { name: 'Current Bill' }).click();
+  await page.getByLabel('Cash received', { exact: true }).fill('5');
+  const posSale = page.waitForResponse(response => response.url().endsWith(pos + '/sales') &&
+    response.request().method() === 'POST');
+  await page.getByRole('button', { name: 'Complete cash sale' }).click();
+  const posResponse = await posSale;
+  expect(posResponse.status(), await posResponse.text()).toBe(200);
+  const paidPos = await posResponse.json();
+  expect(paidPos).toMatchObject({ total: 4.10, items: [{ name: product.name, price: 3.75, list_price: 7.49,
+    discount: 3.74, tax_rate: 9.2, tax: 0.35, total: 4.10 }] });
+
+  const customerContext = await browser.newContext();
+  const customerPage = await customerContext.newPage();
+  let draftId: string | undefined;
+  let customer: string | undefined;
+  try {
+    customer = await signIn(customerPage, demo.secondCustomer.username, demo.secondCustomer.password);
+    await customerPage.goto('/vendors/saumya-rooftops/products');
+    await customerPage.getByLabel('Search products', { exact: true }).fill(product.sku);
+    const card = customerPage.locator('li.product-card').filter({ hasText: product.name });
+    await expect(card.getByText('50% approved offer')).toBeVisible();
+    const cartAdded = customerPage.waitForResponse(response => response.url().endsWith('/api/v1/customer/cart/items') &&
+      response.request().method() === 'POST');
+    await card.getByRole('button', { name: 'Buy Now' }).click();
+    const cartResponse = await cartAdded;
+    expect(cartResponse.status(), await cartResponse.text()).toBe(200);
+    const cartLine = { productId: product.id, quantity: 1, unitPrice: 3.75, listPrice: 7.49,
+      discount: 3.74, taxRate: 9.2, tax: 0.35, total: 4.10 };
+    expect(await cartResponse.json()).toMatchObject({ items: [cartLine], total: 4.10 });
+
+    const reserved = customerPage.getByRole('region', { name: 'Reserved online drafts' });
+    await reserved.getByLabel('Delivery address').fill('12 Solar Park\n411001');
+    const draftCreated = customerPage.waitForResponse(response => response.url().endsWith(drafts) &&
+      response.request().method() === 'POST');
+    await reserved.getByRole('button', { name: 'Continue to payment' }).click();
+    const draftResponse = await draftCreated;
+    expect(draftResponse.status(), await draftResponse.text()).toBe(200);
+    const draft = await draftResponse.json();
+    draftId = draft.id;
+    expect(draft).toMatchObject({ items: [cartLine], total: 4.10 });
+    await expect(reserved.getByText(/System simulation/)).toBeVisible();
+    await reserved.getByRole('button', { name: 'Pay with UPI' }).click();
+    await expect(customerPage.getByRole('region', { name: 'Order confirmation' })).toContainText(draft.id);
+    draftId = undefined;
+    const onlineReceiptPath = '/api/v1/customer/orders/' + draft.id + '/receipt';
+    const paidOnline = await apiAs(customerPage, customer, onlineReceiptPath);
+    expect(paidOnline.status).toBe(200);
+    expect(paidOnline.body).toMatchObject({ total: paidPos.total, paymentMethod: 'MOCK_UPI', items: [{
+      productId: product.id, quantity: 1, unitPrice: 3.75, discount: 3.74, taxRate: 9.2, tax: 0.35, total: 4.10,
+    }] });
+
+    const archived = await apiAs(page, admin, '/api/v1/vendor/products/' + product.id, 'PUT', {
+      sku: product.sku, name: product.name, price: 12, taxRate: 18, published: false,
+      expectedVersion: product.version, reason,
+    });
+    expect(archived.status, JSON.stringify(archived.body)).toBe(200);
+    expect((await apiAs(page, admin, scanPath)).status).toBe(404);
+    const hiddenPos = await apiAs(page, admin, pos + '/catalogue' + query);
+    expect(hiddenPos.status).toBe(200);
+    expect(hiddenPos.body.items).toEqual([]);
+    const hiddenOnline = await request.get(storefront + '/catalogue' + query);
+    expect(hiddenOnline.ok()).toBeTruthy();
+    expect((await hiddenOnline.json()).items).toEqual([]);
+    expect((await request.get(detailPath)).status()).toBe(404);
+    expect((await apiAs(customerPage, customer, '/api/v1/customer/cart/items', 'POST',
+      { productId: product.id, quantity: 1 })).status).toBe(404);
+
+    const recoveredPos = await apiAs(page, admin, pos + '/receipts/' + paidPos.id);
+    const recoveredOnline = await apiAs(customerPage, customer, onlineReceiptPath);
+    expect(recoveredPos.status).toBe(200);
+    expect(recoveredPos.body.items).toEqual(paidPos.items);
+    expect(recoveredOnline.status).toBe(200);
+    expect(recoveredOnline.body.items).toEqual(paidOnline.body.items);
+  } finally {
+    try {
+      if (customer) {
+        if (draftId) {
+          const existing = await apiAs(customerPage, customer, drafts + '/' + draftId);
+          if (existing.status === 200 && existing.body.status === 'DRAFT') {
+            const cancelled = await apiAs(customerPage, customer, drafts + '/' + draftId + '/cancel', 'POST', { reason });
+            expect.soft(cancelled.status).toBe(200);
+          }
+        }
+        const cart = await apiAs(customerPage, customer, '/api/v1/customer/cart');
+        if (cart.status === 200 && cart.body.items.some((line: { productId: number }) => line.productId === product.id)) {
+          const removed = await apiAs(customerPage, customer, '/api/v1/customer/cart/items/' + product.id, 'DELETE');
+          expect.soft(removed.status).toBe(200);
+        }
+      }
+    } finally {
+      await customerContext.close();
+    }
+  }
+});

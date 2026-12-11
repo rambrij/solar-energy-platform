@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { apiAs, demo, signIn } from './helpers';
 import { createStockedProduct, openOrResume } from './pos-fixtures';
 
@@ -7,6 +7,15 @@ const pos = '/api/v1/vendor/pos';
 const storefront = '/api/v1/marketplace/vendors/saumya-rooftops';
 const drafts = '/api/v1/customer/checkout/drafts';
 const reason = 'POS-006 shared catalogue acceptance';
+
+async function openAdminRegister(page: Page, token: string, username: string): Promise<number> {
+  const employees = await apiAs(page, token, '/api/v1/vendor/employees');
+  expect(employees.status).toBe(200);
+  const registerId = employees.body.find((row: { username: string }) => row.username === username)?.registerIds[0];
+  expect(registerId).toBeTruthy();
+  await openOrResume(page, token, registerId);
+  return registerId;
+}
 
 test('POS-006 shares published catalogue and paid amounts with the selected online storefront', async ({ page, browser, request }) => {
   test.setTimeout(120_000);
@@ -23,6 +32,7 @@ test('POS-006 shares published catalogue and paid amounts with the selected onli
   const posProjection = { id: product.id, price: 3.75, list_price: 7.49, discount_percent: 50, tax_rate: 9.2 };
   const publicProjection = { id: product.id, price: 3.75, listPrice: 7.49, discountPercent: 50, taxRate: 9.2 };
 
+  const registerId = await openAdminRegister(page, admin, demo.vendorAdmin.username);
   const searchPos = await apiAs(page, admin, pos + '/catalogue' + query);
   expect(searchPos.status).toBe(200);
   expect(searchPos.body.items).toMatchObject([posProjection]);
@@ -43,8 +53,9 @@ test('POS-006 shares published catalogue and paid amounts with the selected onli
     const foreignPage = await foreignContext.newPage();
     const foreignAdmin = await signIn(foreignPage, demo.vendorBAdmin.username, demo.vendorBAdmin.password);
     const foreignProduct = await createStockedProduct(foreignPage, foreignAdmin, 'HELIO-' + product.sku, 99, reason);
+    await openAdminRegister(foreignPage, foreignAdmin, demo.vendorBAdmin.username);
     const foreignSearch = await apiAs(foreignPage, foreignAdmin, pos + '/catalogue' + query);
-    expect(foreignSearch.status).toBe(200);
+    expect(foreignSearch.status, JSON.stringify(foreignSearch.body)).toBe(200);
     expect(foreignSearch.body.items).toMatchObject([{ id: foreignProduct.id, price: 99 }]);
     expect((await apiAs(foreignPage, foreignAdmin, scanPath)).status).toBe(404);
     expect((await request.get(storefront + '/products/' + foreignProduct.id)).status()).toBe(404);
@@ -53,12 +64,6 @@ test('POS-006 shares published catalogue and paid amounts with the selected onli
     await foreignContext.close();
   }
 
-  const employees = await apiAs(page, admin, '/api/v1/vendor/employees');
-  expect(employees.status).toBe(200);
-  const registerId = employees.body.find((row: { username: string }) =>
-    row.username === demo.vendorAdmin.username)?.registerIds[0];
-  expect(registerId).toBeTruthy();
-  await openOrResume(page, admin, registerId);
   await page.goto('/vendor/pos');
   await page.getByRole('button', { name: 'Resume register ' + registerId, exact: true }).click();
   const scanner = page.getByRole('textbox', { name: 'Search name, SKU or scan barcode' });

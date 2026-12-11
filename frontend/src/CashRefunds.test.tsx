@@ -63,3 +63,22 @@ it('does not expose paid-refund recovery without POS_REFUND_VIEW',()=>{
  expect(screen.getByText('Calculate cash refund')).toBeTruthy();
  expect(screen.queryByText('Recover paid refund')).toBeNull();
 });
+
+it('submits an explicitly confirmed mock original-tender refund with no cash handover',async()=>{
+ const state=vi.mocked(useSession).getMockImplementation()!();
+ vi.mocked(useSession).mockReturnValue({...state,account:{...state.account!,permissions:[...state.account!.permissions,'POS_TENDER_MANUAL_VERIFY']}});
+ const simulated={...paid,method:'UPI',status:'MOCK_REFUNDED'};
+ vi.mocked(api).mockImplementation(async (_path,body)=>body?simulated:{...quote,drawerCash:0,message:'MOCK UPI original-tender refund. No funds move.'});
+ render(<CashRefunds {...props}/>);
+ fireEvent.change(screen.getByLabelText('Inspected return ID'),{target:{value:'return-1'}});
+ fireEvent.click(screen.getByLabelText('Simulate refund to the original UPI or card tender'));
+ fireEvent.click(screen.getByText('Calculate mock original-tender refund'));
+ await screen.findByText('MOCK UPI original-tender refund. No funds move.');
+ expect(api).toHaveBeenCalledWith('/refunds/quote/return-1?sessionId=shift-1&simulated=true');
+ fireEvent.change(screen.getByLabelText('Cash refund reason'),{target:{value:'Approved simulation'}});
+ expect((screen.getByText('Record mock original-tender refund') as HTMLButtonElement).disabled).toBe(true);
+ fireEvent.click(screen.getByLabelText('I approve this simulation. No funds will move.'));
+ fireEvent.click(screen.getByText('Record mock original-tender refund'));
+ await waitFor(()=>expect(props.onRecorded).toHaveBeenCalledWith(simulated));
+ expect(api).toHaveBeenCalledWith('/refunds',expect.objectContaining({confirmation:'SIMULATE_ORIGINAL_TENDER'}),expect.any(String));
+});

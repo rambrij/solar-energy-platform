@@ -91,7 +91,7 @@ public class CustomerReturnHistoryService {
     private ReturnStatus project(ReturnCase returned, CashRefund refund, List<CustomerItem> customerItems) {
         return new ReturnStatus(
             returned.id(), returned.state(), returned.created(), returned.reviewedAt(), returned.inspectedAt(),
-            refund == null ? "NOT_INITIATED" : "PAID",
+            refund == null ? "NOT_INITIATED" : "CASH".equals(refund.method()) ? "PAID" : "MOCK_REFUNDED",
             refund == null ? null : refund.amount(),
             refund == null ? null : refund.paid(),
             customerItems

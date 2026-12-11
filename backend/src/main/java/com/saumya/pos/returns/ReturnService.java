@@ -38,7 +38,7 @@ public class ReturnService {
  private String text(String value){if(value==null||value.isBlank()||value.length()>250)bad("Nonblank reason/proof/inspection notes up to 250 characters required");return value.strip();}
  private String hash(List<String> values){try{var digest=MessageDigest.getInstance("SHA-256");for(String value:values){byte[] bytes=value.getBytes(StandardCharsets.UTF_8);digest.update(ByteBuffer.allocate(4).putInt(bytes.length).array());digest.update(bytes);}return HexFormat.of().formatHex(digest.digest());}catch(java.security.NoSuchAlgorithmException e){throw new IllegalStateException(e);}}
  private void event(ReturnCase c,String actor,String action,String note){events.save(new ReturnEvent(c.tenant(),c.id(),actor,action,note,clock.instant()));}
- private View view(ReturnCase c){return new View(c.id(),c.order(),c.state(),c.requester(),c.reason(),c.proof(),c.proofNote(),c.created(),c.reviewer(),c.reviewReason(),c.inspector(),refunds.forReturn(c.tenant(),c.id()).isPresent()?"PAID":"NOT_INITIATED",items.items(c.tenant(),c.id()).stream().map(i->new Line(i.product(),i.name(),i.quantity(),i.condition(),i.disposition(),i.note())).toList());}
+ private View view(ReturnCase c){return new View(c.id(),c.order(),c.state(),c.requester(),c.reason(),c.proof(),c.proofNote(),c.created(),c.reviewer(),c.reviewReason(),c.inspector(),refunds.forReturn(c.tenant(),c.id()).map(r->"CASH".equals(r.method())?"PAID":"MOCK_REFUNDED").orElse("NOT_INITIATED"),items.items(c.tenant(),c.id()).stream().map(i->new Line(i.product(),i.name(),i.quantity(),i.condition(),i.disposition(),i.note())).toList());}
  
  private Map<Long, Long> used(long tenant, String order) {
   var result = new HashMap<Long, Long>();

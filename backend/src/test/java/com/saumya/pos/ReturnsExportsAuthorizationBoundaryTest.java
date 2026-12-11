@@ -46,7 +46,7 @@ class ReturnsExportsAuthorizationBoundaryTest {
         var payment=new CashRefundService.Pay("return-1","session-1","Refund approved",
             "0".repeat(64),"CASH_HANDED_TO_BUYER");
 
-        denied(()->service.quote("return-1","session-1"));
+        denied(()->service.quote("return-1","session-1",false));
         denied(()->service.pay("refund-key-123",payment));
         denied(()->service.get("refund-1"));
         denied(()->service.byReturn("return-1"));

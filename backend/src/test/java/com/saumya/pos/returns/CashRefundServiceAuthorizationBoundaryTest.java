@@ -43,7 +43,8 @@ class CashRefundServiceAuthorizationBoundaryTest {
             "return-1", "session-1", "Verified cash refund",
             "a".repeat(64), "CASH_HANDED_TO_BUYER");
 
-        assertDenied(() -> service.quote("return-1", "session-1"));
+        assertDenied(() -> service.quote("return-1", "session-1",false));
+        assertDenied(() -> service.quote("return-1", "session-1",true));
         assertDenied(() -> service.pay("client-key-123", validPay));
         assertDenied(() -> service.get("refund-1"));
         assertDenied(() -> service.byReturn("return-1"));

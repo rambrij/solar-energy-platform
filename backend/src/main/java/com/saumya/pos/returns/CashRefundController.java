@@ -32,8 +32,8 @@ public class CashRefundController {
     @PreAuthorize(
             "hasAuthority('POS_VIEW') and hasAuthority('POS_REFUND_VIEW') and hasAuthority('POS_REFUND_APPROVE') and hasAuthority('POS_REFUND_CASH_RECORD')"
     )
-    Object quote(@PathVariable String returnId, @RequestParam String sessionId) {
-        return service.quote(returnId, sessionId);
+    Object quote(@PathVariable String returnId, @RequestParam String sessionId, @RequestParam(defaultValue="false") boolean simulated) {
+        return service.quote(returnId,sessionId,simulated);
     }
     
     @PostMapping

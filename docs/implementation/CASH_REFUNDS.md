@@ -44,3 +44,11 @@ The browser stores the exact key/body before submission and blocks new sales, re
 Tests cover policy default, independent actor, original tax-invoice gate, insufficient funds, scoped access/permissions/CSRF, original financial/stock preservation, exact retry after close/disable, simultaneous duplicate commands, cash withdrawal races, stale partial quotes, tax allocation conservation, saved UI retries, physical reconciliation, copy authorization and checkout-review invalidation. Both H2 and MySQL CI suites must pass before review.
 
 Open decisions: production policy and supervisor grants; whether finance approval and physical payment must be separate people/states; statutory credit-note configuration; provider original-transaction refunds; net financial/UTC-period refund reporting; exchanges and full paginated refund history. External tenders/split tender and paid online checkout remain gated. No production-ready refund compliance or browser/device visual QA is claimed.
+
+## Mock original-tender refund
+
+A supervisor with the existing cash-refund grants and `POS_TENDER_MANUAL_VERIFY` can select the simulation option for an inspected POS return. The server requires the payment simulation flag and resolves a single confirmed UPI or CARD tender for the original sale, including its stored merchant context and provider reference. Split tenders and tax-invoice sales are rejected.
+
+The quote uses the original paid line snapshots and cumulative refund caps. Submission uses the same retry key and exact quote hash envelope as cash refunds, with explicit `SIMULATE_ORIGINAL_TENDER` confirmation. Successful simulations are labeled `MOCK_REFUNDED`; the application records the original tender identifier without contacting a provider. Mock FAILURE and PENDING outcomes create no successful refund record. Cash drawer reconciliation, cash refund history and cash reports exclude simulations. Migration `V2__pos_mock_refund_journal.sql` preserves existing cash rows with the CASH default.
+
+Different-SKU exchange settlement remains open.

@@ -933,7 +933,7 @@ class PosTest {
   assertThatThrownBy(()->as("alice", () -> tenderReviews.review("alice",draft.id(),terminalReview(attempt.attemptId(),"CONFIRM"))));
   as("manager", () -> tenderReviews.review("manager",draft.id(),terminalReview(attempt.attemptId(),"CONFIRM")));var receipt=as("alice", () -> receiptReader.receipt(a,draft.id()));assertThat(receipt.get("payment_method")).isEqualTo("CARD");assertThat(receipt.get("payment_reference")).isEqualTo("terminal-result-123");assertThat(receipt.get("cash_received")).isEqualTo(new BigDecimal("0.00"));assertThat(asScope(a, () -> service.reconciliation(a,session)).expectedCash()).isEqualByComparingTo("50");
   assertThat(db.queryForObject("SELECT COUNT(*) FROM customer_profiles",Integer.class)).isZero();
-  assertThatThrownBy(()->new org.springframework.transaction.support.TransactionTemplate(transactions).executeWithoutResult(tx->returnSaleAccess.cashSale(1,1,draft.id()))).isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
+  assertThatThrownBy(()->new org.springframework.transaction.support.TransactionTemplate(transactions).executeWithoutResult(tx->returnSaleAccess.cashSale(1,1,draft.id(),false))).isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
  }
 
  @Test void independentTenderSupervisorCanFinalizeWithoutSaleCreatePermission(){
@@ -2274,7 +2274,7 @@ class PosTest {
   return (String)as("manager",()->service.open(new PosService.Scope(1,1,"manager"),new PosService.OpenSession(3,new BigDecimal(floatAmount)))).get("id");
  }
  com.saumya.pos.returns.CashRefundService.Pay refundPay(String returned,String paying){
-  var q=as("manager", () -> refunds.quote(returned,paying));
+  var q=as("manager", () -> refunds.quote(returned,paying,false));
   return new com.saumya.pos.returns.CashRefundService.Pay(returned,paying,"Independent cash handover",q.quoteHash(),"CASH_HANDED_TO_BUYER");
  }
  @org.junit.jupiter.params.ParameterizedTest
@@ -2293,7 +2293,7 @@ class PosTest {
   var command=new com.saumya.pos.returns.CashRefundService.Pay(returned.id(),paying,
       "Cash must not substitute for the original tender","0".repeat(64),"CASH_HANDED_TO_BUYER");
 
-  assertThatThrownBy(()->as("manager",()->refunds.quote(returned.id(),paying)))
+  assertThatThrownBy(()->as("manager",()->refunds.quote(returned.id(),paying,false)))
       .isInstanceOfSatisfying(org.springframework.web.server.ResponseStatusException.class,
           error->assertThat(error.getStatusCode().value()).isEqualTo(404));
   assertThatThrownBy(()->as("manager",()->refunds.pay("terminal-cash-denied",command)))
@@ -2305,9 +2305,50 @@ class PosTest {
   assertThat(as("alice",()->payments.tenderStatus("alice",sale.id())).orderStatus()).isEqualTo("PAID");
  }
 
+ @org.junit.jupiter.params.ParameterizedTest
+ @org.junit.jupiter.params.provider.CsvSource({"CARD,false","UPI,false","UPI,true"})
+ void originalTenderRefundSimulationIsBoundToConfirmedTenderAndDoesNotDebitCash(String method,boolean split){
+  enableReturns();
+  enableTerminal();
+  var request=new CheckoutService.PosDraft(session,List.of(new CheckoutService.Item(1,1)),false,null,null);
+  var sale=as("alice",()->checkout.pos("alice","mock-refund-original",request));
+  if(split){
+   update("UPDATE branches SET split_tender_enabled=TRUE WHERE id=1");
+   as("alice",()->payments.tender("alice",sale.id(),"mock-refund-split-cash",
+       new com.saumya.pos.checkout.PaymentCheckoutService.TenderRequest("CASH",new BigDecimal("40"),new BigDecimal("40"))));
+  }
+  var tender=terminal("alice",sale.id(),method);
+  as("manager",()->tenderReviews.review("manager",sale.id(),terminalReview(tender.attemptId(),"CONFIRM")));
+  var returned=as("alice",()->returns.create("mock-refund-intake",returnRequest(sale.id(),1)));
+  as("manager",()->returns.review(returned.id(),approveReturn()));
+  as("manager",()->returns.inspect(returned.id(),inspectReturn("DAMAGED","QUARANTINE")));
+  String paying=refundSession("200");
+  if(split){
+   assertThatThrownBy(()->as("manager",()->refunds.quote(returned.id(),paying,true)))
+       .isInstanceOfSatisfying(org.springframework.web.server.ResponseStatusException.class,
+           error->assertThat(error.getStatusCode().value()).isEqualTo(404));
+   assertThat(as("alice",()->returns.get(returned.id())).refundStatus()).isEqualTo("NOT_INITIATED");
+   return;
+  }
+  var quote=as("manager",()->refunds.quote(returned.id(),paying,true));
+  var command=new com.saumya.pos.returns.CashRefundService.Pay(returned.id(),paying,
+      "Simulate on original merchant tender",quote.quoteHash(),"SIMULATE_ORIGINAL_TENDER");
+
+  var simulated=as("manager",()->refunds.pay("mock-refund-once",command));
+  assertThat(simulated.method()).isEqualTo(method);
+  assertThat(simulated.status()).isEqualTo("MOCK_REFUNDED");
+  assertThat(simulated.amount()).isEqualByComparingTo("110");
+  assertThat(as("manager",()->refunds.pay("mock-refund-once",command)).id()).isEqualTo(simulated.id());
+  assertThat(db.queryForObject("SELECT original_payment_attempt FROM pos_cash_refunds WHERE id=?",
+      String.class,simulated.id())).isEqualTo(tender.attemptId());
+  assertThat(as("manager",()->service.reconciliation(new PosService.Scope(1,1,"manager"),paying)).expectedCash())
+      .isEqualByComparingTo("200");
+  assertThat(as("alice",()->payments.tenderStatus("alice",sale.id())).orderStatus()).isEqualTo("PAID");
+ }
+
  @Test void cashRefundIsOnceOnlyAndDebitsPayingDrawerWithoutChangingOriginalSale(){
   String returned=inspectedRefundReturn(),paying=refundSession("200");
-  assertThatThrownBy(()->as("manager", () -> refunds.quote(returned,paying))).isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
+  assertThatThrownBy(()->as("manager", () -> refunds.quote(returned,paying,false))).isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
   update("UPDATE branches SET cash_refunds_enabled=TRUE WHERE id=1");
   var command=refundPay(returned,paying);var paid=as("manager", () -> refunds.pay("refund-once1",command));
   assertThat(paid.amount()).isEqualByComparingTo("110");assertThat(paid.items()).hasSize(1);
@@ -2323,11 +2364,11 @@ class PosTest {
  }
  @Test void cashRefundRejectsInsufficientFundsSelfApprovalAndTaxInvoice(){
   String returned=inspectedRefundReturn(),paying=refundSession("50");update("UPDATE branches SET cash_refunds_enabled=TRUE WHERE id=1");
-  assertThatThrownBy(()->as("alice", () -> refunds.quote(returned,session))).isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
-  var q=as("manager", () -> refunds.quote(returned,paying));assertThat(q.enoughCash()).isFalse();
+  assertThatThrownBy(()->as("alice", () -> refunds.quote(returned,session,false))).isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
+  var q=as("manager", () -> refunds.quote(returned,paying,false));assertThat(q.enoughCash()).isFalse();
   assertThatThrownBy(()->as("manager", () -> refunds.pay("refund-short",refundPay(returned,paying)))).isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
   update("UPDATE orders SET tax_invoice=TRUE");
-  assertThatThrownBy(()->as("manager", () -> refunds.quote(returned,paying))).isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
+  assertThatThrownBy(()->as("manager", () -> refunds.quote(returned,paying,false))).isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
   assertThat(db.queryForObject("SELECT COUNT(*) FROM pos_cash_refunds",Integer.class)).isZero();
  }
  @Test void concurrentRefundRetriesCreateOneImmutablePayment() throws Exception {

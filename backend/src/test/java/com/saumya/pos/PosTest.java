@@ -2354,6 +2354,47 @@ class PosTest {
   assertThat(as("alice",()->payments.tenderStatus("alice",sale.id())).orderStatus()).isEqualTo("PAID");
  }
 
+ @Test void exchangeHoldReservesReplacementAndBlocksOrdinaryTenderAndReleasesOnCancel() throws Exception {
+  String returned=inspectedRefundReturn(), paying=refundSession("200");
+  update("UPDATE branches SET cash_refunds_enabled=TRUE WHERE id=1");
+  update("INSERT INTO products(id,tenant_id,sku,name,price,tax_rate,published) VALUES(3,1,'REPLACE','Replacement panel',60,10,TRUE)");
+  update("INSERT INTO inventory(tenant_id,branch_id,product_id,quantity) VALUES(1,1,3,2)");
+  var current=as("manager",()->refunds.quote(returned,paying,false));
+  var payload=new com.saumya.pos.returns.CashRefundService.Pay(returned,paying,"Hold replacement",
+      current.quoteHash(),"RESERVE_EXCHANGE",new com.saumya.pos.returns.CashRefundService.ExchangeReservation(
+          "REPLACE",2,false,new BigDecimal("132.00")));
+  var stale=new com.saumya.pos.returns.CashRefundService.Pay(returned,paying,"Hold replacement",
+      current.quoteHash(),"RESERVE_EXCHANGE",new com.saumya.pos.returns.CashRefundService.ExchangeReservation(
+          "REPLACE",2,false,new BigDecimal("130.00")));
+  String path="/api/v1/vendor/pos/refunds";
+  var actor=bearer("manager","StaffPasswordForTests");
+  mvc.perform(post(path).with(csrf()).with(actor).header("Idempotency-Key","exchange-stale-test")
+      .contentType("application/json").content(json.writeValueAsString(stale))).andExpect(status().isConflict());
+  assertThat(db.queryForObject("SELECT reserved FROM inventory WHERE tenant_id=1 AND product_id=3",Integer.class)).isZero();
+
+  var response=mvc.perform(post(path).with(csrf()).with(actor).header("Idempotency-Key","exchange-hold-test")
+      .contentType("application/json").content(json.writeValueAsString(payload)))
+      .andExpect(status().isOk()).andExpect(jsonPath("$.exchangeReturnId").value(returned))
+      .andExpect(jsonPath("$.total").value(132)).andExpect(jsonPath("$.paymentAvailable").value(false))
+      .andReturn().getResponse();
+  String id=json.readTree(response.getContentAsString()).get("id").asText();
+  mvc.perform(post(path).with(csrf()).with(actor).header("Idempotency-Key","exchange-hold-test")
+      .contentType("application/json").content(json.writeValueAsString(payload)))
+      .andExpect(status().isOk()).andExpect(jsonPath("$.id").value(id));
+  mvc.perform(post(path).with(csrf()).with(actor).header("Idempotency-Key","exchange-hold-other-key")
+      .contentType("application/json").content(json.writeValueAsString(payload))).andExpect(status().isConflict());
+  assertThat(db.queryForObject("SELECT reserved FROM inventory WHERE tenant_id=1 AND product_id=3",Integer.class)).isEqualTo(2);
+  assertThatThrownBy(()->as("manager",()->checkout.finalizeCash("manager",id,new BigDecimal("132"))))
+      .hasMessageContaining("Exchange holds cannot be paid as ordinary sales");
+  assertThatThrownBy(()->as("manager",()->payments.tender("manager",id,"exchange-ordinary-tender",
+      new com.saumya.pos.checkout.PaymentCheckoutService.TenderRequest("CASH",new BigDecimal("132"),new BigDecimal("132")))))
+      .hasMessageContaining("Exchange holds cannot be paid as ordinary sales");
+  as("manager",()->checkout.cancelPos("manager",id,"Release exchange hold"));
+  assertThat(db.queryForObject("SELECT reserved FROM inventory WHERE tenant_id=1 AND product_id=3",Integer.class)).isZero();
+  assertThat(db.queryForObject("SELECT COUNT(*) FROM pos_cash_refunds",Integer.class)).isZero();
+  assertThat(db.queryForObject("SELECT receipt_number FROM orders WHERE id=?",Long.class,id)).isNull();
+ }
+
  @Test void exchangeEstimateUsesPaidReturnValueAndScopedReplacementPriceWithoutWrites() throws Exception {
   String returned=inspectedRefundReturn(), paying=refundSession("200");
   update("UPDATE branches SET cash_refunds_enabled=TRUE WHERE id=1");

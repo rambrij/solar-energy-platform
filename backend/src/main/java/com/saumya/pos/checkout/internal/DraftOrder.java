@@ -33,6 +33,11 @@ public class DraftOrder {
     @Column(name="cancellation_reason",length=250) private String cancellationReason;
     @JdbcTypeCode(SqlTypes.TIMESTAMP) @Column(name="status_changed_at") private Instant statusChangedAt;
     @JdbcTypeCode(SqlTypes.TIMESTAMP) @Column(name="created_at",insertable=false,updatable=false) private Instant createdAt;
+    @Column(name="exchange_return_id",length=36) private String exchangeReturnId;
+    @Column(name="exchange_return_value",precision=19,scale=2) private BigDecimal exchangeReturnValue;
+    public void markExchange(String returnId,BigDecimal returnValue){exchangeReturnId=returnId;exchangeReturnValue=returnValue;}
+    public String exchangeReturnId(){return exchangeReturnId;}
+    public BigDecimal exchangeReturnValue(){return exchangeReturnValue;}
     @Column(name="discount_reason",length=250) private String discountReason;
     public void discountReason(String value){discountReason=value==null?null:value.strip();}
     protected DraftOrder(){}

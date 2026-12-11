@@ -103,10 +103,11 @@ it('estimates a replacement price difference without enabling refund submission 
 
 it('finds an in-stock replacement by name and uses its SKU for the server estimate',async()=>{
  const state=vi.mocked(useSession).getMockImplementation()!();
- vi.mocked(useSession).mockReturnValue({...state,account:{...state.account!,permissions:[...state.account!.permissions,'POS_SALE_CREATE']}});
+ vi.mocked(useSession).mockReturnValue({...state,account:{...state.account!,permissions:[...state.account!.permissions,'POS_SALE_CREATE','POS_SALE_CANCEL']}});
  vi.mocked(api).mockImplementation(async path=>{
+  if(path==='/refunds')return {id:'replacement-hold',status:'DRAFT',expiresAt:'2026-12-12T09:00:00Z'};
   if(path.startsWith('/catalogue?'))return {items:[{id:3,name:'Replacement panel',sku:'REPLACE',quantity:4}]};
-  if(path.includes('replacementCode='))return {replacementName:'Replacement panel',quantity:1,replacementTotal:66,returnValue:110,difference:-44};
+  if(path.includes('replacementCode='))return {replacementName:'Replacement panel',quantity:1,replacementTotal:66,returnValue:110,difference:-44,returnQuoteHash:quote.quoteHash};
   return quote;
  });
  render(<CashRefunds {...props}/>);
@@ -122,5 +123,12 @@ it('finds an in-stock replacement by name and uses its SKU for the server estima
  await screen.findByText('Estimated amount to refund');
  expect(screen.getByText('44.00')).toBeTruthy();
  expect(api).toHaveBeenLastCalledWith('/refunds/quote/return-1?sessionId=shift-1&simulated=false&replacementCode=REPLACE&replacementQuantity=1');
+ fireEvent.click(screen.getByRole('button',{name:'Reserve replacement stock'}));
+ await screen.findByText(/Replacement reservation replacement-hold/);
+ expect(api).toHaveBeenLastCalledWith('/refunds',expect.objectContaining({
+  confirmation:'RESERVE_EXCHANGE',quoteHash:quote.quoteHash,exchangeReservation:{
+   code:'REPLACE',quantity:1,simulated:false,replacementTotal:66,
+  },
+ }),expect.any(String));
  expect(props.onRecorded).not.toHaveBeenCalled();
 });

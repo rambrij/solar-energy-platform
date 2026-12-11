@@ -1,6 +1,8 @@
 package com.saumya.pos.returns;
 
 import com.saumya.pos.catalog.PosCatalogService;
+import com.saumya.pos.checkout.CheckoutService;
+import java.util.List;
 import com.saumya.pos.retail.PosService;
 import com.saumya.pos.shared.Pricing;
 import jakarta.validation.Valid;
@@ -17,16 +19,18 @@ public class CashRefundController {
     private final PosService retail;
     private final PosCatalogService catalogue;
     private final Pricing pricing;
+    private final CheckoutService checkout;
 
     record ExchangeEstimate(String replacementName, int quantity, BigDecimal replacementTotal,
-            BigDecimal returnValue, BigDecimal difference) {}
+            BigDecimal returnValue, BigDecimal difference, String returnQuoteHash) {}
     
     public CashRefundController(CashRefundService service, PosService retail,
-            PosCatalogService catalogue, Pricing pricing) {
+            PosCatalogService catalogue, Pricing pricing, CheckoutService checkout) {
         this.service = service;
         this.retail = retail;
         this.catalogue = catalogue;
         this.pricing = pricing;
+        this.checkout = checkout;
     }
     
     @GetMapping
@@ -68,15 +72,31 @@ public class CashRefundController {
         }
         var amount = pricing.line(replacement.price(), replacement.tax_rate(), replacementQuantity).total();
         return new ExchangeEstimate(replacement.name(), replacementQuantity, amount,
-                original.amount(), amount.subtract(original.amount()));
+                original.amount(), amount.subtract(original.amount()), original.quoteHash());
     }
     
     @PostMapping
+    @org.springframework.transaction.annotation.Transactional
     @PreAuthorize(
             "hasAuthority('POS_VIEW') and hasAuthority('POS_REFUND_VIEW') and hasAuthority('POS_REFUND_APPROVE') and hasAuthority('POS_REFUND_CASH_RECORD')"
     )
     Object pay(@RequestHeader("Idempotency-Key") String key, @Valid @RequestBody CashRefundService.Pay request) {
-        return service.pay(key, request);
+        if (request.exchangeReservation() == null) return service.pay(key, request);
+        if (!"RESERVE_EXCHANGE".equals(request.confirmation())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Explicit exchange reservation confirmation required");
+        }
+
+        var scope = retail.scope();
+        retail.authorize(scope, scope.cashier(), "POS_SALE_CREATE", "POS_SALE_CANCEL");
+        var replacement = request.exchangeReservation();
+        var original = service.quote(request.returnId(), request.sessionId(), replacement.simulated());
+        if (!original.quoteHash().equals(request.quoteHash())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Return value changed; refresh the exchange estimate");
+        }
+        var item = catalogue.scan(scope.tenant(), scope.branch(), replacement.code());
+        var hold = new CheckoutService.ExchangeHold(request.returnId(), original.amount(), replacement.replacementTotal());
+        return checkout.pos(scope.cashier(), key, new CheckoutService.PosDraft(request.sessionId(),
+                List.of(new CheckoutService.Item(item.id(), replacement.quantity())), false, null, null, hold));
     }
     
     @PostMapping("/{id}/copy")

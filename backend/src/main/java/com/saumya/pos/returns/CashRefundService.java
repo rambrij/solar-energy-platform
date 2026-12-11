@@ -22,7 +22,15 @@ public class CashRefundService {
  @org.springframework.beans.factory.annotation.Autowired private com.saumya.pos.checkout.PaymentPolicy paymentPolicy;
  private final ReturnSaleAccess sales;private final PosService retail;private final RefundAllocation allocation;private final ReturnRules rules;private final Clock clock;
  public CashRefundService(CashRefundRepository refunds,CashRefundItemRepository amounts,ReturnRepository returns,ReturnItemRepository returnedItems,ReturnEventRepository events,ReturnSaleAccess sales,PosService retail,RefundAllocation allocation,ReturnRules rules,Clock clock){this.refunds=refunds;this.amounts=amounts;this.returns=returns;this.returnedItems=returnedItems;this.events=events;this.sales=sales;this.retail=retail;this.allocation=allocation;this.rules=rules;this.clock=clock;}
- public record Pay(@NotBlank @Size(max=36) String returnId,@NotBlank @Size(max=36) String sessionId,@NotBlank @Size(max=250) String reason,@NotBlank @Pattern(regexp="[0-9a-f]{64}") String quoteHash,@NotBlank String confirmation){}
+ public record ExchangeReservation(@NotBlank @Size(max=80) String code,@Min(1) @Max(10000) int quantity,
+     boolean simulated,@NotNull @DecimalMin("0.00") BigDecimal replacementTotal){}
+ public record Pay(@NotBlank @Size(max=36) String returnId,@NotBlank @Size(max=36) String sessionId,
+     @NotBlank @Size(max=250) String reason,@NotBlank @Pattern(regexp="[0-9a-f]{64}") String quoteHash,
+     @NotBlank String confirmation,@jakarta.validation.Valid ExchangeReservation exchangeReservation){
+  public Pay(String returnId,String sessionId,String reason,String quoteHash,String confirmation){
+   this(returnId,sessionId,reason,quoteHash,confirmation,null);
+  }
+ }
  public record Line(long productId,String name,int quantity,BigDecimal net,BigDecimal tax,BigDecimal amount){}
  public record Quote(String returnId,String orderId,String originalReceipt,String sessionId,BigDecimal amount,BigDecimal drawerCash,boolean enoughCash,String quoteHash,List<Line> items,String message){}
  public record View(String id,String returnId,String orderId,String originalReceipt,String branchId,String cashier,String sessionId,BigDecimal amount,String reason,Instant paidAt,String method,String status,boolean copy,List<Line> items){}
@@ -82,7 +90,7 @@ public class CashRefundService {
  }
  
  public View pay(String clientKey, Pay request) {
-  if (request == null || clientKey == null || !clientKey.matches("[A-Za-z0-9_-]{8,80}") || request.returnId() == null || request.returnId().isBlank() || request.returnId().length() > 36 || request.sessionId() == null || request.sessionId().isBlank() || request.sessionId().length() > 36 || request.reason() == null || request.reason().isBlank() || request.reason().length() > 250 || request.quoteHash() == null || !request.quoteHash().matches("[0-9a-f]{64}") || !("CASH_HANDED_TO_BUYER".equals(request.confirmation()) || "SIMULATE_ORIGINAL_TENDER".equals(request.confirmation())))
+  if (request == null || request.exchangeReservation()!=null || clientKey == null || !clientKey.matches("[A-Za-z0-9_-]{8,80}") || request.returnId() == null || request.returnId().isBlank() || request.returnId().length() > 36 || request.sessionId() == null || request.sessionId().isBlank() || request.sessionId().length() > 36 || request.reason() == null || request.reason().isBlank() || request.reason().length() > 250 || request.quoteHash() == null || !request.quoteHash().matches("[0-9a-f]{64}") || !("CASH_HANDED_TO_BUYER".equals(request.confirmation()) || "SIMULATE_ORIGINAL_TENDER".equals(request.confirmation())))
    bad("Exact quote, reason, explicit refund confirmation and retry key required");
   var scope = retail.scope();retail.authorize(scope,scope.cashier(),"POS_VIEW","POS_REFUND_VIEW","POS_REFUND_APPROVE","POS_REFUND_CASH_RECORD");
   boolean simulated="SIMULATE_ORIGINAL_TENDER".equals(request.confirmation());

@@ -147,6 +147,7 @@ public class PaymentCheckoutService {
   payable(order,reconcilingFunds,null);
  }
  private void payable(DraftOrder order,boolean reconcilingFunds,PosService.Scope reviewerScope){
+  if(order.exchangeReturnId()!=null)conflict("Exchange holds cannot be paid as ordinary sales");
   if(!"DRAFT".equals(order.status())||(!reconcilingFunds&&!order.expires().isAfter(clock.instant())))conflict("Reservation is not payable; reload or cancel it");
   if(!catalogue.vendor(order.tenant()).active())conflict("Vendor is not active");
   if("IN_STORE".equals(order.channel())){

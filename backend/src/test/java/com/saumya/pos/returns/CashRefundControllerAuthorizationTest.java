@@ -33,6 +33,9 @@ class CashRefundControllerAuthorizationTest {
     @org.springframework.boot.test.mock.mockito.MockBean
     private com.saumya.pos.shared.Pricing pricing;
 
+    @org.springframework.boot.test.mock.mockito.MockBean
+    private com.saumya.pos.checkout.CheckoutService checkout;
+
     
     @Autowired
     private MockMvc mvc;

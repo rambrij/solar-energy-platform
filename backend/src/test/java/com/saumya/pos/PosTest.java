@@ -210,7 +210,15 @@ class PosTest {
 
  org.springframework.test.web.servlet.request.RequestPostProcessor bearer(String username,String password)throws Exception{var response=mvc.perform(post("/api/v1/auth/login").with(csrf()).contentType("application/json").content(new com.fasterxml.jackson.databind.ObjectMapper().writeValueAsString(Map.of("username",username,"password",password)))).andExpect(status().isOk()).andReturn();String token=new com.fasterxml.jackson.databind.ObjectMapper().readTree(response.getResponse().getContentAsString()).get("accessToken").asText();return request->{request.addHeader("Authorization","Bearer "+token);return request;};}
  CheckoutService.CashSale sale(long product,String cash){return new CheckoutService.CashSale(session,List.of(new CheckoutService.Item(product,1)),new BigDecimal(cash),false,null,null);}
- com.saumya.pos.checkout.PaymentCheckoutService.View terminal(String username,String id,String method){var amount=as(username, () -> payments.tenderStatus(username,id)).remaining();var result=as(username, () -> payments.tender(username,id,"terminal-"+method,new com.saumya.pos.checkout.PaymentCheckoutService.TenderRequest(method,amount,null)));return result.tenders().getLast();}
+ com.saumya.pos.checkout.PaymentCheckoutService.View terminal(String username,String id,String method){
+  var amount=as(username,()->payments.tenderStatus(username,id)).remaining();
+  var result=as(username,()->payments.tender(username,id,"terminal-"+method,
+      new com.saumya.pos.checkout.PaymentCheckoutService.TenderRequest(method,amount,null)));
+  var pending=result.tenders().stream().filter(tender->method.equals(tender.method())
+      &&"PENDING_VERIFICATION".equals(tender.state())).toList();
+  assertThat(pending).as("submitted %s terminal tender awaiting verification",method).hasSize(1);
+  return pending.getFirst();
+ }
 
  @Test void multipleVendorRolesComposeAndRevocationImmediatelyChangesEffectivePermissions() {
   update("UPDATE employee_role_assignments SET active=FALSE,revoked_by='alice',revoked_at=CURRENT_TIMESTAMP WHERE tenant_id=1 AND username='alice' AND active=TRUE");

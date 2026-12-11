@@ -17,11 +17,11 @@ export async function openOrResume(page: Page, token: string, registerId: number
   return opened.body.id;
 }
 
-export async function createStockedProduct(page: Page, token: string, sku: string, price: number, reason: string): Promise<Product> {
+export async function createStockedProduct(page: Page, token: string, sku: string, price: number, reason: string, options: { barcode?: string; taxRate?: number } = {}): Promise<Product> {
   const created = await apiAs(page, token, '/api/v1/vendor/products', 'POST', {
     sku,
     name: 'Browser fixture ' + sku,
-    price, taxRate: 0, published: true, expectedVersion: 0, reason,
+    price, taxRate: options.taxRate ?? 0, barcode: options.barcode, published: true, expectedVersion: 0, reason,
   });
   expect(created.status, JSON.stringify(created.body)).toBe(200);
   const product = created.body as Product;

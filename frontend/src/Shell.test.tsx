@@ -53,6 +53,15 @@ it('shows a vendor staff sign-in prompt instead of Access denied for anonymous P
   expect(screen.queryByRole('alert')).toBeNull();
 });
 
+it('renders the customer login form on a signed-out purchase association link', () => {
+  window.history.replaceState({}, '', '/customer/associate#approval-code');
+  render(<Shell mode="online"><form aria-label="Sign in" /></Shell>);
+
+  expect(screen.getByRole('heading', { name: 'Sign in to link your in-store purchase' })).toBeTruthy();
+  expect(screen.getByRole('form', { name: 'Sign in' })).toBeTruthy();
+  expect(screen.queryByRole('alert')).toBeNull();
+});
+
 it('explains how a signed-in Customer enters the separate Vendor POS context', async () => {
   window.history.replaceState({}, '', '/vendor/pos');
   grantPermissions(['CUSTOMER']);

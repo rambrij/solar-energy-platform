@@ -12,33 +12,32 @@ test('POS-003 requires customer sign-in and consent and rejects links for cancel
   const admin = await signIn(page, demo.vendorAdmin.username, demo.vendorAdmin.password);
   const product = await createStockedProduct(page, admin, 'E2E-ASSOC-' + randomUUID().slice(0, 8), 10, reason);
 
-  const cashierContext = await browser.newContext();
   const customerContext = await browser.newContext();
   const otherCustomerContext = await browser.newContext();
+  const unpaidDrafts = new Set<string>();
   try {
-    const cashierPage = await cashierContext.newPage();
-    const cashier = await signIn(cashierPage, demo.cashier.username, demo.cashier.password);
-    const registers = await apiAs(cashierPage, cashier, pos + '/registers?page=0&size=12');
-    const active = await apiAs(cashierPage, cashier, pos + '/sessions/active');
-    expect(registers.status).toBe(200);
-    expect(active.status).toBe(200);
-    const registerId = active.body.find((row: { state: string }) => row.state === 'OPEN')?.registerId ??
-      registers.body.items.find((row: { available: boolean }) => row.available)?.id;
+    // The manager till operator can cancel its own unpaid fixture after a failed assertion.
+    const employees = await apiAs(page, admin, '/api/v1/vendor/employees');
+    expect(employees.status).toBe(200);
+    const registerId = employees.body.find((row: { username: string }) =>
+      row.username === demo.vendorAdmin.username)?.registerIds[0];
     expect(registerId).toBeTruthy();
-    const sessionId = await openOrResume(cashierPage, cashier, registerId);
-    const reserve = async (ownerPage = cashierPage, owner = cashier, session = sessionId) => {
-      const draft = await apiAs(ownerPage, owner, pos + '/drafts', 'POST', {
-        sessionId: session, items: [{ productId: product.id, quantity: 1 }],
+    const sessionId = await openOrResume(page, admin, registerId);
+    const reserve = async () => {
+      const draft = await apiAs(page, admin, pos + '/drafts', 'POST', {
+        sessionId, items: [{ productId: product.id, quantity: 1 }],
       }, randomUUID());
       expect(draft.status, JSON.stringify(draft.body)).toBe(200);
-      return draft.body.id as string;
+      const id = draft.body.id as string;
+      unpaidDrafts.add(id);
+      return id;
     };
 
     const orderId = await reserve();
-    await cashierPage.goto('/vendor/pos');
-    await cashierPage.getByRole('button', { name: /^Resume register/ }).click();
-    await cashierPage.getByRole('link', { name: 'Held Bills' }).click();
-    const draft = cashierPage.getByRole('region', { name: 'Draft ' + orderId });
+    await page.goto('/vendor/pos');
+    await page.getByRole('button', { name: 'Resume register ' + registerId, exact: true }).click();
+    await page.getByRole('link', { name: 'Held Bills' }).click();
+    const draft = page.getByRole('region', { name: 'Draft ' + orderId });
     const createLink = draft.getByRole('button', { name: 'Create customer approval link' });
     await expect(createLink).toBeDisabled();
     await draft.getByLabel('Customer requested linking their own account').check();
@@ -48,7 +47,7 @@ test('POS-003 requires customer sign-in and consent and rejects links for cancel
     const approvalUrl = (await link.getAttribute('href'))!;
     const code = new URL(approvalUrl).hash.slice(1);
 
-    expect((await apiAs(cashierPage, cashier, association + '/preview', 'POST', { token: code })).status).toBe(403);
+    expect((await apiAs(page, admin, association + '/preview', 'POST', { token: code })).status).toBe(403);
 
     const customerPage = await customerContext.newPage();
     await customerPage.goto(approvalUrl);
@@ -65,9 +64,10 @@ test('POS-003 requires customer sign-in and consent and rejects links for cancel
     await approve.click();
     await expect(customerPage.getByText(/Purchase linked to your account/)).toBeVisible();
 
-    const paid = await apiAs(cashierPage, cashier, pos + '/drafts/' + orderId + '/finalize-cash',
+    const paid = await apiAs(page, admin, pos + '/drafts/' + orderId + '/finalize-cash',
       'POST', { cashReceived: 10 });
     expect(paid.status, JSON.stringify(paid.body)).toBe(200);
+    unpaidDrafts.delete(orderId);
     const replay = await apiAs(customerPage, customer, association + '/approve', 'POST', { token: code, consent: true });
     expect(replay.status).toBe(200);
     expect(replay.body).toEqual({ vendorName: expect.any(String), total: 10, status: 'ASSOCIATED' });
@@ -80,18 +80,13 @@ test('POS-003 requires customer sign-in and consent and rejects links for cancel
       'POST', { token: code })).status).toBe(404);
     expect((await apiAs(otherCustomerPage, otherCustomer, '/api/v1/customer/orders/' + orderId)).status).toBe(404);
 
-    const employees = await apiAs(page, admin, '/api/v1/vendor/employees');
-    expect(employees.status).toBe(200);
-    const adminRegister = employees.body.find((row: { username: string }) =>
-      row.username === demo.vendorAdmin.username)?.registerIds[0];
-    expect(adminRegister).toBeTruthy();
-    const adminSession = await openOrResume(page, admin, adminRegister);
-    const cancelledId = await reserve(page, admin, adminSession);
+    const cancelledId = await reserve();
     const pending = await apiAs(page, admin, pos + '/sales/' + cancelledId + '/customer-association',
       'POST', { customerRequested: true });
     expect(pending.status).toBe(200);
     const cancelled = await apiAs(page, admin, pos + '/drafts/' + cancelledId + '/cancel', 'POST', { reason });
     expect(cancelled.status, JSON.stringify(cancelled.body)).toBe(200);
+    unpaidDrafts.delete(cancelledId);
     await customerPage.reload();
     await customerPage.getByLabel('Customer approval code').fill(pending.body.token);
     const rejected = customerPage.waitForResponse(response => response.url().endsWith(association + '/preview'));
@@ -100,7 +95,10 @@ test('POS-003 requires customer sign-in and consent and rejects links for cancel
     await expect(customerPage.getByRole('alert')).toContainText('Approval unavailable');
     await expect(approve).toHaveCount(0);
   } finally {
-    await cashierContext.close();
+    for (const id of unpaidDrafts) {
+      const cancelled = await apiAs(page, admin, pos + '/drafts/' + id + '/cancel', 'POST', { reason });
+      expect.soft(cancelled.status, JSON.stringify(cancelled.body)).toBe(200);
+    }
     await customerContext.close();
     await otherCustomerContext.close();
   }

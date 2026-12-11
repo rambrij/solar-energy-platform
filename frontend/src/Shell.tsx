@@ -9,6 +9,7 @@ import {
   navigationItems,
   navigateWorkspace,
   navigationPath,
+  normalizedPathname,
   selectedNavigation,
   requestNoticeDestination,
   type WorkspaceMode,
@@ -53,7 +54,10 @@ export default function Shell({ mode, children, availableIds, marketplaceNavigat
   // /auth/me supplies the effective grants and active actor context. The
   // session snapshot is revalidated by usePermissions; all failures deny UI access.
   const { permissions, loading, error } = usePermissions();
-  const noticeDestination=requestNoticeDestination(usePathname(),useLocationSearch());
+  const pathname = usePathname();
+  const noticeDestination=requestNoticeDestination(pathname,useLocationSearch());
+  const customerAssociationSignInRequired = mode === 'online' && !loading && !permissions && !error &&
+    normalizedPathname(pathname) === '/customer/associate';
   const customerRequestSignInRequired=mode==='online'&&!loading&&!permissions&&!error&&Boolean(noticeDestination);
   const vendorSignInRequired = mode === 'pos' && !loading && !permissions && !error;
   const allItems = navigationItems(mode);
@@ -243,6 +247,12 @@ export default function Shell({ mode, children, availableIds, marketplaceNavigat
           <main ref={mainContentRef} tabIndex={-1} id="main-content" className={`workspace ${mode === 'pos' ? 'pos-workspace' : 'marketplace-workspace'} workspace-page-${route}`}>
             {loading && !publicRoute
               ? <p role="status">Checking your workspace access…</p>
+              : customerAssociationSignInRequired
+                ? <section aria-labelledby="association-sign-in-title">
+                    <h1 id="association-sign-in-title">Sign in to link your in-store purchase</h1>
+                    <p>Use your own customer account to review and approve the link.</p>
+                    {children}
+                  </section>
               : customerRequestSignInRequired
                 ? <section className="workspace-error">
                     <h1>Sign in to open your request</h1>

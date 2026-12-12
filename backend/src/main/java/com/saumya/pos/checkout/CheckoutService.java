@@ -319,7 +319,9 @@ public class CheckoutService {
         if(productCount+packageCount==0||productCount+packageCount>100)
             throw new ResponseStatusException(BAD_REQUEST,"Draft requires 1..100 distinct products or solar packages");
         if(orders.existsByTenantIdAndDraftOwner(tenant,owner))conflict("Resolve the existing reserved draft first");
-        String id=UUID.randomUUID().toString();Instant expires=clock.instant().plusSeconds(ttl);
+        String id=UUID.randomUUID().toString();
+        // Orders and stock reservations persist expiration at whole-second precision.
+        Instant expires=clock.instant().plusSeconds(ttl).truncatedTo(java.time.temporal.ChronoUnit.SECONDS);
         record ProductQuote(CatalogService.ProductInfo product, int quantity) {}
         var quoted = new ArrayList<ProductQuote>();
         var seen = new HashSet<Long>();

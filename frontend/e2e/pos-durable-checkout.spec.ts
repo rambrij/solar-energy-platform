@@ -42,6 +42,12 @@ test('POS-010 recovers draft and tender retries and finalizes only the verified 
     const reserve = (quantity: number, key = randomUUID()) => apiAs(till, cashier, draftPath, 'POST', {
       sessionId, items: [{ productId: product.id, quantity }], invoiceRequested: false,
     }, key);
+    const expectAvailableStock = async (quantity: number) => {
+      const stock = await apiAs(till, cashier, pos + '/catalogue/scan?code=' + encodeURIComponent(product.sku));
+      expect(stock.status, JSON.stringify(stock.body)).toBe(200);
+      expect(stock.body).toMatchObject({ id: product.id, quantity });
+    };
+    await expectAvailableStock(4);
     const draftKey = randomUUID();
     const created = await reserve(1, draftKey);
     expect(created.status, JSON.stringify(created.body)).toBe(200);
@@ -54,21 +60,21 @@ test('POS-010 recovers draft and tender retries and finalizes only the verified 
     expect(recovered.body).toMatchObject({ id, status: 'DRAFT', expiresAt, items });
     expect((await reserve(1, draftKey)).body).toMatchObject({ id, expiresAt, items });
     expect((await reserve(2, draftKey)).status).toBe(409);
-    expect((await reserve(4)).status).toBe(409);
+    await expectAvailableStock(3);
 
     const sale = pos + '/sales/' + id;
-    const uiKey = randomUUID();
+    const terminalKey = randomUUID();
     const tender = { method: 'UPI', appliedAmount: 7 };
-    const pending = await apiAs(till, cashier, sale + '/tenders', 'POST', tender, uiKey);
+    const pending = await apiAs(till, cashier, sale + '/tenders', 'POST', tender, terminalKey);
     expect(pending.status, JSON.stringify(pending.body)).toBe(200);
     const { attemptId } = pending.body.tenders[0];
     expect(pending.body).toMatchObject({ orderStatus: 'DRAFT', confirmed: 0, remaining: 12,
       tenders: [{ attemptId, state: 'PENDING_VERIFICATION' }] });
     await till.reload();
-    const replay = await apiAs(till, cashier, sale + '/tenders', 'POST', tender, uiKey);
+    const replay = await apiAs(till, cashier, sale + '/tenders', 'POST', tender, terminalKey);
     expect(replay.status).toBe(200);
     expect(replay.body).toEqual(pending.body);
-    expect((await apiAs(till, cashier, sale + '/tenders', 'POST', { ...tender, appliedAmount: 8 }, uiKey)).status).toBe(409);
+    expect((await apiAs(till, cashier, sale + '/tenders', 'POST', { ...tender, appliedAmount: 8 }, terminalKey)).status).toBe(409);
 
     await till.goto('/vendor/pos');
     await till.getByRole('button', { name: 'Resume register ' + maker.registerIds[0], exact: true }).click();
@@ -118,7 +124,7 @@ test('POS-010 recovers draft and tender retries and finalizes only the verified 
     await expect(till.getByRole('region', { name: 'Sale receipt' })
       .getByText('Terminal payment reference: ' + evidence.reference, { exact: true })).toBeVisible();
 
-    expect((await reserve(4)).status).toBe(409);
+    await expectAvailableStock(3);
     const adminSession = await openOrResume(page, admin, reviewer.registerIds[0]);
     const reserveRemaining = () => apiAs(page, admin, draftPath, 'POST', {
       sessionId: adminSession, items: [{ productId: product.id, quantity: 3 }], invoiceRequested: false,
@@ -127,6 +133,7 @@ test('POS-010 recovers draft and tender retries and finalizes only the verified 
     expect(remaining.status, JSON.stringify(remaining.body)).toBe(200);
     const cancelled = await apiAs(page, admin, draftPath + '/' + remaining.body.id + '/cancel', 'POST', { reason });
     expect(cancelled.status, JSON.stringify(cancelled.body)).toBe(200);
+    await expectAvailableStock(3);
     const replacement = await reserveRemaining();
     expect(replacement.status, JSON.stringify(replacement.body)).toBe(200);
     expect((await apiAs(page, admin, draftPath + '/' + replacement.body.id + '/cancel', 'POST', { reason })).status).toBe(200);

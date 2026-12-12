@@ -75,7 +75,7 @@ public class PaymentAttempt {
    throw new IllegalArgumentException("Cash received must cover the applied cash amount and have a collector");
   var a=new PaymentAttempt(tenant,order,"CASH",applied,orderTotal,"CASH",null,"vendor-cash-"+tenant,now);
   a.origin="POS_CASH";a.state="CONFIRMED";a.cash=received;a.change=received.subtract(applied);
-  a.confirmed=now;a.collectedBy=collector;a.collectedAt=now;a.command(key,hash);return a;
+  a.confirmed=now;a.collectedBy=collector;a.collectedAt=now.truncatedTo(java.time.temporal.ChronoUnit.MICROS);a.command(key,hash);return a;
  }
  public static PaymentAttempt terminal(long tenant,String order,String method,String merchant,
         BigDecimal amount,Instant now){

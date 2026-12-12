@@ -58,14 +58,14 @@ it('clears a closed saved session without reopening it and offers authorized ses
  expect(screen.queryByLabelText('Movement amount')).toBeNull();
  expect(vi.mocked(api).mock.calls.some(call=>call[0].endsWith('/resume'))).toBe(false);
 });
-it('retains unresolved sale details through a failed saved-session check and a denied retry',async()=>{
+it.each([403,409])('retains unresolved sale details after a failed session check and retry HTTP %s',async(status)=>{
  const attempt={key:'old-sale-key',body:{sessionId:'session',items:[{productId:1,quantity:1}],cashReceived:'10',invoiceRequested:false}};
  sessionStorage.setItem('pos-session-v1','session');sessionStorage.setItem('pos-attempt-v1',JSON.stringify(attempt));
  let checked=false;
  mockBackend(async(path)=>{
   if(path==='/products')return [];
   if(path==='/sessions/session'){if(!checked){checked=true;throw new Error('Offline');}return {id:'session',state:'OPEN'};}
-  if(path==='/sales')throw new ApiError(403);
+  if(path==='/sales')throw new ApiError(status);
   return {state:'OPEN',openingFloat:0,cashReceived:0,changeGiven:0,cashIn:0,cashOut:0,safeDrops:0,expectedCash:0,movements:[]};
  });
  window.history.replaceState({},'','/vendor/pos/current-sale');render(<App/>);

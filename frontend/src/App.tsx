@@ -144,18 +144,34 @@ export default function App() {
   async function checkout() {
     if(!pending&&(invalidCart||!Object.keys(cart).length||!cashReady))return;
     const attempt=pending ?? {key:crypto.randomUUID(),body:{sessionId:session,items:Object.entries(cart).map(([id,quantity])=>({productId:Number(id),quantity})),cashReceived:cash,invoiceRequested:invoice,discounts,...(buyer?{buyer}:{})}};
-    sessionStorage.setItem('pos-attempt-v1',JSON.stringify(attempt));setPending(attempt);setBusy(true);setError('');
-    try {displayReceipt(await api('/sales',attempt.body,attempt.key));sessionStorage.removeItem('pos-attempt-v1');setPending(undefined);setCart({});setDiscounts({linePercent:{},billPercent:0,reason:''});setBuyer(undefined);setCash('');setDrawerRevision(value=>value+1);setProducts([]);setCatalogueRevision(value=>value+1);}
-    catch(e){
-      const deniedRetry=!!pending&&e instanceof ApiError&&[403,404].includes(e.status);
-      if(e instanceof ApiError && [400,403,404,409].includes(e.status)&&!deniedRetry) {
+    try {
+      sessionStorage.setItem('pos-attempt-v1',JSON.stringify(attempt));
+    } catch {
+      setError('Cannot save the sale retry details. No payment request was submitted.');
+      return;
+    }
+    setPending(attempt);setBusy(true);setError('');
+    try {
+      const confirmed: Receipt = await api('/sales',attempt.body,attempt.key);
+      if (!confirmed?.id || !Number.isSafeInteger(confirmed.receipt_number) || confirmed.receipt_number < 1 ||
+          !Array.isArray(confirmed.items) || !Array.isArray(confirmed.invoices)) {
+        throw new Error('The server did not confirm the sale receipt.');
+      }
+      sessionStorage.removeItem('pos-attempt-v1');setPending(undefined);
+      displayReceipt(confirmed);setCart({});setDiscounts({linePercent:{},billPercent:0,reason:''});setBuyer(undefined);
+      setCash('');setDrawerRevision(value=>value+1);setProducts([]);setCatalogueRevision(value=>value+1);
+    } catch(e) {
+      if (!pending && e instanceof ApiError && [400,403,404,409].includes(e.status)) {
         sessionStorage.removeItem('pos-attempt-v1');setPending(undefined);
         setError(e.message+' Sale rejected. Check the session, stock and cash amounts before trying again.');
-      } else setError((e as Error).message+' Retry uses the same sale key. Do not collect cash again.');
+      } else {
+        setError('Sale outcome is unconfirmed. Retry uses the same sale key. Do not collect cash again.');
+      }
     }finally{setBusy(false);}
   }
   return <Shell mode="pos">{showSessionControls&&<><div className="workspace-session-strip"><span className={`badge ${sessionState === 'OPEN' && session ? 'status-paid' : ''}`}>{checkingSession ? 'Verifying session' : session ? `Session ${sessionState}` : 'Register setup'}</span><span>{session ? 'Live pricing & shared inventory' : 'Walk-in billing · No customer account required'}</span></div>
     {error && <p role="alert">{error}</p>}
+    {pending && !error && !busy && <p role="status">A saved sale is awaiting confirmation. Open Current Bill to retry the original sale. Do not collect cash again.</p>}
     {checkingSession ? <section><p role="status">Checking saved cashier session…</p>{sessionCheckFailed&&<button onClick={()=>setCheckRevision(value=>value+1)}>Retry session check</button>}</section> : !session ? <SessionStart onSession={activateSession} requiredSessionId={(pending?.body as {sessionId?:string}|undefined)?.sessionId}/> : <>
       <div className="checkout-grid"><RouteOutlet id="checkout" mode="pos"><PosCatalogue key={session} locked={saleLocked} canCreateSale={canCreateSale} quantities={cart} revision={catalogueRevision} onProducts={refreshProducts} onPromotionHistory={canViewPromotionHistory?id=>{setPromotionProduct(id);navigateWorkspace('pos','promotion-history');}:undefined} onAdd={addProduct} onBusyChange={setScanBusy}/></RouteOutlet>
       <RouteOutlet id="current-sale" mode="pos" aliases={["reserved-pos-checkout"]}><section id="current-sale" className="sale-panel retail-bill-panel" aria-labelledby="sale-title"><div className="section-heading"><h2 id="sale-title">Current sale</h2><span className="badge">{Object.values(cart).reduce((sum, q) => sum + q, 0)} items</span></div>{!Object.keys(cart).length && <div className="empty-state"><p>Your next solar sale starts here.</p><small>Add products from the catalogue.</small></div>}<BillingBasket products={products} cart={cart} locked={saleLocked} onQuantity={(id,q)=>setCart(value=>({...value,[id]:q}))} onRemove={id=>{setDiscounts(value=>({...value,linePercent:Object.fromEntries(Object.entries(value.linePercent).filter(([key])=>key!==String(id)))}));setCart(value=>Object.fromEntries(Object.entries(value).filter(([key])=>key!==String(id))));setProducts(value=>value.filter(product=>product.id!==id));}} cash={cash} onCash={setCash} invoice={invoice} onInvoice={setInvoice} discounts={discounts} onDiscounts={canApplyDiscount?setDiscounts:undefined}/><BuyerDetailsForm value={buyer} locked={saleLocked} onChange={setBuyer}/>

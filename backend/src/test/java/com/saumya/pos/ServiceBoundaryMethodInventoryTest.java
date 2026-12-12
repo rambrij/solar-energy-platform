@@ -3546,7 +3546,7 @@ class ServiceBoundaryMethodInventoryTest {
             trustedTests,"everyPaymentValidationPathLoadsTheOwningOrderBeforePackageRevalidation");
         assertThat(paymentScope).contains(
             "owned(username,id,false)","owned(username,id,true)",
-            "supervisorOrder(scope, id)","payable(order");
+            "supervisorOrder(scope,id,false)","payable(order");
         String paymentCallers = referencedTestBody(
             trustedTests,"paymentValidationPortHasOnlyTheReviewedPaymentCheckoutCaller");
         assertThat(paymentCallers).contains(
@@ -4897,7 +4897,7 @@ class ServiceBoundaryMethodInventoryTest {
             "payments.awaitingReview(p.getName())",
             "@GetMapping(\"/api/v1/vendor/pos/payments/review/{id}\")",
 "@PostMapping(\"/api/v1/vendor/pos/payments/review/{id}\")",
-            "payments.reviewStatus(p.getName(),id)",
+            "payments.reviewStatus(p.getName(),id,attemptId)",
             "reviews.review(p.getName(),id,r)");
         assertInSourceOrder(review,
             "TenderReviewService must persist/verify evidence before finalization",

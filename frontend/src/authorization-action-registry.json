@@ -5073,7 +5073,7 @@
     },
     "TerminalTenderReview.tsx:11": {
       "fn": "api",
-      "argument": "id?`/payments/review/${encodeURIComponent(id)}`:'/payments/awaiting-review'",
+      "argument": "id?`/payments/review/${encodeURIComponent(id)}${attemptId?`?attemptId=${encodeURIComponent(attemptId)}`:''}`:'/payments/awaiting-review'",
       "actions": [
         "pos-tender-review-read",
         "pos-tender-review-awaiting-read"

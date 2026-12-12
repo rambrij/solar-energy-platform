@@ -16,6 +16,7 @@ public class PaymentAttempt {
  @Column(nullable=false,length=48) private String state;
  @Column(nullable=false,length=24) private String origin="ONLINE_MOCK";
  @Column(name="payment_mode",nullable=false,length=12) private String paymentMode="MOCK";
+ @Column(length=3) private String currency;
  @Column(name="provider_key",length=40) private String providerKey="MOCK";
  @Column(name="order_total",nullable=false,precision=19,scale=2) private BigDecimal orderTotal;
  @Column(name="checkout_url",length=2048) private String checkoutUrl;
@@ -83,7 +84,12 @@ public class PaymentAttempt {
  }
  public static PaymentAttempt terminal(long tenant,String order,String method,String merchant,
         BigDecimal amount,BigDecimal orderTotal,Instant now){
+  return terminal(tenant,order,method,merchant,amount,orderTotal,null,now);
+ }
+ public static PaymentAttempt terminal(long tenant,String order,String method,String merchant,
+        BigDecimal amount,BigDecimal orderTotal,String currency,Instant now){
   var a=new PaymentAttempt(tenant,order,method,amount,orderTotal,"TERMINAL",null,merchant,now);
+  a.currency=currency;
   a.origin="POS_TERMINAL";a.providerKey=null;a.state="PENDING_VERIFICATION";return a;
  }
  public String key(){return key;} public String hash(){return hash;}
@@ -93,6 +99,7 @@ public class PaymentAttempt {
  public String id(){return id;} public String order(){return order;} public String method(){return method;}
  public String merchant(){return merchant;} public String state(){return state;}
  public BigDecimal amount(){return amount;} public BigDecimal orderTotal(){return orderTotal;}
+ public String currency(){return currency;}
  public String paymentMode(){return paymentMode;} public String providerKey(){return providerKey;}
  public String checkoutUrl(){return checkoutUrl;}
  public String collectedBy(){return collectedBy;} public Instant collectedAt(){return collectedAt;}

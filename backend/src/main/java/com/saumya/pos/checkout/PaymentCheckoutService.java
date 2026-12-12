@@ -39,7 +39,7 @@ public class PaymentCheckoutService {
  public record TenderSummary(String orderId,String orderStatus,BigDecimal total,BigDecimal confirmed,BigDecimal remaining,boolean splitEnabled,List<String> availableMethods,List<View> tenders){}
  private List<PaymentAttempt> tenders(DraftOrder order){return attempts.findAllByTenantAndOrderOrderByCreatedAscIdAsc(order.tenant(),order.id());}
  private BigDecimal collected(DraftOrder order){return tenders(order).stream().filter(a->"CONFIRMED".equals(a.state())).map(PaymentAttempt::amount).reduce(BigDecimal.ZERO,BigDecimal::add);}
- private View tenderView(DraftOrder order,PaymentAttempt a){return new View(order.id(),a.id(),a.method(),a.state(),a.amount(),a.merchant(),false,"Only confirmed applied amounts count toward the bill.",terminalPolicy(order).enabled(),order.status(),order.cashier(),a.reference(),a.reviewer(),a.reviewedAt(),a.evidence(),a.paymentMode(),a.collectedBy(),a.collectedAt(),a.orderTotal(),a.checkoutUrl(),false);}
+ private View tenderView(DraftOrder order,PaymentAttempt a,boolean supervisor){return new View(order.id(),a.id(),a.method(),a.state(),a.amount(),a.merchant(),false,"Only confirmed applied amounts count toward the bill.",terminalPolicy(order).enabled(),order.status(),order.cashier(),a.reference(),a.reviewer(),a.reviewedAt(),a.evidence(),a.paymentMode(),a.collectedBy(),a.collectedAt(),a.orderTotal(),a.checkoutUrl(),false,a.currency(),supervisor?a.reason():null);}
  private TenderSummary summary(DraftOrder order){
   var policy=terminalPolicy(order);
   var methods=new ArrayList<>(List.of("CASH"));
@@ -47,7 +47,7 @@ public class PaymentCheckoutService {
   if(terminalAvailable(policy,"CARD"))methods.add("CARD");
   var confirmed=collected(order);
   return new TenderSummary(order.id(),order.status(),order.total(),confirmed,order.total().subtract(confirmed),
-      policy.split(),List.copyOf(methods),tenders(order).stream().map(a->tenderView(order,a)).toList());
+      policy.split(),List.copyOf(methods),tenders(order).stream().map(a->tenderView(order,a,false)).toList());
  }
  private boolean terminalAvailable(BranchPolicyService.Policy policy,String method){
   return policy.enabled()&&policy.merchant(method)!=null&&!policy.merchant(method).isBlank();
@@ -73,7 +73,7 @@ public class PaymentCheckoutService {
   }else{
    if(request.cashReceived()!=null)throw new ResponseStatusException(BAD_REQUEST,"External tender cannot contain cash received");
    if(!terminalAvailable(configured,request.method()))conflict("This outlet does not offer the selected vendor terminal method");
-   attempt=PaymentAttempt.terminal(order.tenant(),id,request.method(),terminalRules.token(configured.merchant(request.method()),80),request.appliedAmount(),order.total(),clock.instant());attempt.command(key,hash);
+   attempt=PaymentAttempt.terminal(order.tenant(),id,request.method(),terminalRules.token(configured.merchant(request.method()),80),request.appliedAmount(),order.total(),configured.currency(),clock.instant());attempt.command(key,hash);
   }
   attempts.saveAndFlush(attempt);if("CASH".equals(attempt.method()))events.publishEvent(new com.saumya.pos.shared.CashTenderRecorded(attempt.id(),order.tenant(),order.branch(),order.session(),id,attempt.cash(),attempt.change()));retail.draftAudit(new PosService.Scope(order.tenant(),order.branch(),username),"TENDER_RECORD",id);
   if("CASH".equals(request.method())&&collected(order).compareTo(order.total())==0)complete(order,attempt,false);
@@ -89,7 +89,7 @@ public class PaymentCheckoutService {
   }
   return summary(order);
  }
- public record View(String orderId,String attemptId,String method,String state,BigDecimal amount,String merchantAccount,boolean mockEnabled,String message,boolean terminalEnabled,String orderStatus,String cashier,String reference,String reviewedBy,Instant reviewedAt,String evidenceReference,String paymentMode,String collectedBy,Instant collectedAt,BigDecimal orderTotal,String checkoutUrl,boolean paymentAvailable){public View(String orderId,String attemptId,String method,String state,BigDecimal amount,String merchantAccount,boolean mockEnabled,String message,boolean terminalEnabled,String orderStatus,String cashier,String reference,String reviewedBy,Instant reviewedAt,String evidenceReference,String paymentMode,String collectedBy,Instant collectedAt){this(orderId,attemptId,method,state,amount,merchantAccount,mockEnabled,message,terminalEnabled,orderStatus,cashier,reference,reviewedBy,reviewedAt,evidenceReference,paymentMode,collectedBy,collectedAt,amount,null,false);}public View(String orderId,String attemptId,String method,String state,BigDecimal amount,String merchantAccount,boolean mockEnabled,String message,boolean terminalEnabled,String orderStatus,String cashier,String reference,String reviewedBy,Instant reviewedAt,String evidenceReference){this(orderId,attemptId,method,state,amount,merchantAccount,mockEnabled,message,terminalEnabled,orderStatus,cashier,reference,reviewedBy,reviewedAt,evidenceReference,null,null,null,amount,null,false);}}
+ public record View(String orderId,String attemptId,String method,String state,BigDecimal amount,String merchantAccount,boolean mockEnabled,String message,boolean terminalEnabled,String orderStatus,String cashier,String reference,String reviewedBy,Instant reviewedAt,String evidenceReference,String paymentMode,String collectedBy,Instant collectedAt,BigDecimal orderTotal,String checkoutUrl,boolean paymentAvailable,String currency,String reviewReason){public View(String orderId,String attemptId,String method,String state,BigDecimal amount,String merchantAccount,boolean mockEnabled,String message,boolean terminalEnabled,String orderStatus,String cashier,String reference,String reviewedBy,Instant reviewedAt,String evidenceReference,String paymentMode,String collectedBy,Instant collectedAt){this(orderId,attemptId,method,state,amount,merchantAccount,mockEnabled,message,terminalEnabled,orderStatus,cashier,reference,reviewedBy,reviewedAt,evidenceReference,paymentMode,collectedBy,collectedAt,amount,null,false,null,null);}public View(String orderId,String attemptId,String method,String state,BigDecimal amount,String merchantAccount,boolean mockEnabled,String message,boolean terminalEnabled,String orderStatus,String cashier,String reference,String reviewedBy,Instant reviewedAt,String evidenceReference){this(orderId,attemptId,method,state,amount,merchantAccount,mockEnabled,message,terminalEnabled,orderStatus,cashier,reference,reviewedBy,reviewedAt,evidenceReference,null,null,null,amount,null,false,null,null);}}
  private void conflict(String reason){throw new ResponseStatusException(CONFLICT,reason);}
  private ResponseStatusException missing(){return new ResponseStatusException(NOT_FOUND,"Payment unavailable");}
     
@@ -152,10 +152,10 @@ public class PaymentCheckoutService {
   return attempt.map(a->new View(order.id(),a.id(),a.method(),a.state(),a.amount(),null,
       online&&"MOCK".equals(a.paymentMode())&&policy.enabled(),message,enabled,order.status(),null,
       a.reference(),null,null,null,a.paymentMode(),null,null,
-      a.orderTotal(),a.checkoutUrl(),available))
+      a.orderTotal(),a.checkoutUrl(),available,null,null))
       .orElseGet(()->new View(order.id(),null,null,"NOT_STARTED",order.total(),null,
           online&&"MOCK".equals(mode)&&policy.enabled(),message,enabled,order.status(),null,
-          null,null,null,null,online?mode:"TERMINAL",null,null,order.total(),null,available));
+          null,null,null,null,online?mode:"TERMINAL",null,null,order.total(),null,available,null,null));
  } public View status(String username,String id){
   var order=owned(username,id,true);
   if(!"ONLINE".equals(order.channel()))throw missing();
@@ -340,43 +340,48 @@ public class PaymentCheckoutService {
    attempts.flush();
    retail.draftAudit(new PosService.Scope(order.tenant(), order.branch(), username), "TERMINAL_TENDER_UNKNOWN", id);
   }
-  return tenderView(order, a);
+  return tenderView(order,a,false);
  }
  
- private DraftOrder supervisorOrder(PosService.Scope scope, String id) {
+ private DraftOrder supervisorOrder(PosService.Scope scope, String id, boolean readOnly) {
   retail.lockOutlet(scope);
   var order = orders.lock(scope.tenant(), id).orElseThrow(this::missing);
   if (!"IN_STORE".equals(order.channel()) || !Objects.equals(order.branch(), scope.branch())) throw missing();
-  // A supervisor may review another cashier's tender only while that exact original
-  // register session is OPEN and both cashier and reviewer assignments remain active.
-  retail.requireOpenForPaymentReview(scope,order.cashier(),order.session());
+  // Both paths require assignment to the original register. Mutations also require an open session.
+  if(readOnly)retail.requireAssignedResourceSession(scope,order.cashier(),order.session(),"POS_TENDER_MANUAL_VERIFY");
+  else retail.requireOpenForPaymentReview(scope,order.cashier(),order.session());
   return order;
  }
  
- public View reviewStatus(String username, String id) {
+ public View reviewStatus(String username, String id, String attemptId) {
   var scope = retail.scope();retail.authorize(scope,username,"POS_TENDER_MANUAL_VERIFY");
-  var order = supervisorOrder(scope, id);
-  return tenderView(order, tenders(order).stream().filter(PaymentAttempt::unresolved).findFirst().orElseGet(() -> tenders(order).getLast()));
+  var order = supervisorOrder(scope,id,true);
+  var terminal = tenders(order).stream().filter(PaymentAttempt::terminal).toList();
+  var selected = attemptId == null
+      ? terminal.stream().filter(PaymentAttempt::unresolved).findFirst().orElse(terminal.isEmpty()?null:terminal.getLast())
+      : terminal.stream().filter(attempt -> attempt.id().equals(attemptId)).findFirst().orElse(null);
+  if(selected==null)throw missing();
+  return tenderView(order,selected,true);
  }
- 
+
  public List<View> awaitingReview(String username) {
   var scope = retail.scope();retail.authorize(scope,username,"POS_TENDER_MANUAL_VERIFY");
   retail.requireAssignedRegisterScope(scope,"POS_TENDER_MANUAL_VERIFY");
   return attempts.awaitingReview(scope.tenant(),scope.branch(),scope.cashier(),
       org.springframework.data.domain.PageRequest.of(0,20)).stream()
-      .map(a -> tenderView(orders.findByTenantIdAndId(scope.tenant(),a.order()).orElseThrow(this::missing),a))
+      .map(a -> tenderView(orders.findByTenantIdAndId(scope.tenant(),a.order()).orElseThrow(this::missing),a,true))
       .toList();
  }
  
  public View finalizeVerified(String username, String id, String attemptId) {
   var scope = retail.scope();retail.authorize(scope,username,"POS_TENDER_MANUAL_VERIFY");
-  var order = supervisorOrder(scope, id);
+  var order = supervisorOrder(scope,id,false);
   var a = tenders(order).stream().filter(t -> t.id().equals(attemptId)).findFirst().orElseThrow(this::missing);
   if (!"PAID".equals(order.status()) && collected(order).compareTo(order.total()) == 0) {
    payable(order, true, scope);
    complete(order, a, false, scope);
   }
-  return tenderView(order, a);
+  return tenderView(order,a,true);
  }
  public record Review(String attemptId,String decision,String reference,String evidence,String reason){}
  
@@ -385,15 +390,15 @@ public class PaymentCheckoutService {
   terminalRules.decision(request.decision());
   String reference = terminalRules.token(request.reference(), 80), evidence = terminalRules.token(request.evidence(), 100), reason = terminalRules.reason(request.reason());
   var scope = retail.scope();retail.authorize(scope,username,"POS_TENDER_MANUAL_VERIFY");
-  var order = supervisorOrder(scope, id);
+  var order = supervisorOrder(scope,id,false);
   terminalRules.independent(order.cashier(), scope.cashier());
   var a = tenders(order).stream().filter(t -> t.id().equals(request.attemptId())).findFirst().orElseThrow(this::missing);
   if(!a.id().equals(request.attemptId())||!a.terminal())throw missing();
   if(a.amount().compareTo(order.total())>0)conflict("Tender amount does not match the original order");
-  if(!a.unresolved()){if(username.equals(a.reviewer())&&reference.equals(a.reference())&&evidence.equals(a.evidence())&&reason.equals(a.reason())&&(("CONFIRM".equals(request.decision())&&"CONFIRMED".equals(a.state()))||("FAIL".equals(request.decision())&&"FAILED".equals(a.state()))))return tenderView(order,a);conflict("Tender already has another verification decision");}
+  if(!a.unresolved()){if(username.equals(a.reviewer())&&reference.equals(a.reference())&&evidence.equals(a.evidence())&&reason.equals(a.reason())&&(("CONFIRM".equals(request.decision())&&"CONFIRMED".equals(a.state()))||("FAIL".equals(request.decision())&&"FAILED".equals(a.state()))))return tenderView(order,a,true);conflict("Tender already has another verification decision");}
   if(!"DRAFT".equals(order.status()))conflict("Tender does not belong to an unresolved draft");
-  if("CONFIRM".equals(request.decision())){a.review(username,request.decision(),reference,evidence,reason,clock.instant());}
-  else{a.review(username,request.decision(),reference,evidence,reason,clock.instant());if(collected(order).signum()==0){stock.release(order.tenant(),id);order.cancel("Terminal payment verified failed: "+reason.substring(0,Math.min(210,reason.length())),clock.instant());orders.flush();}}
-  attempts.flush();retail.draftAudit(scope,"CONFIRM".equals(request.decision())?"TERMINAL_TENDER_CONFIRM":"TERMINAL_TENDER_FAIL",id);return tenderView(order,a);
+  if("CONFIRM".equals(request.decision())){a.review(username,request.decision(),reference,evidence,reason,clock.instant().truncatedTo(java.time.temporal.ChronoUnit.SECONDS));}
+  else{a.review(username,request.decision(),reference,evidence,reason,clock.instant().truncatedTo(java.time.temporal.ChronoUnit.SECONDS));if(collected(order).signum()==0){stock.release(order.tenant(),id);order.cancel("Terminal payment verified failed: "+reason.substring(0,Math.min(210,reason.length())),clock.instant());orders.flush();}}
+  attempts.flush();retail.draftAudit(scope,"CONFIRM".equals(request.decision())?"TERMINAL_TENDER_CONFIRM":"TERMINAL_TENDER_FAIL",id);return tenderView(order,a,true);
  }
 }

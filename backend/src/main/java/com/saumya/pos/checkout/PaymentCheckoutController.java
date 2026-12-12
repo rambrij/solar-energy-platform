@@ -30,7 +30,7 @@ public class PaymentCheckoutController {
  @GetMapping("/api/v1/vendor/pos/payments/awaiting-review") @PreAuthorize("hasAuthority('POS_TENDER_MANUAL_VERIFY')")
  Object awaitingReview(Principal p){return payments.awaitingReview(p.getName());}
  @GetMapping("/api/v1/vendor/pos/payments/review/{id}") @PreAuthorize("hasAuthority('POS_TENDER_MANUAL_VERIFY')")
- Object reviewStatus(Principal p,@PathVariable String id){return payments.reviewStatus(p.getName(),id);}
+ Object reviewStatus(Principal p,@PathVariable String id,@RequestParam(required=false) String attemptId){return payments.reviewStatus(p.getName(),id,attemptId);}
  @PostMapping("/api/v1/vendor/pos/payments/review/{id}") @PreAuthorize("hasAuthority('POS_TENDER_MANUAL_VERIFY')")
  Object review(Principal p,@PathVariable String id,@RequestBody PaymentCheckoutService.Review r){return reviews.review(p.getName(),id,r);}
 }

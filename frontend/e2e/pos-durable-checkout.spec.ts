@@ -7,7 +7,7 @@ const pos = '/api/v1/vendor/pos';
 const reason = 'POS-010 durable tender acceptance';
 
 for (const method of ['UPI', 'CARD'] as const) {
-  test(`POS-010 and POS-012 recover a verified vendor ${method} and cash sale${method === 'CARD' ? ' and enforce POS-013/POS-014 tender and drawer totals' : ''}`, async ({ page, browser }) => {
+  test(`POS-010 and POS-012 recover an unknown vendor ${method} tender (POS-015)${method === 'CARD' ? ' and enforce POS-013/POS-014 tender and drawer totals' : ''}`, async ({ page, browser }) => {
     test.setTimeout(120_000);
     const otherMethod = method === 'UPI' ? 'CARD' : 'UPI';
     const merchant = 'fixture-' + method.toLowerCase() + '-terminal';
@@ -99,20 +99,25 @@ for (const method of ['UPI', 'CARD'] as const) {
       const { attemptId } = pending.tenders[0];
       expect(pending).toMatchObject({ orderStatus: 'DRAFT', confirmed: 0, remaining: 12,
         tenders: [{ attemptId, method, merchantAccount: merchant, state: 'PENDING_VERIFICATION',
-          mockEnabled: false, paymentAvailable: false }] });
+          mockEnabled: false, paymentAvailable: false, currency: original.currency }] });
       await expect(tenderPanel.getByText('Vendor terminal ' + merchant, { exact: false })).toBeVisible();
       await expect(tenderPanel.getByText(/External payment is awaiting independent verification/)).toBeVisible();
+      await expect(selector).toBeDisabled();
+      await tenderPanel.getByRole('button', { name: 'Mark ' + method + ' outcome unknown' }).click();
+      await expect(tenderPanel.getByText(new RegExp(method + ' · UNKNOWN_RECONCILIATION_REQUIRED'))).toBeVisible();
       await expect(selector).toBeDisabled();
 
       await till.reload();
       const replay = await apiAs(till, cashier, tenderPath, 'POST', tender, terminalKey);
       expect(replay.status).toBe(200);
-      expect(replay.body).toEqual(pending);
+      expect(replay.body).toMatchObject({ orderStatus: 'DRAFT', confirmed: 0,
+        tenders: [{ attemptId, state: 'UNKNOWN_RECONCILIATION_REQUIRED' }] });
       expect((await apiAs(till, cashier, tenderPath, 'POST', { ...tender, appliedAmount: 8 }, terminalKey)).status).toBe(409);
 
       const finalizeKey = randomUUID();
       const finalize = () => apiAs(till, cashier, sale + '/finalize', 'POST', {}, finalizeKey);
       expect((await finalize()).status).toBe(409);
+      expect((await apiAs(till, cashier, tenderPath, 'POST', { method, appliedAmount: 7 }, randomUUID())).status).toBe(409);
       expect((await apiAs(till, cashier, sale + '/tenders', 'POST',
         { method: 'CASH', appliedAmount: 12, cashReceived: 12 }, randomUUID())).status).toBe(409);
       expect((await apiAs(till, cashier, pos + '/receipts/' + id)).status).toBe(404);
@@ -121,9 +126,16 @@ for (const method of ['UPI', 'CARD'] as const) {
         evidence: 'evidence-' + suffix, reason };
       const reviewPath = pos + '/payments/review/' + id;
       expect((await apiAs(till, cashier, reviewPath, 'POST', evidence)).status).toBe(403);
+      const unresolved = await apiAs(page, admin, pos + '/payments/awaiting-review');
+      expect(unresolved.status).toBe(200);
+      expect(unresolved.body).toContainEqual(expect.objectContaining({
+        attemptId, state: 'UNKNOWN_RECONCILIATION_REQUIRED',
+      }));
       const verified = await apiAs(page, admin, reviewPath, 'POST', evidence);
       expect(verified.status, JSON.stringify(verified.body)).toBe(200);
-      expect(verified.body).toMatchObject({ state: 'CONFIRMED', orderStatus: 'DRAFT', reference: evidence.reference });
+      expect(verified.body).toMatchObject({ state: 'CONFIRMED', orderStatus: 'DRAFT', reference: evidence.reference,
+        reviewedBy: demo.vendorAdmin.username, evidenceReference: evidence.evidence, reviewReason: reason });
+      expect(Number.isFinite(Date.parse(verified.body.reviewedAt))).toBe(true);
       expect((await finalize()).status).toBe(409);
 
       const cash = { method: 'CASH', appliedAmount: 5, cashReceived: 6 };
@@ -150,6 +162,10 @@ for (const method of ['UPI', 'CARD'] as const) {
       await expect(till.getByRole('region', { name: 'Sale receipt' })
         .getByText('Terminal payment reference: ' + evidence.reference, { exact: true })).toBeVisible();
 
+      const audit = await apiAs(page, admin, reviewPath);
+      expect(audit.status).toBe(200);
+      expect(audit.body).toMatchObject({ attemptId, method, state: 'CONFIRMED', currency: original.currency,
+        reviewedAt: verified.body.reviewedAt, reviewReason: reason });
       await expectAvailableStock(3);
       const adminSession = await openOrResume(page, admin, reviewer.registerIds[0]);
       const reserveRemaining = () => apiAs(page, admin, draftPath, 'POST', {
@@ -264,6 +280,16 @@ for (const method of ['UPI', 'CARD'] as const) {
           expect(tender.collectedBy).toBe(demo.cashier.username);
           expect(Number.isFinite(Date.parse(tender.collectedAt))).toBe(true);
         }
+        await page.goto('/vendor/pos/terminal-verification');
+        const reconciliation = page.getByRole('region', { name: 'Supervisor terminal verification' });
+        await reconciliation.getByLabel('Terminal order reference').fill(reserved.body.id);
+        await reconciliation.getByLabel('Terminal attempt reference (optional)').fill(cardAttempt.attemptId);
+        await reconciliation.getByRole('button', { name: 'Find terminal tender' }).click();
+        await expect(reconciliation.getByText('Verified by ' + demo.vendorAdmin.username, { exact: false }))
+          .toContainText('Evidence declined-' + suffix + ' · Result failed-' + suffix + ' · Reason ' + reason);
+        await expect(reconciliation.getByText('CARD · FAILED · 5.00 ' + original.currency, { exact: false })).toBeVisible();
+        await expect(reconciliation.getByLabel('Verified outcome')).toBeDisabled();
+
         const after = await expectDrawer(9.02, 0.84, 8.18);
         expect((await apiAs(page, admin, reviewerDrawerPath)).body).toEqual(reviewerBefore.body);
         await till.goto('/vendor/pos/register');

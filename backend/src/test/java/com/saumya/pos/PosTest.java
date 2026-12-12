@@ -724,11 +724,14 @@ class PosTest {
       .containsEntry("session_id",null).containsEntry("stock_branch_id",1L).containsEntry("customer_id",100L)
       .containsEntry("sales_channel","ONLINE").containsEntry("status","PAID");
   assertThatThrownBy(() -> update("UPDATE orders SET customer_id=NULL WHERE id=?",online.id()))
-      .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+      .isInstanceOf(org.springframework.dao.DataAccessException.class)
+      .hasMessageMatching("(?is).*chk_order_channel_context.*");
   assertThatThrownBy(() -> update("UPDATE orders SET session_id=NULL WHERE id=?",guestId))
-      .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+      .isInstanceOf(org.springframework.dao.DataAccessException.class)
+      .hasMessageMatching("(?is).*chk_order_channel_context.*");
   assertThatThrownBy(() -> update("UPDATE orders SET cashier='bob' WHERE id=?",guestId))
-      .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+      .isInstanceOf(org.springframework.dao.DataAccessException.class)
+      .hasMessageMatching("(?is).*orders_ibfk_1.*");
 
   var customer = user("customer").authorities(()->"CUSTOMER");
   mvc.perform(get("/api/v1/customer/orders/"+guestId).with(customer)).andExpect(status().isNotFound());

@@ -17,11 +17,13 @@ async function openAdminRegister(page: Page, token: string, username: string): P
   return registerId;
 }
 
-test('POS-006 and POS-008 share pricing while preserving POS and online order scope', async ({ page, browser, request }) => {
+test('POS-006, POS-008 and POS-009 preserve shared pricing, order scope and item snapshots', async ({ page, browser, request }) => {
   test.setTimeout(150_000);
   const admin = await signIn(page, demo.vendorAdmin.username, demo.vendorAdmin.password);
   const suffix = randomUUID().slice(0, 8);
-  const product = await createStockedProduct(page, admin, 'POS006-' + suffix, 7.49, reason, { taxRate: 9.2 });
+  const description = 'Monocrystalline panel with a black frame.';
+  const revisedDescription = 'Updated panel specification.';
+  const product = await createStockedProduct(page, admin, 'POS006-' + suffix, 7.49, reason, { taxRate: 9.2, description });
   const promotion = await apiAs(page, admin, '/api/v1/vendor/catalog/products/' + product.id + '/promotion', 'PUT',
     { percent: 50, reason });
   expect(promotion.status, JSON.stringify(promotion.body)).toBe(200);
@@ -85,12 +87,15 @@ test('POS-006 and POS-008 share pricing while preserving POS and online order sc
   const posResponse = await posSale;
   expect(posResponse.status(), await posResponse.text()).toBe(200);
   const paidPos = await posResponse.json();
-  expect(paidPos).toMatchObject({ customer_id: null, sales_channel: 'IN_STORE', total: 4.10, items: [{ name: product.name, price: 3.75, list_price: 7.49,
+  expect(paidPos).toMatchObject({ customer_id: null, sales_channel: 'IN_STORE', total: 4.10, items: [{ name: product.name, description, price: 3.75, list_price: 7.49,
     discount: 3.74, tax_rate: 9.2, tax: 0.35, total: 4.10 }] });
 
+  await expect(page.getByRole('region', { name: 'Sale receipt' }).getByText(description, { exact: true })).toBeVisible();
   const inStoreOrder = await apiAs(page, admin, pos + '/orders/' + paidPos.id);
   expect(inStoreOrder.status).toBe(200);
   expect(inStoreOrder.body.order).toMatchObject({ id: paidPos.id, channel: 'IN_STORE', status: 'PAID' });
+  expect(inStoreOrder.body.items).toMatchObject([{ description, productId: product.id, unitPrice: 3.75,
+    tax: 0.35, discount: 3.74, total: 4.10 }]);
   expect((await request.get(drafts)).status()).toBe(401);
 
   const foreignContext = await browser.newContext();
@@ -103,6 +108,10 @@ test('POS-006 and POS-008 share pricing while preserving POS and online order sc
     expect(foreignSearch.status, JSON.stringify(foreignSearch.body)).toBe(200);
     expect(foreignSearch.body.items).toMatchObject([{ id: foreignProduct.id, price: 99 }]);
     expect((await apiAs(foreignPage, foreignAdmin, scanPath)).status).toBe(404);
+    const foreignLine = await apiAs(page, admin, pos + '/sales', 'POST', {
+      sessionId: adminSession.id, items: [{ productId: foreignProduct.id, quantity: 1 }], cashReceived: 100,
+    }, randomUUID());
+    expect(foreignLine.status).toBe(404);
     expect((await apiAs(foreignPage, foreignAdmin, pos + '/orders/' + paidPos.id)).status).toBe(404);
     expect((await request.get(storefront + '/products/' + foreignProduct.id)).status()).toBe(404);
     expect((await request.get('/api/v1/marketplace/vendors/helio-rural/catalogue' + query)).status()).toBe(404);
@@ -166,8 +175,11 @@ test('POS-006 and POS-008 share pricing while preserving POS and online order sc
       await otherCustomerContext.close();
     }
 
+    const changedPromotion = await apiAs(page, admin, '/api/v1/vendor/catalog/products/' + product.id + '/promotion',
+      'PUT', { percent: 15, reason });
+    expect(changedPromotion.status).toBe(200);
     const archived = await apiAs(page, admin, '/api/v1/vendor/products/' + product.id, 'PUT', {
-      sku: product.sku, name: product.name, price: 12, taxRate: 18, published: false,
+      sku: product.sku, name: product.name + ' revised', description: revisedDescription, price: 12, taxRate: 18, published: false,
       expectedVersion: product.version, reason,
     });
     expect(archived.status, JSON.stringify(archived.body)).toBe(200);
@@ -186,6 +198,16 @@ test('POS-006 and POS-008 share pricing while preserving POS and online order sc
     const recoveredOnline = await apiAs(customerPage, customer, onlineReceiptPath);
     expect(recoveredPos.status).toBe(200);
     expect(recoveredPos.body.items).toEqual(paidPos.items);
+    const copy = await apiAs(page, admin, pos + '/receipts/' + paidPos.id + '/reprint', 'POST', {});
+    expect(copy.status).toBe(200);
+    expect(copy.body.items).toEqual(paidPos.items);
+    await page.goto('/vendor/pos/sales-history');
+    await page.getByLabel('Order reference or receipt').fill(paidPos.id);
+    await page.getByRole('button', { name: /Load order history|Apply history filters/ }).click();
+    await page.getByRole('button', { name: 'Open receipt ' + paidPos.receipt_number, exact: true }).click();
+    const savedReceipt = page.getByRole('region', { name: 'Sale receipt' });
+    await expect(savedReceipt.getByText(description, { exact: true })).toBeVisible();
+    await expect(savedReceipt.getByText(revisedDescription, { exact: true })).toHaveCount(0);
     expect(recoveredOnline.status).toBe(200);
     expect(recoveredOnline.body.items).toEqual(paidOnline.body.items);
   } finally {

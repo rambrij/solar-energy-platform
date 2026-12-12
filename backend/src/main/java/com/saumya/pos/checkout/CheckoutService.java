@@ -74,7 +74,7 @@ public class CheckoutService {
     }
     public record Cash(@NotNull @DecimalMin("0.00") @Digits(integer=12,fraction=2) BigDecimal cashReceived) {}
     public record Cancel(@NotBlank @Size(max=250) String reason) {}
-    public record Line(long productId,String name,int quantity,BigDecimal unitPrice,BigDecimal taxRate,BigDecimal tax,BigDecimal total,BigDecimal listPrice,BigDecimal discount) {}
+    public record Line(long productId,String name,int quantity,BigDecimal unitPrice,BigDecimal taxRate,BigDecimal tax,BigDecimal total,BigDecimal listPrice,BigDecimal discount,String description) {}
     public record PackageLine(long packageId,String sku,String name,String brand,String systemType,boolean batteryIncluded,
         int quantity,BigDecimal unitPrice,BigDecimal taxRate,BigDecimal tax,BigDecimal total,String warrantySummary,
         String technicalSpecifications,String description,BigDecimal systemCapacityKw) {}
@@ -105,7 +105,7 @@ public class CheckoutService {
             &&!expired&&"DRAFT".equals(order.status())&&order.exchangeReturnId()==null;
         return new Draft(order.id(),catalogue.vendor(order.tenant()).name(),order.channel(),order.status(),
             order.expires(),order.total(),stored(order).stream().map(l->new Line(l.product(),l.name(),l.quantity(),
-            l.price(),l.rate(),l.tax(),l.total(),l.listPrice(),l.discount())).toList(),paymentAvailable,
+            l.price(),l.rate(),l.tax(),l.total(),l.listPrice(),l.discount(),l.description())).toList(),paymentAvailable,
             order.exchangeReturnId()==null?recoveryPolicy.message(order.status(),expired):"Exchange replacement reservation",
             order.session(),expired,packageLines(order),order.exchangeReturnId());
     }
@@ -375,7 +375,7 @@ public class CheckoutService {
             var product = quote.product();
             var amount = priced.get(i);
             var line = new DraftLine(tenant,id,product.id(),product.name(),quote.quantity(),product.price(),
-                    product.taxRate(),amount.tax(),amount.total(),product.listPrice(),product.discountPercent());
+                    product.taxRate(),amount.tax(),amount.total(),product.listPrice(),product.discountPercent(),product.description());
             line.manualDiscount(amount.manualDiscount(),amount.tax(),amount.total());
             saved.add(line);
             total = total.add(amount.total());

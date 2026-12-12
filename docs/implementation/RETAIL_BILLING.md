@@ -28,6 +28,8 @@ Marketplace listings, public detail, cart preview, online reservations, direct g
 
 V10 backfills existing order lines to list_price=price and discount=0. The schema enforces list_price>=price, nonnegative savings, percentage limits and savings=(list_price-price)×quantity. Migration tests retain legacy closed sessions and a paid order/item. New tenant-owned category/promotion tables do not reset existing catalogue, balances or financial records. Paid-only reporting sums saved line discounts separately from tax and quantity, avoiding order-total fan-out and double counting. It does not add savings back into cash or paid totals.
 
+Product editors can save an optional description of up to 1,000 characters. Send an empty description to clear it. Checkout copies the description with the rest of the priced line when it creates the order. Receipt recovery, history and PDF copies use the saved line. V6 leaves descriptions null for legacy lines because the original description is unknown.
+
 ## Retail interaction
 
 The storefront uses a category rail, compact product grid, prominent search, offer/list-price labels, one-vendor cart panel and three checkout steps. Category filtering and stock/price sorting do not request customer identity or reserve stock. Existing explicit vendor-switch confirmation, archived carts, order history and reservation recovery remain in place. Checkout remains an unpaid online reservation until approved vendor payment/fulfilment integration is configured.

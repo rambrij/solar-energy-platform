@@ -700,6 +700,24 @@ class PosTest {
   update("UPDATE employees SET enabled=FALSE WHERE username='alice'");
   mvc.perform(get("/api/v1/vendor/pos/products").header("Authorization","Bearer "+login.accessToken())).andExpect(status().isUnauthorized());
  }
+ @Test void reservedPosLineRetainsItsDescriptionAndRejectsForeignProductReferences() {
+  update("UPDATE products SET description='Original panel description' WHERE tenant_id=1 AND id=1");
+  var draft = as("alice", () -> checkout.pos("alice","pos009-description",posDraft()));
+  assertThat(draft.items().getFirst().description()).isEqualTo("Original panel description");
+  assertThatThrownBy(() -> update("UPDATE order_items SET product_id=2 WHERE tenant_id=1 AND order_id=?",draft.id()))
+      .isInstanceOf(org.springframework.dao.DataAccessException.class)
+      .hasMessageMatching("(?is).*order_items_ibfk_2.*");
+  update("UPDATE products SET name='Renamed panel',description='New catalogue copy' WHERE tenant_id=1 AND id=1");
+  as("alice", () -> checkout.finalizeCash("alice",draft.id(),new BigDecimal("120")));
+  assertThat(db.queryForMap("""
+      SELECT product_id,name,description_snapshot,price,tax,discount
+      FROM order_items WHERE tenant_id=1 AND order_id=?
+      """,draft.id())).containsEntry("product_id",1L).containsEntry("name","Panel")
+      .containsEntry("description_snapshot","Original panel description")
+      .containsEntry("price",new BigDecimal("100.00")).containsEntry("tax",new BigDecimal("10.00"))
+      .containsEntry("discount",new BigDecimal("0.00"));
+ }
+
  @Test void ordersPersistChannelSpecificIdentityAndRejectMismatchedScope() throws Exception {
   configureOnline();
   update("UPDATE inventory SET quantity=4 WHERE tenant_id=1 AND branch_id=1 AND product_id=1");

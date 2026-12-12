@@ -65,7 +65,7 @@ class MarketplaceRequestContextTest {
         Long packageId="package".equals(kind)?8L:null;
         if(productId!=null) {
             var product=new CatalogService.ProductInfo(7,"P7",null,"Mono panel",BigDecimal.TEN,
-                BigDecimal.ZERO,true,true,BigDecimal.TEN,BigDecimal.ZERO,2L,"Panels",null);
+                BigDecimal.ZERO,true,true,BigDecimal.TEN,BigDecimal.ZERO,2L,"Panels",null,null);
             when(catalogue.published(71,7)).thenReturn(product);
         }
         if(packageId!=null) {

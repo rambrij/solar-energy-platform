@@ -31,7 +31,7 @@ class P202MysqlPersistenceIntegrationTest {
             flyway.validate();
 
             var applied = Arrays.stream(flyway.info().applied()).toList();
-            assertThat(applied).hasSize(5);
+            assertThat(applied).hasSize(6);
             assertThat(applied.get(0).getScript()).isEqualTo("V1__base_schema.sql");
             assertThat(applied.get(0).getVersion().getVersion()).isEqualTo("1");
 
@@ -41,7 +41,7 @@ class P202MysqlPersistenceIntegrationTest {
             flyway.validate();
             assertThat(Arrays.stream(flyway.info().applied())
                     .map(migration -> migration.getVersion().getVersion()).toList())
-                    .containsExactly("1", "2", "3", "4", "5");
+                    .containsExactly("1", "2", "3", "4", "5", "6");
         });
     }
 
@@ -61,11 +61,24 @@ class P202MysqlPersistenceIntegrationTest {
                     VALUES('legacy-online',998001,998002,'ONLINE','legacy-order-key',REPEAT('f',64),10.00,FALSE)
                     """);
 
-            assertThat(flyway(url, user, password, schema).migrate().migrationsExecuted).isEqualTo(1);
+            db.update("""
+                    INSERT INTO products(id,tenant_id,sku,name,price,tax_rate,published)
+                    VALUES(998003,998001,'LEGACY-998003','Legacy panel',10.00,0,TRUE)
+                    """);
+            db.update("""
+                    INSERT INTO order_items(tenant_id,order_id,product_id,name,quantity,price,tax_rate,tax,total,list_price)
+                    VALUES(998001,'legacy-online',998003,'Saved legacy panel',1,10,0,0,10,10)
+                    """);
+            assertThat(flyway(url, user, password, schema).migrate().migrationsExecuted).isEqualTo(2);
             assertThat(db.queryForObject("""
                     SELECT COUNT(*) FROM orders
                     WHERE id='legacy-online' AND tenant_id=998001 AND customer_id=998002
                     AND branch_id IS NULL AND cashier IS NULL AND session_id IS NULL AND stock_branch_id IS NULL
+                    """, Long.class)).isEqualTo(1);
+            assertThat(db.queryForObject("""
+                    SELECT COUNT(*) FROM order_items
+                    WHERE tenant_id=998001 AND order_id='legacy-online' AND name='Saved legacy panel'
+                    AND description_snapshot IS NULL
                     """, Long.class)).isEqualTo(1);
             assertThatThrownBy(() -> db.update("DELETE FROM tenants WHERE id=998001"))
                     .hasMessageContaining("fk_orders_tenant");

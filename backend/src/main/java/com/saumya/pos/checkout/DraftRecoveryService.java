@@ -58,6 +58,6 @@ public class DraftRecoveryService {
  private Recovery view(DraftOrder order){
   em.refresh(order,jakarta.persistence.LockModeType.PESSIMISTIC_READ);
   boolean expired=policy.expired(order.status(),order.expires(),clock.instant());
-  return new Recovery(order.id(),catalog.vendor(order.tenant()).name(),order.channel(),order.status(),order.expires(),order.total(),lines.lockedLines(order.tenant(),order.id()).stream().map(l->new CheckoutService.Line(l.product(),l.name(),l.quantity(),l.price(),l.rate(),l.tax(),l.total(),l.listPrice(),l.discount())).toList(),order.session(),expired,policy.message(order.status(),expired),order.exchangeReturnId());
+  return new Recovery(order.id(),catalog.vendor(order.tenant()).name(),order.channel(),order.status(),order.expires(),order.total(),lines.lockedLines(order.tenant(),order.id()).stream().map(l->new CheckoutService.Line(l.product(),l.name(),l.quantity(),l.price(),l.rate(),l.tax(),l.total(),l.listPrice(),l.discount(),l.description())).toList(),order.session(),expired,policy.message(order.status(),expired),order.exchangeReturnId());
  }
 }

@@ -2033,3 +2033,4 @@ tbody tr:hover { background: #fbfcfd; }
 @media (max-width: 600px) {
   .checkout-address button { width: 100%; }
 }
+.line-description{font-weight:400;color:var(--muted);white-space:pre-wrap;overflow-wrap:anywhere}

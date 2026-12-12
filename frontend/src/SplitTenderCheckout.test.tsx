@@ -7,7 +7,7 @@ vi.mock('./api',()=>({api:vi.fn(),ApiError:class extends Error{constructor(publi
 vi.mock('./session',()=>({useSession:vi.fn()}));
 beforeEach(()=>{vi.mocked(useSession).mockReturnValue({status:'authenticated',loading:false,refreshing:false,account:{username:'cashier',tenantId:1,branchId:10,membershipId:'1:cashier',actorType:'VENDOR',permissions:['POS_SALE_CREATE','POS_TENDER_CASH_RECORD','POS_TENDER_EXTERNAL_RECORD'],availableActorTypes:['VENDOR']},error:null} as ReturnType<typeof useSession>);});
 afterEach(()=>{cleanup();sessionStorage.clear();vi.resetAllMocks();});
-const balance={orderId:'sale-1',orderStatus:'DRAFT',total:110,confirmed:0,remaining:110,splitEnabled:true,tenders:[]};
+const balance={orderId:'sale-1',orderStatus:'DRAFT',total:110,confirmed:0,remaining:110,splitEnabled:true,availableMethods:['CASH','UPI','CARD'],tenders:[]};
 it('records partial cash with change and keeps sale unpaid',async()=>{
  const complete=vi.fn();vi.mocked(api).mockImplementation(async(_path,body)=>body?{...balance,confirmed:40,remaining:70,tenders:[{attemptId:'cash-1',method:'CASH',state:'CONFIRMED',amount:40}]}:balance);
  render(<SplitTenderCheckout orderId="sale-1" onComplete={complete} onBusyChange={vi.fn()}/>);fireEvent.click(screen.getByText('Load tender balance'));await screen.findByText('DRAFT · Paid 0.00 · Remaining 110.00');
@@ -42,4 +42,13 @@ it('does not expose tender methods or retry without the matching operation permi
  expect(screen.queryByLabelText('Amount applied')).toBeNull();
  expect(screen.queryByText('Prepare vendor terminal tender')).toBeNull();
  expect(api).toHaveBeenCalledTimes(1);
+});
+
+it('offers only tender methods configured at the outlet',async()=>{
+ vi.mocked(api).mockResolvedValue({...balance,availableMethods:['CASH','CARD']});
+ render(<SplitTenderCheckout orderId="sale-1" onComplete={vi.fn()} onBusyChange={vi.fn()}/>);
+ fireEvent.click(screen.getByText('Load tender balance'));
+ await screen.findByRole('option',{name:'Vendor card terminal'});
+ expect(screen.queryByRole('option',{name:'Vendor UPI / QR'})).toBeNull();
+ expect(screen.getByRole('option',{name:'Cash'})).toBeTruthy();
 });

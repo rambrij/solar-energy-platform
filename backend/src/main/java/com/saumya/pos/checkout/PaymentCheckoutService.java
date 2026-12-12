@@ -36,11 +36,22 @@ public class PaymentCheckoutService {
  private final PaymentPolicy policy;private final CustomerAccess customers;private final CatalogService catalogue;private final InventoryService stock;private final PosService retail;private final Clock clock;
  public PaymentCheckoutService(DraftRepository orders,DraftLineRepository lines,PaymentAttemptRepository attempts,PaymentPolicy policy,CustomerAccess customers,CatalogService catalogue,InventoryService stock,PosService retail,Clock clock){this.orders=orders;this.lines=lines;this.attempts=attempts;this.policy=policy;this.customers=customers;this.catalogue=catalogue;this.stock=stock;this.retail=retail;this.clock=clock;}
  public record TenderRequest(@jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Pattern(regexp="CASH|UPI|CARD") String method,@jakarta.validation.constraints.NotNull @jakarta.validation.constraints.DecimalMin("0.00") @jakarta.validation.constraints.Digits(integer=12,fraction=2) BigDecimal appliedAmount,@jakarta.validation.constraints.DecimalMin("0.00") @jakarta.validation.constraints.Digits(integer=12,fraction=2) BigDecimal cashReceived){}
- public record TenderSummary(String orderId,String orderStatus,BigDecimal total,BigDecimal confirmed,BigDecimal remaining,boolean splitEnabled,List<View> tenders){}
+ public record TenderSummary(String orderId,String orderStatus,BigDecimal total,BigDecimal confirmed,BigDecimal remaining,boolean splitEnabled,List<String> availableMethods,List<View> tenders){}
  private List<PaymentAttempt> tenders(DraftOrder order){return attempts.findAllByTenantAndOrderOrderByCreatedAscIdAsc(order.tenant(),order.id());}
  private BigDecimal collected(DraftOrder order){return tenders(order).stream().filter(a->"CONFIRMED".equals(a.state())).map(PaymentAttempt::amount).reduce(BigDecimal.ZERO,BigDecimal::add);}
  private View tenderView(DraftOrder order,PaymentAttempt a){return new View(order.id(),a.id(),a.method(),a.state(),a.amount(),a.merchant(),false,"Only confirmed applied amounts count toward the bill.",terminalPolicy(order).enabled(),order.status(),order.cashier(),a.reference(),a.reviewer(),a.reviewedAt(),a.evidence(),a.paymentMode(),a.collectedBy(),a.collectedAt(),a.orderTotal(),a.checkoutUrl(),false);}
- private TenderSummary summary(DraftOrder order){var confirmed=collected(order);return new TenderSummary(order.id(),order.status(),order.total(),confirmed,order.total().subtract(confirmed),terminalPolicy(order).split(),tenders(order).stream().map(a->tenderView(order,a)).toList());}
+ private TenderSummary summary(DraftOrder order){
+  var policy=terminalPolicy(order);
+  var methods=new ArrayList<>(List.of("CASH"));
+  if(terminalAvailable(policy,"UPI"))methods.add("UPI");
+  if(terminalAvailable(policy,"CARD"))methods.add("CARD");
+  var confirmed=collected(order);
+  return new TenderSummary(order.id(),order.status(),order.total(),confirmed,order.total().subtract(confirmed),
+      policy.split(),List.copyOf(methods),tenders(order).stream().map(a->tenderView(order,a)).toList());
+ }
+ private boolean terminalAvailable(BranchPolicyService.Policy policy,String method){
+  return policy.enabled()&&policy.merchant(method)!=null&&!policy.merchant(method).isBlank();
+ }
  public record ReceiptTender(String method,BigDecimal appliedAmount,BigDecimal orderTotal,BigDecimal cashReceived,BigDecimal changeGiven,String reference,String paymentMode,String collectedBy,Instant collectedAt){public ReceiptTender(String method,BigDecimal appliedAmount,BigDecimal cashReceived,BigDecimal changeGiven,String reference){this(method,appliedAmount,appliedAmount,cashReceived,changeGiven,reference,null,null,null);}}
  public TenderSummary tenderStatus(String username,String id){return summary(owned(username,id,false));}
  public TenderSummary tender(String username,String id,String key,TenderRequest request){
@@ -61,7 +72,7 @@ public class PaymentCheckoutService {
    attempt=PaymentAttempt.cash(order.tenant(),id,order.total(),request.appliedAmount(),received,key,hash,username,clock.instant());
   }else{
    if(request.cashReceived()!=null)throw new ResponseStatusException(BAD_REQUEST,"External tender cannot contain cash received");
-   if(!configured.enabled())conflict("Manual terminal verification is disabled");
+   if(!terminalAvailable(configured,request.method()))conflict("This outlet does not offer the selected vendor terminal method");
    attempt=PaymentAttempt.terminal(order.tenant(),id,request.method(),terminalRules.token(configured.merchant(request.method()),80),request.appliedAmount(),order.total(),clock.instant());attempt.command(key,hash);
   }
   attempts.saveAndFlush(attempt);if("CASH".equals(attempt.method()))events.publishEvent(new com.saumya.pos.shared.CashTenderRecorded(attempt.id(),order.tenant(),order.branch(),order.session(),id,attempt.cash(),attempt.change()));retail.draftAudit(new PosService.Scope(order.tenant(),order.branch(),username),"TENDER_RECORD",id);

@@ -1,6 +1,7 @@
 import {useEffect,useRef,useState} from 'react';
 import {api,ApiError} from './api';
 import {useSession} from './session';
+import {assessCash,formatCash,parseCash} from './cashTenderMath';
 type Tender={attemptId:string;method:string;state:string;amount:number;reference?:string;merchantAccount?:string};
 type Balance={orderId:string;orderStatus:string;total:number;confirmed:number;remaining:number;splitEnabled:boolean;availableMethods:string[];tenders:Tender[]};
 const methodLabels:Record<string,string>={CASH:'Cash',UPI:'Vendor UPI / QR',CARD:'Vendor card terminal'};
@@ -18,7 +19,7 @@ export default function SplitTenderCheckout({orderId,disabled=false,reservationE
  const [pending,setPending]=useState<Command|undefined>(()=>{try{return JSON.parse(sessionStorage.getItem(storageKey)??'null')??undefined;}catch{return undefined;}});
  const alive=useRef(true);useEffect(()=>{alive.current=true;return()=>{alive.current=false;};},[]);
   function accept(value:Balance){if(value.orderId!==orderId||!Array.isArray(value.tenders))throw Error('Tender response mismatch');setBalance(value);if(value.orderStatus==='PAID')onComplete();}
- async function load(){setBusy(true);onBusyChange(true);setError('');try{const value=await api(`/sales/${encodeURIComponent(orderId)}/tenders`);if(alive.current)accept(value);}catch{if(alive.current)setError('Tender status unavailable. Check connection and permission before taking payment.');}finally{if(alive.current){setBusy(false);onBusyChange(false);}}}
+ async function load(){setBusy(true);onBusyChange(true);setError('');try{const value=await api(`/sales/${encodeURIComponent(orderId)}/tenders`);if(alive.current)accept(value);}catch{if(alive.current){setBalance(undefined);setError('Tender status unavailable. Check connection and permission before taking payment.');}}finally{if(alive.current){setBusy(false);onBusyChange(false);}}}
  async function post(command:Command){
   if(!canRecordMethod(command.body.method)){setError(command.body.method==='CASH'?'POS_TENDER_CASH_RECORD permission is required.':'POS_TENDER_EXTERNAL_RECORD permission is required.');return;}
   try{sessionStorage.setItem(storageKey,JSON.stringify(command));}catch{setError('Cannot save retry details. No payment request was submitted.');return;}
@@ -34,8 +35,13 @@ export default function SplitTenderCheckout({orderId,disabled=false,reservationE
  const methods=(balance?.availableMethods??[]).filter(value=>Object.hasOwn(methodLabels,value)&&canRecordMethod(value));
  const method=methods.includes(preferredMethod)?preferredMethod:(methods[0]??'');
  const unresolved=balance?.tenders.some(t=>['PENDING_VERIFICATION','UNKNOWN_RECONCILIATION_REQUIRED'].includes(t.state));
- const validAmount=/^\d+(\.\d{1,2})?$/.test(amount)&&Number(amount)>=0&&Number(amount)<=Number(balance?.remaining??-1)&&(Number(amount)>0||Number(balance?.total)===0);
- const validCash=method!=='CASH'||(/^\d+(\.\d{1,2})?$/.test(cash)&&Number(cash)>=Number(amount));
+ const appliedCents=parseCash(amount);
+ const remainingCents=balance?assessCash('',Number(balance.remaining)).dueCents:null;
+ const validAmount=appliedCents!==null&&remainingCents!==null&&appliedCents<=remainingCents&&
+   (appliedCents>0||Number(balance?.total)===0);
+ const receivedCents=parseCash(cash);
+ const changeCents=receivedCents!==null&&appliedCents!==null&&receivedCents>=appliedCents?receivedCents-appliedCents:null;
+ const validCash=method!=='CASH'||changeCents!==null;
  return <section className="split-tender-checkout" aria-label={`Tenders for ${orderId}`} aria-busy={busy}>
   <h3>Payments and split tender</h3><p>Cash and terminal payments belong directly to this vendor. Only confirmed applied amounts count toward the bill.</p>
   {error&&<p role="alert">{error}</p>}<button className="secondary" disabled={busy} onClick={()=>void load()}>Load tender balance</button>
@@ -50,9 +56,9 @@ export default function SplitTenderCheckout({orderId,disabled=false,reservationE
    {methods.length>0&&<fieldset disabled={busy||disabled||(reservationExpired&&Number(balance.confirmed)<=0)||!!pending||unresolved||balance.orderStatus!=='DRAFT'}>
     <label>Tender method<select value={method} onChange={e=>setPreferredMethod(e.target.value)}>{methods.map(value=><option key={value} value={value}>{methodLabels[value]}</option>)}</select></label>
     <label>Amount applied<input inputMode="decimal" value={amount} onChange={e=>setAmount(e.target.value)}/></label>
-    {method==='CASH'&&canRecordCash&&<><label>Tender cash received<input inputMode="decimal" value={cash} onChange={e=>setCash(e.target.value)}/></label><p>Change {validAmount&&validCash?(Number(cash)-Number(amount)).toFixed(2):'—'}</p></>}
+    {method==='CASH'&&canRecordCash&&<><label>Tender cash received<input inputMode="decimal" value={cash} onChange={e=>setCash(e.target.value)}/></label><p>Change {validAmount&&changeCents!==null?formatCash(changeCents):'—'}</p></>}
     {!balance.splitEnabled&&<p>This outlet requires one tender for the full remaining amount.</p>}
-    <button disabled={!canRecordMethod(method)||!validAmount||!validCash||(!balance.splitEnabled&&Number(amount)!==Number(balance.remaining))} onClick={()=>void post({key:crypto.randomUUID(),body:{method,appliedAmount:amount,...(method==='CASH'?{cashReceived:cash}:{})}})}>{method==='CASH'?'Record received cash':'Prepare vendor terminal tender'}</button>
+    <button disabled={!canRecordMethod(method)||!validAmount||!validCash||(!balance.splitEnabled&&appliedCents!==remainingCents)} onClick={()=>void post({key:crypto.randomUUID(),body:{method,appliedAmount:amount,...(method==='CASH'?{cashReceived:cash}:{})}})}>{method==='CASH'?'Record received cash':'Prepare vendor terminal tender'}</button>
    </fieldset>}
   </>}
  </section>;

@@ -52,3 +52,34 @@ it('offers only tender methods configured at the outlet',async()=>{
  expect(screen.queryByRole('option',{name:'Vendor UPI / QR'})).toBeNull();
  expect(screen.getByRole('option',{name:'Cash'})).toBeTruthy();
 });
+
+it('uses bounded currency amounts and separates cash change from the applied amount',async()=>{
+ vi.mocked(api).mockResolvedValue({...balance,total:8.18,remaining:8.18,splitEnabled:false});
+ render(<SplitTenderCheckout orderId="sale-1" onComplete={vi.fn()} onBusyChange={vi.fn()}/>);
+ fireEvent.click(screen.getByText('Load tender balance'));
+ const applied=await screen.findByLabelText('Amount applied');
+ const received=screen.getByLabelText('Tender cash received');
+ const submit=screen.getByRole<HTMLButtonElement>('button',{name:'Record received cash'});
+ fireEvent.change(applied,{target:{value:'8.180'}});
+ fireEvent.change(received,{target:{value:'9.01'}});
+ expect(submit.disabled).toBe(true);
+ fireEvent.change(applied,{target:{value:'8.18'}});
+ fireEvent.change(received,{target:{value:'1000000000000'}});
+ expect(submit.disabled).toBe(true);
+ fireEvent.change(received,{target:{value:'9.01'}});
+ expect(screen.getByText('Change 0.83')).toBeTruthy();
+ expect(submit.disabled).toBe(false);
+});
+
+it('requires a fresh tender balance after a refresh fails',async()=>{
+ vi.mocked(api).mockResolvedValueOnce(balance).mockRejectedValueOnce(new Error('Offline')).mockResolvedValueOnce(balance);
+ render(<SplitTenderCheckout orderId="sale-1" onComplete={vi.fn()} onBusyChange={vi.fn()}/>);
+ const load=screen.getByRole('button',{name:'Load tender balance'});
+ fireEvent.click(load);
+ await screen.findByLabelText('Amount applied');
+ fireEvent.click(load);
+ await screen.findByText(/Tender status unavailable/);
+ expect(screen.queryByLabelText('Amount applied')).toBeNull();
+ fireEvent.click(load);
+ await screen.findByLabelText('Amount applied');
+});

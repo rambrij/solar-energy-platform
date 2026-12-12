@@ -700,6 +700,44 @@ class PosTest {
   update("UPDATE employees SET enabled=FALSE WHERE username='alice'");
   mvc.perform(get("/api/v1/vendor/pos/products").header("Authorization","Bearer "+login.accessToken())).andExpect(status().isUnauthorized());
  }
+ @Test void ordersPersistChannelSpecificIdentityAndRejectMismatchedScope() throws Exception {
+  configureOnline();
+  update("UPDATE inventory SET quantity=4 WHERE tenant_id=1 AND branch_id=1 AND product_id=1");
+  var sale = as("alice", () -> checkout.cashSale("alice", "pos008-scope", sale(1, "120")));
+  String guestId = (String) sale.get("id");
+  var guest = db.queryForMap("""
+      SELECT tenant_id,branch_id,cashier,session_id,customer_id,sales_channel,stock_branch_id,status
+      FROM orders WHERE id=?
+      """, guestId);
+  assertThat(guest).containsEntry("tenant_id",1L).containsEntry("branch_id",1L)
+      .containsEntry("stock_branch_id",1L).containsEntry("cashier","alice").containsEntry("session_id",session)
+      .containsEntry("customer_id",null).containsEntry("sales_channel","IN_STORE").containsEntry("status","PAID");
+
+  var online = onlineDraft("pos008-online");
+  var attempt = asCustomer("customer", () -> payments.start("customer",online.id(),"UPI"));
+  asCustomer("customer", () -> payments.confirm("customer",online.id(),attempt.attemptId()));
+  var order = db.queryForMap("""
+      SELECT tenant_id,branch_id,cashier,session_id,customer_id,sales_channel,stock_branch_id,status
+      FROM orders WHERE id=?
+      """, online.id());
+  assertThat(order).containsEntry("tenant_id",1L).containsEntry("branch_id",null).containsEntry("cashier",null)
+      .containsEntry("session_id",null).containsEntry("stock_branch_id",1L).containsEntry("customer_id",100L)
+      .containsEntry("sales_channel","ONLINE").containsEntry("status","PAID");
+  assertThatThrownBy(() -> update("UPDATE orders SET customer_id=NULL WHERE id=?",online.id()))
+      .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+  assertThatThrownBy(() -> update("UPDATE orders SET session_id=NULL WHERE id=?",guestId))
+      .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+  assertThatThrownBy(() -> update("UPDATE orders SET cashier='bob' WHERE id=?",guestId))
+      .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+
+  var customer = user("customer").authorities(()->"CUSTOMER");
+  mvc.perform(get("/api/v1/customer/orders/"+guestId).with(customer)).andExpect(status().isNotFound());
+  mvc.perform(get("/api/v1/customer/orders/"+online.id()).with(customer))
+      .andExpect(status().isOk()).andExpect(jsonPath("$.order.channel").value("ONLINE"));
+  mvc.perform(get("/api/v1/vendor/pos/orders/"+online.id()).with(user("alice").authorities(()->"POS_VIEW")))
+      .andExpect(status().isNotFound());
+ }
+
  @Test void guestAssociationRequiresCustomerProofAndOnlyCreatesCurrentVendorRelationship() throws Exception {
   configureOnline();var draft=as("alice",()->as("alice", () -> checkout.pos("alice","customer-association",posDraft())));
   assertThat(db.queryForObject("SELECT customer_id FROM orders WHERE id=?",Long.class,draft.id())).isNull();

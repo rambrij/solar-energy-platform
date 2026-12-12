@@ -131,3 +131,13 @@ docker compose logs -f backend
 ```
 
 Do not reset the database for every code change. Reset only when intentionally rebuilding the disposable local database from the current consolidated schema baseline or recovering from an inconsistent local development database.
+
+### V5 order tenant ownership
+
+V5 adds a direct foreign key from `orders.tenant_id` to `tenants.id`. It applies to both sales channels and preserves valid online orders with a null historical stock branch. The migration does not rewrite or delete rows. Before upgrading a database with legacy imports, identify any orders whose tenant is missing:
+
+    SELECT o.id, o.tenant_id
+    FROM orders o LEFT JOIN tenants t ON t.id = o.tenant_id
+    WHERE t.id IS NULL;
+
+MySQL rejects the migration if any such rows remain. Resolve each row from authoritative tenant records before retrying.

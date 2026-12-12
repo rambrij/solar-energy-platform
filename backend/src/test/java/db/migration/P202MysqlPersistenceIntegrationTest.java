@@ -24,14 +24,14 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 class P202MysqlPersistenceIntegrationTest {
 
     @Test
-    void cleanInstallAppliesBaselineAndRefundMigrationAndRepeatStartupIsANoOp() throws Exception {
+    void cleanInstallAppliesAllMigrationsAndRepeatStartupIsANoOp() throws Exception {
         withSchema((url, user, password, schema) -> {
             Flyway flyway = flyway(url, user, password, schema);
             flyway.migrate();
             flyway.validate();
 
             var applied = Arrays.stream(flyway.info().applied()).toList();
-            assertThat(applied).hasSize(4);
+            assertThat(applied).hasSize(5);
             assertThat(applied.get(0).getScript()).isEqualTo("V1__base_schema.sql");
             assertThat(applied.get(0).getVersion().getVersion()).isEqualTo("1");
 
@@ -41,7 +41,34 @@ class P202MysqlPersistenceIntegrationTest {
             flyway.validate();
             assertThat(Arrays.stream(flyway.info().applied())
                     .map(migration -> migration.getVersion().getVersion()).toList())
-                    .containsExactly("1", "2", "3", "4");
+                    .containsExactly("1", "2", "3", "4", "5");
+        });
+    }
+
+    @Test
+    void orderTenantForeignKeyUpgradePreservesValidOnlineOrdersWithoutPosContext() throws Exception {
+        withSchema((url, user, password, schema) -> {
+            Flyway.configure().dataSource(url, user, password).locations("classpath:db/migration")
+                    .schemas(schema).defaultSchema(schema).target("4").load().migrate();
+            JdbcTemplate db = jdbc(url, user, password);
+            db.update("INSERT INTO tenants(id,name,slug,legal_name,lifecycle_status) "
+                    + "VALUES(998001,'Legacy vendor','legacy-vendor-998001','Legacy vendor','ACTIVE')");
+            db.update("INSERT INTO users(id,username,password_hash,enabled) "
+                    + "VALUES(998002,'legacy-buyer','not-a-login-secret',TRUE)");
+            db.update("INSERT INTO customer_profiles(id,user_id) VALUES(998002,998002)");
+            db.update("""
+                    INSERT INTO orders(id,tenant_id,customer_id,sales_channel,idempotency_key,request_hash,total,tax_invoice)
+                    VALUES('legacy-online',998001,998002,'ONLINE','legacy-order-key',REPEAT('f',64),10.00,FALSE)
+                    """);
+
+            assertThat(flyway(url, user, password, schema).migrate().migrationsExecuted).isEqualTo(1);
+            assertThat(db.queryForObject("""
+                    SELECT COUNT(*) FROM orders
+                    WHERE id='legacy-online' AND tenant_id=998001 AND customer_id=998002
+                    AND branch_id IS NULL AND cashier IS NULL AND session_id IS NULL AND stock_branch_id IS NULL
+                    """, Long.class)).isEqualTo(1);
+            assertThatThrownBy(() -> db.update("DELETE FROM tenants WHERE id=998001"))
+                    .hasMessageContaining("fk_orders_tenant");
         });
     }
 
@@ -68,6 +95,7 @@ class P202MysqlPersistenceIntegrationTest {
                         .isEqualTo("NO");
             }
 
+            assertConstraint(db, schema, "orders", "fk_orders_tenant", "FOREIGN KEY");
             assertThat(constraintCount(db, schema, "orders", "chk_pos_order_uses_its_branch_stock")).isEqualTo(1);
             assertThat(constraintCount(db, schema, "pos_stock_locations", "chk_pos_stock_location_branch_key")).isEqualTo(1);
             assertThat(constraintCount(db, schema, "pos_stock_locations", "chk_pos_stock_location_code")).isEqualTo(1);
@@ -1392,6 +1420,12 @@ class P202MysqlPersistenceIntegrationTest {
                     VALUES('p2-nullable-online-order',996001,996004,'ONLINE',
                            'p2-nullable-online-order-key',REPEAT('f',64),100.00,FALSE,NULL)
                     """);
+            assertThatThrownBy(() -> db.update("""
+                    INSERT INTO orders
+                    (id,tenant_id,customer_id,sales_channel,idempotency_key,request_hash,total,tax_invoice,stock_branch_id)
+                    VALUES('p2-orphan-online-order',996999,996004,'ONLINE',
+                           'p2-orphan-online-order-key',REPEAT('f',64),100.00,FALSE,NULL)
+                    """)).hasMessageContaining("fk_orders_tenant");
             assertThat(db.queryForList("""
                     SELECT branch_id,cashier,session_id,stock_branch_id
                     FROM orders WHERE id='p2-nullable-online-order'

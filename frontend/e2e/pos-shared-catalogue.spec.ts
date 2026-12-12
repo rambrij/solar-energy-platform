@@ -17,8 +17,8 @@ async function openAdminRegister(page: Page, token: string, username: string): P
   return registerId;
 }
 
-test('POS-006 shares published catalogue and paid amounts with the selected online storefront', async ({ page, browser, request }) => {
-  test.setTimeout(120_000);
+test('POS-006 and POS-008 share pricing while preserving POS and online order scope', async ({ page, browser, request }) => {
+  test.setTimeout(150_000);
   const admin = await signIn(page, demo.vendorAdmin.username, demo.vendorAdmin.password);
   const suffix = randomUUID().slice(0, 8);
   const product = await createStockedProduct(page, admin, 'POS006-' + suffix, 7.49, reason, { taxRate: 9.2 });
@@ -48,6 +48,51 @@ test('POS-006 shares published catalogue and paid amounts with the selected onli
     id: product.id, unitPrice: 3.75, listPrice: 7.49, discountPercent: 50, taxRate: 9.2, unitTax: 0.35, unitTotal: 4.10,
   });
 
+  const current = await apiAs(page, admin, pos + '/sessions/active');
+  expect(current.status).toBe(200);
+  const adminSession = current.body.find((row: { registerId: number }) => row.registerId === registerId);
+  expect(adminSession).toBeTruthy();
+  const forged = await apiAs(page, admin, pos + '/sales', 'POST', {
+    sessionId: adminSession.id, items: [{ productId: product.id, quantity: 1 }], cashReceived: 5,
+    tenantId: 920001, branchId: 920001, cashier: demo.cashier.username, customerId: 949012,
+  }, randomUUID());
+  expect(forged.status, JSON.stringify(forged.body)).toBe(400);
+  const cashierContext = await browser.newContext();
+  try {
+    const cashierPage = await cashierContext.newPage();
+    const cashier = await signIn(cashierPage, demo.cashier.username, demo.cashier.password);
+    const borrowed = await apiAs(cashierPage, cashier, pos + '/sales', 'POST', {
+      sessionId: adminSession.id, items: [{ productId: product.id, quantity: 1 }], cashReceived: 5,
+    }, randomUUID());
+    expect(borrowed.status, JSON.stringify(borrowed.body)).toBe(404);
+  } finally {
+    await cashierContext.close();
+  }
+
+  await page.goto('/vendor/pos');
+  await page.getByRole('button', { name: 'Resume register ' + registerId, exact: true }).click();
+  const scanner = page.getByRole('textbox', { name: 'Search name, SKU or scan barcode' });
+  await scanner.fill(product.sku);
+  await scanner.press('Enter');
+  await expect(page.getByText('Added ' + product.name, { exact: true })).toBeVisible();
+  await page.getByRole('link', { name: 'Current Bill' }).click();
+  await page.getByLabel('Include buyer details supplied for this sale').check();
+  await page.getByLabel('Buyer contact (optional)', { exact: true }).fill(demo.secondCustomer.username);
+  await page.getByLabel('Cash received', { exact: true }).fill('5');
+  const posSale = page.waitForResponse(response => response.url().endsWith(pos + '/sales') &&
+    response.request().method() === 'POST');
+  await page.getByRole('button', { name: 'Complete cash sale' }).click();
+  const posResponse = await posSale;
+  expect(posResponse.status(), await posResponse.text()).toBe(200);
+  const paidPos = await posResponse.json();
+  expect(paidPos).toMatchObject({ customer_id: null, sales_channel: 'IN_STORE', total: 4.10, items: [{ name: product.name, price: 3.75, list_price: 7.49,
+    discount: 3.74, tax_rate: 9.2, tax: 0.35, total: 4.10 }] });
+
+  const inStoreOrder = await apiAs(page, admin, pos + '/orders/' + paidPos.id);
+  expect(inStoreOrder.status).toBe(200);
+  expect(inStoreOrder.body.order).toMatchObject({ id: paidPos.id, channel: 'IN_STORE', status: 'PAID' });
+  expect((await request.get(drafts)).status()).toBe(401);
+
   const foreignContext = await browser.newContext();
   try {
     const foreignPage = await foreignContext.newPage();
@@ -58,28 +103,12 @@ test('POS-006 shares published catalogue and paid amounts with the selected onli
     expect(foreignSearch.status, JSON.stringify(foreignSearch.body)).toBe(200);
     expect(foreignSearch.body.items).toMatchObject([{ id: foreignProduct.id, price: 99 }]);
     expect((await apiAs(foreignPage, foreignAdmin, scanPath)).status).toBe(404);
+    expect((await apiAs(foreignPage, foreignAdmin, pos + '/orders/' + paidPos.id)).status).toBe(404);
     expect((await request.get(storefront + '/products/' + foreignProduct.id)).status()).toBe(404);
     expect((await request.get('/api/v1/marketplace/vendors/helio-rural/catalogue' + query)).status()).toBe(404);
   } finally {
     await foreignContext.close();
   }
-
-  await page.goto('/vendor/pos');
-  await page.getByRole('button', { name: 'Resume register ' + registerId, exact: true }).click();
-  const scanner = page.getByRole('textbox', { name: 'Search name, SKU or scan barcode' });
-  await scanner.fill(product.sku);
-  await scanner.press('Enter');
-  await expect(page.getByText('Added ' + product.name, { exact: true })).toBeVisible();
-  await page.getByRole('link', { name: 'Current Bill' }).click();
-  await page.getByLabel('Cash received', { exact: true }).fill('5');
-  const posSale = page.waitForResponse(response => response.url().endsWith(pos + '/sales') &&
-    response.request().method() === 'POST');
-  await page.getByRole('button', { name: 'Complete cash sale' }).click();
-  const posResponse = await posSale;
-  expect(posResponse.status(), await posResponse.text()).toBe(200);
-  const paidPos = await posResponse.json();
-  expect(paidPos).toMatchObject({ total: 4.10, items: [{ name: product.name, price: 3.75, list_price: 7.49,
-    discount: 3.74, tax_rate: 9.2, tax: 0.35, total: 4.10 }] });
 
   const customerContext = await browser.newContext();
   const customerPage = await customerContext.newPage();
@@ -120,6 +149,22 @@ test('POS-006 shares published catalogue and paid amounts with the selected onli
     expect(paidOnline.body).toMatchObject({ total: paidPos.total, paymentMethod: 'MOCK_UPI', items: [{
       productId: product.id, quantity: 1, unitPrice: 3.75, discount: 3.74, taxRate: 9.2, tax: 0.35, total: 4.10,
     }] });
+
+    const onlineOrderPath = '/api/v1/customer/orders/' + draft.id;
+    const onlineOrder = await apiAs(customerPage, customer, onlineOrderPath);
+    expect(onlineOrder.status).toBe(200);
+    expect(onlineOrder.body.order).toMatchObject({ id: draft.id, channel: 'ONLINE', status: 'PAID' });
+    expect((await apiAs(customerPage, customer, '/api/v1/customer/orders/' + paidPos.id)).status).toBe(404);
+    expect((await apiAs(page, admin, pos + '/orders/' + draft.id)).status).toBe(404);
+
+    const otherCustomerContext = await browser.newContext();
+    try {
+      const otherPage = await otherCustomerContext.newPage();
+      const otherCustomer = await signIn(otherPage, demo.customer.username, demo.customer.password);
+      expect((await apiAs(otherPage, otherCustomer, onlineOrderPath)).status).toBe(404);
+    } finally {
+      await otherCustomerContext.close();
+    }
 
     const archived = await apiAs(page, admin, '/api/v1/vendor/products/' + product.id, 'PUT', {
       sku: product.sku, name: product.name, price: 12, taxRate: 18, published: false,

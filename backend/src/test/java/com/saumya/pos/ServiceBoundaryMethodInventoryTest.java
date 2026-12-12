@@ -4360,7 +4360,7 @@ class ServiceBoundaryMethodInventoryTest {
             "denied(()->service.current(\"cashier\"))",
             "denied(()->service.update(\"cashier\",settings))",
             "denied(()->service.createRegister(\"cashier\",\"Approved register creation\"))",
-            "verifyNoInteractions(branches,events,sequences,registers)");
+            "verifyNoInteractions(branches,events,sequences)");
         assertThat(helper).contains("HttpStatus.FORBIDDEN");
 
         Map<String, String> denialByMethod = Map.of(

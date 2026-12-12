@@ -1,6 +1,5 @@
 package com.saumya.pos.retail;
 import com.saumya.pos.retail.internal.*;
-import com.saumya.pos.catalog.CatalogService;
 import java.time.Clock;
 import java.util.*;
 import jakarta.validation.constraints.*;
@@ -10,9 +9,9 @@ import org.springframework.web.server.ResponseStatusException;
 import static org.springframework.http.HttpStatus.*;
 @Service
 public class BranchPolicyService {
- private final BranchConfigurationRepository branches;private final PosService retail;private final BranchSettingsEventRepository events;private final RetailSequenceRepository sequence;private final CatalogService catalogue;private final Clock clock;
+ private final BranchConfigurationRepository branches;private final PosService retail;private final BranchSettingsEventRepository events;private final RetailSequenceRepository sequence;private final Clock clock;
  @jakarta.persistence.PersistenceContext private jakarta.persistence.EntityManager em;
- public BranchPolicyService(BranchConfigurationRepository branches,PosService retail,BranchSettingsEventRepository events,RetailSequenceRepository sequence,CatalogService catalogue,Clock clock){this.branches=branches;this.retail=retail;this.events=events;this.sequence=sequence;this.catalogue=catalogue;this.clock=clock;}
+ public BranchPolicyService(BranchConfigurationRepository branches,PosService retail,BranchSettingsEventRepository events,RetailSequenceRepository sequence,Clock clock){this.branches=branches;this.retail=retail;this.events=events;this.sequence=sequence;this.clock=clock;}
  public record Policy(long branch,String name,long version,boolean enabled,String upi,String card,boolean split,int days,boolean cashRefunds,boolean invoiceRequired,boolean buyerDetailsRequired,boolean creditNotesEnabled,String currency){public String merchant(String method){return "UPI".equals(method)?upi:card;}}
  public record Settings(@NotBlank @Size(max=160) String name,long expectedVersion,boolean enabled,@Size(max=80) String upi,@Size(max=80) String card,boolean split,@Min(0) @Max(365) int days,boolean cashRefunds,boolean invoiceRequired,boolean buyerDetailsRequired,boolean creditNotesEnabled,@NotBlank @Pattern(regexp="[A-Z]{3}") String currency,@NotBlank @Size(max=250) String reason){}
  private Policy view(BranchConfiguration b){return new Policy(b.id(),b.name(),b.version(),b.terminal(),b.upi(),b.card(),b.split(),b.returnDays(),b.cashRefunds(),b.invoice(),b.buyerDetails(),b.creditNotes(),b.currency());}
@@ -76,9 +75,7 @@ public class BranchPolicyService {
         if (reason == null || reason.isBlank() || reason.length() > 250)
             throw new ResponseStatusException(BAD_REQUEST, "Register setup reason required");
         var scope = retail.scope();retail.authorize(scope,username,"POS_VIEW","POS_SETTINGS_MANAGE");
-        branches.locked(scope.tenant(), scope.branch())
-            .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Outlet unavailable"));
-        catalogue.requirePosStockLocation(scope.tenant(), scope.branch());
+        retail.lockOutletForRegisterSetup(scope);
         long id = sequence.register().orElseThrow().allocate();
         em.persist(new RegisterRecord(id, scope.tenant(), scope.branch()));
         em.flush();

@@ -275,6 +275,14 @@ public class PosService {
         if(assigned==null||assigned==0)throw new ResponseStatusException(FORBIDDEN,"An active register assignment is required");
         one("SELECT id FROM branches WHERE tenant_id=? AND id=? FOR UPDATE",s.tenant,s.branch);
     }
+    /** Register setup can bootstrap the first till before any cashier assignments exist. */
+    @Transactional(propagation=org.springframework.transaction.annotation.Propagation.MANDATORY)
+    void lockOutletForRegisterSetup(Scope scope) {
+        authorize(scope, scope.cashier(), "POS_VIEW", "POS_SETTINGS_MANAGE");
+        catalogue.requirePosStockLocation(scope.tenant(), scope.branch());
+        one("SELECT id FROM branches WHERE tenant_id=? AND id=? FOR UPDATE", scope.tenant(), scope.branch());
+    }
+
     /** Inventory receipt serialization is a distinct boundary; inventory staff need not hold POS_VIEW. */
     @Transactional(propagation=org.springframework.transaction.annotation.Propagation.MANDATORY)
     public void lockInventoryOutlet(Scope s){

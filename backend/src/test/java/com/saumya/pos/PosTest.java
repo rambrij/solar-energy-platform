@@ -829,6 +829,37 @@ class PosTest {
   assertThat(receiptReader.receipt(a,draft.id()).get("payment_method")).isEqualTo("SPLIT");assertThat(asScope(a, () -> service.reconciliation(a,session)).expectedCash()).isEqualByComparingTo("90");
   assertThat(db.queryForObject("SELECT COUNT(*) FROM inventory_ledger",Integer.class)).isEqualTo(1);
  }
+ @Test void zeroTotalDraftStillRequiresAConfirmedTender(){
+  enableTerminal();
+  update("UPDATE products SET price=0 WHERE id=1");
+  var draft=as("alice", () -> checkout.pos("alice","zero-failed-draft",posDraft()));
+  assertThatThrownBy(()->as("alice",()->payments.finalizeTenders("alice",draft.id())))
+      .hasMessageContaining("Confirmed tenders must equal");
+  var attempt=terminal("alice",draft.id(),"UPI");
+  assertThatThrownBy(()->as("alice",()->payments.finalizeTenders("alice",draft.id())))
+      .hasMessageContaining("Confirmed tenders must equal");
+  as("manager", () -> tenderReviews.review("manager",draft.id(),terminalReview(attempt.attemptId(),"FAIL")));
+  assertThat(db.queryForObject("SELECT status FROM orders WHERE id=?",String.class,draft.id())).isEqualTo("CANCELLED");
+  assertThat(db.queryForObject("SELECT COUNT(*) FROM inventory_ledger",Integer.class)).isZero();
+  assertThat(db.queryForObject("SELECT receipt_number FROM orders WHERE id=?",Long.class,draft.id())).isNull();
+ }
+ @Test void cashSettlementPreservesTheVerifiedTerminalReference(){
+  enableTerminal();
+  update("UPDATE branches SET split_tender_enabled=TRUE WHERE id=1");
+  var draft=as("alice", () -> checkout.pos("alice","terminal-first-draft",posDraft()));
+  var tender=as("alice", () -> payments.tender("alice",draft.id(),"terminal-first-upi",
+      new com.saumya.pos.checkout.PaymentCheckoutService.TenderRequest("UPI",new BigDecimal("70"),null)));
+  var attempt=tender.tenders().getFirst();
+  assertThat(as("manager", () -> tenderReviews.review("manager",draft.id(),terminalReview(attempt.attemptId(),"CONFIRM"))).orderStatus()).isEqualTo("DRAFT");
+  var cash=new com.saumya.pos.checkout.PaymentCheckoutService.TenderRequest("CASH",new BigDecimal("40"),new BigDecimal("50"));
+  assertThat(as("alice", () -> payments.tender("alice",draft.id(),"terminal-first-cash",cash)).orderStatus()).isEqualTo("PAID");
+  var receipt=as("alice", () -> receiptReader.receipt(a,draft.id()));
+  assertThat(receipt).containsEntry("payment_method","SPLIT").containsEntry("payment_reference","terminal-result-123");
+  assertThat(as("alice", () -> payments.tender("alice",draft.id(),"terminal-first-cash",cash)).orderStatus()).isEqualTo("PAID");
+  assertThat(as("alice", () -> payments.finalizeTenders("alice",draft.id())).orderStatus()).isEqualTo("PAID");
+  assertThat(as("alice", () -> receiptReader.receipt(a,draft.id()))).isEqualTo(receipt);
+  assertThat(db.queryForObject("SELECT COUNT(*) FROM inventory_ledger",Integer.class)).isEqualTo(1);
+ }
  @Test void cashierDiscountIsAuthorizedAndStoredBeforePayment() throws Exception {
   update("INSERT INTO catalog_discount_policy VALUES(1,20)");
   String body="{\"sessionId\":\""+session+"\",\"items\":[{\"productId\":1,\"quantity\":1}],\"invoiceRequested\":false,\"discounts\":{\"linePercent\":{\"1\":10},\"billPercent\":10,\"reason\":\"Approved sale\"}}";

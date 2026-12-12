@@ -68,7 +68,16 @@ public class PaymentCheckoutService {
   if("CASH".equals(request.method())&&collected(order).compareTo(order.total())==0)complete(order,attempt,false);
   return summary(order);
  }
- public TenderSummary finalizeTenders(String username,String id){var scope=retail.scope();retail.authorize(scope,username,"POS_VIEW","POS_SALE_CREATE");var order=owned(username,id,false);if(!"PAID".equals(order.status())){payable(order,true);var rows=tenders(order);if(rows.isEmpty()||collected(order).compareTo(order.total())!=0||rows.stream().anyMatch(PaymentAttempt::unresolved))throw new com.saumya.pos.shared.DomainProblem("PAYMENT_TOTAL_MISMATCH","Confirmed tenders must equal the bill total");complete(order,rows.getFirst(),false);}return summary(order);}
+ public TenderSummary finalizeTenders(String username,String id){
+  var scope=retail.scope();
+  retail.authorize(scope,username,"POS_VIEW","POS_SALE_CREATE");
+  var order=owned(username,id,false);
+  if(!"PAID".equals(order.status())){
+   payable(order,true);
+   complete(order,null,false);
+  }
+  return summary(order);
+ }
  public record View(String orderId,String attemptId,String method,String state,BigDecimal amount,String merchantAccount,boolean mockEnabled,String message,boolean terminalEnabled,String orderStatus,String cashier,String reference,String reviewedBy,Instant reviewedAt,String evidenceReference,String paymentMode,String collectedBy,Instant collectedAt,BigDecimal orderTotal,String checkoutUrl,boolean paymentAvailable){public View(String orderId,String attemptId,String method,String state,BigDecimal amount,String merchantAccount,boolean mockEnabled,String message,boolean terminalEnabled,String orderStatus,String cashier,String reference,String reviewedBy,Instant reviewedAt,String evidenceReference,String paymentMode,String collectedBy,Instant collectedAt){this(orderId,attemptId,method,state,amount,merchantAccount,mockEnabled,message,terminalEnabled,orderStatus,cashier,reference,reviewedBy,reviewedAt,evidenceReference,paymentMode,collectedBy,collectedAt,amount,null,false);}public View(String orderId,String attemptId,String method,String state,BigDecimal amount,String merchantAccount,boolean mockEnabled,String message,boolean terminalEnabled,String orderStatus,String cashier,String reference,String reviewedBy,Instant reviewedAt,String evidenceReference){this(orderId,attemptId,method,state,amount,merchantAccount,mockEnabled,message,terminalEnabled,orderStatus,cashier,reference,reviewedBy,reviewedAt,evidenceReference,null,null,null,amount,null,false);}}
  private void conflict(String reason){throw new ResponseStatusException(CONFLICT,reason);}
  private ResponseStatusException missing(){return new ResponseStatusException(NOT_FOUND,"Payment unavailable");}
@@ -262,6 +271,14 @@ public class PaymentCheckoutService {
 
  /** Payment supervisors finalize on their own authenticated scope without changing sale ownership. */
  private void complete(DraftOrder order,PaymentAttempt attempt,boolean online,PosService.Scope finalizerScope){
+  var confirmed=List.<PaymentAttempt>of();
+  if(!online){
+   var rows=tenders(order);
+   confirmed=rows.stream().filter(a->"CONFIRMED".equals(a.state())).toList();
+   var applied=confirmed.stream().map(PaymentAttempt::amount).reduce(BigDecimal.ZERO,BigDecimal::add);
+   if(confirmed.isEmpty()||applied.compareTo(order.total())!=0||rows.stream().anyMatch(PaymentAttempt::unresolved))
+    throw new com.saumya.pos.shared.DomainProblem("PAYMENT_TOTAL_MISMATCH","Confirmed tenders must equal the bill total");
+  }
   String id=order.id();var saved=lines.lines(order.tenant(),id);
   var expected=new LinkedHashMap<Long,Integer>();
   var purchasedProducts=new LinkedHashMap<Long,Integer>();
@@ -287,13 +304,12 @@ public class PaymentCheckoutService {
    order.payOnline(attempt.method(),attempt.paymentMode(),allocation.invoiceRequired(),clock.instant());
    documents.issue(ownerScope,actorScope,order,allocation,allocation.invoiceRequired(),true);orders.flush();
   } else {
-   var confirmed=tenders(order).stream().filter(a->"CONFIRMED".equals(a.state())).toList();
-   if(collected(order).compareTo(order.total())!=0||tenders(order).stream().anyMatch(PaymentAttempt::unresolved))
-    throw new com.saumya.pos.shared.DomainProblem("PAYMENT_TOTAL_MISMATCH","Confirmed tenders must equal the bill total");
    var receipt=retail.allocateReceipt(actorScope);boolean invoice=receipt.invoiceRequired()||order.invoiceRequested();
    var received=confirmed.stream().map(PaymentAttempt::cash).reduce(BigDecimal.ZERO,BigDecimal::add);
    var change=confirmed.stream().map(PaymentAttempt::change).reduce(BigDecimal.ZERO,BigDecimal::add);
-   order.payTenders(confirmed.size()==1?confirmed.getFirst().method():"SPLIT",attempt.reference(),received,change,receipt.number(),invoice,clock.instant());
+   var reference=confirmed.stream().filter(PaymentAttempt::terminal).map(PaymentAttempt::reference)
+       .filter(Objects::nonNull).reduce((first,last)->last).orElse(null);
+   order.payTenders(confirmed.size()==1?confirmed.getFirst().method():"SPLIT",reference,received,change,receipt.number(),invoice,clock.instant());
    documents.issue(ownerScope,actorScope,order,receipt,invoice,false);orders.flush();
   }
   if(!online)events.publishEvent(new com.saumya.pos.shared.PosDraftStateChanged(order.tenant(),order.branch(),order.cashier(),order.session(),order.id(),order.status()));

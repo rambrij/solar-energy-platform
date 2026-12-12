@@ -69,7 +69,7 @@ class P202MysqlPersistenceIntegrationTest {
                     INSERT INTO order_items(tenant_id,order_id,product_id,name,quantity,price,tax_rate,tax,total,list_price)
                     VALUES(998001,'legacy-online',998003,'Saved legacy panel',1,10,0,0,10,10)
                     """);
-            assertThat(flyway(url, user, password, schema).migrate().migrationsExecuted).isEqualTo(2);
+            assertThat(flyway(url, user, password, schema).migrate().migrationsExecuted).isEqualTo(3);
             assertThat(db.queryForObject("""
                     SELECT COUNT(*) FROM orders
                     WHERE id='legacy-online' AND tenant_id=998001 AND customer_id=998002

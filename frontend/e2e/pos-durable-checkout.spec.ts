@@ -7,7 +7,7 @@ const pos = '/api/v1/vendor/pos';
 const reason = 'POS-010 durable tender acceptance';
 
 for (const method of ['UPI', 'CARD'] as const) {
-  test(`POS-010 and POS-012 recover a verified vendor ${method} and cash sale${method === 'CARD' ? ' and enforce POS-013 split totals' : ''}`, async ({ page, browser }) => {
+  test(`POS-010 and POS-012 recover a verified vendor ${method} and cash sale${method === 'CARD' ? ' and enforce POS-013/POS-014 tender and drawer totals' : ''}`, async ({ page, browser }) => {
     test.setTimeout(120_000);
     const otherMethod = method === 'UPI' ? 'CARD' : 'UPI';
     const merchant = 'fixture-' + method.toLowerCase() + '-terminal';
@@ -172,6 +172,29 @@ for (const method of ['UPI', 'CARD'] as const) {
           expect(updated.status, JSON.stringify(updated.body)).toBe(200);
           settingsVersion = updated.body.version;
         };
+        const drawerPath = pos + '/sessions/' + sessionId + '/reconciliation';
+        const cashierDrawer = async () => {
+          const response = await apiAs(till, cashier, drawerPath);
+          expect(response.status, JSON.stringify(response.body)).toBe(200);
+          return response.body;
+        };
+        const before = await cashierDrawer();
+        const reviewerDrawerPath = pos + '/sessions/' + adminSession + '/reconciliation';
+        const reviewerBefore = await apiAs(page, admin, reviewerDrawerPath);
+        expect(reviewerBefore.status).toBe(200);
+        expect((await apiAs(till, cashier, reviewerDrawerPath)).status).toBe(404);
+        const plus = (amount: number, delta: number) => Math.round(amount * 100 + delta * 100) / 100;
+        const expectDrawer = async (received: number, change: number, applied: number) => {
+          const drawer = await cashierDrawer();
+          expect(drawer).toMatchObject({
+            sessionId,
+            cashReceived: plus(before.cashReceived, received),
+            changeGiven: plus(before.changeGiven, change),
+            cashApplied: plus(before.cashApplied, applied),
+            expectedCash: plus(before.expectedCash, applied),
+          });
+          return drawer;
+        };
         await setSplit(false);
         const taxedProduct = await createStockedProduct(page, admin, 'POS013-' + suffix, 7.49, reason, { taxRate: 9.2 });
         const reserved = await apiAs(till, cashier, draftPath, 'POST', {
@@ -201,9 +224,17 @@ for (const method of ['UPI', 'CARD'] as const) {
         await roundedPanel.getByLabel('Amount applied').fill(firstCash.appliedAmount);
         await roundedPanel.getByLabel('Tender cash received').fill(firstCash.cashReceived);
         await expect(roundedPanel.getByText('Change 0.83', { exact: true })).toBeVisible();
+        const cashResponse = till.waitForResponse(response =>
+          response.url().endsWith(roundedSale + '/tenders') && response.request().method() === 'POST');
         await roundedPanel.getByRole('button', { name: 'Record received cash' }).click();
+        const cashRequest = (await cashResponse).request();
         await expect(roundedPanel.getByText('DRAFT · Paid 3.18 · Remaining 5.00', { exact: true })).toBeVisible();
         expect((await complete()).status).toBe(409);
+        await expectDrawer(4.01, 0.83, 3.18);
+        const cashReplay = await apiAs(till, cashier, roundedSale + '/tenders', 'POST',
+          cashRequest.postDataJSON(), cashRequest.headers()['idempotency-key']);
+        expect(cashReplay.status).toBe(200);
+        await expectDrawer(4.01, 0.83, 3.18);
 
         const pendingCard = await record({ method, appliedAmount: '5.00' });
         expect(pendingCard.status, JSON.stringify(pendingCard.body)).toBe(200);
@@ -219,6 +250,7 @@ for (const method of ['UPI', 'CARD'] as const) {
         expect(failed.status, JSON.stringify(failed.body)).toBe(200);
         expect(failed.body).toMatchObject({ state: 'FAILED', orderStatus: 'DRAFT' });
         expect((await status()).body).toMatchObject({ confirmed: 3.18, remaining: 5 });
+        await expectDrawer(4.01, 0.83, 3.18);
         expect((await complete()).status).toBe(409);
 
         const settled = await record({ method: 'CASH', appliedAmount: '5', cashReceived: '5.01' });
@@ -228,6 +260,18 @@ for (const method of ['UPI', 'CARD'] as const) {
         expect(saved.status).toBe(200);
         expect(saved.body).toMatchObject({ total: 8.18, cash_received: 9.02, change_given: 0.84 });
         expect(saved.body.tenders).toHaveLength(2);
+        for (const tender of saved.body.tenders) {
+          expect(tender.collectedBy).toBe(demo.cashier.username);
+          expect(Number.isFinite(Date.parse(tender.collectedAt))).toBe(true);
+        }
+        const after = await expectDrawer(9.02, 0.84, 8.18);
+        expect((await apiAs(page, admin, reviewerDrawerPath)).body).toEqual(reviewerBefore.body);
+        await till.goto('/vendor/pos/register');
+        const drawerView = till.getByRole('region', { name: 'Cash drawer' });
+        await expect(drawerView.locator('dt').filter({ hasText: /^Cash applied to sales$/ }).locator('xpath=following-sibling::dd[1]'))
+          .toHaveText(after.cashApplied.toFixed(2));
+        await expect(drawerView.locator('dt').filter({ hasText: /^Expected drawer cash$/ }).locator('xpath=following-sibling::dd[1]'))
+          .toHaveText(after.expectedCash.toFixed(2));
         expect(saved.body.tenders).toEqual(expect.arrayContaining([
           expect.objectContaining({ method: 'CASH', appliedAmount: 3.18, cashReceived: 4.01, changeGiven: 0.83 }),
           expect.objectContaining({ method: 'CASH', appliedAmount: 5, cashReceived: 5.01, changeGiven: 0.01 }),

@@ -5,7 +5,7 @@ import { api, ApiError } from './api';
 
 vi.mock('./api', async importOriginal => ({ ...await importOriginal<typeof import('./api')>(), api: vi.fn() }));
 vi.mock('./session',()=>({useSession:()=>({status:'authenticated',loading:false,refreshing:false,account:{username:'test-user',tenantId:1,branchId:1,membershipId:'1:test-user',permissions:["POS_CASH_IN","POS_CASH_OUT","POS_SAFE_DROP"],actorType:'VENDOR',availableActorTypes:['VENDOR']},error:null})}));
-const report = { state: 'OPEN', openingFloat: 50, cashReceived: 120, changeGiven: 10, cashIn: 100, cashOut: 25, safeDrops: 100, expectedCash: 135, movements: [] };
+const report = { state: 'OPEN', openingFloat: 50, cashReceived: 120, changeGiven: 10, cashApplied: 110, cashIn: 100, cashOut: 25, safeDrops: 100, expectedCash: 135, movements: [] };
 const props = { session: 'shift-1', revision: 0, disabled: false, onPendingChange: vi.fn(), onBusyChange: vi.fn() };
 afterEach(() => { cleanup(); vi.resetAllMocks(); sessionStorage.clear(); });
 function fillMovement() {
@@ -23,9 +23,10 @@ it('shows server drawer totals and refreshes history after a successful movement
   });
   render(<CashDrawer {...props} />);
   await screen.findByText('135.00');
+  expect(screen.getByText('Cash applied to sales').nextElementSibling?.textContent).toBe('110.00');
   fillMovement(); fireEvent.click(screen.getByText('Record cash movement'));
   await screen.findByText('Cash movement recorded.');
-  await screen.findByText('110.00');
+  await waitFor(() => expect(screen.getByText('Expected drawer cash').nextElementSibling?.textContent).toBe('110.00'));
   expect(within(screen.getByLabelText('Cash movement history')).getByText(/Move to safe/)).toBeTruthy();
   const call = vi.mocked(api).mock.calls.find(call => call[1]);
   expect(call?.[0]).toBe('/sessions/shift-1/cash-movements');

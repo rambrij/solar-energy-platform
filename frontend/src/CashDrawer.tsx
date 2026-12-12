@@ -9,6 +9,7 @@ type Reconciliation = {
   openingFloat: number;
   cashReceived: number;
   changeGiven: number;
+  cashApplied: number;
   cashIn: number;
   cashOut: number;
   safeDrops: number;
@@ -105,6 +106,7 @@ export default function CashDrawer({ session, revision, disabled, readOnly = fal
         <dt>Opening float</dt><dd>{money(summary.openingFloat)}</dd>
         <dt>Cash received from sales</dt><dd>{money(summary.cashReceived)}</dd>
         <dt>Change given</dt><dd>{money(summary.changeGiven)}</dd>
+        <dt>Cash applied to sales</dt><dd>{money(summary.cashApplied)}</dd>
         <dt>Cash refunds paid</dt><dd>{money(summary.cashRefunds??0)}</dd>
         <dt>Cash-in</dt><dd>{money(summary.cashIn)}</dd>
         <dt>Cash-out</dt><dd>{money(summary.cashOut)}</dd>

@@ -38,7 +38,7 @@ public class PosService {
     
     public record Reconciliation(
             String sessionId, String state, BigDecimal openingFloat,
-            BigDecimal cashReceived, BigDecimal changeGiven, BigDecimal cashIn,
+            BigDecimal cashReceived, BigDecimal changeGiven, BigDecimal cashApplied, BigDecimal cashIn,
             BigDecimal cashOut, BigDecimal safeDrops, BigDecimal expectedCash,
             BigDecimal countedCash, BigDecimal variance, List<Map<String, Object>> movements, BigDecimal cashRefunds
     ) {
@@ -494,7 +494,7 @@ public class PosService {
     private Reconciliation reconciliationInternal(Scope s,String id) {
         var shift=one("SELECT p.state,p.opening_float,p.counted_cash,p.register_id FROM pos_sessions p JOIN employee_register_assignments a ON a.tenant_id=p.tenant_id AND a.branch_id=p.branch_id AND a.username=p.cashier AND a.register_id=p.register_id AND a.active=TRUE WHERE p.tenant_id=? AND p.branch_id=? AND p.cashier=? AND p.id=? FOR UPDATE",
             s.tenant,s.branch,s.cashier,id);
-        var sales=db.queryForList("SELECT cash_received,change_given FROM pos_drawer_tenders WHERE tenant_id=? AND session_id=? ORDER BY id FOR UPDATE",s.tenant,id);
+        var sales=db.queryForList("SELECT cash_received,change_given FROM pos_drawer_tenders WHERE tenant_id=? AND branch_id=? AND session_id=? ORDER BY id FOR UPDATE",s.tenant,s.branch,id);
         var refunds=db.queryForList("SELECT amount FROM pos_cash_refunds WHERE tenant_id=? AND session_id=? AND refund_method='CASH' ORDER BY id FOR UPDATE",s.tenant,id);
         var movements=db.queryForList("SELECT id,movement_type,amount,reason,cashier,created_at FROM pos_cash_movements WHERE tenant_id=? AND session_id=? ORDER BY created_at,id FOR UPDATE",
             s.tenant,id);
@@ -510,9 +510,10 @@ public class PosService {
         BigDecimal opening=(BigDecimal)shift.get("opening_float"),received=BigDecimal.ZERO,change=BigDecimal.ZERO,cashRefunds=BigDecimal.ZERO;
         for(var sale:sales){received=received.add((BigDecimal)sale.get("cash_received"));change=change.add((BigDecimal)sale.get("change_given"));}
         for(var refund:refunds)cashRefunds=cashRefunds.add((BigDecimal)refund.get("amount"));
-        BigDecimal expected=opening.add(received).subtract(change).add(cashIn).subtract(cashOut).subtract(drops).subtract(cashRefunds);
+        BigDecimal applied=received.subtract(change);
+        BigDecimal expected=opening.add(applied).add(cashIn).subtract(cashOut).subtract(drops).subtract(cashRefunds);
         BigDecimal counted=(BigDecimal)shift.get("counted_cash");
-        return new Reconciliation(id,(String)shift.get("state"),opening,received,change,cashIn,cashOut,drops,expected,counted,
+        return new Reconciliation(id,(String)shift.get("state"),opening,received,change,applied,cashIn,cashOut,drops,expected,counted,
             counted==null?null:counted.subtract(expected),movements,cashRefunds);
     }
     private Map<String,Object> one(String sql,Object...args) {

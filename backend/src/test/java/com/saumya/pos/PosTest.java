@@ -783,8 +783,24 @@ class PosTest {
   var draft=as("alice", () -> checkout.pos("alice","drawer-partial",posDraft()));var request=new com.saumya.pos.checkout.PaymentCheckoutService.TenderRequest("CASH",new BigDecimal("40"),new BigDecimal("50"));
   as("alice", () -> payments.tender("alice",draft.id(),"drawer-cash",request));
   var scope=new PosService.Scope(1,1,"alice");var first=asScope(scope, () -> service.reconciliation(scope,session));
-  assertThat(first.cashReceived()).isEqualByComparingTo("50");assertThat(first.changeGiven()).isEqualByComparingTo("10");assertThat(first.expectedCash()).isEqualByComparingTo("90");
+  assertThat(first.cashReceived()).isEqualByComparingTo("50");assertThat(first.changeGiven()).isEqualByComparingTo("10");assertThat(first.cashApplied()).isEqualByComparingTo("40");assertThat(first.expectedCash()).isEqualByComparingTo("90");
   as("alice", () -> payments.tender("alice",draft.id(),"drawer-cash",request));assertThat(asScope(scope, () -> service.reconciliation(scope,session))).isEqualTo(first);
+  var savedCash = db.queryForMap("""
+      SELECT p.collected_by, p.collected_at, p.amount, d.cash_received, d.change_given,
+             d.order_reference, d.session_id, s.register_id
+      FROM vendor_payment_attempts p
+      JOIN pos_drawer_tenders d ON d.id=p.id AND d.tenant_id=p.tenant_id AND d.order_reference=p.order_id
+      JOIN pos_sessions s ON s.tenant_id=d.tenant_id AND s.branch_id=d.branch_id AND s.id=d.session_id
+      WHERE p.tenant_id=? AND p.order_id=? AND s.cashier=p.collected_by
+      """,1,draft.id());
+  assertThat(savedCash.get("collected_by")).isEqualTo("alice");
+  assertThat(savedCash.get("order_reference")).isEqualTo(draft.id());
+  assertThat(savedCash.get("session_id")).isEqualTo(session);
+  assertThat(savedCash.get("collected_at")).isNotNull();
+  assertThat(((Number)savedCash.get("register_id")).longValue()).isPositive();
+  assertThat((BigDecimal)savedCash.get("amount")).isEqualByComparingTo("40");
+  assertThat((BigDecimal)savedCash.get("cash_received")).isEqualByComparingTo("50");
+  assertThat((BigDecimal)savedCash.get("change_given")).isEqualByComparingTo("10");
   as("alice", () -> payments.tender("alice",draft.id(),"drawer-rest",new com.saumya.pos.checkout.PaymentCheckoutService.TenderRequest("CASH",new BigDecimal("70"),new BigDecimal("70"))));
   assertThat(asScope(scope, () -> service.reconciliation(scope,session)).expectedCash()).isEqualByComparingTo("160");
   payments.finalizeTenders("alice",draft.id());assertThat(asScope(scope, () -> service.reconciliation(scope,session)).expectedCash()).isEqualByComparingTo("160");

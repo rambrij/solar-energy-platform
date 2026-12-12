@@ -95,7 +95,7 @@ test('POS-007 activates a new outlet with its first till and an assigned cashier
 
     const product = await createStockedProduct(adminPage, admin, 'POS007-' + suffix, 10, reason);
     await picker.click();
-    const select = cashierPage.getByLabel('Assigned register');
+    const select = cashierPage.getByRole('combobox', { name: /^Assigned register/ });
     await expect(select.getByRole('option', { name: 'Register ' + till + ' · Available' })).toBeAttached();
     await expect(select.getByRole('option')).toHaveCount(2);
     await select.selectOption(String(till));

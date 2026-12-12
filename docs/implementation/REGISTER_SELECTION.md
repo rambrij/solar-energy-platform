@@ -17,6 +17,8 @@ Retail owns an immutable JPA register mapping and read-only Spring Data Reposito
 
 Rebuild/restart backend for V18 and rebuild frontend. Sign in with a named cashier, let Your open sessions load, then choose Load assigned registers, an available Assigned register option, Opening float and Open session. In-use options cannot be selected; resume your own shift below instead. Refresh/paging clears selection so stale choices must be made again. A recent available result can still conflict at submission.
 
+Onboarding provisions the initial outlet and active designated POS stock room. A Vendor Admin with POS_VIEW and POS_SETTINGS_MANAGE can create the first register for that outlet before assigning any operators. The register command checks the active stock room and locks the authenticated branch. Register creation and assignment are separate actions. A cashier receives an explicit setup message when the outlet lacks its stock room or the cashier lacks an active register assignment.
+
 No configured options: ask the vendor administrator to verify active tenant/branch/register setup. The existing optional demo SQL configures register 900001; it is not run automatically. No new permission is assigned. A failed own-session lookup is treated as unknown, not an empty list, and blocks new-session selection until Refresh open sessions succeeds. A saved unresolved sale still requires its original session.
 
 The responsive dropdown/pager uses existing solar styling. Protected register data loads only explicitly. Errors, paging, disable/lock changes and unmount invalidate stale availability and clear selected values. Loading registers sends no session command and never changes a saved payment attempt.

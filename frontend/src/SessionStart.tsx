@@ -16,17 +16,23 @@ export default function SessionStart({ onSession, requiredSessionId }: Props) {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [sessionListError, setSessionListError] = useState('');
   const [revision, setRevision] = useState(0);
   const [register,setRegister]=useState(''),[sessionListFailed,setSessionListFailed]=useState(false);
 
   useEffect(() => {
     let active = true;
-    if (!canViewSessions) { setLoading(false); setSessionListFailed(true); setError('POS_VIEW permission is required to inspect assigned sessions.'); return () => { active = false; }; }
+    if (!canViewSessions) { setLoading(false); setSessionListFailed(true); setSessionListError('POS_VIEW permission is required to inspect assigned sessions.'); return () => { active = false; }; }
     setLoading(true);
+    setSessionListError('');
     api('/sessions/active').then(value => {
       if (active) {setSessions(value);setSessionListFailed(false);}
-    }).catch(() => {
-      if (active) {setSessionListFailed(true);setError('Could not load your open sessions. Check your login and refresh the list before opening a new session.');}
+    }).catch((failure: unknown) => {
+      if (!active) return;
+      setSessionListFailed(true);
+      setSessionListError(failure instanceof ApiError && failure.code === 'POS_STOCK_LOCATION_REQUIRED'
+        ? 'Your assigned outlet needs an active POS stock location. Contact your vendor administrator, then refresh open sessions.'
+        : 'Could not load your open sessions. Check your login and refresh the list before opening a new session.');
     }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [revision, canViewSessions]);
@@ -60,6 +66,7 @@ export default function SessionStart({ onSession, requiredSessionId }: Props) {
   }
 
   return <section aria-label="Cashier session selection">
+    {sessionListError && <p role="alert">{sessionListError}</p>}
     {error && <p role="alert">{error}</p>}
     {requiredSessionId && <p role="alert">A saved sale is unresolved. Resume its original session before starting another one.</p>}
     <form onSubmit={open}>

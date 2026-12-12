@@ -1115,6 +1115,42 @@ class PosTest {
   assertThat(db.queryForObject("SELECT quantity FROM inventory WHERE tenant_id=1 AND branch_id=1 AND product_id=1",Integer.class)).isEqualTo(quantity);
  }
 
+ @Test void firstRegisterRequiresAnActiveStockLocationButNoExistingRegisterAssignment() throws Exception {
+  String path = "/api/v1/vendor/pos/registers";
+  String create = "{\"reason\":\"First till for this outlet\"}";
+  var admin = user("bob").authorities(()->"POS_VIEW", ()->"POS_SETTINGS_MANAGE");
+  update("DELETE FROM employee_register_assignments WHERE tenant_id=2 AND username='bob'");
+  update("DELETE FROM registers WHERE tenant_id=2");
+  update("UPDATE pos_stock_locations SET active=FALSE WHERE tenant_id=2 AND branch_id=2");
+
+  mvc.perform(post(path).with(admin).with(csrf()).contentType("application/json").content(create))
+      .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("POS_STOCK_LOCATION_REQUIRED"));
+  mvc.perform(get("/api/v1/vendor/pos/sessions/active").with(admin))
+      .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("POS_STOCK_LOCATION_REQUIRED"));
+  assertThat(db.queryForObject("SELECT COUNT(*) FROM registers WHERE tenant_id=2", Integer.class)).isZero();
+  assertThat(db.queryForObject("SELECT COUNT(*) FROM branch_settings_events WHERE tenant_id=2", Integer.class)).isZero();
+
+  update("UPDATE pos_stock_locations SET active=TRUE WHERE tenant_id=2 AND branch_id=2");
+  mvc.perform(post(path).with(admin).with(csrf()).contentType("application/json").content(create))
+      .andExpect(status().isOk()).andExpect(jsonPath("$.id").isNumber());
+  long register = db.queryForObject("SELECT id FROM registers WHERE tenant_id=2 AND branch_id=2", Long.class);
+  assertThat(db.queryForObject("SELECT COUNT(*) FROM pos_audit WHERE tenant_id=2 AND action='REGISTER_CREATE'",
+      Integer.class)).isEqualTo(1);
+  var cashier = user("bob").authorities(()->"POS_VIEW", ()->"POS_SESSION_OPEN");
+  mvc.perform(get(path).with(cashier)).andExpect(status().isForbidden())
+      .andExpect(jsonPath("$.code").value("POS_REGISTER_ASSIGNMENT_REQUIRED"));
+  var open = "{\"registerId\":" + register + ",\"openingFloat\":0}";
+  mvc.perform(post("/api/v1/vendor/pos/sessions").with(cashier).with(csrf())
+      .contentType("application/json").content(open)).andExpect(status().isNotFound());
+  assertThat(db.queryForObject("SELECT COUNT(*) FROM pos_sessions WHERE tenant_id=2", Integer.class)).isZero();
+
+  assignRegister("bob",2,2,register);
+  mvc.perform(post("/api/v1/vendor/pos/sessions").with(cashier).with(csrf())
+      .contentType("application/json").content(open)).andExpect(status().isOk());
+  assertThat(db.queryForObject("SELECT branch_id FROM pos_sessions WHERE tenant_id=2 AND cashier='bob'",
+      Long.class)).isEqualTo(2L);
+ }
+
  @Test void inventoryReservationConsumeAndReleaseRecheckLiveSessionAndRegisterAssignment(){
   var draft=as("alice",()->checkout.pos("alice","p005-revoked-assignment",posDraft()));
   int quantity=db.queryForObject("SELECT quantity FROM inventory WHERE tenant_id=1 AND branch_id=1 AND product_id=1",Integer.class);

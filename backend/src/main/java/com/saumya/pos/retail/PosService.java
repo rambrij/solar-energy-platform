@@ -1,6 +1,7 @@
 package com.saumya.pos.retail;
 import com.saumya.pos.catalog.CatalogService;
 import com.saumya.pos.identity.CustomerAccess;
+import com.saumya.pos.shared.DomainProblem;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import java.math.*;
@@ -67,7 +68,8 @@ public class PosService {
         authorize(s,s.cashier(),permission);
         catalogue.requirePosStockLocation(s.tenant(),s.branch());
         Integer count=db.queryForObject("SELECT COUNT(*) FROM employee_register_assignments WHERE tenant_id=? AND branch_id=? AND username=? AND active=TRUE",Integer.class,s.tenant(),s.branch(),s.cashier());
-        if(count==null||count==0)throw new ResponseStatusException(FORBIDDEN,"An active register assignment is required");
+        if(count==null||count==0)throw new DomainProblem(FORBIDDEN,"POS_REGISTER_ASSIGNMENT_REQUIRED",
+            "An active register assignment is required");
     }
 
     /** POS reads without an explicit session id use the authenticated cashier's sole OPEN session. */
@@ -120,9 +122,9 @@ public class PosService {
     public Map<String,Object> open(Scope s, OpenSession request) {
         authorize(s,s.cashier(),"POS_SESSION_OPEN");
         catalogue.requirePosStockLocation(s.tenant(),s.branch());
-        // Lock the register before checking occupancy, including on MySQL.
+        // Serialize opening with register occupancy and concurrent assignment revocation.
         one("SELECT id FROM registers WHERE tenant_id=? AND branch_id=? AND id=? FOR UPDATE",s.tenant,s.branch,request.registerId);
-        if(db.queryForList("SELECT register_id FROM employee_register_assignments WHERE tenant_id=? AND branch_id=? AND username=? AND register_id=? AND active=TRUE",s.tenant,s.branch,s.cashier,request.registerId).isEmpty())
+        if(db.queryForList("SELECT register_id FROM employee_register_assignments WHERE tenant_id=? AND branch_id=? AND username=? AND register_id=? AND active=TRUE FOR UPDATE",s.tenant,s.branch,s.cashier,request.registerId).isEmpty())
             throw new ResponseStatusException(NOT_FOUND,"Register unavailable");
         if (!db.queryForList("SELECT id FROM pos_sessions WHERE tenant_id=? AND register_id=? AND state IN ('OPEN','CLOSING')",s.tenant,request.registerId).isEmpty()) fail("Register already occupied");
         String id=UUID.randomUUID().toString();

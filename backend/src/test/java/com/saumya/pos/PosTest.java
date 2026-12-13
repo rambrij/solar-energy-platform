@@ -1051,6 +1051,42 @@ class PosTest {
   mvc.perform(post(path).with(csrf()).with(user("alice").authorities(()->"POS_TENDER_MANUAL_VERIFY")).contentType("application/json").content(body)).andExpect(status().isForbidden());mvc.perform(post(path).with(csrf()).with(user("manager").authorities(()->"POS_TENDER_MANUAL_VERIFY")).contentType("application/json").content(body.replace("terminal-123","4111111111111111"))).andExpect(status().isBadRequest());
   mvc.perform(post(path).with(csrf()).with(bearer("manager","StaffPasswordForTests")).contentType("application/json").content(body)).andExpect(status().isOk()).andExpect(jsonPath("$.state").value("CONFIRMED"));assertThat(db.queryForObject("SELECT COUNT(*) FROM pos_audit WHERE action='TERMINAL_TENDER_CONFIRM'",Integer.class)).isEqualTo(1);
  }
+ @Test
+ @org.junit.jupiter.api.extension.ExtendWith(org.springframework.boot.test.system.OutputCaptureExtension.class)
+ void rejectedTerminalCredentialsNeverReachAuditEvidenceOrLogs(org.springframework.boot.test.system.CapturedOutput logs) throws Exception {
+  enableTerminal();
+  var draft=as("alice",()->checkout.pos("alice","pos017-safe-review",posDraft()));
+  var attempt=terminal("alice",draft.id(),"CARD");
+  String settings="/api/v1/vendor/pos/settings";
+  String review="/api/v1/vendor/pos/payments/review/"+draft.id();
+  var before=as("alice",()->branchPolicies.current("alice"));
+  var json=new com.fasterxml.jackson.databind.ObjectMapper();
+  for(String credential:List.of("cvv2_987","sk_test_POS017Synthetic","4111-1111-1111-1111")){
+   var settingsBody=new com.saumya.pos.retail.BranchPolicyService.Settings(
+       before.name(),before.version(),true,before.upi(),credential,before.split(),before.days(),
+       before.cashRefunds(),before.invoiceRequired(),before.buyerDetailsRequired(),before.creditNotesEnabled(),before.currency(),"Synthetic verification fixture");
+   mvc.perform(post(settings).with(csrf()).with(user("alice").authorities(()->"POS_SETTINGS_MANAGE"))
+       .contentType("application/json").content(json.writeValueAsString(settingsBody)))
+       .andExpect(status().isBadRequest()).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString(credential))));
+   for(var supplied:List.of(
+       new com.saumya.pos.checkout.PaymentCheckoutService.Review(attempt.attemptId(),"CONFIRM",credential,"proof-123","Verified"),
+       new com.saumya.pos.checkout.PaymentCheckoutService.Review(attempt.attemptId(),"CONFIRM","terminal-123",credential,"Verified"),
+       new com.saumya.pos.checkout.PaymentCheckoutService.Review(attempt.attemptId(),"CONFIRM","terminal-123","proof-123",credential))){
+    mvc.perform(post(review).with(csrf()).with(bearer("manager","StaffPasswordForTests"))
+        .contentType("application/json").content(json.writeValueAsString(supplied)))
+        .andExpect(status().isBadRequest()).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString(credential))));
+   }
+   assertThat(logs.getAll()).doesNotContain(credential);
+  }
+  assertThat(as("alice",()->branchPolicies.current("alice"))).isEqualTo(before);
+  assertThat(db.queryForObject("SELECT COUNT(*) FROM branch_settings_events",Integer.class)).isZero();
+  assertThat(db.queryForObject("SELECT COUNT(*) FROM vendor_payment_attempts WHERE id=? AND provider_reference IS NULL AND evidence_reference IS NULL AND review_reason IS NULL AND state='PENDING_VERIFICATION'",Integer.class,attempt.attemptId())).isEqualTo(1);
+  assertThat(db.queryForObject("SELECT COUNT(*) FROM pos_audit WHERE action='TERMINAL_TENDER_CONFIRM'",Integer.class)).isZero();
+  var report=as("manager",()->payments.reviewStatus("manager",draft.id(),attempt.attemptId()));
+  assertThat(report.reference()).isNull();
+  assertThat(report.evidenceReference()).isNull();
+  assertThat(report.reviewReason()).isNull();
+ }
  @Test void posCardPaymentIssuesReceiptWithoutIncreasingCashDrawer(){
   enableTerminal();
   var draft=as("alice", () -> checkout.pos("alice","pos-card-payment",posDraft()));var attempt=terminal("alice",draft.id(),"CARD");

@@ -7,7 +7,7 @@ const pos = '/api/v1/vendor/pos';
 const reason = 'POS-010 durable tender acceptance';
 
 for (const method of ['UPI', 'CARD'] as const) {
-  test(`POS-010 and POS-012 recover an unknown vendor ${method} tender (POS-015)${method === 'CARD' ? ' and enforce POS-013/POS-014 tender and drawer totals' : ''}`, async ({ page, browser }) => {
+  test(`POS-010 and POS-012 recover an unknown vendor ${method} tender (POS-015)${method === 'CARD' ? ' and verify POS-017 credential rejection and POS-013/POS-014 totals' : ''}`, async ({ page, browser }) => {
     test.setTimeout(120_000);
     const otherMethod = method === 'UPI' ? 'CARD' : 'UPI';
     const merchant = 'fixture-' + method.toLowerCase() + '-terminal';
@@ -30,6 +30,19 @@ for (const method of ['UPI', 'CARD'] as const) {
       });
       expect(assigned.status, JSON.stringify(assigned.body)).toBe(200);
       registersChanged = true;
+      if (method === 'CARD') {
+        for (const leaked of [
+          { card: 'cvv2_987' }, { upi: 'sk_test_POS017Synthetic' },
+          { reason: 'Synthetic PIN-987 example' },
+        ]) {
+          const rejected = await apiAs(page, admin, settingsPath, 'POST', {
+            ...original, expectedVersion: version, reason, ...leaked,
+          });
+          expect(rejected.status).toBe(400);
+          expect(JSON.stringify(rejected.body)).not.toMatch(/cvv2_987|sk_test_POS017Synthetic|PIN-987/);
+        }
+        expect((await apiAs(page, admin, settingsPath)).body).toEqual(settings.body);
+      }
       const configured = await apiAs(page, admin, settingsPath, 'POST', {
         ...original, expectedVersion: version, enabled: true, split: true, upi: method === 'UPI' ? merchant : null,
         card: method === 'CARD' ? merchant : null, reason,
@@ -149,6 +162,35 @@ for (const method of ['UPI', 'CARD'] as const) {
       expect(unresolved.body).toContainEqual(expect.objectContaining({
         attemptId, state: 'UNKNOWN_RECONCILIATION_REQUIRED',
       }));
+      if (method === 'CARD') {
+        const invalidEvidence = 'cvc2_987';
+        const rejected = await apiAs(page, admin, reviewPath, 'POST', { ...evidence, evidence: invalidEvidence });
+        expect(rejected.status).toBe(400);
+        expect(JSON.stringify(rejected.body)).not.toContain(invalidEvidence);
+        const unchanged = await apiAs(page, admin, reviewPath);
+        expect(unchanged.body).toMatchObject({ state: 'UNKNOWN_RECONCILIATION_REQUIRED', evidenceReference: null });
+
+        await page.goto('/vendor/pos/terminal-verification');
+        const review = page.getByRole('region', { name: 'Supervisor terminal verification' });
+        await review.getByLabel('Terminal order reference').fill(id);
+        await review.getByRole('button', { name: 'Find terminal tender' }).click();
+        await review.getByLabel('Verified outcome').selectOption('CONFIRM');
+        await review.getByLabel('Provider / terminal result reference').fill(evidence.reference);
+        await review.getByLabel('Independent evidence reference').fill(invalidEvidence);
+        await review.getByLabel('Verification reason').fill(reason);
+        await page.evaluate(() => {
+          const original = Storage.prototype.setItem;
+          Storage.prototype.setItem = function (key, value) {
+            if (value.includes('cvc2_987')) throw new Error('Rejected evidence reached browser storage');
+            return original.call(this, key, value);
+          };
+        });
+        await review.getByRole('button', { name: 'Submit independent verification' }).click();
+        await expect(review.getByRole('alert')).toContainText('without payment credentials');
+        await expect(review.getByLabel('Independent evidence reference')).toHaveValue('');
+        expect(await page.evaluate(() => sessionStorage.getItem('pos-terminal-review-v1'))).toBeNull();
+        expect((await apiAs(page, admin, reviewPath)).body.evidenceReference).toBeNull();
+      }
       const verified = await apiAs(page, admin, reviewPath, 'POST', evidence);
       expect(verified.status, JSON.stringify(verified.body)).toBe(200);
       expect(verified.body).toMatchObject({ state: 'CONFIRMED', orderStatus: 'DRAFT', reference: evidence.reference,

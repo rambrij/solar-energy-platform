@@ -1,15 +1,33 @@
 import {useRef,useEffect,useState} from 'react';
 import {api,ApiError} from './api';
+import {containsPaymentCredential,isOpaquePaymentReference} from './paymentCredentialGuard';
 type Tender={orderId:string;orderStatus?:string;attemptId:string;method:string;state:string;amount:number;merchantAccount:string;cashier:string;reviewedBy?:string;reviewedAt?:string;evidenceReference?:string;reference?:string;reviewReason?:string;currency?:string};
 type Command={id:string;body:{attemptId:string;decision:string;reference:string;evidence:string;reason:string}};
 const storageKey='pos-terminal-review-v1';
+function safeReview(body: Command['body'] | undefined) {
+ return !!body && typeof body.reference==='string' && typeof body.evidence==='string' && typeof body.reason==='string'
+  && isOpaquePaymentReference(body.reference,80) && isOpaquePaymentReference(body.evidence,100)
+  && !!body.reason.trim() && body.reason.length<=250 && !/[\x00-\x1f\x7f-\x9f]/.test(body.reason)
+  && !containsPaymentCredential(body.reason);
+}
 export default function TerminalTenderReview({onResolved}:{onResolved:()=>void}){
  const [rows,setRows]=useState<Tender[]>([]),[selected,setSelected]=useState<Tender>(),[lookup,setLookup]=useState(''),[attemptLookup,setAttemptLookup]=useState(''),[decision,setDecision]=useState(''),[reference,setReference]=useState(''),[evidence,setEvidence]=useState(''),[reason,setReason]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
- const [pending,setPending]=useState<Command|undefined>(()=>{try{return JSON.parse(sessionStorage.getItem(storageKey)??'null')??undefined;}catch{return undefined;}});
+ const [pending,setPending]=useState<Command|undefined>(()=>{try{const saved=JSON.parse(sessionStorage.getItem(storageKey)??'null') as Command|null;return safeReview(saved?.body)?saved??undefined:undefined;}catch{return undefined;}});
  const alive=useRef(true);useEffect(()=>{alive.current=true;return()=>{alive.current=false;};},[]);
+ useEffect(()=>{
+  try{
+   const saved=sessionStorage.getItem(storageKey);
+   if(saved && !safeReview(JSON.parse(saved)?.body))sessionStorage.removeItem(storageKey);
+  }catch{try{sessionStorage.removeItem(storageKey);}catch{/* Storage is unavailable. */}}
+ },[]);
  function choose(tender:Tender){setSelected(tender);setDecision('');setReference('');setEvidence('');setReason('');setNotice('');}
- async function load(id?:string,attemptId?:string){setBusy(true);setError('');try{const result=await api(id?`/payments/review/${encodeURIComponent(id)}${attemptId?`?attemptId=${encodeURIComponent(attemptId)}`:''}`:'/payments/awaiting-review');if(!alive.current)return;if(id)choose(result);else setRows(result);}catch{if(alive.current)setError('Terminal review unavailable. Check your supervisor permission, branch and connection.');}finally{if(alive.current)setBusy(false);}}
+ async function load(id?:string,attemptId?:string){if([id,attemptId].some(value=>value&&!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)&&containsPaymentCredential(value))){setError('Use the POS order and attempt references.');return;}setBusy(true);setError('');try{const result=await api(id?`/payments/review/${encodeURIComponent(id)}${attemptId?`?attemptId=${encodeURIComponent(attemptId)}`:''}`:'/payments/awaiting-review');if(!alive.current)return;if(id)choose(result);else setRows(result);}catch{if(alive.current)setError('Terminal review unavailable. Check your supervisor permission, branch and connection.');}finally{if(alive.current)setBusy(false);}}
  async function submit(command:Command){
+  if(!safeReview(command.body)){
+   setReference('');setEvidence('');setReason('');
+   setError('Use opaque terminal references and a reason without payment credentials.');
+   return;
+  }
   try{sessionStorage.setItem(storageKey,JSON.stringify(command));}catch{setError('Could not save retry details. No verification was submitted.');return;}
   const retry=!!pending;setPending(command);setBusy(true);setError('');
   try{const result:Tender=await api(`/payments/review/${encodeURIComponent(command.id)}`,command.body);if(!alive.current)return;if(result.orderId!==command.id||result.attemptId!==command.body.attemptId||result.state!==(command.body.decision==="CONFIRM"?"CONFIRMED":"FAILED"))throw Error("Verification not confirmed");sessionStorage.removeItem(storageKey);setPending(undefined);setSelected(undefined);setRows(values=>values.filter(item=>item.orderId!==command.id));setNotice(`${result.state} · Order ${result.orderId}. ${result.state==='CONFIRMED'?(result.orderStatus==='PAID'?'Sale completed once.':'Evidence saved. Sale remains unpaid until the full bill is confirmed and finalization succeeds; do not charge again.'):'Failed tender recorded. Check the sale balance before releasing stock or collecting another payment.'}`);onResolved();}

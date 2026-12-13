@@ -1,5 +1,6 @@
 package com.saumya.pos.retail;
 import com.saumya.pos.retail.internal.*;
+import com.saumya.pos.shared.PaymentCredentialGuard;
 import java.time.Clock;
 import java.util.*;
 import jakarta.validation.constraints.*;
@@ -41,7 +42,8 @@ public class BranchPolicyService {
     
     private String reference(String value) {
         if (value == null || value.isBlank()) return null;
-        if (!value.matches("[A-Za-z0-9._-]{4,80}") || value.chars().filter(Character::isDigit).count() > 12)
+        if (!value.matches("[A-Za-z0-9._-]{4,80}") || value.chars().filter(Character::isDigit).count() > 12
+                || PaymentCredentialGuard.containsCredential(value))
             throw new ResponseStatusException(BAD_REQUEST, "Use an opaque vendor account reference without payment credentials");
         return value;
     }
@@ -60,6 +62,8 @@ public class BranchPolicyService {
         } catch (Exception e) {
             throw new ResponseStatusException(BAD_REQUEST, "Valid currency required");
         }
+        if (PaymentCredentialGuard.containsCredential(request.name()) || PaymentCredentialGuard.containsCredential(request.reason()))
+            throw new ResponseStatusException(BAD_REQUEST, "Remove payment credentials from outlet settings");
         String upi = reference(request.upi()), card = reference(request.card());
         if (request.enabled() && upi == null && card == null)
             throw new ResponseStatusException(BAD_REQUEST, "At least one vendor terminal account reference is required");
@@ -72,7 +76,7 @@ public class BranchPolicyService {
     
     @Transactional
     public long createRegister(String username, String reason) {
-        if (reason == null || reason.isBlank() || reason.length() > 250)
+        if (reason == null || reason.isBlank() || reason.length() > 250 || PaymentCredentialGuard.containsCredential(reason))
             throw new ResponseStatusException(BAD_REQUEST, "Register setup reason required");
         var scope = retail.scope();retail.authorize(scope,username,"POS_VIEW","POS_SETTINGS_MANAGE");
         retail.lockOutletForRegisterSetup(scope);

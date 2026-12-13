@@ -5071,7 +5071,7 @@
         "pos-product-create"
       ]
     },
-    "TerminalTenderReview.tsx:11": {
+    "TerminalTenderReview.tsx:24": {
       "fn": "api",
       "argument": "id?`/payments/review/${encodeURIComponent(id)}${attemptId?`?attemptId=${encodeURIComponent(attemptId)}`:''}`:'/payments/awaiting-review'",
       "actions": [

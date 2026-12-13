@@ -5029,6 +5029,9 @@ class PosTest {
   Long cashierRecoveryRegister=db.queryForObject("SELECT COALESCE(MAX(id),910011)+1 FROM registers WHERE tenant_id=910001 AND branch_id=910001",Long.class);
   update("INSERT INTO registers(id,tenant_id,branch_id) VALUES(?,910001,910001)",cashierRecoveryRegister);
   assignRegister(cashierName,910001,910001,cashierRecoveryRegister);
+  // This actor exercises opening a spare till while a seeded shift is active.
+  if(assignedRolePermissionCount(cashierName,"POS_SESSION_OPEN_MULTIPLE")==0)
+   addAssignedRolePermission(cashierName,"POS_SESSION_OPEN_MULTIPLE");
 
   // Finalize is a read of an already-paid sale in this sweep. Seed that sale
   // through the real checkout flow so the probe proves endpoint authorization

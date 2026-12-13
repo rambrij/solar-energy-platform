@@ -13,6 +13,7 @@ export default function SessionStart({ onSession, requiredSessionId }: Props) {
   const canOpenSession = permissions.includes('POS_SESSION_OPEN');
   const canResumeSession = canViewSessions && canOpenSession;
   const [sessions, setSessions] = useState<Session[]>([]);
+  const canOpenAnother = sessions.length === 0 || permissions.includes('POS_SESSION_OPEN_MULTIPLE');
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -51,7 +52,7 @@ export default function SessionStart({ onSession, requiredSessionId }: Props) {
 
   async function open(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!canOpenSession || !canViewSessions || requiredSessionId||!register||sessionListFailed||loading||busy) return;
+    if (!canOpenSession || !canViewSessions || requiredSessionId||!register||!canOpenAnother||sessionListFailed||loading||busy) return;
     const data = new FormData(event.currentTarget);
     setBusy(true); setError('');
     try {
@@ -71,8 +72,9 @@ export default function SessionStart({ onSession, requiredSessionId }: Props) {
     {requiredSessionId && <p role="alert">A saved sale is unresolved. Resume its original session before starting another one.</p>}
     <form onSubmit={open}>
       <h2>Open cashier session</h2>
-      <fieldset disabled={busy || !!requiredSessionId || loading || sessionListFailed}>
-        {canResumeSession && <RegisterPicker disabled={busy||!!requiredSessionId||loading||sessionListFailed} onSelect={setRegister}/>}
+      {!canOpenAnother && <p>Resume or close your current shift before opening another register.</p>}
+      <fieldset disabled={busy || !!requiredSessionId || loading || sessionListFailed || !canOpenAnother}>
+        {canResumeSession && <RegisterPicker disabled={busy||!!requiredSessionId||loading||sessionListFailed||!canOpenAnother} onSelect={setRegister}/>}
         <label>Opening float <input name="float" type="number" min="0" step="0.01" required /></label>
         {canOpenSession && <button disabled={!canViewSessions || !register}>Open session</button>}
       </fieldset>

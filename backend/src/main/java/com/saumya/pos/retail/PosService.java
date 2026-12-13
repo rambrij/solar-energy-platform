@@ -122,11 +122,13 @@ public class PosService {
     public Map<String,Object> open(Scope s, OpenSession request) {
         authorize(s,s.cashier(),"POS_SESSION_OPEN");
         catalogue.requirePosStockLocation(s.tenant(),s.branch());
+        lockCashierForShiftOpening(s);
         // Serialize opening with register occupancy and concurrent assignment revocation.
         one("SELECT id FROM registers WHERE tenant_id=? AND branch_id=? AND id=? FOR UPDATE",s.tenant,s.branch,request.registerId);
         if(db.queryForList("SELECT register_id FROM employee_register_assignments WHERE tenant_id=? AND branch_id=? AND username=? AND register_id=? AND active=TRUE FOR UPDATE",s.tenant,s.branch,s.cashier,request.registerId).isEmpty())
             throw new ResponseStatusException(NOT_FOUND,"Register unavailable");
         if (!db.queryForList("SELECT id FROM pos_sessions WHERE tenant_id=? AND register_id=? AND state IN ('OPEN','CLOSING')",s.tenant,request.registerId).isEmpty()) fail("Register already occupied");
+        requireCapacityForAnotherShift(s);
         String id=UUID.randomUUID().toString();
         insertOpenSession(s,id,request.registerId,request.openingFloat);
         audit(s,"SESSION_OPEN",id);
@@ -140,6 +142,7 @@ public class PosService {
         catalogue.requirePosStockLocation(s.tenant(),s.branch());
         if(request==null||request.reason()==null||request.reason().isBlank())
             throw new ResponseStatusException(BAD_REQUEST,"A reopen reason is required");
+        lockCashierForShiftOpening(s);
         var prior=one("SELECT p.register_id,p.state FROM pos_sessions p WHERE p.tenant_id=? AND p.branch_id=? AND p.id=? FOR UPDATE",
             s.tenant(),s.branch(),previousSessionId);
         if(!"CLOSED".equals(prior.get("state")))throw new ResponseStatusException(CONFLICT,"Only a CLOSED session can be reopened as a new shift");
@@ -148,12 +151,26 @@ public class PosService {
         requireAssignedRegister(s,register);
         if(!db.queryForList("SELECT id FROM pos_sessions WHERE tenant_id=? AND register_id=? AND state IN ('OPEN','CLOSING')",
             s.tenant(),register).isEmpty())fail("Register already occupied");
+        requireCapacityForAnotherShift(s);
         String id=UUID.randomUUID().toString();
         insertOpenSession(s,id,register,request.openingFloat());
         db.update("INSERT INTO vendor_access_audit_events(tenant_id,actor_username,resource_type,resource_id,action,reason) VALUES(?,?,?,?,?,?)",
             s.tenant(),s.cashier(),"POS_SESSION",id,"SESSION_REOPENED",request.reason().strip());
         audit(s,"SESSION_REOPEN",id);
         return Map.of("id",id,"previousSessionId",previousSessionId);
+    }
+
+    private void lockCashierForShiftOpening(Scope scope) {
+        one("SELECT username FROM employees WHERE tenant_id=? AND branch_id=? AND username=? AND enabled=TRUE FOR UPDATE",
+            scope.tenant(),scope.branch(),scope.cashier());
+    }
+
+    private void requireCapacityForAnotherShift(Scope scope) {
+        var current=db.queryForList("""
+            SELECT id FROM pos_sessions WHERE tenant_id=? AND cashier=?
+            AND state IN ('OPEN','CLOSING') LIMIT 1 FOR UPDATE
+            """,scope.tenant(),scope.cashier());
+        if(!current.isEmpty())authorize(scope,scope.cashier(),"POS_SESSION_OPEN_MULTIPLE");
     }
 
     private void insertOpenSession(Scope s,String id,long registerId,BigDecimal openingFloat) {

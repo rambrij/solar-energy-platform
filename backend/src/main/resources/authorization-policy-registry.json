@@ -42,6 +42,7 @@
     "POS_SALE_CREATE",
     "POS_SESSION_CLOSE",
     "POS_SESSION_OPEN",
+    "POS_SESSION_OPEN_MULTIPLE",
     "POS_SESSION_REOPEN",
     "POS_SETTINGS_MANAGE",
     "POS_SHIFT_VARIANCE_APPROVE",
@@ -1028,6 +1029,16 @@
       "test": "PosControllerAuthorizationTest; PosTest#p006EveryApplicableLiveEndpointExecutesWithMatchingPersistedActor"
     },
     {
+      "permission": "POS_SESSION_OPEN_MULTIPLE",
+      "status": "IMPLEMENTED",
+      "actor": "VENDOR",
+      "endpoint": "POST /api/v1/vendor/pos/sessions and /sessions/{id}/reopen",
+      "service": "PosService",
+      "scope": "Additional active shift for the same cashier in the tenant; active assignment and register occupancy still apply",
+      "ui": "POS > Register > open a second shift",
+      "test": "pos-identity.spec.ts"
+    },
+    {
       "permission": "POS_SESSION_REOPEN",
       "status": "IMPLEMENTED",
       "actor": "VENDOR",
@@ -1397,6 +1408,12 @@
     }
   },
   "approvedPermissionRefinements": [
+    {
+      "id": "POS_SESSION_OPEN_MULTIPLE",
+      "parentSrsPermissions": ["POS_SESSION_OPEN"],
+      "sourceSections": ["SRS/HLD POS-020"],
+      "rationale": "Separately authorize multiple active registers for the same cashier."
+    },
     {
       "id": "CATALOG_PROMOTION_MANAGE",
       "parentSrsPermissions": [

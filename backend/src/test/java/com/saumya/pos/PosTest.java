@@ -1232,6 +1232,25 @@ class PosTest {
   assertThat(db.queryForObject("SELECT COUNT(*) FROM pos_sessions WHERE tenant_id=1 AND register_id=1 AND state IN ('OPEN','CLOSING')",Integer.class)).isEqualTo(1);
  }
 
+ @Test void concurrentDifferentRegisterOpensRequireTheMultiRegisterGrant() throws Exception {
+  removeAssignedRolePermission("alice","POS_SESSION_OPEN_MULTIPLE");
+  asScope(a,()->service.close(a,session,new BigDecimal("50")));
+  update("INSERT INTO registers VALUES(3,1,1)");
+  assignRegister("alice",1,1,3);
+  var ready=new CountDownLatch(2);
+  try(var pool=Executors.newFixedThreadPool(2)){
+   var results=List.of(1L,3L).stream().map(register->pool.submit(()->{
+    ready.countDown();
+    if(!ready.await(10,TimeUnit.SECONDS))throw new AssertionError("Shift workers did not start");
+    try{
+     asScope(a,()->service.open(a,new PosService.OpenSession(register,BigDecimal.TEN)));
+     return 200;
+    }catch(org.springframework.web.server.ResponseStatusException denied){return denied.getStatusCode().value();}
+   })).toList();
+   assertThat(List.of(results.get(0).get(),results.get(1).get())).containsExactlyInAnyOrder(200,403);
+  }
+  assertThat(db.queryForObject("SELECT COUNT(*) FROM pos_sessions WHERE tenant_id=1 AND cashier='alice' AND state IN ('OPEN','CLOSING')",Integer.class)).isEqualTo(1);
+ }
  @Test void databaseRejectsCrossBranchSessionAndOrderRelationships(){
   var draft=as("alice",()->checkout.pos("alice","p005-cross-branch",posDraft()));
   assertThatThrownBy(()->update("UPDATE pos_sessions SET branch_id=2 WHERE tenant_id=1 AND id=?",session))
@@ -4213,7 +4232,7 @@ class PosTest {
     assertThat(db.queryForObject("SELECT COUNT(*) FROM vendor_roles WHERE template_key=?",Integer.class,template.key())).isZero();
     continue;
    }
-   long id=db.queryForObject("SELECT id FROM vendor_roles WHERE template_key=? AND template_version=1 AND tenant_id=1",Long.class,template.key());
+   long id=db.queryForObject("SELECT id FROM vendor_roles WHERE template_key=? AND template_version=? AND tenant_id=1",Long.class,template.key(),template.version());
    boolean initial=template.key().equals("VENDOR_ADMIN");
    String actor=initial?admin:target;
    if(!initial)as(admin,()->roleService.assignRoles(target,List.of(id),"Runtime template scenario"));

@@ -7,7 +7,7 @@ const pos = '/api/v1/vendor/pos';
 const vendor = '/api/v1/vendor';
 const reason = 'POS-019 cashier attribution acceptance';
 
-test('POS-019 attributes sales and drawer activity to an assigned individual cashier', async ({ page, browser }) => {
+test('POS-019 and POS-020 enforce cashier identity, shift occupancy and additional register access', async ({ page, browser }) => {
   test.setTimeout(120_000);
   const admin = await signIn(page, demo.vendorAdmin.username, demo.vendorAdmin.password);
   const staff = await apiAs(page, admin, vendor + '/employees');
@@ -20,7 +20,7 @@ test('POS-019 attributes sales and drawer activity to an assigned individual cas
   const role = await apiAs(page, admin, vendor + '/roles', 'POST', {
     roleKey: 'pos019-' + suffix, displayName: 'Cashier acceptance ' + suffix, reason,
     permissions: ['POS_VIEW', 'POS_SESSION_OPEN', 'POS_SALE_CREATE', 'POS_TENDER_CASH_RECORD',
-      'POS_RECEIPT_VIEW', 'POS_CASH_IN'],
+      'POS_RECEIPT_VIEW', 'POS_CASH_IN', 'POS_SESSION_CLOSE'],
   });
   expect(role.status, JSON.stringify(role.body)).toBe(201);
   const roleIds = [role.body.id];
@@ -30,7 +30,9 @@ test('POS-019 attributes sales and drawer activity to an assigned individual cas
   expect(created.status).toBe(201);
   const register = await apiAs(page, admin, pos + '/registers', 'POST', { reason });
   expect(register.status, JSON.stringify(register.body)).toBe(200);
-  const registerIds = [register.body.id];
+  const backupRegister = await apiAs(page, admin, pos + '/registers', 'POST', { reason });
+  expect(backupRegister.status, JSON.stringify(backupRegister.body)).toBe(200);
+  const registerIds = [register.body.id, backupRegister.body.id];
   const context = await browser.newContext();
   const till = await context.newPage();
   let disabled = false;
@@ -55,12 +57,24 @@ test('POS-019 attributes sales and drawer activity to an assigned individual cas
     expect(directory.status).toBe(200);
     expect(directory.body.items.map((row: { id: number }) => row.id)).toEqual(registerIds);
 
+    expect((await apiAs(till, cashier, pos + '/sessions', 'POST', {
+      registerId: register.body.id, openingFloat: -1,
+    })).status).toBe(400);
     const opened = await apiAs(till, cashier, pos + '/sessions', 'POST', {
       registerId: register.body.id, openingFloat: 10,
     });
     expect(opened.status, JSON.stringify(opened.body)).toBe(200);
     const sessionId = opened.body.id;
     const session = pos + '/sessions/' + sessionId;
+    const duplicate = await apiAs(till, cashier, pos + '/sessions', 'POST', {
+      registerId: register.body.id, openingFloat: 99,
+    });
+    expect(duplicate.status).toBe(409);
+    expect((await apiAs(till, cashier, pos + '/sessions', 'POST', {
+      registerId: backupRegister.body.id, openingFloat: 20,
+    })).status).toBe(403);
+    const savedShift = await apiAs(till, cashier, session);
+    expect(savedShift.body).toMatchObject({ id: sessionId, registerId: register.body.id, openingFloat: 10, state: 'OPEN' });
     expect((await apiAs(page, admin, session)).status).toBe(404);
     expect((await apiAs(page, admin, session + '/resume', 'POST', {})).status).toBe(404);
 
@@ -82,6 +96,8 @@ test('POS-019 attributes sales and drawer activity to an assigned individual cas
       movements: [{ cashier: username, amount: 2.05 }] });
 
     await till.goto('/vendor/pos');
+    await expect(till.getByText('Resume or close your current shift before opening another register.')).toBeVisible();
+    await expect(till.getByRole('button', { name: 'Open session', exact: true })).toBeDisabled();
     await till.getByRole('button', { name: 'Resume register ' + register.body.id, exact: true }).click();
     await expect(till.getByText('Cashier ' + username, { exact: true })).toBeVisible();
 
@@ -107,6 +123,34 @@ test('POS-019 attributes sales and drawer activity to an assigned individual cas
     const restored = await apiAs(till, fresh, session + '/reconciliation');
     expect(restored.status).toBe(200);
     expect(restored.body).toEqual(reconciliation.body);
+
+    const extraRole = await apiAs(page, admin, vendor + '/roles', 'POST', {
+      roleKey: 'pos020-multi-' + suffix, displayName: 'Additional register ' + suffix, reason,
+      permissions: ['POS_SESSION_OPEN_MULTIPLE'],
+    });
+    expect(extraRole.status, JSON.stringify(extraRole.body)).toBe(201);
+    expect((await apiAs(page, admin, employee + '/roles', 'PUT', {
+      roleIds: [...roleIds, extraRole.body.id], reason,
+    })).status).toBe(200);
+    const additional = await apiAs(till, fresh, pos + '/sessions', 'POST', {
+      registerId: backupRegister.body.id, openingFloat: 20,
+    });
+    expect(additional.status, JSON.stringify(additional.body)).toBe(200);
+    const active = await apiAs(till, fresh, pos + '/sessions/active');
+    expect(active.body).toMatchObject([
+      { registerId: register.body.id, openingFloat: 10 },
+      { registerId: backupRegister.body.id, openingFloat: 20 },
+    ]);
+
+    const awaitingCount = await apiAs(till, fresh, session + '/close', 'POST', {
+      countedCash: '24.00', reason, requestId: randomUUID(),
+    });
+    expect(awaitingCount.status, JSON.stringify(awaitingCount.body)).toBe(200);
+    expect(awaitingCount.body.state).toBe('CLOSING');
+    expect((await apiAs(till, fresh, pos + '/sessions', 'POST', {
+      registerId: register.body.id, openingFloat: 100,
+    })).status).toBe(409);
+    expect((await apiAs(till, fresh, session)).body).toMatchObject({ openingFloat: 10, state: 'CLOSING' });
   } finally {
     await context.close();
     if (!disabled) {

@@ -227,7 +227,7 @@ export default function VendorAccessAdmin({mode}:{mode:'roles'|'employees'}){
      <p>{t.permissions.filter(p=>permissionOptions.includes(p)).join(', ')}</p>
      {canRoleCreate&&!t.deferredReason&&<>
       <button type="button" onClick={()=>{setSource(t);setRoleKey('');setDisplayName('');setSelectedPermissions(t.permissions.filter(p=>permissionOptions.includes(p)));setShowRoleForm(true);}}>Customize {t.key}</button>
-      {t.permissions.every(p=>permissionOptions.includes(p))&&<button type="button" disabled={busy} onClick={()=>void run(()=>vendorApi('/roles','POST',{roleKey:'standard:'+t.key,displayName:t.key,templateKey:t.key,templateVersion:t.version,permissions:t.permissions,reason:'Initialize standard tenant role '+t.key}),'Tenant role initialized.')}>Initialize {t.key}</button>}
+      {t.permissions.every(p=>permissionOptions.includes(p))&&<button type="button" disabled={busy} onClick={()=>void run(()=>vendorApi('/roles','POST',{roleKey:'standard:'+t.key+(t.version===1?'':':v'+t.version),displayName:t.key,templateKey:t.key,templateVersion:t.version,permissions:t.permissions,reason:'Initialize standard tenant role '+t.key}),'Tenant role initialized.')}>Initialize {t.key}</button>}
      </>}</article>)}</section>}
    {canRoleCreate&&<button type="button" disabled={busy} onClick={()=>{setSource(null);setRoleKey('');setDisplayName('');setSelectedPermissions([]);setShowRoleForm(true);}}>Create tenant role</button>}
    {canRoleCreate&&showRoleForm&&<form data-testid="create-role-form" onSubmit={e=>void createRole(e)} className="vendor-access-form">

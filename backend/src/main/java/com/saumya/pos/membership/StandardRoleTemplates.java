@@ -38,23 +38,27 @@ public final class StandardRoleTemplates {
     }
 
     private static Definition supported(String key, String grants) {
+        return supported(key,1,grants);
+    }
+
+    private static Definition supported(String key,int version,String grants) {
         var permissions = Arrays.stream(grants.strip().split("\\s+")).sorted().toList();
         if (!IMPLEMENTED_VENDOR_PERMISSIONS.containsAll(permissions) ||
                 !VendorPermissionRegistry.all().containsAll(permissions) ||
                 new HashSet<>(permissions).size() != permissions.size()) {
             throw new IllegalStateException("Invalid or unsupported grants for " + key);
         }
-        return new Definition(key, 1, permissions, null);
+        return new Definition(key, version, permissions, null);
     }
 
     public static final List<Definition> ALL = List.of(
-        supported("VENDOR_ADMIN", """
+        supported("VENDOR_ADMIN", 2, """
             CUSTOMER_RELATION_VIEW CRM_NOTE_VIEW CRM_NOTE_CREATE CRM_NOTE_UPDATE LEAD_VIEW LEAD_UPDATE LEAD_ASSIGN TENANT_PROFILE_VIEW TENANT_PROFILE_UPDATE INVOICE_VIEW
             CATALOG_PROMOTION_MANAGE INVENTORY_RECEIVE INVENTORY_VIEW INVENTORY_TRANSFER RETURN_APPROVE RETURN_VIEW POS_CASHIER_REPORT_VIEW POS_CASH_IN
             POS_CASH_OUT POS_DISCOUNT_APPLY POS_DISCOUNT_APPROVE POS_DISCOUNT_OVERRIDE POS_RECEIPT_REPRINT
             POS_RECEIPT_VIEW POS_REFUND_APPROVE POS_REFUND_CASH_RECORD POS_REFUND_PRINT POS_REFUND_VIEW POS_REPORT_EXPORT POS_REPORT_VIEW
             POS_RETURN_AUDIT_VIEW POS_RETURN_APPROVE POS_RETURN_CREATE POS_RETURN_INSPECT POS_RETURN_VIEW POS_SAFE_DROP
-            POS_SALE_CANCEL POS_SALE_CREATE POS_SESSION_CLOSE POS_SESSION_OPEN POS_SESSION_REOPEN
+            POS_SALE_CANCEL POS_SALE_CREATE POS_SESSION_CLOSE POS_SESSION_OPEN POS_SESSION_OPEN_MULTIPLE POS_SESSION_REOPEN
             POS_SETTINGS_MANAGE POS_SHIFT_VARIANCE_APPROVE POS_TENDER_CASH_RECORD POS_TENDER_EXTERNAL_RECORD
             POS_TENDER_MANUAL_VERIFY POS_VIEW PRODUCT_ARCHIVE PRICE_UPDATE PRICE_VIEW PRODUCT_CREATE
             PRODUCT_UPDATE PRODUCT_VIEW SHIPMENT_UPDATE SHIPMENT_VIEW INSTALLATION_VIEW INSTALLATION_ASSIGN INSTALLATION_UPDATE INSTALLATION_COMMISSION SERVICE_VIEW SERVICE_CREATE SERVICE_ASSIGN SERVICE_UPDATE SERVICE_RESOLVE ROLE_ASSIGN ROLE_CREATE ROLE_UPDATE ROLE_VIEW USER_CREATE

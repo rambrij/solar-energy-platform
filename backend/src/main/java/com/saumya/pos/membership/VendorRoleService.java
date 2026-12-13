@@ -378,9 +378,10 @@ public class VendorRoleService {
         return employeeRow(context,employee,false);
     }
     private Map<String,Object> employeeRow(AuthorizationContext.Context context,String employee,boolean lock) {
-        return db.queryForList("SELECT username,branch_id,enabled FROM employees WHERE tenant_id=? AND username=?"
-                +(lock?" FOR UPDATE":""),context.tenantId(),employee)
-            .stream().findFirst().orElseThrow(()->new ResponseStatusException(NOT_FOUND,"Employee unavailable"));
+        var rows=lock
+            ? db.queryForList("SELECT username,branch_id,enabled FROM employees WHERE tenant_id=? AND username=? FOR UPDATE",context.tenantId(),employee)
+            : db.queryForList("SELECT username,branch_id,enabled FROM employees WHERE tenant_id=? AND username=?",context.tenantId(),employee);
+        return rows.stream().findFirst().orElseThrow(()->new ResponseStatusException(NOT_FOUND,"Employee unavailable"));
     }
     private void audit(AuthorizationContext.Context c,String subject,String type,String id,String action,String reason){
         db.update("INSERT INTO vendor_access_audit_events(tenant_id,actor_username,subject_username,resource_type,resource_id,action,reason) VALUES(?,?,?,?,?,?,?)",

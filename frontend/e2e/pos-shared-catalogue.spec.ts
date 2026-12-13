@@ -150,6 +150,10 @@ test('POS-006, POS-008 and POS-009 preserve shared pricing, order scope and item
     expect(draft).toMatchObject({ items: [cartLine], total: 4.10 });
     await expect(reserved.getByText(/System simulation/)).toBeVisible();
     const drawerPath = pos + '/sessions/' + adminSession.id + '/reconciliation';
+    const onlineReportPath = pos + '/reports/sales?channel=ONLINE';
+    const beforeOnline = await apiAs(page, admin, onlineReportPath);
+    expect(beforeOnline.status).toBe(200);
+    const priorGateway = beforeOnline.body.tenderTotals.find((row: {method: string}) => row.method === 'ONLINE_GATEWAY');
     const drawerBefore = await apiAs(page, admin, drawerPath);
     expect(drawerBefore.status).toBe(200);
     const paymentPath = drafts + '/' + draft.id + '/payment';
@@ -170,6 +174,19 @@ test('POS-006, POS-008 and POS-009 preserve shared pricing, order scope and item
     draftId = undefined;
     const drawerAfter = await apiAs(page, admin, drawerPath);
     expect(drawerAfter).toEqual(drawerBefore);
+    const onlineReport = await apiAs(page, admin, onlineReportPath);
+    expect(onlineReport.status).toBe(200);
+    expect(onlineReport.body.tenderTotals).toEqual([{
+      method: 'ONLINE_GATEWAY', tenders: (priorGateway?.tenders ?? 0) + 1,
+      appliedAmount: Math.round((priorGateway?.appliedAmount ?? 0) * 100 + 410) / 100,
+    }]);
+    await page.goto('/vendor/pos/sales-insights');
+    await page.getByRole('button', { name: 'Load sales insights' }).click();
+    const methods = page.getByRole('region', { name: 'Confirmed tenders by payment method' });
+    for (const label of ['Cash', 'Vendor UPI / QR', 'Vendor card terminal', 'Online gateway']) {
+      await expect(methods.getByText(label, { exact: true })).toBeVisible();
+    }
+
     const onlineReceiptPath = '/api/v1/customer/orders/' + draft.id + '/receipt';
     const paidOnline = await apiAs(customerPage, customer, onlineReceiptPath);
     expect(paidOnline.status).toBe(200);

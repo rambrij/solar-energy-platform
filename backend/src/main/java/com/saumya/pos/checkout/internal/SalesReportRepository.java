@@ -27,4 +27,17 @@ public interface SalesReportRepository extends Repository<DraftOrder,String> {
         group by cast(coalesce(o.statusChangedAt,o.createdAt) as LocalDate),o.channel
         """)
     List<SalesLineAggregate> lines(long tenant,long branch,String channel,Instant from,Instant until);
+    @Query("""
+        select new com.saumya.pos.checkout.internal.SalesTenderAggregate(
+          case when o.channel='ONLINE' then 'ONLINE_GATEWAY' else p.method end,
+          count(p),sum(p.amount))
+        from PaymentAttempt p join DraftOrder o on o.tenantId=p.tenant and o.id=p.order
+        where o.tenantId=:tenant and o.exchangeReturnId is null and o.status='PAID' and p.state='CONFIRMED'
+          and ((o.channel='IN_STORE' and o.branchId=:branch and p.origin in ('POS_CASH','POS_TERMINAL'))
+            or (o.channel='ONLINE' and o.stockBranch=:branch and p.origin='ONLINE_MOCK'))
+          and (:channel='ALL' or o.channel=:channel)
+          and coalesce(o.statusChangedAt,o.createdAt)>=:from and coalesce(o.statusChangedAt,o.createdAt)<:until
+        group by case when o.channel='ONLINE' then 'ONLINE_GATEWAY' else p.method end
+        """)
+    List<SalesTenderAggregate> tenders(long tenant,long branch,String channel,Instant from,Instant until);
 }

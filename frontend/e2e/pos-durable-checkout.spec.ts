@@ -50,6 +50,9 @@ for (const method of ['UPI', 'CARD'] as const) {
       expect(configured.status, JSON.stringify(configured.body)).toBe(200);
       settingsVersion = configured.body.version;
 
+      const reportPath = pos + '/reports/sales?channel=IN_STORE';
+      const beforeTenders = await apiAs(page, admin, reportPath);
+      expect(beforeTenders.status).toBe(200);
       const till = await context.newPage();
       const cashier = await signIn(till, demo.cashier.username, demo.cashier.password);
       const sessionId = await openOrResume(till, cashier, maker.registerIds[0]);
@@ -222,6 +225,16 @@ for (const method of ['UPI', 'CARD'] as const) {
       await expect(till.getByRole('region', { name: 'Sale receipt' })
         .getByText('Terminal payment reference: ' + evidence.reference, { exact: true })).toBeVisible();
 
+      const afterTenders = await apiAs(page, admin, reportPath);
+      expect(afterTenders.status).toBe(200);
+      for (const [type, amount] of [['CASH', 5], [method, 7]] as const) {
+        const before = beforeTenders.body.tenderTotals.find((row: { method: string }) => row.method === type);
+        const after = afterTenders.body.tenderTotals.find((row: { method: string }) => row.method === type);
+        expect(after).toMatchObject({ tenders: (before?.tenders ?? 0) + 1,
+          appliedAmount: Math.round((before?.appliedAmount ?? 0) * 100 + amount * 100) / 100 });
+      }
+      expect(afterTenders.body.tenderTotals.some((row: { method: string }) => row.method === 'ONLINE_GATEWAY')).toBe(false);
+
       const audit = await apiAs(page, admin, reviewPath);
       expect(audit.status).toBe(200);
       expect(audit.body).toMatchObject({ attemptId, method, state: 'CONFIRMED', merchantAccount: merchant, currency: original.currency,
@@ -350,6 +363,11 @@ for (const method of ['UPI', 'CARD'] as const) {
         await expect(reconciliation.getByText('CARD · FAILED · 5.00 ' + original.currency, { exact: false })).toBeVisible();
         await expect(reconciliation.getByLabel('Verified outcome')).toBeDisabled();
 
+        const afterFailedTender = await apiAs(page, admin, reportPath);
+        expect(afterFailedTender.status).toBe(200);
+        const methodTotal = (rows: { method: string }[], type: string) => rows.find(row => row.method === type);
+        expect(methodTotal(afterFailedTender.body.tenderTotals, 'CARD'))
+          .toEqual(methodTotal(afterTenders.body.tenderTotals, 'CARD'));
         const after = await expectDrawer(9.02, 0.84, 8.18);
         expect((await apiAs(page, admin, reviewerDrawerPath)).body).toEqual(reviewerBefore.body);
         await till.goto('/vendor/pos/register');

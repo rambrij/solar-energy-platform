@@ -169,7 +169,7 @@ export default function App() {
       }
     }finally{setBusy(false);}
   }
-  return <Shell mode="pos">{showSessionControls&&<><div className="workspace-session-strip"><span className={`badge ${sessionState === 'OPEN' && session ? 'status-paid' : ''}`}>{checkingSession ? 'Verifying session' : session ? `Session ${sessionState}` : 'Register setup'}</span><span>{session ? 'Live pricing & shared inventory' : 'Walk-in billing · No customer account required'}</span></div>
+  return <Shell mode="pos">{showSessionControls&&<><div className="workspace-session-strip"><span className={`badge ${sessionState === 'OPEN' && session ? 'status-paid' : ''}`}>{checkingSession ? 'Verifying session' : session ? `Session ${sessionState}` : 'Register setup'}</span><span>{session ? 'Live pricing & shared inventory' : 'Walk-in billing · No customer account required'}</span>{session && !checkingSession && account && <span>Cashier {account.username}</span>}</div>
     {error && <p role="alert">{error}</p>}
     {pending && !error && !busy && <p role="status">A saved sale is awaiting confirmation. Open Current Bill to retry the original sale. Do not collect cash again.</p>}
     {checkingSession ? <section><p role="status">Checking saved cashier session…</p>{sessionCheckFailed&&<button onClick={()=>setCheckRevision(value=>value+1)}>Retry session check</button>}</section> : !session ? <SessionStart onSession={activateSession} requiredSessionId={(pending?.body as {sessionId?:string}|undefined)?.sessionId}/> : <>

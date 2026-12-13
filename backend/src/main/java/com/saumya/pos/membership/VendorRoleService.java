@@ -189,7 +189,7 @@ public class VendorRoleService {
     }
     public Employee assignRoles(String username,List<Long> roleIds,String requestedReason){
         var c=require("ROLE_ASSIGN");String why=reason(requestedReason);String subject=subject(c,username);
-        Map<String,Object> emp=employeeRow(c,subject);long branch=((Number)emp.get("branch_id")).longValue();
+        Map<String,Object> emp=enabledEmployeeForAssignment(c,subject);long branch=((Number)emp.get("branch_id")).longValue();
         List<Long> selected=roleIds==null?List.of():roleIds.stream().distinct().sorted().toList();
         if(selected.size()>50)throw new ResponseStatusException(BAD_REQUEST,"At most 50 roles may be assigned");
         for(long id:selected){var role=roleRow(c,id);if(!Boolean.TRUE.equals(role.get("active")))throw new ResponseStatusException(CONFLICT,"Inactive role cannot be assigned");requireRoleDelegable(c,id);}
@@ -208,7 +208,7 @@ public class VendorRoleService {
         return employee(c,subject,branch,Boolean.TRUE.equals(emp.get("enabled")));
     }
     public Employee assignRegisters(String username,List<Long> registerIds,String requestedReason){
-        var c=require("ROLE_ASSIGN");String why=reason(requestedReason);String subject=subject(c,username);var emp=employeeRow(c,subject);
+        var c=require("ROLE_ASSIGN");String why=reason(requestedReason);String subject=subject(c,username);var emp=enabledEmployeeForAssignment(c,subject);
         long branch=((Number)emp.get("branch_id")).longValue();List<Long> selected=registerIds==null?List.of():registerIds.stream().distinct().sorted().toList();
         if(selected.size()>100)throw new ResponseStatusException(BAD_REQUEST,"At most 100 registers may be assigned");
         for(long id:selected)if(!Boolean.TRUE.equals(db.queryForObject("SELECT COUNT(*)>0 FROM registers WHERE tenant_id=? AND branch_id=? AND id=?",Boolean.class,c.tenantId(),branch,id)))
@@ -290,7 +290,7 @@ public class VendorRoleService {
     public void disableEmployee(String username,String requestedReason){
         var c=require("USER_DISABLE");String why=reason(requestedReason);String subject=subject(c,username);
         if(subject.equals(c.username()))throw new ResponseStatusException(CONFLICT,"An administrator cannot disable their own membership");
-        var emp=employeeRow(c,subject);
+        employeeRow(c,subject,true);
         var previousRoles=db.queryForList("SELECT role_id FROM employee_role_assignments WHERE tenant_id=? AND username=? AND active=TRUE",Long.class,c.tenantId(),subject);
         var previousRegisters=db.queryForList("SELECT register_id FROM employee_register_assignments WHERE tenant_id=? AND username=? AND active=TRUE",Long.class,c.tenantId(),subject);
         db.update("UPDATE employees SET enabled=FALSE WHERE tenant_id=? AND username=?",c.tenantId(),subject);
@@ -368,8 +368,18 @@ public class VendorRoleService {
         if(!s.matches("[^\\s@]+@[^\\s@]+\\.[^\\s@]+")||s.length()>100)throw new ResponseStatusException(BAD_REQUEST,"Invalid employee identity");
         return s;
     }
-    private Map<String,Object> employeeRow(AuthorizationContext.Context c,String username){
-        return db.queryForList("SELECT username,branch_id,enabled FROM employees WHERE tenant_id=? AND username=?",c.tenantId(),username)
+    private Map<String,Object> enabledEmployeeForAssignment(AuthorizationContext.Context context,String employee) {
+        var row=employeeRow(context,employee,true);
+        if(!Boolean.TRUE.equals(row.get("enabled")))
+            throw new ResponseStatusException(CONFLICT,"Reactivate the employee before assigning access");
+        return row;
+    }
+    private Map<String,Object> employeeRow(AuthorizationContext.Context context,String employee) {
+        return employeeRow(context,employee,false);
+    }
+    private Map<String,Object> employeeRow(AuthorizationContext.Context context,String employee,boolean lock) {
+        return db.queryForList("SELECT username,branch_id,enabled FROM employees WHERE tenant_id=? AND username=?"
+                +(lock?" FOR UPDATE":""),context.tenantId(),employee)
             .stream().findFirst().orElseThrow(()->new ResponseStatusException(NOT_FOUND,"Employee unavailable"));
     }
     private void audit(AuthorizationContext.Context c,String subject,String type,String id,String action,String reason){

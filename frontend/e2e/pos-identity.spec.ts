@@ -7,7 +7,7 @@ const pos = '/api/v1/vendor/pos';
 const vendor = '/api/v1/vendor';
 const reason = 'POS-019 cashier attribution acceptance';
 
-test('POS-019 and POS-020 enforce cashier identity, shift occupancy and additional register access', async ({ page, browser }) => {
+test('POS-019 and POS-020 enforce cashier identity, shift occupancy and additional register access', async ({ page, browser, request }) => {
   test.setTimeout(120_000);
   const admin = await signIn(page, demo.vendorAdmin.username, demo.vendorAdmin.password);
   const staff = await apiAs(page, admin, vendor + '/employees');
@@ -37,11 +37,10 @@ test('POS-019 and POS-020 enforce cashier identity, shift occupancy and addition
   const till = await context.newPage();
   let disabled = false;
   try {
-    await till.goto('/');
     const anonymousPost = async (path: string, data: unknown) => {
-      const csrf = await till.request.get('/api/v1/auth/csrf');
+      const csrf = await request.get('/api/v1/auth/csrf');
       expect(csrf.ok()).toBe(true);
-      return till.request.post(path, { data, headers: { 'X-XSRF-TOKEN': (await csrf.json()).token } });
+      return request.post(path, { data, headers: { 'X-XSRF-TOKEN': (await csrf.json()).token } });
     };
     expect((await anonymousPost('/api/v1/auth/invitations/accept', {
       token: created.body.invitationToken, password,

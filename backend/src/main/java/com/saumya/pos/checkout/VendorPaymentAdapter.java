@@ -6,7 +6,7 @@ import java.math.BigDecimal;
 public interface VendorPaymentAdapter {
     enum Outcome { SUCCESS, FAILURE, PENDING }
 
-    record Request(long tenantId, String orderId, String attemptId, String method, BigDecimal amount,
+    record Request(long orderTenantId, String orderId, String attemptId, String method, BigDecimal amount,
             String currency, String providerKey, String merchantAccount) {}
 
     record Result(Outcome outcome, String providerKey, String orderId, String merchantAccount,

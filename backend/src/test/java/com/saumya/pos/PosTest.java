@@ -949,6 +949,18 @@ class PosTest {
   assertThat(db.queryForObject("SELECT customer_id FROM orders",Long.class)).isEqualTo(100);assertThat(db.queryForObject("SELECT cash_received FROM orders",BigDecimal.class)).isNull();
   assertThat(asCustomer("customer", () -> marketplace.cart(100)).id()).isNull();
  }
+ @Test void mockOnlinePaymentRejectsAnAttemptBoundToAnotherVendor(){
+  configureOnline();
+  var draft=onlineDraft("merchant-mismatch-online");
+  var started=asCustomer("customer",()->payments.start("customer",draft.id(),"CARD"));
+  update("UPDATE vendor_payment_attempts SET merchant_account='mock-vendor-2' WHERE tenant_id=1 AND id=?",started.attemptId());
+  assertThatThrownBy(()->asCustomer("customer",()->payments.confirm("customer",draft.id(),started.attemptId())))
+      .hasMessageContaining("merchant account changed");
+  assertThat(db.queryForObject("SELECT status FROM orders WHERE id=?",String.class,draft.id())).isEqualTo("DRAFT");
+  assertThat(db.queryForObject("SELECT state FROM vendor_payment_attempts WHERE id=?",String.class,started.attemptId())).isEqualTo("PENDING");
+  assertThat(db.queryForObject("SELECT COUNT(*) FROM pos_drawer_tenders",Integer.class)).isZero();
+  assertThat(db.queryForObject("SELECT COUNT(*) FROM inventory_ledger",Integer.class)).isZero();
+ }
  @Test void onlinePaymentKeepsEditedCartAndIssuesConfiguredTaxInvoice(){
   configureOnline();update("UPDATE inventory SET quantity=3 WHERE tenant_id=1");update("UPDATE branches SET invoice_required=TRUE WHERE id=1");var draft=onlineDraft("online-edited-cart");var attempt=asCustomer("customer", () -> payments.start("customer",draft.id(),"CARD"));
   asCustomer("customer", () -> marketplace.put(100,new CartService.Item(1,2)));asCustomer("customer", () -> payments.confirm("customer",draft.id(),attempt.attemptId()));

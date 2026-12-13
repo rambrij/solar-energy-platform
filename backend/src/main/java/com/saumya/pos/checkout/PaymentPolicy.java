@@ -39,6 +39,7 @@ public class PaymentPolicy {
   this.enabled=enabled;
  }
  public boolean enabled(){return enabled;}
+ static String mockMerchant(long tenantId){return "mock-vendor-"+tenantId;}
  public VendorPaymentAdapter.Outcome mockOutcome(){return mockOutcome;}
  public void requireMockEnabled(){
   if(!enabled)throw new ResponseStatusException(CONFLICT,"Mock payment simulation is disabled");

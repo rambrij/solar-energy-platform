@@ -149,9 +149,27 @@ test('POS-006, POS-008 and POS-009 preserve shared pricing, order scope and item
     draftId = draft.id;
     expect(draft).toMatchObject({ items: [cartLine], total: 4.10 });
     await expect(reserved.getByText(/System simulation/)).toBeVisible();
+    const drawerPath = pos + '/sessions/' + adminSession.id + '/reconciliation';
+    const drawerBefore = await apiAs(page, admin, drawerPath);
+    expect(drawerBefore.status).toBe(200);
+    const paymentPath = drafts + '/' + draft.id + '/payment';
+    const injectedMerchant = await apiAs(customerPage, customer, paymentPath, 'POST',
+      { method: 'UPI', merchantAccount: 'mock-vendor-920001', tenantId: 920001 });
+    expect(injectedMerchant.status).toBe(400);
+    const untouched = await apiAs(customerPage, customer, paymentPath);
+    expect(untouched.status).toBe(200);
+    expect(untouched.body).toMatchObject({ state: 'NOT_STARTED', merchantAccount: null });
+    const started = customerPage.waitForResponse(response =>
+      response.url().endsWith(paymentPath) && response.request().method() === 'POST');
     await reserved.getByRole('button', { name: 'Pay with UPI' }).click();
+    const paymentResponse = await started;
+    expect(paymentResponse.status(), await paymentResponse.text()).toBe(200);
+    expect(await paymentResponse.json()).toMatchObject({ orderId: draft.id, state: 'PENDING',
+      paymentMode: 'MOCK', merchantAccount: null, checkoutUrl: null });
     await expect(customerPage.getByRole('region', { name: 'Order confirmation' })).toContainText(draft.id);
     draftId = undefined;
+    const drawerAfter = await apiAs(page, admin, drawerPath);
+    expect(drawerAfter).toEqual(drawerBefore);
     const onlineReceiptPath = '/api/v1/customer/orders/' + draft.id + '/receipt';
     const paidOnline = await apiAs(customerPage, customer, onlineReceiptPath);
     expect(paidOnline.status).toBe(200);

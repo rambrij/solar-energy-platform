@@ -35,7 +35,7 @@ class LiveVendorPaymentAdapterTest {
  }
  @Test void liveAdapterDelegatesInitiationAndResolutionWithProviderFacts(){
   var adapter=adapter("RAZORPAY",new FakeGateway());
-  var request=new VendorPaymentAdapter.Request("order-1","attempt-1","UPI",new BigDecimal("125.00"),"INR","RAZORPAY","merchant-tenant-1");
+  var request=new VendorPaymentAdapter.Request(1,"order-1","attempt-1","UPI",new BigDecimal("125.00"),"INR","RAZORPAY","merchant-tenant-1");
   var pending=adapter.initiate(request);
   assertThat(pending.outcome()).isEqualTo(VendorPaymentAdapter.Outcome.PENDING);
   assertThat(pending.orderId()).isEqualTo("order-1");

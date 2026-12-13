@@ -107,6 +107,24 @@ for (const method of ['UPI', 'CARD'] as const) {
       await expect(tenderPanel.getByText(new RegExp(method + ' · UNKNOWN_RECONCILIATION_REQUIRED'))).toBeVisible();
       await expect(selector).toBeDisabled();
 
+      if (method === 'UPI') {
+        const rotated = await apiAs(page, admin, settingsPath, 'POST', {
+          ...original, expectedVersion: settingsVersion, enabled: true, split: true,
+          upi: 'fixture-upi-rotated', card: null, reason,
+        });
+        expect(rotated.status, JSON.stringify(rotated.body)).toBe(200);
+        settingsVersion = rotated.body.version;
+        const foreignContext = await browser.newContext();
+        try {
+          const visitor = await foreignContext.newPage();
+          const foreignAdmin = await signIn(visitor, demo.vendorBAdmin.username, demo.vendorBAdmin.password);
+          const foreignReview = await apiAs(visitor, foreignAdmin, pos + '/payments/review/' + id);
+          expect(foreignReview.status).toBe(404);
+        } finally {
+          await foreignContext.close();
+        }
+      }
+
       await till.reload();
       const replay = await apiAs(till, cashier, tenderPath, 'POST', tender, terminalKey);
       expect(replay.status).toBe(200);
@@ -164,7 +182,7 @@ for (const method of ['UPI', 'CARD'] as const) {
 
       const audit = await apiAs(page, admin, reviewPath);
       expect(audit.status).toBe(200);
-      expect(audit.body).toMatchObject({ attemptId, method, state: 'CONFIRMED', currency: original.currency,
+      expect(audit.body).toMatchObject({ attemptId, method, state: 'CONFIRMED', merchantAccount: merchant, currency: original.currency,
         reviewedAt: verified.body.reviewedAt, reviewReason: reason });
       await expectAvailableStock(3);
       const adminSession = await openOrResume(page, admin, reviewer.registerIds[0]);

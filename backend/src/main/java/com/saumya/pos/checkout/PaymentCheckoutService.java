@@ -128,7 +128,7 @@ public class PaymentCheckoutService {
   if("MOCK".equals(mode)){
    policy.requireMockEnabled();
    if(!"MOCK".equals(providerKey))throw new ResponseStatusException(SERVICE_UNAVAILABLE,"Mock provider identity is invalid");
-   return "mock-vendor-"+order.tenant();
+   return PaymentPolicy.mockMerchant(order.tenant());
   }
   if(!"LIVE".equals(mode))throw new ResponseStatusException(SERVICE_UNAVAILABLE,"Unsupported payment adapter mode");
   VendorPaymentAccount account=verifiedMerchantAccount(order,providerKey);
@@ -246,7 +246,7 @@ public class PaymentCheckoutService {
   attempts.flush();return view(order);
  }
  private VendorPaymentAdapter.Request paymentRequest(DraftOrder order,PaymentAttempt attempt){
-  return new VendorPaymentAdapter.Request(order.id(),attempt.id(),attempt.method(),
+  return new VendorPaymentAdapter.Request(order.tenant(),order.id(),attempt.id(),attempt.method(),
       attempt.amount(),"INR",attempt.providerKey(),attempt.merchant());
  }
  private void applyProviderResult(DraftOrder order,PaymentAttempt attempt,VendorPaymentAdapter.Result result){

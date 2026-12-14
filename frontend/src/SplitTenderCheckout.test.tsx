@@ -118,7 +118,8 @@ it('does not send an invalid or credential-like external reference',async()=>{
 it('offers provider reconciliation only when an opaque reference exists and refreshes tender state',async()=>{
  const unresolved={...balance,tenders:[{attemptId:'upi-unknown',method:'UPI',state:'UNKNOWN_RECONCILIATION_REQUIRED',amount:110,reference:'bank-ref-20261215'}]};
  const reconciled={...balance,orderStatus:'PAID',confirmed:110,remaining:0,tenders:[{...unresolved.tenders[0],state:'CONFIRMED'}]};
- vi.mocked(api).mockImplementation(async(path,body)=>path.endsWith('/reconcile')?{}:path.endsWith('/tenders')?reconciled:unresolved);
+ let balanceReads=0;
+ vi.mocked(api).mockImplementation(async(path)=>path.endsWith('/reconcile')?{}:path.endsWith('/tenders')?(++balanceReads===1?unresolved:reconciled):unresolved);
  render(<SplitTenderCheckout orderId="sale-1" onComplete={vi.fn()} onBusyChange={vi.fn()}/>);
  fireEvent.click(screen.getByText('Load tender balance'));
  await screen.findByText(/UNKNOWN_RECONCILIATION_REQUIRED/);

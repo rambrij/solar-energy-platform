@@ -17,7 +17,7 @@ async function openAdminRegister(page: Page, token: string, username: string): P
   return registerId;
 }
 
-test('POS-006, POS-008 and POS-009 preserve shared pricing, order scope and item snapshots', async ({ page, browser, request }) => {
+test('POS-006, POS-008, POS-009, POS-018 and POS-032 preserve shared pricing, order scope, snapshots and channel reports', async ({ page, browser, request }) => {
   test.setTimeout(150_000);
   const admin = await signIn(page, demo.vendorAdmin.username, demo.vendorAdmin.password);
   const suffix = randomUUID().slice(0, 8);
@@ -54,6 +54,11 @@ test('POS-006, POS-008 and POS-009 preserve shared pricing, order scope and item
   expect(current.status).toBe(200);
   const adminSession = current.body.find((row: { registerId: number }) => row.registerId === registerId);
   expect(adminSession).toBeTruthy();
+  const combinedReportPath = pos + '/reports/sales?channel=ALL';
+  const beforePosReport = await apiAs(page, admin, combinedReportPath);
+  expect(beforePosReport.status).toBe(200);
+  const priorStoreTotals = beforePosReport.body.channels.find((row: { channel: string }) => row.channel === 'IN_STORE').totals;
+  const priorCashTender = beforePosReport.body.tenderTotals.find((row: { method: string }) => row.method === 'CASH');
   const forged = await apiAs(page, admin, pos + '/sales', 'POST', {
     sessionId: adminSession.id, items: [{ productId: product.id, quantity: 1 }], cashReceived: 5,
     tenantId: 920001, branchId: 920001, cashier: demo.cashier.username, customerId: 949012,
@@ -89,6 +94,27 @@ test('POS-006, POS-008 and POS-009 preserve shared pricing, order scope and item
   const paidPos = await posResponse.json();
   expect(paidPos).toMatchObject({ customer_id: null, sales_channel: 'IN_STORE', total: 4.10, items: [{ name: product.name, description, price: 3.75, list_price: 7.49,
     discount: 3.74, tax_rate: 9.2, tax: 0.35, total: 4.10 }] });
+  const afterPosReport = await apiAs(page, admin, combinedReportPath);
+  expect(afterPosReport.status).toBe(200);
+  expect(afterPosReport.body.totals).toMatchObject({
+    paidOrders: beforePosReport.body.totals.paidOrders + 1,
+    sales: Math.round((beforePosReport.body.totals.sales + 4.10) * 100) / 100,
+    tax: Math.round((beforePosReport.body.totals.tax + 0.35) * 100) / 100,
+    beforeTax: Math.round((beforePosReport.body.totals.beforeTax + 3.75) * 100) / 100,
+    cashReceived: Math.round((beforePosReport.body.totals.cashReceived + 5.00) * 100) / 100,
+    changeGiven: Math.round((beforePosReport.body.totals.changeGiven + 0.90) * 100) / 100,
+    cashApplied: Math.round((beforePosReport.body.totals.cashApplied + 4.10) * 100) / 100,
+    units: beforePosReport.body.totals.units + 1,
+  });
+  const storeAfterPos = afterPosReport.body.channels.find((row: { channel: string }) => row.channel === 'IN_STORE').totals;
+  expect(storeAfterPos.paidOrders).toBe(priorStoreTotals.paidOrders + 1);
+  expect(storeAfterPos.sales).toBe(Math.round((priorStoreTotals.sales + 4.10) * 100) / 100);
+  const cashAfterPos = afterPosReport.body.tenderTotals.find((row: { method: string }) => row.method === 'CASH');
+  expect(cashAfterPos).toMatchObject({
+    tenders: (priorCashTender?.tenders ?? 0) + 1,
+    appliedAmount: Math.round(((priorCashTender?.appliedAmount ?? 0) + 4.10) * 100) / 100,
+  });
+  expect(afterPosReport.body.totals.sales).toBe(Math.round(afterPosReport.body.channels.reduce((sum: number, row: { totals: { sales: number } }) => sum + row.totals.sales, 0) * 100) / 100);
 
   await expect(page.getByRole('region', { name: 'Sale receipt' }).getByText(description, { exact: true })).toBeVisible();
   const inStoreOrder = await apiAs(page, admin, pos + '/orders/' + paidPos.id);
@@ -151,6 +177,8 @@ test('POS-006, POS-008 and POS-009 preserve shared pricing, order scope and item
     await expect(reserved.getByText(/System simulation/)).toBeVisible();
     const drawerPath = pos + '/sessions/' + adminSession.id + '/reconciliation';
     const onlineReportPath = pos + '/reports/sales?channel=ONLINE';
+    const beforeCombinedOnline = await apiAs(page, admin, combinedReportPath);
+    expect(beforeCombinedOnline.status).toBe(200);
     const beforeOnline = await apiAs(page, admin, onlineReportPath);
     expect(beforeOnline.status).toBe(200);
     const priorGateway = beforeOnline.body.tenderTotals.find((row: {method: string}) => row.method === 'ONLINE_GATEWAY');
@@ -180,6 +208,24 @@ test('POS-006, POS-008 and POS-009 preserve shared pricing, order scope and item
       method: 'ONLINE_GATEWAY', tenders: (priorGateway?.tenders ?? 0) + 1,
       appliedAmount: Math.round((priorGateway?.appliedAmount ?? 0) * 100 + 410) / 100,
     }]);
+    const afterCombinedOnline = await apiAs(page, admin, combinedReportPath);
+    expect(afterCombinedOnline.status).toBe(200);
+    expect(afterCombinedOnline.body.totals).toMatchObject({
+      paidOrders: beforeCombinedOnline.body.totals.paidOrders + 1,
+      sales: Math.round((beforeCombinedOnline.body.totals.sales + 4.10) * 100) / 100,
+      tax: Math.round((beforeCombinedOnline.body.totals.tax + 0.35) * 100) / 100,
+      beforeTax: Math.round((beforeCombinedOnline.body.totals.beforeTax + 3.75) * 100) / 100,
+      cashReceived: beforeCombinedOnline.body.totals.cashReceived,
+      changeGiven: beforeCombinedOnline.body.totals.changeGiven,
+      cashApplied: beforeCombinedOnline.body.totals.cashApplied,
+    });
+    const beforeOnlineChannel = beforeCombinedOnline.body.channels.find((row: { channel: string }) => row.channel === 'ONLINE').totals;
+    const afterOnlineChannel = afterCombinedOnline.body.channels.find((row: { channel: string }) => row.channel === 'ONLINE').totals;
+    const afterCombinedStore = afterCombinedOnline.body.channels.find((row: { channel: string }) => row.channel === 'IN_STORE').totals;
+    expect(afterOnlineChannel.paidOrders).toBe(beforeOnlineChannel.paidOrders + 1);
+    expect(afterOnlineChannel.sales).toBe(Math.round((beforeOnlineChannel.sales + 4.10) * 100) / 100);
+    expect(afterCombinedStore).toEqual(afterPosReport.body.channels.find((row: { channel: string }) => row.channel === 'IN_STORE').totals);
+    expect(afterCombinedOnline.body.totals.sales).toBe(Math.round(afterCombinedOnline.body.channels.reduce((sum: number, row: { totals: { sales: number } }) => sum + row.totals.sales, 0) * 100) / 100);
     await page.goto('/vendor/pos/sales-insights');
     await page.getByRole('button', { name: 'Load sales insights' }).click();
     const methods = page.getByRole('region', { name: 'Confirmed tenders by payment method' });

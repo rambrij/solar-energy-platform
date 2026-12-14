@@ -6751,16 +6751,16 @@ class ServiceBoundaryMethodInventoryTest {
             "com/saumya/pos/platform/PlatformSupportServiceImpl.java"));
         String controller = Files.readString(productionRoot.resolve(
             "com/saumya/pos/platform/PlatformAdminController.java"));
-        String permissionGuard = "PlatformAuthorization.require(\\\"PLATFORM_SUPPORT_ACCESS\\\",null)";
+        String permissionGuard = "PlatformAuthorization.require(\"PLATFORM_SUPPORT_ACCESS\",null)";
         String repositoryRead = "repository.findTop100ByOrderByGrantedAtDesc()";
         assertThat(service.indexOf(permissionGuard)).isGreaterThanOrEqualTo(0);
         assertThat(service.indexOf(permissionGuard)).isLessThan(service.indexOf(repositoryRead));
         assertThat(controller).contains(
-            "@GetMapping(\\\"/support-access\\\")",
-            "@PreAuthorize(\\\"hasAuthority('PLATFORM_SUPPORT_ACCESS')\\\")",
-            "require(\\\"PLATFORM_SUPPORT_ACCESS\\\")",
+            "@GetMapping(\"/support-access\")",
+            "@PreAuthorize(\"hasAuthority('PLATFORM_SUPPORT_ACCESS')\")",
+            "require(\"PLATFORM_SUPPORT_ACCESS\")",
             "support.recent()");
-        assertThat(controller.indexOf("require(\\\"PLATFORM_SUPPORT_ACCESS\\\")"))
+        assertThat(controller.indexOf("require(\"PLATFORM_SUPPORT_ACCESS\")"))
             .isLessThan(controller.indexOf("support.recent()"));
 
         List<String> rows = Files.readAllLines(matrix);

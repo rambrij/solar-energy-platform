@@ -365,6 +365,9 @@ test('POS-019 through POS-025 cover cashier identity, shift review, reopening an
     expect((await apiAs(page, admin, drawerReviewPath)).status).toBe(404);
     expect((await apiAs(page, admin, employee + '/registers', 'PUT', { registerIds, reason })).status).toBe(200);
 
+    await managerDrawer.getByLabel('Shift reference for drawer review').fill(sessionId);
+    await managerDrawer.getByRole('button', { name: 'Load cashier drawer' }).click();
+    await expect(managerDrawer.getByRole('status')).toContainText(username);
     expect((await apiAs(page, admin, managerRegisters, 'PUT', { registerIds: manager.registerIds, reason })).status).toBe(200);
     reviewRegisterAssigned = false;
     await managerDrawer.getByRole('button', { name: 'Load cashier drawer' }).click();

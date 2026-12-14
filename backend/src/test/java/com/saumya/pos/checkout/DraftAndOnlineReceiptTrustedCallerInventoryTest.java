@@ -41,18 +41,28 @@ class DraftAndOnlineReceiptTrustedCallerInventoryTest {
     }
 
     @Test
-    void onlineReceiptMethodsRemainExclusiveToCustomerReceiptController() throws Exception {
+    void onlineReceiptMethodsRemainBehindAuthenticatedCustomerReceiptFacades() throws Exception {
         assertCallSites(Pattern.compile("\\breceipts\\s*\\.\\s*read\\s*\\("),
             "com/saumya/pos/checkout/OnlineReceiptController.java");
         assertCallSites(Pattern.compile("\\breceipts\\s*\\.\\s*copy\\s*\\("),
-            "com/saumya/pos/checkout/OnlineReceiptController.java");
-        assertConsumers(OnlineReceiptService.class, OnlineReceiptController.class);
+            "com/saumya/pos/checkout/OnlineReceiptController.java",
+            "com/saumya/pos/documents/CustomerReceiptDocumentService.java");
+        assertConsumers(OnlineReceiptService.class,
+            OnlineReceiptController.class, CustomerReceiptDocumentService.class);
 
         String controller = readSource("com/saumya/pos/checkout/OnlineReceiptController.java");
+        String documentService = readSource("com/saumya/pos/documents/CustomerReceiptDocumentService.java");
+        String documentController = readSource("com/saumya/pos/documents/CustomerReceiptDocumentController.java");
         assertThat(controller).contains(
             "@RequestMapping(\"/api/v1/customer/orders/{id}\") @PreAuthorize(\"hasAuthority('CUSTOMER')\")",
             "@GetMapping(\"/receipt\") Object read(Principal p,@PathVariable String id){return receipts.read(p.getName(),id);}",
             "@PostMapping(\"/receipt-copy\") Object copy(Principal p,@PathVariable String id,@RequestBody CopyRequest request){return receipts.copy(p.getName(),id);}");
+        assertThat(documentService).contains("receipts.copy(username, orderId)");
+        assertThat(documentController).contains(
+            "@RequestMapping(\"/api/v1/customer/orders/{id}\")",
+            "@PreAuthorize(\"hasAuthority('CUSTOMER')\")",
+            "@PostMapping(\"/receipt-document\")",
+            "documents.generate(principal.getName(), id)");
     }
 
     private static void assertConsumers(Class<?> serviceType, Class<?>... expected) throws Exception {

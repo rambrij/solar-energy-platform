@@ -6276,14 +6276,15 @@ class ServiceBoundaryMethodInventoryTest {
             "com/saumya/pos/OnlineReceiptServiceAuthorizationBoundaryTest.java"));
         String receiptTests = Files.readString(testRoot.resolve("com/saumya/pos/OnlineReceiptServiceTest.java"));
         String callerGate = "DraftAndOnlineReceiptTrustedCallerInventoryTest#draftRecoveryMethodsRemainExclusiveToVendorAndCustomerRecoveryController";
-        String receiptCallerGate = "DraftAndOnlineReceiptTrustedCallerInventoryTest#onlineReceiptMethodsRemainExclusiveToCustomerReceiptController";
+        String receiptCallerGate = "DraftAndOnlineReceiptTrustedCallerInventoryTest#onlineReceiptMethodsRemainBehindAuthenticatedCustomerReceiptFacades";
         String structuralGate = "ServiceBoundaryMethodInventoryTest#draftRecoveryAndOnlineReceiptMethodsPairDirectDenialsWithActorScopedControllerCallers";
 
         assertThat(callerTest).contains(
             "draftRecoveryMethodsRemainExclusiveToVendorAndCustomerRecoveryController",
-            "onlineReceiptMethodsRemainExclusiveToCustomerReceiptController",
+            "onlineReceiptMethodsRemainBehindAuthenticatedCustomerReceiptFacades",
             "assertConsumers(DraftRecoveryService.class, DraftRecoveryController.class)",
-            "assertConsumers(OnlineReceiptService.class, OnlineReceiptController.class)");
+            "assertConsumers(OnlineReceiptService.class, OnlineReceiptController.class, CustomerReceiptDocumentService.class)",
+            "com/saumya/pos/documents/CustomerReceiptDocumentService.java");
         assertThat(recoveryTests).contains(
             "posAuthorizationDenialStopsBeforeRegisterOrDraftRepositoryRead",
             "missingActiveRegisterAssignmentStopsBeforeSessionReferenceLookup",
@@ -6307,6 +6308,10 @@ class ServiceBoundaryMethodInventoryTest {
             "com/saumya/pos/checkout/OnlineReceiptService.java"));
         String receiptController = Files.readString(productionRoot.resolve(
             "com/saumya/pos/checkout/OnlineReceiptController.java"));
+        String receiptDocumentService = Files.readString(productionRoot.resolve(
+            "com/saumya/pos/documents/CustomerReceiptDocumentService.java"));
+        String receiptDocumentController = Files.readString(productionRoot.resolve(
+            "com/saumya/pos/documents/CustomerReceiptDocumentController.java"));
         assertThat(recoveryService).contains(
             "retail.authorize(scope,username,\"POS_VIEW\")",
             "retail.requireAssignedRegisterScope(scope,\"POS_VIEW\")",
@@ -6324,6 +6329,12 @@ class ServiceBoundaryMethodInventoryTest {
         assertThat(receiptController).contains(
             "receipts.read(p.getName(),id)",
             "receipts.copy(p.getName(),id)");
+        assertThat(receiptDocumentService).contains("receipts.copy(username, orderId)");
+        assertThat(receiptDocumentController).contains(
+            "@RequestMapping(\"/api/v1/customer/orders/{id}\")",
+            "@PreAuthorize(\"hasAuthority('CUSTOMER')\")",
+            "@PostMapping(\"/receipt-document\")",
+            "documents.generate(principal.getName(), id)");
 
         List<String> rows = Files.readAllLines(matrix);
         int start = rows.indexOf("## 5. Method-level evidence crosswalk");

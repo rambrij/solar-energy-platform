@@ -57,7 +57,7 @@ class MockSubscriptionBillingJob {
         boolean localOrTestOnly = !profiles.isEmpty() && Set.of("local", "test").containsAll(profiles);
         // Never allow a deployment override to activate simulated subscription
         // collection outside the explicit local/test profiles.
-        if (enabled && ( profiles.isEmpty() || ( !localOrTestOnly && !allowNonTestProfiles ) ))
+        if (enabled && (!localOrTestOnly || profiles.stream().anyMatch(profile -> "prod".equalsIgnoreCase(profile) || "production".equalsIgnoreCase(profile))))
             throw new IllegalStateException("Mock subscription billing is permitted only in an explicit local or test profile; production always fails closed");
         if (enabled && ( !( "SUCCESS".equals(outcome) || "FAIL".equals(outcome) )
                 || maxAttempts < 1 || maxAttempts > 8 || retrySeconds < 1 || retrySeconds > 3600 ))

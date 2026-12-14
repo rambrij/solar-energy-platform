@@ -6479,4 +6479,116 @@ class ServiceBoundaryMethodInventoryTest {
             .findFirst().orElseThrow(() -> new AssertionError("Missing CustomerReceiptDocumentService"));
         assertThat(component).contains(gateName, directVendor, directCustomer);
     }
+
+
+    @Test
+    void quotationDocumentMethodsPairDelegatedDenialsWithActorScopedController() throws Exception {
+        String gateName = "ServiceBoundaryMethodInventoryTest#quotationDocumentMethodsPairDelegatedDenialsWithActorScopedController";
+        String callerGateName = "QuotationDocumentTrustedCallerInventoryTest#quotationDocumentMethodsRemainExclusiveToActorScopedQuotationController";
+        String vendorWrapperName = "QuotationDocumentServiceTest#vendorAuthorizationDenialPropagatesBeforePdfRendering";
+        String customerWrapperName = "QuotationDocumentServiceTest#customerOwnershipDenialPropagatesBeforePdfRendering";
+        String vendorDelegateName = "QuotationServiceAuthorizationBoundaryTest#everyVendorQuotationEntryPointRejectsMissingMethodPermissionBeforeRepositories";
+        String customerDelegateName = "QuotationServiceAuthorizationBoundaryTest#customerQuotationEntryPointsRejectVendorIdentityBeforeQuotationPersistence";
+
+        Path inventory = locateInventory();
+        Path repositoryRoot = inventory.getParent().getParent().getParent();
+        Path productionRoot = repositoryRoot.resolve("backend/src/main/java");
+        Path testRoot = repositoryRoot.resolve("backend/src/test/java");
+        Path matrix = inventory.getParent().resolve("GAP-01_AUTHORIZATION_MATRIX.md");
+
+        String callerSource = Files.readString(testRoot.resolve(
+            "com/saumya/pos/marketplace/QuotationDocumentTrustedCallerInventoryTest.java"));
+        String callerBody = referencedTestBody(callerSource,
+            "quotationDocumentMethodsRemainExclusiveToActorScopedQuotationController");
+        assertThat(callerBody).isNotNull().contains(
+            "documents\\\\s*",
+            "assertConsumers(QuotationDocumentService.class, QuotationController.class)",
+            "QuotationController.java",
+            "documents.vendor(id,revision)",
+            "documents.customer(principal.getName(),id,revision)");
+
+        String wrapperSource = Files.readString(testRoot.resolve(
+            "com/saumya/pos/marketplace/QuotationDocumentServiceTest.java"));
+        String vendorWrapper = referencedTestBody(wrapperSource,
+            "vendorAuthorizationDenialPropagatesBeforePdfRendering");
+        String customerWrapper = referencedTestBody(wrapperSource,
+            "customerOwnershipDenialPropagatesBeforePdfRendering");
+        assertThat(vendorWrapper).isNotNull().contains(
+            "service.vendor(42,3)", "isSameAs(denied)", "verifyNoInteractions(renderer)");
+        assertThat(customerWrapper).isNotNull().contains(
+            "service.customer(\"other@example.test\",42,3)",
+            "isSameAs(denied)", "verifyNoInteractions(renderer)");
+
+        String delegateSource = Files.readString(testRoot.resolve(
+            "com/saumya/pos/marketplace/QuotationServiceAuthorizationBoundaryTest.java"));
+        String vendorDelegate = referencedTestBody(delegateSource,
+            "everyVendorQuotationEntryPointRejectsMissingMethodPermissionBeforeRepositories");
+        String customerDelegate = referencedTestBody(delegateSource,
+            "customerQuotationEntryPointsRejectVendorIdentityBeforeQuotationPersistence");
+        assertThat(vendorDelegate).isNotNull().contains(
+            "updateService.vendorDocument(1L,1)",
+            "isEqualTo(HttpStatus.FORBIDDEN)",
+            "verifyNoInteractions(quotations,revisions,lines,audit,enquiries,catalogue,checkout,customers,vendorAudit)");
+        assertThat(customerDelegate).isNotNull().contains(
+            "service.customerDocument(\"vendor@vendor.test\",1L,1)",
+            "isEqualTo(HttpStatus.FORBIDDEN)",
+            "verifyNoInteractions(quotations,revisions,lines,audit,enquiries,catalogue,checkout,vendorAudit)");
+
+        String documentService = Files.readString(productionRoot.resolve(
+            "com/saumya/pos/marketplace/QuotationDocumentService.java"));
+        String controller = Files.readString(productionRoot.resolve(
+            "com/saumya/pos/marketplace/QuotationController.java"));
+        String vendorDelegateCall = "quotations.vendorDocument(quotationId,revisionNumber)";
+        String customerDelegateCall = "quotations.customerDocument(username,quotationId,revisionNumber)";
+        String renderCall = "renderer.render(data,reference,clock.instant())";
+        assertThat(documentService).contains(
+            "public Download vendor(long quotationId,int revisionNumber)",
+            "public Download customer(String username,long quotationId,int revisionNumber)",
+            vendorDelegateCall, customerDelegateCall, renderCall);
+        assertThat(documentService.indexOf(renderCall))
+            .as("vendor authorization delegation must precede document rendering")
+            .isGreaterThan(documentService.indexOf(vendorDelegateCall));
+        assertThat(documentService.indexOf(renderCall))
+            .as("customer ownership delegation must precede document rendering")
+            .isGreaterThan(documentService.indexOf(customerDelegateCall));
+        assertThat(controller).contains(
+            "@GetMapping(\"/api/v1/vendor/quotations/{id}/revisions/{revision}/document\")",
+            "@PreAuthorize(\"hasAuthority('LEAD_VIEW')\")",
+            "documents.vendor(id,revision)",
+            "@GetMapping(\"/api/v1/customer/quotations/{id}/revisions/{revision}/document\")",
+            "@PreAuthorize(\"hasAuthority('CUSTOMER')\")",
+            "documents.customer(principal.getName(),id,revision)");
+
+        List<String> rows = Files.readAllLines(matrix);
+        int start = rows.indexOf("## 5. Method-level evidence crosswalk");
+        int end = rows.indexOf("## 6. INV-SVC-008 method-level acceptance rules");
+        assertThat(start).isGreaterThanOrEqualTo(0);
+        assertThat(end).isGreaterThan(start);
+        String tick = String.valueOf((char) 96);
+        for (String method : List.of("QuotationDocumentService#vendor", "QuotationDocumentService#customer")) {
+            String row = rows.subList(start, end).stream()
+                .filter(line -> line.startsWith("| " + tick + method + tick + " |"))
+                .findFirst().orElseThrow(() -> new AssertionError("Missing method row " + method));
+            String[] cells = row.split("\\\\|", -1);
+            assertThat(cells).hasSize(7);
+            assertThat(cells[4]).contains(
+                vendorWrapperName, customerWrapperName, vendorDelegateName, customerDelegateName,
+                callerGateName, gateName);
+            assertThat(cells[5]).contains("DELEGATED GUARD + METHOD-SPECIFIC CALLER/NO-SIDE-EFFECT GATE");
+        }
+
+        String evidence = rows.stream()
+            .filter(line -> line.startsWith("| " + tick + "EVID-030" + tick + " |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing EVID-030"));
+        assertThat(evidence).contains(
+            vendorWrapperName, customerWrapperName, vendorDelegateName, customerDelegateName,
+            callerGateName, gateName);
+        String inventoryText = Files.readString(inventory);
+        String component = inventoryText.lines()
+            .filter(line -> line.startsWith("| QuotationDocumentService |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing QuotationDocumentService"));
+        assertThat(component).contains(
+            vendorWrapperName, customerWrapperName, vendorDelegateName, customerDelegateName,
+            callerGateName, gateName);
+    }
 }

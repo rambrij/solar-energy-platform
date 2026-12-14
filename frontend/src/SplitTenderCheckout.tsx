@@ -25,7 +25,7 @@ export default function SplitTenderCheckout({orderId,disabled=false,reservationE
   if(!canRecordMethod(command.body.method)){setError(command.body.method==='CASH'?'POS_TENDER_CASH_RECORD permission is required.':'POS_TENDER_EXTERNAL_RECORD permission is required.');return;}
   try{sessionStorage.setItem(storageKey,JSON.stringify(command));}catch{setError('Cannot save retry details. No payment request was submitted.');return;}
   const retry=!!pending;setPending(command);setBusy(true);onBusyChange(true);setError('');
-  try{const value=await api(`/sales/${encodeURIComponent(orderId)}/tenders`,command.body,command.key);if(!alive.current)return;accept(value);sessionStorage.removeItem(storageKey);setPending(undefined);setAmount('');setCash('');}
+  try{const value=await api(`/sales/${encodeURIComponent(orderId)}/tenders`,command.body,command.key);if(!alive.current)return;accept(value);sessionStorage.removeItem(storageKey);setPending(undefined);setAmount('');setCash('');setProviderReference('');}
   catch(e){if(alive.current){if(!retry&&e instanceof ApiError&&[400,403,404,409].includes(e.status)){sessionStorage.removeItem(storageKey);setPending(undefined);setError(e.message+' Tender rejected; check the saved balance before taking payment.');}else setError('Payment outcome is uncertain. Retry the same saved tender; do not collect or charge again.');}}
   finally{if(alive.current){setBusy(false);onBusyChange(false);}}
  }
@@ -55,7 +55,7 @@ export default function SplitTenderCheckout({orderId,disabled=false,reservationE
    {reservationExpired&&Number(balance.confirmed)>0&&<p role="status">The unpaid hold time elapsed, but confirmed funds retain this bill and stock. Collect only the saved remaining balance after checking the tender status.</p>}
    {methods.length===0&&(canRecordCash||canRecordExternal)&&<p>No tender method is configured for your permissions at this outlet.</p>}
    {methods.length>0&&<fieldset disabled={busy||disabled||(reservationExpired&&Number(balance.confirmed)<=0)||!!pending||unresolved||balance.orderStatus!=='DRAFT'}>
-    <label>Tender method<select value={method} onChange={e=>setPreferredMethod(e.target.value)}>{methods.map(value=><option key={value} value={value}>{methodLabels[value]}</option>)}</select></label>
+    <label>Tender method<select value={method} onChange={e=>{setPreferredMethod(e.target.value);setProviderReference('');}}>{methods.map(value=><option key={value} value={value}>{methodLabels[value]}</option>)}</select></label>
     <label>Amount applied<input inputMode="decimal" value={amount} onChange={e=>setAmount(e.target.value)}/></label>
     {method==='CASH'&&canRecordCash&&<><label>Tender cash received<input inputMode="decimal" value={cash} onChange={e=>setCash(e.target.value)}/></label><p>Change {validAmount&&changeCents!==null?formatCash(changeCents):'—'}</p></>}
     {method!=='CASH'&&canRecordExternal&&<label>Vendor UPI / card-terminal reference<input maxLength={80} autoComplete="off" value={providerReference} onChange={e=>setProviderReference(e.target.value)}/></label>}

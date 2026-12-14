@@ -1388,3 +1388,10 @@ The gate is linked from the 13 GAP-01 crosswalk rows, both component inventory s
 - Added a method-level crosswalk gate for both JwtService methods and corrected the customer email-verification evidence-cell placement in the authorization matrix.
 - Existing JWT behavior tests cover vendor tenant/membership claims, customer/platform scope separation, malformed actor scopes, tampering and production signing-key requirements.
 - This closes only the trusted-caller classification slice for these two JWT infrastructure methods. GAP-01 remains IN PROGRESS — NOT ACCEPTANCE-COMPLETE pending the exhaustive INV-SVC-007 persisted selector matrix and all remaining INV-SVC-008 method reviews.
+
+
+## 142. INV-SVC-008 POS customer-association method/caller continuation — 2026-12-14
+
+- Added source-backed sole-caller and Spring consumer proof for CustomerAssociationService.create, preview and approve, linked to the exact cashier/customer routes.
+- Added a structural method-evidence crosswalk gate for the three methods, tied to their direct 403/no-side-effect and challenge lifecycle tests.
+- No production behavior or permission policy changed. INV-SVC-007's exhaustive persisted resource/selector cross-product and the remaining INV-SVC-008 public method reviews remain open. GAP-01 remains IN PROGRESS — NOT ACCEPTANCE-COMPLETE.

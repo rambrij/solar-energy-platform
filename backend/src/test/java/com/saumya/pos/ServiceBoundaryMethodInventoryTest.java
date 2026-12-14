@@ -6060,4 +6060,73 @@ class ServiceBoundaryMethodInventoryTest {
             .findFirst().orElseThrow(() -> new AssertionError("Missing JwtService inventory row"));
         assertThat(component).contains(evidenceGate, structuralGate);
     }
+    @Test
+    void customerAssociationMethodsPairDirectDenialsWithControllerCallerAndPersistedLifecycleEvidence() throws Exception {
+        Path inventory = locateInventory();
+        Path repositoryRoot = inventory.getParent().getParent().getParent();
+        Path productionRoot = repositoryRoot.resolve("backend/src/main/java");
+        Path testRoot = repositoryRoot.resolve("backend/src/test/java");
+        Path matrix = inventory.getParent().resolve("GAP-01_AUTHORIZATION_MATRIX.md");
+
+        String callerTest = Files.readString(testRoot.resolve(
+            "com/saumya/pos/checkout/CustomerAssociationServiceTrustedCallerInventoryTest.java"));
+        String behaviorTests = Files.readString(testRoot.resolve(
+            "com/saumya/pos/CustomerAssociationServiceTest.java"));
+        String gate = "CustomerAssociationServiceTrustedCallerInventoryTest#customerAssociationCommandsRemainExclusiveToTheirAuthenticatedController";
+        assertThat(callerTest).contains(
+            "customerAssociationCommandsRemainExclusiveToTheirAuthenticatedController",
+            "assertConsumers(CustomerAssociationService.class, CustomerAssociationController.class)",
+            "CustomerAssociationController.java");
+        assertThat(behaviorTests).contains(
+            "vendorActorsCannotInvokeCustomerChallengeBoundariesBeforeAnyRepository",
+            "mismatchedAuthenticatedCustomerCannotPreviewOrApproveAnotherUsernameBeforeAnyRepository",
+            "unusedLinkCannotPreviewCancelledExpiredOrAlreadyLinkedSale",
+            "customerRequestAndConsentAreRequiredBeforePersistence",
+            "assertThat(error.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN)",
+            "verifyNoInteractions(challenges,orders,customers,relationships,catalog)");
+
+        String service = Files.readString(productionRoot.resolve(
+            "com/saumya/pos/checkout/CustomerAssociationService.java"));
+        String controller = Files.readString(productionRoot.resolve(
+            "com/saumya/pos/checkout/CustomerAssociationController.java"));
+        assertThat(service).contains(
+            "retail.authorize(scope,username,\"POS_SALE_CREATE\")",
+            "retail.authorizeCustomer(username)",
+            "customers.resolve(username)",
+            "retail.requireOpenForCustomer(order.tenant(),order.branch(),customer,order.id(),order.cashier(),order.session())",
+            "associateWithVerifiedConsent(order.tenant(),customer,clock.instant())");
+        assertThat(controller).contains(
+            "associations.create(actor.getName(),id,request.customerRequested())",
+            "associations.preview(actor.getName(),request.token())",
+            "associations.approve(actor.getName(),request.token(),request.consent())");
+
+        List<String> rows = Files.readAllLines(matrix);
+        int start = rows.indexOf("## 5. Method-level evidence crosswalk");
+        int end = rows.indexOf("## 6. INV-SVC-008 method-level acceptance rules");
+        assertThat(start).isGreaterThanOrEqualTo(0);
+        assertThat(end).isGreaterThan(start);
+        String tick = String.valueOf((char) 96);
+        String structuralGate = "ServiceBoundaryMethodInventoryTest#customerAssociationMethodsPairDirectDenialsWithControllerCallerAndPersistedLifecycleEvidence";
+        for (String method : List.of(
+                "CustomerAssociationService#create",
+                "CustomerAssociationService#preview",
+                "CustomerAssociationService#approve")) {
+            String row = rows.subList(start, end).stream()
+                .filter(line -> line.startsWith("| " + tick + method + tick + " |"))
+                .findFirst().orElseThrow(() -> new AssertionError("Missing method crosswalk row " + method));
+            String[] cells = row.split("\\|", -1);
+            assertThat(cells).hasSize(7);
+            assertThat(cells[4]).contains(gate, "CustomerAssociationServiceTest#");
+            assertThat(cells[5]).doesNotContain(gate, structuralGate);
+        }
+        String evidence = rows.stream()
+            .filter(line -> line.startsWith("| " + tick + "EVID-039" + tick + " |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing EVID-039"));
+        assertThat(evidence).contains(gate, structuralGate);
+        String component = Files.readAllLines(inventory).stream()
+            .filter(line -> line.startsWith("| CustomerAssociationService |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing CustomerAssociationService inventory row"));
+        assertThat(component).contains(gate, structuralGate);
+    }
+
 }

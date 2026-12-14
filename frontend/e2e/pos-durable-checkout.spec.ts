@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { apiAs, demo, signIn } from './helpers';
 import { createStockedProduct, openOrResume } from './pos-fixtures';
 
@@ -24,6 +24,9 @@ for (const method of ['UPI', 'CARD'] as const) {
     const context = await browser.newContext();
     let registersChanged = false;
     let settingsVersion: number | undefined;
+    let cleanupPage: Page | undefined;
+    let cleanupToken: string | undefined;
+    let draftId: string | undefined;
     try {
       const assigned = await apiAs(page, admin, registersPath, 'PUT', {
         registerIds: [...new Set([...reviewer.registerIds, ...maker.registerIds])], reason,
@@ -54,9 +57,12 @@ for (const method of ['UPI', 'CARD'] as const) {
       const beforeTenders = await apiAs(page, admin, reportPath);
       expect(beforeTenders.status).toBe(200);
       const till = await context.newPage();
+      cleanupPage = till;
       const cashier = await signIn(till, demo.cashier.username, demo.cashier.password);
+      cleanupToken = cashier;
       const sessionId = await openOrResume(till, cashier, maker.registerIds[0]);
       const suffix = randomUUID().slice(0, 8);
+      const providerReference = 'merchant-ref-' + method.toLowerCase() + '-' + suffix;
       const product = await createStockedProduct(page, admin, 'POS010-' + suffix, 12, reason);
       const draftPath = pos + '/drafts';
       const reserve = (quantity: number, key = randomUUID()) => apiAs(till, cashier, draftPath, 'POST', {
@@ -72,6 +78,7 @@ for (const method of ['UPI', 'CARD'] as const) {
       const created = await reserve(1, draftKey);
       expect(created.status, JSON.stringify(created.body)).toBe(200);
       const { id, expiresAt, items } = created.body;
+      draftId = id;
       expect(Date.parse(expiresAt)).toBeGreaterThan(Date.now());
       expect(items).toMatchObject([{ productId: product.id, quantity: 1, unitPrice: 12, total: 12 }]);
       await till.reload();
@@ -102,16 +109,17 @@ for (const method of ['UPI', 'CARD'] as const) {
       await expect(selector.getByRole('option', { name: 'Cash', exact: true })).toBeAttached();
       await selector.selectOption(method);
       await tenderPanel.getByLabel('Amount applied').fill('7');
+      await tenderPanel.getByLabel('Vendor UPI / card-terminal reference').fill(providerReference);
 
       const submitted = till.waitForResponse(response =>
         response.url().endsWith(tenderPath) && response.request().method() === 'POST');
-      await tenderPanel.getByRole('button', { name: 'Prepare vendor terminal tender' }).click();
+      await tenderPanel.getByRole('button', { name: 'Record vendor terminal reference', exact: true }).click();
       const response = await submitted;
       expect(response.status(), await response.text()).toBe(200);
       const pending = await response.json();
       const terminalKey = response.request().headers()['idempotency-key'];
       const tender = response.request().postDataJSON();
-      expect(tender).toMatchObject({ method, appliedAmount: '7' });
+      expect(tender).toMatchObject({ method, appliedAmount: '7', providerReference });
       const { attemptId } = pending.tenders[0];
       expect(pending).toMatchObject({ orderStatus: 'DRAFT', confirmed: 0, remaining: 12,
         tenders: [{ attemptId, method, merchantAccount: merchant, state: 'PENDING_VERIFICATION',
@@ -382,9 +390,29 @@ for (const method of ['UPI', 'CARD'] as const) {
         ]));
       }
     } finally {
-      await context.close();
+      // Clean only a test-owned unpaid reservation that has no tender attempt.
+      // Never cancel a sale with a pending or uncertain external-payment result.
       try {
-        if (settingsVersion !== undefined) {
+        if (draftId && cleanupPage && cleanupToken) {
+          const [savedDraft, savedTenders] = await Promise.all([
+            apiAs(cleanupPage, cleanupToken, pos + '/drafts/' + draftId),
+            apiAs(cleanupPage, cleanupToken, pos + '/sales/' + draftId + '/tenders'),
+          ]);
+          if (savedDraft.status === 200 && savedDraft.body.status === 'DRAFT'
+              && savedTenders.status === 200 && savedTenders.body.tenders?.length === 0) {
+            const cancelled = await apiAs(cleanupPage, cleanupToken,
+              pos + '/drafts/' + draftId + '/cancel', 'POST', { reason });
+            expect.soft(cancelled.status, JSON.stringify(cancelled.body)).toBe(200);
+          }
+        }
+      } catch {
+        // Preserve the primary assertion; never erase an uncertain tender during cleanup.
+      }
+      try {
+        await context.close();
+      } finally {
+        try {
+          if (settingsVersion !== undefined) {
           const restored = await apiAs(page, admin, settingsPath, 'POST', {
             ...original, expectedVersion: settingsVersion, reason,
           });

@@ -1989,6 +1989,14 @@ class ServiceBoundaryMethodInventoryTest {
             "hasSize(2)",
             "status().isNotFound()");
 
+        String persistedAssignmentLifecycle = referencedTestBody(
+            Files.readString(runtimeFile),"persistedInstallationAssignmentRestrictsSameRolePeersOnListAndIdSelectors");
+        assertThat(persistedAssignmentLifecycle).contains(
+            "managerToken", "INSTALLATION_VIEW", "INSTALLATION_ASSIGN",
+            "runtime-installation-assignment-manager", "/assignment",
+            "expectedVersion", "assigned_to", "previousOwnerList",
+            "newOwnerList", "restoredPrimaryList", "status().isNotFound()");
+
         var anchorPattern = java.util.regex.Pattern.compile(
             "InstallationServiceAuthorizationBoundaryTest#([A-Za-z_$][A-Za-z0-9_$]*)");
         var required = new TreeSet<String>();
@@ -2049,6 +2057,11 @@ class ServiceBoundaryMethodInventoryTest {
             "InstallationService#customerList",
             "InstallationService#customerGet",
             "InstallationService#vendorGet");
+        String assignRow = rows.subList(start,end).stream()
+            .filter(line -> line.startsWith("| `InstallationService#assign` |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing InstallationService#assign crosswalk row"));
+        assertThat(assignRow).contains(
+            "RuntimeAuthorizationPersistedRoleTest#persistedInstallationAssignmentRestrictsSameRolePeersOnListAndIdSelectors");
     }
 
 
@@ -6727,27 +6740,27 @@ class ServiceBoundaryMethodInventoryTest {
             "Pattern.compile",
             "PlatformAdminController.java",
             "assertConsumers(PlatformSupportService.class, PlatformAdminController.class)",
-            "@GetMapping(\"/support-access\")",
-            "@PreAuthorize(\"hasAuthority('PLATFORM_SUPPORT_ACCESS')\")",
-            "require(\"PLATFORM_SUPPORT_ACCESS\")",
+            "@GetMapping(\\\"/support-access\\\")",
+            "@PreAuthorize(\\\"hasAuthority('PLATFORM_SUPPORT_ACCESS')\\\")",
+            "require(\\\"PLATFORM_SUPPORT_ACCESS\\\")",
             "support.recent()",
-            "PlatformAuthorization.require(\"PLATFORM_SUPPORT_ACCESS\",null)",
+            "PlatformAuthorization.require(\\\"PLATFORM_SUPPORT_ACCESS\\\",null)",
             "findTop100ByOrderByGrantedAtDesc");
 
         String service = Files.readString(productionRoot.resolve(
             "com/saumya/pos/platform/PlatformSupportServiceImpl.java"));
         String controller = Files.readString(productionRoot.resolve(
             "com/saumya/pos/platform/PlatformAdminController.java"));
-        String permissionGuard = "PlatformAuthorization.require(\"PLATFORM_SUPPORT_ACCESS\",null)";
+        String permissionGuard = "PlatformAuthorization.require(\\\"PLATFORM_SUPPORT_ACCESS\\\",null)";
         String repositoryRead = "repository.findTop100ByOrderByGrantedAtDesc()";
         assertThat(service.indexOf(permissionGuard)).isGreaterThanOrEqualTo(0);
         assertThat(service.indexOf(permissionGuard)).isLessThan(service.indexOf(repositoryRead));
         assertThat(controller).contains(
-            "@GetMapping(\"/support-access\")",
-            "@PreAuthorize(\"hasAuthority('PLATFORM_SUPPORT_ACCESS')\")",
-            "require(\"PLATFORM_SUPPORT_ACCESS\")",
+            "@GetMapping(\\\"/support-access\\\")",
+            "@PreAuthorize(\\\"hasAuthority('PLATFORM_SUPPORT_ACCESS')\\\")",
+            "require(\\\"PLATFORM_SUPPORT_ACCESS\\\")",
             "support.recent()");
-        assertThat(controller.indexOf("require(\"PLATFORM_SUPPORT_ACCESS\")"))
+        assertThat(controller.indexOf("require(\\\"PLATFORM_SUPPORT_ACCESS\\\")"))
             .isLessThan(controller.indexOf("support.recent()"));
 
         List<String> rows = Files.readAllLines(matrix);

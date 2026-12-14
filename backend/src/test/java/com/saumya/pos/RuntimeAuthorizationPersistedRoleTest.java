@@ -901,6 +901,31 @@ class RuntimeAuthorizationPersistedRoleTest {
         long roleId = db.queryForObject(
             "SELECT id FROM vendor_roles WHERE tenant_id=91001 AND role_key='runtime-matrix-viewer'",
             Long.class);
+        String manager = "runtime.installation.manager@example.test";
+        String managerPassword = "RuntimeInstallationManagerPassword!2026";
+        long managerUserId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM users", Long.class);
+        db.update("INSERT INTO users(id,username,password_hash,enabled) VALUES(?,?,?,TRUE)",
+            managerUserId, manager, passwords.encode(managerPassword));
+        db.update("INSERT INTO employees(username,tenant_id,branch_id,enabled) VALUES(?,91001,91001,TRUE)",
+            manager);
+        db.update("""
+            INSERT INTO vendor_roles(tenant_id,role_key,display_name,active,created_by,updated_by)
+            VALUES(91001,'runtime-installation-assignment-manager','Runtime installation assignment manager',TRUE,?,?)
+            """, USER, USER);
+        long managerRoleId = db.queryForObject(
+            "SELECT id FROM vendor_roles WHERE tenant_id=91001 AND role_key='runtime-installation-assignment-manager'",
+            Long.class);
+        db.update("""
+            INSERT INTO vendor_role_permissions(tenant_id,role_id,permission,created_by)
+            VALUES(91001,?,'INSTALLATION_VIEW',?),(91001,?,'INSTALLATION_ASSIGN',?)
+            """, managerRoleId, USER, managerRoleId, USER);        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM vendor_role_permissions WHERE tenant_id=91001 AND role_id=?",
+            Long.class, managerRoleId)).isEqualTo(2L);
+        db.update("""
+            INSERT INTO employee_role_assignments(tenant_id,branch_id,username,role_id,active,assigned_by)
+            VALUES(91001,91001,?,?,TRUE,?)
+            """, manager, managerRoleId, USER);
+
         db.update("""
             INSERT INTO employee_role_assignments(tenant_id,branch_id,username,role_id,active,assigned_by)
             VALUES(91001,91001,?,?,TRUE,?)
@@ -957,6 +982,7 @@ class RuntimeAuthorizationPersistedRoleTest {
 
         String primaryToken = bearerToken();
         String peerToken = bearerToken(peer, peerPassword);
+        String managerToken = bearerToken(manager, managerPassword);
 
         JsonNode primaryList = json.readTree(mvc.perform(get("/api/v1/vendor/installations")
                 .header("Authorization", "Bearer " + primaryToken))
@@ -982,6 +1008,73 @@ class RuntimeAuthorizationPersistedRoleTest {
         mvc.perform(get("/api/v1/vendor/installations/" + primaryJobId)
                 .header("Authorization", "Bearer " + peerToken))
             .andExpect(status().isNotFound());
+        String transferToPeer = json.writeValueAsString(Map.of(
+            "expectedVersion", 0L,
+            "assignedTo", peer,
+            "scheduledAt", scheduled.toInstant().toString(),
+            "reason", "Persisted same-role installation assignment transfer"));
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch(
+                "/api/v1/vendor/installations/" + primaryJobId + "/assignment")
+                .with(csrf()).header("Authorization", "Bearer " + managerToken)
+                .contentType(APPLICATION_JSON).content(transferToPeer))
+            .andExpect(status().isOk());
+        assertThat(db.queryForObject(
+            "SELECT assigned_to FROM installation_jobs WHERE tenant_id=91001 AND id=?",
+            String.class, primaryJobId)).isEqualTo(peer);
+        assertThat(db.queryForObject(
+            "SELECT version FROM installation_jobs WHERE tenant_id=91001 AND id=?",
+            Long.class, primaryJobId)).isEqualTo(1L);
+
+        JsonNode previousOwnerList = json.readTree(mvc.perform(get("/api/v1/vendor/installations")
+                .header("Authorization", "Bearer " + primaryToken))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(previousOwnerList).isEmpty();
+        JsonNode newOwnerList = json.readTree(mvc.perform(get("/api/v1/vendor/installations")
+                .header("Authorization", "Bearer " + peerToken))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(newOwnerList).hasSize(2);
+        assertThat(newOwnerList.toString()).contains(Long.toString(primaryJobId), Long.toString(peerJobId));
+        mvc.perform(get("/api/v1/vendor/installations/" + primaryJobId)
+                .header("Authorization", "Bearer " + primaryToken))
+            .andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/vendor/installations/" + primaryJobId)
+                .header("Authorization", "Bearer " + peerToken))
+            .andExpect(status().isOk());
+
+        String restoreOwner = json.writeValueAsString(Map.of(
+            "expectedVersion", 1L,
+            "assignedTo", USER,
+            "scheduledAt", scheduled.toInstant().toString(),
+            "reason", "Restore original installation assignment after selector transfer"));
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch(
+                "/api/v1/vendor/installations/" + primaryJobId + "/assignment")
+                .with(csrf()).header("Authorization", "Bearer " + managerToken)
+                .contentType(APPLICATION_JSON).content(restoreOwner))
+            .andExpect(status().isOk());
+        assertThat(db.queryForObject(
+            "SELECT assigned_to FROM installation_jobs WHERE tenant_id=91001 AND id=?",
+            String.class, primaryJobId)).isEqualTo(USER);
+        assertThat(db.queryForObject(
+            "SELECT version FROM installation_jobs WHERE tenant_id=91001 AND id=?",
+            Long.class, primaryJobId)).isEqualTo(2L);
+
+        JsonNode restoredPrimaryList = json.readTree(mvc.perform(get("/api/v1/vendor/installations")
+                .header("Authorization", "Bearer " + primaryToken))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        JsonNode restoredPeerList = json.readTree(mvc.perform(get("/api/v1/vendor/installations")
+                .header("Authorization", "Bearer " + peerToken))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(restoredPrimaryList).hasSize(1);
+        assertThat(restoredPrimaryList.get(0).path("id").asLong()).isEqualTo(primaryJobId);
+        assertThat(restoredPeerList).hasSize(1);
+        assertThat(restoredPeerList.get(0).path("id").asLong()).isEqualTo(peerJobId);
+        mvc.perform(get("/api/v1/vendor/installations/" + primaryJobId)
+                .header("Authorization", "Bearer " + primaryToken))
+            .andExpect(status().isOk());
+        mvc.perform(get("/api/v1/vendor/installations/" + primaryJobId)
+                .header("Authorization", "Bearer " + peerToken))
+            .andExpect(status().isNotFound());
+
     }
 
     @Test

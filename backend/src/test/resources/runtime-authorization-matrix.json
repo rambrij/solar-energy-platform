@@ -2117,6 +2117,56 @@
       "test": "RuntimeAuthorizationPersistedRoleTest#persistedCashRefundSelectorsAndHistoryStayInsideAssignedBranch",
       "assertion": "Owner and foreign-order GET probes leave pos_returns, pos_return_items and pos_cash_refunds row counts unchanged.",
       "sideEffect": "pos_returns, pos_return_items and pos_cash_refunds counts before and after all customer history GETs are identical."
+    },
+    {
+      "id": "GAP01-INSTALLATION-ASSIGN-MANAGER-TRANSFER",
+      "actor": "INSTALLATION_ASSIGN_MANAGER",
+      "endpoint": "PATCH /api/v1/vendor/installations/{id}/assignment",
+      "permission": "INSTALLATION_ASSIGN",
+      "scope": "TENANT_91001_BRANCH_91001_ASSIGNMENT_MANAGER_TO_SAME_ROLE_ENGINEER",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedInstallationAssignmentRestrictsSameRolePeersOnListAndIdSelectors",
+      "assertion": "A persisted employee with INSTALLATION_VIEW + INSTALLATION_ASSIGN can transfer a tenant-owned installation to another employee with INSTALLATION_VIEW."
+    },
+    {
+      "id": "GAP01-INSTALLATION-ASSIGN-OLD-OWNER-404",
+      "actor": "PREVIOUS_ASSIGNED_INSTALLATION_OWNER",
+      "endpoint": "GET /api/v1/vendor/installations/{id}",
+      "permission": "INSTALLATION_VIEW",
+      "scope": "SAME_TENANT_ASSIGNED_TO_CHANGED_FROM_ACTOR_TO_PEER",
+      "expected": 404,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedInstallationAssignmentRestrictsSameRolePeersOnListAndIdSelectors",
+      "assertion": "After assignment transfer, the former owner receives a non-disclosing 404 for the installation ID and an empty assigned-only list."
+    },
+    {
+      "id": "GAP01-INSTALLATION-ASSIGN-NEW-OWNER-200",
+      "actor": "NEW_ASSIGNED_INSTALLATION_OWNER",
+      "endpoint": "GET /api/v1/vendor/installations/{id}",
+      "permission": "INSTALLATION_VIEW",
+      "scope": "SAME_TENANT_ASSIGNED_TO_TRANSFERRED_TO_ACTOR",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedInstallationAssignmentRestrictsSameRolePeersOnListAndIdSelectors",
+      "assertion": "After assignment transfer, the new owner can read the installation ID and sees it in the assigned-only list."
+    },
+    {
+      "id": "GAP01-INSTALLATION-ASSIGN-RESTORE-OWNER",
+      "actor": "INSTALLATION_ASSIGN_MANAGER",
+      "endpoint": "PATCH /api/v1/vendor/installations/{id}/assignment",
+      "permission": "INSTALLATION_ASSIGN",
+      "scope": "RESTORE_ORIGINAL_ASSIGNED_TO_WITH_OPTIMISTIC_VERSION_1",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedInstallationAssignmentRestrictsSameRolePeersOnListAndIdSelectors",
+      "assertion": "The authorized manager restores the original engineer using expectedVersion 1 and the persisted aggregate version increments to 2."
+    },
+    {
+      "id": "GAP01-INSTALLATION-ASSIGN-RESTORED-OWNER-200",
+      "actor": "RESTORED_ASSIGNED_INSTALLATION_OWNER",
+      "endpoint": "GET /api/v1/vendor/installations/{id}",
+      "permission": "INSTALLATION_VIEW",
+      "scope": "SAME_TENANT_ASSIGNED_TO_RESTORED_TO_ORIGINAL_ACTOR",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedInstallationAssignmentRestrictsSameRolePeersOnListAndIdSelectors",
+      "assertion": "After restoration, the original owner can read the installation again and the peer receives 404."
     }
   ],
   "notApplicableResources": [
@@ -2553,7 +2603,7 @@
       "actor": "VENDOR",
       "scope": "AUTHENTICATED_VENDOR_TENANT_INSTALLATION_ASSIGNMENT",
       "assignment": "INSTALLATION_ASSIGN; tenant-qualified job row lock and optimistic version; assigned employee must hold active INSTALLATION_VIEW",
-      "runtimeTest": "InstallationControllerAuthorizationTest#managerCanCreateAndAssignInstallation"
+      "runtimeTest": "InstallationControllerAuthorizationTest#managerCanCreateAndAssignInstallation; RuntimeAuthorizationPersistedRoleTest"
     },
     "InstallationController#create": {
       "actor": "VENDOR",
@@ -2595,13 +2645,13 @@
       "actor": "VENDOR",
       "scope": "AUTHENTICATED_VENDOR_TENANT_AND_ASSIGNED_ENGINEER",
       "assignment": "INSTALLATION_VIEW; tenant-qualified job read; assignedTo must match actor unless INSTALLATION_ASSIGN",
-      "runtimeTest": "InstallationControllerAuthorizationTest#vendorGetRequiresInstallationView"
+      "runtimeTest": "InstallationControllerAuthorizationTest#vendorGetRequiresInstallationView; RuntimeAuthorizationPersistedRoleTest"
     },
     "InstallationController#vendorList": {
       "actor": "VENDOR",
       "scope": "AUTHENTICATED_VENDOR_TENANT_AND_ASSIGNED_ENGINEER",
       "assignment": "INSTALLATION_VIEW; INSTALLATION_ASSIGN widens list only inside authenticated tenant",
-      "runtimeTest": "InstallationControllerAuthorizationTest#vendorListRequiresInstallationView"
+      "runtimeTest": "InstallationControllerAuthorizationTest#vendorListRequiresInstallationView; RuntimeAuthorizationPersistedRoleTest"
     },
     "MarketplaceController#cart": {
       "actor": "CUSTOMER",

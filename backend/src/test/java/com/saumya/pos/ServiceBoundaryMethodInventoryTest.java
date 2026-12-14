@@ -6877,7 +6877,7 @@ class ServiceBoundaryMethodInventoryTest {
             String row = rows.subList(start, end).stream()
                 .filter(line -> line.startsWith("| " + tick + method + tick + " |"))
                 .findFirst().orElseThrow(() -> new AssertionError("Missing method row " + method));
-            String[] cells = row.split("\\\\|", -1);
+            String[] cells = row.split("\\|", -1);
             assertThat(cells).hasSize(7);
             assertThat(cells[4]).contains(denialName, callerName, gateName);
             assertThat(cells[5]).contains("DIRECT DENIAL + METHOD-SPECIFIC CALLER GATE");

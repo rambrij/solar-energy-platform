@@ -7,7 +7,7 @@ const pos = '/api/v1/vendor/pos';
 const vendor = '/api/v1/vendor';
 const reason = 'POS-019 cashier attribution acceptance';
 
-test('POS-019 and POS-020 enforce cashier identity, shift occupancy and additional register access', async ({ page, browser, request }) => {
+test('POS-019 through POS-022 enforce cashier identity, shift occupancy and drawer reconciliation', async ({ page, browser, request }) => {
   test.setTimeout(120_000);
   const admin = await signIn(page, demo.vendorAdmin.username, demo.vendorAdmin.password);
   const staff = await apiAs(page, admin, vendor + '/employees');
@@ -35,6 +35,7 @@ test('POS-019 and POS-020 enforce cashier identity, shift occupancy and addition
   const registerIds = [register.body.id, backupRegister.body.id];
   const context = await browser.newContext();
   const till = await context.newPage();
+  const countContext = await browser.newContext();
   let disabled = false;
   try {
     const anonymousPost = async (path: string, data: unknown) => {
@@ -133,7 +134,8 @@ test('POS-019 and POS-020 enforce cashier identity, shift occupancy and addition
     }
     const reconciliation = await apiAs(till, cashier, session + '/reconciliation');
     expect(reconciliation.status).toBe(200);
-    expect(reconciliation.body).toMatchObject({ sessionId, cashApplied: 12, cashIn: 2.05, cashOut: 1.5, safeDrops: 2,
+    expect(reconciliation.body).toMatchObject({ sessionId, openingFloat: 10, cashReceived: 15, changeGiven: 3,
+      cashApplied: 12, cashIn: 2.05, cashOut: 1.5, safeDrops: 2, cashRefunds: 0,
       expectedCash: 20.55, movements: expect.arrayContaining([
         expect.objectContaining({ cashier: username, movement_type: 'CASH_IN', amount: 2.05, reason }),
       ]) });
@@ -180,16 +182,43 @@ test('POS-019 and POS-020 enforce cashier identity, shift occupancy and addition
       { registerId: backupRegister.body.id, openingFloat: 20 },
     ]);
 
-    const awaitingCount = await apiAs(till, fresh, session + '/close', 'POST', {
-      countedCash: '24.00', reason, requestId: randomUUID(),
-    });
-    expect(awaitingCount.status, JSON.stringify(awaitingCount.body)).toBe(200);
-    expect(awaitingCount.body.state).toBe('CLOSING');
-    expect((await apiAs(till, fresh, pos + '/sessions', 'POST', {
+    const countTill = await countContext.newPage();
+    const countToken = await signIn(countTill, username, password);
+    await countTill.goto('/vendor/pos/register');
+    const closePanel = countTill.getByRole('region', { name: 'Shift closing' });
+    const resume = countTill.getByRole('button', { name: 'Resume register ' + register.body.id, exact: true });
+    await expect(resume.or(closePanel).first()).toBeVisible();
+    if (await resume.isVisible()) await resume.click();
+    const countDrawer = countTill.getByRole('region', { name: 'Cash drawer' });
+    await expect(countDrawer.getByText('Expected drawer cash', { exact: true }).locator('+ dd')).toHaveText('20.55');
+    await closePanel.getByLabel('Counted drawer cash').fill('24.00');
+    await closePanel.getByLabel(/Variance reason/).fill(reason);
+    const closeResponse = countTill.waitForResponse(response => response.url().endsWith(session + '/close')
+      && response.request().method() === 'POST');
+    await closePanel.getByRole('button', { name: 'Reconcile and close session' }).click();
+    const close = await closeResponse;
+    expect(close.status(), await close.text()).toBe(200);
+    const snapshot = await close.json();
+    expect(snapshot).toMatchObject({ state: 'CLOSING', expectedCash: 20.55, countedCash: 24, variance: 3.45 });
+    await expect(closePanel.locator('dd')).toHaveText(['20.55', '24.00', '3.45']);
+    const replay = await apiAs(countTill, countToken, session + '/close', 'POST', close.request().postDataJSON());
+    expect(replay.status).toBe(200);
+    expect(replay.body).toEqual(snapshot);
+    expect((await apiAs(countTill, countToken, pos + '/sessions', 'POST', {
       registerId: register.body.id, openingFloat: 100,
     })).status).toBe(409);
-    expect((await apiAs(till, fresh, session)).body).toMatchObject({ openingFloat: 10, state: 'CLOSING' });
+    expect((await apiAs(countTill, countToken, session)).body).toMatchObject({ openingFloat: 10, state: 'CLOSING' });
+
+    await countTill.getByRole('button', { name: 'Choose another session' }).click();
+    await countTill.getByRole('button', { name: 'Resume register ' + backupRegister.body.id, exact: true }).click();
+    await closePanel.getByLabel('Counted drawer cash').fill('20.00');
+    await closePanel.getByRole('button', { name: 'Reconcile and close session' }).click();
+    await expect(closePanel.getByText('Session closed.', { exact: true })).toBeVisible();
+    await expect(closePanel.locator('dd')).toHaveText(['20.00', '20.00', '0.00']);
+    const closed = await apiAs(countTill, countToken, pos + '/sessions/' + additional.body.id + '/close-status');
+    expect(closed.body).toMatchObject({ state: 'CLOSED', expectedCash: 20, countedCash: 20, variance: 0 });
   } finally {
+    await countContext.close();
     await context.close();
     if (!disabled) {
       expect((await apiAs(page, admin, employee + '/disable', 'POST', { reason })).status).toBe(200);

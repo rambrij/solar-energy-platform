@@ -17,7 +17,7 @@ type Receipt = {
   cash_received: number;
 };
 
-test('POS exchange simulates both price directions and recovers the original receipts', async ({ page, browser }) => {
+test('POS exchange settlement, receipt recovery and physical cash refund reconciliation', async ({ page, browser }) => {
   test.setTimeout(120_000);
   const admin = await signIn(page, demo.vendorAdmin.username, demo.vendorAdmin.password);
   const employeePath = '/api/v1/vendor/employees';
@@ -68,8 +68,9 @@ test('POS exchange simulates both price directions and recovers the original rec
     const higher = await createStockedProduct(page, admin, 'E2E-EXCHANGE-HIGH-' + suffix, 20, fixtureReason);
 
     for (const direction of [
-      { original: lower, replacement: higher, label: 'Mock collection', sign: 1 },
-      { original: higher, replacement: lower, label: 'Mock refund', sign: -1 },
+      { original: lower, exchange: { replacement: higher, label: 'Mock collection', sign: 1 } },
+      { original: higher, exchange: { replacement: lower, label: 'Mock refund', sign: -1 } },
+      { original: lower, exchange: null },
     ]) {
       const sold = await apiAs(makerPage, cashier, pos + '/sales', 'POST', {
         sessionId: makerSession, items: [{ productId: direction.original.id, quantity: 1 }],
@@ -100,8 +101,51 @@ test('POS exchange simulates both price directions and recovers the original rec
       await expect(refunds).toBeVisible();
       await refunds.getByLabel('Inspected return ID').fill(returnId);
       await refunds.getByRole('button', { name: 'Calculate cash refund' }).click();
+      if (!direction.exchange) {
+        const payingDrawer = pos + '/sessions/' + reviewerSession + '/reconciliation';
+        const salesDrawer = pos + '/sessions/' + makerSession + '/reconciliation';
+        const funding = await apiAs(page, admin, pos + '/sales', 'POST', {
+          sessionId: reviewerSession, items: [{ productId: higher.id, quantity: 1 }],
+          cashReceived: '30', invoiceRequested: false,
+        }, randomUUID());
+        expect(funding.status, JSON.stringify(funding.body)).toBe(200);
+        const before = await apiAs(page, admin, payingDrawer);
+        const seller = await apiAs(makerPage, cashier, salesDrawer);
+        expect(before.status).toBe(200);
+        expect(seller.status).toBe(200);
+        await refunds.getByLabel('Cash refund reason').fill(fixtureReason);
+        await refunds.getByLabel(/confirm cash was handed to the buyer once/).check();
+        const refundResponse = page.waitForResponse(response => response.url().endsWith(pos + '/refunds')
+          && response.request().method() === 'POST');
+        await refunds.getByRole('button', { name: 'Approve & record cash handover' }).click();
+        const response = await refundResponse;
+        expect(response.status(), await response.text()).toBe(200);
+        expect(await response.json()).toMatchObject({ amount: 10 });
+        const retried = await apiAs(page, admin, pos + '/refunds', 'POST', response.request().postDataJSON(),
+          response.request().headers()['idempotency-key']);
+        expect(retried.status).toBe(200);
+        const after = await apiAs(page, admin, payingDrawer);
+        expect(after.status).toBe(200);
+        const expectedCash = Number((before.body.expectedCash - 10).toFixed(2));
+        const cashRefunds = Number((before.body.cashRefunds + 10).toFixed(2));
+        expect(after.body).toMatchObject({
+          cashRefunds,
+          expectedCash,
+          cashReceived: before.body.cashReceived,
+          changeGiven: before.body.changeGiven,
+        });
+        expect((await apiAs(makerPage, cashier, salesDrawer)).body).toEqual(seller.body);
+        await page.goto('/vendor/pos/register');
+        const drawer = page.getByRole('region', { name: 'Cash drawer' });
+        await expect(drawer.getByText('Cash refunds paid', { exact: true }).locator('+ dd'))
+          .toHaveText(cashRefunds.toFixed(2));
+        await expect(drawer.getByText('Expected drawer cash', { exact: true }).locator('+ dd'))
+          .toHaveText(expectedCash.toFixed(2));
+        continue;
+      }
+      const { replacement, label, sign } = direction.exchange;
       await refunds.getByRole('button', { name: 'Estimate a replacement exchange' }).click();
-      await refunds.getByLabel('Replacement SKU or barcode').fill(direction.replacement.sku);
+      await refunds.getByLabel('Replacement SKU or barcode').fill(replacement.sku);
       await refunds.getByRole('button', { name: 'Calculate exchange difference' }).click();
       await refunds.getByRole('button', { name: 'Reserve replacement stock' }).click();
       await refunds.getByText(/Replacement reservation/).waitFor();
@@ -115,7 +159,7 @@ test('POS exchange simulates both price directions and recovers the original rec
       expect(response.status(), await response.text()).toBe(200);
       const receipt = await response.json() as Receipt;
       expect(receipt.exchange_return_id).toBe(returnId);
-      expect(receipt.exchange_difference).toBe(direction.sign * 10);
+      expect(receipt.exchange_difference).toBe(sign * 10);
       expect(receipt.payment_mode).toBe('MOCK');
       expect(receipt.cash_received).toBe(0);
 
@@ -123,9 +167,9 @@ test('POS exchange simulates both price directions and recovers the original rec
       const receiptTitle = 'Receipt ' + receipt.branch_id + '/' + receipt.receipt_number;
       await expect(receiptRegion.getByRole('heading', { name: receiptTitle })).toBeVisible();
       await expect(receiptRegion.getByText('Mock exchange receipt', { exact: true })).toBeVisible();
-      await expect(receiptRegion.locator('dl div').filter({ hasText: direction.label }))
+      await expect(receiptRegion.locator('dl div').filter({ hasText: label }))
         .toContainText(Math.abs(receipt.exchange_difference).toFixed(2));
-      await expect(receiptRegion.getByText(direction.replacement.name, { exact: true })).toBeVisible();
+      await expect(receiptRegion.getByText(replacement.name, { exact: true })).toBeVisible();
 
       const deniedDuplicate = await apiAs(page, admin, pos + '/refunds/quote/' + returnId +
         '?sessionId=' + encodeURIComponent(reviewerSession));
@@ -137,7 +181,7 @@ test('POS exchange simulates both price directions and recovers the original rec
       await page.getByRole('button', { name: 'Open receipt ' + receipt.receipt_number, exact: true }).click();
       await expect(receiptRegion.getByRole('heading', { name: receiptTitle })).toBeVisible();
       await expect(receiptRegion.getByText(returnId, { exact: true })).toBeVisible();
-      await expect(receiptRegion.locator('dl div').filter({ hasText: direction.label }))
+      await expect(receiptRegion.locator('dl div').filter({ hasText: label }))
         .toContainText(Math.abs(receipt.exchange_difference).toFixed(2));
     }
   } finally {

@@ -3,7 +3,11 @@ import { api, ApiError } from './api';
 import { useSession } from './session';
 
 type Attempt = { countedCash: string; reason: string; requestId: string };
-type Status = { state: string; expectedCash: number; countedCash: number; variance: number; varianceReason: string; reviewedBy?: string; reviewReason?: string };
+type Status = { state: string; expectedCash: number | null; countedCash: number | null; variance: number | null; varianceReason: string | null; reviewedBy?: string; reviewReason?: string };
+function hasRecordedCount(value?: Status): value is Status & { expectedCash: number; countedCash: number; variance: number } {
+  return !!value && (value.state === 'CLOSED' || value.state === 'CLOSING') &&
+    [value.expectedCash, value.countedCash, value.variance].every(Number.isFinite);
+}
 type Props = { session: string; disabled: boolean; onStateChange: (state: string) => void; onPendingChange: (value: boolean) => void; onBusyChange: (value: boolean) => void };
 export default function ShiftClose({ session, disabled, onStateChange, onPendingChange, onBusyChange }: Props) {
   const { account } = useSession();
@@ -29,7 +33,10 @@ export default function ShiftClose({ session, disabled, onStateChange, onPending
     requestVersion.current += 1;
     setPending(attempt); onPendingChange(true); onBusyChange(true); setError('');
     try {
-      const value = await api(`/sessions/${session}/close`, attempt);
+      const value: Status | undefined = await api(`/sessions/${session}/close`, attempt);
+      if (!value || (!hasRecordedCount(value) && !(value.state === 'OPEN' && value.reviewedBy && value.reviewReason))) {
+        throw new Error('Close response is missing the recorded drawer count.');
+      }
       setStatus(value); onStateChange(value.state); sessionStorage.removeItem(key); setPending(undefined); onPendingChange(false);
       setCount(''); setReason('');
     } catch (e) {
@@ -41,8 +48,13 @@ export default function ShiftClose({ session, disabled, onStateChange, onPending
   }
   return <section aria-label="Shift closing">
     <h2>Shift closing</h2>{error && <p role="alert">{error}</p>}
-    {status?.state === 'CLOSING' && <p role="status">Awaiting a different supervisor's review. Expected: {Number(status.expectedCash).toFixed(2)} · Counted: {Number(status.countedCash).toFixed(2)} · Variance: {Number(status.variance).toFixed(2)} · Reason: {status.varianceReason}. The drawer is frozen.</p>}
+    {status?.state === 'CLOSING' && <p role="status">Awaiting a different supervisor's review. Reason: {status.varianceReason}. The drawer is frozen.</p>}
     {status?.state === 'CLOSED' && <p role="status">Session closed.{status.reviewedBy ? ` Approved by ${status.reviewedBy}: ${status.reviewReason}` : ''}</p>}
+    {hasRecordedCount(status) && <dl aria-label="Recorded drawer count">
+        <dt>Expected cash</dt><dd>{status.expectedCash.toFixed(2)}</dd>
+        <dt>Counted cash</dt><dd>{status.countedCash.toFixed(2)}</dd>
+        <dt>Cash variance</dt><dd>{status.variance.toFixed(2)}</dd>
+      </dl>}
     {status?.state === 'OPEN' && status.reviewedBy && <p role="status">Supervisor requested correction: {status.reviewReason}. Count the drawer again.</p>}
     {canClose && (status?.state === 'OPEN' || pending || !status) && <form onSubmit={submit}>
       <fieldset disabled={disabled || !!pending}>

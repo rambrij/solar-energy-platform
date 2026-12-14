@@ -41,6 +41,10 @@ it('loads tenant-wide metrics and separate refund data for users with refund per
  expect(await screen.findByText('Solar Panel')).toBeTruthy();
  expect(screen.getByText('System simulation — no funds collected')).toBeTruthy();
  expect(screen.getByText('Outlet A')).toBeTruthy();
+ const grossSales = screen.getByText('Recorded sales incl. tax').parentElement;
+ expect(grossSales?.querySelector('strong')?.textContent).toBe('1500.00');
+ const cashRefunds = screen.getByText('Cash refunded').parentElement;
+ expect(cashRefunds?.querySelector('strong')?.textContent).toBe('50.00');
  expect(screen.getByText(/Paid POS cash refunds/)).toBeTruthy();
 });
 it('does not request refund data when the actor lacks POS_REFUND_VIEW',async()=>{

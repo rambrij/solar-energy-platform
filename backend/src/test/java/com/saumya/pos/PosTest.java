@@ -216,7 +216,7 @@ class PosTest {
  com.saumya.pos.checkout.PaymentCheckoutService.View terminal(String username,String id,String method){
   var amount=as(username,()->payments.tenderStatus(username,id)).remaining();
   var result=as(username,()->payments.tender(username,id,"terminal-"+method,
-      new com.saumya.pos.checkout.PaymentCheckoutService.TenderRequest(method,amount,null)));
+      new com.saumya.pos.checkout.PaymentCheckoutService.TenderRequest(method,amount,null,"terminal-ref-"+method)));
   var pending=result.tenders().stream().filter(tender->method.equals(tender.method())
       &&"PENDING_VERIFICATION".equals(tender.state())).toList();
   assertThat(pending).as("submitted %s terminal tender awaiting verification",method).hasSize(1);

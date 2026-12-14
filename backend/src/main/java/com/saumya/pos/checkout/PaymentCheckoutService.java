@@ -61,7 +61,7 @@ public class PaymentCheckoutService {
  public record ReceiptTender(String method,BigDecimal appliedAmount,BigDecimal orderTotal,BigDecimal cashReceived,BigDecimal changeGiven,String reference,String paymentMode,String collectedBy,Instant collectedAt){public ReceiptTender(String method,BigDecimal appliedAmount,BigDecimal cashReceived,BigDecimal changeGiven,String reference){this(method,appliedAmount,appliedAmount,cashReceived,changeGiven,reference,null,null,null);}}
  public TenderSummary tenderStatus(String username,String id){return summary(owned(username,id,false));}
  public TenderSummary tender(String username,String id,String key,TenderRequest request){
-  if(key==null||!key.matches("[A-Za-z0-9_-]{8,80}")||request==null||request.method()==null||!Set.of("CASH","UPI","CARD").contains(request.method())||request.appliedAmount()==null||request.appliedAmount().signum()<0||request.appliedAmount().scale()>2||request.appliedAmount().precision()-request.appliedAmount().scale()>12)throw new ResponseStatusException(BAD_REQUEST,"Valid tender method, amount and idempotency key required");
+  if(key==null||!key.matches("[A-Za-z0-9_-]{8,80}")||request==null||request.method()==null||!Set.of("CASH","UPI","CARD").contains(request.method())||request.appliedAmount()==null||request.appliedAmount().signum()<0||request.appliedAmount().scale()>2||request.appliedAmount().precision()-request.appliedAmount().scale()>12||(request.providerReference()!=null&&!request.providerReference().matches("[A-Za-z0-9._-]{4,80}"))||("CASH".equals(request.method())&&request.providerReference()!=null))throw new ResponseStatusException(BAD_REQUEST,"Valid tender method, amount and idempotency key required");
   var scope=retail.scope();
   retail.authorize(scope,username,"POS_VIEW","POS_SALE_CREATE",
       "CASH".equals(request.method())?"POS_TENDER_CASH_RECORD":"POS_TENDER_EXTERNAL_RECORD");
@@ -74,7 +74,6 @@ public class PaymentCheckoutService {
   if(!configured.split()&&(confirmed.signum()>0||request.appliedAmount().compareTo(remaining)!=0))conflict("Split tender is disabled for this outlet");
   PaymentAttempt attempt;
   if("CASH".equals(request.method())){
-   if(request.providerReference()!=null)throw new ResponseStatusException(BAD_REQUEST,"Cash tenders cannot contain an external provider reference");
    var received=request.cashReceived();if(received==null||received.scale()>2||received.precision()-received.scale()>12||received.compareTo(request.appliedAmount())<0)throw new ResponseStatusException(BAD_REQUEST,"Cash received must cover the applied cash amount");
    attempt=PaymentAttempt.cash(order.tenant(),id,order.total(),request.appliedAmount(),received,key,hash,username,clock.instant());
   }else{

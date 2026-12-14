@@ -7071,4 +7071,110 @@ class ServiceBoundaryMethodInventoryTest {
             .findFirst().orElseThrow(() -> new AssertionError("Missing DiscountPolicyService"));
         assertThat(component).contains(callerName, gateName, persistedName);
     }
+
+
+    @Test
+    void vendorWorkspaceDisplayMethodHasOnlyAuthenticatedAccountProjectionCaller() throws Exception {
+        String gateName = "ServiceBoundaryMethodInventoryTest#vendorWorkspaceDisplayMethodHasOnlyAuthenticatedAccountProjectionCaller";
+        String callerName = "VendorWorkspaceDisplayServiceTest#displayPortHasOnlyTheAuthenticatedAccountPresentationConsumer";
+        String customerDenialName = "VendorWorkspaceDisplayServiceTest#deniesCustomerActorBeforeBranchOrTenantDisplayLookups";
+        String positiveName = "VendorWorkspaceDisplayServiceTest#resolvesDisplayNamesThroughOwningModuleBoundaries";
+        String missingBranchName = "VendorWorkspaceDisplayServiceTest#returnsNoDisplayWhenTheBranchDoesNotBelongToTheAuthenticatedTenant";
+
+        Path inventory = locateInventory();
+        Path repositoryRoot = inventory.getParent().getParent().getParent();
+        Path productionRoot = repositoryRoot.resolve("backend/src/main/java");
+        Path testRoot = repositoryRoot.resolve("backend/src/test/java");
+        Path matrix = inventory.getParent().resolve("GAP-01_AUTHORIZATION_MATRIX.md");
+
+        String directSource = Files.readString(testRoot.resolve(
+            "com/saumya/pos/retail/VendorWorkspaceDisplayServiceTest.java"));
+        String callerBody = referencedTestBody(directSource,
+            "displayPortHasOnlyTheAuthenticatedAccountPresentationConsumer");
+        String deniedBody = referencedTestBody(directSource,
+            "deniesCustomerActorBeforeBranchOrTenantDisplayLookups");
+        String positiveBody = referencedTestBody(directSource,
+            "resolvesDisplayNamesThroughOwningModuleBoundaries");
+        String missingBranchBody = referencedTestBody(directSource,
+            "returnsNoDisplayWhenTheBranchDoesNotBelongToTheAuthenticatedTenant");
+
+        assertThat(callerBody).isNotNull().contains(
+            "assertThat(consumers).containsExactly(AuthenticationService.class.getName())",
+            "Pattern.compile",
+            "workspaceDisplay",
+            "com/saumya/pos/identity/AuthenticationService.java");
+        assertThat(deniedBody).isNotNull().contains(
+            "service::display",
+            "isEqualTo(403)",
+            "verifyNoInteractions(branches, tenants)");
+        assertThat(positiveBody).isNotNull().contains(
+            "service.display()",
+            "findByTenantAndId(31L, 41L)",
+            "tenants).get(31L)",
+            "verifyNoMoreInteractions(authorization, branches, tenants, branch)");
+        assertThat(missingBranchBody).isNotNull().contains(
+            "service.display()",
+            "findByTenantAndId(31L, 99L)",
+            "verifyNoInteractions(tenants)");
+
+        String displayService = Files.readString(productionRoot.resolve(
+            "com/saumya/pos/retail/VendorWorkspaceDisplayService.java"));
+        String authenticationService = Files.readString(productionRoot.resolve(
+            "com/saumya/pos/identity/AuthenticationService.java"));
+        assertThat(displayService).contains(
+            "@Service",
+            "ctx.requireVendorMembership();",
+            "branches.findByTenantAndId(tenant, branchId)",
+            "tenants.get(tenant).name()");
+        int membershipGuard = displayService.indexOf("ctx.requireVendorMembership();");
+        int branchRead = displayService.indexOf("branches.findByTenantAndId(tenant, branchId)");
+        int tenantRead = displayService.indexOf("tenants.get(tenant).name()");
+        assertThat(membershipGuard).isGreaterThanOrEqualTo(0);
+        assertThat(branchRead).isGreaterThan(membershipGuard);
+        assertThat(tenantRead).isGreaterThan(branchRead);
+
+        int meStart = authenticationService.indexOf("public Account me(String username)");
+        int accountResolve = authenticationService.indexOf(
+            "Account current=account(username,true,ActorType.valueOf(details.actorType()),details.tenantId())",
+            meStart);
+        int membershipRevalidation = authenticationService.indexOf(
+            "if(!Objects.equals(current.membershipId(),details.membershipId()))", meStart);
+        int displayCall = authenticationService.indexOf("return workspaceDisplay.display()", meStart);
+        assertThat(meStart).isGreaterThanOrEqualTo(0);
+        assertThat(accountResolve).isGreaterThan(meStart);
+        assertThat(membershipRevalidation).isGreaterThan(accountResolve);
+        assertThat(displayCall).isGreaterThan(membershipRevalidation);
+        assertThat(authenticationService.substring(membershipRevalidation, displayCall))
+            .contains("current.actorType()!=ActorType.VENDOR", "current.tenantId()==null", "current.branchId()==null");
+
+        List<String> rows = Files.readAllLines(matrix);
+        int start = rows.indexOf("## 5. Method-level evidence crosswalk");
+        int end = rows.indexOf("## 6. INV-SVC-008 method-level acceptance rules");
+        assertThat(start).isGreaterThanOrEqualTo(0);
+        assertThat(end).isGreaterThan(start);
+        String tick = String.valueOf((char) 96);
+        String method = "VendorWorkspaceDisplayService#display";
+        String row = rows.subList(start, end).stream()
+            .filter(line -> line.startsWith("| " + tick + method + tick + " |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing method row " + method));
+        String[] cells = row.split("\\|", -1);
+        assertThat(cells).hasSize(7);
+        assertThat(cells[4]).contains(
+            callerName, customerDenialName, positiveName, missingBranchName, gateName);
+        assertThat(cells[5]).contains(
+            "TRUSTED PRESENTATION ADAPTER + METHOD-SPECIFIC CALLER/DENIAL GATE");
+
+        String evidence = rows.stream()
+            .filter(line -> line.startsWith("| " + tick + "EVID-072" + tick + " |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing EVID-072"));
+        assertThat(evidence).contains(
+            callerName, customerDenialName, positiveName, missingBranchName, gateName);
+
+        String inventoryText = Files.readString(inventory);
+        String component = inventoryText.lines()
+            .filter(line -> line.startsWith("| VendorWorkspaceDisplayService |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing VendorWorkspaceDisplayService"));
+        assertThat(component).contains(
+            callerName, customerDenialName, positiveName, missingBranchName, gateName);
+    }
 }

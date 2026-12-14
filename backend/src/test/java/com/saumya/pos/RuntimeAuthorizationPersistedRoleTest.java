@@ -87,6 +87,7 @@ class RuntimeAuthorizationPersistedRoleTest {
             (Object[]) shiftReviewUsers);
         db.update("DELETE FROM pos_shift_reviews WHERE tenant_id=91001 AND session_id=?", shiftReviewSession);
         db.update("DELETE FROM pos_cash_movements WHERE tenant_id=91001 AND session_id=?", shiftReviewSession);
+        db.update("DELETE FROM pos_sessions WHERE id=?", shiftReviewSession);
         for (String username : shiftReviewUsers) {
             db.update("DELETE FROM identity_refresh_tokens WHERE username=?", username);
             db.update("DELETE FROM employee_register_assignments WHERE username=?", username);

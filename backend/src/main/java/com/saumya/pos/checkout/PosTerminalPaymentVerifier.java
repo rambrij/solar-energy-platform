@@ -26,6 +26,11 @@ public class PosTerminalPaymentVerifier {
         var gateway = gateways.orderedStream().findFirst().orElseThrow(() ->
             new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
                 "No authenticated terminal provider is configured; use the supervised evidence workflow"));
+        String providerKey = gateway.providerKey();
+        if (providerKey == null || providerKey.isBlank()) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                "The terminal provider identity is not configured");
+        }
         String reference = attempt.reference();
         if (reference == null || reference.isBlank()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "A provider reference is required for status reconciliation");
@@ -34,7 +39,8 @@ public class PosTerminalPaymentVerifier {
             attempt.tenantId(), orderId, attempt.id(), attempt.method(), attempt.amount(),
             Objects.requireNonNullElse(attempt.currency(), "INR"), attempt.merchant(), reference));
         if (status == null || status.state() == null
-            || !gateway.providerKey().equals(status.providerKey())
+            || status.amount() == null
+            || !providerKey.equals(status.providerKey())
             || !orderId.equals(status.orderId())
             || !attempt.id().equals(status.attemptId())
             || !attempt.merchant().equals(status.merchantAccount())

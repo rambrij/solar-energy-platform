@@ -21,9 +21,9 @@ class JwtServiceTrustedCallerInventoryTest {
 
     @Test
     void decoderIsConsumedOnlyBySecurityFilterAndIssueOnlyByAuthenticatedSessionFactory() throws Exception {
-        assertCallSites(Pattern.compile("\\\\bjwt\\\\s*\\\\.\\\\s*decoder\\\\s*\\\\("),
+        assertCallSites(Pattern.compile("\\bjwt\\s*\\.\\s*decoder\\s*\\("),
             "com/saumya/pos/Security.java");
-        assertCallSites(Pattern.compile("\\\\bjwt\\\\s*\\\\.\\\\s*issue\\\\s*\\\\("),
+        assertCallSites(Pattern.compile("\\bjwt\\s*\\.\\s*issue\\s*\\("),
             "com/saumya/pos/identity/AuthenticationService.java");
 
         String security = readSource("com/saumya/pos/Security.java");

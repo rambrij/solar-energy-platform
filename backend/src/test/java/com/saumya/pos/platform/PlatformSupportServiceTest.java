@@ -59,7 +59,10 @@ class PlatformSupportServiceTest {
                 new SimpleGrantedAuthority(com.saumya.pos.security.AuthorizationContext.ACTOR_CONTEXT_VENDOR))));
         var service=new PlatformSupportServiceImpl(repository,tenants,audit,Clock.systemUTC());
 
-        assertThatThrownBy(service::recent).isInstanceOf(ResponseStatusException.class);
+        assertThatThrownBy(service::recent)
+            .isInstanceOfSatisfying(ResponseStatusException.class,
+                error -> assertThat(error.getStatusCode())
+                    .isEqualTo(org.springframework.http.HttpStatus.FORBIDDEN));
         verifyNoInteractions(repository,tenants,audit);
     }
 

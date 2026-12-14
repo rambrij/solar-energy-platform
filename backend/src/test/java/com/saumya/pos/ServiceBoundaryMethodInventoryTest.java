@@ -6697,4 +6697,82 @@ class ServiceBoundaryMethodInventoryTest {
             .findFirst().orElseThrow(() -> new AssertionError("Missing CustomerReturnHistoryService"));
         assertThat(component).contains(mismatchName, foreignName, invalidName, callerGateName, persistedName, gateName);
     }
+
+
+    @Test
+    void platformSupportRecentPairsDirectDenialWithPlatformOnlyCaller() throws Exception {
+        String gateName = "ServiceBoundaryMethodInventoryTest#platformSupportRecentPairsDirectDenialWithPlatformOnlyCaller";
+        String callerName = "PlatformSupportTrustedCallerInventoryTest#recentRemainsExclusiveToPlatformSupportController";
+        String denialName = "PlatformSupportServiceTest#recentDeniesVendorBeforeRepositoryRead";
+
+        Path inventory = locateInventory();
+        Path repositoryRoot = inventory.getParent().getParent().getParent();
+        Path testRoot = repositoryRoot.resolve("backend/src/test/java");
+        Path productionRoot = repositoryRoot.resolve("backend/src/main/java");
+        Path matrix = inventory.getParent().resolve("GAP-01_AUTHORIZATION_MATRIX.md");
+
+        String directSource = Files.readString(testRoot.resolve(
+            "com/saumya/pos/platform/PlatformSupportServiceTest.java"));
+        String denial = referencedTestBody(directSource, "recentDeniesVendorBeforeRepositoryRead");
+        assertThat(denial).isNotNull().contains(
+            "service::recent",
+            "isEqualTo(org.springframework.http.HttpStatus.FORBIDDEN)",
+            "verifyNoInteractions(repository,tenants,audit)");
+
+        String callerSource = Files.readString(testRoot.resolve(
+            "com/saumya/pos/platform/PlatformSupportTrustedCallerInventoryTest.java"));
+        String callerBody = referencedTestBody(callerSource,
+            "recentRemainsExclusiveToPlatformSupportController");
+        assertThat(callerBody).isNotNull().contains(
+            "Pattern.compile",
+            "PlatformAdminController.java",
+            "assertConsumers(PlatformSupportService.class, PlatformAdminController.class)",
+            "@GetMapping(\"/support-access\")",
+            "@PreAuthorize(\"hasAuthority('PLATFORM_SUPPORT_ACCESS')\")",
+            "require(\"PLATFORM_SUPPORT_ACCESS\")",
+            "support.recent()",
+            "PlatformAuthorization.require(\"PLATFORM_SUPPORT_ACCESS\",null)",
+            "findTop100ByOrderByGrantedAtDesc");
+
+        String service = Files.readString(productionRoot.resolve(
+            "com/saumya/pos/platform/PlatformSupportServiceImpl.java"));
+        String controller = Files.readString(productionRoot.resolve(
+            "com/saumya/pos/platform/PlatformAdminController.java"));
+        String permissionGuard = "PlatformAuthorization.require(\"PLATFORM_SUPPORT_ACCESS\",null)";
+        String repositoryRead = "repository.findTop100ByOrderByGrantedAtDesc()";
+        assertThat(service.indexOf(permissionGuard)).isGreaterThanOrEqualTo(0);
+        assertThat(service.indexOf(permissionGuard)).isLessThan(service.indexOf(repositoryRead));
+        assertThat(controller).contains(
+            "@GetMapping(\"/support-access\")",
+            "@PreAuthorize(\"hasAuthority('PLATFORM_SUPPORT_ACCESS')\")",
+            "require(\"PLATFORM_SUPPORT_ACCESS\")",
+            "support.recent()");
+        assertThat(controller.indexOf("require(\"PLATFORM_SUPPORT_ACCESS\")"))
+            .isLessThan(controller.indexOf("support.recent()"));
+
+        List<String> rows = Files.readAllLines(matrix);
+        int start = rows.indexOf("## 5. Method-level evidence crosswalk");
+        int end = rows.indexOf("## 6. INV-SVC-008 method-level acceptance rules");
+        assertThat(start).isGreaterThanOrEqualTo(0);
+        assertThat(end).isGreaterThan(start);
+        String tick = String.valueOf((char) 96);
+        String method = "PlatformSupportServiceImpl#recent";
+        String row = rows.subList(start, end).stream()
+            .filter(line -> line.startsWith("| " + tick + method + tick + " |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing method row " + method));
+        String[] cells = row.split("\\|", -1);
+        assertThat(cells).hasSize(7);
+        assertThat(cells[4]).contains(denialName, callerName, gateName);
+        assertThat(cells[5]).contains("DIRECT DENIAL + METHOD-SPECIFIC CALLER GATE");
+
+        String evidence = rows.stream()
+            .filter(line -> line.startsWith("| " + tick + "EVID-069" + tick + " |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing EVID-069"));
+        assertThat(evidence).contains(denialName, callerName, gateName);
+        String inventoryText = Files.readString(inventory);
+        String component = inventoryText.lines()
+            .filter(line -> line.startsWith("| PlatformSupportServiceImpl |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing PlatformSupportServiceImpl"));
+        assertThat(component).contains(denialName, callerName, gateName);
+    }
 }

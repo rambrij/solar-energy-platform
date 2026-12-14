@@ -2066,6 +2066,57 @@
       "assertion": "The same original bearer regains detail/list access after assignment restoration; the peer's detail selector returns 404 and its list omits the visit.",
       "test": "RuntimeAuthorizationPersistedRoleTest#persistedServiceRequestAndVisitAssignmentsRestrictSameRolePeersOnListAndIdSelectors",
       "sideEffect": "GET list/detail probes leave service request and service visit row counts unchanged; fixture ends with original assigned_to values restored."
+    },
+    {
+      "id": "GAP01-CUSTOMER-POS-RETURN-HISTORY-A-OWN",
+      "actor": "CUSTOMER_A",
+      "endpoint": "GET /api/v1/customer/orders/{orderId}/returns",
+      "permission": "CUSTOMER",
+      "scope": "PERSISTED_CUSTOMER_A_OWN_PAID_IN_STORE_ORDER_AND_RETURN_WITH_FORGED_TENANT_HEADER",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCashRefundSelectorsAndHistoryStayInsideAssignedBranch",
+      "assertion": "Customer A reads only its own paid IN_STORE order's POS return history; the response contains the safe return/item/refund projection and omits requester, reviewer, proof and session details."
+    },
+    {
+      "id": "GAP01-CUSTOMER-POS-RETURN-HISTORY-B-OWN",
+      "actor": "CUSTOMER_B",
+      "endpoint": "GET /api/v1/customer/orders/{orderId}/returns",
+      "permission": "CUSTOMER",
+      "scope": "PERSISTED_CUSTOMER_B_OWN_PAID_IN_STORE_ORDER_AND_RETURN_WITH_FORGED_TENANT_HEADER",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCashRefundSelectorsAndHistoryStayInsideAssignedBranch",
+      "assertion": "Customer B reads only its own branch-B paid IN_STORE order's POS return history despite a forged tenant header."
+    },
+    {
+      "id": "GAP01-CUSTOMER-POS-RETURN-HISTORY-A-FOREIGN-ORDER-404",
+      "actor": "WRONG_CUSTOMER",
+      "endpoint": "GET /api/v1/customer/orders/{orderId}/returns",
+      "permission": "CUSTOMER",
+      "scope": "CUSTOMER_A_SELECTS_CUSTOMER_B_PAID_IN_STORE_ORDER_RETURN_HISTORY",
+      "expected": 404,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCashRefundSelectorsAndHistoryStayInsideAssignedBranch",
+      "assertion": "Customer A receives a non-disclosing 404 when selecting Customer B's paid IN_STORE order return history."
+    },
+    {
+      "id": "GAP01-CUSTOMER-POS-RETURN-HISTORY-B-FOREIGN-ORDER-404",
+      "actor": "WRONG_CUSTOMER",
+      "endpoint": "GET /api/v1/customer/orders/{orderId}/returns",
+      "permission": "CUSTOMER",
+      "scope": "CUSTOMER_B_SELECTS_CUSTOMER_A_PAID_IN_STORE_ORDER_RETURN_HISTORY",
+      "expected": 404,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCashRefundSelectorsAndHistoryStayInsideAssignedBranch",
+      "assertion": "Customer B receives a non-disclosing 404 when selecting Customer A's paid IN_STORE order return history."
+    },
+    {
+      "id": "GAP01-CUSTOMER-POS-RETURN-HISTORY-NO-WRITE-SIDE-EFFECT",
+      "actor": "CUSTOMER",
+      "endpoint": "GET /api/v1/customer/orders/{orderId}/returns",
+      "permission": "CUSTOMER",
+      "scope": "PERSISTED_CUSTOMER_OWNED_ORDER_POS_RETURN_HISTORY_READ_ONLY",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCashRefundSelectorsAndHistoryStayInsideAssignedBranch",
+      "assertion": "Owner and foreign-order GET probes leave pos_returns, pos_return_items and pos_cash_refunds row counts unchanged.",
+      "sideEffect": "pos_returns, pos_return_items and pos_cash_refunds counts before and after all customer history GETs are identical."
     }
   ],
   "notApplicableResources": [
@@ -2454,7 +2505,7 @@
       "actor": "CUSTOMER",
       "scope": "GLOBAL_CUSTOMER_OWNED_ORDER_POS_RETURN_STATUS",
       "assignment": "CUSTOMER_IDENTITY_AND_OWNED_PAID_IN_STORE_ORDER",
-      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; CustomerReturnControllerAuthorizationTest; CustomerReturnHistoryServiceTest"
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; CustomerReturnControllerAuthorizationTest; CustomerReturnHistoryServiceTest; RuntimeAuthorizationPersistedRoleTest"
     },
     "CustomerShipmentController#customerShipmentFeed": {
       "actor": "CUSTOMER",

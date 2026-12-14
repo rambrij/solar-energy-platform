@@ -2239,6 +2239,22 @@ class RuntimeAuthorizationPersistedRoleTest {
         String cashierB = "runtime.refund.selector.cashier.b@example.test";
         String requesterB = "runtime.refund.selector.requester.b@example.test";
         String password = "RuntimeRefundSelectorPassword!2026";
+        String customerA = "runtime.refund.selector.customer.a@example.test";
+        String customerB = "runtime.refund.selector.customer.b@example.test";
+        String customerPassword = "RuntimeRefundSelectorCustomerPassword!2026";
+        long customerAUserId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM users", Long.class);
+        db.update("INSERT INTO users(id,username,password_hash,enabled) VALUES(?,?,?,TRUE)",
+            customerAUserId, customerA, passwords.encode(customerPassword));
+        long customerAProfileId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM customer_profiles", Long.class);
+        db.update("INSERT INTO customer_profiles(id,user_id,display_name) VALUES(?,?,?)",
+            customerAProfileId, customerAUserId, "Runtime refund history Customer A");
+        long customerBUserId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM users", Long.class);
+        db.update("INSERT INTO users(id,username,password_hash,enabled) VALUES(?,?,?,TRUE)",
+            customerBUserId, customerB, passwords.encode(customerPassword));
+        long customerBProfileId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM customer_profiles", Long.class);
+        db.update("INSERT INTO customer_profiles(id,user_id,display_name) VALUES(?,?,?)",
+            customerBProfileId, customerBUserId, "Runtime refund history Customer B");
+
         for (String username : List.of(requesterA, cashierB, requesterB)) {
             long id = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM users", Long.class);
             db.update("INSERT INTO users(id,username,password_hash,enabled) VALUES(?,?,?,TRUE)",
@@ -2303,6 +2319,11 @@ class RuntimeAuthorizationPersistedRoleTest {
         db.update(insertOrder, orderB, 91001L, 91003L, cashierB, "runtime-refund-selector-cashier-b",
             "refund-selector-order-b-" + UUID.randomUUID(), "b".repeat(64), new BigDecimal("990.00"),
             new BigDecimal("990.00"), 9912102L, java.sql.Timestamp.from(createdAt), 91003L);
+
+        db.update("UPDATE orders SET customer_id=? WHERE tenant_id=91001 AND id=?",
+            customerAProfileId, orderA);
+        db.update("UPDATE orders SET customer_id=? WHERE tenant_id=91001 AND id=?",
+            customerBProfileId, orderB);
 
         String insertOrderItem = """
             INSERT INTO order_items(tenant_id,order_id,product_id,name,quantity,price,tax_rate,tax,total,
@@ -2377,6 +2398,8 @@ class RuntimeAuthorizationPersistedRoleTest {
 
         String token = bearerToken();
         String branchBToken = bearerToken(cashierB, password);
+        String customerTokenA = bearerToken(customerA, customerPassword);
+        String customerTokenB = bearerToken(customerB, customerPassword);
         mvc.perform(get("/api/v1/vendor/pos/returns/" + returnA)
                 .header("Authorization", "Bearer " + token))
             .andExpect(status().isOk());
@@ -2474,6 +2497,69 @@ class RuntimeAuthorizationPersistedRoleTest {
             SELECT COUNT(*) FROM pos_return_events
             WHERE tenant_id=91001 AND return_id=? AND action='REFUND_COPY'
             """, Integer.class, returnB)).isZero();
+        int returnRowsBeforeCustomerReads = db.queryForObject(
+            "SELECT COUNT(*) FROM pos_returns WHERE tenant_id=91001 AND id IN (?,?)",
+            Integer.class, returnA, returnB);
+        int returnItemRowsBeforeCustomerReads = db.queryForObject(
+            "SELECT COUNT(*) FROM pos_return_items WHERE tenant_id=91001 AND return_id IN (?,?)",
+            Integer.class, returnA, returnB);
+        int cashRefundRowsBeforeCustomerReads = db.queryForObject(
+            "SELECT COUNT(*) FROM pos_cash_refunds WHERE tenant_id=91001 AND return_id IN (?,?)",
+            Integer.class, returnA, returnB);
+
+        JsonNode customerAHistory = json.readTree(mvc.perform(
+                get("/api/v1/customer/orders/" + orderA + "/returns")
+                    .header("Authorization", "Bearer " + customerTokenA)
+                    .header("X-Tenant-ID", "91003").header("X-Tenant-Id", "91003"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(customerAHistory.path("orderId").asText()).isEqualTo(orderA);
+        assertThat(customerAHistory.path("returns")).hasSize(1);
+        JsonNode customerAReturn = customerAHistory.path("returns").get(0);
+        assertThat(customerAReturn.path("id").asText()).isEqualTo(returnA);
+        assertThat(customerAReturn.path("state").asText()).isEqualTo("INSPECTED");
+        assertThat(customerAReturn.path("cashRefundStatus").asText()).isEqualTo("PAID");
+        assertThat(customerAReturn.path("cashRefundAmount").decimalValue()).isEqualByComparingTo("110.00");
+        assertThat(customerAReturn.path("items").get(0).path("name").asText())
+            .isEqualTo("Branch A refund selector product");
+        assertThat(customerAHistory.toString())
+            .doesNotContain(returnB, orderB, "BRANCH-B-SECRET", requesterA, USER,
+                "runtime-refund-selector-requester-a", "Independent approval", "Receipt verified");
+
+        JsonNode customerBHistory = json.readTree(mvc.perform(
+                get("/api/v1/customer/orders/" + orderB + "/returns")
+                    .header("Authorization", "Bearer " + customerTokenB)
+                    .header("X-Tenant-ID", "91001").header("X-Tenant-Id", "91001"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(customerBHistory.path("orderId").asText()).isEqualTo(orderB);
+        assertThat(customerBHistory.path("returns")).hasSize(1);
+        JsonNode customerBReturn = customerBHistory.path("returns").get(0);
+        assertThat(customerBReturn.path("id").asText()).isEqualTo(returnB);
+        assertThat(customerBReturn.path("cashRefundStatus").asText()).isEqualTo("PAID");
+        assertThat(customerBReturn.path("cashRefundAmount").decimalValue()).isEqualByComparingTo("990.00");
+        assertThat(customerBReturn.path("items").get(0).path("name").asText())
+            .isEqualTo("BRANCH-B-SECRET refund selector product");
+        assertThat(customerBHistory.toString())
+            .doesNotContain(returnA, orderA, requesterB, cashierB, USER, "Independent approval", "Receipt verified");
+
+        mvc.perform(get("/api/v1/customer/orders/" + orderB + "/returns")
+                .header("Authorization", "Bearer " + customerTokenA)
+                .header("X-Tenant-ID", "91001").header("X-Tenant-Id", "91001"))
+            .andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/customer/orders/" + orderA + "/returns")
+                .header("Authorization", "Bearer " + customerTokenB)
+                .header("X-Tenant-ID", "91003").header("X-Tenant-Id", "91003"))
+            .andExpect(status().isNotFound());
+
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM pos_returns WHERE tenant_id=91001 AND id IN (?,?)",
+            Integer.class, returnA, returnB)).isEqualTo(returnRowsBeforeCustomerReads);
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM pos_return_items WHERE tenant_id=91001 AND return_id IN (?,?)",
+            Integer.class, returnA, returnB)).isEqualTo(returnItemRowsBeforeCustomerReads);
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM pos_cash_refunds WHERE tenant_id=91001 AND return_id IN (?,?)",
+            Integer.class, returnA, returnB)).isEqualTo(cashRefundRowsBeforeCustomerReads);
+
     }
 
 

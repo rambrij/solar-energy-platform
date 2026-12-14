@@ -6611,6 +6611,7 @@ class ServiceBoundaryMethodInventoryTest {
         String mismatchName = "CustomerReturnHistoryServiceTest#mismatchedCustomerIdentityStopsBeforeReturnRepositoryAccess";
         String foreignName = "CustomerReturnHistoryServiceTest#foreignOrderRejectionStopsBeforeReturnRepositories";
         String invalidName = "CustomerReturnHistoryServiceTest#invalidOrderReferenceStopsBeforeOwnershipOrPersistenceLookup";
+        String persistedName = "RuntimeAuthorizationPersistedRoleTest#persistedCashRefundSelectorsAndHistoryStayInsideAssignedBranch";
 
         Path inventory = locateInventory();
         Path repositoryRoot = inventory.getParent().getParent().getParent();
@@ -6648,6 +6649,14 @@ class ServiceBoundaryMethodInventoryTest {
             "service.history(\"buyer@example.test\", \"../foreign\")",
             "isEqualTo(404)",
             "verifyNoInteractions(orders, returns, items, refunds)");
+        String persistedSource = Files.readString(testRoot.resolve(
+            "com/saumya/pos/RuntimeAuthorizationPersistedRoleTest.java"));
+        String persistedSelectors = referencedTestBody(persistedSource,
+            "persistedCashRefundSelectorsAndHistoryStayInsideAssignedBranch");
+        assertThat(persistedSelectors).isNotNull().contains(
+            "/api/v1/customer/orders/", "/returns", "customerTokenA", "customerTokenB",
+            "status().isNotFound()", "cashRefundStatus", "cashRefundAmount",
+            "X-Tenant-ID", "returnRowsBeforeCustomerReads");
 
         String service = Files.readString(productionRoot.resolve(
             "com/saumya/pos/returns/CustomerReturnHistoryService.java"));
@@ -6675,17 +6684,17 @@ class ServiceBoundaryMethodInventoryTest {
             .findFirst().orElseThrow(() -> new AssertionError("Missing method row " + method));
         String[] cells = row.split("\\|", -1);
         assertThat(cells).hasSize(7);
-        assertThat(cells[4]).contains(mismatchName, foreignName, invalidName, callerGateName, gateName);
+        assertThat(cells[4]).contains(mismatchName, foreignName, invalidName, callerGateName, persistedName, gateName);
         assertThat(cells[5]).contains("DELEGATED GUARD + METHOD-SPECIFIC CALLER/NO-SIDE-EFFECT GATE");
 
         String evidence = rows.stream()
             .filter(line -> line.startsWith("| " + tick + "EVID-044" + tick + " |"))
             .findFirst().orElseThrow(() -> new AssertionError("Missing EVID-044"));
-        assertThat(evidence).contains(mismatchName, foreignName, invalidName, callerGateName, gateName);
+        assertThat(evidence).contains(mismatchName, foreignName, invalidName, callerGateName, persistedName, gateName);
         String inventoryText = Files.readString(inventory);
         String component = inventoryText.lines()
             .filter(line -> line.startsWith("| CustomerReturnHistoryService |"))
             .findFirst().orElseThrow(() -> new AssertionError("Missing CustomerReturnHistoryService"));
-        assertThat(component).contains(mismatchName, foreignName, invalidName, callerGateName, gateName);
+        assertThat(component).contains(mismatchName, foreignName, invalidName, callerGateName, persistedName, gateName);
     }
 }

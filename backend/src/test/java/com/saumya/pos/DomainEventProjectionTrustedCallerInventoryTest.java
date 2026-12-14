@@ -126,7 +126,10 @@ class DomainEventProjectionTrustedCallerInventoryTest {
             .filter(line -> line.startsWith("| `CashDrawerProjection#record` |"))
             .findFirst().orElseThrow();
         for (String reference : new String[] {
-                `"${anchors[0]}"`, `"${anchors[1]}"`, `"${anchors[2]}"`, `"${anchors[3]}"` }) {
+                "DomainEventProjectionTrustedCallerInventoryTest#cashDrawerProjectionPublishersRemainReviewed",
+                "CashDrawerProjectionTest#invalidCashFactsCannotReachPersistence",
+                "PosTest#partialCashImmediatelyAppearsInDrawerAndRetriesCannotDoubleCount",
+                "DomainEventProjectionTrustedCallerInventoryTest#cashDrawerProjectionEvidenceLinksValidationAndPersistedTender" }) {
             String linked = "`" + reference + "`";
             assertThat(inventoryRow).contains(linked);
             assertThat(evidenceRow).contains(linked);

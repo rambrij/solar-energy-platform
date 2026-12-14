@@ -1,5 +1,7 @@
 package com.saumya.pos.catalog;
 
+import com.saumya.pos.checkout.SaleDiscountService;
+
 import com.saumya.pos.marketplace.DiscountPolicyController;
 
 import java.io.IOException;

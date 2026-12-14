@@ -2837,7 +2837,6 @@ class ServiceBoundaryMethodInventoryTest {
             "finalizeService.finalizeTenders(",
             "unknownService.unknown(",
             "reconcileService.reconcileProvider(",
-            "reconcileService.reconcileProvider(",
             "POS_TENDER_EXTERNAL_RECORD",
             "POS_TENDER_CASH_RECORD",
             "assertDenied(",
@@ -4942,7 +4941,7 @@ class ServiceBoundaryMethodInventoryTest {
             "payments.awaitingReview(p.getName())",
             "@GetMapping(\"/api/v1/vendor/pos/payments/review/{id}\")",
 "@PostMapping(\"/api/v1/vendor/pos/payments/review/{id}\")",
-            "payments.reviewStatus(p.getName(),id,attemptId)",
+            "payments.reviewStatus(p.getName(), id, attemptId)",
             "reviews.review(p.getName(),id,r)");
         assertInSourceOrder(review,
             "TenderReviewService must persist/verify evidence before finalization",

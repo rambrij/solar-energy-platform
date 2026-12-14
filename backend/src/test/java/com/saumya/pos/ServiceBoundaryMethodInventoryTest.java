@@ -6788,4 +6788,109 @@ class ServiceBoundaryMethodInventoryTest {
             .findFirst().orElseThrow(() -> new AssertionError("Missing PlatformSupportServiceImpl"));
         assertThat(component).contains(denialName, callerName, gateName);
     }
+
+
+    @Test
+    void platformSupportGrantAndRevokePairExactDenialsWithPlatformOnlyCaller() throws Exception {
+        String gateName = "ServiceBoundaryMethodInventoryTest#platformSupportGrantAndRevokePairExactDenialsWithPlatformOnlyCaller";
+        String callerName = "PlatformSupportTrustedCallerInventoryTest#grantAndRevokeRemainExclusiveToPlatformSupportController";
+        String denialName = "PlatformSupportServiceTest#supportGrantRevokeAndReadRequirePlatformAuthorityBeforePersistenceOrTenantLookup";
+
+        Path inventory = locateInventory();
+        Path repositoryRoot = inventory.getParent().getParent().getParent();
+        Path testRoot = repositoryRoot.resolve("backend/src/test/java");
+        Path productionRoot = repositoryRoot.resolve("backend/src/main/java");
+        Path matrix = inventory.getParent().resolve("GAP-01_AUTHORIZATION_MATRIX.md");
+
+        String directSource = Files.readString(testRoot.resolve(
+            "com/saumya/pos/platform/PlatformSupportServiceTest.java"));
+        String denial = referencedTestBody(directSource,
+            "supportGrantRevokeAndReadRequirePlatformAuthorityBeforePersistenceOrTenantLookup");
+        assertThat(denial).isNotNull().contains(
+            "service.grant(10,\"vendor\"",
+            "service.revoke(1,\"vendor\"",
+            "service::recent",
+            "org.springframework.http.HttpStatus.FORBIDDEN",
+            "verifyNoInteractions(repository,tenants,audit)");
+        assertThat(denial.split("org.springframework.http.HttpStatus.FORBIDDEN", -1)).hasSize(4);
+
+        String callerSource = Files.readString(testRoot.resolve(
+            "com/saumya/pos/platform/PlatformSupportTrustedCallerInventoryTest.java"));
+        String callerBody = referencedTestBody(callerSource,
+            "grantAndRevokeRemainExclusiveToPlatformSupportController");
+        assertThat(callerBody).isNotNull().contains(
+            "support\\\\s*",
+            "PlatformAdminController.java",
+            "assertConsumers(PlatformSupportService.class, PlatformAdminController.class)",
+            "@PostMapping(\\\"/support-access\\\")",
+            "@PostMapping(\\\"/support-access/{id}/revoke\\\")",
+            "require(\\\"PLATFORM_SUPPORT_ACCESS\\\")",
+            "support.grant(",
+            "support.revoke(",
+            "PlatformSupportServiceImpl.java",
+            "requirePlatform(actor,\\\"PLATFORM_SUPPORT_ACCESS\\\")",
+            "repository.saveAndFlush",
+            "repository.findById(id)");
+
+        String service = Files.readString(productionRoot.resolve(
+            "com/saumya/pos/platform/PlatformSupportServiceImpl.java"));
+        String controller = Files.readString(productionRoot.resolve(
+            "com/saumya/pos/platform/PlatformAdminController.java"));
+        String guard = "requirePlatform(actor,\"PLATFORM_SUPPORT_ACCESS\")";
+        int grantStart = service.indexOf("@Override public SupportAccess grant(");
+        int revokeStart = service.indexOf("@Override public SupportAccess revoke(");
+        int recentStart = service.indexOf("@Override @Transactional(readOnly=true) public List<SupportAccess> recent()");
+        assertThat(grantStart).isGreaterThanOrEqualTo(0);
+        assertThat(revokeStart).isGreaterThan(grantStart);
+        assertThat(recentStart).isGreaterThan(revokeStart);
+        String grantBody = service.substring(grantStart, revokeStart);
+        String revokeBody = service.substring(revokeStart, recentStart);
+        assertThat(grantBody).contains(guard, "tenants.get(tenantId)", "repository.saveAndFlush");
+        assertThat(grantBody.indexOf(guard)).isLessThan(grantBody.indexOf("tenants.get(tenantId)"));
+        assertThat(grantBody.indexOf(guard)).isLessThan(grantBody.indexOf("repository.saveAndFlush"));
+        assertThat(revokeBody).contains(guard, "repository.findById(id)", "audit.record");
+        assertThat(revokeBody.indexOf(guard)).isLessThan(revokeBody.indexOf("repository.findById(id)"));
+
+        assertThat(controller).contains(
+            "@PostMapping(\"/support-access\")",
+            "@PreAuthorize(\"hasAuthority('PLATFORM_SUPPORT_ACCESS')\")",
+            "var actor=require(\"PLATFORM_SUPPORT_ACCESS\")",
+            "support.grant(body.tenantId(),actor.username(),body.purpose(),body.ticketReference(),body.expiresAt(),correlation(correlation))",
+            "@PostMapping(\"/support-access/{id}/revoke\")",
+            "support.revoke(id,actor.username(),body.reason(),correlation(correlation))");
+        int grantRoute = controller.indexOf("@PostMapping(\"/support-access\")");
+        int revokeRoute = controller.indexOf("@PostMapping(\"/support-access/{id}/revoke\")");
+        int grantCheck = controller.indexOf("var actor=require(\"PLATFORM_SUPPORT_ACCESS\")", grantRoute);
+        int revokeCheck = controller.indexOf("var actor=require(\"PLATFORM_SUPPORT_ACCESS\")", revokeRoute);
+        assertThat(grantCheck).isGreaterThan(grantRoute);
+        assertThat(grantCheck).isLessThan(controller.indexOf("support.grant(", grantRoute));
+        assertThat(revokeCheck).isGreaterThan(revokeRoute);
+        assertThat(revokeCheck).isLessThan(controller.indexOf("support.revoke(", revokeRoute));
+
+        List<String> rows = Files.readAllLines(matrix);
+        int start = rows.indexOf("## 5. Method-level evidence crosswalk");
+        int end = rows.indexOf("## 6. INV-SVC-008 method-level acceptance rules");
+        assertThat(start).isGreaterThanOrEqualTo(0);
+        assertThat(end).isGreaterThan(start);
+        String tick = String.valueOf((char) 96);
+        for (String method : List.of("PlatformSupportServiceImpl#grant", "PlatformSupportServiceImpl#revoke")) {
+            String row = rows.subList(start, end).stream()
+                .filter(line -> line.startsWith("| " + tick + method + tick + " |"))
+                .findFirst().orElseThrow(() -> new AssertionError("Missing method row " + method));
+            String[] cells = row.split("\\\\|", -1);
+            assertThat(cells).hasSize(7);
+            assertThat(cells[4]).contains(denialName, callerName, gateName);
+            assertThat(cells[5]).contains("DIRECT DENIAL + METHOD-SPECIFIC CALLER GATE");
+        }
+
+        String evidence = rows.stream()
+            .filter(line -> line.startsWith("| " + tick + "EVID-069" + tick + " |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing EVID-069"));
+        assertThat(evidence).contains(denialName, callerName, gateName);
+        String inventoryText = Files.readString(inventory);
+        String component = inventoryText.lines()
+            .filter(line -> line.startsWith("| PlatformSupportServiceImpl |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing PlatformSupportServiceImpl"));
+        assertThat(component).contains(denialName, callerName, gateName);
+    }
 }

@@ -93,7 +93,7 @@ class ServiceBoundaryMethodInventoryTest {
             .mapToInt(entry -> entry.methods().size()).sum();
         assertThat(documentedPublicMethodCount)
             .as("overloaded public methods must be counted independently")
-            .isEqualTo(410);
+            .isEqualTo(411);
     }
 
     private static List<String> publicMethods(Class<?> type) {
@@ -255,7 +255,7 @@ class ServiceBoundaryMethodInventoryTest {
             .as("§4 must reconcile every SVC/EVID component row with §9")
             .containsExactlyInAnyOrderEntriesOf(expectedComponents);
 
-        // Check all 410 crosswalk entries by their exact component and evidence
+        // Check all 411 crosswalk entries by their exact component and evidence
         // IDs, not merely by row count and method name.
         Map<String, String> actualMethods = new LinkedHashMap<>();
         var rowPattern = java.util.regex.Pattern.compile(
@@ -282,7 +282,7 @@ class ServiceBoundaryMethodInventoryTest {
             .hasSize(411);
         assertThat(actualMethods)
             .as("§5 must map all 411 methods to the correct SVC/EVID pair")
-            .hasSize(410)
+            .hasSize(411)
             .containsExactlyInAnyOrderEntriesOf(expectedMethods);
     }
 
@@ -312,7 +312,7 @@ class ServiceBoundaryMethodInventoryTest {
 
         assertThat(rowCount)
             .as("every public method crosswalk row must declare a coverage interpretation")
-            .isEqualTo(410);
+            .isEqualTo(411);
         assertThat(unverifiedCount)
             .as("every public method must have method-specific or source-backed accepted evidence; unverified shared references cannot be counted")
             .isZero();

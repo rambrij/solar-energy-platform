@@ -7242,6 +7242,8 @@ class ServiceBoundaryMethodInventoryTest {
         assertThat(verifier).contains(
             "@Service",
             "public PosTerminalPaymentGateway.Status verify(PaymentAttempt attempt, String orderId)",
+            "String reference = attempt.reference();",
+            "reference == null || reference.isBlank()",
             "gateway.query(new PosTerminalPaymentGateway.StatusRequest(",
             "String providerKey = gateway.providerKey();",
             "providerKey == null || providerKey.isBlank()",
@@ -7250,6 +7252,15 @@ class ServiceBoundaryMethodInventoryTest {
             "attempt.id().equals(status.attemptId())",
             "attempt.amount().compareTo(status.amount()) != 0",
             "status.evidenceReference() == null || status.evidenceReference().isBlank()");
+        assertInSourceOrder(verifier,
+            "if (attempt == null || !attempt.terminal() || !attempt.unresolved())",
+            "String reference = attempt.reference();",
+            "if (reference == null || reference.isBlank())",
+            "var gateway = gateways.orderedStream().findFirst().orElseThrow",
+            "String providerKey = gateway.providerKey();",
+            "providerKey == null || providerKey.isBlank()",
+            "gateway.query(new PosTerminalPaymentGateway.StatusRequest("
+        );
         String verifierTests = Files.readString(verifierTestFile);
         assertThat(verifierTests).contains(
             "matchingProviderStatusMustBindMerchantOrderAttemptAmountCurrencyReferenceAndEvidence",

@@ -1443,3 +1443,11 @@ The gate is linked from the 13 GAP-01 crosswalk rows, both component inventory s
 - The provider-reconciliation endpoint returns a non-disclosing 404 before the verifier can be reached. The terminal tender remains pending with its original safe reference, review/evidence fields remain empty, the order stays DRAFT, and no reconciliation audit or inventory-ledger mutation occurs.
 - Updated the active GAP-01 summary to the current 91-component / 412-method inventory. Earlier dated 90/409 counts remain historical snapshots.
 - This is one bounded assigned-register lifecycle proof. INV-SVC-007's exhaustive persisted selector cross-product and INV-SVC-008's complete method-by-method assertion/caller review remain **IN PROGRESS — NOT ACCEPTANCE-COMPLETE**.
+
+
+## 150. Terminal provider verifier fails before gateway access when reference is missing — 2026-12-15
+
+- Corrected the terminal verifier order: validate that the attempt is unresolved and has its original provider reference before discovering or calling a gateway.
+- The pre-existing regression test `PosTerminalPaymentVerifierTest#missingProviderAndMissingReferenceFailClosed` showed the verifier had called `providerKey()` even on a missing-reference attempt. The source-order gate now prevents that interaction and preserves 503 for a valid-reference attempt when no provider is configured.
+- Corrected the terminal credential test's review projection to preserve the original safe terminal reference while continuing to assert that evidence and review reason are empty.
+- This changes only fail-closed ordering and test assertions; it does not change permissions, tenant/branch scope or payment state transitions. GAP-01 remains **IN PROGRESS — NOT ACCEPTANCE-COMPLETE**.

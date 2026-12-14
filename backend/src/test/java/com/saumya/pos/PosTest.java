@@ -1107,7 +1107,7 @@ class PosTest {
   assertThat(db.queryForObject("SELECT COUNT(*) FROM vendor_payment_attempts WHERE id=? AND provider_reference=? AND evidence_reference IS NULL AND review_reason IS NULL AND state='PENDING_VERIFICATION'",Integer.class,attempt.attemptId(),attempt.reference())).isEqualTo(1);
   assertThat(db.queryForObject("SELECT COUNT(*) FROM pos_audit WHERE action='TERMINAL_TENDER_CONFIRM'",Integer.class)).isZero();
   var report=as("manager",()->payments.reviewStatus("manager",draft.id(),attempt.attemptId()));
-  assertThat(report.reference()).isNull();
+  assertThat(report.reference()).isEqualTo(attempt.reference());
   assertThat(report.evidenceReference()).isNull();
   assertThat(report.reviewReason()).isNull();
  }

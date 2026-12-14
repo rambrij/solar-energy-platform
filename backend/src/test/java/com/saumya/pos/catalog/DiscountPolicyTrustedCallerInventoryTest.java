@@ -131,8 +131,14 @@ class DiscountPolicyTrustedCallerInventoryTest {
     }
 
     private static String readTestSource(String relativePath) throws IOException {
-        Path testRoot = sourceRoot().getParent().resolve("test/java");
-        return Files.readString(testRoot.resolve(relativePath));
+        return Files.readString(testRoot().resolve(relativePath));
+    }
+
+    private static Path testRoot() {
+        for (Path candidate : Set.of(Path.of("backend/src/test/java"), Path.of("src/test/java"))) {
+            if (Files.isDirectory(candidate)) return candidate;
+        }
+        throw new AssertionError("Cannot locate backend test Java source root");
     }
 
     private static Path sourceRoot() {

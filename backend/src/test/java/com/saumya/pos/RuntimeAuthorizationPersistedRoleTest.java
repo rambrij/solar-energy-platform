@@ -4639,6 +4639,14 @@ class RuntimeAuthorizationPersistedRoleTest {
                    'Runtime cross-vendor quotation ownership evidence',?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,0)
             """,quotationASecondVendor,validUntil,quotationVendorB);
 
+        db.update("""
+            INSERT INTO quotation_revisions
+                (tenant_id,quotation_id,revision_number,status,currency,valid_until,
+                 subtotal,tax_total,total,terms,created_by,created_at,sent_at,version)
+            VALUES(91001,?,2,'DRAFT','INR',?,100.00,0.00,100.00,
+                   'Runtime draft quotation document lifecycle evidence',?,CURRENT_TIMESTAMP,NULL,0)
+            """, quotationA, validUntil, USER);
+
         String vendorToken = bearerToken();
         String peerToken = bearerToken(peer, peerPassword);
         String customerTokenA = bearerToken(customerA, customerPasswordA);
@@ -4698,6 +4706,60 @@ class RuntimeAuthorizationPersistedRoleTest {
             WHERE (tenant_id=91001 AND quotation_id IN (?,?))
                OR (tenant_id=91002 AND quotation_id=?)
             """,Long.class,quotationA,quotationB,quotationASecondVendor);
+
+        // A valid owned SENT revision reaches the document renderer boundary.
+        // The fixture intentionally has no quotation lines, so the service returns
+        // 409 before rendering or QUOTATION_DOCUMENT_VIEWED audit persistence.
+        mvc.perform(get("/api/v1/vendor/quotations/" + quotationA + "/revisions/1/document")
+                .header("Authorization", "Bearer " + vendorToken))
+            .andExpect(status().isConflict());
+        mvc.perform(get("/api/v1/vendor/quotations/" + quotationB + "/revisions/1/document")
+                .header("Authorization", "Bearer " + peerToken))
+            .andExpect(status().isConflict());
+        mvc.perform(get("/api/v1/customer/quotations/" + quotationA + "/revisions/1/document")
+                .header("Authorization", "Bearer " + customerTokenA)
+                .header("X-Tenant-ID", "91002").header("X-Tenant-Id", "91002"))
+            .andExpect(status().isConflict());
+        mvc.perform(get("/api/v1/customer/quotations/" + quotationASecondVendor + "/revisions/1/document")
+                .header("Authorization", "Bearer " + customerTokenA)
+                .header("X-Tenant-ID", "91001").header("X-Tenant-Id", "91001"))
+            .andExpect(status().isConflict());
+        mvc.perform(get("/api/v1/customer/quotations/" + quotationB + "/revisions/1/document")
+                .header("Authorization", "Bearer " + customerTokenB)
+                .header("X-Tenant-ID", "91002").header("X-Tenant-Id", "91002"))
+            .andExpect(status().isConflict());
+
+        // Foreign customer, unassigned same-role peer and foreign tenant selectors
+        // remain indistinguishable from absent resources.
+        mvc.perform(get("/api/v1/vendor/quotations/" + quotationA + "/revisions/1/document")
+                .header("Authorization", "Bearer " + peerToken))
+            .andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/vendor/quotations/" + quotationB + "/revisions/1/document")
+                .header("Authorization", "Bearer " + vendorToken))
+            .andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/vendor/quotations/" + quotationASecondVendor + "/revisions/1/document")
+                .header("Authorization", "Bearer " + vendorToken))
+            .andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/customer/quotations/" + quotationB + "/revisions/1/document")
+                .header("Authorization", "Bearer " + customerTokenA)
+                .header("X-Tenant-ID", "91001").header("X-Tenant-Id", "91001"))
+            .andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/customer/quotations/" + quotationA + "/revisions/1/document")
+                .header("Authorization", "Bearer " + customerTokenB)
+                .header("X-Tenant-ID", "91001").header("X-Tenant-Id", "91001"))
+            .andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/customer/quotations/" + quotationASecondVendor + "/revisions/1/document")
+                .header("Authorization", "Bearer " + customerTokenB)
+                .header("X-Tenant-ID", "91002").header("X-Tenant-Id", "91002"))
+            .andExpect(status().isNotFound());
+
+        // DRAFT revisions are not downloadable even by the assigned vendor or owner.
+        mvc.perform(get("/api/v1/vendor/quotations/" + quotationA + "/revisions/2/document")
+                .header("Authorization", "Bearer " + vendorToken))
+            .andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/customer/quotations/" + quotationA + "/revisions/2/document")
+                .header("Authorization", "Bearer " + customerTokenA))
+            .andExpect(status().isNotFound());
         mvc.perform(post("/api/v1/customer/quotations/" + quotationB + "/revisions/1/decision")
                 .with(csrf()).header("Authorization", "Bearer " + customerTokenA)
                 .contentType(APPLICATION_JSON)

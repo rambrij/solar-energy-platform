@@ -6489,6 +6489,7 @@ class ServiceBoundaryMethodInventoryTest {
         String customerWrapperName = "QuotationDocumentServiceTest#customerOwnershipDenialPropagatesBeforePdfRendering";
         String vendorDelegateName = "QuotationServiceAuthorizationBoundaryTest#everyVendorQuotationEntryPointRejectsMissingMethodPermissionBeforeRepositories";
         String customerDelegateName = "QuotationServiceAuthorizationBoundaryTest#customerQuotationEntryPointsRejectVendorIdentityBeforeQuotationPersistence";
+        String persistedSelectorName = "RuntimeAuthorizationPersistedRoleTest#persistedQuotationSelectorsRespectAssignedLeadAndCustomerOwnership";
 
         Path inventory = locateInventory();
         Path repositoryRoot = inventory.getParent().getParent().getParent();
@@ -6559,6 +6560,16 @@ class ServiceBoundaryMethodInventoryTest {
             "@PreAuthorize(\"hasAuthority('CUSTOMER')\")",
             "documents.customer(principal.getName(),id,revision)");
 
+        String persistedSource = Files.readString(testRoot.resolve(
+            "com/saumya/pos/RuntimeAuthorizationPersistedRoleTest.java"));
+        String persistedSelectors = referencedTestBody(persistedSource,
+            "persistedQuotationSelectorsRespectAssignedLeadAndCustomerOwnership");
+        assertThat(persistedSelectors).isNotNull().contains(
+            "/api/v1/vendor/quotations/", "/api/v1/customer/quotations/",
+            "/revisions/1/document", "/revisions/2/document",
+            "status().isConflict()", "status().isNotFound()",
+            "quotationASecondVendor", "auditBefore", "DRAFT");
+
         List<String> rows = Files.readAllLines(matrix);
         int start = rows.indexOf("## 5. Method-level evidence crosswalk");
         int end = rows.indexOf("## 6. INV-SVC-008 method-level acceptance rules");
@@ -6573,7 +6584,7 @@ class ServiceBoundaryMethodInventoryTest {
             assertThat(cells).hasSize(7);
             String wrapperName = method.endsWith("#vendor") ? vendorWrapperName : customerWrapperName;
             String delegateName = method.endsWith("#vendor") ? vendorDelegateName : customerDelegateName;
-            assertThat(cells[4]).contains(wrapperName, delegateName, callerGateName, gateName);
+            assertThat(cells[4]).contains(wrapperName, delegateName, callerGateName, gateName, persistedSelectorName);
             assertThat(cells[5]).contains("DELEGATED GUARD + METHOD-SPECIFIC CALLER/NO-SIDE-EFFECT GATE");
         }
 
@@ -6589,6 +6600,6 @@ class ServiceBoundaryMethodInventoryTest {
             .findFirst().orElseThrow(() -> new AssertionError("Missing QuotationDocumentService"));
         assertThat(component).contains(
             vendorWrapperName, customerWrapperName, vendorDelegateName, customerDelegateName,
-            callerGateName, gateName);
+            callerGateName, gateName, persistedSelectorName);
     }
 }

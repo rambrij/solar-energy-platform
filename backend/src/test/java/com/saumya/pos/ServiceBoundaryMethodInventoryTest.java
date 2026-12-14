@@ -2837,6 +2837,7 @@ class ServiceBoundaryMethodInventoryTest {
             "finalizeService.finalizeTenders(",
             "unknownService.unknown(",
             "reconcileService.reconcileProvider(",
+            "reconcileService.reconcileProvider(",
             "POS_TENDER_EXTERNAL_RECORD",
             "POS_TENDER_CASH_RECORD",
             "assertDenied(",

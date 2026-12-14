@@ -1420,3 +1420,11 @@ The gate is linked from the 13 GAP-01 crosswalk rows, both component inventory s
 - Added executable sole-caller/controller source proof for the POS and customer draft-recovery methods and customer receipt read/copy methods.
 - Linked the four service methods to their direct actor, register/session, ownership, invalid-reference and audit behavior tests through the central evidence gate.
 - No production behavior changed. GAP-01 remains IN PROGRESS — NOT ACCEPTANCE-COMPLETE pending the full persisted selector cross-product and remaining method reviews.
+
+
+## 147. INV-SVC-007 persisted POS drawer and shift-review resource selectors — 2026-12-14
+
+- Added a database-backed runtime authorization test for POS cash movement, drawer reconciliation, shift close and independent variance review using persisted vendor roles and employee/register assignments.
+- The scenario distinguishes exact-register reviewer, same-role wrong-register peer, same-tenant other-branch reviewer and unassigned peer. It also proves self-review denial, live role revocation and register revocation against the same bearer, one committed approval, and an idempotent cash-in retry after close.
+- Mirrored the new test anchor into the PosService §9 inventory, EVID-074 and all 32 PosService method crosswalk rows; added one explicit INV-SVC-007 persisted-selector ledger row. No production behavior or permission grant changed.
+- This is one bounded persisted slice, not the complete selector cross-product. INV-SVC-007 and INV-SVC-008 remain open and GAP-01 remains **IN PROGRESS — NOT ACCEPTANCE-COMPLETE**.

@@ -1172,6 +1172,24 @@ class ServiceBoundaryMethodInventoryTest {
             "PosService#reviewVariance",
             "PosService#cashMovement",
             "PosService#reconciliation");
+
+        Path persistedTestFile = testRoot.resolve("com/saumya/pos/RuntimeAuthorizationPersistedRoleTest.java");
+        assertThat(persistedTestFile).isRegularFile();
+        String persistedSource = Files.readString(persistedTestFile);
+        String persistedBody = referencedTestBody(persistedSource,
+            "persistedPosShiftAndDrawerSelectorsStayInsideAssignedTenantBranchAndRegisterResources");
+        assertThat(persistedBody).isNotNull();
+        assertThat(persistedBody).contains(
+            "POS_SESSION_CLOSE", "POS_CASH_IN", "POS_SHIFT_VARIANCE_APPROVE",
+            "wrongRegisterReviewer", "unassignedReviewer", "branchReviewer",
+            "roleRevoked", "registerRevoked", "status().isForbidden()", "status().isNotFound()",
+            "CASH_IN", "expectedCash", "SHIFT_VARIANCE_APPROVE", "CLOSED");
+        String posInventoryRow = Files.readAllLines(inventory).stream()
+            .filter(line -> line.startsWith("| PosService |")).findFirst().orElseThrow();
+        String posEvidenceRow = rows.stream()
+            .filter(line -> line.startsWith("| `EVID-074` |")).findFirst().orElseThrow();
+        assertThat(posInventoryRow).contains("`RuntimeAuthorizationPersistedRoleTest#persistedPosShiftAndDrawerSelectorsStayInsideAssignedTenantBranchAndRegisterResources`");
+        assertThat(posEvidenceRow).contains("`RuntimeAuthorizationPersistedRoleTest#persistedPosShiftAndDrawerSelectorsStayInsideAssignedTenantBranchAndRegisterResources`");
     }
 
 

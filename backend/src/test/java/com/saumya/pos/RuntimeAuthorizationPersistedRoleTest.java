@@ -6364,6 +6364,7 @@ class RuntimeAuthorizationPersistedRoleTest {
 
 
     @Test
+    // GAP01-POS-DRAWER-SHIFT-LIFECYCLE: live role/register revocation, branch/register peers, drawer and maker-checker review.
     void persistedPosShiftAndDrawerSelectorsStayInsideAssignedTenantBranchAndRegisterResources() throws Exception {
         String sessionId = "runtime-pos-shift-review-session";
         String owner = USER;

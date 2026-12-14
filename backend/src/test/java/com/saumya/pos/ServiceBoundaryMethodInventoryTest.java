@@ -7193,4 +7193,79 @@ class ServiceBoundaryMethodInventoryTest {
         assertThat(component).contains(
             callerName, customerDenialName, positiveName, missingBranchName, gateName);
     }
+
+
+    @Test
+    void posTerminalPaymentVerifierRemainsBehindAuthorizedPaymentReconciliation() throws Exception {
+        Path inventory = locateInventory();
+        Path repositoryRoot = inventory.getParent().getParent().getParent();
+        Path productionRoot = repositoryRoot.resolve("backend/src/main/java");
+        Path testRoot = repositoryRoot.resolve("backend/src/test/java");
+        Path matrix = inventory.getParent().resolve("GAP-01_AUTHORIZATION_MATRIX.md");
+        Path checkoutFile = productionRoot.resolve(
+            "com/saumya/pos/checkout/PaymentCheckoutService.java");
+        Path verifierFile = productionRoot.resolve(
+            "com/saumya/pos/checkout/PosTerminalPaymentVerifier.java");
+        Path verifierTestFile = testRoot.resolve(
+            "com/saumya/pos/checkout/PosTerminalPaymentVerifierTest.java");
+        assertThat(checkoutFile).isRegularFile();
+        assertThat(verifierFile).isRegularFile();
+        assertThat(verifierTestFile).isRegularFile();
+        assertThat(matrix).isRegularFile();
+
+        Set<String> callers = new TreeSet<>();
+        var call = java.util.regex.Pattern.compile("\\bterminalVerifier\\s*\\.\\s*verify\\s*\\(");
+        try (var sources = Files.walk(productionRoot)) {
+            for (Path source : sources.filter(Files::isRegularFile)
+                    .filter(file -> file.toString().endsWith(".java")).toList()) {
+                if (call.matcher(Files.readString(source)).find()) {
+                    callers.add(repositoryRoot.relativize(source).toString().replace((char)92, '/'));
+                }
+            }
+        }
+        assertThat(callers).containsExactly(
+            "backend/src/main/java/com/saumya/pos/checkout/PaymentCheckoutService.java");
+
+        String checkout = Files.readString(checkoutFile);
+        int reconcileStart = checkout.indexOf("public View reconcileProvider(");
+        int reconcileEnd = checkout.indexOf("private DraftOrder supervisorOrder(", reconcileStart);
+        assertThat(reconcileStart).isGreaterThanOrEqualTo(0);
+        assertThat(reconcileEnd).isGreaterThan(reconcileStart);
+        assertInSourceOrder(checkout.substring(reconcileStart, reconcileEnd),
+            "The terminal verifier can be reached only after the POS tender operation grant and exact order scope",
+            "retail.authorize(scope, username, \"POS_VIEW\", \"POS_TENDER_EXTERNAL_RECORD\")",
+            "var order = owned(username, id, false);",
+            "var attempt = tenders(order)",
+            "terminalVerifier.verify(attempt, id)");
+
+        String verifier = Files.readString(verifierFile);
+        assertThat(verifier).contains(
+            "@Service",
+            "public PosTerminalPaymentGateway.Status verify(PaymentAttempt attempt, String orderId)",
+            "gateway.query(new PosTerminalPaymentGateway.StatusRequest(",
+            "gateway.providerKey().equals(status.providerKey())",
+            "orderId.equals(status.orderId())",
+            "attempt.id().equals(status.attemptId())",
+            "attempt.amount().compareTo(status.amount()) != 0",
+            "status.evidenceReference() == null || status.evidenceReference().isBlank()");
+        String verifierTests = Files.readString(verifierTestFile);
+        assertThat(verifierTests).contains(
+            "matchingProviderStatusMustBindMerchantOrderAttemptAmountCurrencyReferenceAndEvidence",
+            "mismatchedProviderStatusIsRejectedWithoutReturningConfirmation",
+            "nonTerminalOrResolvedAttemptIsRejectedBeforeProviderLookup",
+            "missingProviderAndMissingReferenceFailClosed");
+
+        List<String> rows = Files.readAllLines(matrix);
+        String tick = String.valueOf((char)96);
+        String method = "PosTerminalPaymentVerifier#verify";
+        String row = rows.stream().filter(line -> line.startsWith("| " + tick + method + tick + " |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing " + method + " crosswalk row"));
+        String[] cells = row.split("\\|", -1);
+        assertThat(cells).hasSize(7);
+        assertThat(cells[4]).contains(
+            "PosTerminalPaymentVerifierTest#matchingProviderStatusMustBindMerchantOrderAttemptAmountCurrencyReferenceAndEvidence",
+            "PosTerminalPaymentVerifierTest#mismatchedProviderStatusIsRejectedWithoutReturningConfirmation",
+            "ServiceBoundaryMethodInventoryTest#posTerminalPaymentVerifierRemainsBehindAuthorizedPaymentReconciliation");
+        assertThat(cells[5]).contains("TRUSTED INTERNAL PORT");
+    }
 }

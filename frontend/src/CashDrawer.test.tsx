@@ -60,10 +60,10 @@ it('permits correction after a definite server rejection', async () => {
   expect((screen.getByLabelText('Movement amount') as HTMLInputElement).disabled).toBe(false);
   expect(props.onPendingChange).toHaveBeenLastCalledWith(false);
 });
-it('keeps an uncertain movement when a retry loses authorization', async () => {
+it.each([403, 409])('keeps an uncertain movement after retry status %i', async status => {
   const attempt = { key: 'saved-attempt', body: { type: 'CASH_IN', amount: '10', reason: 'Float' } };
   sessionStorage.setItem('pos-drawer-attempt-v1:shift-1', JSON.stringify(attempt));
-  vi.mocked(api).mockImplementation(async (_path, body) => { if (body) throw new ApiError(403); return report; });
+  vi.mocked(api).mockImplementation(async (_path, body) => { if (body) throw new ApiError(status); return report; });
   render(<CashDrawer {...props} />);
   fireEvent.click(screen.getByRole('button',{name:'Review pending cash movement'}));
   fireEvent.click(screen.getByText('Retry same cash movement'));

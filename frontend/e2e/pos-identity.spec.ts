@@ -89,16 +89,55 @@ test('POS-019 and POS-020 enforce cashier identity, shift occupancy and addition
     const moved = await apiAs(till, cashier, session + '/cash-movements', 'POST',
       { type: 'CASH_IN', amount: '2.05', reason }, randomUUID());
     expect(moved.status, JSON.stringify(moved.body)).toBe(200);
-    const reconciliation = await apiAs(till, cashier, session + '/reconciliation');
-    expect(reconciliation.status).toBe(200);
-    expect(reconciliation.body).toMatchObject({ sessionId, cashApplied: 12, cashIn: 2.05, expectedCash: 24.05,
-      movements: [{ cashier: username, amount: 2.05 }] });
+    const movementPath = session + '/cash-movements';
+    for (const type of ['CASH_OUT', 'SAFE_DROP']) {
+      const denied = await apiAs(till, cashier, movementPath, 'POST', { type, amount: '1', reason }, randomUUID());
+      expect(denied.status).toBe(403);
+    }
+    const removalRole = await apiAs(page, admin, vendor + '/roles', 'POST', {
+      roleKey: 'pos021-' + suffix, displayName: 'Drawer removals ' + suffix, reason,
+      permissions: ['POS_CASH_OUT', 'POS_SAFE_DROP'],
+    });
+    expect(removalRole.status).toBe(201);
+    expect((await apiAs(page, admin, employee + '/roles', 'PUT', {
+      roleIds: [...roleIds, removalRole.body.id], reason,
+    })).status).toBe(200);
 
     await till.goto('/vendor/pos');
     await expect(till.getByText('Resume or close your current shift before opening another register.')).toBeVisible();
     await expect(till.getByRole('button', { name: 'Open session', exact: true })).toBeDisabled();
     await till.getByRole('button', { name: 'Resume register ' + register.body.id, exact: true }).click();
     await expect(till.getByText('Cashier ' + username, { exact: true })).toBeVisible();
+
+    await till.goto('/vendor/pos/register');
+    const drawer = till.getByRole('region', { name: 'Cash drawer' });
+    for (const [type, amount] of [['CASH_OUT', '1.50'], ['SAFE_DROP', '2.00']]) {
+      await drawer.getByRole('button', { name: 'Record a cash movement' }).click();
+      await drawer.getByLabel('Movement type').selectOption(type);
+      await drawer.getByLabel('Movement amount').fill(amount);
+      await drawer.getByLabel('Movement reason').fill(reason);
+      const posted = till.waitForResponse(response => response.url().endsWith(movementPath) && response.request().method() === 'POST');
+      await drawer.getByRole('button', { name: 'Record cash movement', exact: true }).click();
+      const response = await posted;
+      expect(response.status()).toBe(200);
+      const saved = await response.json();
+      expect(saved).toMatchObject({ movement_type: type, cashier: username, amount: Number(amount), reason });
+      expect(saved.created_at).toBeTruthy();
+      await expect(drawer.getByText('Cash movement recorded.')).toBeVisible();
+      const key = response.request().headers()['idempotency-key'];
+      const body = response.request().postDataJSON();
+      const replay = await apiAs(till, cashier, movementPath, 'POST', body, key);
+      expect(replay.status).toBe(200);
+      expect(replay.body).toEqual(saved);
+      expect((await apiAs(till, cashier, movementPath, 'POST', { ...body, amount: '3' }, key)).status).toBe(409);
+    }
+    const reconciliation = await apiAs(till, cashier, session + '/reconciliation');
+    expect(reconciliation.status).toBe(200);
+    expect(reconciliation.body).toMatchObject({ sessionId, cashApplied: 12, cashIn: 2.05, cashOut: 1.5, safeDrops: 2,
+      expectedCash: 20.55, movements: expect.arrayContaining([
+        expect.objectContaining({ cashier: username, movement_type: 'CASH_IN', amount: 2.05, reason }),
+      ]) });
+    expect(reconciliation.body.movements).toHaveLength(3);
 
     const revoked = await apiAs(page, admin, employee + '/disable', 'POST', { reason });
     expect(revoked.status, JSON.stringify(revoked.body)).toBe(200);

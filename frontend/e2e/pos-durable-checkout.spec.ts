@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
 import { apiAs, demo, signIn } from './helpers';
-import { createStockedProduct, openOrResume } from './pos-fixtures';
+import { createStockedProduct, openOrResume, openWorkspaceLink } from './pos-fixtures';
 
 const pos = '/api/v1/vendor/pos';
 const reason = 'POS-010 durable tender acceptance';
@@ -101,7 +101,7 @@ for (const method of ['UPI', 'CARD'] as const) {
 
       await till.goto('/vendor/pos');
       await till.getByRole('button', { name: 'Resume register ' + maker.registerIds[0], exact: true }).click();
-      await till.getByRole('link', { name: 'Current Bill' }).click();
+      await openWorkspaceLink(till, 'Current Bill');
       const tenderPanel = till.getByRole('region', { name: 'Tenders for ' + id, exact: true });
       await tenderPanel.getByRole('button', { name: 'Load tender balance' }).click();
       const selector = tenderPanel.getByLabel('Tender method');

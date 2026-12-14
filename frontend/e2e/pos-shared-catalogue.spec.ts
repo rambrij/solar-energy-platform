@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
 import { apiAs, demo, signIn } from './helpers';
-import { createStockedProduct, openOrResume } from './pos-fixtures';
+import { createStockedProduct, openOrResume, openWorkspaceLink } from './pos-fixtures';
 
 const pos = '/api/v1/vendor/pos';
 const storefront = '/api/v1/marketplace/vendors/saumya-rooftops';
@@ -82,7 +82,7 @@ test('POS-006, POS-008, POS-009, POS-018 and POS-032 preserve shared pricing, or
   await scanner.fill(product.sku);
   await scanner.press('Enter');
   await expect(page.getByText('Added ' + product.name, { exact: true })).toBeVisible();
-  await page.getByRole('link', { name: 'Current Bill' }).click();
+  await openWorkspaceLink(page, 'Current Bill');
   await page.getByLabel('Include buyer details supplied for this sale').check();
   await page.getByLabel('Buyer contact (optional)', { exact: true }).fill(demo.secondCustomer.username);
   await page.getByLabel('Cash received', { exact: true }).fill('5');

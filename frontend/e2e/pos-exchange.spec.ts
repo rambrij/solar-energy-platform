@@ -185,18 +185,21 @@ test('POS exchange settlement, receipt recovery and physical cash refund reconci
         .toContainText(Math.abs(receipt.exchange_difference).toFixed(2));
     }
   } finally {
-    await makerContext.close();
     try {
-      if (makerAssigned) {
-        const result = await apiAs(page, admin, makerRolesPath, 'PUT', { roleIds: maker.roleIds, reason: fixtureReason });
-        expect(result.status).toBe(200);
-      }
+      await makerContext.close();
     } finally {
-      if (reviewerAssigned) {
-        const result = await apiAs(page, admin, reviewerRegistersPath, 'PUT', {
-          registerIds: reviewer.registerIds, reason: fixtureReason,
-        });
-        expect(result.status).toBe(200);
+      try {
+        if (makerAssigned) {
+          const result = await apiAs(page, admin, makerRolesPath, 'PUT', { roleIds: maker.roleIds, reason: fixtureReason });
+          expect(result.status).toBe(200);
+        }
+      } finally {
+        if (reviewerAssigned) {
+          const result = await apiAs(page, admin, reviewerRegistersPath, 'PUT', {
+            registerIds: reviewer.registerIds, reason: fixtureReason,
+          });
+          expect(result.status).toBe(200);
+        }
       }
     }
   }

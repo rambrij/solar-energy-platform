@@ -413,16 +413,16 @@ for (const method of ['UPI', 'CARD'] as const) {
       } finally {
         try {
           if (settingsVersion !== undefined) {
-          const restored = await apiAs(page, admin, settingsPath, 'POST', {
-            ...original, expectedVersion: settingsVersion, reason,
-          });
-          expect(restored.status, JSON.stringify(restored.body)).toBe(200);
+            const restored = await apiAs(page, admin, settingsPath, 'POST', {
+              ...original, expectedVersion: settingsVersion, reason,
+            });
+            expect(restored.status, JSON.stringify(restored.body)).toBe(200);
+          }
+        } finally {
+          if (registersChanged) {
+            expect((await apiAs(page, admin, registersPath, 'PUT', { registerIds: reviewer.registerIds, reason })).status).toBe(200);
+          }
         }
-      } finally {
-        if (registersChanged) {
-          expect((await apiAs(page, admin, registersPath, 'PUT', { registerIds: reviewer.registerIds, reason })).status).toBe(200);
-        }
-      }
     }
   });
 }

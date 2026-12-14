@@ -6283,7 +6283,8 @@ class ServiceBoundaryMethodInventoryTest {
             "draftRecoveryMethodsRemainExclusiveToVendorAndCustomerRecoveryController",
             "onlineReceiptMethodsRemainBehindAuthenticatedCustomerReceiptFacades",
             "assertConsumers(DraftRecoveryService.class, DraftRecoveryController.class)",
-            "assertConsumers(OnlineReceiptService.class, OnlineReceiptController.class, CustomerReceiptDocumentService.class)",
+            "assertConsumers(OnlineReceiptService.class,",
+            "OnlineReceiptController.class, CustomerReceiptDocumentService.class)",
             "com/saumya/pos/documents/CustomerReceiptDocumentService.java");
         assertThat(recoveryTests).contains(
             "posAuthorizationDenialStopsBeforeRegisterOrDraftRepositoryRead",

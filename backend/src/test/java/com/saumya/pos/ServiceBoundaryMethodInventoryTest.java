@@ -276,12 +276,12 @@ class ServiceBoundaryMethodInventoryTest {
                 .isNull();
         }
 
-        assertThat(expectedMethodCount).isEqualTo(410);
+        assertThat(expectedMethodCount).isEqualTo(411);
         assertThat(expectedMethods)
-            .as("§9 must contain exactly 410 public method entries")
-            .hasSize(410);
+            .as("§9 must contain exactly 411 public method entries")
+            .hasSize(411);
         assertThat(actualMethods)
-            .as("§5 must map all 410 methods to the correct SVC/EVID pair")
+            .as("§5 must map all 411 methods to the correct SVC/EVID pair")
             .hasSize(410)
             .containsExactlyInAnyOrderEntriesOf(expectedMethods);
     }
@@ -2863,7 +2863,7 @@ class ServiceBoundaryMethodInventoryTest {
         assertThat(reviewStart).isGreaterThan(unknownStart);
         assertInSourceOrder(service.substring(unknownStart, reviewStart),
             "PaymentCheckoutService#unknown must require its external-tender grant before order lookup",
-            "retail.authorize(scope,username,\"POS_VIEW\",\"POS_TENDER_EXTERNAL_RECORD\")",
+            "retail.authorize(scope, username, \"POS_VIEW\", \"POS_TENDER_EXTERNAL_RECORD\")",
             "var order = owned(username, id, false);");
 
         String persistedTest = referencedTestBody(Files.readString(runtimeFile),
@@ -2886,7 +2886,7 @@ class ServiceBoundaryMethodInventoryTest {
             "GAP01-POS-TENDER-UNASSIGNED-REGISTER-DENIED");
 
         List<String> matrixLines = Files.readAllLines(matrix);
-        for (String method : List.of("tender", "finalizeTenders", "unknown")) {
+        for (String method : List.of("tender", "finalizeTenders", "unknown", "reconcileProvider")) {
             String row = matrixLines.stream()
                 .filter(line -> line.startsWith("| `PaymentCheckoutService#" + method + "`"))
                 .findFirst().orElseThrow(() -> new AssertionError("Missing PaymentCheckoutService#" + method));
@@ -4890,7 +4890,7 @@ class ServiceBoundaryMethodInventoryTest {
         String denialHelper = referencedTestBody(unitSource, "assertDenied");
         assertThat(denialBody).isNotNull();
         assertThat(denialHelper).isNotNull();
-        List<String> methods = List.of("tenderStatus", "tender", "finalizeTenders", "status", "start", "confirm", "unknown", "reviewStatus", "awaitingReview", "finalizeVerified", "verifyEvidence");
+        List<String> methods = List.of("tenderStatus", "tender", "finalizeTenders", "status", "start", "confirm", "unknown", "reconcileProvider", "reviewStatus", "awaitingReview", "finalizeVerified", "verifyEvidence");
         for (String method : methods) {
             assertThat(denialBody)
                 .as("PaymentCheckoutService#%s is directly invoked by the missing-actor sweep", method)
@@ -4923,7 +4923,10 @@ class ServiceBoundaryMethodInventoryTest {
             "payments.finalizeTenders(p.getName(),id)",
             "@PostMapping(\"/api/v1/vendor/pos/sales/{id}/tenders/{attemptId}/unknown\")",
 "@PreAuthorize(\"hasAuthority('POS_TENDER_EXTERNAL_RECORD')\")",
-            "payments.unknown(p.getName(),id,attemptId)",
+            "payments.unknown(p.getName(), id, attemptId)",
+            "@PostMapping(\"/api/v1/vendor/pos/sales/{id}/tenders/{attemptId}/reconcile\")",
+            "@PreAuthorize(\"hasAuthority('POS_TENDER_EXTERNAL_RECORD')\")",
+            "payments.reconcileProvider(p.getName(), id, attemptId)",
             "@GetMapping(\"/api/v1/vendor/pos/payments/awaiting-review\")",
 "@PreAuthorize(\"hasAuthority('POS_TENDER_MANUAL_VERIFY')\")",
             "payments.awaitingReview(p.getName())",
@@ -4945,6 +4948,7 @@ class ServiceBoundaryMethodInventoryTest {
             Map.entry("start","backend/src/main/java/com/saumya/pos/checkout/PaymentCheckoutController.java"),
             Map.entry("confirm","backend/src/main/java/com/saumya/pos/checkout/PaymentCheckoutController.java"),
             Map.entry("unknown","backend/src/main/java/com/saumya/pos/checkout/PaymentCheckoutController.java"),
+            Map.entry("reconcileProvider","backend/src/main/java/com/saumya/pos/checkout/PaymentCheckoutController.java"),
             Map.entry("reviewStatus","backend/src/main/java/com/saumya/pos/checkout/PaymentCheckoutController.java"),
             Map.entry("awaitingReview","backend/src/main/java/com/saumya/pos/checkout/PaymentCheckoutController.java"),
             Map.entry("finalizeVerified","backend/src/main/java/com/saumya/pos/checkout/TenderReviewService.java"),
@@ -4982,7 +4986,7 @@ class ServiceBoundaryMethodInventoryTest {
         List<String> methodRows = matrixLines.subList(crosswalkStart,crosswalkEnd).stream()
             .filter(line -> line.startsWith("| `PaymentCheckoutService#"))
             .toList();
-        assertThat(methodRows).hasSize(11);
+        assertThat(methodRows).hasSize(12);
         Set<String> observed = new TreeSet<>();
         int directCount = 0;
         int delegatedCount = 0;
@@ -4999,8 +5003,8 @@ class ServiceBoundaryMethodInventoryTest {
             if (classification.startsWith("`DIRECT")) directCount++;
             if (classification.startsWith("`DELEGATED AUTHORIZATION GUARD")) delegatedCount++;
         }
-        assertThat(observed).containsExactlyInAnyOrderElementsOf(new TreeSet<>(List.of("tenderStatus", "tender", "finalizeTenders", "status", "start", "confirm", "unknown", "reviewStatus", "awaitingReview", "finalizeVerified", "verifyEvidence")));
-        assertThat(directCount).isEqualTo(10);
+        assertThat(observed).containsExactlyInAnyOrderElementsOf(new TreeSet<>(List.of("tenderStatus", "tender", "finalizeTenders", "status", "start", "confirm", "unknown", "reconcileProvider", "reviewStatus", "awaitingReview", "finalizeVerified", "verifyEvidence")));
+        assertThat(directCount).isEqualTo(11);
         assertThat(delegatedCount).isEqualTo(1);
 
         String inventoryText = Files.readString(inventory);
@@ -6242,8 +6246,10 @@ class ServiceBoundaryMethodInventoryTest {
             "if(!\"CONFIRMED\".equals(evidence.state()))return evidence;",
             "payments.finalizeVerified(username,order,request.attemptId())");
         assertThat(controller).contains(
-            "@GetMapping(\"/api/v1/vendor/pos/payments/awaiting-review\") @PreAuthorize(\"hasAuthority('POS_TENDER_MANUAL_VERIFY')\")",
-            "@GetMapping(\"/api/v1/vendor/pos/payments/review/{id}\") @PreAuthorize(\"hasAuthority('POS_TENDER_MANUAL_VERIFY')\")",
+            "@GetMapping(\"/api/v1/vendor/pos/payments/awaiting-review\")",
+            "@PreAuthorize(\"hasAuthority('POS_TENDER_MANUAL_VERIFY')\")",
+            "@GetMapping(\"/api/v1/vendor/pos/payments/review/{id}\")",
+            "@PreAuthorize(\"hasAuthority('POS_TENDER_MANUAL_VERIFY')\")",
             "@PostMapping(\"/api/v1/vendor/pos/payments/review/{id}\") @PreAuthorize(\"hasAuthority('POS_TENDER_MANUAL_VERIFY')\")",
             "reviews.review(p.getName(),id,r)");
 

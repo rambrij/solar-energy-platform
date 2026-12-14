@@ -6402,6 +6402,9 @@ class ServiceBoundaryMethodInventoryTest {
 
     @Test
     void customerReceiptDocumentGeneratePairsDirectDenialsWithCustomerOnlyCaller() throws Exception {
+        String gateName = "ServiceBoundaryMethodInventoryTest#customerReceiptDocumentGeneratePairsDirectDenialsWithCustomerOnlyCaller";
+        String directVendor = "CustomerReceiptDocumentServiceAuthorizationBoundaryTest#vendorActorCannotGenerateAnotherCustomersReceiptBeforeLookupOrRendering";
+        String directCustomer = "CustomerReceiptDocumentServiceAuthorizationBoundaryTest#customerCannotGenerateReceiptForAnotherAuthenticatedUsername";
         Path inventory = locateInventory();
         Path repositoryRoot = inventory.getParent().getParent().getParent();
         Path productionRoot = repositoryRoot.resolve("backend/src/main/java");

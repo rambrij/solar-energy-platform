@@ -1402,3 +1402,9 @@ The gate is linked from the 13 GAP-01 crosswalk rows, both component inventory s
 - Added source-backed sole-consumer and route-grant evidence for TenderReviewService.review.
 - Verified the orchestrator does not replace payment-service authorization: it records/verifies evidence first, returns non-confirmed states without finalization, and propagates denial before finalizeVerified.
 - Linked the direct denial/no-finalization and committed-evidence retry behavior to the method inventory and EVID-051. No production behavior changed. GAP-01 remains IN PROGRESS — NOT ACCEPTANCE-COMPLETE.
+
+
+## 144. GAP-01 service/evidence crosswalk parity correction — 2026-12-14
+
+- Reconciled the CustomerAssociationService and JwtService component summaries with their EVID-039 and EVID-057 method evidence sets. The component inventory now retains every behavior-test and trusted-caller anchor instead of replacing prior anchors with only the newest structural gate.
+- No production Java, permission, API, tenant boundary, migration or business behavior changed. GAP-01 remains IN PROGRESS — NOT ACCEPTANCE-COMPLETE; exhaustive INV-SVC-007 persisted selector coverage and the remaining INV-SVC-008 method reviews are still open.

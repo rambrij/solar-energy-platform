@@ -6499,13 +6499,13 @@ class RuntimeAuthorizationPersistedRoleTest {
         JsonNode exactReviewerQueue = json.readTree(mvc.perform(get(pendingPath)
                 .header("Authorization", "Bearer " + reviewerToken))
             .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
-        assertThat(exactReviewerQueue).hasSize(1);
+        assertThat(exactReviewerQueue.size()).isEqualTo(1);
         assertThat(exactReviewerQueue.get(0).path("id").asText()).isEqualTo(sessionId);
 
         JsonNode wrongRegisterQueue = json.readTree(mvc.perform(get(pendingPath)
                 .header("Authorization", "Bearer " + wrongRegisterToken))
             .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
-        assertThat(wrongRegisterQueue).isEmpty();
+        assertThat(wrongRegisterQueue.size()).isZero();
         mvc.perform(post(reviewPath).with(csrf())
                 .header("Authorization", "Bearer " + wrongRegisterToken)
                 .contentType(APPLICATION_JSON).content(reviewBody))
@@ -6515,7 +6515,7 @@ class RuntimeAuthorizationPersistedRoleTest {
                 .header("Authorization", "Bearer " + branchToken)
                 .header("X-Tenant-ID", "91002").header("X-Branch-ID", "91001"))
             .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
-        assertThat(branchQueue).isEmpty();
+        assertThat(branchQueue.size()).isZero();
         mvc.perform(post(reviewPath).with(csrf())
                 .header("Authorization", "Bearer " + branchToken)
                 .contentType(APPLICATION_JSON).content(reviewBody))

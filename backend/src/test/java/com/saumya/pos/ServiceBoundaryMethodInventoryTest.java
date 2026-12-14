@@ -6129,4 +6129,68 @@ class ServiceBoundaryMethodInventoryTest {
         assertThat(component).contains(gate, structuralGate);
     }
 
+    @Test
+    void tenderReviewOrchestratorPairsIndependentRouteWithDeniedEvidenceNoFinalization() throws Exception {
+        Path inventory = locateInventory();
+        Path repositoryRoot = inventory.getParent().getParent().getParent();
+        Path productionRoot = repositoryRoot.resolve("backend/src/main/java");
+        Path testRoot = repositoryRoot.resolve("backend/src/test/java");
+        Path matrix = inventory.getParent().resolve("GAP-01_AUTHORIZATION_MATRIX.md");
+
+        String callerTest = Files.readString(testRoot.resolve(
+            "com/saumya/pos/checkout/TenderReviewServiceTrustedCallerInventoryTest.java"));
+        String boundaryTest = Files.readString(testRoot.resolve(
+            "com/saumya/pos/checkout/TenderReviewServiceAuthorizationBoundaryTest.java"));
+        String behaviorTest = Files.readString(testRoot.resolve("com/saumya/pos/TenderReviewServiceTest.java"));
+        String gate = "TenderReviewServiceTrustedCallerInventoryTest#independentTenderReviewRouteIsTheOnlyProductionConsumer";
+        assertThat(callerTest).contains(
+            "independentTenderReviewRouteIsTheOnlyProductionConsumer",
+            "assertConsumers(TenderReviewService.class, PaymentCheckoutController.class)",
+            "PaymentCheckoutController.java");
+        assertThat(boundaryTest).contains(
+            "rejectedEvidenceAuthorizationNeverReachesVerifiedFinalization",
+            "verify(payments, never()).finalizeVerified(anyString(), anyString(), anyString())",
+            "verifyNoMoreInteractions(payments)");
+        assertThat(behaviorTest).contains(
+            "finalizationFailureDoesNotDiscardCommittedEvidence",
+            "authorizationFailureBeforeEvidenceIsNotSuppressed");
+
+        String service = Files.readString(productionRoot.resolve(
+            "com/saumya/pos/checkout/TenderReviewService.java"));
+        String controller = Files.readString(productionRoot.resolve(
+            "com/saumya/pos/checkout/PaymentCheckoutController.java"));
+        assertThat(service).contains(
+            "payments.verifyEvidence(username,order,request)",
+            "if(!\"CONFIRMED\".equals(evidence.state()))return evidence;",
+            "payments.finalizeVerified(username,order,request.attemptId())");
+        assertThat(controller).contains(
+            "@GetMapping(\"/api/v1/vendor/pos/payments/awaiting-review\") @PreAuthorize(\"hasAuthority('POS_TENDER_MANUAL_VERIFY')\")",
+            "@GetMapping(\"/api/v1/vendor/pos/payments/review/{id}\") @PreAuthorize(\"hasAuthority('POS_TENDER_MANUAL_VERIFY')\")",
+            "@PostMapping(\"/api/v1/vendor/pos/payments/review/{id}\") @PreAuthorize(\"hasAuthority('POS_TENDER_MANUAL_VERIFY')\")",
+            "reviews.review(p.getName(),id,r)");
+
+        List<String> rows = Files.readAllLines(matrix);
+        int start = rows.indexOf("## 5. Method-level evidence crosswalk");
+        int end = rows.indexOf("## 6. INV-SVC-008 method-level acceptance rules");
+        assertThat(start).isGreaterThanOrEqualTo(0);
+        assertThat(end).isGreaterThan(start);
+        String tick = String.valueOf((char) 96);
+        String structuralGate = "ServiceBoundaryMethodInventoryTest#tenderReviewOrchestratorPairsIndependentRouteWithDeniedEvidenceNoFinalization";
+        String row = rows.subList(start, end).stream()
+            .filter(line -> line.startsWith("| " + tick + "TenderReviewService#review" + tick + " |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing TenderReviewService#review row"));
+        String[] cells = row.split("\\|", -1);
+        assertThat(cells).hasSize(7);
+        assertThat(cells[4]).contains(gate, "TenderReviewServiceAuthorizationBoundaryTest#");
+        assertThat(cells[5]).doesNotContain(gate, structuralGate);
+        String evidence = rows.stream()
+            .filter(line -> line.startsWith("| " + tick + "EVID-051" + tick + " |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing EVID-051"));
+        assertThat(evidence).contains(gate, structuralGate);
+        String component = Files.readAllLines(inventory).stream()
+            .filter(line -> line.startsWith("| TenderReviewService |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing TenderReviewService inventory row"));
+        assertThat(component).contains(gate, structuralGate);
+    }
+
 }

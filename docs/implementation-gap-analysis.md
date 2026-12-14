@@ -1395,3 +1395,10 @@ The gate is linked from the 13 GAP-01 crosswalk rows, both component inventory s
 - Added source-backed sole-caller and Spring consumer proof for CustomerAssociationService.create, preview and approve, linked to the exact cashier/customer routes.
 - Added a structural method-evidence crosswalk gate for the three methods, tied to their direct 403/no-side-effect and challenge lifecycle tests.
 - No production behavior or permission policy changed. INV-SVC-007's exhaustive persisted resource/selector cross-product and the remaining INV-SVC-008 public method reviews remain open. GAP-01 remains IN PROGRESS — NOT ACCEPTANCE-COMPLETE.
+
+
+## 143. INV-SVC-008 POS tender-review trusted orchestrator continuation — 2026-12-14
+
+- Added source-backed sole-consumer and route-grant evidence for TenderReviewService.review.
+- Verified the orchestrator does not replace payment-service authorization: it records/verifies evidence first, returns non-confirmed states without finalization, and propagates denial before finalizeVerified.
+- Linked the direct denial/no-finalization and committed-evidence retry behavior to the method inventory and EVID-051. No production behavior changed. GAP-01 remains IN PROGRESS — NOT ACCEPTANCE-COMPLETE.

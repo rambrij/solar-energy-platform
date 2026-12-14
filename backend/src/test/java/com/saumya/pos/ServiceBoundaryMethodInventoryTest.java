@@ -5362,7 +5362,8 @@ class ServiceBoundaryMethodInventoryTest {
             "branchASalesReport", "branchBSalesReport",
             "branchACashierReport", "branchBCashierReport",
             "isForbidden()", "POS_CASHIER_REPORT_VIEW",
-            "employee_role_assignments", "employee_register_assignments");
+            "employee_role_assignments", "employee_register_assignments",
+            "POS_REPORT_VIEW", "POS_CASHIER_REPORT_VIEW");
 
         String deniedHelper = referencedTestBody(source, "denied");
         assertThat(deniedHelper)

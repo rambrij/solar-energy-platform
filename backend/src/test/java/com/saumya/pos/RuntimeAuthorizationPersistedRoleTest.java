@@ -2088,11 +2088,6 @@ class RuntimeAuthorizationPersistedRoleTest {
         String peer = "runtime.report.export.branch.peer@example.test";
         String peerPassword = "RuntimeReportExportPeerPassword!2026";
         long peerUserId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM users", Long.class);
-        assertThat(db.queryForObject("""
-            SELECT COUNT(*) FROM vendor_role_permissions
-            WHERE tenant_id=91001 AND role_id=?
-              AND permission IN ('POS_REPORT_VIEW','POS_CASHIER_REPORT_VIEW')
-            """, Integer.class, roleId)).isEqualTo(2);
 
         db.update("INSERT INTO users(id,username,password_hash,enabled) VALUES(?,?,?,TRUE)",
             peerUserId, peer, passwords.encode(peerPassword));
@@ -2121,6 +2116,12 @@ class RuntimeAuthorizationPersistedRoleTest {
         Long roleId = db.queryForObject(
             "SELECT id FROM vendor_roles WHERE tenant_id=91001 AND role_key='runtime-matrix-viewer'",
             Long.class);
+        assertThat(db.queryForObject("""
+            SELECT COUNT(*) FROM vendor_role_permissions
+            WHERE tenant_id=91001 AND role_id=?
+              AND permission IN ('POS_REPORT_VIEW','POS_CASHIER_REPORT_VIEW')
+            """, Integer.class, roleId)).isEqualTo(2);
+
         db.update("""
             INSERT INTO employee_role_assignments(tenant_id,branch_id,username,role_id,active,assigned_by)
             VALUES(91001,91003,?,?,TRUE,?)

@@ -28,7 +28,9 @@ class DiscountPolicyTrustedCallerInventoryTest {
             "com/saumya/pos/marketplace/DiscountPolicyController.java");
         assertCallSites(Pattern.compile("\\bpolicies\\s*\\.\\s*configure\\s*\\("),
             "com/saumya/pos/marketplace/DiscountPolicyController.java");
-        assertConsumers(DiscountPolicyService.class, DiscountPolicyController.class);
+        assertCallSites(Pattern.compile("\\bpolicy\\s*\\.\\s*maximum\\s*\\("),
+            "com/saumya/pos/checkout/SaleDiscountService.java");
+        assertConsumers(DiscountPolicyService.class, DiscountPolicyController.class, SaleDiscountService.class);
 
         String controller = readSource("com/saumya/pos/marketplace/DiscountPolicyController.java");
         assertThat(controller).contains(
@@ -43,6 +45,26 @@ class DiscountPolicyTrustedCallerInventoryTest {
         int configureCall = controller.indexOf("policies.configure(");
         assertThat(configureCall).isGreaterThan(0);
         assertThat(configureCall).isLessThan(controller.indexOf("retail.draftAudit(", configureCall));
+
+        String saleDiscount = readSource("com/saumya/pos/checkout/SaleDiscountService.java");
+        String calculate = saleDiscount.substring(saleDiscount.indexOf("public List<BillPricing.Line> calculate("));
+        assertThat(calculate).contains(
+            "actor.requireVendorMembership()",
+            "actor.requirePermission(\"POS_DISCOUNT_APPLY\")",
+            "actor.requireTenant(tenant)",
+            "policy.maximum(tenant)");
+        assertThat(calculate.indexOf("actor.requireVendorMembership()"))
+            .isLessThan(calculate.indexOf("policy.maximum(tenant)"));
+        assertThat(calculate.indexOf("actor.requirePermission(\"POS_DISCOUNT_APPLY\")"))
+            .isLessThan(calculate.indexOf("policy.maximum(tenant)"));
+        assertThat(calculate.indexOf("actor.requireTenant(tenant)"))
+            .isLessThan(calculate.indexOf("policy.maximum(tenant)"));
+        String saleDiscountTests = readTestSource("com/saumya/pos/SaleDiscountServiceTest.java");
+        assertThat(saleDiscountTests).contains(
+            "missingPermissionDeniesAppliedDiscountBeforeTenantPolicyRead",
+            "customerActorWithForgedDiscountGrantIsRejectedBeforeTenantPolicyRead",
+            "vendorTenantMismatchIsRejectedBeforeTenantPolicyRead");
+        assertThat(saleDiscountTests).contains("assertThat(policyReads).isZero()");
 
         String service = readSource("com/saumya/pos/catalog/DiscountPolicyService.java");
         int maximumStart = service.indexOf("public BigDecimal maximum(");
@@ -104,6 +126,11 @@ class DiscountPolicyTrustedCallerInventoryTest {
 
     private static String readSource(String relativePath) throws IOException {
         return Files.readString(sourceRoot().resolve(relativePath));
+    }
+
+    private static String readTestSource(String relativePath) throws IOException {
+        Path testRoot = sourceRoot().getParent().resolve("test/java");
+        return Files.readString(testRoot.resolve(relativePath));
     }
 
     private static Path sourceRoot() {

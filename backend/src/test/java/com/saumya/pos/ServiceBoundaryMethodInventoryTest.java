@@ -6913,6 +6913,18 @@ class ServiceBoundaryMethodInventoryTest {
             "maximumRequiresPosViewBeforeReadingPolicy");
         String configureDenial = referencedTestBody(directSource,
             "configureRequiresDiscountOverrideBeforePricingOrPersistence");
+        String saleDiscountTestSource = Files.readString(testRoot.resolve(
+            "com/saumya/pos/SaleDiscountServiceTest.java"));
+        String missingApplyGrant = referencedTestBody(saleDiscountTestSource,
+            "missingPermissionDeniesAppliedDiscountBeforeTenantPolicyRead");
+        String mismatchedVendor = referencedTestBody(saleDiscountTestSource,
+            "vendorTenantMismatchIsRejectedBeforeTenantPolicyRead");
+        String customerActor = referencedTestBody(saleDiscountTestSource,
+            "customerActorWithForgedDiscountGrantIsRejectedBeforeTenantPolicyRead");
+        assertThat(missingApplyGrant).isNotNull().contains("service.calculate(", "policyReads).isZero()");
+        assertThat(mismatchedVendor).isNotNull().contains("service.calculate(", "policyReads).isZero()");
+        assertThat(customerActor).isNotNull().contains("service.calculate(", "policyReads).isZero()");
+
         String tenantDenial = referencedTestBody(directSource,
             "bothEntryPointsRejectTenantSubstitutionBeforeRepositoryOrPricingAccess");
         assertThat(maximumDenial).isNotNull().contains(
@@ -6928,8 +6940,8 @@ class ServiceBoundaryMethodInventoryTest {
         String callerBody = referencedTestBody(callerSource,
             "discountPolicyMethodsRemainExclusiveToAuthenticatedPosController");
         assertThat(callerBody).isNotNull().contains(
-            "policies\\\\s*", "DiscountPolicyController.java",
-            "assertConsumers(DiscountPolicyService.class, DiscountPolicyController.class)",
+            "policies\\\\s*", "DiscountPolicyController.java", "SaleDiscountService.java", "policy.maximum(tenant)", "POS_DISCOUNT_APPLY",
+            "assertConsumers(DiscountPolicyService.class, DiscountPolicyController.class, SaleDiscountService.class)",
             "@RequestMapping(\\\"/api/v1/vendor/pos/discount-policy\\\")",
             "@PreAuthorize(\\\"hasAuthority('POS_VIEW')\\\")",
             "@PreAuthorize(\\\"hasAuthority('POS_DISCOUNT_OVERRIDE')\\\")",
@@ -6996,7 +7008,11 @@ class ServiceBoundaryMethodInventoryTest {
             assertThat(cells).hasSize(7);
             assertThat(cells[4]).contains(callerName, gateName);
             if (method.endsWith("#maximum")) assertThat(cells[4]).contains(persistedName);
-            assertThat(cells[5]).contains("DIRECT DENIAL + METHOD-SPECIFIC CALLER GATE");
+            if (method.endsWith("#maximum")) {
+                assertThat(cells[5]).contains("DIRECT DENIAL + DELEGATED SALE-READ CALLER GATE");
+            } else {
+                assertThat(cells[5]).contains("DIRECT DENIAL + CONTROLLER-ONLY CALLER GATE");
+            }
         }
 
         String evidence = rows.stream()

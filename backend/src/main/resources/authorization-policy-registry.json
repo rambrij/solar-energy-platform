@@ -922,11 +922,11 @@
       "permission": "POS_REPORT_VIEW",
       "status": "IMPLEMENTED",
       "actor": "VENDOR",
-      "endpoint": "GET /api/v1/vendor/pos/reports/sales; GET /api/v1/vendor/pos/reports/cash-refunds; GET /api/v1/vendor/reports/overview",
-      "service": "SalesReportService; RefundReportService; VendorTenantReportService",
-      "scope": "Branch-scoped POS reports use the authenticated tenant/branch; tenant-wide overview derives tenant only from active AuthorizationContext membership and queries independent aggregates.",
-      "ui": "POS > Sales insights; POS > Refund insights; Vendor workspace > Reports > Vendor performance",
-      "test": "SalesReportServiceTest; RefundReportControllerAuthorizationTest; VendorTenantReportServiceAuthorizationBoundaryTest; RuntimeAuthorizationEndpointInventoryTest; OpenApiContractTest"
+      "endpoint": "GET /api/v1/vendor/pos/reports/sales; GET /api/v1/vendor/pos/reports/cash-refunds; GET /api/v1/vendor/reports/overview; GET /api/v1/vendor/pos/sessions/{id}/drawer-review",
+      "service": "SalesReportService; RefundReportService; VendorTenantReportService; PosService#reviewDrawer",
+      "scope": "Branch-scoped POS reports use the authenticated tenant/branch; tenant-wide overview derives tenant only from active AuthorizationContext membership and queries independent aggregates. Drawer review also requires POS_VIEW, exact active register assignments for both actors, and a read audit.",
+      "ui": "POS > Sales insights; POS > Refund insights; Vendor workspace > Reports > Vendor performance; POS > Drawer Records",
+      "test": "SalesReportServiceTest; RefundReportControllerAuthorizationTest; VendorTenantReportServiceAuthorizationBoundaryTest; RuntimeAuthorizationEndpointInventoryTest; OpenApiContractTest; PosTest#managerDrawerReviewRequiresBothAssignmentsAndAuditsOnlySuccessfulReads"
     },
     {
       "permission": "POS_RETURN_APPROVE",

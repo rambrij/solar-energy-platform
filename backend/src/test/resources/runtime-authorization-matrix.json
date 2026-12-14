@@ -3130,6 +3130,12 @@
       "assignment": "ACTIVE_EMPLOYEE_REGISTER_ASSIGNMENT_AND_SESSION_STATE",
       "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
     },
+    "PosController#reviewDrawer": {
+      "actor": "VENDOR",
+      "scope": "TENANT_BRANCH_REGISTER_SESSION",
+      "assignment": "ACTIVE_EMPLOYEE_REGISTER_ASSIGNMENT_AND_SESSION_STATE",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; PosTest#managerDrawerReviewRequiresBothAssignmentsAndAuditsOnlySuccessfulReads"
+    },
     "PosController#sessionDetails": {
       "actor": "VENDOR",
       "scope": "TENANT_BRANCH_REGISTER_SESSION",

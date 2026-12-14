@@ -98,6 +98,12 @@ class PosController {
         return service.cashMovement(service.scope(), id, key, request);
     }
     
+    @GetMapping("/sessions/{id}/drawer-review")
+    @PreAuthorize("hasAuthority('POS_VIEW') and hasAuthority('POS_REPORT_VIEW')")
+    Object reviewDrawer(@PathVariable String id) {
+        return service.reviewDrawer(service.scope(), id);
+    }
+
     @GetMapping("/sessions/{id}/reconciliation")
     @PreAuthorize("hasAuthority('POS_VIEW') or hasAuthority('POS_REPORT_VIEW')")
     Object reconciliation(@PathVariable String id) {

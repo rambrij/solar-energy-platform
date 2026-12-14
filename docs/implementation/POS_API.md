@@ -19,6 +19,7 @@ Mutations require the CSRF token returned from `GET /csrf`, sent as `X-XSRF-TOKE
 | `POST /sessions/{id}/return-for-correction` | `POS_SHIFT_VARIANCE_APPROVE` | `{requestId,reason}` → immutable review decision; CLOSING → OPEN |
 | `POST /sessions/{id}/cash-movements` | Matching `POS_CASH_IN`, `POS_CASH_OUT` or `POS_SAFE_DROP` | `{type,amount,reason}` plus `Idempotency-Key` → persisted movement with actor/time |
 | `GET /sessions/{id}/reconciliation` | `POS_VIEW` or `POS_REPORT_VIEW` | Own cashier session only; drawer totals, expected cash, counted cash, variance and movement history |
+| `GET /sessions/{id}/drawer-review` | `POS_VIEW` and `POS_REPORT_VIEW` | Read-only supervisor access to the same tenant and branch. Both the reviewer and cashier need current assignments to the shift's register. Returns cashier, register ID and drawer breakdown. Each successful read records `SUPERVISOR_DRAWER_VIEW` with the reviewer and shift ID. |
 | `POST /sales` | `POS_SALE_CREATE`, `POS_TENDER_CASH_RECORD`, `POS_RECEIPT_VIEW` | Checkout body below → receipt with immutable items and optional invoice |
 | `GET /receipts/{id}` | `POS_RECEIPT_VIEW` | Original receipt |
 | `POST /receipts/{id}/reprint` | `POS_RECEIPT_REPRINT` | Empty object → original receipt plus `copy:true`; audit event persisted |

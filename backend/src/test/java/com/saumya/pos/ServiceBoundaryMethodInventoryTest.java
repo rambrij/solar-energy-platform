@@ -93,7 +93,7 @@ class ServiceBoundaryMethodInventoryTest {
             .mapToInt(entry -> entry.methods().size()).sum();
         assertThat(documentedPublicMethodCount)
             .as("overloaded public methods must be counted independently")
-            .isEqualTo(409);
+            .isEqualTo(410);
     }
 
     private static List<String> publicMethods(Class<?> type) {
@@ -255,7 +255,7 @@ class ServiceBoundaryMethodInventoryTest {
             .as("§4 must reconcile every SVC/EVID component row with §9")
             .containsExactlyInAnyOrderEntriesOf(expectedComponents);
 
-        // Check all 409 crosswalk entries by their exact component and evidence
+        // Check all 410 crosswalk entries by their exact component and evidence
         // IDs, not merely by row count and method name.
         Map<String, String> actualMethods = new LinkedHashMap<>();
         var rowPattern = java.util.regex.Pattern.compile(
@@ -276,13 +276,13 @@ class ServiceBoundaryMethodInventoryTest {
                 .isNull();
         }
 
-        assertThat(expectedMethodCount).isEqualTo(409);
+        assertThat(expectedMethodCount).isEqualTo(410);
         assertThat(expectedMethods)
-            .as("§9 must contain exactly 409 public method entries")
-            .hasSize(409);
+            .as("§9 must contain exactly 410 public method entries")
+            .hasSize(410);
         assertThat(actualMethods)
-            .as("§5 must map all 409 methods to the correct SVC/EVID pair")
-            .hasSize(409)
+            .as("§5 must map all 410 methods to the correct SVC/EVID pair")
+            .hasSize(410)
             .containsExactlyInAnyOrderEntriesOf(expectedMethods);
     }
 
@@ -312,7 +312,7 @@ class ServiceBoundaryMethodInventoryTest {
 
         assertThat(rowCount)
             .as("every public method crosswalk row must declare a coverage interpretation")
-            .isEqualTo(409);
+            .isEqualTo(410);
         assertThat(unverifiedCount)
             .as("every public method must have method-specific or source-backed accepted evidence; unverified shared references cannot be counted")
             .isZero();
@@ -1138,7 +1138,7 @@ class ServiceBoundaryMethodInventoryTest {
                 .isTrue();
         }
 
-        assertThat(checkedRows).isEqualTo(32);
+        assertThat(checkedRows).isEqualTo(33);
         assertThat(required).contains(
             "PosService#scope",
             "PosService#authorize",
@@ -1171,7 +1171,8 @@ class ServiceBoundaryMethodInventoryTest {
             "PosService#pendingVariances",
             "PosService#reviewVariance",
             "PosService#cashMovement",
-            "PosService#reconciliation");
+            "PosService#reconciliation",
+            "PosService#reviewDrawer");
 
         Path persistedTestFile = testRoot.resolve("com/saumya/pos/RuntimeAuthorizationPersistedRoleTest.java");
         assertThat(persistedTestFile).isRegularFile();

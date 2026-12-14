@@ -621,6 +621,7 @@
         "requireOpenOwnedSession",
         "requireOpenPosScope",
         "resume",
+        "reviewDrawer",
         "reviewVariance",
         "session",
         "sessionDetails"

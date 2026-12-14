@@ -1621,6 +1621,38 @@ class PosTest {
   employee(name,1,1);
   return new PosService.Scope(1,1,name);
  }
+ @Test void managerDrawerReviewRequiresBothAssignmentsAndAuditsOnlySuccessfulReads() throws Exception {
+  var manager=supervisor("drawer-manager");
+  String path="/api/v1/vendor/pos/sessions/"+session+"/drawer-review";
+  update("INSERT INTO branches(id,tenant_id,name) VALUES(3,1,'Other review branch')");
+  update("INSERT INTO registers VALUES(3,1,3)");
+  employee("review-other-branch",1,3);
+
+  for(String other:List.of("bob","review-other-branch"))
+   mvc.perform(get(path).with(user(other).authorities(()->"POS_VIEW",()->"POS_REPORT_VIEW")))
+       .andExpect(status().isNotFound());
+  mvc.perform(get(path).with(user(manager.cashier()).authorities(()->"POS_VIEW")))
+      .andExpect(status().isForbidden());
+  assertThat(asScope(manager,()->service.reviewDrawer(manager,session)).drawer().expectedCash()).isEqualByComparingTo("50");
+  mvc.perform(get(path).with(user(manager.cashier()).authorities(()->"POS_VIEW",()->"POS_REPORT_VIEW")))
+      .andExpect(status().isOk()).andExpect(jsonPath("$.cashier").value("alice"))
+      .andExpect(jsonPath("$.registerId").value(1)).andExpect(jsonPath("$.drawer.sessionId").value(session));
+
+  update("DELETE FROM employee_register_assignments WHERE tenant_id=1 AND username=? AND register_id=1",manager.cashier());
+  mvc.perform(get(path).with(user(manager.cashier()).authorities(()->"POS_VIEW",()->"POS_REPORT_VIEW")))
+      .andExpect(status().isNotFound());
+  assignRegister(manager.cashier(),1,1,1);
+  update("DELETE FROM employee_register_assignments WHERE tenant_id=1 AND username='alice' AND register_id=1");
+  mvc.perform(get(path).with(user(manager.cashier()).authorities(()->"POS_VIEW",()->"POS_REPORT_VIEW")))
+      .andExpect(status().isNotFound());
+  var reads=db.queryForList("SELECT tenant_id,actor,resource_id FROM pos_audit WHERE action='SUPERVISOR_DRAWER_VIEW'");
+  assertThat(reads).hasSize(2).allSatisfy(row->{
+   assertThat(((Number)row.get("tenant_id")).longValue()).isEqualTo(1);
+   assertThat(row.get("actor")).isEqualTo(manager.cashier());
+   assertThat(row.get("resource_id")).isEqualTo(session);
+  });
+ }
+
  @Test void discrepancyRequiresReasonAndFreezesTheCountAndRegister(){
   assertThatThrownBy(()->asScope(a, () -> service.close(a,session,BigDecimal.ZERO," ")));
   assertThat(asScope(a, () -> service.closeStatus(a,session)).state()).isEqualTo("OPEN");

@@ -7,7 +7,7 @@ const pos = '/api/v1/vendor/pos';
 const vendor = '/api/v1/vendor';
 const reason = 'POS-019 cashier attribution acceptance';
 
-test('POS-019 through POS-024 cover cashier identity, shift review and supervised register reopening', async ({ page, browser, request }) => {
+test('POS-019 through POS-025 cover cashier identity, shift review, reopening and audited drawer access', async ({ page, browser, request }) => {
   test.setTimeout(120_000);
   const admin = await signIn(page, demo.vendorAdmin.username, demo.vendorAdmin.password);
   const staff = await apiAs(page, admin, vendor + '/employees');
@@ -301,7 +301,29 @@ test('POS-019 through POS-024 cover cashier identity, shift review and supervise
     expect(copy.status, JSON.stringify(copy.body)).toBe(200);
     expect(copy.body).toMatchObject({ id: receipt.body.id, receipt_number: receipt.body.receipt_number, copy: true });
 
+    const drawerReviewPath = session + '/drawer-review';
+    expect((await apiAs(countTill, countToken, drawerReviewPath)).status).toBe(403);
+    expect((await apiAs(page, admin, session + '/reconciliation')).status).toBe(404);
+
+    const outsider = await browser.newContext();
+    try {
+      const foreignPage = await outsider.newPage();
+      const foreign = await signIn(foreignPage, demo.vendorBAdmin.username, demo.vendorBAdmin.password);
+      for (const suffix of ['', '/reconciliation', '/drawer-review']) {
+        const denied = await apiAs(foreignPage, foreign, session + suffix);
+        expect(denied.status).toBe(404);
+        expect(JSON.stringify(denied.body)).not.toContain(username);
+      }
+    } finally {
+      await outsider.close();
+    }
+
     await page.goto('/vendor/pos/drawer-records');
+    const managerDrawer = page.getByRole('form', { name: 'Supervisor drawer review' });
+    await managerDrawer.getByLabel('Shift reference for drawer review').fill(sessionId);
+    await managerDrawer.getByRole('button', { name: 'Load cashier drawer' }).click();
+    await expect(managerDrawer.getByRole('status')).toContainText(username);
+    await expect(managerDrawer.locator('dd')).toHaveText(['10.00', '20.55', '0.00', '-20.55']);
     const reopen = page.getByRole('form', { name: 'Supervisor shift reopening' });
     await reopen.getByLabel('Previous closed shift reference').fill(sessionId);
     await reopen.getByLabel('New opening float').fill(reopenBody.openingFloat);
@@ -334,6 +356,20 @@ test('POS-019 through POS-024 cover cashier identity, shift review and supervise
     expect((await apiAs(page, admin, reopenPath, 'POST', reopenCommand)).body).toEqual(successor);
     expect((await apiAs(page, admin, successorPath)).body.state).toBe('CLOSED');
     expect((await apiAs(page, admin, reopenPath, 'POST', { ...reopenCommand, openingFloat: '1' })).status).toBe(409);
+
+    const ownerRevoked = await apiAs(page, admin, employee + '/registers', 'PUT', {
+      registerIds: [backupRegister.body.id], reason,
+    });
+    expect(ownerRevoked.status).toBe(200);
+    expect((await apiAs(countTill, countToken, session + '/reconciliation')).status).toBe(404);
+    expect((await apiAs(page, admin, drawerReviewPath)).status).toBe(404);
+    expect((await apiAs(page, admin, employee + '/registers', 'PUT', { registerIds, reason })).status).toBe(200);
+
+    expect((await apiAs(page, admin, managerRegisters, 'PUT', { registerIds: manager.registerIds, reason })).status).toBe(200);
+    reviewRegisterAssigned = false;
+    await managerDrawer.getByRole('button', { name: 'Load cashier drawer' }).click();
+    await expect(managerDrawer.getByRole('alert')).toContainText('Drawer unavailable');
+    await expect(managerDrawer.getByRole('status')).toHaveCount(0);
   } finally {
     await countContext.close();
     await context.close();

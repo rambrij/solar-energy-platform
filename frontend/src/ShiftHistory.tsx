@@ -4,9 +4,10 @@ type Filters={from:string;to:string;reference:string};
 type Shift={id:string;registerId:number;openingFloat:number;expectedCash:number|null;countedCash:number|null;variance:number|null;closedAt:string};
 type History={branchId:number;from:string;to:string;reference:string;page:number;size:number;totalElements:number;totalPages:number;items:Shift[]};
 type ReopenAttempt={reference:string;openingFloat:string;reason:string;requestId:string};
+type DrawerReview={cashier:string;registerId:number;drawer:{sessionId:string;state:string;openingFloat:number;expectedCash:number;countedCash:number|null;variance:number|null}};
 const initial:Filters={from:'',to:'',reference:''};
 const money=(value:number|null)=>value===null?'Not recorded':Number(value).toFixed(2);
-export default function ShiftHistory({disabled=false,revision='',reopenStorageKey}:{disabled?:boolean;revision?:string;reopenStorageKey?:string}){
+export default function ShiftHistory({disabled=false,revision='',reopenStorageKey,canReviewDrawer=false}:{disabled?:boolean;revision?:string;reopenStorageKey?:string;canReviewDrawer?:boolean}){
  const [reopening,setReopening]=useState(false),[reopenError,setReopenError]=useState(''),[reopened,setReopened]=useState('');
  const [attempt,setAttempt]=useState<ReopenAttempt|undefined>(()=>{try{return reopenStorageKey ? JSON.parse(sessionStorage.getItem(reopenStorageKey)??'null') : undefined;}catch{return undefined;}});
  async function reopen(event:React.FormEvent<HTMLFormElement>){
@@ -27,6 +28,20 @@ export default function ShiftHistory({disabled=false,revision='',reopenStorageKe
    }else setReopenError('Reopen outcome is uncertain. Retry the saved request.');
   }finally{setReopening(false);}
  }
+ const [drawerReference,setDrawerReference]=useState('');
+ const [drawerReview,setDrawerReview]=useState<DrawerReview>();
+ const [drawerBusy,setDrawerBusy]=useState(false),[drawerError,setDrawerError]=useState('');
+ async function loadDrawerReview(event:React.FormEvent<HTMLFormElement>){
+  event.preventDefault();
+  if(!canReviewDrawer||disabled||drawerBusy)return;
+  setDrawerReview(undefined);setDrawerError('');setDrawerBusy(true);
+  try{
+   const review:DrawerReview=await api(`/sessions/${encodeURIComponent(drawerReference.trim())}/drawer-review`);
+   if(review.drawer.sessionId!==drawerReference.trim())throw new Error('Unexpected shift reference');
+   setDrawerReview(review);
+  }catch{setDrawerError('Drawer unavailable. Check the shift reference and register assignment.');}
+  finally{setDrawerBusy(false);}
+ }
  const [filters,setFilters]=useState(initial),[applied,setApplied]=useState(initial),[history,setHistory]=useState<History>(),[busy,setBusy]=useState(false),[error,setError]=useState('');const generation=useRef(0);
  useEffect(()=>{generation.current++;setHistory(undefined);setError('');setBusy(false);return()=>{generation.current++;};},[disabled,revision]);
  function edit(key:keyof Filters,value:string){generation.current++;setFilters(previous=>({...previous,[key]:value}));setHistory(undefined);setError('');}
@@ -43,6 +58,18 @@ export default function ShiftHistory({disabled=false,revision='',reopenStorageKe
  <label>Closed from date (UTC)<input type="date" value={filters.from} disabled={busy||disabled} onChange={e=>edit('from',e.target.value)}/></label>
  <label>Closed to date (UTC)<input type="date" value={filters.to} disabled={busy||disabled} onChange={e=>edit('to',e.target.value)}/></label>
  <button disabled={busy||disabled}>{busy?'Loading closed shifts...':'Load my closed shifts'}</button></form><p className="bill-hint">Default: last 30 UTC days by close time. Choose earlier dates for older shifts. Open and awaiting-review shifts are excluded.</p>{error&&<p role="alert">{error}</p>}
+ {canReviewDrawer&&<form className="history-filters" aria-label="Supervisor drawer review" onSubmit={loadDrawerReview}>
+  <h3>Review a cashier drawer</h3>
+  <label>Shift reference for drawer review<input required value={drawerReference} maxLength={36} disabled={disabled||drawerBusy}
+   onChange={event=>{setDrawerReference(event.target.value);setDrawerReview(undefined);setDrawerError('');}}/></label>
+  <button disabled={disabled||drawerBusy||!drawerReference.trim()}>Load cashier drawer</button>
+  {drawerError&&<p role="alert">{drawerError}</p>}
+  {drawerReview&&<div role="status"><p>Register {drawerReview.registerId} · Cashier {drawerReview.cashier} · {drawerReview.drawer.state}</p>
+   <dl><dt>Opening float</dt><dd>{money(drawerReview.drawer.openingFloat)}</dd>
+    <dt>Expected drawer cash</dt><dd>{money(drawerReview.drawer.expectedCash)}</dd>
+    <dt>Counted drawer cash</dt><dd>{money(drawerReview.drawer.countedCash)}</dd>
+    <dt>Cash variance</dt><dd>{money(drawerReview.drawer.variance)}</dd></dl></div>}
+ </form>}
  {reopenStorageKey&&<form className="history-filters" aria-label="Supervisor shift reopening" onSubmit={reopen}>
   <h3>Reopen a register</h3>
   <p>Open a new shift on the same register under your account. The previous drawer count stays in history.</p>

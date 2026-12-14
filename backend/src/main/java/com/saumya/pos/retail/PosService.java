@@ -527,6 +527,27 @@ public class PosService {
         requireAssignedRegisterScope(s,"POS_VIEW");
         return reconciliationInternal(s,id);
     }
+    public record DrawerReview(String cashier,long registerId,Reconciliation drawer) {}
+
+    @Transactional
+    public DrawerReview reviewDrawer(Scope reviewer,String sessionId) {
+        authorize(reviewer,reviewer.cashier(),"POS_VIEW","POS_REPORT_VIEW");
+        catalogue.requirePosStockLocation(reviewer.tenant(),reviewer.branch());
+        var shift=one("""
+            SELECT p.cashier,p.register_id
+            FROM pos_sessions p
+            JOIN employee_register_assignments assignment
+              ON assignment.tenant_id=p.tenant_id AND assignment.branch_id=p.branch_id
+             AND assignment.register_id=p.register_id AND assignment.username=? AND assignment.active=TRUE
+            WHERE p.tenant_id=? AND p.branch_id=? AND p.id=?
+            FOR UPDATE
+            """,reviewer.cashier(),reviewer.tenant(),reviewer.branch(),sessionId);
+        String cashier=(String)shift.get("cashier");
+        var drawer=reconciliationInternal(new Scope(reviewer.tenant(),reviewer.branch(),cashier),sessionId);
+        audit(reviewer,"SUPERVISOR_DRAWER_VIEW",sessionId);
+        return new DrawerReview(cashier,((Number)shift.get("register_id")).longValue(),drawer);
+    }
+
     private Reconciliation reconciliationInternal(Scope s,String id) {
         var shift=one("SELECT p.state,p.opening_float,p.counted_cash,p.register_id FROM pos_sessions p JOIN employee_register_assignments a ON a.tenant_id=p.tenant_id AND a.branch_id=p.branch_id AND a.username=p.cashier AND a.register_id=p.register_id AND a.active=TRUE WHERE p.tenant_id=? AND p.branch_id=? AND p.cashier=? AND p.id=? FOR UPDATE",
             s.tenant,s.branch,s.cashier,id);

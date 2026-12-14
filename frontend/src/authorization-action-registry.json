@@ -2495,6 +2495,19 @@
       "backendOperation": "GET /api/v1/vendor/pos/sessions/history"
     },
     {
+      "id": "pos-supervisor-drawer-review",
+      "component": "ShiftHistory.tsx",
+      "trigger": "submit",
+      "method": "GET",
+      "endpoint": "/api/v1/vendor/pos/sessions/{id}/drawer-review",
+      "permissions": [
+        "POS_VIEW",
+        "POS_REPORT_VIEW"
+      ],
+      "actor": "VENDOR",
+      "backendOperation": "GET /api/v1/vendor/pos/sessions/{id}/drawer-review"
+    },
+    {
       "id": "pos-shift-reopen",
       "component": "ShiftHistory.tsx",
       "trigger": "submit",
@@ -4135,6 +4148,12 @@
     }
   ],
   "buttons": [
+    {
+      "id": "pos-supervisor-drawer-review",
+      "component": "ShiftHistory.tsx",
+      "trigger": "submit",
+      "backendOperation": "GET /api/v1/vendor/pos/sessions/{id}/drawer-review"
+    },
     {
       "id": "pos-shift-reopen",
       "component": "ShiftHistory.tsx",

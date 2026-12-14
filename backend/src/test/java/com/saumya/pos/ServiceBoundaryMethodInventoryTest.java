@@ -87,13 +87,13 @@ class ServiceBoundaryMethodInventoryTest {
             .as("all concrete Spring service implementations with public methods are reconciled")
             .hasSizeGreaterThan(40);
         assertThat(inventory)
-            .as("the inventory must reconcile all 90 managed component entries, including internal-only entries")
-            .hasSize(90);
+            .as("the inventory must reconcile all 91 managed component entries, including internal-only entries")
+            .hasSize(91);
         int documentedPublicMethodCount = inventory.values().stream()
             .mapToInt(entry -> entry.methods().size()).sum();
         assertThat(documentedPublicMethodCount)
             .as("overloaded public methods must be counted independently")
-            .isEqualTo(411);
+            .isEqualTo(412);
     }
 
     private static List<String> publicMethods(Class<?> type) {
@@ -255,7 +255,7 @@ class ServiceBoundaryMethodInventoryTest {
             .as("§4 must reconcile every SVC/EVID component row with §9")
             .containsExactlyInAnyOrderEntriesOf(expectedComponents);
 
-        // Check all 411 crosswalk entries by their exact component and evidence
+        // Check all 412 crosswalk entries by their exact component and evidence
         // IDs, not merely by row count and method name.
         Map<String, String> actualMethods = new LinkedHashMap<>();
         var rowPattern = java.util.regex.Pattern.compile(
@@ -276,13 +276,13 @@ class ServiceBoundaryMethodInventoryTest {
                 .isNull();
         }
 
-        assertThat(expectedMethodCount).isEqualTo(411);
+        assertThat(expectedMethodCount).isEqualTo(412);
         assertThat(expectedMethods)
-            .as("§9 must contain exactly 411 public method entries")
-            .hasSize(411);
+            .as("§9 must contain exactly 412 public method entries")
+            .hasSize(412);
         assertThat(actualMethods)
-            .as("§5 must map all 411 methods to the correct SVC/EVID pair")
-            .hasSize(411)
+            .as("§5 must map all 412 methods to the correct SVC/EVID pair")
+            .hasSize(412)
             .containsExactlyInAnyOrderEntriesOf(expectedMethods);
     }
 
@@ -312,7 +312,7 @@ class ServiceBoundaryMethodInventoryTest {
 
         assertThat(rowCount)
             .as("every public method crosswalk row must declare a coverage interpretation")
-            .isEqualTo(411);
+            .isEqualTo(412);
         assertThat(unverifiedCount)
             .as("every public method must have method-specific or source-backed accepted evidence; unverified shared references cannot be counted")
             .isZero();

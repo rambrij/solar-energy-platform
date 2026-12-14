@@ -6379,12 +6379,12 @@ class RuntimeAuthorizationPersistedRoleTest {
         // Branch B shares the tenant and role catalogue, but not the branch's
         // register, session, drawer or variance-review selectors.
         db.update("INSERT INTO branches(id,tenant_id,name) VALUES(91003,91001,'Runtime Shift Review Branch B')");
-        db.update("INSERT INTO registers(id,tenant_id,branch_id) VALUES(910910011,91001,91001),(910910012,91001,91001),(910910013,91001,91003)");
         db.update("""
             INSERT INTO pos_stock_locations(tenant_id,branch_id,stock_location_id,location_code,display_name,active)
             VALUES(91001,91001,91001,'POS_DEFAULT','Runtime shift review branch A',TRUE),
                   (91001,91003,91003,'POS_DEFAULT','Runtime shift review branch B',TRUE)
             """);
+        db.update("INSERT INTO registers(id,tenant_id,branch_id) VALUES(910910011,91001,91001),(910910012,91001,91001),(910910013,91001,91003)");
 
         Long ownerRoleId = db.queryForObject(
             "SELECT id FROM vendor_roles WHERE tenant_id=91001 AND role_key='runtime-matrix-viewer'",

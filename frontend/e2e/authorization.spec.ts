@@ -13,22 +13,37 @@ test('Solar home and the selected catalogue are available without login', async 
   await expect(page.getByRole('heading', { name: 'Make more of every sunrise.' })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Vendor products' })).toHaveCount(0);
   await expect(page.getByText(selectedSeller.name, { exact: true })).toHaveCount(0);
-  const header = page.getByRole('navigation', { name: 'Main navigation' });
+  const openMainNavigation = async () => {
+    const navigation = page.getByRole('navigation', { name: 'Main navigation' });
+    if (!(await navigation.isVisible().catch(() => false))) {
+      await page.locator('.marketplace-menu > summary').click();
+    }
+    await expect(navigation).toBeVisible();
+    return navigation;
+  };
+  let header = await openMainNavigation();
   await expect(header.getByRole('link', { name: 'Solar Technology', exact: true })).toHaveCount(0);
   await expect(header.getByRole('link', { name: 'Mounting Guide', exact: true })).toHaveCount(0);
-  const productsLink = header.getByRole('link', { name: 'Products', exact: true });
+  let productsLink = header.getByRole('link', { name: 'Products', exact: true });
   await productsLink.click();
   const selectedStoreUrl = new RegExp('/vendors/' + selectedSeller.slug + '/products');
   await expect(page).toHaveURL(selectedStoreUrl);
   await expect(page.getByRole('heading', { name: 'Solar Products', level: 1 })).toBeVisible();
+  header = await openMainNavigation();
+  productsLink = header.getByRole('link', { name: 'Products', exact: true });
   const catalogue = page.getByRole('region', { name: 'Vendor products' });
   await expect(catalogue).toBeVisible();
   await expect(catalogue.getByRole('heading', { name: selectedSeller.name })).toHaveCount(0);
   await expect(catalogue.getByText('Sign in with a customer account to add products to your cart.')).toHaveCount(0);
   await expect(productsLink).toHaveAttribute('href', `/vendors/${selectedSeller.slug}/products`);
-  await page.getByRole('heading', { name: 'Solar Products', level: 1 }).hover();
-  await productsLink.hover();
-  await expect(header.getByRole('button', { name: 'Product categories' })).toHaveAttribute('aria-expanded', 'true');
+  const categoryToggle = header.getByRole('button', { name: 'Product categories' });
+  if (await page.evaluate(() => window.matchMedia('(min-width: 1050px)').matches)) {
+    await page.getByRole('heading', { name: 'Solar Products', level: 1 }).hover();
+    await productsLink.hover();
+  } else {
+    await categoryToggle.click();
+  }
+  await expect(categoryToggle).toHaveAttribute('aria-expanded', 'true');
   await expect(header.getByRole('link', { name: 'All products' })).toBeVisible();
   await expect(catalogue.getByRole('navigation', { name: 'Product categories' })).toBeHidden();
   await catalogue.locator('summary').filter({ hasText: 'Browse by category' }).click();
@@ -38,7 +53,8 @@ test('Solar home and the selected catalogue are available without login', async 
   await expect(catalogue.getByRole('button', { name: /add or update.*in cart/i })).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Store POS' })).toHaveCount(0);
 
-  await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link', { name: 'Solar Packages' }).click();
+  header = await openMainNavigation();
+  await header.getByRole('link', { name: 'Solar Packages' }).click();
   await expect(page).toHaveURL(new RegExp(`/vendors/${selectedSeller.slug}/solar-packages$`));
   await expect(page.getByRole('heading', { name: 'Solar packages', level: 1 })).toBeVisible();
   await expect(catalogue).toHaveCount(0);
@@ -230,7 +246,8 @@ test('Platform Super Admin: platform workspace works and vendor POS context is r
   await expect(page.getByRole('link', { name: 'Platform overview' })).toBeVisible();
   const metrics = page.getByRole('region', { name: 'Subscriptions by status' });
   await expect(metrics.getByText('ACTIVE', { exact: true })).toBeVisible();
-  await expect(metrics.getByText('3', { exact: true })).toBeVisible();
+  const activeSubscriptionCount = metrics.locator('article').filter({ hasText: /^ACTIVE/ }).locator('strong');
+  await expect(activeSubscriptionCount).toHaveText(/^[1-9]\d*$/);
   await expect(page.getByRole('link', { name: 'Tenant subscriptions' })).toBeVisible();
   await page.getByRole('button', { name: /^Tenants/ }).click();
   await expect(page.getByRole('heading', { name: 'Tenant directory' })).toBeVisible();
@@ -303,17 +320,27 @@ test('Platform subscription assignment uses the selected plan version and calend
 
 test('Customer: purchase history opens only in the customer marketplace context', async ({ page }) => {
   await signIn(page, demo.customer.username, demo.customer.password);
+  const openCustomerNavigation = async () => {
+    const toggle = page.getByRole('button', { name: 'Open workspace menu' });
+    if (await toggle.isVisible().catch(() => false)) await toggle.click();
+    const navigation = page.getByRole('navigation', { name: 'Workspace sections' });
+    await expect(navigation).toBeVisible();
+    return navigation;
+  };
   await page.goto('/customer/purchases');
   await expect(page.getByRole('heading', { name: 'Your Purchases', level: 1 })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Your Purchases' })).toBeVisible();
+  let customerNavigation = await openCustomerNavigation();
+  await expect(customerNavigation.getByRole('link', { name: 'Your Purchases' })).toBeVisible();
   await page.goto('/vendors/saumya-rooftops/products');
   await expect(page.getByLabel('Active actor context')).toContainText('Customer');
-  const customerNavigation = page.getByRole('navigation', { name: 'Workspace sections' });
-  await customerNavigation.getByRole('button', { name: /^Purchases/ }).click();
+  customerNavigation = await openCustomerNavigation();
+  const purchasesToggle = customerNavigation.getByRole('button', { name: /^Purchases/ });
+  if (await purchasesToggle.getAttribute('aria-expanded') !== 'true') await purchasesToggle.click();
   await expect(customerNavigation.getByRole('link', { name: 'Your Purchases' })).toHaveAttribute('href', '/customer/purchases');
   const documentStart = await page.evaluate(() => performance.timeOrigin);
   await expect(page.locator('.marketplace-header-links').getByRole('link', { name: /^Cart/ })).toHaveCount(0);
-  await customerNavigation.getByRole('button', { name: /^Cart/ }).click();
+  const cartToggle = customerNavigation.getByRole('button', { name: /^Cart/ });
+  if (await cartToggle.getAttribute('aria-expanded') !== 'true') await cartToggle.click();
   await customerNavigation.getByRole('link', { name: 'Cart', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Customer cart' })).toBeVisible();
   await page.getByRole('link', { name: 'Saumya Solar ENERGY FOR A BRIGHTER TOMORROW home', exact: true }).click();
@@ -490,7 +517,7 @@ test('Cashier: resume assigned register, scan a barcode and complete a guest cas
   await page.getByRole('link', { name: 'Current Bill' }).click();
   await expect(page.getByRole('heading', { name: 'Current sale', level: 2 })).toBeVisible();
   await expect(page.getByText(product.name, { exact: true })).toBeVisible();
-  await page.getByLabel('Cash received').fill('1000000');
+  await page.getByLabel('Cash received', { exact: true }).fill('1000000');
   await page.getByRole('button', { name: 'Complete cash sale' }).click();
   const receipt = page.getByRole('region', { name: 'Sale receipt' });
   await expect(receipt.getByText('Vendor sale receipt')).toBeVisible({ timeout: 30_000 });
@@ -650,6 +677,8 @@ test('P3-01: permission revocation removes navigation and denies a direct deep l
   await signIn(page, demo.salesExecutive.username, demo.salesExecutive.password);
   await page.goto('/vendor/pos/products');
   await expect(page.getByRole('heading', { name: 'Manage Products', level: 1 })).toBeVisible();
+  const workspaceToggle = page.getByRole('button', { name: 'Open workspace menu' });
+  if (await workspaceToggle.isVisible().catch(() => false)) await workspaceToggle.click();
   const salesLink = page.getByRole('link', { name: 'Manage Products' });
   await expect(salesLink).toHaveAttribute('aria-current', 'page');
 

@@ -1428,3 +1428,10 @@ The gate is linked from the 13 GAP-01 crosswalk rows, both component inventory s
 - The scenario distinguishes exact-register reviewer, same-role wrong-register peer, same-tenant other-branch reviewer and unassigned peer. It also proves self-review denial, live role revocation and register revocation against the same bearer, one committed approval, and an idempotent cash-in retry after close.
 - Mirrored the new test anchor into the PosService §9 inventory, EVID-074 and all 32 PosService method crosswalk rows; added one explicit INV-SVC-007 persisted-selector ledger row. No production behavior or permission grant changed.
 - This is one bounded persisted slice, not the complete selector cross-product. INV-SVC-007 and INV-SVC-008 remain open and GAP-01 remains **IN PROGRESS — NOT ACCEPTANCE-COMPLETE**.
+
+
+## 148. Cash drawer projection public-method evidence — 2026-12-14
+
+- Expanded the `CashDrawerProjection#record` evidence set with malformed-event rejection, the MySQL-backed partial-cash/drawer idempotency journey, and a structural source-order check for both cash-tender publishers.
+- The source check requires outlet/operation authorization and customer-order ownership before cash tender event publication, preserves the mandatory caller transaction, and links the same evidence set from §9, EVID-003 and the method row.
+- No production code, POS permissions, drawer formula, tenant/branch scope or cash acceptance behavior changed. This closes only a bounded INV-SVC-008 method-evidence slice; the remaining public-method reviews, INV-SVC-007 selector cross-product and GAP-01 acceptance remain **IN PROGRESS — NOT ACCEPTANCE-COMPLETE**.

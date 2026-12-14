@@ -195,7 +195,7 @@ export default function App() {
     <RouteOutlet id="cashier-sales-insights" mode="pos"><CashierSalesInsights/></RouteOutlet>
     <RouteOutlet id="vendor-invoices" mode="pos"><VendorInvoiceRegister/></RouteOutlet>
     <RouteOutlet id="vendor-reports" mode="pos"><VendorTenantReports/></RouteOutlet>
-    <RouteOutlet id="shift-history" mode="pos"><ShiftHistory revision={String(drawerRevision)}/></RouteOutlet>
+    <RouteOutlet id="shift-history" mode="pos"><ShiftHistory key={account?.membershipId} revision={String(drawerRevision)} reopenStorageKey={account && has('POS_SESSION_REOPEN') ? `pos-shift-reopen:${account.tenantId}:${account.branchId}:${account.username}` : undefined}/></RouteOutlet>
     {account?.permissions.some(permission=>['PRODUCT_VIEW','PRODUCT_CREATE','PRODUCT_UPDATE'].includes(permission))&&<RouteOutlet id="category-management" mode="pos"><CategoryManager onChanged={()=>setCatalogueRevision(value=>value+1)}/></RouteOutlet>}
     {account?.permissions.some(permission=>['PRODUCT_VIEW','PRODUCT_CREATE','PRODUCT_UPDATE'].includes(permission))&&<RouteOutlet id="product-management" mode="pos"><ProductManager onChanged={()=>setCatalogueRevision(value=>value+1)}/></RouteOutlet>}
     {account?.permissions.some(permission=>['PRODUCT_VIEW','PRODUCT_CREATE','PRODUCT_UPDATE'].includes(permission))&&<RouteOutlet id="solar-package-management" mode="pos"><SolarPackageManager/></RouteOutlet>}

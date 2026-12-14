@@ -29,7 +29,10 @@ public class PosService {
     }
     public record Scope(long tenant, long branch, String cashier) {}
     public record OpenSession(@Positive long registerId, @NotNull @DecimalMin("0.00") @Digits(integer=12,fraction=2) BigDecimal openingFloat) {}
-    public record ReopenSession(@NotNull @DecimalMin("0.00") @Digits(integer=12,fraction=2) BigDecimal openingFloat, @NotBlank @Size(max=250) String reason) {}
+    public record ReopenSession(@NotNull @DecimalMin("0.00") @Digits(integer=12,fraction=2) BigDecimal openingFloat,
+                                @NotBlank @Size(max=250) String reason, UUID requestId) {
+        public ReopenSession(BigDecimal openingFloat, String reason) { this(openingFloat, reason, null); }
+    }
     public enum MovementType { CASH_IN, CASH_OUT, SAFE_DROP }
     public record CashMovement(
         @NotNull MovementType type,
@@ -149,13 +152,30 @@ public class PosService {
         long register=((Number)prior.get("register_id")).longValue();
         one("SELECT id FROM registers WHERE tenant_id=? AND branch_id=? AND id=? FOR UPDATE",s.tenant(),s.branch(),register);
         requireAssignedRegister(s,register);
+        String reason=request.reason().strip();
+        String correlation=previousSessionId+":"+Objects.requireNonNullElseGet(request.requestId(),UUID::randomUUID);
+        if(request.requestId()!=null) {
+            var recorded=db.queryForList("""
+                SELECT p.id,p.opening_float,e.reason
+                FROM vendor_access_audit_events e JOIN pos_sessions p
+                  ON p.tenant_id=e.tenant_id AND p.id=e.resource_id AND p.cashier=e.actor_username
+                WHERE e.tenant_id=? AND e.actor_username=? AND e.action='SESSION_REOPENED'
+                  AND e.resource_type='POS_SESSION' AND e.correlation_id=? AND p.branch_id=? AND p.register_id=?
+                """,s.tenant(),s.cashier(),correlation,s.branch(),register);
+            if(!recorded.isEmpty()) {
+                var saved=recorded.getFirst();
+                if(request.openingFloat().compareTo((BigDecimal)saved.get("opening_float"))!=0||!reason.equals(saved.get("reason")))
+                    fail("Reopen request ID already used with a different float or reason");
+                return Map.of("id",saved.get("id"),"previousSessionId",previousSessionId);
+            }
+        }
         if(!db.queryForList("SELECT id FROM pos_sessions WHERE tenant_id=? AND register_id=? AND state IN ('OPEN','CLOSING')",
             s.tenant(),register).isEmpty())fail("Register already occupied");
         requireCapacityForAnotherShift(s);
         String id=UUID.randomUUID().toString();
         insertOpenSession(s,id,register,request.openingFloat());
-        db.update("INSERT INTO vendor_access_audit_events(tenant_id,actor_username,resource_type,resource_id,action,reason) VALUES(?,?,?,?,?,?)",
-            s.tenant(),s.cashier(),"POS_SESSION",id,"SESSION_REOPENED",request.reason().strip());
+        db.update("INSERT INTO vendor_access_audit_events(tenant_id,actor_username,resource_type,resource_id,action,reason,correlation_id) VALUES(?,?,?,?,?,?,?)",
+            s.tenant(),s.cashier(),"POS_SESSION",id,"SESSION_REOPENED",reason,correlation);
         audit(s,"SESSION_REOPEN",id);
         return Map.of("id",id,"previousSessionId",previousSessionId);
     }

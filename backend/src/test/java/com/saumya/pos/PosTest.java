@@ -1385,7 +1385,9 @@ class PosTest {
   assertThatThrownBy(()->asScope(cashier,()->service.reopen(cashier,session,new PosService.ReopenSession(BigDecimal.TEN,"Supervisor approved reopen"))))
     .isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
   var manager=supervisor("manager");
-  Map<String,Object> reopened=asScope(manager,()->service.reopen(manager,session,new PosService.ReopenSession(new BigDecimal("20"),"Drawer inspected and approved")));
+  var request=new PosService.ReopenSession(new BigDecimal("20"),"Drawer inspected and approved",UUID.randomUUID());
+  Map<String,Object> reopened=asScope(manager,()->service.reopen(manager,session,request));
+  assertThat(asScope(manager,()->service.reopen(manager,session,request))).isEqualTo(reopened);
   String newSession=(String)reopened.get("id");
   assertThat(newSession).isNotEqualTo(session);
   assertThat(db.queryForObject("SELECT state FROM pos_sessions WHERE id=?",String.class,session)).isEqualTo("CLOSED");
@@ -1393,6 +1395,12 @@ class PosTest {
   assertThat(db.queryForObject("SELECT cashier FROM pos_sessions WHERE id=?",String.class,newSession)).isEqualTo("manager");
   assertThat(db.queryForObject("SELECT register_id FROM pos_sessions WHERE id=?",Long.class,newSession)).isEqualTo(1L);
   assertThat(db.queryForObject("SELECT COUNT(*) FROM vendor_access_audit_events WHERE tenant_id=1 AND resource_id=? AND reason=?",Integer.class,newSession,"Drawer inspected and approved")).isEqualTo(1);
+  assertThat(db.queryForObject("SELECT correlation_id FROM vendor_access_audit_events WHERE resource_id=? AND action='SESSION_REOPENED'",String.class,newSession))
+    .isEqualTo(session+":"+request.requestId());
+  asScope(manager,()->service.close(manager,newSession,new BigDecimal("20")));
+  assertThat(asScope(manager,()->service.reopen(manager,session,request))).isEqualTo(reopened);
+  assertThatThrownBy(()->asScope(manager,()->service.reopen(manager,session,new PosService.ReopenSession(BigDecimal.ZERO,request.reason(),request.requestId()))))
+    .isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
   assertThatThrownBy(()->asScope(a,()->service.cashMovement(a,session,"closed-till",movement(PosService.MovementType.CASH_IN,"1","Closed drawer"))))
     .isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
  }

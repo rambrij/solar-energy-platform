@@ -7,7 +7,7 @@ const pos = '/api/v1/vendor/pos';
 const vendor = '/api/v1/vendor';
 const reason = 'POS-019 cashier attribution acceptance';
 
-test('POS-019 through POS-023 cover cashier identity, register occupancy and independently reviewed shift close', async ({ page, browser, request }) => {
+test('POS-019 through POS-024 cover cashier identity, shift review and supervised register reopening', async ({ page, browser, request }) => {
   test.setTimeout(120_000);
   const admin = await signIn(page, demo.vendorAdmin.username, demo.vendorAdmin.password);
   const staff = await apiAs(page, admin, vendor + '/employees');
@@ -288,6 +288,52 @@ test('POS-019 through POS-023 cover cashier identity, register occupancy and ind
     await expect(closePanel.locator('dd')).toHaveText(['0.00', '0.00', '0.00']);
     const closed = await apiAs(countTill, countToken, pos + '/sessions/' + additional.body.id + '/close-status');
     expect(closed.body).toMatchObject({ state: 'CLOSED', expectedCash: 0, countedCash: 0, variance: 0 });
+
+    const reopenPath = session + '/reopen';
+    const reopenBody = { openingFloat: '7.25', reason: 'Supervisor inspected the drawer', requestId: randomUUID() };
+    expect((await apiAs(countTill, countToken, reopenPath, 'POST', reopenBody)).status).toBe(403);
+    await countTill.goto('/vendor/pos/drawer-records');
+    await expect(countTill.getByRole('heading', { name: 'My closed shifts' })).toBeVisible();
+    await expect(countTill.getByRole('form', { name: 'Supervisor shift reopening' })).toHaveCount(0);
+    const receiptPath = pos + '/receipts/' + receipt.body.id + '/reprint';
+    expect((await apiAs(countTill, countToken, receiptPath, 'POST', {})).status).toBe(403);
+    const copy = await apiAs(page, admin, receiptPath, 'POST', {});
+    expect(copy.status, JSON.stringify(copy.body)).toBe(200);
+    expect(copy.body).toMatchObject({ id: receipt.body.id, receipt_number: receipt.body.receipt_number, copy: true });
+
+    await page.goto('/vendor/pos/drawer-records');
+    const reopen = page.getByRole('form', { name: 'Supervisor shift reopening' });
+    await reopen.getByLabel('Previous closed shift reference').fill(sessionId);
+    await reopen.getByLabel('New opening float').fill(reopenBody.openingFloat);
+    await reopen.getByLabel('Supervisor reopening reason').fill(reopenBody.reason);
+    await page.route('**' + reopenPath, async route => {
+      const response = await route.fetch();
+      await route.fulfill({ response, json: {} });
+    }, { times: 1 });
+    await reopen.getByRole('button', { name: 'Reopen register as a new shift' }).click();
+    await expect(reopen.getByRole('alert')).toHaveText('Reopen outcome is uncertain. Retry the saved request.');
+    await page.reload();
+    const reopenedResponse = page.waitForResponse(response => response.url().endsWith(reopenPath));
+    await reopen.getByRole('button', { name: 'Retry same reopen request' }).click();
+    const reopenResult = await reopenedResponse;
+    expect(reopenResult.status(), await reopenResult.text()).toBe(200);
+    const successor = await reopenResult.json();
+    expect(successor.previousSessionId).toBe(sessionId);
+    expect(successor.id).not.toBe(sessionId);
+    await expect(reopen.getByRole('status')).toContainText(successor.id);
+    const successorPath = pos + '/sessions/' + successor.id;
+    const newShift = await apiAs(page, admin, successorPath);
+    expect(newShift.status).toBe(200);
+    expect(newShift.body).toMatchObject({ registerId: register.body.id, openingFloat: 7.25, state: 'OPEN' });
+    expect((await apiAs(countTill, countToken, successorPath)).status).toBe(404);
+    expect((await apiAs(countTill, countToken, session + '/close-status')).body).toEqual(approved.body);
+    expect((await apiAs(page, admin, successorPath + '/close', 'POST', {
+      countedCash: '7.25', requestId: randomUUID(),
+    })).status).toBe(200);
+    const reopenCommand = reopenResult.request().postDataJSON();
+    expect((await apiAs(page, admin, reopenPath, 'POST', reopenCommand)).body).toEqual(successor);
+    expect((await apiAs(page, admin, successorPath)).body.state).toBe('CLOSED');
+    expect((await apiAs(page, admin, reopenPath, 'POST', { ...reopenCommand, openingFloat: '1' })).status).toBe(409);
   } finally {
     await countContext.close();
     await context.close();

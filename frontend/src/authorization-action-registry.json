@@ -2495,6 +2495,18 @@
       "backendOperation": "GET /api/v1/vendor/pos/sessions/history"
     },
     {
+      "id": "pos-shift-reopen",
+      "component": "ShiftHistory.tsx",
+      "trigger": "submit",
+      "method": "POST",
+      "endpoint": "/api/v1/vendor/pos/sessions/{id}/reopen",
+      "permissions": [
+        "POS_SESSION_REOPEN"
+      ],
+      "actor": "VENDOR",
+      "backendOperation": "POST /api/v1/vendor/pos/sessions/{id}/reopen"
+    },
+    {
       "id": "pos-stock-list",
       "component": "StockReceiving.tsx",
       "trigger": "load",
@@ -4123,6 +4135,12 @@
     }
   ],
   "buttons": [
+    {
+      "id": "pos-shift-reopen",
+      "component": "ShiftHistory.tsx",
+      "trigger": "submit",
+      "backendOperation": "POST /api/v1/vendor/pos/sessions/{id}/reopen"
+    },
     {
       "id": "customer-confirm-survey",
       "component": "CustomerRequests.tsx",

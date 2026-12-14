@@ -1049,6 +1049,26 @@ class PosTest {
   assertThat(db.queryForObject("SELECT state FROM vendor_payment_attempts WHERE id=?",String.class,attempt.attemptId())).isEqualTo("PENDING_VERIFICATION");
   assertThat(db.queryForObject("SELECT status FROM orders WHERE id=?",String.class,draft.id())).isEqualTo("DRAFT");
  }
+ @Test void providerReconciliationRejectsRevokedOriginalRegisterBeforeProviderLookup() throws Exception {
+  enableTerminal();
+  update("INSERT INTO registers(id,tenant_id,branch_id) VALUES(3,1,1)");
+  assignRegister("alice",1,1,3);
+  var draft=as("alice",()->checkout.pos("alice","provider-reconcile-revoked-register",posDraft()));
+  var attempt=terminal("alice",draft.id(),"CARD");
+  update("UPDATE employee_register_assignments SET active=FALSE,revoked_by='alice',revoked_at=CURRENT_TIMESTAMP WHERE tenant_id=1 AND username='alice' AND register_id=1");
+
+  String path="/api/v1/vendor/pos/sales/"+draft.id()+"/tenders/"+attempt.attemptId()+"/reconcile";
+  mvc.perform(post(path).with(csrf()).with(bearer("alice","StaffPasswordForTests")))
+    .andExpect(status().isNotFound());
+
+  assertThat(db.queryForObject("SELECT state FROM vendor_payment_attempts WHERE id=?",String.class,attempt.attemptId())).isEqualTo("PENDING_VERIFICATION");
+  assertThat(db.queryForObject("SELECT provider_reference FROM vendor_payment_attempts WHERE id=?",String.class,attempt.attemptId())).isEqualTo(attempt.reference());
+  assertThat(db.queryForObject("SELECT evidence_reference FROM vendor_payment_attempts WHERE id=?",String.class,attempt.attemptId())).isNull();
+  assertThat(db.queryForObject("SELECT review_reason FROM vendor_payment_attempts WHERE id=?",String.class,attempt.attemptId())).isNull();
+  assertThat(db.queryForObject("SELECT status FROM orders WHERE id=?",String.class,draft.id())).isEqualTo("DRAFT");
+  assertThat(db.queryForObject("SELECT COUNT(*) FROM pos_audit WHERE action='TERMINAL_PROVIDER_RECONCILE'",Integer.class)).isZero();
+  assertThat(db.queryForObject("SELECT COUNT(*) FROM inventory_ledger WHERE order_id=?",Integer.class,draft.id())).isZero();
+ }
  @Test void terminalReviewApiRequiresIndependentPermissionCsrfAndSafeEvidence() throws Exception {
   enableTerminal();var draft=as("alice", () -> checkout.pos("alice","terminal-review-api",posDraft()));var attempt=terminal("alice",draft.id(),"CARD");String path="/api/v1/vendor/pos/payments/review/"+draft.id();String body="{\"attemptId\":\""+attempt.attemptId()+"\",\"decision\":\"CONFIRM\",\"reference\":\"terminal-123\",\"evidence\":\"proof-123\",\"reason\":\"Verified original vendor account and full amount\"}";
   mvc.perform(get(path).with(user("manager").authorities(()->"POS_VIEW"))).andExpect(status().isForbidden());mvc.perform(post(path).with(user("manager").authorities(()->"POS_TENDER_MANUAL_VERIFY")).contentType("application/json").content(body)).andExpect(status().isForbidden());

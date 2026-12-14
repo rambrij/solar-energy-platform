@@ -2836,6 +2836,7 @@ class ServiceBoundaryMethodInventoryTest {
             "cashTenderService.tender(",
             "finalizeService.finalizeTenders(",
             "unknownService.unknown(",
+            "reconcileService.reconcileProvider(",
             "POS_TENDER_EXTERNAL_RECORD",
             "POS_TENDER_CASH_RECORD",
             "assertDenied(",
@@ -2865,6 +2866,14 @@ class ServiceBoundaryMethodInventoryTest {
             "PaymentCheckoutService#unknown must require its external-tender grant before order lookup",
             "retail.authorize(scope, username, \"POS_VIEW\", \"POS_TENDER_EXTERNAL_RECORD\")",
             "var order = owned(username, id, false);");
+
+        int reconcileStart = service.indexOf("public View reconcileProvider(", unknownStart);
+        assertThat(reconcileStart).isGreaterThan(unknownStart);
+        assertInSourceOrder(service.substring(reconcileStart, reviewStart),
+            "PaymentCheckoutService#reconcileProvider must require its external-tender grant before order or tender lookup",
+            "retail.authorize(scope, username, \"POS_VIEW\", \"POS_TENDER_EXTERNAL_RECORD\")",
+            "var order = owned(username, id, false);",
+            "var attempt = tenders(order)");
 
         String persistedTest = referencedTestBody(Files.readString(runtimeFile),
             "persistedRoleIsBoundToSameTenantBranchAndAssignedRegisterResources");

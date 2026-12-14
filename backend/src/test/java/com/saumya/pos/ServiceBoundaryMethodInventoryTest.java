@@ -6341,10 +6341,17 @@ class ServiceBoundaryMethodInventoryTest {
                 .findFirst().orElseThrow(() -> new AssertionError("Missing method row " + method));
             String[] cells = row.split("\\|", -1);
             assertThat(cells).hasSize(7);
-            assertThat(cells[4]).contains("DraftRecoveryServiceTest#", "OnlineReceiptService");
+            if (method.startsWith("DraftRecoveryService#")) {
+                assertThat(cells[4]).contains("DraftRecoveryServiceTest#", callerGate);
+            } else {
+                assertThat(cells[4]).contains(
+                    "OnlineReceiptServiceAuthorizationBoundaryTest#",
+                    "OnlineReceiptServiceTest#invalidReferencesStopBeforeIdentityOrPersistence",
+                    "OnlineReceiptServiceTest#missingOrUnpaidOrderCannotReadLinesOrInvoices",
+                    "OnlineReceiptServiceTest#readsSavedAmountsAndOnlyCopiesWriteCustomerScopedAudit",
+                    receiptCallerGate);
+            }
             assertThat(cells[5]).doesNotContain(structuralGate);
-            if (method.startsWith("DraftRecoveryService#")) assertThat(cells[4]).contains(callerGate);
-            else assertThat(cells[4]).contains(receiptCallerGate);
         }
         for (String evidenceId : List.of("EVID-040", "EVID-041")) {
             String evidence = rows.stream()

@@ -1381,3 +1381,10 @@ The gate is linked from the 13 GAP-01 crosswalk rows, both component inventory s
 - Added executable sole-consumer/call-site proof for the three public CustomerEmailVerificationService methods, pinning them to AuthenticationService and the existing permitAll authentication routes.
 - Added negative-path tests for invalid registration identities, malformed verification tokens, and resend eligibility; exact evidence is linked in the maintained service inventory and GAP-01 authorization matrix.
 - This is a bounded assurance increment, not a production behavior change. The complete INV-SVC-007 persisted selector cross-product and remaining INV-SVC-008 method-by-method review remain open. GAP-01 remains IN PROGRESS — NOT ACCEPTANCE-COMPLETE.
+
+## 141. INV-SVC-008 JWT codec trusted-caller continuation — 2026-12-14
+
+- Added source scans that pin JWT decoding to the Spring Security resource-server filter chain and JWT issuance to the authenticated session factory.
+- Added a method-level crosswalk gate for both JwtService methods and corrected the customer email-verification evidence-cell placement in the authorization matrix.
+- Existing JWT behavior tests cover vendor tenant/membership claims, customer/platform scope separation, malformed actor scopes, tampering and production signing-key requirements.
+- This closes only the trusted-caller classification slice for these two JWT infrastructure methods. GAP-01 remains IN PROGRESS — NOT ACCEPTANCE-COMPLETE pending the exhaustive INV-SVC-007 persisted selector matrix and all remaining INV-SVC-008 method reviews.

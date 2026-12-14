@@ -5990,7 +5990,10 @@ class ServiceBoundaryMethodInventoryTest {
             String row = rows.subList(start, end).stream()
                 .filter(line -> line.startsWith("| " + tick + method + tick + " |"))
                 .findFirst().orElseThrow(() -> new AssertionError("Missing method crosswalk row " + method));
-            assertThat(row).contains(gate, "CustomerEmailVerificationServiceTest#");
+            String[] cells = row.split("\\|", -1);
+            assertThat(cells).hasSize(7);
+            assertThat(cells[4]).contains(gate, "CustomerEmailVerificationServiceTest#");
+            assertThat(cells[5]).doesNotContain(gate);
         }
         String evidence = rows.stream()
             .filter(line -> line.startsWith("| " + tick + "EVID-055" + tick + " |"))
@@ -6002,4 +6005,59 @@ class ServiceBoundaryMethodInventoryTest {
         assertThat(component).contains(gate);
     }
 
+    @Test
+    void jwtServiceMethodsPairTrustedInfrastructureCallersWithActorBoundSessionIssuance() throws Exception {
+        Path inventory = locateInventory();
+        Path repositoryRoot = inventory.getParent().getParent().getParent();
+        Path productionRoot = repositoryRoot.resolve("backend/src/main/java");
+        Path testRoot = repositoryRoot.resolve("backend/src/test/java");
+        Path matrix = inventory.getParent().resolve("GAP-01_AUTHORIZATION_MATRIX.md");
+
+        String callerTest = Files.readString(testRoot.resolve(
+            "com/saumya/pos/identity/JwtServiceTrustedCallerInventoryTest.java"));
+        String behaviorTests = Files.readString(testRoot.resolve("com/saumya/pos/JwtServiceTest.java"));
+        String evidenceGate = "JwtServiceTrustedCallerInventoryTest#decoderIsConsumedOnlyBySecurityFilterAndIssueOnlyByAuthenticatedSessionFactory";
+        assertThat(callerTest).contains(
+            "decoderIsConsumedOnlyBySecurityFilterAndIssueOnlyByAuthenticatedSessionFactory",
+            "com/saumya/pos/Security.java",
+            "com/saumya/pos/identity/AuthenticationService.java");
+        assertThat(behaviorTests).contains(
+            "vendorTokenBindsActorTenantAndMembershipAndRejectsTampering",
+            "customerAndPlatformTokensHaveNoTenantOrMembershipClaims",
+            "actorScopeCannotBeOmittedOrContradictTheActorType",
+            "productionCannotUseEphemeralOrWeakSigningMaterial");
+
+        String security = Files.readString(productionRoot.resolve("com/saumya/pos/Security.java"));
+        String authentication = Files.readString(productionRoot.resolve(
+            "com/saumya/pos/identity/AuthenticationService.java"));
+        assertThat(security).contains(".decoder(jwt.decoder())", "jwtAuthenticationConverter(identities::authenticate)");
+        assertThat(authentication).contains(
+            "new Session(jwt.issue(account.username(),family,account.actorType(),account.tenantId(),account.membershipId()),300,account,refresh)");
+
+        List<String> rows = Files.readAllLines(matrix);
+        int start = rows.indexOf("## 5. Method-level evidence crosswalk");
+        int end = rows.indexOf("## 6. INV-SVC-008 method-level acceptance rules");
+        assertThat(start).isGreaterThanOrEqualTo(0);
+        assertThat(end).isGreaterThan(start);
+        String tick = String.valueOf((char) 96);
+        String structuralGate = "ServiceBoundaryMethodInventoryTest#jwtServiceMethodsPairTrustedInfrastructureCallersWithActorBoundSessionIssuance";
+        for (String method : List.of("JwtService#decoder", "JwtService#issue")) {
+            String row = rows.subList(start, end).stream()
+                .filter(line -> line.startsWith("| " + tick + method + tick + " |"))
+                .findFirst().orElseThrow(() -> new AssertionError("Missing method crosswalk row " + method));
+            String[] cells = row.split("\\\\|", -1);
+            assertThat(cells).hasSize(7);
+            assertThat(cells[4]).contains(evidenceGate, structuralGate, "JwtServiceTest#");
+            assertThat(cells[5]).doesNotContain(evidenceGate, structuralGate);
+        }
+        String evidence = rows.stream()
+            .filter(line -> line.startsWith("| " + tick + "EVID-057" + tick + " |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing EVID-057"));
+        assertThat(evidence).contains(evidenceGate, structuralGate);
+
+        String component = Files.readAllLines(inventory).stream()
+            .filter(line -> line.startsWith("| JwtService |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing JwtService inventory row"));
+        assertThat(component).contains(evidenceGate, structuralGate);
+    }
 }

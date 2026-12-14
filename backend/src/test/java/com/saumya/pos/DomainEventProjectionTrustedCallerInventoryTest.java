@@ -183,21 +183,94 @@ class DomainEventProjectionTrustedCallerInventoryTest {
         if (start < 0) throw new AssertionError("Cannot locate source method: " + signature);
         int opening = source.indexOf('{', start);
         if (opening < 0) throw new AssertionError("Cannot locate method body: " + signature);
-        int depth = 0;
-        int end = opening;
-        for (; end < source.length(); end++) {
+
+        // Count Java braces only in code, not in regex/string literals, chars,
+        // comments or text blocks embedded in the method body.
+        int depth = 1;
+        int end = opening + 1;
+        boolean stringLiteral = false;
+        boolean characterLiteral = false;
+        boolean textBlock = false;
+        boolean lineComment = false;
+        boolean blockComment = false;
+        boolean escaped = false;
+        while (end < source.length()) {
             char current = source.charAt(end);
-            if (current == '{') depth++;
-            else if (current == '}' && --depth == -1) {
-                throw new AssertionError("Unbalanced method body: " + signature);
-            }
-            if (current == '}' && depth == 0) {
+            char next = end + 1 < source.length() ? source.charAt(end + 1) : '\\0';
+
+            if (textBlock) {
+                if (current == '"' && end + 2 < source.length()
+                        && source.charAt(end + 1) == '"' && source.charAt(end + 2) == '"') {
+                    textBlock = false;
+                    end += 3;
+                    continue;
+                }
                 end++;
-                break;
+                continue;
             }
+            if (stringLiteral || characterLiteral) {
+                if (escaped) {
+                    escaped = false;
+                } else if (current == '\\\\') {
+                    escaped = true;
+                } else if (stringLiteral && current == '"') {
+                    stringLiteral = false;
+                } else if (characterLiteral && current == '\\'') {
+                    characterLiteral = false;
+                }
+                end++;
+                continue;
+            }
+            if (lineComment) {
+                if (current == '\\n') lineComment = false;
+                end++;
+                continue;
+            }
+            if (blockComment) {
+                if (current == '*' && next == '/') {
+                    blockComment = false;
+                    end += 2;
+                } else {
+                    end++;
+                }
+                continue;
+            }
+            if (current == '/' && next == '/') {
+                lineComment = true;
+                end += 2;
+                continue;
+            }
+            if (current == '/' && next == '*') {
+                blockComment = true;
+                end += 2;
+                continue;
+            }
+            if (current == '"' && end + 2 < source.length()
+                    && source.charAt(end + 1) == '"' && source.charAt(end + 2) == '"') {
+                textBlock = true;
+                end += 3;
+                continue;
+            }
+            if (current == '"') {
+                stringLiteral = true;
+                end++;
+                continue;
+            }
+            if (current == '\\'') {
+                characterLiteral = true;
+                end++;
+                continue;
+            }
+            if (current == '{') {
+                depth++;
+            } else if (current == '}') {
+                depth--;
+                if (depth == 0) return source.substring(start, end + 1);
+                if (depth < 0) throw new AssertionError("Unbalanced method body: " + signature);
+            }
+            end++;
         }
-        if (depth != 0) throw new AssertionError("Unterminated method body: " + signature);
-        return source.substring(start, end);
+        throw new AssertionError("Unterminated method body: " + signature);
     }
 
     private static Path sourceRoot() {

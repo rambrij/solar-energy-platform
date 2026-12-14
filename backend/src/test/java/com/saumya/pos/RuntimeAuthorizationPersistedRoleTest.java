@@ -6501,7 +6501,7 @@ class RuntimeAuthorizationPersistedRoleTest {
                 .header("Authorization", "Bearer " + reviewerToken))
             .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
         assertThat(exactReviewerQueue.size()).isEqualTo(1);
-        assertThat(exactReviewerQueue.get(0).path("id").asText()).isEqualTo(sessionId);
+        assertThat(exactReviewerQueue.get(0).path("sessionId").asText()).isEqualTo(sessionId);
 
         JsonNode wrongRegisterQueue = json.readTree(mvc.perform(get(pendingPath)
                 .header("Authorization", "Bearer " + wrongRegisterToken))

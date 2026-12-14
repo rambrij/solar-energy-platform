@@ -1374,3 +1374,10 @@ The gate is linked from the 13 GAP-01 crosswalk rows, both component inventory s
 - The gate reconciles all 19 rows with the §9 inventory and EVID-011, and confirms no method row has been silently dropped by the strict matrix parser. The 90 evidence rows now carry 461 distinct `Test#method` anchors across 104 checked-in test classes.
 - No production authorization code, public seller selection, permission grant, tenant/branch boundary, POS/payment workflow, route, schema or business rule changed.
 - INV-SVC-008 remains open pending the remaining method groups and their behavioral/caller review. INV-SVC-007 remains open pending the full persisted role × tenant × branch × assigned-resource × operation × lifecycle cross-product. GAP-01 remains **IN PROGRESS — NOT ACCEPTANCE-COMPLETE**.
+
+
+## 140. INV-SVC-008 customer email-verification trusted-caller continuation — 2026-12-14
+
+- Added executable sole-consumer/call-site proof for the three public CustomerEmailVerificationService methods, pinning them to AuthenticationService and the existing permitAll authentication routes.
+- Added negative-path tests for invalid registration identities, malformed verification tokens, and resend eligibility; exact evidence is linked in the maintained service inventory and GAP-01 authorization matrix.
+- This is a bounded assurance increment, not a production behavior change. The complete INV-SVC-007 persisted selector cross-product and remaining INV-SVC-008 method-by-method review remain open. GAP-01 remains IN PROGRESS — NOT ACCEPTANCE-COMPLETE.

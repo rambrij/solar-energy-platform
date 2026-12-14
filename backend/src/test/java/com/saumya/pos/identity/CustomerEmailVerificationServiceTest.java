@@ -48,5 +48,36 @@ class CustomerEmailVerificationServiceTest {
    .hasFieldOrPropertyWithValue("status",org.springframework.http.HttpStatus.GONE);
   verifyNoInteractions(users,customers);
  }
+ @Test void sendInitialRejectsUnavailableCustomerBeforeTokenOrMailSideEffects(){
+  assertThatThrownBy(()->service.sendInitial(null)).isInstanceOf(IllegalArgumentException.class);
+  assertThatThrownBy(()->service.sendInitial(new GlobalUser(18,EMAIL,"encoded-password",false,false)))
+   .isInstanceOf(IllegalArgumentException.class);
+  assertThatThrownBy(()->service.sendInitial(new GlobalUser(19,EMAIL,"encoded-password",true,true)))
+   .isInstanceOf(IllegalArgumentException.class);
+  verifyNoInteractions(tokens,users,customers,mail);
+ }
+ @Test void malformedTokenIsRejectedBeforeAnyPersistenceLookup(){
+  assertThatThrownBy(()->service.verify("not-a-verification-token"))
+   .isInstanceOf(ResponseStatusException.class)
+   .hasFieldOrPropertyWithValue("status",org.springframework.http.HttpStatus.GONE);
+  verifyNoInteractions(tokens,users,customers,mail);
+ }
+ @Test void resendSkipsDisabledVerifiedAndNonCustomerAccountsWithoutSendingMail(){
+  var disabled=new GlobalUser(20,"disabled@example.test","encoded-password",false,false);
+  var verified=new GlobalUser(21,"verified@example.test","encoded-password",true,true);
+  var nonCustomer=new GlobalUser(22,"vendor@example.test","encoded-password",true,false);
+  when(users.lockedByUsername("disabled@example.test")).thenReturn(Optional.of(disabled));
+  when(users.lockedByUsername("verified@example.test")).thenReturn(Optional.of(verified));
+  when(users.lockedByUsername("vendor@example.test")).thenReturn(Optional.of(nonCustomer));
+  when(customers.profileCount("vendor@example.test")).thenReturn(0L);
+
+  service.resend("disabled@example.test");
+  service.resend("verified@example.test");
+  service.resend("vendor@example.test");
+
+  verify(customers).profileCount("vendor@example.test");
+  verifyNoInteractions(tokens,mail);
+ }
+
  private static String hash(String raw) throws Exception{return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(raw.getBytes(StandardCharsets.UTF_8)));}
 }

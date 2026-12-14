@@ -5937,4 +5937,69 @@ class ServiceBoundaryMethodInventoryTest {
         assertThat(component).contains(gate);
     }
 
+
+    @Test
+    void customerEmailVerificationMethodsPairEnumerationSafeFlowsWithReviewedTrustedCallerEvidence() throws Exception {
+        Path inventory = locateInventory();
+        Path repositoryRoot = inventory.getParent().getParent().getParent();
+        Path productionRoot = repositoryRoot.resolve("backend/src/main/java");
+        Path testRoot = repositoryRoot.resolve("backend/src/test/java");
+        Path matrix = inventory.getParent().resolve("GAP-01_AUTHORIZATION_MATRIX.md");
+
+        String trustedTest = Files.readString(testRoot.resolve(
+            "com/saumya/pos/identity/CustomerEmailVerificationServiceTrustedCallerInventoryTest.java"));
+        String behaviorTests = Files.readString(testRoot.resolve(
+            "com/saumya/pos/identity/CustomerEmailVerificationServiceTest.java"));
+        String gate = "CustomerEmailVerificationServiceTrustedCallerInventoryTest#onlyAuthenticationServiceCanInvokeCustomerEmailVerificationMethods";
+        assertThat(trustedTest).contains(
+            "onlyAuthenticationServiceCanInvokeCustomerEmailVerificationMethods",
+            "assertConsumers(CustomerEmailVerificationService.class, AuthenticationService.class)",
+            "assertCallSites(",
+            "AuthenticationController.java");
+        assertThat(behaviorTests).contains(
+            "storesOnlyTokenHashAndVerificationIsIdempotent",
+            "resendDoesNotRevealWhetherAnAddressHasAnAccount",
+            "expiredTokensAreRejected",
+            "sendInitialRejectsUnavailableCustomerBeforeTokenOrMailSideEffects",
+            "malformedTokenIsRejectedBeforeAnyPersistenceLookup",
+            "resendSkipsDisabledVerifiedAndNonCustomerAccountsWithoutSendingMail");
+
+        String authentication = Files.readString(productionRoot.resolve(
+            "com/saumya/pos/identity/AuthenticationService.java"));
+        String controller = Files.readString(productionRoot.resolve(
+            "com/saumya/pos/identity/AuthenticationController.java"));
+        assertThat(authentication).contains(
+            "emailVerification.sendInitial(user)",
+            "emailVerification.verify(token)",
+            "emailVerification.resend(email)");
+        assertThat(controller).contains(
+            "service.register(credentials.username(),credentials.password())",
+            "service.verifyCustomerEmail(request.token())",
+            "service.resendCustomerVerification(request.email())");
+
+        List<String> rows = Files.readAllLines(matrix);
+        int start = rows.indexOf("## 5. Method-level evidence crosswalk");
+        int end = rows.indexOf("## 6. INV-SVC-008 method-level acceptance rules");
+        assertThat(start).isGreaterThanOrEqualTo(0);
+        assertThat(end).isGreaterThan(start);
+        String tick = String.valueOf((char) 96);
+        for (String method : List.of(
+                "CustomerEmailVerificationService#sendInitial",
+                "CustomerEmailVerificationService#resend",
+                "CustomerEmailVerificationService#verify")) {
+            String row = rows.subList(start, end).stream()
+                .filter(line -> line.startsWith("| " + tick + method + tick + " |"))
+                .findFirst().orElseThrow(() -> new AssertionError("Missing method crosswalk row " + method));
+            assertThat(row).contains(gate, "CustomerEmailVerificationServiceTest#");
+        }
+        String evidence = rows.stream()
+            .filter(line -> line.startsWith("| " + tick + "EVID-055" + tick + " |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing EVID-055"));
+        assertThat(evidence).contains(gate);
+        String component = Files.readAllLines(inventory).stream()
+            .filter(line -> line.startsWith("| CustomerEmailVerificationService |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing CustomerEmailVerificationService inventory row"));
+        assertThat(component).contains(gate);
+    }
+
 }

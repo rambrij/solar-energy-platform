@@ -6893,4 +6893,120 @@ class ServiceBoundaryMethodInventoryTest {
             .findFirst().orElseThrow(() -> new AssertionError("Missing PlatformSupportServiceImpl"));
         assertThat(component).contains(denialName, callerName, gateName);
     }
+
+
+    @Test
+    void discountPolicyMethodsPairDirectDenialsWithTenantWideControllerCaller() throws Exception {
+        String gateName = "ServiceBoundaryMethodInventoryTest#discountPolicyMethodsPairDirectDenialsWithTenantWideControllerCaller";
+        String callerName = "DiscountPolicyTrustedCallerInventoryTest#discountPolicyMethodsRemainExclusiveToAuthenticatedPosController";
+        String persistedName = "RuntimeAuthorizationPersistedRoleTest#persistedDiscountPolicySelectorsStayTenantWideAcrossBranchesAndTenants";
+
+        Path inventory = locateInventory();
+        Path repositoryRoot = inventory.getParent().getParent().getParent();
+        Path testRoot = repositoryRoot.resolve("backend/src/test/java");
+        Path productionRoot = repositoryRoot.resolve("backend/src/main/java");
+        Path matrix = inventory.getParent().resolve("GAP-01_AUTHORIZATION_MATRIX.md");
+
+        String directSource = Files.readString(testRoot.resolve(
+            "com/saumya/pos/catalog/DiscountPolicyServiceAuthorizationBoundaryTest.java"));
+        String maximumDenial = referencedTestBody(directSource,
+            "maximumRequiresPosViewBeforeReadingPolicy");
+        String configureDenial = referencedTestBody(directSource,
+            "configureRequiresDiscountOverrideBeforePricingOrPersistence");
+        String tenantDenial = referencedTestBody(directSource,
+            "bothEntryPointsRejectTenantSubstitutionBeforeRepositoryOrPricingAccess");
+        assertThat(maximumDenial).isNotNull().contains(
+            "service.maximum(7L)", "assertForbidden(", "verifyNoInteractions(policies, pricing)");
+        assertThat(configureDenial).isNotNull().contains(
+            "service.configure(7L", "assertForbidden(", "verifyNoInteractions(policies, pricing)");
+        assertThat(tenantDenial).isNotNull().contains(
+            "service.maximum(8L)", "service.configure(8L", "assertForbidden(",
+            "verifyNoInteractions(policies, pricing)");
+
+        String callerSource = Files.readString(testRoot.resolve(
+            "com/saumya/pos/catalog/DiscountPolicyTrustedCallerInventoryTest.java"));
+        String callerBody = referencedTestBody(callerSource,
+            "discountPolicyMethodsRemainExclusiveToAuthenticatedPosController");
+        assertThat(callerBody).isNotNull().contains(
+            "policies\\\\s*", "DiscountPolicyController.java",
+            "assertConsumers(DiscountPolicyService.class, DiscountPolicyController.class)",
+            "@RequestMapping(\\\"/api/v1/vendor/pos/discount-policy\\\")",
+            "@PreAuthorize(\\\"hasAuthority('POS_VIEW')\\\")",
+            "@PreAuthorize(\\\"hasAuthority('POS_DISCOUNT_OVERRIDE')\\\")",
+            "policies.maximum(retail.scope().tenant())",
+            "policies.configure(scope.tenant(), request.maximumPercent())",
+            "retail.draftAudit(",
+            "pricing.percent(maximum)",
+            "policies.saveAndFlush");
+
+        String service = Files.readString(productionRoot.resolve(
+            "com/saumya/pos/catalog/DiscountPolicyService.java"));
+        String controller = Files.readString(productionRoot.resolve(
+            "com/saumya/pos/marketplace/DiscountPolicyController.java"));
+        int maximumStart = service.indexOf("public BigDecimal maximum(");
+        int configureStart = service.indexOf("public void configure(");
+        assertThat(maximumStart).isGreaterThanOrEqualTo(0);
+        assertThat(configureStart).isGreaterThan(maximumStart);
+        String maximumBody = service.substring(maximumStart, configureStart);
+        String configureBody = service.substring(configureStart);
+        assertThat(maximumBody.indexOf("c.requirePermission(\"POS_VIEW\")"))
+            .isLessThan(maximumBody.indexOf("policies.findById(tenant)"));
+        assertThat(maximumBody.indexOf("if(c.tenantId()!=tenant)"))
+            .isLessThan(maximumBody.indexOf("policies.findById(tenant)"));
+        assertThat(configureBody.indexOf("c.requirePermission(\"POS_DISCOUNT_OVERRIDE\")"))
+            .isLessThan(configureBody.indexOf("pricing.percent(maximum)"));
+        assertThat(configureBody.indexOf("if(c.tenantId()!=tenant)"))
+            .isLessThan(configureBody.indexOf("policies.saveAndFlush"));
+
+        assertThat(controller).contains(
+            "@RequestMapping(\"/api/v1/vendor/pos/discount-policy\")",
+            "@PreAuthorize(\"hasAuthority('POS_VIEW')\")",
+            "policies.maximum(retail.scope().tenant())",
+            "@PreAuthorize(\"hasAuthority('POS_DISCOUNT_OVERRIDE')\")",
+            "policies.configure(scope.tenant(), request.maximumPercent())");
+        assertThat(controller.indexOf("policies.configure("))
+            .isLessThan(controller.indexOf("retail.draftAudit("));
+
+        String persistedSource = Files.readString(testRoot.resolve(
+            "com/saumya/pos/RuntimeAuthorizationPersistedRoleTest.java"));
+        String persistedSelectors = referencedTestBody(persistedSource,
+            "persistedDiscountPolicySelectorsStayTenantWideAcrossBranchesAndTenants");
+        assertThat(persistedSelectors).isNotNull().contains(
+            "/api/v1/vendor/pos/discount-policy",
+            "X-Tenant-ID", "X-Branch-ID",
+            "maximumPercent",
+            "91001", "91002", "91003",
+            "isEqualByComparingTo(\"12.31\")",
+            "isEqualByComparingTo(\"27.64\")",
+            "status().isForbidden()",
+            "catalog_discount_policy",
+            "pos_audit");
+
+        List<String> rows = Files.readAllLines(matrix);
+        int start = rows.indexOf("## 5. Method-level evidence crosswalk");
+        int end = rows.indexOf("## 6. INV-SVC-008 method-level acceptance rules");
+        assertThat(start).isGreaterThanOrEqualTo(0);
+        assertThat(end).isGreaterThan(start);
+        String tick = String.valueOf((char)96);
+        for (String method : List.of("DiscountPolicyService#maximum", "DiscountPolicyService#configure")) {
+            String row = rows.subList(start, end).stream()
+                .filter(line -> line.startsWith("| " + tick + method + tick + " |"))
+                .findFirst().orElseThrow(() -> new AssertionError("Missing method row " + method));
+            String[] cells = row.split("\\|", -1);
+            assertThat(cells).hasSize(7);
+            assertThat(cells[4]).contains(callerName, gateName);
+            if (method.endsWith("#maximum")) assertThat(cells[4]).contains(persistedName);
+            assertThat(cells[5]).contains("DIRECT DENIAL + METHOD-SPECIFIC CALLER GATE");
+        }
+
+        String evidence = rows.stream()
+            .filter(line -> line.startsWith("| " + tick + "EVID-015" + tick + " |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing EVID-015"));
+        assertThat(evidence).contains(callerName, gateName, persistedName);
+        String inventoryText = Files.readString(inventory);
+        String component = inventoryText.lines()
+            .filter(line -> line.startsWith("| DiscountPolicyService |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing DiscountPolicyService"));
+        assertThat(component).contains(callerName, gateName, persistedName);
+    }
 }

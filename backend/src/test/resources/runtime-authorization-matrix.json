@@ -67,7 +67,8 @@
     "WAREHOUSE_TRANSFER_SOURCE_OPERATOR": "Persisted same-tenant source-branch employee with INVENTORY_VIEW and INVENTORY_TRANSFER; may create, approve with maker-checker separation, and dispatch transfers sourced at its assigned branch, but cannot receive at a different destination branch.",
     "WAREHOUSE_TRANSFER_SOURCE_CHECKER": "Persisted same-tenant source-branch employee with the same transfer role as the maker; may approve only another employee's transfer and dispatch only from the authenticated source branch.",
     "WAREHOUSE_TRANSFER_DESTINATION_OPERATOR": "Persisted same-tenant destination-branch employee with INVENTORY_VIEW and INVENTORY_TRANSFER; may view and receive transfers destined for its assigned branch, but cannot create, approve, cancel or dispatch a source-branch transfer.",
-    "ROLE_ASSIGNMENT_REVOKED": "Persisted vendor employee with a live bearer whose active role assignment is revoked and later restored; required grants must disappear until re-assignment."
+    "ROLE_ASSIGNMENT_REVOKED": "Persisted vendor employee with a live bearer whose active role assignment is revoked and later restored; required grants must disappear until re-assignment.",
+    "POS_VIEW_TENANT_B": "Persisted Tenant B employee in tenant 91002 and branch 91002 with POS_VIEW only; POS discount policy reads derive tenant from membership and remain distinct from Tenant A."
   },
   "runtimeScenarios": [
     {
@@ -2171,6 +2172,46 @@
       "expected": 200,
       "test": "RuntimeAuthorizationPersistedRoleTest#persistedInstallationAssignmentRestrictsSameRolePeersOnListAndIdSelectors",
       "assertion": "After restoration, the original owner can read the installation again and the peer receives 404."
+    },
+    {
+      "id": "P007-DISCOUNT-POLICY-TENANT-A-BRANCH-A",
+      "actor": "VIEW_ONLY",
+      "endpoint": "GET /api/v1/vendor/pos/discount-policy",
+      "permission": "POS_VIEW",
+      "scope": "TENANT_91001_POLICY",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedDiscountPolicySelectorsStayTenantWideAcrossBranchesAndTenants",
+      "sideEffect": "returns Tenant A maximumPercent 12.31 despite forged Tenant B tenant/branch headers"
+    },
+    {
+      "id": "P007-DISCOUNT-POLICY-TENANT-A-BRANCH-B",
+      "actor": "SAME_TENANT_OTHER_BRANCH",
+      "endpoint": "GET /api/v1/vendor/pos/discount-policy",
+      "permission": "POS_VIEW",
+      "scope": "TENANT_91001_POLICY_SHARED_ACROSS_BRANCHES",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedDiscountPolicySelectorsStayTenantWideAcrossBranchesAndTenants",
+      "sideEffect": "Tenant A Branch B reads the same tenant-wide maximumPercent 12.31 as Branch A"
+    },
+    {
+      "id": "P007-DISCOUNT-POLICY-TENANT-B",
+      "actor": "POS_VIEW_TENANT_B",
+      "endpoint": "GET /api/v1/vendor/pos/discount-policy",
+      "permission": "POS_VIEW",
+      "scope": "TENANT_91002_POLICY",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedDiscountPolicySelectorsStayTenantWideAcrossBranchesAndTenants",
+      "sideEffect": "returns Tenant B maximumPercent 27.64 despite forged Tenant A tenant/branch headers"
+    },
+    {
+      "id": "P007-DISCOUNT-POLICY-VIEW-ONLY-WRITE-DENY",
+      "actor": "VIEW_ONLY",
+      "endpoint": "POST /api/v1/vendor/pos/discount-policy",
+      "permission": "POS_DISCOUNT_OVERRIDE",
+      "scope": "TENANT_91001_POLICY_WRITE",
+      "expected": 403,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedDiscountPolicySelectorsStayTenantWideAcrossBranchesAndTenants",
+      "sideEffect": "tenant policy values and POS audit row count remain unchanged"
     }
   ],
   "notApplicableResources": [

@@ -6868,4 +6868,147 @@ class RuntimeAuthorizationPersistedRoleTest {
 
 
 
+
+
+    @Test
+    @org.springframework.transaction.annotation.Transactional
+    void persistedDiscountPolicySelectorsStayTenantWideAcrossBranchesAndTenants() throws Exception {
+        String suffix = UUID.randomUUID().toString().replace("-", "").substring(0, 12);
+        String branchUser = "runtime.discount.branch." + suffix + "@example.test";
+        String branchPassword = "RuntimeDiscountBranch!2026";
+        String tenantBUser = "runtime.discount.tenantb." + suffix + "@example.test";
+        String tenantBPassword = "RuntimeDiscountTenantB!2026";
+
+        db.update("""
+            INSERT INTO tenants(id,name,slug,legal_name,lifecycle_status)
+            VALUES(91002,'Runtime Discount Tenant B','runtime-discount-tenant-b',
+                'Runtime Discount Tenant B','ACTIVE')
+            """);
+        db.update("""
+            INSERT INTO branches(id,tenant_id,name)
+            VALUES(91002,91002,'Runtime Discount Tenant B Branch'),
+                  (91003,91001,'Runtime Discount Tenant A Branch B')
+            """);
+
+        long branchUserId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM users", Long.class);
+        db.update("INSERT INTO users(id,username,password_hash,enabled) VALUES(?,?,?,TRUE)",
+            branchUserId, branchUser, passwords.encode(branchPassword));
+        db.update("INSERT INTO employees(username,tenant_id,branch_id,enabled) VALUES(?,91001,91003,TRUE)",
+            branchUser);
+        new com.saumya.pos.isolation.TenantIsolationFixture(db,passwords)
+            .seedEntitlements(91001, branchUser);
+        String branchRoleKey = "runtime-discount-branch-" + suffix;
+        db.update("""
+            INSERT INTO vendor_roles(tenant_id,role_key,display_name,active,created_by,updated_by)
+            VALUES(91001,?,'Runtime discount policy POS view branch role',TRUE,?,?)
+            """, branchRoleKey, USER, USER);
+        long branchRoleId = db.queryForObject(
+            "SELECT id FROM vendor_roles WHERE tenant_id=91001 AND role_key=?",
+            Long.class, branchRoleKey);
+        db.update("""
+            INSERT INTO vendor_role_permissions(tenant_id,role_id,permission,created_by)
+            VALUES(91001,?,'INVENTORY_VIEW',?),
+                  (91001,?,'POS_VIEW',?),
+                  (91001,?,'POS_RETURN_VIEW',?)
+            """, branchRoleId, USER, branchRoleId, USER, branchRoleId, USER);
+        db.update("""
+            INSERT INTO employee_role_assignments(tenant_id,branch_id,username,role_id,active,assigned_by)
+            VALUES(91001,91003,?,?,TRUE,?)
+            """, branchUser, branchRoleId, USER);
+
+        long tenantBUserId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM users", Long.class);
+        db.update("INSERT INTO users(id,username,password_hash,enabled) VALUES(?,?,?,TRUE)",
+            tenantBUserId, tenantBUser, passwords.encode(tenantBPassword));
+        db.update("INSERT INTO employees(username,tenant_id,branch_id,enabled) VALUES(?,91002,91002,TRUE)",
+            tenantBUser);
+        new com.saumya.pos.isolation.TenantIsolationFixture(db,passwords)
+            .seedEntitlements(91002, tenantBUser);
+        String tenantBRoleKey = "runtime-discount-tenant-b-" + suffix;
+        db.update("""
+            INSERT INTO vendor_roles(tenant_id,role_key,display_name,active,created_by,updated_by)
+            VALUES(91002,?,'Runtime discount policy POS view Tenant B role',TRUE,?,?)
+            """, tenantBRoleKey, tenantBUser, tenantBUser);
+        long tenantBRoleId = db.queryForObject(
+            "SELECT id FROM vendor_roles WHERE tenant_id=91002 AND role_key=?",
+            Long.class, tenantBRoleKey);
+        db.update("""
+            INSERT INTO vendor_role_permissions(tenant_id,role_id,permission,created_by)
+            VALUES(91002,?,'POS_VIEW',?)
+            """, tenantBRoleId, tenantBUser);
+        db.update("""
+            INSERT INTO employee_role_assignments(tenant_id,branch_id,username,role_id,active,assigned_by)
+            VALUES(91002,91002,?,?,TRUE,?)
+            """, tenantBUser, tenantBRoleId, tenantBUser);
+
+        // catalog_discount_policy is keyed by tenant_id, not branch_id. Seed a
+        // deliberately different value per tenant so branch-wide versus tenant
+        // isolation is observable through the authenticated HTTP selector.
+        for (Object[] policy : new Object[][] {
+            {91001L, new BigDecimal("12.31")},
+            {91002L, new BigDecimal("27.64")}
+        }) {
+            long tenantId = ((Number) policy[0]).longValue();
+            BigDecimal maximum = (BigDecimal) policy[1];
+            int existing = db.queryForObject(
+                "SELECT COUNT(*) FROM catalog_discount_policy WHERE tenant_id=?",
+                Integer.class, tenantId);
+            if (existing == 0) {
+                db.update("INSERT INTO catalog_discount_policy(tenant_id,maximum_percent) VALUES(?,?)",
+                    tenantId, maximum);
+            } else {
+                db.update("UPDATE catalog_discount_policy SET maximum_percent=? WHERE tenant_id=?",
+                    maximum, tenantId);
+            }
+        }
+
+        String tokenA = bearerToken();
+        String branchToken = bearerToken(branchUser, branchPassword);
+        String tenantBToken = bearerToken(tenantBUser, tenantBPassword);
+        String policyRoute = "/api/v1/vendor/pos/discount-policy";
+
+        JsonNode tenantABranchA = json.readTree(mvc.perform(get(policyRoute)
+                .header("Authorization", "Bearer " + tokenA)
+                .header("X-Tenant-ID", "91002").header("X-Tenant-Id", "91002")
+                .header("X-Branch-ID", "91003"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(tenantABranchA.path("maximumPercent").decimalValue())
+            .isEqualByComparingTo("12.31");
+
+        // A second employee in another branch of the same tenant sees the same
+        // tenant-owned policy; this selector intentionally has no branch filter.
+        JsonNode tenantABranchB = json.readTree(mvc.perform(get(policyRoute)
+                .header("Authorization", "Bearer " + branchToken)
+                .header("X-Tenant-ID", "91002").header("X-Tenant-Id", "91002")
+                .header("X-Branch-ID", "91002"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(tenantABranchB.path("maximumPercent").decimalValue())
+            .isEqualByComparingTo("12.31");
+
+        // Tenant B sees its own distinct policy even when both scope headers
+        // attempt to select Tenant A and Branch A.
+        JsonNode tenantBPolicy = json.readTree(mvc.perform(get(policyRoute)
+                .header("Authorization", "Bearer " + tenantBToken)
+                .header("X-Tenant-ID", "91001").header("X-Tenant-Id", "91001")
+                .header("X-Branch-ID", "91001"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(tenantBPolicy.path("maximumPercent").decimalValue())
+            .isEqualByComparingTo("27.64");
+
+        long auditBeforeDeniedMutation = db.queryForObject(
+            "SELECT COUNT(*) FROM pos_audit WHERE tenant_id IN (91001,91002)", Long.class);
+        mvc.perform(post(policyRoute).with(csrf())
+                .header("Authorization", "Bearer " + tokenA)
+                .contentType(APPLICATION_JSON)
+                .content(json.writeValueAsString(Map.of("maximumPercent", new BigDecimal("99.99")))))
+            .andExpect(status().isForbidden());
+        assertThat(db.queryForObject(
+            "SELECT maximum_percent FROM catalog_discount_policy WHERE tenant_id=91001",
+            BigDecimal.class)).isEqualByComparingTo("12.31");
+        assertThat(db.queryForObject(
+            "SELECT maximum_percent FROM catalog_discount_policy WHERE tenant_id=91002",
+            BigDecimal.class)).isEqualByComparingTo("27.64");
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM pos_audit WHERE tenant_id IN (91001,91002)", Long.class))
+            .isEqualTo(auditBeforeDeniedMutation);
+    }
 }

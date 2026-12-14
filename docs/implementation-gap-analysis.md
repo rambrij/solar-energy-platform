@@ -1408,3 +1408,9 @@ The gate is linked from the 13 GAP-01 crosswalk rows, both component inventory s
 
 - Reconciled the CustomerAssociationService and JwtService component summaries with their EVID-039 and EVID-057 method evidence sets. The component inventory now retains every behavior-test and trusted-caller anchor instead of replacing prior anchors with only the newest structural gate.
 - No production Java, permission, API, tenant boundary, migration or business behavior changed. GAP-01 remains IN PROGRESS — NOT ACCEPTANCE-COMPLETE; exhaustive INV-SVC-007 persisted selector coverage and the remaining INV-SVC-008 method reviews are still open.
+
+## 145. INV-SVC-008 vendor customer purchase-history trusted-caller continuation — 2026-12-14
+
+- Added executable sole-caller/consumer proof for VendorCustomerPurchaseHistoryService.forRelationship, confirming the controller's dual relationship-view/report permission gate and the CRM adapter's repeated tenant/permission checks.
+- Added malformed relationship-selector no-collaborator coverage and linked it with the existing direct-denial and positive tenant/customer/payment/invoice projection tests.
+- No production behavior or authorization policy changed. The exhaustive INV-SVC-007 selector cross-product and remaining INV-SVC-008 method review remain open; GAP-01 remains IN PROGRESS — NOT ACCEPTANCE-COMPLETE.

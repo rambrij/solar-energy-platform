@@ -6193,4 +6193,72 @@ class ServiceBoundaryMethodInventoryTest {
         assertThat(component).contains(gate, structuralGate);
     }
 
+    @Test
+    void vendorPurchaseHistoryMethodPairsDirectDenialsWithItsPermissionGatedControllerCaller() throws Exception {
+        Path inventory = locateInventory();
+        Path repositoryRoot = inventory.getParent().getParent().getParent();
+        Path productionRoot = repositoryRoot.resolve("backend/src/main/java");
+        Path testRoot = repositoryRoot.resolve("backend/src/test/java");
+        Path matrix = inventory.getParent().resolve("GAP-01_AUTHORIZATION_MATRIX.md");
+
+        String callerTest = Files.readString(testRoot.resolve(
+            "com/saumya/pos/checkout/VendorCustomerPurchaseHistoryServiceTrustedCallerInventoryTest.java"));
+        String behaviorTests = Files.readString(testRoot.resolve(
+            "com/saumya/pos/VendorCustomerPurchaseHistoryServiceAuthorizationBoundaryTest.java"));
+        String gate = "VendorCustomerPurchaseHistoryServiceTrustedCallerInventoryTest#purchaseHistoryPortHasOnlyThePermissionGatedVendorControllerCaller";
+        assertThat(callerTest).contains(
+            "purchaseHistoryPortHasOnlyThePermissionGatedVendorControllerCaller",
+            "assertConsumers(VendorCustomerPurchaseHistoryService.class,",
+            "VendorCustomerPurchaseHistoryController.class");
+        assertThat(behaviorTests).contains(
+            "customerActorIsRejectedBeforeAnyRepositoryRead",
+            "vendorNeedsBothRelationshipAndReportingPermissionsBeforeReads",
+            "missingOrForeignRelationshipStopsBeforeOrderAndPaymentQueries",
+            "historyUsesActiveTenantAndLinkedCustomerAndReturnsPaymentFacts",
+            "malformedRelationshipIdIsRejectedBeforeAnyCollaboratorRead",
+            "verifyNoInteractions(crm,orders,attempts,invoices)");
+
+        String service = Files.readString(productionRoot.resolve(
+            "com/saumya/pos/checkout/VendorCustomerPurchaseHistoryService.java"));
+        String crm = Files.readString(productionRoot.resolve(
+            "com/saumya/pos/customer/VendorCustomerCrmService.java"));
+        String controller = Files.readString(productionRoot.resolve(
+            "com/saumya/pos/checkout/VendorCustomerPurchaseHistoryController.java"));
+        assertThat(service).contains(
+            "customerCrm.purchaseHistoryOwner(relationshipId)",
+            "builder.equal(root.get(\"tenantId\"), tenant)",
+            "builder.equal(root.get(\"customerId\"), customer)",
+            "PageRequest.of(0, MAX_PURCHASES");
+        assertThat(crm).contains(
+            "context.requireVendorMembership()",
+            "context.requirePermissions(\"CUSTOMER_RELATION_VIEW\", \"POS_REPORT_VIEW\")",
+            "relationships.findCustomerIdForTenantAndId(context.tenantId(), relationshipId)");
+        assertThat(controller).contains(
+            "@PreAuthorize(\"hasAuthority('CUSTOMER_RELATION_VIEW') and hasAuthority('POS_REPORT_VIEW')\")",
+            "history.forRelationship(relationshipId)");
+
+        List<String> rows = Files.readAllLines(matrix);
+        int start = rows.indexOf("## 5. Method-level evidence crosswalk");
+        int end = rows.indexOf("## 6. INV-SVC-008 method-level acceptance rules");
+        assertThat(start).isGreaterThanOrEqualTo(0);
+        assertThat(end).isGreaterThan(start);
+        String tick = String.valueOf((char) 96);
+        String structuralGate = "ServiceBoundaryMethodInventoryTest#vendorPurchaseHistoryMethodPairsDirectDenialsWithItsPermissionGatedControllerCaller";
+        String row = rows.subList(start, end).stream()
+            .filter(line -> line.startsWith("| " + tick + "VendorCustomerPurchaseHistoryService#forRelationship" + tick + " |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing purchase-history method row"));
+        String[] cells = row.split("\\|", -1);
+        assertThat(cells).hasSize(7);
+        assertThat(cells[4]).contains(gate, "VendorCustomerPurchaseHistoryServiceAuthorizationBoundaryTest#");
+        assertThat(cells[5]).doesNotContain(gate, structuralGate);
+        String evidence = rows.stream()
+            .filter(line -> line.startsWith("| " + tick + "EVID-027" + tick + " |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing EVID-027"));
+        assertThat(evidence).contains(gate, structuralGate);
+        String component = Files.readAllLines(inventory).stream()
+            .filter(line -> line.startsWith("| VendorCustomerPurchaseHistoryService |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing purchase-history inventory row"));
+        assertThat(component).contains(gate, structuralGate);
+    }
+
 }

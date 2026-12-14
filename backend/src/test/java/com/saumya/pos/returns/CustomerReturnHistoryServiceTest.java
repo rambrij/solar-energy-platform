@@ -117,7 +117,8 @@ class CustomerReturnHistoryServiceTest {
 
     @Test void invalidOrderReferenceStopsBeforeOwnershipOrPersistenceLookup() {
         assertThatThrownBy(() -> service.history("buyer@example.test", "../foreign"))
-            .isInstanceOf(ResponseStatusException.class);
+            .isInstanceOfSatisfying(ResponseStatusException.class,
+                error -> assertThat(error.getStatusCode().value()).isEqualTo(404));
         verifyNoInteractions(orders, returns, items, refunds);
     }
 }

@@ -6602,4 +6602,90 @@ class ServiceBoundaryMethodInventoryTest {
             vendorWrapperName, customerWrapperName, vendorDelegateName, customerDelegateName,
             callerGateName, gateName, persistedSelectorName);
     }
+
+
+    @Test
+    void customerReturnHistoryMethodPairsDelegatedDenialsWithCustomerOnlyCaller() throws Exception {
+        String gateName = "ServiceBoundaryMethodInventoryTest#customerReturnHistoryMethodPairsDelegatedDenialsWithCustomerOnlyCaller";
+        String callerGateName = "CustomerReturnHistoryTrustedCallerInventoryTest#customerReturnHistoryRemainsExclusiveToAuthenticatedCustomerController";
+        String mismatchName = "CustomerReturnHistoryServiceTest#mismatchedCustomerIdentityStopsBeforeReturnRepositoryAccess";
+        String foreignName = "CustomerReturnHistoryServiceTest#foreignOrderRejectionStopsBeforeReturnRepositories";
+        String invalidName = "CustomerReturnHistoryServiceTest#invalidOrderReferenceStopsBeforeOwnershipOrPersistenceLookup";
+
+        Path inventory = locateInventory();
+        Path repositoryRoot = inventory.getParent().getParent().getParent();
+        Path productionRoot = repositoryRoot.resolve("backend/src/main/java");
+        Path testRoot = repositoryRoot.resolve("backend/src/test/java");
+        Path matrix = inventory.getParent().resolve("GAP-01_AUTHORIZATION_MATRIX.md");
+
+        String callerSource = Files.readString(testRoot.resolve(
+            "com/saumya/pos/returns/CustomerReturnHistoryTrustedCallerInventoryTest.java"));
+        String callerBody = referencedTestBody(callerSource,
+            "customerReturnHistoryRemainsExclusiveToAuthenticatedCustomerController");
+        assertThat(callerBody).isNotNull().contains(
+            "assertCallSites(Pattern.compile",
+            "CustomerReturnController.java",
+            "assertConsumers(CustomerReturnHistoryService.class, CustomerReturnController.class)",
+            "history.history(actor.getName(), orderId)");
+
+        String directSource = Files.readString(testRoot.resolve(
+            "com/saumya/pos/returns/CustomerReturnHistoryServiceTest.java"));
+        String mismatch = referencedTestBody(directSource,
+            "mismatchedCustomerIdentityStopsBeforeReturnRepositoryAccess");
+        String foreign = referencedTestBody(directSource,
+            "foreignOrderRejectionStopsBeforeReturnRepositories");
+        String invalid = referencedTestBody(directSource,
+            "invalidOrderReferenceStopsBeforeOwnershipOrPersistenceLookup");
+        assertThat(mismatch).isNotNull().contains(
+            "service.history(\"other@example.test\", \"owned-order\")",
+            "isEqualTo(403)",
+            "verifyNoInteractions(returns, items, refunds)");
+        assertThat(foreign).isNotNull().contains(
+            "service.history(\"buyer@example.test\", \"foreign-order\")",
+            "isEqualTo(404)",
+            "verifyNoInteractions(returns, items, refunds)");
+        assertThat(invalid).isNotNull().contains(
+            "service.history(\"buyer@example.test\", \"../foreign\")",
+            "isEqualTo(404)",
+            "verifyNoInteractions(orders, returns, items, refunds)");
+
+        String service = Files.readString(productionRoot.resolve(
+            "com/saumya/pos/returns/CustomerReturnHistoryService.java"));
+        String controller = Files.readString(productionRoot.resolve(
+            "com/saumya/pos/returns/CustomerReturnController.java"));
+        assertThat(service).contains(
+            "@PreAuthorize(\"hasAuthority('CUSTOMER')\")",
+            "public History history(String username, String orderId)",
+            "orders.customerDetail(username, orderId)",
+            "orders.customerOrderTenant(username, orderId)");
+        assertThat(controller).contains(
+            "@RequestMapping(\"/api/v1/customer/orders/{orderId}/returns\")",
+            "@PreAuthorize(\"hasAuthority('CUSTOMER')\")",
+            "history.history(actor.getName(), orderId)");
+
+        List<String> rows = Files.readAllLines(matrix);
+        int start = rows.indexOf("## 5. Method-level evidence crosswalk");
+        int end = rows.indexOf("## 6. INV-SVC-008 method-level acceptance rules");
+        assertThat(start).isGreaterThanOrEqualTo(0);
+        assertThat(end).isGreaterThan(start);
+        String tick = String.valueOf((char) 96);
+        String method = "CustomerReturnHistoryService#history";
+        String row = rows.subList(start, end).stream()
+            .filter(line -> line.startsWith("| " + tick + method + tick + " |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing method row " + method));
+        String[] cells = row.split("\\|", -1);
+        assertThat(cells).hasSize(7);
+        assertThat(cells[4]).contains(mismatchName, foreignName, invalidName, callerGateName, gateName);
+        assertThat(cells[5]).contains("DELEGATED GUARD + METHOD-SPECIFIC CALLER/NO-SIDE-EFFECT GATE");
+
+        String evidence = rows.stream()
+            .filter(line -> line.startsWith("| " + tick + "EVID-044" + tick + " |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing EVID-044"));
+        assertThat(evidence).contains(mismatchName, foreignName, invalidName, callerGateName, gateName);
+        String inventoryText = Files.readString(inventory);
+        String component = inventoryText.lines()
+            .filter(line -> line.startsWith("| CustomerReturnHistoryService |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing CustomerReturnHistoryService"));
+        assertThat(component).contains(mismatchName, foreignName, invalidName, callerGateName, gateName);
+    }
 }

@@ -98,7 +98,9 @@ class PosTerminalPaymentVerifierTest {
     @Test
     void missingProviderAndMissingReferenceFailClosed() {
         var noProvider = new PosTerminalPaymentVerifier(provider(null));
-        assertThatThrownBy(() -> noProvider.verify(terminalAttempt(), "order-1"))
+        var validReferenceAttempt = terminalAttempt();
+        validReferenceAttempt.recordTerminalReference("terminal-ref-no-provider");
+        assertThatThrownBy(() -> noProvider.verify(validReferenceAttempt, "order-1"))
             .isInstanceOfSatisfying(ResponseStatusException.class, error ->
                 assertThat(error.getStatusCode().value()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE.value()));
 

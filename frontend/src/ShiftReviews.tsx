@@ -15,7 +15,12 @@ export default function ShiftReviews() {
     try { sessionStorage.setItem(storageKey, JSON.stringify(attempt)); } catch { setError('Cannot save review retry details; no decision was sent.'); return; }
     setPending(attempt); setBusy(true); setError(''); setNotice('');
     try {
-      await api(`/sessions/${attempt.sessionId}/${attempt.action === 'approve-variance' ? 'approve-variance' : 'return-for-correction'}`, { requestId: attempt.requestId, reason: attempt.reason });
+      const decision = await api(`/sessions/${attempt.sessionId}/${attempt.action === 'approve-variance' ? 'approve-variance' : 'return-for-correction'}`, { requestId: attempt.requestId, reason: attempt.reason });
+      const expected = attempt.action === 'approve-variance' ? 'APPROVE' : 'RETURN_FOR_CORRECTION';
+      if (!decision?.id || decision.session_id !== attempt.sessionId ||
+          decision.close_request_id !== attempt.requestId || decision.decision !== expected) {
+        throw new Error('The recorded review decision was not confirmed.');
+      }
       sessionStorage.removeItem(storageKey); setPending(undefined); setRows(rows => rows.filter(row => row.requestId !== attempt.requestId)); setNotice('Supervisor decision recorded. Refresh to view remaining requests.');
     } catch (e) {
       if (!pending && e instanceof ApiError && [400,403,404,409].includes(e.status)) {

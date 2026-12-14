@@ -71,8 +71,8 @@ class PosTerminalPaymentVerifierTest {
         ));
 
         assertThatThrownBy(() -> new PosTerminalPaymentVerifier(provider(gateway)).verify(attempt, "order-1"))
-            .isInstanceOf(ResponseStatusException.class)
-            .hasFieldOrPropertyWithValue("status", HttpStatus.CONFLICT);
+            .isInstanceOfSatisfying(ResponseStatusException.class, error ->
+                assertThat(error.getStatusCode().value()).isEqualTo(HttpStatus.CONFLICT.value()));
         assertThat(attempt.state()).isEqualTo("PENDING_VERIFICATION");
     }
 
@@ -87,11 +87,11 @@ class PosTerminalPaymentVerifierTest {
 
         var verifier = new PosTerminalPaymentVerifier(provider(gateway));
         assertThatThrownBy(() -> verifier.verify(online, "order-1"))
-            .isInstanceOf(ResponseStatusException.class)
-            .hasFieldOrPropertyWithValue("status", HttpStatus.CONFLICT);
+            .isInstanceOfSatisfying(ResponseStatusException.class, error ->
+                assertThat(error.getStatusCode().value()).isEqualTo(HttpStatus.CONFLICT.value()));
         assertThatThrownBy(() -> verifier.verify(confirmed, "order-1"))
-            .isInstanceOf(ResponseStatusException.class)
-            .hasFieldOrPropertyWithValue("status", HttpStatus.CONFLICT);
+            .isInstanceOfSatisfying(ResponseStatusException.class, error ->
+                assertThat(error.getStatusCode().value()).isEqualTo(HttpStatus.CONFLICT.value()));
         verifyNoInteractions(gateway);
     }
 
@@ -99,15 +99,15 @@ class PosTerminalPaymentVerifierTest {
     void missingProviderAndMissingReferenceFailClosed() {
         var noProvider = new PosTerminalPaymentVerifier(provider(null));
         assertThatThrownBy(() -> noProvider.verify(terminalAttempt(), "order-1"))
-            .isInstanceOf(ResponseStatusException.class)
-            .hasFieldOrPropertyWithValue("status", HttpStatus.SERVICE_UNAVAILABLE);
+            .isInstanceOfSatisfying(ResponseStatusException.class, error ->
+                assertThat(error.getStatusCode().value()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE.value()));
 
         var gateway = mock(PosTerminalPaymentGateway.class);
         when(gateway.providerKey()).thenReturn("VENDOR_TERMINAL");
         var noReference = terminalAttempt();
         assertThatThrownBy(() -> new PosTerminalPaymentVerifier(provider(gateway)).verify(noReference, "order-1"))
-            .isInstanceOf(ResponseStatusException.class)
-            .hasFieldOrPropertyWithValue("status", HttpStatus.CONFLICT);
+            .isInstanceOfSatisfying(ResponseStatusException.class, error ->
+                assertThat(error.getStatusCode().value()).isEqualTo(HttpStatus.CONFLICT.value()));
         verifyNoInteractions(gateway);
     }
 

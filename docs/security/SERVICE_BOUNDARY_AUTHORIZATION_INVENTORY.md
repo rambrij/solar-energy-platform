@@ -179,6 +179,8 @@ These methods are not independent user-facing operations. Their production calle
 
 ### Verified CI evidence
 
+Exact current feature-branch full-pipeline validation: [run #49223279392](https://github.com/rambrij/solar-energy-platform/actions/runs/49223279392) passed all four jobs on code/test commit `eb48ff14eee59fd3d430c78f709c6c68663bb26f` (2026-12-14): H2 1,434 tests / 0 failures / 0 errors / 13 skipped; MySQL 8.4 1,434 / 0 / 0 / 0; frontend 91 test files and production build; MySQL backup/restore (130 tables); and Browser E2E / MySQL 8.4 (46 Playwright tests). The runtime report passed 202/202 actor scenarios, 263 anonymous route checks, 262 missing-permission HTTP checks, 143 persisted actor endpoint checks and 18/18 P0-07 actor-context scenarios, with zero protected routes lacking persisted-actor authorization evidence. This is regression evidence for the exact code snapshot, not a closure of INV-SVC-007 or INV-SVC-008.
+
 Historical baseline: GitHub Actions run [#44048006296](https://github.com/rambrij/solar-energy-platform/actions/runs/44048006296) completed successfully on code commit `e6250e19acd59742cd850d1966bff3f7733b98fc`: H2 and MySQL 8.4 each passed 565 backend tests; frontend tests/build and module architecture checks passed.
 
 Exact latest predecessor validation: GitHub Actions run [#47697855081](https://github.com/rambrij/solar-energy-platform/actions/runs/47697855081) passed all four jobs on commit `b214b09e94a6c15bda92536299ea4aa63234fc57`: H2 backend, MySQL 8.4 backend, frontend tests/build and Browser E2E (Playwright / MySQL 8.4). The grouped service-denial/FK-test/documentation commit that follows is a new code snapshot and must pass its own workflow before this evidence is attributed to it.

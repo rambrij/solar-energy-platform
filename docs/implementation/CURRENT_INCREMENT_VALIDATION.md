@@ -1,5 +1,26 @@
 # Implementation validation history
 
+## Latest completed full-pipeline validation — 2026-12-14
+
+Run [49223279392](https://github.com/rambrij/solar-energy-platform/actions/runs/49223279392) completed successfully on exact code/test commit `eb48ff14eee59fd3d430c78f709c6c68663bb26f`.
+
+| Job / gate | Result |
+|---|---|
+| Backend H2 | **PASS** — 1,434 tests, 0 failures, 0 errors, 13 skipped; `BUILD SUCCESS` |
+| Backend MySQL 8.4 | **PASS** — 1,434 tests, 0 failures, 0 errors, 0 skipped; `BUILD SUCCESS` |
+| Frontend | **PASS** — 91 test files passed; TypeScript checks and Vite production build succeeded |
+| MySQL 8.4 backup / restore | **PASS** — 130 source tables restored and verified |
+| Browser E2E (Playwright / MySQL 8.4) | **PASS** — 46 browser tests passed |
+| P0-06 runtime authorization report, H2 and MySQL | **PASS** — 202/202 actor scenarios; 263/263 anonymous route checks; 262/262 missing-permission checks; 143/143 persisted actor endpoint checks; 18/18 P0-07 actor-context scenarios; 0 protected routes without persisted-actor authorization evidence |
+
+The Playwright run includes `pos-shared-catalogue.spec.ts` POS-006, POS-008, POS-009, POS-018 and POS-032 journey. It exercises the persisted POS cash sale and subsequent ONLINE mock payment, asserting branch-wide, IN_STORE and ONLINE sales deltas, cash received/change/applied amounts, and unchanged physical cash totals after the online tender. It completed successfully as part of the 46 passing browser tests.
+
+The backend suites include `PosTest` (234 tests) and `ServiceBoundaryMethodInventoryTest` (64 tests), each with zero failures/errors in the H2 lane. The MySQL persistence integration suite passed all 12 `P202MysqlPersistenceIntegrationTest` cases.
+
+**Acceptance qualification:** this run validates the exact `eb48ff14eee59fd3d430c78f709c6c68663bb26f` implementation/test snapshot. It does not close GAP-01 / P0-02: INV-SVC-007's exhaustive persisted role × tenant × branch × assigned-resource × selector × operation × lifecycle matrix and INV-SVC-008's remaining 409-method direct-denial / trusted-caller review remain **IN PROGRESS — NOT ACCEPTANCE-COMPLETE**. Legal/tax/provider approvals, manual accessibility review, production load/recovery/availability evidence and repository branch-protection administration remain separate release gates. No source-of-truth requirements were changed.
+
+The subsequent `POS_STATUS.md` refresh and historical archive are documentation-only descendants of the validated commit; they do not change Java/TypeScript implementation, database migrations, API contracts or runtime behavior. Any later code change requires a fresh exact-head full workflow before its acceptance is attributed.
+
 ## Latest completed full-pipeline validation — 2026-11-29
 
 Run [46300249738](https://github.com/rambrij/solar-energy-platform/actions/runs/46300249738) completed successfully on commit `d852831afee1070fa5d2d8a99224ac769f9f2572`.

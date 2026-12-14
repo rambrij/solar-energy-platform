@@ -1,6 +1,7 @@
 package com.saumya.pos.checkout;
 
 import com.saumya.pos.documents.CustomerReceiptDocumentService;
+import com.saumya.pos.documents.CustomerReceiptDocumentController;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -49,6 +50,9 @@ class DraftAndOnlineReceiptTrustedCallerInventoryTest {
         assertCallSites(Pattern.compile("\\breceipts\\s*\\.\\s*copy\\s*\\("),
             "com/saumya/pos/checkout/OnlineReceiptController.java",
             "com/saumya/pos/documents/CustomerReceiptDocumentService.java");
+        assertCallSites(Pattern.compile("\\bdocuments\\s*\\.\\s*generate\\s*\\("),
+            "com/saumya/pos/documents/CustomerReceiptDocumentController.java");
+        assertConsumers(CustomerReceiptDocumentService.class, CustomerReceiptDocumentController.class);
         assertConsumers(OnlineReceiptService.class,
             OnlineReceiptController.class, CustomerReceiptDocumentService.class);
 

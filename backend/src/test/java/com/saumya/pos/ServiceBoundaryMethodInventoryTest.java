@@ -5338,6 +5338,7 @@ class ServiceBoundaryMethodInventoryTest {
     @Test
     void readOnlyPosServiceMethodsPairExact403NoInteractionsAndTrustedCallerPolicies() throws Exception {
         String gateRef = "ServiceBoundaryMethodInventoryTest#readOnlyPosServiceMethodsPairExact403NoInteractionsAndTrustedCallerPolicies";
+        String persistedSelectorName = "RuntimeAuthorizationPersistedRoleTest#persistedSalesExportContainsOnlyTheAuthenticatedBranchAndWritesScopedAudit";
         Path inventory = locateInventory();
         Path repositoryRoot = inventory.getParent().getParent().getParent();
         Path testRoot = repositoryRoot.resolve("backend/src/test/java");
@@ -5349,6 +5350,20 @@ class ServiceBoundaryMethodInventoryTest {
         assertThat(productionRoot).isDirectory();
 
         String source = Files.readString(testFile);
+
+        String persistedSource = Files.readString(testRoot.resolve(
+            "com/saumya/pos/RuntimeAuthorizationPersistedRoleTest.java"));
+        String persistedReportSelectors = referencedTestBody(persistedSource,
+            "persistedSalesExportContainsOnlyTheAuthenticatedBranchAndWritesScopedAudit");
+        assertThat(persistedReportSelectors).isNotNull().contains(
+            "/api/v1/vendor/pos/reports/sales",
+            "/api/v1/vendor/pos/reports/cashier-sales",
+            "X-Tenant-ID", "X-Branch-ID",
+            "branchASalesReport", "branchBSalesReport",
+            "branchACashierReport", "branchBCashierReport",
+            "isForbidden()", "POS_CASHIER_REPORT_VIEW",
+            "employee_role_assignments", "employee_register_assignments");
+
         String deniedHelper = referencedTestBody(source, "denied");
         assertThat(deniedHelper)
             .contains("ResponseStatusException.class",
@@ -5413,6 +5428,11 @@ class ServiceBoundaryMethodInventoryTest {
             assertThat(cells[4]).contains(
                 "ReadOnlyServiceAuthorizationBoundaryTest#" + testMethod,
                 gateRef);
+            if (methodKey.equals("CashierSalesService#report")
+                    || methodKey.equals("SalesReportService#report")) {
+                assertThat(cells[4]).contains(persistedSelectorName);
+                assertThat(cells[5]).contains("PERSISTED BRANCH/REGISTER SELECTOR");
+            }
             assertThat(cells[5].trim())
                 .as("%s is a direct service denial, not a shared-reference substitute", methodKey)
                 .startsWith(tick + "DIRECT");
@@ -5461,12 +5481,37 @@ class ServiceBoundaryMethodInventoryTest {
                 .filter(line -> line.startsWith("| " + tick + evidenceId + tick + " |"))
                 .findFirst().orElseThrow(() -> new AssertionError("Missing " + evidenceId));
             assertThat(evidenceRow).contains(gateRef, "ReadOnlyServiceAuthorizationBoundaryTest#");
+            if (component.equals("CashierSalesService") || component.equals("SalesReportService")) {
+                assertThat(componentRow).contains(persistedSelectorName);
+                assertThat(evidenceRow).contains(persistedSelectorName);
+            }
         }
 
         String cashierController = Files.readString(productionRoot.resolve(
             "com/saumya/pos/checkout/CashierSalesController.java"));
         String salesController = Files.readString(productionRoot.resolve(
             "com/saumya/pos/checkout/SalesReportController.java"));
+        String cashierReportService = Files.readString(productionRoot.resolve(
+            "com/saumya/pos/checkout/CashierSalesService.java"));
+        String salesReportService = Files.readString(productionRoot.resolve(
+            "com/saumya/pos/checkout/SalesReportService.java"));
+        String cashierReportRepository = Files.readString(productionRoot.resolve(
+            "com/saumya/pos/checkout/internal/CashierSalesRepository.java"));
+        String salesReportRepository = Files.readString(productionRoot.resolve(
+            "com/saumya/pos/checkout/internal/SalesReportRepository.java"));
+        int cashierAssignmentGuard = cashierReportService.indexOf(
+            "retail.requireAssignedRegisterScope(scope,\"POS_CASHIER_REPORT_VIEW\")");
+        assertThat(cashierAssignmentGuard).isGreaterThanOrEqualTo(0);
+        assertThat(cashierAssignmentGuard).isLessThan(cashierReportService.indexOf("reports.headers("));
+        int salesAssignmentGuard = salesReportService.indexOf(
+            "retail.requireAssignedRegisterScope(scope,\"POS_REPORT_VIEW\")");
+        assertThat(salesAssignmentGuard).isGreaterThanOrEqualTo(0);
+        assertThat(salesAssignmentGuard).isLessThan(salesReportService.indexOf("reports.orders("));
+        assertThat(cashierReportService).contains("reports.headers(scope.tenant(), scope.branch()");
+        assertThat(salesReportService).contains("reports.orders(scope.tenant(),scope.branch(),channel");
+        assertThat(cashierReportRepository).contains("o.tenantId=:tenant", "o.branchId=:branch");
+        assertThat(salesReportRepository).contains("o.tenantId=:tenant", "o.branchId=:branch");
+
         String refundController = Files.readString(productionRoot.resolve(
             "com/saumya/pos/returns/RefundReportController.java"));
         String auditController = Files.readString(productionRoot.resolve(

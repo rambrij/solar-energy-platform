@@ -2116,6 +2116,26 @@ class RuntimeAuthorizationPersistedRoleTest {
             "SELECT id FROM vendor_roles WHERE tenant_id=91001 AND role_key='runtime-matrix-viewer'",
             Long.class);
         db.update("""
+            INSERT INTO employee_role_assignments(tenant_id,branch_id,username,role_id,active,assigned_by)
+            VALUES(91001,91003,?,?,TRUE,?)
+            """, peer, roleId, USER);
+        db.update("""
+            INSERT INTO employee_register_assignments(tenant_id,branch_id,username,register_id,active,assigned_by)
+            VALUES(91001,91003,?,910910015,TRUE,?)
+            """, peer, USER);
+
+        String unassigned = "runtime.report.export.branch.unassigned@example.test";
+        String unassignedPassword = "RuntimeReportExportUnassignedPassword!2026";
+        long unassignedUserId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM users", Long.class);
+        db.update("INSERT INTO users(id,username,password_hash,enabled) VALUES(?,?,?,TRUE)",
+            unassignedUserId, unassigned, passwords.encode(unassignedPassword));
+        db.update("INSERT INTO employees(username,tenant_id,branch_id,enabled) VALUES(?,91001,91003,TRUE)", unassigned);
+        db.update("""
+            INSERT INTO employee_role_assignments(tenant_id,branch_id,username,role_id,active,assigned_by)
+            VALUES(91001,91003,?,?,TRUE,?)
+            """, unassigned, roleId, USER);
+
+        db.update("""
             INSERT INTO vendor_role_permissions(tenant_id,role_id,permission,created_by)
             VALUES(91001,?,'POS_REPORT_EXPORT',?)
             """, roleId, USER);
@@ -2154,6 +2174,74 @@ class RuntimeAuthorizationPersistedRoleTest {
             new BigDecimal("125.00"), new BigDecimal("125.00"), new BigDecimal("125.00"));
         db.update(insertItem, orderB, productB, "Branch B secret export product",
             new BigDecimal("975.00"), new BigDecimal("975.00"), new BigDecimal("975.00"));
+
+        String branchAToken = bearerToken();
+        String branchBToken = bearerToken(peer, peerPassword);
+        String unassignedToken = bearerToken(unassigned, unassignedPassword);
+
+        JsonNode branchASalesReport = json.readTree(mvc.perform(get("/api/v1/vendor/pos/reports/sales")
+                .param("from", reportDay.toString()).param("to", reportDay.toString())
+                .param("channel", "IN_STORE")
+                .header("Authorization", "Bearer " + branchAToken)
+                .header("X-Tenant-ID", "91002").header("X-Branch-ID", "91003"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(branchASalesReport.path("branchId").asLong()).isEqualTo(91001);
+        assertThat(branchASalesReport.path("totals").path("paidOrders").asLong()).isEqualTo(1L);
+        assertThat(branchASalesReport.path("totals").path("sales").decimalValue())
+            .isEqualByComparingTo("125.00");
+        assertThat(branchASalesReport.toString()).contains(orderA, "Branch A export product")
+            .doesNotContain(orderB, "Branch B secret export product", "975.00");
+
+        JsonNode branchBSalesReport = json.readTree(mvc.perform(get("/api/v1/vendor/pos/reports/sales")
+                .param("from", reportDay.toString()).param("to", reportDay.toString())
+                .param("channel", "IN_STORE")
+                .header("Authorization", "Bearer " + branchBToken)
+                .header("X-Tenant-ID", "91002").header("X-Branch-ID", "91001"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(branchBSalesReport.path("branchId").asLong()).isEqualTo(91003);
+        assertThat(branchBSalesReport.path("totals").path("paidOrders").asLong()).isEqualTo(1L);
+        assertThat(branchBSalesReport.path("totals").path("sales").decimalValue())
+            .isEqualByComparingTo("975.00");
+        assertThat(branchBSalesReport.toString()).contains(orderB, "Branch B secret export product")
+            .doesNotContain(orderA, "Branch A export product", "125.00");
+
+        JsonNode branchACashierReport = json.readTree(mvc.perform(get("/api/v1/vendor/pos/reports/cashier-sales")
+                .param("from", reportDay.toString()).param("to", reportDay.toString())
+                .param("page", "0").param("size", "12")
+                .header("Authorization", "Bearer " + branchAToken)
+                .header("X-Tenant-ID", "91002").header("X-Branch-ID", "91003"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(branchACashierReport.path("branchId").asLong()).isEqualTo(91001);
+        assertThat(branchACashierReport.path("pageTotals").path("sales").decimalValue())
+            .isEqualByComparingTo("125.00");
+        assertThat(branchACashierReport.path("items")).hasSize(1);
+        assertThat(branchACashierReport.path("items").get(0).path("cashier").asText()).isEqualTo(USER);
+        assertThat(branchACashierReport.toString()).doesNotContain(peer, orderB, "975.00");
+
+        JsonNode branchBCashierReport = json.readTree(mvc.perform(get("/api/v1/vendor/pos/reports/cashier-sales")
+                .param("from", reportDay.toString()).param("to", reportDay.toString())
+                .param("page", "0").param("size", "12")
+                .header("Authorization", "Bearer " + branchBToken)
+                .header("X-Tenant-ID", "91002").header("X-Branch-ID", "91001"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(branchBCashierReport.path("branchId").asLong()).isEqualTo(91003);
+        assertThat(branchBCashierReport.path("pageTotals").path("sales").decimalValue())
+            .isEqualByComparingTo("975.00");
+        assertThat(branchBCashierReport.path("items")).hasSize(1);
+        assertThat(branchBCashierReport.path("items").get(0).path("cashier").asText()).isEqualTo(peer);
+        assertThat(branchBCashierReport.toString()).doesNotContain(USER, orderA, "125.00");
+
+        mvc.perform(get("/api/v1/vendor/pos/reports/sales")
+                .param("from", reportDay.toString()).param("to", reportDay.toString())
+                .param("channel", "IN_STORE")
+                .header("Authorization", "Bearer " + unassignedToken))
+            .andExpect(status().isForbidden());
+        mvc.perform(get("/api/v1/vendor/pos/reports/cashier-sales")
+                .param("from", reportDay.toString()).param("to", reportDay.toString())
+                .param("page", "0").param("size", "12")
+                .header("Authorization", "Bearer " + unassignedToken))
+            .andExpect(status().isForbidden());
+
 
         String request = json.writeValueAsString(Map.of(
             "from", reportDay.toString(),

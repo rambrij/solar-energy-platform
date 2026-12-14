@@ -1084,7 +1084,7 @@ class PosTest {
   }
   assertThat(as("alice",()->branchPolicies.current("alice"))).isEqualTo(before);
   assertThat(db.queryForObject("SELECT COUNT(*) FROM branch_settings_events",Integer.class)).isZero();
-  assertThat(db.queryForObject("SELECT COUNT(*) FROM vendor_payment_attempts WHERE id=? AND provider_reference IS NULL AND evidence_reference IS NULL AND review_reason IS NULL AND state='PENDING_VERIFICATION'",Integer.class,attempt.attemptId())).isEqualTo(1);
+  assertThat(db.queryForObject("SELECT COUNT(*) FROM vendor_payment_attempts WHERE id=? AND provider_reference=? AND evidence_reference IS NULL AND review_reason IS NULL AND state='PENDING_VERIFICATION'",Integer.class,attempt.attemptId(),attempt.reference())).isEqualTo(1);
   assertThat(db.queryForObject("SELECT COUNT(*) FROM pos_audit WHERE action='TERMINAL_TENDER_CONFIRM'",Integer.class)).isZero();
   var report=as("manager",()->payments.reviewStatus("manager",draft.id(),attempt.attemptId()));
   assertThat(report.reference()).isNull();

@@ -22,7 +22,7 @@ class CustomerReturnHistoryTrustedCallerInventoryTest {
 
     @Test
     void customerReturnHistoryRemainsExclusiveToAuthenticatedCustomerController() throws Exception {
-        assertCallSites(Pattern.compile("\\bhistory\\s*\\.\\s*history\\s*\\("),
+        assertCallSites(Pattern.compile("\\bhistory\\s*\\.\\s*history\\s*\\(\\s*actor\\.getName\\(\\)\\s*,\\s*orderId\\s*\\)"),
             "com/saumya/pos/returns/CustomerReturnController.java");
         assertConsumers(CustomerReturnHistoryService.class, CustomerReturnController.class);
 

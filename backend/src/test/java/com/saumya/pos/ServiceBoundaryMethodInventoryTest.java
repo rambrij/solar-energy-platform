@@ -250,7 +250,7 @@ class ServiceBoundaryMethodInventoryTest {
             }
         }
         assertThat(inventory).as("all managed components, including zero-public-method components")
-            .hasSize(90);
+            .hasSize(91);
         assertThat(actualComponents)
             .as("§4 must reconcile every SVC/EVID component row with §9")
             .containsExactlyInAnyOrderEntriesOf(expectedComponents);

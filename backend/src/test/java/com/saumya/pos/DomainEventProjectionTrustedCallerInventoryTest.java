@@ -196,7 +196,7 @@ class DomainEventProjectionTrustedCallerInventoryTest {
         boolean escaped = false;
         while (end < source.length()) {
             char current = source.charAt(end);
-            char next = end + 1 < source.length() ? source.charAt(end + 1) : '\\0';
+            char next = end + 1 < source.length() ? source.charAt(end + 1) : '\0';
 
             if (textBlock) {
                 if (current == '"' && end + 2 < source.length()
@@ -211,18 +211,18 @@ class DomainEventProjectionTrustedCallerInventoryTest {
             if (stringLiteral || characterLiteral) {
                 if (escaped) {
                     escaped = false;
-                } else if (current == '\\\\') {
+                } else if (current == '\\') {
                     escaped = true;
                 } else if (stringLiteral && current == '"') {
                     stringLiteral = false;
-                } else if (characterLiteral && current == '\\'') {
+                } else if (characterLiteral && current == '\'') {
                     characterLiteral = false;
                 }
                 end++;
                 continue;
             }
             if (lineComment) {
-                if (current == '\\n') lineComment = false;
+                if (current == '\n') lineComment = false;
                 end++;
                 continue;
             }
@@ -256,7 +256,7 @@ class DomainEventProjectionTrustedCallerInventoryTest {
                 end++;
                 continue;
             }
-            if (current == '\\'') {
+            if (current == '\'') {
                 characterLiteral = true;
                 end++;
                 continue;

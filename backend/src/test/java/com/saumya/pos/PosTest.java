@@ -220,6 +220,7 @@ class PosTest {
   var pending=result.tenders().stream().filter(tender->method.equals(tender.method())
       &&"PENDING_VERIFICATION".equals(tender.state())).toList();
   assertThat(pending).as("submitted %s terminal tender awaiting verification",method).hasSize(1);
+  assertThat(db.queryForObject("SELECT provider_reference FROM vendor_payment_attempts WHERE id=?",String.class,pending.getFirst().attemptId())).isEqualTo("terminal-ref-"+method);
   return pending.getFirst();
  }
 

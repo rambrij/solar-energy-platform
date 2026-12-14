@@ -54,7 +54,7 @@ class MockSubscriptionBillingTrustedCallerInventoryTest {
             "@Transactional",
             "@Value(\"${subscriptions.mock.enabled:false}\")",
             "@Value(\"${subscriptions.mock.allow-non-test-profiles:false}\")",
-            "if (enabled && (!localOrTestOnly || profiles.stream().anyMatch(profile -> "prod".equalsIgnoreCase(profile) || "production".equalsIgnoreCase(profile))))",
+            "if (enabled && (!localOrTestOnly || profiles.stream().anyMatch(profile -> \"prod\".equalsIgnoreCase(profile) || \"production\".equalsIgnoreCase(profile))))",
             "if(!enabled)return;",
             "lockMockBillingCandidates(TenantStatus.ACTIVE,today,now,PageRequest.of(0,50))",
             "if(tenants.lockActive(subscription.tenantId())) process(subscription.tenantId(),subscription,today,now);");

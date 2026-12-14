@@ -6261,4 +6261,104 @@ class ServiceBoundaryMethodInventoryTest {
         assertThat(component).contains(gate, structuralGate);
     }
 
+    @Test
+    void draftRecoveryAndOnlineReceiptMethodsPairDirectDenialsWithActorScopedControllerCallers() throws Exception {
+        Path inventory = locateInventory();
+        Path repositoryRoot = inventory.getParent().getParent().getParent();
+        Path productionRoot = repositoryRoot.resolve("backend/src/main/java");
+        Path testRoot = repositoryRoot.resolve("backend/src/test/java");
+        Path matrix = inventory.getParent().resolve("GAP-01_AUTHORIZATION_MATRIX.md");
+
+        String callerTest = Files.readString(testRoot.resolve(
+            "com/saumya/pos/checkout/DraftAndOnlineReceiptTrustedCallerInventoryTest.java"));
+        String recoveryTests = Files.readString(testRoot.resolve("com/saumya/pos/DraftRecoveryServiceTest.java"));
+        String receiptBoundary = Files.readString(testRoot.resolve(
+            "com/saumya/pos/OnlineReceiptServiceAuthorizationBoundaryTest.java"));
+        String receiptTests = Files.readString(testRoot.resolve("com/saumya/pos/OnlineReceiptServiceTest.java"));
+        String callerGate = "DraftAndOnlineReceiptTrustedCallerInventoryTest#draftRecoveryMethodsRemainExclusiveToVendorAndCustomerRecoveryController";
+        String receiptCallerGate = "DraftAndOnlineReceiptTrustedCallerInventoryTest#onlineReceiptMethodsRemainExclusiveToCustomerReceiptController";
+        String structuralGate = "ServiceBoundaryMethodInventoryTest#draftRecoveryAndOnlineReceiptMethodsPairDirectDenialsWithActorScopedControllerCallers";
+
+        assertThat(callerTest).contains(
+            "draftRecoveryMethodsRemainExclusiveToVendorAndCustomerRecoveryController",
+            "onlineReceiptMethodsRemainExclusiveToCustomerReceiptController",
+            "assertConsumers(DraftRecoveryService.class, DraftRecoveryController.class)",
+            "assertConsumers(OnlineReceiptService.class, OnlineReceiptController.class)");
+        assertThat(recoveryTests).contains(
+            "posAuthorizationDenialStopsBeforeRegisterOrDraftRepositoryRead",
+            "missingActiveRegisterAssignmentStopsBeforeSessionReferenceLookup",
+            "missingExactSessionAssignmentStopsBeforeFullDraftRead",
+            "customerAuthorizationDenialStopsBeforeIdentityResolutionOrDraftRead",
+            "malformedReferencesStopBeforePersistence");
+        assertThat(receiptBoundary).contains(
+            "readAndCopyRejectVendorActorBeforeCustomerOrderOrReceiptDataAccess",
+            "mismatchedCustomerPrincipalCannotReadOrCopyAnotherUsernameBeforeReceiptDataAccess",
+            "verifyNoInteractions(customers, orders, lines, invoices)");
+        assertThat(receiptTests).contains(
+            "invalidReferencesStopBeforeIdentityOrPersistence",
+            "missingOrUnpaidOrderCannotReadLinesOrInvoices",
+            "readsSavedAmountsAndOnlyCopiesWriteCustomerScopedAudit");
+
+        String recoveryService = Files.readString(productionRoot.resolve(
+            "com/saumya/pos/checkout/DraftRecoveryService.java"));
+        String recoveryController = Files.readString(productionRoot.resolve(
+            "com/saumya/pos/checkout/DraftRecoveryController.java"));
+        String receiptService = Files.readString(productionRoot.resolve(
+            "com/saumya/pos/checkout/OnlineReceiptService.java"));
+        String receiptController = Files.readString(productionRoot.resolve(
+            "com/saumya/pos/checkout/OnlineReceiptController.java"));
+        assertThat(recoveryService).contains(
+            "retail.authorize(scope,username,\"POS_VIEW\")",
+            "retail.requireAssignedRegisterScope(scope,\"POS_VIEW\")",
+            "retail.requireAssignedSession(scope,session)",
+            "retail.authorizeCustomer(username)",
+            "customers.resolve(username)");
+        assertThat(recoveryController).contains(
+            "recovery.pos(p.getName(),id)",
+            "recovery.customer(p.getName(),id)");
+        assertThat(receiptService).contains(
+            "retail.authorizeCustomer(username)",
+            "customers.resolve(username)",
+            "orders.lockLinkedCustomer(customer,id)",
+            "retail.customerDraftAudit(order.tenant(),order.stockBranch(),order.customer(),\"CUSTOMER_RECEIPT_COPY\",id)");
+        assertThat(receiptController).contains(
+            "receipts.read(p.getName(),id)",
+            "receipts.copy(p.getName(),id)");
+
+        List<String> rows = Files.readAllLines(matrix);
+        int start = rows.indexOf("## 5. Method-level evidence crosswalk");
+        int end = rows.indexOf("## 6. INV-SVC-008 method-level acceptance rules");
+        assertThat(start).isGreaterThanOrEqualTo(0);
+        assertThat(end).isGreaterThan(start);
+        String tick = String.valueOf((char) 96);
+        for (String method : List.of(
+                "DraftRecoveryService#pos",
+                "DraftRecoveryService#customer",
+                "OnlineReceiptService#read",
+                "OnlineReceiptService#copy")) {
+            String row = rows.subList(start, end).stream()
+                .filter(line -> line.startsWith("| " + tick + method + tick + " |"))
+                .findFirst().orElseThrow(() -> new AssertionError("Missing method row " + method));
+            String[] cells = row.split("\\|", -1);
+            assertThat(cells).hasSize(7);
+            assertThat(cells[4]).contains("DraftRecoveryServiceTest#", "OnlineReceiptService");
+            assertThat(cells[5]).doesNotContain(structuralGate);
+            if (method.startsWith("DraftRecoveryService#")) assertThat(cells[4]).contains(callerGate);
+            else assertThat(cells[4]).contains(receiptCallerGate);
+        }
+        for (String evidenceId : List.of("EVID-040", "EVID-041")) {
+            String evidence = rows.stream()
+                .filter(line -> line.startsWith("| " + tick + evidenceId + tick + " |"))
+                .findFirst().orElseThrow(() -> new AssertionError("Missing " + evidenceId));
+            assertThat(evidence).contains(structuralGate);
+        }
+        String inventoryText = Files.readString(inventory);
+        for (String serviceName : List.of("DraftRecoveryService", "OnlineReceiptService")) {
+            String component = inventoryText.lines()
+                .filter(line -> line.startsWith("| " + serviceName + " |"))
+                .findFirst().orElseThrow(() -> new AssertionError("Missing " + serviceName + " component row"));
+            assertThat(component).contains(structuralGate);
+        }
+    }
+
 }

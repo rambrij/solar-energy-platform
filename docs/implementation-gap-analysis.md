@@ -1414,3 +1414,9 @@ The gate is linked from the 13 GAP-01 crosswalk rows, both component inventory s
 - Added executable sole-caller/consumer proof for VendorCustomerPurchaseHistoryService.forRelationship, confirming the controller's dual relationship-view/report permission gate and the CRM adapter's repeated tenant/permission checks.
 - Added malformed relationship-selector no-collaborator coverage and linked it with the existing direct-denial and positive tenant/customer/payment/invoice projection tests.
 - No production behavior or authorization policy changed. The exhaustive INV-SVC-007 selector cross-product and remaining INV-SVC-008 method review remain open; GAP-01 remains IN PROGRESS — NOT ACCEPTANCE-COMPLETE.
+
+## 146. INV-SVC-008 POS draft recovery and customer receipt caller continuation — 2026-12-14
+
+- Added executable sole-caller/controller source proof for the POS and customer draft-recovery methods and customer receipt read/copy methods.
+- Linked the four service methods to their direct actor, register/session, ownership, invalid-reference and audit behavior tests through the central evidence gate.
+- No production behavior changed. GAP-01 remains IN PROGRESS — NOT ACCEPTANCE-COMPLETE pending the full persisted selector cross-product and remaining method reviews.

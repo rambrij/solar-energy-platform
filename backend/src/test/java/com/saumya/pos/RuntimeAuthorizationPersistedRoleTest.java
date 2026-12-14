@@ -83,8 +83,9 @@ class RuntimeAuthorizationPersistedRoleTest {
             "runtime.pos.shift.unassigned@example.test",
             "runtime.pos.shift.branchb@example.test"
         };
-        db.update("DELETE FROM pos_audit WHERE tenant_id=91001 AND actor IN (?,?,?,?)",
-            (Object[]) shiftReviewUsers);
+        // This fixture replaces both test tenants below. Clear all of their audit rows,
+        // including cashier-owned POS movement/close rows from the persisted shift scenario.
+        db.update("DELETE FROM pos_audit WHERE tenant_id IN (91001,91002)");
         db.update("DELETE FROM pos_shift_reviews WHERE tenant_id=91001 AND session_id=?", shiftReviewSession);
         db.update("DELETE FROM pos_cash_movements WHERE tenant_id=91001 AND session_id=?", shiftReviewSession);
         db.update("DELETE FROM pos_sessions WHERE id=?", shiftReviewSession);

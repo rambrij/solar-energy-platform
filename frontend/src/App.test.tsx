@@ -280,3 +280,27 @@ it('keeps the bill usable when a cashier leaves an unfinished barcode lookup', a
  expect(screen.getByText('1 items')).toBeTruthy();
  expect(cash.disabled).toBe(false);
 });
+
+/**
+ * Verifies that a failed POS sale keeps only non-sensitive retry data in shared
+ * session storage while the current tab can still retain the in-memory attempt.
+ */
+it('does not persist buyer details in the shared sale retry record', async () => {
+ retailMock();
+ const original = vi.mocked(api).getMockImplementation()!;
+ mockBackend(async (path, body, key) => {
+  if (path === '/sales') throw new Error('Lost sale response');
+  return original(path, body, key);
+ });
+ render(<App/>);
+ fireEvent.click(await screen.findByText('Add Panel'));
+ visitPos('/vendor/pos/current-sale');
+ fireEvent.click(await screen.findByLabelText('Include buyer details supplied for this sale'));
+ fireEvent.change(await screen.findByLabelText('Buyer name'), { target: { value: 'Walk-in buyer' } });
+ fireEvent.change(await screen.findByLabelText('Cash received'), { target: { value: '100' } });
+ fireEvent.click(screen.getByText('Complete cash sale'));
+ await screen.findByText('Retry same sale');
+ const saved = JSON.parse(sessionStorage.getItem('pos-attempt-v1')!);
+ expect(saved.body.buyer).toBeUndefined();
+ expect(saved.body.items).toEqual([{ productId: 1, quantity: 1 }]);
+});

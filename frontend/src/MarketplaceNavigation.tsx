@@ -75,7 +75,7 @@ export default function MarketplaceNavigation({
           <div id={categoryPanel} className="marketplace-products-panel" inert={!productsOpen}>
             <div className="marketplace-products-panel-content">
               <a href={catalogue} onClick={openPage}>All products</a>
-              {categories?.map(category => <a key={category.id} onClick={openPage}
+              {categories?.map((category,index) => <a key={`${category.id}-${index}`} onClick={openPage}
                 href={catalogue + '?' + new URLSearchParams({ category: category.id })}>{category.name}</a>)}
               {!categories && storefrontSlug && <span role="status">{categoriesUnavailable ? 'Categories unavailable. Open all products to browse.' : 'Loading categories…'}</span>}
             </div>

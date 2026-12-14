@@ -82,8 +82,7 @@ export default function App() {
     const stored=sessionStorage.getItem('pos-session-v1');return !!stored&&!!sessionStorage.getItem(`pos-close-attempt-v1:${stored}`);
   });
   const [drawerRevision,setDrawerRevision]=useState(0),[movementPending,setMovementPending]=useState(()=>{
-    const stored=sessionStorage.getItem('pos-session-v1');
-    return !!stored&&!!sessionStorage.getItem(`pos-drawer-attempt-v1:${stored}`);
+    const stored=sessionStorage.getItem('pos-session-v1');return !!stored&&!!sessionStorage.getItem(`pos-drawer-attempt-v1:${stored}`);
   });
   const [checkingSession,setCheckingSession]=useState(()=>!!sessionStorage.getItem('pos-session-v1'));
   const [sessionCheckFailed,setSessionCheckFailed]=useState(false),[checkRevision,setCheckRevision]=useState(0);
@@ -92,8 +91,21 @@ export default function App() {
     const stored=sessionStorage.getItem('pos-session-v1');return !!stored&&!!sessionStorage.getItem(`pos-reserved-attempt-v1:${stored}`);
   });
   const [pending,setPending]=useState<{key:string;body:unknown}|undefined>(()=>{
-    try {return JSON.parse(sessionStorage.getItem('pos-attempt-v1')??'null')??undefined;} catch {return undefined;}
+    try {
+      const saved=JSON.parse(sessionStorage.getItem('pos-attempt-v1')??'null') as {key?:string;body?:Record<string,unknown>}|null;
+      if(!saved?.key||!saved.body)return undefined;
+      // Buyer details are deliberately never restored from shared cashier-device
+      // storage. The in-memory attempt remains complete for the current tab.
+      if('buyer' in saved.body)return undefined;
+      return saved as {key:string;body:unknown};
+    } catch {return undefined;}
   });
+  function persistSaleRetry(attempt:{key:string;body:Record<string,unknown>}){
+    const safeBody={...attempt.body};
+    delete safeBody.buyer;
+    try{sessionStorage.setItem('pos-attempt-v1',JSON.stringify({key:attempt.key,body:safeBody}));return true;}
+    catch{return false;}
+  }
 
   useEffect(()=>{
     if(!canViewPos)return;
@@ -144,10 +156,8 @@ export default function App() {
   async function checkout() {
     if(!pending&&(invalidCart||!Object.keys(cart).length||!cashReady))return;
     const attempt=pending ?? {key:crypto.randomUUID(),body:{sessionId:session,items:Object.entries(cart).map(([id,quantity])=>({productId:Number(id),quantity})),cashReceived:cash,invoiceRequested:invoice,discounts,...(buyer?{buyer}:{})}};
-    try {
-      sessionStorage.setItem('pos-attempt-v1',JSON.stringify(attempt));
-    } catch {
-      setError('Cannot save the sale retry details. No payment request was submitted.');
+    if(!persistSaleRetry(attempt as {key:string;body:Record<string,unknown>})){
+      setError('Cannot save the safe sale retry details. No payment request was submitted.');
       return;
     }
     setPending(attempt);setBusy(true);setError('');

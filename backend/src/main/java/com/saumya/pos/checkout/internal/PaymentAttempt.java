@@ -96,9 +96,38 @@ public class PaymentAttempt {
  public BigDecimal cash(){return cash==null?BigDecimal.ZERO:cash;}
  public BigDecimal change(){return change==null?BigDecimal.ZERO:change;}
  public void command(String key,String hash){this.key=key;this.hash=hash;}
- public String id(){return id;} public String order(){return order;} public String method(){return method;}
- public String merchant(){return merchant;} public String state(){return state;}
- public BigDecimal amount(){return amount;} public BigDecimal orderTotal(){return orderTotal;}
+    
+    public String id() {
+        return id;
+    }
+    
+    public long tenantId() {
+        return tenant;
+    }
+    
+    public String order() {
+        return order;
+    }
+    
+    public String method() {
+        return method;
+    }
+    
+    public String merchant() {
+        return merchant;
+    }
+    
+    public String state() {
+        return state;
+    }
+    
+    public BigDecimal amount() {
+        return amount;
+    }
+    
+    public BigDecimal orderTotal() {
+        return orderTotal;
+    }
  public String currency(){return currency;}
  public String paymentMode(){return paymentMode;} public String providerKey(){return providerKey;}
  public String checkoutUrl(){return checkoutUrl;}

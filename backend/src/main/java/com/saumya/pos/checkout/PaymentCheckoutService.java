@@ -26,8 +26,12 @@ public class PaymentCheckoutService {
  @org.springframework.beans.factory.annotation.Autowired private VendorPaymentAdapter adapter;
  @org.springframework.beans.factory.annotation.Autowired private VendorPaymentAccountRepository vendorPaymentAccounts;
  @org.springframework.beans.factory.annotation.Autowired private BranchPolicyService terminalPolicies;
- @org.springframework.beans.factory.annotation.Autowired private TerminalTenderRules terminalRules;
- @org.springframework.beans.factory.annotation.Autowired private com.saumya.pos.cart.CartService carts;
+    @org.springframework.beans.factory.annotation.Autowired
+    private TerminalTenderRules terminalRules;
+    @org.springframework.beans.factory.annotation.Autowired
+    private PosTerminalPaymentVerifier terminalVerifier;
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.saumya.pos.cart.CartService carts;
  @org.springframework.beans.factory.annotation.Autowired private OrderPackageLineRepository packageOrderLines;
  @org.springframework.beans.factory.annotation.Autowired private OrderPackageComponentRepository packageOrderComponents;
  @org.springframework.beans.factory.annotation.Autowired private com.saumya.pos.catalog.SolarPackageService solarPackages;
@@ -326,21 +330,51 @@ public class PaymentCheckoutService {
   if(!online)events.publishEvent(new com.saumya.pos.shared.PosDraftStateChanged(order.tenant(),order.branch(),order.cashier(),order.session(),order.id(),order.status()));
   if(online)carts.archivePurchased(order.customer(),order.tenant(),purchasedProducts,purchasedPackages);
  }
- 
- public View unknown(String username, String id, String attemptId) {
-  var scope=retail.scope();
-  retail.authorize(scope,username,"POS_VIEW","POS_TENDER_EXTERNAL_RECORD");
+    
+    public View unknown(String username, String id, String attemptId) {
+        var scope = retail.scope();
+        retail.authorize(scope, username, "POS_VIEW", "POS_TENDER_EXTERNAL_RECORD");
+        var order = owned(username, id, false);
+        var a = tenders(order).stream().filter(t -> t.id().equals(attemptId)).findFirst().orElseThrow(this::missing);
+        if (!a.id().equals(attemptId) || !a.terminal()) throw missing();
+        if ("PENDING_VERIFICATION".equals(a.state())) {
+            if (!"DRAFT".equals(order.status())) conflict("Only an unresolved draft tender can be marked unknown");
+            retail.requireOpenForTender(new PosService.Scope(order.tenant(), order.branch(), username), order.session(), "POS_TENDER_EXTERNAL_RECORD");
+            a.unknown();
+            attempts.flush();
+            retail.draftAudit(new PosService.Scope(order.tenant(), order.branch(), username), "TERMINAL_TENDER_UNKNOWN", id);
+        }
+        return tenderView(order, a, false);
+    }
+    
+    /** Reconcile a pending/unknown terminal attempt through an authenticated provider. */
+    public View reconcileProvider(String username, String id, String attemptId) {
+  var scope = retail.scope();
+  retail.authorize(scope, username, "POS_VIEW", "POS_TENDER_EXTERNAL_RECORD");
   var order = owned(username, id, false);
-  var a = tenders(order).stream().filter(t -> t.id().equals(attemptId)).findFirst().orElseThrow(this::missing);
-  if (!a.id().equals(attemptId) || !a.terminal()) throw missing();
-  if ("PENDING_VERIFICATION".equals(a.state())) {
-   if(!"DRAFT".equals(order.status()))conflict("Only an unresolved draft tender can be marked unknown");
-   retail.requireOpenForTender(new PosService.Scope(order.tenant(),order.branch(),username),order.session(),"POS_TENDER_EXTERNAL_RECORD");
-   a.unknown();
-   attempts.flush();
-   retail.draftAudit(new PosService.Scope(order.tenant(), order.branch(), username), "TERMINAL_TENDER_UNKNOWN", id);
+  var attempt = tenders(order).stream().filter(t -> t.id().equals(attemptId)).findFirst().orElseThrow(this::missing);
+  if (!attempt.terminal() || !attempt.unresolved())
+   throw new ResponseStatusException(CONFLICT, "Only an unresolved terminal tender can be reconciled");
+  var status = terminalVerifier.verify(attempt, id);
+  String reviewer = "system:provider:" + status.providerKey();
+  if (status.state() == PosTerminalPaymentGateway.State.UNKNOWN) {
+   attempt.unknown();
+  } else if (status.state() == PosTerminalPaymentGateway.State.CONFIRMED) {
+   attempt.review(reviewer, "CONFIRM", status.providerReference(), status.evidenceReference(), "Authenticated provider status", clock.instant());
+  } else {
+   attempt.review(reviewer, "FAIL", status.providerReference(), status.evidenceReference(), "Authenticated provider status", clock.instant());
+   if (collected(order).signum() == 0) {
+    stock.release(order.tenant(), id);
+    order.cancel("Terminal provider reported failure", clock.instant());
+   }
   }
-  return tenderView(order,a,false);
+  attempts.flush();
+  retail.draftAudit(scope, "TERMINAL_PROVIDER_RECONCILE", id);
+  if ("CONFIRMED".equals(attempt.state()) && collected(order).compareTo(order.total()) == 0 && "DRAFT".equals(order.status())) {
+   payable(order, true);
+   complete(order, attempt, false);
+  }
+  return tenderView(order, attempt, false);
  }
  
  private DraftOrder supervisorOrder(PosService.Scope scope, String id, boolean readOnly) {

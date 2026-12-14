@@ -24,20 +24,25 @@ public class PaymentPolicy {
  }
  public PaymentPolicy(boolean enabled,Environment environment){this(enabled,"SUCCESS",environment,false);}
  public PaymentPolicy(boolean enabled,String outcome,Environment environment){this(enabled,outcome,environment,false);}
- public PaymentPolicy(boolean enabled,String outcome,Environment environment,boolean allowNonTestProfiles){
-  Set<String> profiles=Set.of(environment.getActiveProfiles());
-  boolean localOrTestOnly=!profiles.isEmpty()&&ALLOWED_PROFILES.containsAll(profiles);
-  if(enabled&&(profiles.isEmpty()||(!localOrTestOnly&&!allowNonTestProfiles))){
-   throw new IllegalStateException("MOCK_PAYMENT_ENABLED outside local/test requires MOCK_PAYMENT_ALLOW_NON_TEST_PROFILES=true; simulated transactions never collect real funds");
-  }
-  try{
-   mockOutcome=VendorPaymentAdapter.Outcome.valueOf(
-       outcome==null?"SUCCESS":outcome.strip().toUpperCase(Locale.ROOT));
-  }catch(IllegalArgumentException error){
-   throw new IllegalStateException("MOCK_PAYMENT_OUTCOME must be SUCCESS, FAILURE or PENDING",error);
-  }
-  this.enabled=enabled;
- }
+    
+    public PaymentPolicy(boolean enabled, String outcome, Environment environment, boolean allowNonTestProfiles) {
+        Set<String> profiles = Set.of(environment.getActiveProfiles());
+        boolean localOrTestOnly = !profiles.isEmpty() && ALLOWED_PROFILES.containsAll(profiles);
+        boolean productionProfile = profiles.stream().anyMatch(profile ->
+                "prod".equalsIgnoreCase(profile) || "production".equalsIgnoreCase(profile));
+        // The source-of-truth requires fail-closed production behavior. The legacy
+        // override is intentionally ignored; simulation is only valid in local/test.
+        if (enabled && ( !localOrTestOnly || productionProfile )) {
+            throw new IllegalStateException("MOCK_PAYMENT_ENABLED is permitted only in an explicit local or test profile; production always fails closed");
+        }
+        try {
+            mockOutcome = VendorPaymentAdapter.Outcome.valueOf(
+                    outcome == null ? "SUCCESS" : outcome.strip().toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException error) {
+            throw new IllegalStateException("MOCK_PAYMENT_OUTCOME must be SUCCESS, FAILURE or PENDING", error);
+        }
+        this.enabled = enabled;
+    }
  public boolean enabled(){return enabled;}
  static String mockMerchant(long tenantId){return "mock-vendor-"+tenantId;}
  public VendorPaymentAdapter.Outcome mockOutcome(){return mockOutcome;}

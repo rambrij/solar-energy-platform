@@ -2776,6 +2776,18 @@
       "backendOperation": "POST /api/v1/vendor/pos/sales/{id}/tenders/{attemptId}/unknown"
     },
     {
+      "id": "split-tender-provider-reconcile",
+      "component": "SplitTenderCheckout.tsx",
+      "trigger": "reconcile-provider-status",
+      "method": "POST",
+      "endpoint": "/api/v1/vendor/pos/sales/{id}/tenders/{attemptId}/reconcile",
+      "permissions": [
+        "POS_TENDER_EXTERNAL_RECORD"
+      ],
+      "actor": "VENDOR",
+      "backendOperation": "POST /api/v1/vendor/pos/sales/{id}/tenders/{attemptId}/reconcile"
+    },
+    {
       "id": "transfer-approve",
       "component": "WarehouseTransfers.tsx",
       "trigger": "action",

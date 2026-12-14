@@ -423,6 +423,7 @@ for (const method of ['UPI', 'CARD'] as const) {
             expect((await apiAs(page, admin, registersPath, 'PUT', { registerIds: reviewer.registerIds, reason })).status).toBe(200);
           }
         }
+      }
     }
   });
 }

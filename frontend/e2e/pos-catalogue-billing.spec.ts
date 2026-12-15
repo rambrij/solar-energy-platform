@@ -64,7 +64,7 @@ test('POS-005 searches, scans and edits a bill with receipt-matching tax and cha
   await search.fill(second.sku);
   await search.press('Enter');
   await expect(added(second.name)).toBeVisible();
-  await page.getByRole('link', { name: 'Current Bill' }).click();
+  await openWorkspaceLink(page, 'Current Bill');
   await expect(quantity(second.id)).toHaveValue('1');
   await page.getByLabel('Line discount % ' + second.name).fill('5');
   await page.getByLabel('Discount reason').fill(reason);

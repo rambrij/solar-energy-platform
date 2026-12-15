@@ -558,7 +558,7 @@ test('Cashier: resume assigned register, scan a barcode and complete a guest cas
   const receipt = page.getByRole('region', { name: 'Sale receipt' });
   await expect(receipt.getByText('Vendor sale receipt')).toBeVisible({ timeout: 30_000 });
   await expect(receipt.getByText(product.name, { exact: true })).toBeVisible();
-  for (const width of [390, 1280]) {
+  for (const width of [390, 768, 1280]) {
     await scanPosMainAt(page, width, 'POS sale receipt');
     await expect(receipt.getByText(product.name, { exact: true })).toBeVisible();
   }

@@ -2641,6 +2641,55 @@ class PosTest {
  }
 
  @org.junit.jupiter.params.ParameterizedTest
+ @org.junit.jupiter.params.provider.ValueSource(strings={"CARD","UPI"})
+ void persistedSupervisorNeedsSeparateManualVerificationGrantForOriginalTenderRefund(String method){
+  enableReturns();
+  enableTerminal();
+  var sale=as("alice",()->checkout.pos("alice","persisted-manual-refund-"+method,posDraft()));
+  var tender=terminal("alice",sale.id(),method);
+  as("manager",()->tenderReviews.review("manager",sale.id(),terminalReview(tender.attemptId(),"CONFIRM")));
+  var returned=as("alice",()->returns.create("persisted-manual-refund-return",returnRequest(sale.id(),1)));
+  as("manager",()->returns.review(returned.id(),approveReturn()));
+  as("manager",()->returns.inspect(returned.id(),inspectReturn("DAMAGED","QUARANTINE")));
+  String paying=refundSession("200");
+
+  var baseRefundPermissions=List.of("POS_REFUND_VIEW","POS_REFUND_APPROVE","POS_REFUND_CASH_RECORD");
+  assertThat(effectivePermissions("manager")).containsAll(baseRefundPermissions)
+      .contains("POS_TENDER_MANUAL_VERIFY");
+  removeAssignedRolePermission("manager","POS_TENDER_MANUAL_VERIFY");
+  assertThat(effectivePermissions("manager")).containsAll(baseRefundPermissions)
+      .doesNotContain("POS_TENDER_MANUAL_VERIFY");
+
+  int refundRowsBefore=db.queryForObject(
+      "SELECT COUNT(*) FROM pos_cash_refunds WHERE tenant_id=1 AND return_id=?",
+      Integer.class,returned.id());
+  int returnEventsBefore=db.queryForObject(
+      "SELECT COUNT(*) FROM pos_return_events WHERE tenant_id=1 AND return_id=?",
+      Integer.class,returned.id());
+  var blockedExecution=new com.saumya.pos.returns.CashRefundService.Pay(returned.id(),paying,
+      "Persisted role lacks original-tender manual verification","a".repeat(64),"SIMULATE_ORIGINAL_TENDER");
+
+  assertThatThrownBy(()->as("manager",()->refunds.quote(returned.id(),paying,true)))
+      .isInstanceOfSatisfying(org.springframework.web.server.ResponseStatusException.class,
+          error->assertThat(error.getStatusCode().value()).isEqualTo(403));
+  assertThatThrownBy(()->as("manager",()->refunds.pay("persisted-manual-refund-denied-"+method,blockedExecution)))
+      .isInstanceOfSatisfying(org.springframework.web.server.ResponseStatusException.class,
+          error->assertThat(error.getStatusCode().value()).isEqualTo(403));
+
+  assertThat(db.queryForObject(
+      "SELECT COUNT(*) FROM pos_cash_refunds WHERE tenant_id=1 AND return_id=?",
+      Integer.class,returned.id())).isEqualTo(refundRowsBefore);
+  assertThat(db.queryForObject(
+      "SELECT COUNT(*) FROM pos_return_events WHERE tenant_id=1 AND return_id=?",
+      Integer.class,returned.id())).isEqualTo(returnEventsBefore);
+  assertThat(as("alice",()->returns.get(returned.id())).refundStatus()).isEqualTo("NOT_INITIATED");
+  assertThat(db.queryForObject("SELECT status FROM orders WHERE tenant_id=1 AND id=?",
+      String.class,sale.id())).isEqualTo("PAID");
+  assertThat(as("manager",()->service.reconciliation(new PosService.Scope(1,1,"manager"),paying)).expectedCash())
+      .isEqualByComparingTo("200");
+ }
+
+ @org.junit.jupiter.params.ParameterizedTest
  @org.junit.jupiter.params.provider.CsvSource({"60,-44,false","100,0,false","120,22,false","60,-44,true"})
  void mockExchangeSettlesDifferenceAndIssuesExactlyOneReceipt(int unitPrice,int difference,boolean originalTerminal) throws Exception {
   String returned;

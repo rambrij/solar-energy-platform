@@ -40,6 +40,14 @@ No PRD or SRS/HLD source-of-truth requirement has been changed by this status re
 
 - Split-tender original refunds remain blocked. The POS regression now attempts both preview and execution for split cash+UPI and split cash+card sales, including a fabricated quote hash; it expects a non-disclosing denial, no refund record, no order-state change and no drawer-cash change.
 - Original-terminal refund preview/execution continue to require the distinct `POS_TENDER_MANUAL_VERIFY` grant in addition to base refund permissions; the service-boundary test verifies denial before repository/audit collaborators.
-- The cashier browser journey now runs WCAG 2.2 AA axe scans and horizontal-overflow assertions on the POS current-sale page at 390/768/1280 px and the issued receipt at 390/1280 px.
+- The cashier browser journey now runs WCAG 2.2 AA axe scans and horizontal-overflow assertions on both the POS current-sale page and the issued receipt at 390/768/1280 px.
 - Payments and WhatsApp remain mock-only. No live provider, terminal integration, split-refund allocation, business permission grant or database migration was added.
 - Commercial MVP acceptance remains **not certified** until the full exact-head H2, MySQL 8.4, frontend/build and Playwright workflow passes, and the documented tax/provider/hardware/manual-accessibility gates are accepted.
+
+
+## 2026-12-15 — Tablet POS layout and persisted refund-permission evidence
+
+- The tablet POS checkout grid now collapses to one column through 800 px, preventing the desktop 380 px second-column minimum from squeezing current-sale content and cash-shortcut targets.
+- The receipt eyebrow uses the existing `--muted` token within `.sale-receipt`; this fixes the 4.14:1 contrast finding without changing global hero or marketing eyebrow styling.
+- Added `PosTest#persistedSupervisorNeedsSeparateManualVerificationGrantForOriginalTenderRefund` for CARD and UPI. The persisted supervisor role keeps base refund grants but loses `POS_TENDER_MANUAL_VERIFY`; original-tender preview and execution must return 403 with no refund rows/events, no change to PAID order state, and no drawer-cash change.
+- Split-tender refunds remain blocked. Payments and WhatsApp remain mock-only. No schema, migration, provider adapter or permission grant changed.

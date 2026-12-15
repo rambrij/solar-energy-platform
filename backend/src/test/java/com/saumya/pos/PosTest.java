@@ -2608,7 +2608,20 @@ class PosTest {
    assertThatThrownBy(()->as("manager",()->refunds.quote(returned.id(),paying,true)))
        .isInstanceOfSatisfying(org.springframework.web.server.ResponseStatusException.class,
            error->assertThat(error.getStatusCode().value()).isEqualTo(404));
+
+   // Block the execution endpoint as well as preview: a caller must not bypass
+   // the unsupported split-refund allocation by submitting a fabricated quote hash.
+   var blockedExecution=new com.saumya.pos.returns.CashRefundService.Pay(returned.id(),paying,
+       "Split-tender original refunds remain blocked","a".repeat(64),"SIMULATE_ORIGINAL_TENDER");
+   assertThatThrownBy(()->as("manager",()->refunds.pay("mock-refund-split-blocked",blockedExecution)))
+       .isInstanceOfSatisfying(org.springframework.web.server.ResponseStatusException.class,
+           error->assertThat(error.getStatusCode().value()).isEqualTo(404));
+
    assertThat(as("alice",()->returns.get(returned.id())).refundStatus()).isEqualTo("NOT_INITIATED");
+   assertThat(as("alice",()->payments.tenderStatus("alice",sale.id())).orderStatus()).isEqualTo("PAID");
+   assertThat(as("manager",()->service.reconciliation(new PosService.Scope(1,1,"manager"),paying)).expectedCash())
+       .isEqualByComparingTo("200");
+   assertThat(db.queryForObject("SELECT COUNT(*) FROM pos_cash_refunds",Integer.class)).isZero();
    return;
   }
   var quote=as("manager",()->refunds.quote(returned.id(),paying,true));

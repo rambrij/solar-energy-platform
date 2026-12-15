@@ -224,7 +224,7 @@ class InventoryServiceAuthorizationBoundaryTest {
         service.requirePosStockScope(92001L, 92002L);
         assertThat(service.atBranchForPos(92001L, 92002L, 92003L)).isEqualTo(7L);
 
-        verify(balances, times(2)).activePosStockLocations(92001L, 92002L);
+        verify(balances, times(3)).activePosStockLocations(92001L, 92002L);
         verify(balances, times(2)).activeBranchRegisterAssignmentCount(92001L, 92002L, "inventory-viewer");
         verify(balances, times(2)).assignedOpenSessions(92001L, 92002L, "inventory-viewer");
     }

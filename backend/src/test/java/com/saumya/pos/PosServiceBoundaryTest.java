@@ -181,4 +181,54 @@ class PosServiceBoundaryTest {
         verifyNoInteractions(db,catalogue);
     }
 
+
+    @Test
+    void branchCatalogueReadAcceptsMoreThanOneAssignedOpenRegister() {
+        var db = mock(org.springframework.jdbc.core.JdbcTemplate.class);
+        var catalogue = mock(com.saumya.pos.catalog.CatalogService.class);
+        var auth = mock(AuthorizationContext.class);
+        when(auth.current()).thenReturn(new AuthorizationContext.Context(
+            "cashier", 7L, 12L, "7:cashier", java.util.Set.of("POS_VIEW"),
+            false, false, true));
+        when(db.queryForObject(anyString(), eq(Integer.class), eq(7L), eq(12L), eq("cashier")))
+            .thenReturn(1);
+        when(db.queryForList(anyString(), eq(7L), eq(12L), eq("cashier")))
+            .thenReturn(java.util.List.of(
+                java.util.Map.of("id", "session-1"),
+                java.util.Map.of("id", "session-2")));
+        when(catalogue.posProducts(7L, 12L))
+            .thenReturn(java.util.List.of(java.util.Map.of("id", 101L)));
+
+        var service = new PosService(db, catalogue, auth);
+        var scope = new PosService.Scope(7L, 12L, "cashier");
+
+        assertThat(service.products(scope))
+            .containsExactly(java.util.Map.of("id", 101L));
+        verify(catalogue).requirePosStockLocation(7L, 12L);
+        verify(catalogue).posProducts(7L, 12L);
+    }
+
+    @Test
+    void branchCatalogueReadStillRequiresAtLeastOneAssignedOpenRegister() {
+        var db = mock(org.springframework.jdbc.core.JdbcTemplate.class);
+        var catalogue = mock(com.saumya.pos.catalog.CatalogService.class);
+        var auth = mock(AuthorizationContext.class);
+        when(auth.current()).thenReturn(new AuthorizationContext.Context(
+            "cashier", 7L, 12L, "7:cashier", java.util.Set.of("POS_VIEW"),
+            false, false, true));
+        when(db.queryForObject(anyString(), eq(Integer.class), eq(7L), eq(12L), eq("cashier")))
+            .thenReturn(1);
+        when(db.queryForList(anyString(), eq(7L), eq(12L), eq("cashier")))
+            .thenReturn(java.util.List.of());
+
+        var service = new PosService(db, catalogue, auth);
+        var scope = new PosService.Scope(7L, 12L, "cashier");
+
+        assertThatThrownBy(() -> service.products(scope))
+            .isInstanceOfSatisfying(ResponseStatusException.class,
+                error -> assertThat(error.getStatusCode().value()).isEqualTo(403));
+        verify(catalogue).requirePosStockLocation(7L, 12L);
+        verify(catalogue, never()).posProducts(anyLong(), anyLong());
+    }
+
 }

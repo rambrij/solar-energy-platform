@@ -114,6 +114,6 @@ These are recorded as approval or operational gates, not COMPLETE features.
 
 - The existing multi-register permission already allowed the same cashier to hold two OPEN sessions on two assigned registers. The POS catalogue read incorrectly rejected that valid state by requiring exactly one OPEN session.
 - Updated the branch-level catalogue guard to require at least one assigned OPEN session, keeping the existing tenant/branch/cashier and active-register assignment predicates.
-- Added an H2/MySQL-executed backend regression test that opens two assigned sessions and checks both catalogue access and the active-session selector.
+- Added focused service-boundary regressions for two assignment-qualified OPEN sessions and for the zero-session denial. Existing persisted POS tests continue to verify that opening an additional register is denied when `POS_SESSION_OPEN_MULTIPLE` is revoked.
 - The change does not relax sale/tender/cash-drawer/session-specific ownership checks, grant permissions, alter business policy or require a migration.
 - This implementation does not close GAP-01, GAP-07, GAP-08 or Browser E2E acceptance.

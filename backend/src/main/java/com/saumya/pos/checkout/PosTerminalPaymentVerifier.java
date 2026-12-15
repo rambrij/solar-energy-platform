@@ -23,18 +23,24 @@ public class PosTerminalPaymentVerifier {
         if (attempt == null || !attempt.terminal() || !attempt.unresolved()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Only an unresolved terminal tender can be reconciled");
         }
-        var gateway = gateways.orderedStream().findFirst().orElseThrow(() ->
-            new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
-                "No authenticated terminal provider is configured; use the supervised evidence workflow"));
         String reference = attempt.reference();
         if (reference == null || reference.isBlank()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "A provider reference is required for status reconciliation");
+        }
+        var gateway = gateways.orderedStream().findFirst().orElseThrow(() ->
+            new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                "No authenticated terminal provider is configured; use the supervised evidence workflow"));
+        String providerKey = gateway.providerKey();
+        if (providerKey == null || providerKey.isBlank()) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                "The terminal provider identity is not configured");
         }
         var status = gateway.query(new PosTerminalPaymentGateway.StatusRequest(
             attempt.tenantId(), orderId, attempt.id(), attempt.method(), attempt.amount(),
             Objects.requireNonNullElse(attempt.currency(), "INR"), attempt.merchant(), reference));
         if (status == null || status.state() == null
-            || !gateway.providerKey().equals(status.providerKey())
+            || status.amount() == null
+            || !providerKey.equals(status.providerKey())
             || !orderId.equals(status.orderId())
             || !attempt.id().equals(status.attemptId())
             || !attempt.merchant().equals(status.merchantAccount())

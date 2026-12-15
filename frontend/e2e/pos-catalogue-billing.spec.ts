@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 import { apiAs, demo, signIn } from './helpers';
-import { createStockedProduct, openOrResume } from './pos-fixtures';
+import { createStockedProduct, openOrResume, openWorkspaceLink } from './pos-fixtures';
 
 const reason = 'POS-005 catalog and bill acceptance';
 
@@ -44,7 +44,7 @@ test('POS-005 searches, scans and edits a bill with receipt-matching tax and cha
   await search.press('Enter');
   await expect(added(second.name)).toBeVisible();
 
-  await page.getByRole('link', { name: 'Current Bill' }).click();
+  await openWorkspaceLink(page, 'Current Bill');
   const quantity = (id: number) => page.getByRole('spinbutton', { name: 'Quantity ' + id, exact: true });
   await expect(quantity(first.id)).toHaveValue('2');
   await page.getByRole('button', { name: 'Decrease ' + first.name }).click();
@@ -60,11 +60,11 @@ test('POS-005 searches, scans and edits a bill with receipt-matching tax and cha
   await expect(amount('Tax')).toHaveText('0.35');
   await expect(amount('Amount due (estimate)')).toHaveText('4.10');
 
-  await page.getByRole('link', { name: 'Cashier Session' }).click();
+  await openWorkspaceLink(page, 'Cashier Session');
   await search.fill(second.sku);
   await search.press('Enter');
   await expect(added(second.name)).toBeVisible();
-  await page.getByRole('link', { name: 'Current Bill' }).click();
+  await openWorkspaceLink(page, 'Current Bill');
   await expect(quantity(second.id)).toHaveValue('1');
   await page.getByLabel('Line discount % ' + second.name).fill('5');
   await page.getByLabel('Discount reason').fill(reason);

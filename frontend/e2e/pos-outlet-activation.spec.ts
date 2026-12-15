@@ -111,7 +111,11 @@ test('POS-007 activates a new outlet with its first till and an assigned cashier
     await scanner.fill(product.sku);
     await scanner.press('Enter');
     await expect(cashierPage.getByText('Added ' + product.name, { exact: true })).toBeVisible();
-    await cashierPage.getByRole('link', { name: 'Current Bill' }).click();
+    const workspaceToggle = cashierPage.getByRole('button', { name: 'Open workspace menu' });
+    if (await workspaceToggle.isVisible().catch(() => false)) await workspaceToggle.click();
+    const currentBill = cashierPage.getByRole('link', { name: 'Current Bill' });
+    await expect(currentBill).toBeVisible();
+    await currentBill.click();
     await cashierPage.getByLabel('Cash received', { exact: true }).fill('10');
     const sold = cashierPage.waitForResponse(response =>
       response.url().endsWith(pos + '/sales') && response.request().method() === 'POST');

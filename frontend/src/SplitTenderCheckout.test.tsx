@@ -83,3 +83,48 @@ it('requires a fresh tender balance after a refresh fails',async()=>{
  fireEvent.click(load);
  await screen.findByLabelText('Amount applied');
 });
+
+it('requires and stores an opaque external terminal reference without confirming payment',async()=>{
+ const tenderBalance={...balance,availableMethods:['UPI'],tenders:[]};
+ const submitted={...tenderBalance,tenders:[{attemptId:'upi-opaque',method:'UPI',state:'PENDING_VERIFICATION',amount:110,reference:'bank-ref-20261215'}]};
+ vi.mocked(api).mockImplementation(async(_path,body)=>body?submitted:tenderBalance);
+ render(<SplitTenderCheckout orderId="sale-1" onComplete={vi.fn()} onBusyChange={vi.fn()}/>);
+ fireEvent.click(screen.getByText('Load tender balance'));
+ await screen.findByLabelText('Amount applied');
+ expect(screen.getByLabelText('Vendor UPI / card-terminal reference')).toBeTruthy();
+ fireEvent.change(screen.getByLabelText('Amount applied'),{target:{value:'110'}});
+ const submit=screen.getByRole<HTMLButtonElement>('button',{name:'Record vendor terminal reference'});
+ expect(submit.disabled).toBe(true);
+ fireEvent.change(screen.getByLabelText('Vendor UPI / card-terminal reference'),{target:{value:'bank-ref-20261215'}});
+ expect(submit.disabled).toBe(false);
+ fireEvent.click(submit);
+ await screen.findByText(/PENDING_VERIFICATION/);
+ expect(api).toHaveBeenLastCalledWith('/sales/sale-1/tenders',{
+  method:'UPI',appliedAmount:'110',providerReference:'bank-ref-20261215'
+ },expect.any(String));
+});
+
+it('does not send an invalid or credential-like external reference',async()=>{
+ vi.mocked(api).mockResolvedValue({...balance,availableMethods:['UPI']});
+ render(<SplitTenderCheckout orderId="sale-1" onComplete={vi.fn()} onBusyChange={vi.fn()}/>);
+ fireEvent.click(screen.getByText('Load tender balance'));
+ await screen.findByLabelText('Amount applied');
+ fireEvent.change(screen.getByLabelText('Amount applied'),{target:{value:'110'}});
+ fireEvent.change(screen.getByLabelText('Vendor UPI / card-terminal reference'),{target:{value:'1234 5678 9012 3456'}});
+ expect(screen.getByRole<HTMLButtonElement>('button',{name:'Record vendor terminal reference'}).disabled).toBe(true);
+ expect(api).toHaveBeenCalledTimes(1);
+});
+
+it('offers provider reconciliation only when an opaque reference exists and refreshes tender state',async()=>{
+ const unresolved={...balance,tenders:[{attemptId:'upi-unknown',method:'UPI',state:'UNKNOWN_RECONCILIATION_REQUIRED',amount:110,reference:'bank-ref-20261215'}]};
+ const reconciled={...balance,orderStatus:'PAID',confirmed:110,remaining:0,tenders:[{...unresolved.tenders[0],state:'CONFIRMED'}]};
+ let balanceReads=0;
+ vi.mocked(api).mockImplementation(async(path)=>path.endsWith('/reconcile')?{}:path.endsWith('/tenders')?(++balanceReads===1?unresolved:reconciled):unresolved);
+ render(<SplitTenderCheckout orderId="sale-1" onComplete={vi.fn()} onBusyChange={vi.fn()}/>);
+ fireEvent.click(screen.getByText('Load tender balance'));
+ await screen.findByText(/UNKNOWN_RECONCILIATION_REQUIRED/);
+ expect(screen.getByRole('button',{name:'Reconcile UPI provider status'}).matches(':disabled')).toBe(false);
+ fireEvent.click(screen.getByRole('button',{name:'Reconcile UPI provider status'}));
+ await screen.findByText(/PAID · Paid 110.00 · Remaining 0.00/);
+ expect(api).toHaveBeenCalledWith('/sales/sale-1/tenders/upi-unknown/reconcile',{});
+});

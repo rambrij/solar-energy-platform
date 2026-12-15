@@ -17,6 +17,18 @@ export async function openOrResume(page: Page, token: string, registerId: number
   return opened.body.id;
 }
 
+export async function openWorkspaceLink(page: Page, label: string): Promise<void> {
+  const navigation = page.getByRole('navigation', { name: 'Workspace sections' });
+  if (!(await navigation.isVisible().catch(() => false))) {
+    const toggle = page.getByRole('button', { name: 'Open workspace menu' });
+    if (await toggle.isVisible().catch(() => false)) await toggle.click();
+  }
+  await expect(navigation).toBeVisible();
+  const link = navigation.getByRole('link', { name: label, exact: true });
+  await expect(link).toBeVisible();
+  await link.click();
+}
+
 export async function createStockedProduct(page: Page, token: string, sku: string, price: number, reason: string, options: { barcode?: string; taxRate?: number; description?: string } = {}): Promise<Product> {
   const created = await apiAs(page, token, '/api/v1/vendor/products', 'POST', {
     sku,

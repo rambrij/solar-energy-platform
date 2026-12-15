@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 import { apiAs, demo, signIn } from './helpers';
-import { createStockedProduct, openOrResume } from './pos-fixtures';
+import { createStockedProduct, openOrResume, openWorkspaceLink } from './pos-fixtures';
 
 const pos = '/api/v1/vendor/pos';
 
@@ -21,7 +21,7 @@ test('POS-011 blocks offline checkout claims and recovers one committed cash sal
   await scanner.fill(product.sku);
   await scanner.press('Enter');
   await expect(page.getByText('Scan lookup was not confirmed. Retry the scan; no item was added.')).toBeVisible();
-  await page.getByRole('link', { name: 'Current Bill' }).click();
+  await openWorkspaceLink(page, 'Current Bill');
   await expect(page.getByRole('button', { name: 'Complete cash sale' })).toBeDisabled();
   await expect(page.getByRole('region', { name: 'Sale receipt' })).toHaveCount(0);
 
@@ -29,7 +29,7 @@ test('POS-011 blocks offline checkout claims and recovers one committed cash sal
   await scanner.fill(product.sku);
   await scanner.press('Enter');
   await expect(page.getByText('Added ' + product.name, { exact: true })).toBeVisible();
-  await page.getByRole('link', { name: 'Current Bill' }).click();
+  await openWorkspaceLink(page, 'Current Bill');
   await page.getByLabel('Cash received', { exact: true }).fill('12');
 
   const sent: { key: string | undefined; body: unknown }[] = [];
@@ -80,6 +80,6 @@ test('POS-011 blocks offline checkout claims and recovers one committed cash sal
   const stock = await apiAs(page, admin, pos + '/catalogue/scan?code=' + encodeURIComponent(product.sku));
   expect(stock.status).toBe(200);
   expect(stock.body).toMatchObject({ id: product.id, quantity: 3 });
-  await page.getByRole('link', { name: 'Current Bill' }).click();
+  await openWorkspaceLink(page, 'Current Bill');
   await expect(retry).toHaveCount(0);
 });

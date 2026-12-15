@@ -84,7 +84,10 @@ class PosTest {
   // MySQL suites share a migrated schema. Keep the catalogue created by Flyway for later test classes.
   update("DELETE FROM subscription_plan_versions WHERE created_by<>'system:default-plan-catalogue'");
   update("DELETE FROM subscription_plans WHERE NOT EXISTS (SELECT 1 FROM subscription_plan_versions v WHERE v.plan_id=subscription_plans.id)");
-  for(String table:List.of("catalog_change_events","branch_settings_events","identity_security_events","identity_refresh_tokens","platform_mfa_enrollment_tokens","platform_support_access","vendor_access_audit_events","employee_register_assignments","employee_role_assignments","vendor_role_permissions","vendor_roles","pos_customer_challenges","tenant_customers","catalog_discount_policy","receipt_document_audit","report_export_audit","pos_cash_refund_items","pos_cash_refunds","inventory_return_dispositions","pos_return_events","pos_return_items","pos_returns","catalog_promotion_audit","catalog_promotions","product_categories","catalog_categories","stock_reservations","vendor_invoices","installation_events","installation_jobs","inventory_serial_asset_positions","inventory_transfer_serial_assets","inventory_transfer_events","inventory_transfer_movements","warehouse_audit_events","inventory_transfers","warehouse_inventory","warehouses","inventory_ledger","order_items","orders","cart_items","carts","customer_profiles","platform_user_permissions","pos_shift_reviews","pos_cash_movements","pos_audit","pos_sessions","registers","inventory","pos_stock_locations","products","employees","branches","tenants")) update("DELETE FROM "+table);
+  // Reset immutable POS artifacts in the shared test schema, then restore their
+  // append-only DELETE guards before any scenario executes.
+  MySqlPosFixtureCleanup.clearPosImmutableArtifacts(db);
+  for(String table:List.of("catalog_change_events","branch_settings_events","identity_security_events","identity_refresh_tokens","platform_mfa_enrollment_tokens","platform_support_access","vendor_access_audit_events","employee_register_assignments","employee_role_assignments","vendor_role_permissions","vendor_roles","pos_customer_challenges","tenant_customers","catalog_discount_policy","receipt_document_audit","report_export_audit","pos_cash_refund_items","pos_cash_refunds","inventory_return_dispositions","pos_return_events","pos_return_items","pos_returns","catalog_promotion_audit","catalog_promotions","product_categories","catalog_categories","stock_reservations","vendor_invoices","installation_events","installation_jobs","inventory_serial_asset_positions","inventory_transfer_serial_assets","inventory_transfer_events","inventory_transfer_movements","warehouse_audit_events","inventory_transfers","warehouse_inventory","warehouses","inventory_ledger","order_items","orders","cart_items","carts","customer_profiles","platform_user_permissions","pos_shift_reviews","pos_cash_movements","pos_sessions","registers","inventory","pos_stock_locations","products","employees","branches","tenants")) update("DELETE FROM "+table);
   update("DELETE FROM users WHERE id>0");
   update("INSERT INTO tenants(id,name,slug,legal_name,lifecycle_status) VALUES(1,'Vendor A','vendor-1','Vendor A','ACTIVE'),(2,'Vendor B','vendor-2','Vendor B','ACTIVE')");
   update("INSERT INTO branches(id,tenant_id,name) VALUES(1,1,'A'),(2,2,'B')");
@@ -213,10 +216,11 @@ class PosTest {
  com.saumya.pos.checkout.PaymentCheckoutService.View terminal(String username,String id,String method){
   var amount=as(username,()->payments.tenderStatus(username,id)).remaining();
   var result=as(username,()->payments.tender(username,id,"terminal-"+method,
-      new com.saumya.pos.checkout.PaymentCheckoutService.TenderRequest(method,amount,null)));
+      new com.saumya.pos.checkout.PaymentCheckoutService.TenderRequest(method,amount,null,"terminal-ref-"+method)));
   var pending=result.tenders().stream().filter(tender->method.equals(tender.method())
       &&"PENDING_VERIFICATION".equals(tender.state())).toList();
   assertThat(pending).as("submitted %s terminal tender awaiting verification",method).hasSize(1);
+  assertThat(db.queryForObject("SELECT provider_reference FROM vendor_payment_attempts WHERE id=?",String.class,pending.getFirst().attemptId())).isEqualTo("terminal-ref-"+method);
   return pending.getFirst();
  }
 
@@ -1045,6 +1049,26 @@ class PosTest {
   assertThat(db.queryForObject("SELECT state FROM vendor_payment_attempts WHERE id=?",String.class,attempt.attemptId())).isEqualTo("PENDING_VERIFICATION");
   assertThat(db.queryForObject("SELECT status FROM orders WHERE id=?",String.class,draft.id())).isEqualTo("DRAFT");
  }
+ @Test void providerReconciliationRejectsRevokedOriginalRegisterBeforeProviderLookup() throws Exception {
+  enableTerminal();
+  update("INSERT INTO registers(id,tenant_id,branch_id) VALUES(3,1,1)");
+  assignRegister("alice",1,1,3);
+  var draft=as("alice",()->checkout.pos("alice","provider-reconcile-revoked-register",posDraft()));
+  var attempt=terminal("alice",draft.id(),"CARD");
+  update("UPDATE employee_register_assignments SET active=FALSE,revoked_by='alice',revoked_at=CURRENT_TIMESTAMP WHERE tenant_id=1 AND username='alice' AND register_id=1");
+
+  String path="/api/v1/vendor/pos/sales/"+draft.id()+"/tenders/"+attempt.attemptId()+"/reconcile";
+  mvc.perform(post(path).with(csrf()).with(bearer("alice","StaffPasswordForTests")))
+    .andExpect(status().isNotFound());
+
+  assertThat(db.queryForObject("SELECT state FROM vendor_payment_attempts WHERE id=?",String.class,attempt.attemptId())).isEqualTo("PENDING_VERIFICATION");
+  assertThat(db.queryForObject("SELECT provider_reference FROM vendor_payment_attempts WHERE id=?",String.class,attempt.attemptId())).isEqualTo(attempt.reference());
+  assertThat(db.queryForObject("SELECT evidence_reference FROM vendor_payment_attempts WHERE id=?",String.class,attempt.attemptId())).isNull();
+  assertThat(db.queryForObject("SELECT review_reason FROM vendor_payment_attempts WHERE id=?",String.class,attempt.attemptId())).isNull();
+  assertThat(db.queryForObject("SELECT status FROM orders WHERE id=?",String.class,draft.id())).isEqualTo("DRAFT");
+  assertThat(db.queryForObject("SELECT COUNT(*) FROM pos_audit WHERE action='TERMINAL_PROVIDER_RECONCILE'",Integer.class)).isZero();
+  assertThat(db.queryForObject("SELECT COUNT(*) FROM inventory_ledger WHERE order_id=?",Integer.class,draft.id())).isZero();
+ }
  @Test void terminalReviewApiRequiresIndependentPermissionCsrfAndSafeEvidence() throws Exception {
   enableTerminal();var draft=as("alice", () -> checkout.pos("alice","terminal-review-api",posDraft()));var attempt=terminal("alice",draft.id(),"CARD");String path="/api/v1/vendor/pos/payments/review/"+draft.id();String body="{\"attemptId\":\""+attempt.attemptId()+"\",\"decision\":\"CONFIRM\",\"reference\":\"terminal-123\",\"evidence\":\"proof-123\",\"reason\":\"Verified original vendor account and full amount\"}";
   mvc.perform(get(path).with(user("manager").authorities(()->"POS_VIEW"))).andExpect(status().isForbidden());mvc.perform(post(path).with(user("manager").authorities(()->"POS_TENDER_MANUAL_VERIFY")).contentType("application/json").content(body)).andExpect(status().isForbidden());
@@ -1080,10 +1104,10 @@ class PosTest {
   }
   assertThat(as("alice",()->branchPolicies.current("alice"))).isEqualTo(before);
   assertThat(db.queryForObject("SELECT COUNT(*) FROM branch_settings_events",Integer.class)).isZero();
-  assertThat(db.queryForObject("SELECT COUNT(*) FROM vendor_payment_attempts WHERE id=? AND provider_reference IS NULL AND evidence_reference IS NULL AND review_reason IS NULL AND state='PENDING_VERIFICATION'",Integer.class,attempt.attemptId())).isEqualTo(1);
+  assertThat(db.queryForObject("SELECT COUNT(*) FROM vendor_payment_attempts WHERE id=? AND provider_reference=? AND evidence_reference IS NULL AND review_reason IS NULL AND state='PENDING_VERIFICATION'",Integer.class,attempt.attemptId(),attempt.reference())).isEqualTo(1);
   assertThat(db.queryForObject("SELECT COUNT(*) FROM pos_audit WHERE action='TERMINAL_TENDER_CONFIRM'",Integer.class)).isZero();
   var report=as("manager",()->payments.reviewStatus("manager",draft.id(),attempt.attemptId()));
-  assertThat(report.reference()).isNull();
+  assertThat(report.reference()).isEqualTo(attempt.reference());
   assertThat(report.evidenceReference()).isNull();
   assertThat(report.reviewReason()).isNull();
  }

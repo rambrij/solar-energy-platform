@@ -3,6 +3,8 @@
 **Status:** Historical verification snapshot — 2026-11-22 on branch commit `9d239a6cf93f085657d88d3103c149507da76749`.  
 **Branch at review time:** `feature/develop-authorization-gap-analysis`  
 
+**Current branch status (2026-12-16): PENDING / NOT EXECUTED.** Browser E2E is temporarily disabled in CI by the opt-in gate `vars.RUN_BROWSER_E2E == 'true'`. The Playwright specs, configuration, dependencies, MySQL 8.4 Compose stack and workflow steps are retained. Re-enable by setting repository Actions variable `RUN_BROWSER_E2E=true`, then run the workflow on the exact candidate commit and review its report/artifacts. Historical executions below do not verify the current feature branch and do not satisfy current browser acceptance.
+
 > **Historical evidence only.** This report records browser-E2E coverage and CI from the 2026-11-22 source snapshot. It is not proof that the current repository head or the repository-cleanup branch has passed those checks. The current workflow and tests must be verified on the actual cleanup commit. Local demo data is supplied by the local-profile seed callback; this report's old migration-number references are not the current schema manifest.
 
 **Runtime:** Playwright Chromium against the disposable Docker Compose stack, local Spring profile, and MySQL 8.4.

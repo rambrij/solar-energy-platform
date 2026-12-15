@@ -34,3 +34,12 @@ The authoritative requirement baseline remains unchanged: PRD §9.2 and §13, an
 - The previous baseline status narrative is preserved at [archive/POS_STATUS_2026-11_HISTORICAL.md](archive/POS_STATUS_2026-11_HISTORICAL.md); it is historical evidence only and must not be used as the current feature-status statement.
 
 No PRD or SRS/HLD source-of-truth requirement has been changed by this status refresh.
+
+
+## 2026-12-15 — POS refund and transactional accessibility regression hardening
+
+- Split-tender original refunds remain blocked. The POS regression now attempts both preview and execution for split cash+UPI and split cash+card sales, including a fabricated quote hash; it expects a non-disclosing denial, no refund record, no order-state change and no drawer-cash change.
+- Original-terminal refund preview/execution continue to require the distinct `POS_TENDER_MANUAL_VERIFY` grant in addition to base refund permissions; the service-boundary test verifies denial before repository/audit collaborators.
+- The cashier browser journey now runs WCAG 2.2 AA axe scans and horizontal-overflow assertions on the POS current-sale page at 390/768/1280 px and the issued receipt at 390/1280 px.
+- Payments and WhatsApp remain mock-only. No live provider, terminal integration, split-refund allocation, business permission grant or database migration was added.
+- Commercial MVP acceptance remains **not certified** until the full exact-head H2, MySQL 8.4, frontend/build and Playwright workflow passes, and the documented tax/provider/hardware/manual-accessibility gates are accepted.

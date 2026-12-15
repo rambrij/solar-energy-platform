@@ -415,3 +415,8 @@ A single global user identity may have both a global customer profile and a vend
 The current `employees` table is keyed by username and represents one vendor membership per username. The current implementation therefore binds Vendor tokens to a server-derived composite membership key (`tenant_id:username`); multi-vendor memberships for one employee require a separate schema and product implementation and are not implied by this decision.
 
 Implementation tracking for this approved decision is maintained in [P0-07 — Explicit actor-context separation](docs/implementation/P0_07_ACTOR_CONTEXT_SEPARATION.md).
+
+
+## Implementation verification status — 2026-12-16
+
+The requirements and acceptance criteria above remain the approved business baseline. This note records implementation verification state only; it does not relax acceptance criteria or authorize new commercial rules. The current Releases A–D evidence ledger is [Commercial MVP Release Status](docs/implementation/COMMERCIAL_MVP_RELEASE_STATUS_2026-12-16.md). Browser E2E is temporarily opt-in in CI and is **PENDING / NOT EXECUTED** until explicitly re-enabled and passed on the exact candidate commit. Therefore, no E2E-dependent acceptance criterion is certified by this delivery snapshot. Split-tender refunds remain blocked; mock payment and messaging remain non-production only; vendor-direct payment ownership is unchanged.

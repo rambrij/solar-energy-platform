@@ -1523,3 +1523,12 @@ These numbers verify the checked-in suite at this exact SHA; they do not close t
 - Session-owned mutations and reads retain their exact session-ID, tenant, branch, cashier, register-assignment and lifecycle checks; this is not a session selector or permission bypass.
 - Added `PosServiceBoundaryTest#branchCatalogueReadAcceptsMoreThanOneAssignedOpenRegister` and `#branchCatalogueReadStillRequiresAtLeastOneAssignedOpenRegister` to test the positive multi-session path and the empty-session denial/no-catalogue-read path. The existing persisted `PosTest#concurrentDifferentRegisterOpensRequireTheMultiRegisterGrant` continues to verify the database-backed `POS_SESSION_OPEN_MULTIPLE` denial when that grant is absent.
 - No permission grant, route, API contract, payment behavior, tenant policy or schema changed. This closes one POS usability regression only; INV-SVC-007/008 and GAP-01 remain **IN PROGRESS — NOT ACCEPTANCE-COMPLETE**.
+
+
+### 10.84 InventoryService POS catalogue guard supports multiple authorised open tills — 2026-12-16
+
+- Source review confirmed `InventoryService.requireCurrentOpenSession` is used by the branch-level POS catalogue stock-scope ports `requirePosStockScope` and `atBranchForPos`; it previously required exactly one assigned OPEN session.
+- Changed that branch-level read boundary to require a non-empty assignment-qualified OPEN session result. It still checks authenticated tenant/branch, POS_VIEW, designated stock location and active cashier/register assignment before any product-stock projection.
+- Added `InventoryServiceAuthorizationBoundaryTest#posCatalogueStockScopeAllowsMultipleAssignedOpenRegisterSessions` and `#posCatalogueStockScopeStillRejectsWhenNoAssignedOpenSessionExists`. The first exercises two OPEN assigned sessions and the POS stock projection; the second proves no-session denial occurs before stock quantities are read.
+- `requireOwnerOpenSession` remains unchanged and still requires exactly one matching OPEN register row for the explicit requested session ID, then verifies the actor's register assignment. This change does not relax sale/tender/refund/drawer ownership.
+- No schema, permission, route, payment, return or financial policy changed. GAP-01 / INV-SVC-007 / INV-SVC-008 remain IN PROGRESS.

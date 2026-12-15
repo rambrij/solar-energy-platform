@@ -79,8 +79,17 @@ The Commercial MVP remains **not certified**. This exact-head CI result does not
 
 ## 2026-12-16 — Authorized multi-register catalogue read correction
 
-- Fixed a functional conflict between the existing `POS_SESSION_OPEN_MULTIPLE` capability and the branch-level POS catalogue guard. The catalogue previously required exactly one assigned OPEN session, which made the catalogue unavailable after an authorized cashier opened a second register.
-- The read now requires at least one assigned OPEN session. It continues to derive tenant/branch/cashier from the authenticated context and joins only the cashier's active register assignments; session-specific sale, drawer, close, tender and recovery commands continue to validate their explicit session ownership and OPEN state.
-- Added `PosServiceBoundaryTest#branchCatalogueReadAcceptsMoreThanOneAssignedOpenRegister` and `#branchCatalogueReadStillRequiresAtLeastOneAssignedOpenRegister`. Together they prove the branch catalogue accepts two assignment-qualified OPEN sessions but still denies the zero-session state. The existing persisted `PosTest#concurrentDifferentRegisterOpensRequireTheMultiRegisterGrant` retains the database-backed grant/denial coverage for opening multiple registers.
+- Fixed a functional conflict between `POS_SESSION_OPEN_MULTIPLE` and both branch-level catalogue guards: the legacy `PosService` product read and the live paged catalogue's `InventoryService` stock-scope read previously required exactly one assigned OPEN session, which denied a cashier after opening a second authorized register.
+- Both catalogue paths now require at least one assigned OPEN session while preserving the authenticated tenant/branch/cashier and active register-assignment joins. Session-specific sale, drawer, close, tender, refund and recovery commands continue to validate the exact session owner and OPEN lifecycle independently.
+- Added `PosServiceBoundaryTest#branchCatalogueReadAcceptsMoreThanOneAssignedOpenRegister` / `#branchCatalogueReadStillRequiresAtLeastOneAssignedOpenRegister` and `InventoryServiceAuthorizationBoundaryTest#posCatalogueStockScopeAllowsMultipleAssignedOpenRegisterSessions` / `#posCatalogueStockScopeStillRejectsWhenNoAssignedOpenSessionExists`. They prove both catalogue service paths accept two assigned OPEN sessions and still deny zero sessions. Persisted `PosTest#concurrentDifferentRegisterOpensRequireTheMultiRegisterGrant` retains database-backed grant/denial coverage.
 - No permission is broadened, no tenant/branch boundary is relaxed, no session mutation rule changes, and no database migration is needed.
 - This is one bounded regression fix; GAP-01 remains OPEN and Browser E2E remains PENDING / NOT EXECUTED.
+
+
+## 2026-12-16 — Live paged POS catalogue multi-register guard correction
+
+- Follow-up tracing found the same exact-one predicate in `InventoryService.requireCurrentOpenSession`, which is called by `requirePosStockScope` and `atBranchForPos` for the live `/api/v1/vendor/pos/catalogue` path. The earlier fix covered only the retained `/vendor/pos/products` path.
+- Updated this shared branch-level catalogue guard to require at least one assignment-qualified OPEN session. It continues to require the designated POS stock location, authenticated tenant/branch, POS_VIEW and active register assignment.
+- Added `InventoryServiceAuthorizationBoundaryTest#posCatalogueStockScopeAllowsMultipleAssignedOpenRegisterSessions` and `#posCatalogueStockScopeStillRejectsWhenNoAssignedOpenSessionExists` to verify the live catalogue stock scope permits multiple assigned sessions and denies when none remain.
+- Session-specific order/tender/return/drawer commands continue to use the exact owner/session validation; `requireOwnerOpenSession` remains bound to the requested session ID and register assignment. No permission, schema, migration or financial policy changed.
+- Exact-head H2/MySQL/frontend verification is pending for this follow-up commit; Browser E2E remains PENDING / NOT EXECUTED by configuration.

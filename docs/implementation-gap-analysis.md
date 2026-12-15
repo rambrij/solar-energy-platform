@@ -1537,3 +1537,12 @@ No local clone/build is claimed: the container could not resolve github.com. The
 - Added `PosServiceBoundaryTest#branchCatalogueReadAcceptsMoreThanOneAssignedOpenRegister` and `#branchCatalogueReadStillRequiresAtLeastOneAssignedOpenRegister`: a two-session branch catalogue read succeeds, while the zero-session path returns 403 before the product catalogue projection. The existing persisted `PosTest#concurrentDifferentRegisterOpensRequireTheMultiRegisterGrant` still verifies the multi-register permission denial.
 - No permissions were broadened, no migrations added, and no payment/refund/financial behavior changed. This resolves one in-scope POS usability gap without changing the approved multi-register business rule.
 - GAP-01 remains **OPEN**: the full persisted actor/resource cross-product and remaining method-level direct-denial/trusted-caller evidence are not completed. Browser E2E remains **PENDING / NOT EXECUTED** under the CI opt-in restriction.
+
+
+## 157. Live paged POS catalogue supports authorised multiple tills — 2026-12-16
+
+- A second exact-one predicate was found in `InventoryService.requireCurrentOpenSession`, which is called by the live POS catalogue's `requirePosStockScope` and `atBranchForPos` paths. The main retail POS UI uses `GET /api/v1/vendor/pos/catalogue`, so fixing only the retained `/vendor/pos/products` endpoint did not resolve the live paged catalogue regression.
+- Changed the helper to require at least one assignment-qualified OPEN register session for branch-level catalogue/stock reads. It continues to validate the server-derived tenant and branch, `POS_VIEW`, active register assignment and designated POS stock location.
+- Added `InventoryServiceAuthorizationBoundaryTest#posCatalogueStockScopeAllowsMultipleAssignedOpenRegisterSessions` and `#posCatalogueStockScopeStillRejectsWhenNoAssignedOpenSessionExists`, covering multi-session success and empty-session 403 before stock quantity reads.
+- The exact session-ID path `requireOwnerOpenSession` is unchanged and still requires one matching OPEN session with the right cashier/register assignment for a particular order. No session ownership, tenant isolation, permission or financial policy was relaxed.
+- Combined with section 156, both the retained POS product-read path and current paged catalogue path now support the already-authorised multi-register workflow. GAP-01 remains **OPEN** and Browser E2E remains **PENDING / NOT EXECUTED**.

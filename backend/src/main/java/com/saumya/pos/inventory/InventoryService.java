@@ -82,7 +82,7 @@ public class InventoryService {
   actor.requireTenant(tenant);actor.requireBranch(branch);
   var active=lock?balances.lockAssignedOpenSessions(tenant,branch,actor.username())
       :balances.assignedOpenSessions(tenant,branch,actor.username());
-  if(active.size()!=1)throw new ResponseStatusException(HttpStatus.FORBIDDEN,"An assigned OPEN register session is required");
+  if(active.isEmpty())throw new ResponseStatusException(HttpStatus.FORBIDDEN,"An assigned OPEN register session is required");
  }
  private InventoryBalance locked(long tenant,long branch,long product){
   designatedLocation(tenant,branch);

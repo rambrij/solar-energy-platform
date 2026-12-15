@@ -4,7 +4,7 @@ This increment extends SRS POS-005/POS-006/POS-033/POS-035 and server-side bound
 
 ## Staff APIs
 
-Both routes require POS_VIEW and canonical active employee/tenant/assigned-branch membership. There is no accepted tenant/branch/cashier override.
+Both routes require POS_VIEW and canonical active employee/tenant/assigned-branch membership plus at least one assigned OPEN register session at that branch. Branch-level catalogue reads are valid when the cashier has multiple authorized OPEN tills; sale, tender, drawer and close commands still bind to and revalidate their exact session. There is no accepted tenant/branch/cashier override.
 
 - `GET /api/v1/vendor/pos/catalogue?q=panel&category=all&sort=name&inStock=false&page=0&size=24`
 - `GET /api/v1/vendor/pos/catalogue/scan?code=PANEL-550`
@@ -17,7 +17,7 @@ Exact scan trims/lowercases a code up to 80 characters, searches the entire publ
 
 ## Architecture
 
-PosCatalogService and its Spring Data JPA native projection remain inside catalogue. Retail's controller resolves principal scope and calls the public catalogue API; catalogue never depends on retail persistence or imports inventory entities/repositories. The read model joins only the selected tenant/branch inventory row, products, categories and approved offers, using existing composite uniqueness to avoid multiplying count rows. Read-only repeatable-read keeps page/count/facets consistent. Inventory reservations/issues/reversals remain exclusively behind shared inventory write services; scans never reserve stock or create sales. No new schema, secrets or payment adapter is needed.
+PosCatalogService and its Spring Data JPA native projection remain inside catalogue. Retail's controller resolves principal scope and calls the public catalogue API; InventoryService verifies the active designated stock location, an active register assignment and at least one assigned OPEN session before the catalogue projection reads branch stock. Catalogue never depends on retail persistence or imports inventory entities/repositories. The read model joins only the selected tenant/branch inventory row, products, categories and approved offers, using existing composite uniqueness to avoid multiplying count rows. Read-only repeatable-read keeps page/count/facets consistent. Inventory reservations/issues/reversals remain exclusively behind shared inventory write services; scans never reserve stock or create sales. No new schema, secrets or payment adapter is needed.
 
 The legacy GET /api/v1/vendor/pos/products remains available for compatibility. The billing screen no longer calls it or downloads the complete catalogue. Marketplace continues to use its separate public DTO and designated online branch, so staff barcode/quantity fields do not enter the public route.
 

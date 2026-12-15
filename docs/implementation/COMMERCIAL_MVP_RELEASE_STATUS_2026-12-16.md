@@ -117,3 +117,11 @@ These are recorded as approval or operational gates, not COMPLETE features.
 - Added focused service-boundary regressions for two assignment-qualified OPEN sessions and for the zero-session denial. Existing persisted POS tests continue to verify that opening an additional register is denied when `POS_SESSION_OPEN_MULTIPLE` is revoked.
 - The change does not relax sale/tender/cash-drawer/session-specific ownership checks, grant permissions, alter business policy or require a migration.
 - This implementation does not close GAP-01, GAP-07, GAP-08 or Browser E2E acceptance.
+
+
+## 9.2 Live paged catalogue multi-register guard — 2026-12-16
+
+- Source review found the primary paged POS catalogue uses `PosCatalogService` and its inventory facade `InventoryService.requirePosStockScope`; that guard also required exactly one OPEN session and therefore still denied multi-register cashiers.
+- The branch-level catalogue and stock-scope guard now requires at least one active assigned OPEN session in both legacy and paged catalogue paths. The designated stock-location check, tenant/branch derivation, POS_VIEW grant, register assignment and exact session checks for actual order/tender/drawer commands remain in place.
+- Added direct boundary tests for two OPEN sessions and zero-session denial to `InventoryServiceAuthorizationBoundaryTest`.
+- This is a targeted POS availability fix, not a closure of GAP-01 or E2E-dependent acceptance. Exact-head CI will be reported separately; Browser E2E remains **PENDING / NOT EXECUTED**.

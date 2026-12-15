@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.web.server.ResponseStatusException;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.*;
 
@@ -204,6 +205,46 @@ class InventoryServiceAuthorizationBoundaryTest {
 
         verifyNoInteractions(balances, reservations, dispositions, issues, events,
             customers, orders, approvedReturns);
+    }
+
+    @Test
+    void posCatalogueStockScopeAllowsMultipleAssignedOpenRegisterSessions() {
+        var balances = mock(InventoryRepository.class);
+        var authorization = vendorWithPermissions("POS_VIEW");
+        when(balances.activePosStockLocations(92001L, 92002L)).thenReturn(java.util.List.of(92002L));
+        when(balances.activeBranchRegisterAssignmentCount(92001L, 92002L, "inventory-viewer"))
+            .thenReturn(2L);
+        when(balances.assignedOpenSessions(92001L, 92002L, "inventory-viewer"))
+            .thenReturn(java.util.List.of("session-one", "session-two"));
+        when(balances.activeAvailableAtBranch(92001L, 92002L, 92003L)).thenReturn(7L);
+
+        var service = new InventoryService(balances, null, null, null, null,
+            authorization, null, null, null);
+
+        service.requirePosStockScope(92001L, 92002L);
+        assertThat(service.atBranchForPos(92001L, 92002L, 92003L)).isEqualTo(7L);
+
+        verify(balances, times(2)).activePosStockLocations(92001L, 92002L);
+        verify(balances, times(2)).activeBranchRegisterAssignmentCount(92001L, 92002L, "inventory-viewer");
+        verify(balances, times(2)).assignedOpenSessions(92001L, 92002L, "inventory-viewer");
+    }
+
+    @Test
+    void posCatalogueStockScopeStillRejectsWhenNoAssignedOpenSessionExists() {
+        var balances = mock(InventoryRepository.class);
+        var authorization = vendorWithPermissions("POS_VIEW");
+        when(balances.activePosStockLocations(92001L, 92002L)).thenReturn(java.util.List.of(92002L));
+        when(balances.activeBranchRegisterAssignmentCount(92001L, 92002L, "inventory-viewer"))
+            .thenReturn(1L);
+        when(balances.assignedOpenSessions(92001L, 92002L, "inventory-viewer"))
+            .thenReturn(java.util.List.of());
+
+        var service = new InventoryService(balances, null, null, null, null,
+            authorization, null, null, null);
+
+        denied(() -> service.requirePosStockScope(92001L, 92002L));
+        denied(() -> service.atBranchForPos(92001L, 92002L, 92003L));
+        verify(balances, never()).activeAvailableAtBranch(92001L, 92002L, 92003L);
     }
 
     private static AuthorizationContext vendorWithPermissions(String... permissions) {

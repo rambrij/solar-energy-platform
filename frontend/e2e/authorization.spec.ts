@@ -46,6 +46,9 @@ test('Solar home and the selected catalogue are available without login', async 
   await expect(categoryToggle).toHaveAttribute('aria-expanded', 'true');
   await expect(header.getByRole('link', { name: 'All products' })).toBeVisible();
   await expect(catalogue.getByRole('navigation', { name: 'Product categories' })).toBeHidden();
+  // Close the header flyout before activating the catalogue's own category disclosure.
+  await page.keyboard.press('Escape');
+  await expect(categoryToggle).toHaveAttribute('aria-expanded', 'false');
   await catalogue.locator('summary').filter({ hasText: 'Browse by category' }).click();
   await expect(catalogue.getByRole('navigation', { name: 'Product categories' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Vendors', exact: true })).toHaveCount(0);
@@ -255,7 +258,11 @@ test('Platform Super Admin: platform workspace works and vendor POS context is r
   const tenant = page.getByRole('row').filter({ hasText: 'saumya-rooftops' });
   await tenant.getByRole('button', { name: 'Edit profile' }).click();
   await expect(page.getByRole('heading', { name: 'Edit vendor profile' })).toBeVisible();
-  await page.getByLabel('Record confirmed vendor terms acceptance').check();
+  const termsAcceptance = page.getByLabel('Record confirmed vendor terms acceptance');
+  // The browser projects share the disposable E2E database. The first project
+  // records acceptance; later projects must preserve that recorded state even
+  // when the one-time acceptance control is no longer offered.
+  if (await termsAcceptance.count()) await termsAcceptance.check();
   await page.getByRole('button', { name: 'Save vendor profile' }).click();
   await expect(page.getByText('Vendor profile updated.', { exact: true })).toBeVisible();
   await expect(tenant.getByText('Unrecorded', { exact: true })).toHaveCount(0);

@@ -288,7 +288,7 @@ button+button {
   font-weight:750;
   letter-spacing:1.6px;
   text-transform:uppercase;
-  color:#6a7f92;
+  color:#53697f;
   display:block;
   margin-bottom:8px
 }
@@ -478,7 +478,7 @@ button+button {
   justify-content:space-between;
   gap:16px;
   font-size:.74rem;
-  color:#6a7f92;
+  color:#53697f;
   padding:22px max(24px,calc((100vw - 1360px)/2))
 }
 .site-footer span:first-child {
@@ -706,6 +706,9 @@ button+button {
 .sale-receipt {
   border-top:4px solid var(--green);
   max-width:760px
+}
+.sale-receipt .eyebrow {
+  color:var(--muted)
 }
 .sale-receipt h2 {
   font-family:ui-monospace,monospace
@@ -1132,11 +1135,12 @@ button+button {
 .barcode-search input { min-height:48px; border-color:#b4cadc; background:#f7fafc; font-size:.85rem; }
 .barcode-search button { min-height:48px; font-size:.75rem; }
 .scan-notice { background:#edf7f1; color:#216c4c; border-radius:8px; padding:10px 12px; font-size:.8rem; }
+.scan-notice:empty { margin:0; padding:0; }
 .pos-workspace .catalogue-panel>.category-navigation { display:flex; flex-wrap:wrap; gap:6px; padding:9px; margin:15px 0; }
 .pos-workspace .catalogue-panel>.category-navigation h3 { display:none; }
 .pos-workspace .catalogue-panel>.category-navigation .category-choice { width:auto; margin:0; gap:7px; padding:8px 11px; min-height:38px; }
 .retail-bill-panel { border-top:4px solid #edbb39; }
-.billing-basket .bill-columns { display:grid; grid-template-columns:minmax(0,1fr) 112px 65px; gap:10px; padding:11px 0; border-top:1px solid var(--line); border-bottom:1px solid var(--line); font-size:.68rem; color:#8191a0; text-transform:uppercase; letter-spacing:1px; }
+.billing-basket .bill-columns { display:grid; grid-template-columns:minmax(0,1fr) 112px 65px; gap:10px; padding:11px 0; border-top:1px solid var(--line); border-bottom:1px solid var(--line); font-size:.68rem; color:var(--muted); text-transform:uppercase; letter-spacing:1px; }
 .bill-columns span:nth-child(2) { text-align:center; }
 .bill-columns span:last-child { text-align:right; }
 .bill-lines { list-style:none; padding:0; margin:0; }
@@ -1567,6 +1571,7 @@ tbody tr:hover { background: #fbfcfd; }
   .workspace-layout { grid-template-columns: 1fr; gap: 0; padding: 0; }
   .workspace-menu { position: relative; z-index: auto; margin: 14px 18px 0; overflow: visible; border: 0; background: transparent; box-shadow: none; }
   .workspace-menu.menu-open { z-index: 80; }
+  .workspace-menu.menu-open .workspace-menu-toggle { z-index: 0; }
   .workspace-menu-heading,.workspace-menu-foot { display: none; }
   .workspace-menu-toggle { position: relative; z-index: 2; display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 12px 16px; border-radius: 12px; text-align: left; background: #143b59; color: #fff; }
   .workspace-menu-backdrop { position: fixed; inset: 0; z-index: 0; display: block; padding: 0; border: 0; border-radius: 0; background: rgb(8 25 40 / 48%); cursor: default; }
@@ -2031,4 +2036,13 @@ tbody tr:hover { background: #fbfcfd; }
 .checkout-address small { display: block; margin: .25rem 0 1rem; }
 @media (max-width: 600px) {
   .checkout-address button { width: 100%; }
+}
+.line-description{font-weight:400;color:var(--muted);white-space:pre-wrap;overflow-wrap:anywhere}
+
+
+/* POS tablet layout: the sale workspace must collapse before the two-column desktop minimums apply. */
+@media (max-width: 800px) {
+  .pos-workspace .checkout-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

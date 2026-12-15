@@ -24,24 +24,65 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 class P202MysqlPersistenceIntegrationTest {
 
     @Test
-    void cleanInstallAppliesOneConsolidatedSchemaAndRepeatStartupIsANoOp() throws Exception {
+    void cleanInstallAppliesAllMigrationsAndRepeatStartupIsANoOp() throws Exception {
         withSchema((url, user, password, schema) -> {
             Flyway flyway = flyway(url, user, password, schema);
             flyway.migrate();
             flyway.validate();
-
+            
             var applied = Arrays.stream(flyway.info().applied()).toList();
-            assertThat(applied).hasSize(1);
+            assertThat(applied).hasSize(9);
             assertThat(applied.get(0).getScript()).isEqualTo("V1__base_schema.sql");
             assertThat(applied.get(0).getVersion().getVersion()).isEqualTo("1");
-
+            assertThat(applied.getLast().getScript()).isEqualTo("V9__pos_audit_and_document_records.sql");
+            
             // A second application startup must be a no-op and validation must
-            // still pass with the exact same single applied migration.
+            // still pass with the exact same applied migrations.
             assertThat(flyway.migrate().migrationsExecuted).isZero();
             flyway.validate();
             assertThat(Arrays.stream(flyway.info().applied())
                     .map(migration -> migration.getVersion().getVersion()).toList())
-                    .containsExactly("1");
+                    .containsExactly("1", "2", "3", "4", "5", "6", "7", "8", "9");
+        });
+    }
+
+    @Test
+    void orderTenantForeignKeyUpgradePreservesValidOnlineOrdersWithoutPosContext() throws Exception {
+        withSchema((url, user, password, schema) -> {
+            Flyway.configure().dataSource(url, user, password).locations("classpath:db/migration")
+                    .schemas(schema).defaultSchema(schema).target("4").load().migrate();
+            JdbcTemplate db = jdbc(url, user, password);
+            db.update("INSERT INTO tenants(id,name,slug,legal_name,lifecycle_status) "
+                    + "VALUES(998001,'Legacy vendor','legacy-vendor-998001','Legacy vendor','ACTIVE')");
+            db.update("INSERT INTO users(id,username,password_hash,enabled) "
+                    + "VALUES(998002,'legacy-buyer','not-a-login-secret',TRUE)");
+            db.update("INSERT INTO customer_profiles(id,user_id) VALUES(998002,998002)");
+            db.update("""
+                    INSERT INTO orders(id,tenant_id,customer_id,sales_channel,idempotency_key,request_hash,total,tax_invoice)
+                    VALUES('legacy-online',998001,998002,'ONLINE','legacy-order-key',REPEAT('f',64),10.00,FALSE)
+                    """);
+
+            db.update("""
+                    INSERT INTO products(id,tenant_id,sku,name,price,tax_rate,published)
+                    VALUES(998003,998001,'LEGACY-998003','Legacy panel',10.00,0,TRUE)
+                    """);
+            db.update("""
+                    INSERT INTO order_items(tenant_id,order_id,product_id,name,quantity,price,tax_rate,tax,total,list_price)
+                    VALUES(998001,'legacy-online',998003,'Saved legacy panel',1,10,0,0,10,10)
+                    """);
+            assertThat(flyway(url, user, password, schema).migrate().migrationsExecuted).isEqualTo(5);
+            assertThat(db.queryForObject("""
+                    SELECT COUNT(*) FROM orders
+                    WHERE id='legacy-online' AND tenant_id=998001 AND customer_id=998002
+                    AND branch_id IS NULL AND cashier IS NULL AND session_id IS NULL AND stock_branch_id IS NULL
+                    """, Long.class)).isEqualTo(1);
+            assertThat(db.queryForObject("""
+                    SELECT COUNT(*) FROM order_items
+                    WHERE tenant_id=998001 AND order_id='legacy-online' AND name='Saved legacy panel'
+                    AND description_snapshot IS NULL
+                    """, Long.class)).isEqualTo(1);
+            assertThatThrownBy(() -> db.update("DELETE FROM tenants WHERE id=998001"))
+                    .hasMessageContaining("fk_orders_tenant");
         });
     }
 
@@ -68,6 +109,7 @@ class P202MysqlPersistenceIntegrationTest {
                         .isEqualTo("NO");
             }
 
+            assertConstraint(db, schema, "orders", "fk_orders_tenant", "FOREIGN KEY");
             assertThat(constraintCount(db, schema, "orders", "chk_pos_order_uses_its_branch_stock")).isEqualTo(1);
             assertThat(constraintCount(db, schema, "pos_stock_locations", "chk_pos_stock_location_branch_key")).isEqualTo(1);
             assertThat(constraintCount(db, schema, "pos_stock_locations", "chk_pos_stock_location_code")).isEqualTo(1);
@@ -131,11 +173,12 @@ class P202MysqlPersistenceIntegrationTest {
             JdbcTemplate db = jdbc(url, user, password);
 
             // Explicit ownership classification for every table containing tenant_id
-            // in the consolidated V1 schema. Platform audit and refresh-token rows are shared
-            // actor-context tables; support-access rows are tenant-owned records.
+            // after the full Flyway migration chain. POS document/credit-note tables are
+            // added by V9; platform audit and refresh-token rows are shared actor-context tables.
             Set<String> expectedTenantTables = Set.of(
                     "branches", "employees", "registers", "pos_sessions", "products",
                     "inventory", "orders", "order_items", "inventory_ledger", "pos_audit",
+                    "pos_document_records", "pos_credit_notes",
                     "vendor_invoices", "pos_cash_movements", "carts", "cart_items",
                     "catalog_categories", "product_categories", "catalog_promotions",
                     "catalog_promotion_audit", "pos_returns", "pos_return_items",
@@ -447,6 +490,31 @@ class P202MysqlPersistenceIntegrationTest {
                     "marketplace_enquiries|fk_marketplace_enquiry_updated_by|tenant_id,updated_by|employees|tenant_id,username",
                     "shipment_serial_assets|fk_shipment_serial_asset_receipt_source|tenant_id,receipt_serial_asset_id,product_id|inventory_receipt_serial_assets|tenant_id,id,product_id"
             );
+            assertThat(expectedCompositeTenantEdges)
+                    .as("the consolidated V1 schema inventory remains a 225-edge acceptance baseline")
+                    .hasSize(225);
+
+            // V9 adds seven tenant-qualified POS document and credit-note relationships.
+            // These remain outside the V1-only 225-edge evidence manifest, but the full
+            // migrated schema must still expose exactly these additional ordered FK tuples.
+            Set<String> expectedPostV1CompositeTenantEdges = Set.of(
+                    "pos_document_records|fk_pos_document_order|tenant_id,branch_id,order_id|orders|tenant_id,branch_id,id",
+                    "pos_document_records|fk_pos_document_actor|tenant_id,branch_id,issued_by|employees|tenant_id,branch_id,username",
+                    "pos_document_records|fk_pos_document_original|tenant_id,original_document_id|pos_document_records|tenant_id,id",
+                    "pos_credit_notes|fk_pos_credit_note_document|tenant_id,document_id|pos_document_records|tenant_id,id",
+                    "pos_credit_notes|fk_pos_credit_note_order|tenant_id,branch_id,order_id|orders|tenant_id,branch_id,id",
+                    "pos_credit_notes|fk_pos_credit_note_invoice|tenant_id,original_invoice_id|pos_document_records|tenant_id,id",
+                    "pos_credit_notes|fk_pos_credit_note_actor|tenant_id,branch_id,issued_by|employees|tenant_id,branch_id,username");
+            assertThat(expectedPostV1CompositeTenantEdges)
+                    .as("V9 post-baseline POS document and credit-note tenant keys")
+                    .hasSize(7);
+
+            Set<String> expectedFullMigrationCompositeTenantEdges = new HashSet<>(expectedCompositeTenantEdges);
+            assertThat(expectedFullMigrationCompositeTenantEdges.addAll(expectedPostV1CompositeTenantEdges)).isTrue();
+            assertThat(expectedFullMigrationCompositeTenantEdges)
+                    .as("V1 plus V9 full migration composite-FK inventory")
+                    .hasSize(232);
+
             Set<String> discoveredCompositeTenantEdges = new HashSet<>(db.queryForList("""
                     SELECT CONCAT(k.table_name,'|',k.constraint_name,'|',
                                   GROUP_CONCAT(k.column_name ORDER BY k.ordinal_position SEPARATOR ','),
@@ -472,8 +540,23 @@ class P202MysqlPersistenceIntegrationTest {
                        AND SUM(k.referenced_column_name='tenant_id')>0
                     """, String.class, schema));
             assertThat(discoveredCompositeTenantEdges)
-                    .as("all 225 tenant-owned composite FK definitions and their ordered columns")
-                    .containsExactlyInAnyOrderElementsOf(expectedCompositeTenantEdges);
+                    .as("all 225 V1 and seven V9 tenant-owned composite FK definitions and their ordered columns")
+                    .containsExactlyInAnyOrderElementsOf(expectedFullMigrationCompositeTenantEdges);
+
+            assertForeignKey(db, schema, "pos_document_records", "tenant_id,branch_id,order_id",
+                    "orders", "tenant_id,branch_id,id");
+            assertForeignKey(db, schema, "pos_document_records", "tenant_id,branch_id,issued_by",
+                    "employees", "tenant_id,branch_id,username");
+            assertForeignKey(db, schema, "pos_document_records", "tenant_id,original_document_id",
+                    "pos_document_records", "tenant_id,id");
+            assertForeignKey(db, schema, "pos_credit_notes", "tenant_id,document_id",
+                    "pos_document_records", "tenant_id,id");
+            assertForeignKey(db, schema, "pos_credit_notes", "tenant_id,branch_id,order_id",
+                    "orders", "tenant_id,branch_id,id");
+            assertForeignKey(db, schema, "pos_credit_notes", "tenant_id,original_invoice_id",
+                    "pos_document_records", "tenant_id,id");
+            assertForeignKey(db, schema, "pos_credit_notes", "tenant_id,branch_id,issued_by",
+                    "employees", "tenant_id,branch_id,username");
 
             // Every discovered tenant-owned table must be represented by exactly
             // one ownership classification; all of its tenant-scoped foreign keys
@@ -1392,6 +1475,12 @@ class P202MysqlPersistenceIntegrationTest {
                     VALUES('p2-nullable-online-order',996001,996004,'ONLINE',
                            'p2-nullable-online-order-key',REPEAT('f',64),100.00,FALSE,NULL)
                     """);
+            assertThatThrownBy(() -> db.update("""
+                    INSERT INTO orders
+                    (id,tenant_id,customer_id,sales_channel,idempotency_key,request_hash,total,tax_invoice,stock_branch_id)
+                    VALUES('p2-orphan-online-order',996999,996004,'ONLINE',
+                           'p2-orphan-online-order-key',REPEAT('f',64),100.00,FALSE,NULL)
+                    """)).hasMessageContaining("fk_orders_tenant");
             assertThat(db.queryForList("""
                     SELECT branch_id,cashier,session_id,stock_branch_id
                     FROM orders WHERE id='p2-nullable-online-order'

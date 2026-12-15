@@ -19,7 +19,11 @@ public class OnlineReceiptService {
  @org.springframework.beans.factory.annotation.Autowired private OrderPackageComponentRepository packageOrderComponents;
  private final DraftRepository orders;private final DraftLineRepository lines;private final InvoiceSnapshotRepository invoices;private final CustomerAccess customers;private final PosService retail;
  public OnlineReceiptService(DraftRepository orders,DraftLineRepository lines,InvoiceSnapshotRepository invoices,CustomerAccess customers,PosService retail){this.orders=orders;this.lines=lines;this.invoices=invoices;this.customers=customers;this.retail=retail;}
- public record Line(long productId,String name,int quantity,BigDecimal unitPrice,BigDecimal taxRate,BigDecimal discount,BigDecimal tax,BigDecimal total){}
+ public record Line(long productId,String name,int quantity,BigDecimal unitPrice,BigDecimal taxRate,BigDecimal discount,BigDecimal tax,BigDecimal total,String description){
+  public Line(long productId,String name,int quantity,BigDecimal unitPrice,BigDecimal taxRate,BigDecimal discount,BigDecimal tax,BigDecimal total){
+   this(productId,name,quantity,unitPrice,taxRate,discount,tax,total,null);
+  }
+ }
  public record PackageComponent(long productId,String role,String sku,String name,int quantityPerPackage,
      BigDecimal ratedPowerWatts,BigDecimal maxPvArrayWatts,Integer batteryBusVoltageV,BigDecimal nominalCapacityWh,String datasheetUrl){}
  public record PackageLine(long packageId,String sku,String name,String brand,String systemType,boolean batteryIncluded,
@@ -42,7 +46,7 @@ public class OnlineReceiptService {
   return order;
  }
  private Receipt view(DraftOrder order,boolean copy){
-  var items=lines.lines(order.tenant(),order.id()).stream().map(l->new Line(l.product(),l.name(),l.quantity(),l.price(),l.rate(),l.discount(),l.tax(),l.total())).toList();
+  var items=lines.lines(order.tenant(),order.id()).stream().map(l->new Line(l.product(),l.name(),l.quantity(),l.price(),l.rate(),l.discount(),l.tax(),l.total(),l.description())).toList();
   var saved=invoices.findById(new InvoiceSnapshot.Key(order.tenant(),order.id())).map(i->List.of(new Invoice(i.number(),i.seller(),i.outlet(),i.total()))).orElseGet(List::of);
   var packages=packageOrderLines==null?List.<PackageLine>of():packageOrderLines.findByIdTenantIdAndIdOrderIdOrderByIdPackageId(order.tenant(),order.id()).stream().map(line->{
    var components=packageOrderComponents.findByIdTenantIdAndIdOrderIdOrderByIdPackageIdAscIdProductIdAsc(order.tenant(),order.id()).stream()

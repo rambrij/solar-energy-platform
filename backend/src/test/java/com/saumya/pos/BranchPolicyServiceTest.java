@@ -27,10 +27,10 @@ class BranchPolicyServiceTest {
                 assertThat(permissions).containsExactly("POS_VIEW");
             }
         };
-        var result = new BranchPolicyService(repository, retail, null, null, null, Clock.systemUTC()).current("cashier");
+        var result = new BranchPolicyService(repository, retail, null, null, Clock.systemUTC()).current("cashier");
         assertThat(result.branch()).isEqualTo(9);
         assertThat(result.currency()).isEqualTo("INR");
         assertThat(result.enabled()).isFalse();
     }
- @Test void registerCreationRequiresAnAuditReasonBeforeAnyPersistence(){var service=new BranchPolicyService(null,null,null,null,null,Clock.systemUTC());assertThatThrownBy(()->service.createRegister("cashier","")).hasMessageContaining("reason");}
+ @Test void registerCreationRequiresAnAuditReasonBeforeAnyPersistence(){var service=new BranchPolicyService(null,null,null,null,Clock.systemUTC());assertThatThrownBy(()->service.createRegister("cashier","")).hasMessageContaining("reason");}
 }

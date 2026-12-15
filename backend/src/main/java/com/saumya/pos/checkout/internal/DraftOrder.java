@@ -33,6 +33,11 @@ public class DraftOrder {
     @Column(name="cancellation_reason",length=250) private String cancellationReason;
     @JdbcTypeCode(SqlTypes.TIMESTAMP) @Column(name="status_changed_at") private Instant statusChangedAt;
     @JdbcTypeCode(SqlTypes.TIMESTAMP) @Column(name="created_at",insertable=false,updatable=false) private Instant createdAt;
+    @Column(name="exchange_return_id",length=36) private String exchangeReturnId;
+    @Column(name="exchange_return_value",precision=19,scale=2) private BigDecimal exchangeReturnValue;
+    public void markExchange(String returnId,BigDecimal returnValue){exchangeReturnId=returnId;exchangeReturnValue=returnValue;}
+    public String exchangeReturnId(){return exchangeReturnId;}
+    public BigDecimal exchangeReturnValue(){return exchangeReturnValue;}
     @Column(name="discount_reason",length=250) private String discountReason;
     public void discountReason(String value){discountReason=value==null?null:value.strip();}
     protected DraftOrder(){}
@@ -59,5 +64,10 @@ public class DraftOrder {
     public void payTenders(String method,String reference,BigDecimal received,BigDecimal change,long receipt,boolean invoice,Instant now){paymentMethod=method;paymentMode="CASH".equals(method)?"CASH":"SPLIT".equals(method)?"MIXED":"TERMINAL";paymentReference=reference;cashReceived=received;changeGiven=change;receiptNumber=receipt;taxInvoice=invoice;finish("PAID",now);}
     public void finish(String state,Instant now){status=state;draftOwner=null;statusChangedAt=now.truncatedTo(java.time.temporal.ChronoUnit.MICROS);}
     public void cancel(String reason,Instant now){cancellationReason=reason;finish("CANCELLED",now);}
+    public void settleExchange(long receipt,Instant now){
+        if(exchangeReturnId==null||!"DRAFT".equals(status))throw new IllegalStateException("Order is not an exchange hold");
+        paymentMethod="EXCHANGE";paymentMode="MOCK";receiptNumber=receipt;
+        cashReceived=BigDecimal.ZERO;changeGiven=BigDecimal.ZERO;finish("PAID",now);
+    }
     public void pay(BigDecimal cash,long receipt,boolean invoice,Instant now){paymentMethod="CASH";paymentMode="CASH";cashReceived=cash;changeGiven=cash.subtract(total);receiptNumber=receipt;taxInvoice=invoice;finish("PAID",now);}
 }

@@ -9,6 +9,11 @@ public interface DraftRepository extends JpaRepository<DraftOrder,String>, JpaSp
     Optional<DraftOrder> findByTenantIdAndKey(long tenant,String key);
     Optional<DraftOrder> findByCustomerIdAndKey(long customer,String key);
     boolean existsByTenantIdAndDraftOwner(long tenant,String owner);
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    List<DraftOrder> findByTenantIdAndBranchIdAndExchangeReturnIdAndStatus(long tenant,long branch,String returnId,String status);
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select d from DraftOrder d where d.tenantId=:tenant and d.key=:key")
+    Optional<DraftOrder> lockByTenantAndKey(long tenant,String key);
     List<DraftOrder> findTop20ByCustomerIdAndChannelOrderByExpiresAtDesc(long customer,String channel);
     List<DraftOrder> findTop20ByTenantIdAndBranchIdAndCashierAndSessionIdAndExpiresAtIsNotNullOrderByExpiresAtDesc(long tenant,long branch,String cashier,String session);
     List<DraftOrder> findTop100ByStatusAndExpiresAtLessThanEqualOrderByExpiresAtAsc(String status,Instant time);

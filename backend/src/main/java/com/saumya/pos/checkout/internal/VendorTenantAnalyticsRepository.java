@@ -16,7 +16,7 @@ public interface VendorTenantAnalyticsRepository extends Repository<DraftOrder, 
           sum(coalesce(o.cashReceived,0)),sum(coalesce(o.changeGiven,0)),
           sum(case when o.taxInvoice=true then 1 else 0 end))
         from DraftOrder o
-        where o.tenantId=:tenant
+        where o.tenantId=:tenant and o.exchangeReturnId is null
           and coalesce(o.statusChangedAt,o.createdAt)>=:fromAt
           and coalesce(o.statusChangedAt,o.createdAt)<:untilAt
         group by cast(coalesce(o.statusChangedAt,o.createdAt) as LocalDate),o.channel,o.status
@@ -29,7 +29,7 @@ public interface VendorTenantAnalyticsRepository extends Repository<DraftOrder, 
           cast(coalesce(o.statusChangedAt,o.createdAt) as LocalDate),o.channel,
           sum(l.tax),sum(l.quantity),sum(l.discount))
         from DraftLine l join DraftOrder o on o.id=l.id.order and o.tenantId=l.id.tenant
-        where o.tenantId=:tenant
+        where o.tenantId=:tenant and o.exchangeReturnId is null
           and o.status='PAID'
           and coalesce(o.statusChangedAt,o.createdAt)>=:fromAt
           and coalesce(o.statusChangedAt,o.createdAt)<:untilAt
@@ -46,7 +46,7 @@ public interface VendorTenantAnalyticsRepository extends Repository<DraftOrder, 
           sum(case when o.status='DRAFT' then 1 else 0 end),
           sum(case when o.status='DRAFT' then o.total else 0 end))
         from DraftOrder o
-        where o.tenantId=:tenant
+        where o.tenantId=:tenant and o.exchangeReturnId is null
           and coalesce(o.statusChangedAt,o.createdAt)>=:fromAt
           and coalesce(o.statusChangedAt,o.createdAt)<:untilAt
         group by coalesce(o.receiptOutlet,o.channel),o.channel
@@ -59,7 +59,7 @@ public interface VendorTenantAnalyticsRepository extends Repository<DraftOrder, 
         select new com.saumya.pos.checkout.internal.VendorTenantProductAggregate(
           l.id.product,l.name,sum(l.quantity),sum(l.total),sum(l.discount))
         from DraftLine l join DraftOrder o on o.id=l.id.order and o.tenantId=l.id.tenant
-        where o.tenantId=:tenant
+        where o.tenantId=:tenant and o.exchangeReturnId is null
           and o.status='PAID'
           and coalesce(o.statusChangedAt,o.createdAt)>=:fromAt
           and coalesce(o.statusChangedAt,o.createdAt)<:untilAt
@@ -69,7 +69,7 @@ public interface VendorTenantAnalyticsRepository extends Repository<DraftOrder, 
         countQuery = """
         select count(distinct l.id.product)
         from DraftLine l join DraftOrder o on o.id=l.id.order and o.tenantId=l.id.tenant
-        where o.tenantId=:tenant
+        where o.tenantId=:tenant and o.exchangeReturnId is null
           and o.status='PAID'
           and coalesce(o.statusChangedAt,o.createdAt)>=:fromAt
           and coalesce(o.statusChangedAt,o.createdAt)<:untilAt
@@ -94,7 +94,7 @@ public interface VendorTenantAnalyticsRepository extends Repository<DraftOrder, 
     @Query("""
         select count(distinct o.customerId)
         from DraftOrder o
-        where o.tenantId=:tenant and o.status='PAID' and o.customerId is not null
+        where o.tenantId=:tenant and o.exchangeReturnId is null and o.status='PAID' and o.customerId is not null
           and coalesce(o.statusChangedAt,o.createdAt)>=:fromAt
           and coalesce(o.statusChangedAt,o.createdAt)<:untilAt
         """)

@@ -28,7 +28,7 @@ class ProductAdminServiceAuthorizationBoundaryTest {
         ReflectionTestUtils.setField(service, "authorization", authorization);
         var input = new ProductAdminService.Input("P008-SKU", null, "P008 product",
             new BigDecimal("100.00"), new BigDecimal("5.00"), true, null, false, 0,
-            "P0-02 direct denial probe");
+            "P0-02 direct denial probe", null);
         assertForbidden(() -> service.list(7L, 0, 20));
         assertForbidden(() -> service.search(7L, 0, 20, "panel", true, null, null));
         assertForbidden(() -> service.create(7L, "employee@vendor.test", input));

@@ -193,7 +193,17 @@ function MarketplaceContent({ canShop }: { canShop: boolean }) {
     pendingProductIdsRef.current = next;
     setPendingProductIds(next);
   }
-  useEffect(()=>{setCartEdits({});},[cart?.id]);
+  const previousCartId = useRef<string | null>(null);
+  useEffect(()=>{
+    const currentCartId=cart?.id??null;
+    // Do not run a redundant state reset when the first cart loads. That
+    // passive effect can race with an immediate quantity edit on first paint.
+    if(previousCartId.current!==null&&previousCartId.current!==currentCartId){
+      setCartEdits({});
+      setPackageCartEdits({});
+    }
+    previousCartId.current=currentCartId;
+  },[cart?.id]);
   const cartQuantity=(line:Line)=>Number(cartEdits[line.productId]??line.quantity);
   const validCartQuantity=(line:Line)=>Number.isInteger(cartQuantity(line))&&cartQuantity(line)>=1&&cartQuantity(line)<=10000;
   async function loadCart() {
@@ -350,9 +360,9 @@ function MarketplaceContent({ canShop }: { canShop: boolean }) {
       </details><div className="catalogue-results"><div className="catalogue-toolbar"><BrandFilter brands={catalogue?.vendorSlug===slug?catalogue.brands:undefined} value={brand} onChange={value=>{setBrand(value);setPage(0);}}/><label>Sort products<select value={sort} onChange={event=>{setSort(event.target.value);setPage(0);}}><option value="name">Name A–Z</option><option value="price-low">Price: low to high</option><option value="price-high">Price: high to low</option></select></label><label className="check-label"><input type="checkbox" checked={inStockOnly} onChange={event=>{setInStockOnly(event.target.checked);setPage(0);}}/> In stock only</label><button type="button" className="secondary marketplace-clear-filters" onClick={clearFilters} disabled={selectedCategory==='all'&&!search&&!brand&&!inStockOnly&&sort==='name'}>Clear filters</button><span role="status">{catalogueBusy?'Searching catalogue...':catalogueError?'Results unavailable':`${catalogue?.totalElements??0} products found`}</span></div>
       {catalogueBusy&&<p role="status">Loading products...</p>}{!catalogueBusy&&catalogueError&&<p role="alert">{catalogueError} <button onClick={()=>setStockRevision(value=>value+1)}>Retry catalogue</button></p>}
       {!catalogueBusy&&!catalogueError&&!visibleProducts.length && <div className="empty-state"><h3>No matching products</h3><p>Try another search or change the filters.</p></div>}
-      <ul className="product-grid">{visibleProducts.map(product => {
+      <ul className="product-grid">{visibleProducts.map((product,index) => {
         const quantity = quantities[product.id] ?? 1;
-        return <li key={product.id} className="product-card"><ProductArtwork className="product-art" image={product.image} lazy/><h3>{product.name}</h3><p>{product.sku} · {Number(product.listPrice??product.price)>Number(product.price)&&<><del>{marketplaceMoney(product.listPrice??product.price)}</del> </>}{marketplaceMoney(product.price)} + {product.taxRate}% tax · {product.inStock ? 'In stock' : 'Out of stock'}</p>
+        return <li key={`${product.id}-${product.sku}-${index}`} className="product-card"><ProductArtwork className="product-art" image={product.image} lazy/><h3>{product.name}</h3><p>{product.sku} · {Number(product.listPrice??product.price)>Number(product.price)&&<><del>{marketplaceMoney(product.listPrice??product.price)}</del> </>}{marketplaceMoney(product.price)} + {product.taxRate}% tax · {product.inStock ? 'In stock' : 'Out of stock'}</p>
           {Number(product.discountPercent??0)>0&&<span className="offer-badge">{product.discountPercent}% approved offer</span>}<button type="button" className="secondary" disabled={busy || confirming} onClick={() => openDetails(product.id)}>View details</button>
           {canShop && <><label>Quantity <input type="number" min="1" max="10000" value={quantity} aria-label="Quantity" onChange={e => setQuantities({ ...quantities, [product.id]: Number(e.target.value) })} /></label>
           <div className="product-action-group">

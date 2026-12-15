@@ -2,7 +2,7 @@
 
 ## Purpose
 
-This repository is still in development. Backward compatibility with earlier development databases is intentionally not supported. A clean local install applies the single consolidated production Flyway migration `V1__base_schema.sql`, then runs the local-only seed callback when the `local` Spring profile is active.
+This repository is still in development. Backward compatibility with earlier development databases is intentionally not supported. A clean local install applies the baseline `V1__base_schema.sql` and subsequent versioned Flyway migrations, then runs the local-only seed callback when the `local` Spring profile is active.
 
 Use this procedure only for a disposable local Compose database, including when an earlier Flyway run left that local schema inconsistent. It deletes the current Compose project's local data volumes and rebuilds the schema from the single checked-in production migration `V1`.
 
@@ -66,7 +66,7 @@ docker compose logs --tail 200 mysql
 docker compose logs -f backend
 ```
 
-The Compose MySQL command includes `log-bin-trust-function-creators=ON` for append-only platform audit triggers when binary logging is enabled. A newly created container receives this setting. Flyway applies the single consolidated production schema migration `V1`; the local profile then runs the local-only `afterMigrateApplied` seed callback. Wait for successful Spring Boot startup before opening the application at http://localhost:8080.
+The Compose MySQL command includes `log-bin-trust-function-creators=ON` for append-only platform audit triggers when binary logging is enabled. A newly created container receives this setting. Flyway applies the production schema baseline `V1` and subsequent versioned migrations; the local profile then runs the local-only `afterMigrateApplied` seed callback. Wait for successful Spring Boot startup before opening the application at http://localhost:8080.
 
 If startup fails, inspect the first Flyway or Spring exception. Do not run `flyway repair`, manually delete `flyway_schema_history` rows, or edit checksums as a workaround for this clean-install workflow.
 
@@ -131,3 +131,13 @@ docker compose logs -f backend
 ```
 
 Do not reset the database for every code change. Reset only when intentionally rebuilding the disposable local database from the current consolidated schema baseline or recovering from an inconsistent local development database.
+
+### V5 order tenant ownership
+
+V5 adds a direct foreign key from `orders.tenant_id` to `tenants.id`. It applies to both sales channels and preserves valid online orders with a null historical stock branch. The migration does not rewrite or delete rows. Before upgrading a database with legacy imports, identify any orders whose tenant is missing:
+
+    SELECT o.id, o.tenant_id
+    FROM orders o LEFT JOIN tenants t ON t.id = o.tenant_id
+    WHERE t.id IS NULL;
+
+MySQL rejects the migration if any such rows remain. Resolve each row from authoritative tenant records before retrying.

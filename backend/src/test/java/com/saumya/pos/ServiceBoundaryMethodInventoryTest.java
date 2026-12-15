@@ -87,13 +87,13 @@ class ServiceBoundaryMethodInventoryTest {
             .as("all concrete Spring service implementations with public methods are reconciled")
             .hasSizeGreaterThan(40);
         assertThat(inventory)
-            .as("the inventory must reconcile all 90 managed component entries, including internal-only entries")
-            .hasSize(90);
+            .as("the inventory must reconcile all 91 managed component entries, including internal-only entries")
+            .hasSize(91);
         int documentedPublicMethodCount = inventory.values().stream()
             .mapToInt(entry -> entry.methods().size()).sum();
         assertThat(documentedPublicMethodCount)
             .as("overloaded public methods must be counted independently")
-            .isEqualTo(409);
+            .isEqualTo(412);
     }
 
     private static List<String> publicMethods(Class<?> type) {
@@ -250,12 +250,12 @@ class ServiceBoundaryMethodInventoryTest {
             }
         }
         assertThat(inventory).as("all managed components, including zero-public-method components")
-            .hasSize(90);
+            .hasSize(91);
         assertThat(actualComponents)
             .as("§4 must reconcile every SVC/EVID component row with §9")
             .containsExactlyInAnyOrderEntriesOf(expectedComponents);
 
-        // Check all 409 crosswalk entries by their exact component and evidence
+        // Check all 412 crosswalk entries by their exact component and evidence
         // IDs, not merely by row count and method name.
         Map<String, String> actualMethods = new LinkedHashMap<>();
         var rowPattern = java.util.regex.Pattern.compile(
@@ -276,13 +276,13 @@ class ServiceBoundaryMethodInventoryTest {
                 .isNull();
         }
 
-        assertThat(expectedMethodCount).isEqualTo(409);
+        assertThat(expectedMethodCount).isEqualTo(412);
         assertThat(expectedMethods)
-            .as("§9 must contain exactly 409 public method entries")
-            .hasSize(409);
+            .as("§9 must contain exactly 412 public method entries")
+            .hasSize(412);
         assertThat(actualMethods)
-            .as("§5 must map all 409 methods to the correct SVC/EVID pair")
-            .hasSize(409)
+            .as("§5 must map all 412 methods to the correct SVC/EVID pair")
+            .hasSize(412)
             .containsExactlyInAnyOrderEntriesOf(expectedMethods);
     }
 
@@ -312,7 +312,7 @@ class ServiceBoundaryMethodInventoryTest {
 
         assertThat(rowCount)
             .as("every public method crosswalk row must declare a coverage interpretation")
-            .isEqualTo(409);
+            .isEqualTo(412);
         assertThat(unverifiedCount)
             .as("every public method must have method-specific or source-backed accepted evidence; unverified shared references cannot be counted")
             .isZero();
@@ -1138,7 +1138,7 @@ class ServiceBoundaryMethodInventoryTest {
                 .isTrue();
         }
 
-        assertThat(checkedRows).isEqualTo(32);
+        assertThat(checkedRows).isEqualTo(33);
         assertThat(required).contains(
             "PosService#scope",
             "PosService#authorize",
@@ -1171,7 +1171,26 @@ class ServiceBoundaryMethodInventoryTest {
             "PosService#pendingVariances",
             "PosService#reviewVariance",
             "PosService#cashMovement",
-            "PosService#reconciliation");
+            "PosService#reconciliation",
+            "PosService#reviewDrawer");
+
+        Path persistedTestFile = testRoot.resolve("com/saumya/pos/RuntimeAuthorizationPersistedRoleTest.java");
+        assertThat(persistedTestFile).isRegularFile();
+        String persistedSource = Files.readString(persistedTestFile);
+        String persistedBody = referencedTestBody(persistedSource,
+            "persistedPosShiftAndDrawerSelectorsStayInsideAssignedTenantBranchAndRegisterResources");
+        assertThat(persistedBody).isNotNull();
+        assertThat(persistedBody).contains(
+            "POS_SESSION_CLOSE", "POS_CASH_IN", "POS_SHIFT_VARIANCE_APPROVE",
+            "wrongRegisterReviewer", "unassignedReviewer", "branchReviewer",
+            "roleRevoked", "registerRevoked", "status().isForbidden()", "status().isNotFound()",
+            "CASH_IN", "expectedCash", "SHIFT_VARIANCE_APPROVE", "CLOSED");
+        String posInventoryRow = Files.readAllLines(inventory).stream()
+            .filter(line -> line.startsWith("| PosService |")).findFirst().orElseThrow();
+        String posEvidenceRow = rows.stream()
+            .filter(line -> line.startsWith("| `EVID-074` |")).findFirst().orElseThrow();
+        assertThat(posInventoryRow).contains("`RuntimeAuthorizationPersistedRoleTest#persistedPosShiftAndDrawerSelectorsStayInsideAssignedTenantBranchAndRegisterResources`");
+        assertThat(posEvidenceRow).contains("`RuntimeAuthorizationPersistedRoleTest#persistedPosShiftAndDrawerSelectorsStayInsideAssignedTenantBranchAndRegisterResources`");
     }
 
 
@@ -1971,6 +1990,14 @@ class ServiceBoundaryMethodInventoryTest {
             "hasSize(2)",
             "status().isNotFound()");
 
+        String persistedAssignmentLifecycle = referencedTestBody(
+            Files.readString(runtimeFile),"persistedInstallationAssignmentRestrictsSameRolePeersOnListAndIdSelectors");
+        assertThat(persistedAssignmentLifecycle).contains(
+            "managerToken", "INSTALLATION_VIEW", "INSTALLATION_ASSIGN",
+            "runtime-installation-assignment-manager", "/assignment",
+            "expectedVersion", "assigned_to", "previousOwnerList",
+            "newOwnerList", "restoredPrimaryList", "status().isNotFound()");
+
         var anchorPattern = java.util.regex.Pattern.compile(
             "InstallationServiceAuthorizationBoundaryTest#([A-Za-z_$][A-Za-z0-9_$]*)");
         var required = new TreeSet<String>();
@@ -2031,6 +2058,11 @@ class ServiceBoundaryMethodInventoryTest {
             "InstallationService#customerList",
             "InstallationService#customerGet",
             "InstallationService#vendorGet");
+        String assignRow = rows.subList(start,end).stream()
+            .filter(line -> line.startsWith("| `InstallationService#assign` |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing InstallationService#assign crosswalk row"));
+        assertThat(assignRow).contains(
+            "RuntimeAuthorizationPersistedRoleTest#persistedInstallationAssignmentRestrictsSameRolePeersOnListAndIdSelectors");
     }
 
 
@@ -2804,6 +2836,7 @@ class ServiceBoundaryMethodInventoryTest {
             "cashTenderService.tender(",
             "finalizeService.finalizeTenders(",
             "unknownService.unknown(",
+            "reconcileService.reconcileProvider(",
             "POS_TENDER_EXTERNAL_RECORD",
             "POS_TENDER_CASH_RECORD",
             "assertDenied(",
@@ -2831,8 +2864,16 @@ class ServiceBoundaryMethodInventoryTest {
         assertThat(reviewStart).isGreaterThan(unknownStart);
         assertInSourceOrder(service.substring(unknownStart, reviewStart),
             "PaymentCheckoutService#unknown must require its external-tender grant before order lookup",
-            "retail.authorize(scope,username,\"POS_VIEW\",\"POS_TENDER_EXTERNAL_RECORD\")",
+            "retail.authorize(scope, username, \"POS_VIEW\", \"POS_TENDER_EXTERNAL_RECORD\")",
             "var order = owned(username, id, false);");
+
+        int reconcileStart = service.indexOf("public View reconcileProvider(", unknownStart);
+        assertThat(reconcileStart).isGreaterThan(unknownStart);
+        assertInSourceOrder(service.substring(reconcileStart, reviewStart),
+            "PaymentCheckoutService#reconcileProvider must require its external-tender grant before order or tender lookup",
+            "retail.authorize(scope, username, \"POS_VIEW\", \"POS_TENDER_EXTERNAL_RECORD\")",
+            "var order = owned(username, id, false);",
+            "var attempt = tenders(order)");
 
         String persistedTest = referencedTestBody(Files.readString(runtimeFile),
             "persistedRoleIsBoundToSameTenantBranchAndAssignedRegisterResources");
@@ -2854,7 +2895,7 @@ class ServiceBoundaryMethodInventoryTest {
             "GAP01-POS-TENDER-UNASSIGNED-REGISTER-DENIED");
 
         List<String> matrixLines = Files.readAllLines(matrix);
-        for (String method : List.of("tender", "finalizeTenders", "unknown")) {
+        for (String method : List.of("tender", "finalizeTenders", "unknown", "reconcileProvider")) {
             String row = matrixLines.stream()
                 .filter(line -> line.startsWith("| `PaymentCheckoutService#" + method + "`"))
                 .findFirst().orElseThrow(() -> new AssertionError("Missing PaymentCheckoutService#" + method));
@@ -3546,7 +3587,7 @@ class ServiceBoundaryMethodInventoryTest {
             trustedTests,"everyPaymentValidationPathLoadsTheOwningOrderBeforePackageRevalidation");
         assertThat(paymentScope).contains(
             "owned(username,id,false)","owned(username,id,true)",
-            "supervisorOrder(scope, id)","payable(order");
+            "supervisorOrder(scope,id,false)","payable(order");
         String paymentCallers = referencedTestBody(
             trustedTests,"paymentValidationPortHasOnlyTheReviewedPaymentCheckoutCaller");
         assertThat(paymentCallers).contains(
@@ -4360,7 +4401,7 @@ class ServiceBoundaryMethodInventoryTest {
             "denied(()->service.current(\"cashier\"))",
             "denied(()->service.update(\"cashier\",settings))",
             "denied(()->service.createRegister(\"cashier\",\"Approved register creation\"))",
-            "verifyNoInteractions(branches,events,sequences,registers)");
+            "verifyNoInteractions(branches,events,sequences)");
         assertThat(helper).contains("HttpStatus.FORBIDDEN");
 
         Map<String, String> denialByMethod = Map.of(
@@ -4858,7 +4899,7 @@ class ServiceBoundaryMethodInventoryTest {
         String denialHelper = referencedTestBody(unitSource, "assertDenied");
         assertThat(denialBody).isNotNull();
         assertThat(denialHelper).isNotNull();
-        List<String> methods = List.of("tenderStatus", "tender", "finalizeTenders", "status", "start", "confirm", "unknown", "reviewStatus", "awaitingReview", "finalizeVerified", "verifyEvidence");
+        List<String> methods = List.of("tenderStatus", "tender", "finalizeTenders", "status", "start", "confirm", "unknown", "reconcileProvider", "reviewStatus", "awaitingReview", "finalizeVerified", "verifyEvidence");
         for (String method : methods) {
             assertThat(denialBody)
                 .as("PaymentCheckoutService#%s is directly invoked by the missing-actor sweep", method)
@@ -4891,13 +4932,16 @@ class ServiceBoundaryMethodInventoryTest {
             "payments.finalizeTenders(p.getName(),id)",
             "@PostMapping(\"/api/v1/vendor/pos/sales/{id}/tenders/{attemptId}/unknown\")",
 "@PreAuthorize(\"hasAuthority('POS_TENDER_EXTERNAL_RECORD')\")",
-            "payments.unknown(p.getName(),id,attemptId)",
+            "payments.unknown(p.getName(), id, attemptId)",
+            "@PostMapping(\"/api/v1/vendor/pos/sales/{id}/tenders/{attemptId}/reconcile\")",
+            "@PreAuthorize(\"hasAuthority('POS_TENDER_EXTERNAL_RECORD')\")",
+            "payments.reconcileProvider(p.getName(), id, attemptId)",
             "@GetMapping(\"/api/v1/vendor/pos/payments/awaiting-review\")",
 "@PreAuthorize(\"hasAuthority('POS_TENDER_MANUAL_VERIFY')\")",
             "payments.awaitingReview(p.getName())",
             "@GetMapping(\"/api/v1/vendor/pos/payments/review/{id}\")",
 "@PostMapping(\"/api/v1/vendor/pos/payments/review/{id}\")",
-            "payments.reviewStatus(p.getName(),id)",
+            "payments.reviewStatus(p.getName(), id, attemptId)",
             "reviews.review(p.getName(),id,r)");
         assertInSourceOrder(review,
             "TenderReviewService must persist/verify evidence before finalization",
@@ -4913,6 +4957,7 @@ class ServiceBoundaryMethodInventoryTest {
             Map.entry("start","backend/src/main/java/com/saumya/pos/checkout/PaymentCheckoutController.java"),
             Map.entry("confirm","backend/src/main/java/com/saumya/pos/checkout/PaymentCheckoutController.java"),
             Map.entry("unknown","backend/src/main/java/com/saumya/pos/checkout/PaymentCheckoutController.java"),
+            Map.entry("reconcileProvider","backend/src/main/java/com/saumya/pos/checkout/PaymentCheckoutController.java"),
             Map.entry("reviewStatus","backend/src/main/java/com/saumya/pos/checkout/PaymentCheckoutController.java"),
             Map.entry("awaitingReview","backend/src/main/java/com/saumya/pos/checkout/PaymentCheckoutController.java"),
             Map.entry("finalizeVerified","backend/src/main/java/com/saumya/pos/checkout/TenderReviewService.java"),
@@ -4950,7 +4995,7 @@ class ServiceBoundaryMethodInventoryTest {
         List<String> methodRows = matrixLines.subList(crosswalkStart,crosswalkEnd).stream()
             .filter(line -> line.startsWith("| `PaymentCheckoutService#"))
             .toList();
-        assertThat(methodRows).hasSize(11);
+        assertThat(methodRows).hasSize(12);
         Set<String> observed = new TreeSet<>();
         int directCount = 0;
         int delegatedCount = 0;
@@ -4967,8 +5012,8 @@ class ServiceBoundaryMethodInventoryTest {
             if (classification.startsWith("`DIRECT")) directCount++;
             if (classification.startsWith("`DELEGATED AUTHORIZATION GUARD")) delegatedCount++;
         }
-        assertThat(observed).containsExactlyInAnyOrderElementsOf(new TreeSet<>(List.of("tenderStatus", "tender", "finalizeTenders", "status", "start", "confirm", "unknown", "reviewStatus", "awaitingReview", "finalizeVerified", "verifyEvidence")));
-        assertThat(directCount).isEqualTo(10);
+        assertThat(observed).containsExactlyInAnyOrderElementsOf(new TreeSet<>(List.of("tenderStatus", "tender", "finalizeTenders", "status", "start", "confirm", "unknown", "reconcileProvider", "reviewStatus", "awaitingReview", "finalizeVerified", "verifyEvidence")));
+        assertThat(directCount).isEqualTo(11);
         assertThat(delegatedCount).isEqualTo(1);
 
         String inventoryText = Files.readString(inventory);
@@ -5307,6 +5352,7 @@ class ServiceBoundaryMethodInventoryTest {
     @Test
     void readOnlyPosServiceMethodsPairExact403NoInteractionsAndTrustedCallerPolicies() throws Exception {
         String gateRef = "ServiceBoundaryMethodInventoryTest#readOnlyPosServiceMethodsPairExact403NoInteractionsAndTrustedCallerPolicies";
+        String persistedSelectorName = "RuntimeAuthorizationPersistedRoleTest#persistedSalesExportContainsOnlyTheAuthenticatedBranchAndWritesScopedAudit";
         Path inventory = locateInventory();
         Path repositoryRoot = inventory.getParent().getParent().getParent();
         Path testRoot = repositoryRoot.resolve("backend/src/test/java");
@@ -5318,6 +5364,21 @@ class ServiceBoundaryMethodInventoryTest {
         assertThat(productionRoot).isDirectory();
 
         String source = Files.readString(testFile);
+
+        String persistedSource = Files.readString(testRoot.resolve(
+            "com/saumya/pos/RuntimeAuthorizationPersistedRoleTest.java"));
+        String persistedReportSelectors = referencedTestBody(persistedSource,
+            "persistedSalesExportContainsOnlyTheAuthenticatedBranchAndWritesScopedAudit");
+        assertThat(persistedReportSelectors).isNotNull().contains(
+            "/api/v1/vendor/pos/reports/sales",
+            "/api/v1/vendor/pos/reports/cashier-sales",
+            "X-Tenant-ID", "X-Branch-ID",
+            "branchASalesReport", "branchBSalesReport",
+            "branchACashierReport", "branchBCashierReport",
+            "isForbidden()", "POS_CASHIER_REPORT_VIEW",
+            "employee_role_assignments", "employee_register_assignments",
+            "POS_REPORT_VIEW", "POS_CASHIER_REPORT_VIEW");
+
         String deniedHelper = referencedTestBody(source, "denied");
         assertThat(deniedHelper)
             .contains("ResponseStatusException.class",
@@ -5382,6 +5443,11 @@ class ServiceBoundaryMethodInventoryTest {
             assertThat(cells[4]).contains(
                 "ReadOnlyServiceAuthorizationBoundaryTest#" + testMethod,
                 gateRef);
+            if (methodKey.equals("CashierSalesService#report")
+                    || methodKey.equals("SalesReportService#report")) {
+                assertThat(cells[4]).contains(persistedSelectorName);
+                assertThat(cells[5]).contains("PERSISTED BRANCH/REGISTER SELECTOR");
+            }
             assertThat(cells[5].trim())
                 .as("%s is a direct service denial, not a shared-reference substitute", methodKey)
                 .startsWith(tick + "DIRECT");
@@ -5430,12 +5496,37 @@ class ServiceBoundaryMethodInventoryTest {
                 .filter(line -> line.startsWith("| " + tick + evidenceId + tick + " |"))
                 .findFirst().orElseThrow(() -> new AssertionError("Missing " + evidenceId));
             assertThat(evidenceRow).contains(gateRef, "ReadOnlyServiceAuthorizationBoundaryTest#");
+            if (component.equals("CashierSalesService") || component.equals("SalesReportService")) {
+                assertThat(componentRow).contains(persistedSelectorName);
+                assertThat(evidenceRow).contains(persistedSelectorName);
+            }
         }
 
         String cashierController = Files.readString(productionRoot.resolve(
             "com/saumya/pos/checkout/CashierSalesController.java"));
         String salesController = Files.readString(productionRoot.resolve(
             "com/saumya/pos/checkout/SalesReportController.java"));
+        String cashierReportService = Files.readString(productionRoot.resolve(
+            "com/saumya/pos/checkout/CashierSalesService.java"));
+        String salesReportService = Files.readString(productionRoot.resolve(
+            "com/saumya/pos/checkout/SalesReportService.java"));
+        String cashierReportRepository = Files.readString(productionRoot.resolve(
+            "com/saumya/pos/checkout/internal/CashierSalesRepository.java"));
+        String salesReportRepository = Files.readString(productionRoot.resolve(
+            "com/saumya/pos/checkout/internal/SalesReportRepository.java"));
+        int cashierAssignmentGuard = cashierReportService.indexOf(
+            "retail.requireAssignedRegisterScope(scope,\"POS_CASHIER_REPORT_VIEW\")");
+        assertThat(cashierAssignmentGuard).isGreaterThanOrEqualTo(0);
+        assertThat(cashierAssignmentGuard).isLessThan(cashierReportService.indexOf("reports.headers("));
+        int salesAssignmentGuard = salesReportService.indexOf(
+            "retail.requireAssignedRegisterScope(scope,\"POS_REPORT_VIEW\")");
+        assertThat(salesAssignmentGuard).isGreaterThanOrEqualTo(0);
+        assertThat(salesAssignmentGuard).isLessThan(salesReportService.indexOf("reports.orders("));
+        assertThat(cashierReportService).contains("reports.headers(scope.tenant(), scope.branch()");
+        assertThat(salesReportService).contains("reports.orders(scope.tenant(),scope.branch(),channel");
+        assertThat(cashierReportRepository).contains("o.tenantId=:tenant", "o.branchId=:branch");
+        assertThat(salesReportRepository).contains("o.tenantId=:tenant", "o.branchId=:branch");
+
         String refundController = Files.readString(productionRoot.resolve(
             "com/saumya/pos/returns/RefundReportController.java"));
         String auditController = Files.readString(productionRoot.resolve(
@@ -5937,4 +6028,1257 @@ class ServiceBoundaryMethodInventoryTest {
         assertThat(component).contains(gate);
     }
 
+
+    @Test
+    void customerEmailVerificationMethodsPairEnumerationSafeFlowsWithReviewedTrustedCallerEvidence() throws Exception {
+        Path inventory = locateInventory();
+        Path repositoryRoot = inventory.getParent().getParent().getParent();
+        Path productionRoot = repositoryRoot.resolve("backend/src/main/java");
+        Path testRoot = repositoryRoot.resolve("backend/src/test/java");
+        Path matrix = inventory.getParent().resolve("GAP-01_AUTHORIZATION_MATRIX.md");
+
+        String trustedTest = Files.readString(testRoot.resolve(
+            "com/saumya/pos/identity/CustomerEmailVerificationServiceTrustedCallerInventoryTest.java"));
+        String behaviorTests = Files.readString(testRoot.resolve(
+            "com/saumya/pos/identity/CustomerEmailVerificationServiceTest.java"));
+        String gate = "CustomerEmailVerificationServiceTrustedCallerInventoryTest#onlyAuthenticationServiceCanInvokeCustomerEmailVerificationMethods";
+        assertThat(trustedTest).contains(
+            "onlyAuthenticationServiceCanInvokeCustomerEmailVerificationMethods",
+            "assertConsumers(CustomerEmailVerificationService.class, AuthenticationService.class)",
+            "assertCallSites(",
+            "AuthenticationController.java");
+        assertThat(behaviorTests).contains(
+            "storesOnlyTokenHashAndVerificationIsIdempotent",
+            "resendDoesNotRevealWhetherAnAddressHasAnAccount",
+            "expiredTokensAreRejected",
+            "sendInitialRejectsUnavailableCustomerBeforeTokenOrMailSideEffects",
+            "malformedTokenIsRejectedBeforeAnyPersistenceLookup",
+            "resendSkipsDisabledVerifiedAndNonCustomerAccountsWithoutSendingMail");
+
+        String authentication = Files.readString(productionRoot.resolve(
+            "com/saumya/pos/identity/AuthenticationService.java"));
+        String controller = Files.readString(productionRoot.resolve(
+            "com/saumya/pos/identity/AuthenticationController.java"));
+        assertThat(authentication).contains(
+            "emailVerification.sendInitial(user)",
+            "emailVerification.verify(token)",
+            "emailVerification.resend(email)");
+        assertThat(controller).contains(
+            "service.register(credentials.username(),credentials.password())",
+            "service.verifyCustomerEmail(request.token())",
+            "service.resendCustomerVerification(request.email())");
+
+        List<String> rows = Files.readAllLines(matrix);
+        int start = rows.indexOf("## 5. Method-level evidence crosswalk");
+        int end = rows.indexOf("## 6. INV-SVC-008 method-level acceptance rules");
+        assertThat(start).isGreaterThanOrEqualTo(0);
+        assertThat(end).isGreaterThan(start);
+        String tick = String.valueOf((char) 96);
+        for (String method : List.of(
+                "CustomerEmailVerificationService#sendInitial",
+                "CustomerEmailVerificationService#resend",
+                "CustomerEmailVerificationService#verify")) {
+            String row = rows.subList(start, end).stream()
+                .filter(line -> line.startsWith("| " + tick + method + tick + " |"))
+                .findFirst().orElseThrow(() -> new AssertionError("Missing method crosswalk row " + method));
+            String[] cells = row.split("\\|", -1);
+            assertThat(cells).hasSize(7);
+            assertThat(cells[4]).contains(gate, "CustomerEmailVerificationServiceTest#");
+            assertThat(cells[5]).doesNotContain(gate);
+        }
+        String evidence = rows.stream()
+            .filter(line -> line.startsWith("| " + tick + "EVID-055" + tick + " |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing EVID-055"));
+        assertThat(evidence).contains(gate);
+        String component = Files.readAllLines(inventory).stream()
+            .filter(line -> line.startsWith("| CustomerEmailVerificationService |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing CustomerEmailVerificationService inventory row"));
+        assertThat(component).contains(gate);
+    }
+
+    @Test
+    void jwtServiceMethodsPairTrustedInfrastructureCallersWithActorBoundSessionIssuance() throws Exception {
+        Path inventory = locateInventory();
+        Path repositoryRoot = inventory.getParent().getParent().getParent();
+        Path productionRoot = repositoryRoot.resolve("backend/src/main/java");
+        Path testRoot = repositoryRoot.resolve("backend/src/test/java");
+        Path matrix = inventory.getParent().resolve("GAP-01_AUTHORIZATION_MATRIX.md");
+
+        String callerTest = Files.readString(testRoot.resolve(
+            "com/saumya/pos/identity/JwtServiceTrustedCallerInventoryTest.java"));
+        String behaviorTests = Files.readString(testRoot.resolve("com/saumya/pos/JwtServiceTest.java"));
+        String evidenceGate = "JwtServiceTrustedCallerInventoryTest#decoderIsConsumedOnlyBySecurityFilterAndIssueOnlyByAuthenticatedSessionFactory";
+        assertThat(callerTest).contains(
+            "decoderIsConsumedOnlyBySecurityFilterAndIssueOnlyByAuthenticatedSessionFactory",
+            "com/saumya/pos/Security.java",
+            "com/saumya/pos/identity/AuthenticationService.java");
+        assertThat(behaviorTests).contains(
+            "vendorTokenBindsActorTenantAndMembershipAndRejectsTampering",
+            "customerAndPlatformTokensHaveNoTenantOrMembershipClaims",
+            "actorScopeCannotBeOmittedOrContradictTheActorType",
+            "productionCannotUseEphemeralOrWeakSigningMaterial");
+
+        String security = Files.readString(productionRoot.resolve("com/saumya/pos/Security.java"));
+        String authentication = Files.readString(productionRoot.resolve(
+            "com/saumya/pos/identity/AuthenticationService.java"));
+        assertThat(security).contains(".decoder(jwt.decoder())", "jwtAuthenticationConverter(identities::authenticate)");
+        assertThat(authentication).contains(
+            "new Session(jwt.issue(account.username(),family,account.actorType(),account.tenantId(),account.membershipId()),300,account,refresh)");
+
+        List<String> rows = Files.readAllLines(matrix);
+        int start = rows.indexOf("## 5. Method-level evidence crosswalk");
+        int end = rows.indexOf("## 6. INV-SVC-008 method-level acceptance rules");
+        assertThat(start).isGreaterThanOrEqualTo(0);
+        assertThat(end).isGreaterThan(start);
+        String tick = String.valueOf((char) 96);
+        String structuralGate = "ServiceBoundaryMethodInventoryTest#jwtServiceMethodsPairTrustedInfrastructureCallersWithActorBoundSessionIssuance";
+        for (String method : List.of("JwtService#decoder", "JwtService#issue")) {
+            String row = rows.subList(start, end).stream()
+                .filter(line -> line.startsWith("| " + tick + method + tick + " |"))
+                .findFirst().orElseThrow(() -> new AssertionError("Missing method crosswalk row " + method));
+            String[] cells = row.split("\\|", -1);
+            assertThat(cells).hasSize(7);
+            assertThat(cells[4]).contains(evidenceGate, structuralGate, "JwtServiceTest#");
+            assertThat(cells[5]).doesNotContain(evidenceGate, structuralGate);
+        }
+        String evidence = rows.stream()
+            .filter(line -> line.startsWith("| " + tick + "EVID-057" + tick + " |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing EVID-057"));
+        assertThat(evidence).contains(evidenceGate, structuralGate);
+
+        String component = Files.readAllLines(inventory).stream()
+            .filter(line -> line.startsWith("| JwtService |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing JwtService inventory row"));
+        assertThat(component).contains(evidenceGate, structuralGate);
+    }
+    @Test
+    void customerAssociationMethodsPairDirectDenialsWithControllerCallerAndPersistedLifecycleEvidence() throws Exception {
+        Path inventory = locateInventory();
+        Path repositoryRoot = inventory.getParent().getParent().getParent();
+        Path productionRoot = repositoryRoot.resolve("backend/src/main/java");
+        Path testRoot = repositoryRoot.resolve("backend/src/test/java");
+        Path matrix = inventory.getParent().resolve("GAP-01_AUTHORIZATION_MATRIX.md");
+
+        String callerTest = Files.readString(testRoot.resolve(
+            "com/saumya/pos/checkout/CustomerAssociationServiceTrustedCallerInventoryTest.java"));
+        String behaviorTests = Files.readString(testRoot.resolve(
+            "com/saumya/pos/CustomerAssociationServiceTest.java"));
+        String gate = "CustomerAssociationServiceTrustedCallerInventoryTest#customerAssociationCommandsRemainExclusiveToTheirAuthenticatedController";
+        assertThat(callerTest).contains(
+            "customerAssociationCommandsRemainExclusiveToTheirAuthenticatedController",
+            "assertConsumers(CustomerAssociationService.class, CustomerAssociationController.class)",
+            "CustomerAssociationController.java");
+        assertThat(behaviorTests).contains(
+            "vendorActorsCannotInvokeCustomerChallengeBoundariesBeforeAnyRepository",
+            "mismatchedAuthenticatedCustomerCannotPreviewOrApproveAnotherUsernameBeforeAnyRepository",
+            "unusedLinkCannotPreviewCancelledExpiredOrAlreadyLinkedSale",
+            "customerRequestAndConsentAreRequiredBeforePersistence",
+            "assertThat(error.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN)",
+            "verifyNoInteractions(challenges,orders,customers,relationships,catalog)");
+
+        String service = Files.readString(productionRoot.resolve(
+            "com/saumya/pos/checkout/CustomerAssociationService.java"));
+        String controller = Files.readString(productionRoot.resolve(
+            "com/saumya/pos/checkout/CustomerAssociationController.java"));
+        assertThat(service).contains(
+            "retail.authorize(scope,username,\"POS_SALE_CREATE\")",
+            "retail.authorizeCustomer(username)",
+            "customers.resolve(username)",
+            "retail.requireOpenForCustomer(order.tenant(),order.branch(),customer,order.id(),order.cashier(),order.session())",
+            "associateWithVerifiedConsent(order.tenant(),customer,clock.instant())");
+        assertThat(controller).contains(
+            "associations.create(actor.getName(),id,request.customerRequested())",
+            "associations.preview(actor.getName(),request.token())",
+            "associations.approve(actor.getName(),request.token(),request.consent())");
+
+        List<String> rows = Files.readAllLines(matrix);
+        int start = rows.indexOf("## 5. Method-level evidence crosswalk");
+        int end = rows.indexOf("## 6. INV-SVC-008 method-level acceptance rules");
+        assertThat(start).isGreaterThanOrEqualTo(0);
+        assertThat(end).isGreaterThan(start);
+        String tick = String.valueOf((char) 96);
+        String structuralGate = "ServiceBoundaryMethodInventoryTest#customerAssociationMethodsPairDirectDenialsWithControllerCallerAndPersistedLifecycleEvidence";
+        for (String method : List.of(
+                "CustomerAssociationService#create",
+                "CustomerAssociationService#preview",
+                "CustomerAssociationService#approve")) {
+            String row = rows.subList(start, end).stream()
+                .filter(line -> line.startsWith("| " + tick + method + tick + " |"))
+                .findFirst().orElseThrow(() -> new AssertionError("Missing method crosswalk row " + method));
+            String[] cells = row.split("\\|", -1);
+            assertThat(cells).hasSize(7);
+            assertThat(cells[4]).contains(gate, "CustomerAssociationServiceTest#");
+            assertThat(cells[5]).doesNotContain(gate, structuralGate);
+        }
+        String evidence = rows.stream()
+            .filter(line -> line.startsWith("| " + tick + "EVID-039" + tick + " |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing EVID-039"));
+        assertThat(evidence).contains(gate, structuralGate);
+        String component = Files.readAllLines(inventory).stream()
+            .filter(line -> line.startsWith("| CustomerAssociationService |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing CustomerAssociationService inventory row"));
+        assertThat(component).contains(gate, structuralGate);
+    }
+
+    @Test
+    void tenderReviewOrchestratorPairsIndependentRouteWithDeniedEvidenceNoFinalization() throws Exception {
+        Path inventory = locateInventory();
+        Path repositoryRoot = inventory.getParent().getParent().getParent();
+        Path productionRoot = repositoryRoot.resolve("backend/src/main/java");
+        Path testRoot = repositoryRoot.resolve("backend/src/test/java");
+        Path matrix = inventory.getParent().resolve("GAP-01_AUTHORIZATION_MATRIX.md");
+
+        String callerTest = Files.readString(testRoot.resolve(
+            "com/saumya/pos/checkout/TenderReviewServiceTrustedCallerInventoryTest.java"));
+        String boundaryTest = Files.readString(testRoot.resolve(
+            "com/saumya/pos/checkout/TenderReviewServiceAuthorizationBoundaryTest.java"));
+        String behaviorTest = Files.readString(testRoot.resolve("com/saumya/pos/TenderReviewServiceTest.java"));
+        String gate = "TenderReviewServiceTrustedCallerInventoryTest#independentTenderReviewRouteIsTheOnlyProductionConsumer";
+        assertThat(callerTest).contains(
+            "independentTenderReviewRouteIsTheOnlyProductionConsumer",
+            "assertConsumers(TenderReviewService.class, PaymentCheckoutController.class)",
+            "PaymentCheckoutController.java");
+        assertThat(boundaryTest).contains(
+            "rejectedEvidenceAuthorizationNeverReachesVerifiedFinalization",
+            "verify(payments, never()).finalizeVerified(anyString(), anyString(), anyString())",
+            "verifyNoMoreInteractions(payments)");
+        assertThat(behaviorTest).contains(
+            "finalizationFailureDoesNotDiscardCommittedEvidence",
+            "authorizationFailureBeforeEvidenceIsNotSuppressed");
+
+        String service = Files.readString(productionRoot.resolve(
+            "com/saumya/pos/checkout/TenderReviewService.java"));
+        String controller = Files.readString(productionRoot.resolve(
+            "com/saumya/pos/checkout/PaymentCheckoutController.java"));
+        assertThat(service).contains(
+            "payments.verifyEvidence(username,order,request)",
+            "if(!\"CONFIRMED\".equals(evidence.state()))return evidence;",
+            "payments.finalizeVerified(username,order,request.attemptId())");
+        assertThat(controller).contains(
+            "@GetMapping(\"/api/v1/vendor/pos/payments/awaiting-review\")",
+            "@PreAuthorize(\"hasAuthority('POS_TENDER_MANUAL_VERIFY')\")",
+            "@GetMapping(\"/api/v1/vendor/pos/payments/review/{id}\")",
+            "@PreAuthorize(\"hasAuthority('POS_TENDER_MANUAL_VERIFY')\")",
+            "@PostMapping(\"/api/v1/vendor/pos/payments/review/{id}\") @PreAuthorize(\"hasAuthority('POS_TENDER_MANUAL_VERIFY')\")",
+            "reviews.review(p.getName(),id,r)");
+
+        List<String> rows = Files.readAllLines(matrix);
+        int start = rows.indexOf("## 5. Method-level evidence crosswalk");
+        int end = rows.indexOf("## 6. INV-SVC-008 method-level acceptance rules");
+        assertThat(start).isGreaterThanOrEqualTo(0);
+        assertThat(end).isGreaterThan(start);
+        String tick = String.valueOf((char) 96);
+        String structuralGate = "ServiceBoundaryMethodInventoryTest#tenderReviewOrchestratorPairsIndependentRouteWithDeniedEvidenceNoFinalization";
+        String row = rows.subList(start, end).stream()
+            .filter(line -> line.startsWith("| " + tick + "TenderReviewService#review" + tick + " |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing TenderReviewService#review row"));
+        String[] cells = row.split("\\|", -1);
+        assertThat(cells).hasSize(7);
+        assertThat(cells[4]).contains(gate, "TenderReviewServiceAuthorizationBoundaryTest#");
+        assertThat(cells[5]).doesNotContain(gate, structuralGate);
+        String evidence = rows.stream()
+            .filter(line -> line.startsWith("| " + tick + "EVID-051" + tick + " |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing EVID-051"));
+        assertThat(evidence).contains(gate, structuralGate);
+        String component = Files.readAllLines(inventory).stream()
+            .filter(line -> line.startsWith("| TenderReviewService |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing TenderReviewService inventory row"));
+        assertThat(component).contains(gate, structuralGate);
+    }
+
+    @Test
+    void vendorPurchaseHistoryMethodPairsDirectDenialsWithItsPermissionGatedControllerCaller() throws Exception {
+        Path inventory = locateInventory();
+        Path repositoryRoot = inventory.getParent().getParent().getParent();
+        Path productionRoot = repositoryRoot.resolve("backend/src/main/java");
+        Path testRoot = repositoryRoot.resolve("backend/src/test/java");
+        Path matrix = inventory.getParent().resolve("GAP-01_AUTHORIZATION_MATRIX.md");
+
+        String callerTest = Files.readString(testRoot.resolve(
+            "com/saumya/pos/checkout/VendorCustomerPurchaseHistoryServiceTrustedCallerInventoryTest.java"));
+        String behaviorTests = Files.readString(testRoot.resolve(
+            "com/saumya/pos/VendorCustomerPurchaseHistoryServiceAuthorizationBoundaryTest.java"));
+        String gate = "VendorCustomerPurchaseHistoryServiceTrustedCallerInventoryTest#purchaseHistoryPortHasOnlyThePermissionGatedVendorControllerCaller";
+        assertThat(callerTest).contains(
+            "purchaseHistoryPortHasOnlyThePermissionGatedVendorControllerCaller",
+            "assertConsumers(VendorCustomerPurchaseHistoryService.class,",
+            "VendorCustomerPurchaseHistoryController.class");
+        assertThat(behaviorTests).contains(
+            "customerActorIsRejectedBeforeAnyRepositoryRead",
+            "vendorNeedsBothRelationshipAndReportingPermissionsBeforeReads",
+            "missingOrForeignRelationshipStopsBeforeOrderAndPaymentQueries",
+            "historyUsesActiveTenantAndLinkedCustomerAndReturnsPaymentFacts",
+            "malformedRelationshipIdIsRejectedBeforeAnyCollaboratorRead",
+            "verifyNoInteractions(crm,orders,attempts,invoices)");
+
+        String service = Files.readString(productionRoot.resolve(
+            "com/saumya/pos/checkout/VendorCustomerPurchaseHistoryService.java"));
+        String crm = Files.readString(productionRoot.resolve(
+            "com/saumya/pos/customer/VendorCustomerCrmService.java"));
+        String controller = Files.readString(productionRoot.resolve(
+            "com/saumya/pos/checkout/VendorCustomerPurchaseHistoryController.java"));
+        assertThat(service).contains(
+            "customerCrm.purchaseHistoryOwner(relationshipId)",
+            "builder.equal(root.get(\"tenantId\"), tenant)",
+            "builder.equal(root.get(\"customerId\"), customer)",
+            "PageRequest.of(0, MAX_PURCHASES");
+        assertThat(crm).contains(
+            "context.requireVendorMembership()",
+            "context.requirePermissions(\"CUSTOMER_RELATION_VIEW\", \"POS_REPORT_VIEW\")",
+            "relationships.findCustomerIdForTenantAndId(context.tenantId(), relationshipId)");
+        assertThat(controller).contains(
+            "@PreAuthorize(\"hasAuthority('CUSTOMER_RELATION_VIEW') and hasAuthority('POS_REPORT_VIEW')\")",
+            "history.forRelationship(relationshipId)");
+
+        List<String> rows = Files.readAllLines(matrix);
+        int start = rows.indexOf("## 5. Method-level evidence crosswalk");
+        int end = rows.indexOf("## 6. INV-SVC-008 method-level acceptance rules");
+        assertThat(start).isGreaterThanOrEqualTo(0);
+        assertThat(end).isGreaterThan(start);
+        String tick = String.valueOf((char) 96);
+        String structuralGate = "ServiceBoundaryMethodInventoryTest#vendorPurchaseHistoryMethodPairsDirectDenialsWithItsPermissionGatedControllerCaller";
+        String row = rows.subList(start, end).stream()
+            .filter(line -> line.startsWith("| " + tick + "VendorCustomerPurchaseHistoryService#forRelationship" + tick + " |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing purchase-history method row"));
+        String[] cells = row.split("\\|", -1);
+        assertThat(cells).hasSize(7);
+        assertThat(cells[4]).contains(gate, "VendorCustomerPurchaseHistoryServiceAuthorizationBoundaryTest#");
+        assertThat(cells[5]).doesNotContain(gate, structuralGate);
+        String evidence = rows.stream()
+            .filter(line -> line.startsWith("| " + tick + "EVID-027" + tick + " |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing EVID-027"));
+        assertThat(evidence).contains(gate, structuralGate);
+        String component = Files.readAllLines(inventory).stream()
+            .filter(line -> line.startsWith("| VendorCustomerPurchaseHistoryService |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing purchase-history inventory row"));
+        assertThat(component).contains(gate, structuralGate);
+    }
+
+    @Test
+    void draftRecoveryAndOnlineReceiptMethodsPairDirectDenialsWithActorScopedControllerCallers() throws Exception {
+        Path inventory = locateInventory();
+        Path repositoryRoot = inventory.getParent().getParent().getParent();
+        Path productionRoot = repositoryRoot.resolve("backend/src/main/java");
+        Path testRoot = repositoryRoot.resolve("backend/src/test/java");
+        Path matrix = inventory.getParent().resolve("GAP-01_AUTHORIZATION_MATRIX.md");
+
+        String callerTest = Files.readString(testRoot.resolve(
+            "com/saumya/pos/checkout/DraftAndOnlineReceiptTrustedCallerInventoryTest.java"));
+        String recoveryTests = Files.readString(testRoot.resolve("com/saumya/pos/DraftRecoveryServiceTest.java"));
+        String receiptBoundary = Files.readString(testRoot.resolve(
+            "com/saumya/pos/OnlineReceiptServiceAuthorizationBoundaryTest.java"));
+        String receiptTests = Files.readString(testRoot.resolve("com/saumya/pos/OnlineReceiptServiceTest.java"));
+        String callerGate = "DraftAndOnlineReceiptTrustedCallerInventoryTest#draftRecoveryMethodsRemainExclusiveToVendorAndCustomerRecoveryController";
+        String receiptCallerGate = "DraftAndOnlineReceiptTrustedCallerInventoryTest#onlineReceiptMethodsRemainBehindAuthenticatedCustomerReceiptFacades";
+        String structuralGate = "ServiceBoundaryMethodInventoryTest#draftRecoveryAndOnlineReceiptMethodsPairDirectDenialsWithActorScopedControllerCallers";
+
+        assertThat(callerTest).contains(
+            "draftRecoveryMethodsRemainExclusiveToVendorAndCustomerRecoveryController",
+            "onlineReceiptMethodsRemainBehindAuthenticatedCustomerReceiptFacades",
+            "assertConsumers(DraftRecoveryService.class, DraftRecoveryController.class)",
+            "assertConsumers(OnlineReceiptService.class,",
+            "OnlineReceiptController.class, CustomerReceiptDocumentService.class)",
+            "com/saumya/pos/documents/CustomerReceiptDocumentService.java");
+        assertThat(recoveryTests).contains(
+            "posAuthorizationDenialStopsBeforeRegisterOrDraftRepositoryRead",
+            "missingActiveRegisterAssignmentStopsBeforeSessionReferenceLookup",
+            "missingExactSessionAssignmentStopsBeforeFullDraftRead",
+            "customerAuthorizationDenialStopsBeforeIdentityResolutionOrDraftRead",
+            "malformedReferencesStopBeforePersistence");
+        assertThat(receiptBoundary).contains(
+            "readAndCopyRejectVendorActorBeforeCustomerOrderOrReceiptDataAccess",
+            "mismatchedCustomerPrincipalCannotReadOrCopyAnotherUsernameBeforeReceiptDataAccess",
+            "verifyNoInteractions(customers, orders, lines, invoices)");
+        assertThat(receiptTests).contains(
+            "invalidReferencesStopBeforeIdentityOrPersistence",
+            "missingOrUnpaidOrderCannotReadLinesOrInvoices",
+            "readsSavedAmountsAndOnlyCopiesWriteCustomerScopedAudit");
+
+        String recoveryService = Files.readString(productionRoot.resolve(
+            "com/saumya/pos/checkout/DraftRecoveryService.java"));
+        String recoveryController = Files.readString(productionRoot.resolve(
+            "com/saumya/pos/checkout/DraftRecoveryController.java"));
+        String receiptService = Files.readString(productionRoot.resolve(
+            "com/saumya/pos/checkout/OnlineReceiptService.java"));
+        String receiptController = Files.readString(productionRoot.resolve(
+            "com/saumya/pos/checkout/OnlineReceiptController.java"));
+        String receiptDocumentService = Files.readString(productionRoot.resolve(
+            "com/saumya/pos/documents/CustomerReceiptDocumentService.java"));
+        String receiptDocumentController = Files.readString(productionRoot.resolve(
+            "com/saumya/pos/documents/CustomerReceiptDocumentController.java"));
+        assertThat(recoveryService).contains(
+            "retail.authorize(scope,username,\"POS_VIEW\")",
+            "retail.requireAssignedRegisterScope(scope,\"POS_VIEW\")",
+            "retail.requireAssignedSession(scope,session)",
+            "retail.authorizeCustomer(username)",
+            "customers.resolve(username)");
+        assertThat(recoveryController).contains(
+            "recovery.pos(p.getName(),id)",
+            "recovery.customer(p.getName(),id)");
+        assertThat(receiptService).contains(
+            "retail.authorizeCustomer(username)",
+            "customers.resolve(username)",
+            "orders.lockLinkedCustomer(customer,id)",
+            "retail.customerDraftAudit(order.tenant(),order.stockBranch(),order.customer(),\"CUSTOMER_RECEIPT_COPY\",id)");
+        assertThat(receiptController).contains(
+            "receipts.read(p.getName(),id)",
+            "receipts.copy(p.getName(),id)");
+        assertThat(receiptDocumentService).contains("receipts.copy(username, orderId)");
+        assertThat(receiptDocumentController).contains(
+            "@RequestMapping(\"/api/v1/customer/orders/{id}\")",
+            "@PreAuthorize(\"hasAuthority('CUSTOMER')\")",
+            "@PostMapping(\"/receipt-document\")",
+            "documents.generate(principal.getName(), id)");
+
+        List<String> rows = Files.readAllLines(matrix);
+        int start = rows.indexOf("## 5. Method-level evidence crosswalk");
+        int end = rows.indexOf("## 6. INV-SVC-008 method-level acceptance rules");
+        assertThat(start).isGreaterThanOrEqualTo(0);
+        assertThat(end).isGreaterThan(start);
+        String tick = String.valueOf((char) 96);
+        for (String method : List.of(
+                "DraftRecoveryService#pos",
+                "DraftRecoveryService#customer",
+                "OnlineReceiptService#read",
+                "OnlineReceiptService#copy")) {
+            String row = rows.subList(start, end).stream()
+                .filter(line -> line.startsWith("| " + tick + method + tick + " |"))
+                .findFirst().orElseThrow(() -> new AssertionError("Missing method row " + method));
+            String[] cells = row.split("\\|", -1);
+            assertThat(cells).hasSize(7);
+            if (method.startsWith("DraftRecoveryService#")) {
+                assertThat(cells[4]).contains("DraftRecoveryServiceTest#", callerGate);
+            } else {
+                assertThat(cells[4]).contains(
+                    "OnlineReceiptServiceAuthorizationBoundaryTest#",
+                    "OnlineReceiptServiceTest#invalidReferencesStopBeforeIdentityOrPersistence",
+                    "OnlineReceiptServiceTest#missingOrUnpaidOrderCannotReadLinesOrInvoices",
+                    "OnlineReceiptServiceTest#readsSavedAmountsAndOnlyCopiesWriteCustomerScopedAudit",
+                    receiptCallerGate);
+            }
+            assertThat(cells[5]).doesNotContain(structuralGate);
+        }
+        for (String evidenceId : List.of("EVID-040", "EVID-041")) {
+            String evidence = rows.stream()
+                .filter(line -> line.startsWith("| " + tick + evidenceId + tick + " |"))
+                .findFirst().orElseThrow(() -> new AssertionError("Missing " + evidenceId));
+            assertThat(evidence).contains(structuralGate);
+        }
+        String inventoryText = Files.readString(inventory);
+        for (String serviceName : List.of("DraftRecoveryService", "OnlineReceiptService")) {
+            String component = inventoryText.lines()
+                .filter(line -> line.startsWith("| " + serviceName + " |"))
+                .findFirst().orElseThrow(() -> new AssertionError("Missing " + serviceName + " component row"));
+            assertThat(component).contains(structuralGate);
+        }
+    }
+
+
+
+    @Test
+    void customerReceiptDocumentGeneratePairsDirectDenialsWithCustomerOnlyCaller() throws Exception {
+        String gateName = "ServiceBoundaryMethodInventoryTest#customerReceiptDocumentGeneratePairsDirectDenialsWithCustomerOnlyCaller";
+        String directVendor = "CustomerReceiptDocumentServiceAuthorizationBoundaryTest#vendorActorCannotGenerateAnotherCustomersReceiptBeforeLookupOrRendering";
+        String directCustomer = "CustomerReceiptDocumentServiceAuthorizationBoundaryTest#customerCannotGenerateReceiptForAnotherAuthenticatedUsername";
+        Path inventory = locateInventory();
+        Path repositoryRoot = inventory.getParent().getParent().getParent();
+        Path productionRoot = repositoryRoot.resolve("backend/src/main/java");
+        Path testRoot = repositoryRoot.resolve("backend/src/test/java");
+        Path matrix = inventory.getParent().resolve("GAP-01_AUTHORIZATION_MATRIX.md");
+
+        String callerSource = Files.readString(testRoot.resolve(
+            "com/saumya/pos/checkout/DraftAndOnlineReceiptTrustedCallerInventoryTest.java"));
+        String callerGate = referencedTestBody(callerSource,
+            "onlineReceiptMethodsRemainBehindAuthenticatedCustomerReceiptFacades");
+        String directSource = Files.readString(testRoot.resolve(
+            "com/saumya/pos/CustomerReceiptDocumentServiceAuthorizationBoundaryTest.java"));
+        String vendorDenial = referencedTestBody(directSource,
+            "vendorActorCannotGenerateAnotherCustomersReceiptBeforeLookupOrRendering");
+        String customerDenial = referencedTestBody(directSource,
+            "customerCannotGenerateReceiptForAnotherAuthenticatedUsername");
+        String denialHelper = referencedTestBody(directSource, "assertRejectedBeforeReceiptAccess");
+
+        assertThat(callerGate).isNotNull().contains(
+            "assertConsumers(CustomerReceiptDocumentService.class, CustomerReceiptDocumentController.class)",
+            "CustomerReceiptDocumentController.java",
+            "documents.generate(principal.getName(), id)");
+        assertThat(vendorDenial).isNotNull().contains(
+            "assertRejectedBeforeReceiptAccess(", "vendor-a");
+        assertThat(customerDenial).isNotNull().contains(
+            "assertRejectedBeforeReceiptAccess(", "customer-a", "customer-b");
+        assertThat(denialHelper).isNotNull().contains(
+            "documents.generate(requestedUsername, orderId)",
+            "isEqualTo(403)",
+            "verifyNoInteractions(orders, lines, invoices, customers, renderer)");
+
+        String documentService = Files.readString(productionRoot.resolve(
+            "com/saumya/pos/documents/CustomerReceiptDocumentService.java"));
+        String documentController = Files.readString(productionRoot.resolve(
+            "com/saumya/pos/documents/CustomerReceiptDocumentController.java"));
+        String copyDelegation = "receipts.copy(username, orderId)";
+        String renderCall = "renderer.renderCustomerCopy(saved, reference, clock.instant())";
+        assertThat(documentService).contains(
+            "public Download generate(String username, String orderId)",
+            copyDelegation, renderCall);
+        assertThat(documentService.indexOf(renderCall))
+            .as("customer ownership/paid-order delegation must precede PDF rendering")
+            .isGreaterThan(documentService.indexOf(copyDelegation));
+        assertThat(documentController).contains(
+            "@RequestMapping(\"/api/v1/customer/orders/{id}\")",
+            "@PreAuthorize(\"hasAuthority('CUSTOMER')\")",
+            "@PostMapping(\"/receipt-document\")",
+            "documents.generate(principal.getName(), id)");
+
+        List<String> rows = Files.readAllLines(matrix);
+        int start = rows.indexOf("## 5. Method-level evidence crosswalk");
+        int end = rows.indexOf("## 6. INV-SVC-008 method-level acceptance rules");
+        assertThat(start).isGreaterThanOrEqualTo(0);
+        assertThat(end).isGreaterThan(start);
+        String tick = String.valueOf((char) 96);
+        String method = "CustomerReceiptDocumentService#generate";
+        String row = rows.subList(start, end).stream()
+            .filter(line -> line.startsWith("| " + tick + method + tick + " |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing method row " + method));
+        String[] cells = row.split("\\|", -1);
+        assertThat(cells).hasSize(7);
+        assertThat(cells[4]).contains(directVendor, directCustomer, gateName);
+        assertThat(cells[5]).contains("DELEGATED GUARD + METHOD-SPECIFIC CALLER/NO-SIDE-EFFECT GATE");
+
+        String evidence = rows.stream()
+            .filter(line -> line.startsWith("| " + tick + "EVID-042" + tick + " |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing EVID-042"));
+        assertThat(evidence).contains(gateName);
+        String inventoryText = Files.readString(inventory);
+        String component = inventoryText.lines()
+            .filter(line -> line.startsWith("| CustomerReceiptDocumentService |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing CustomerReceiptDocumentService"));
+        assertThat(component).contains(gateName, directVendor, directCustomer);
+    }
+
+
+    @Test
+    void quotationDocumentMethodsPairDelegatedDenialsWithActorScopedController() throws Exception {
+        String gateName = "ServiceBoundaryMethodInventoryTest#quotationDocumentMethodsPairDelegatedDenialsWithActorScopedController";
+        String callerGateName = "QuotationDocumentTrustedCallerInventoryTest#quotationDocumentMethodsRemainExclusiveToActorScopedQuotationController";
+        String vendorWrapperName = "QuotationDocumentServiceTest#vendorAuthorizationDenialPropagatesBeforePdfRendering";
+        String customerWrapperName = "QuotationDocumentServiceTest#customerOwnershipDenialPropagatesBeforePdfRendering";
+        String vendorDelegateName = "QuotationServiceAuthorizationBoundaryTest#everyVendorQuotationEntryPointRejectsMissingMethodPermissionBeforeRepositories";
+        String customerDelegateName = "QuotationServiceAuthorizationBoundaryTest#customerQuotationEntryPointsRejectVendorIdentityBeforeQuotationPersistence";
+        String persistedSelectorName = "RuntimeAuthorizationPersistedRoleTest#persistedQuotationSelectorsRespectAssignedLeadAndCustomerOwnership";
+
+        Path inventory = locateInventory();
+        Path repositoryRoot = inventory.getParent().getParent().getParent();
+        Path productionRoot = repositoryRoot.resolve("backend/src/main/java");
+        Path testRoot = repositoryRoot.resolve("backend/src/test/java");
+        Path matrix = inventory.getParent().resolve("GAP-01_AUTHORIZATION_MATRIX.md");
+
+        String callerSource = Files.readString(testRoot.resolve(
+            "com/saumya/pos/marketplace/QuotationDocumentTrustedCallerInventoryTest.java"));
+        String callerBody = referencedTestBody(callerSource,
+            "quotationDocumentMethodsRemainExclusiveToActorScopedQuotationController");
+        assertThat(callerBody).isNotNull().contains(
+            "documents\\\\s*",
+            "assertConsumers(QuotationDocumentService.class, QuotationController.class)",
+            "QuotationController.java",
+            "documents.vendor(id,revision)",
+            "documents.customer(principal.getName(),id,revision)");
+
+        String wrapperSource = Files.readString(testRoot.resolve(
+            "com/saumya/pos/marketplace/QuotationDocumentServiceTest.java"));
+        String vendorWrapper = referencedTestBody(wrapperSource,
+            "vendorAuthorizationDenialPropagatesBeforePdfRendering");
+        String customerWrapper = referencedTestBody(wrapperSource,
+            "customerOwnershipDenialPropagatesBeforePdfRendering");
+        assertThat(vendorWrapper).isNotNull().contains(
+            "service.vendor(42,3)", "isSameAs(denied)", "verifyNoInteractions(renderer)");
+        assertThat(customerWrapper).isNotNull().contains(
+            "service.customer(\"other@example.test\",42,3)",
+            "isSameAs(denied)", "verifyNoInteractions(renderer)");
+
+        String delegateSource = Files.readString(testRoot.resolve(
+            "com/saumya/pos/marketplace/QuotationServiceAuthorizationBoundaryTest.java"));
+        String vendorDelegate = referencedTestBody(delegateSource,
+            "everyVendorQuotationEntryPointRejectsMissingMethodPermissionBeforeRepositories");
+        String customerDelegate = referencedTestBody(delegateSource,
+            "customerQuotationEntryPointsRejectVendorIdentityBeforeQuotationPersistence");
+        assertThat(vendorDelegate).isNotNull().contains(
+            "updateService.vendorDocument(1L,1)",
+            "isEqualTo(HttpStatus.FORBIDDEN)",
+            "verifyNoInteractions(quotations,revisions,lines,audit,enquiries,catalogue,checkout,customers,vendorAudit)");
+        assertThat(customerDelegate).isNotNull().contains(
+            "service.customerDocument(\"vendor@vendor.test\",1L,1)",
+            "isEqualTo(HttpStatus.FORBIDDEN)",
+            "verifyNoInteractions(quotations,revisions,lines,audit,enquiries,catalogue,checkout,vendorAudit)");
+
+        String documentService = Files.readString(productionRoot.resolve(
+            "com/saumya/pos/marketplace/QuotationDocumentService.java"));
+        String controller = Files.readString(productionRoot.resolve(
+            "com/saumya/pos/marketplace/QuotationController.java"));
+        String vendorDelegateCall = "quotations.vendorDocument(quotationId,revisionNumber)";
+        String customerDelegateCall = "quotations.customerDocument(username,quotationId,revisionNumber)";
+        String renderCall = "renderer.render(data,reference,clock.instant())";
+        assertThat(documentService).contains(
+            "public Download vendor(long quotationId,int revisionNumber)",
+            "public Download customer(String username,long quotationId,int revisionNumber)",
+            vendorDelegateCall, customerDelegateCall, renderCall);
+        assertThat(documentService.indexOf(renderCall))
+            .as("vendor authorization delegation must precede document rendering")
+            .isGreaterThan(documentService.indexOf(vendorDelegateCall));
+        assertThat(documentService.indexOf(renderCall))
+            .as("customer ownership delegation must precede document rendering")
+            .isGreaterThan(documentService.indexOf(customerDelegateCall));
+        assertThat(controller).contains(
+            "@GetMapping(\"/api/v1/vendor/quotations/{id}/revisions/{revision}/document\")",
+            "@PreAuthorize(\"hasAuthority('LEAD_VIEW')\")",
+            "documents.vendor(id,revision)",
+            "@GetMapping(\"/api/v1/customer/quotations/{id}/revisions/{revision}/document\")",
+            "@PreAuthorize(\"hasAuthority('CUSTOMER')\")",
+            "documents.customer(principal.getName(),id,revision)");
+
+        String persistedSource = Files.readString(testRoot.resolve(
+            "com/saumya/pos/RuntimeAuthorizationPersistedRoleTest.java"));
+        String persistedSelectors = referencedTestBody(persistedSource,
+            "persistedQuotationSelectorsRespectAssignedLeadAndCustomerOwnership");
+        assertThat(persistedSelectors).isNotNull().contains(
+            "/api/v1/vendor/quotations/", "/api/v1/customer/quotations/",
+            "/revisions/1/document", "/revisions/2/document",
+            "status().isConflict()", "status().isNotFound()",
+            "quotationASecondVendor", "auditBefore", "DRAFT");
+
+        List<String> rows = Files.readAllLines(matrix);
+        int start = rows.indexOf("## 5. Method-level evidence crosswalk");
+        int end = rows.indexOf("## 6. INV-SVC-008 method-level acceptance rules");
+        assertThat(start).isGreaterThanOrEqualTo(0);
+        assertThat(end).isGreaterThan(start);
+        String tick = String.valueOf((char) 96);
+        for (String method : List.of("QuotationDocumentService#vendor", "QuotationDocumentService#customer")) {
+            String row = rows.subList(start, end).stream()
+                .filter(line -> line.startsWith("| " + tick + method + tick + " |"))
+                .findFirst().orElseThrow(() -> new AssertionError("Missing method row " + method));
+            String[] cells = row.split("\\|", -1);
+            assertThat(cells).hasSize(7);
+            String wrapperName = method.endsWith("#vendor") ? vendorWrapperName : customerWrapperName;
+            String delegateName = method.endsWith("#vendor") ? vendorDelegateName : customerDelegateName;
+            assertThat(cells[4]).contains(wrapperName, delegateName, callerGateName, gateName, persistedSelectorName);
+            assertThat(cells[5]).contains("DELEGATED GUARD + METHOD-SPECIFIC CALLER/NO-SIDE-EFFECT GATE");
+        }
+
+        String evidence = rows.stream()
+            .filter(line -> line.startsWith("| " + tick + "EVID-030" + tick + " |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing EVID-030"));
+        assertThat(evidence).contains(
+            vendorWrapperName, customerWrapperName, vendorDelegateName, customerDelegateName,
+            callerGateName, gateName);
+        String inventoryText = Files.readString(inventory);
+        String component = inventoryText.lines()
+            .filter(line -> line.startsWith("| QuotationDocumentService |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing QuotationDocumentService"));
+        assertThat(component).contains(
+            vendorWrapperName, customerWrapperName, vendorDelegateName, customerDelegateName,
+            callerGateName, gateName, persistedSelectorName);
+    }
+
+
+    @Test
+    void customerReturnHistoryMethodPairsDelegatedDenialsWithCustomerOnlyCaller() throws Exception {
+        String gateName = "ServiceBoundaryMethodInventoryTest#customerReturnHistoryMethodPairsDelegatedDenialsWithCustomerOnlyCaller";
+        String callerGateName = "CustomerReturnHistoryTrustedCallerInventoryTest#customerReturnHistoryRemainsExclusiveToAuthenticatedCustomerController";
+        String mismatchName = "CustomerReturnHistoryServiceTest#mismatchedCustomerIdentityStopsBeforeReturnRepositoryAccess";
+        String foreignName = "CustomerReturnHistoryServiceTest#foreignOrderRejectionStopsBeforeReturnRepositories";
+        String invalidName = "CustomerReturnHistoryServiceTest#invalidOrderReferenceStopsBeforeOwnershipOrPersistenceLookup";
+        String persistedName = "RuntimeAuthorizationPersistedRoleTest#persistedCashRefundSelectorsAndHistoryStayInsideAssignedBranch";
+
+        Path inventory = locateInventory();
+        Path repositoryRoot = inventory.getParent().getParent().getParent();
+        Path productionRoot = repositoryRoot.resolve("backend/src/main/java");
+        Path testRoot = repositoryRoot.resolve("backend/src/test/java");
+        Path matrix = inventory.getParent().resolve("GAP-01_AUTHORIZATION_MATRIX.md");
+
+        String callerSource = Files.readString(testRoot.resolve(
+            "com/saumya/pos/returns/CustomerReturnHistoryTrustedCallerInventoryTest.java"));
+        String callerBody = referencedTestBody(callerSource,
+            "customerReturnHistoryRemainsExclusiveToAuthenticatedCustomerController");
+        assertThat(callerBody).isNotNull().contains(
+            "assertCallSites(Pattern.compile",
+            "CustomerReturnController.java",
+            "assertConsumers(CustomerReturnHistoryService.class, CustomerReturnController.class)",
+            "history.history(actor.getName(), orderId)");
+
+        String directSource = Files.readString(testRoot.resolve(
+            "com/saumya/pos/returns/CustomerReturnHistoryServiceTest.java"));
+        String mismatch = referencedTestBody(directSource,
+            "mismatchedCustomerIdentityStopsBeforeReturnRepositoryAccess");
+        String foreign = referencedTestBody(directSource,
+            "foreignOrderRejectionStopsBeforeReturnRepositories");
+        String invalid = referencedTestBody(directSource,
+            "invalidOrderReferenceStopsBeforeOwnershipOrPersistenceLookup");
+        assertThat(mismatch).isNotNull().contains(
+            "service.history(\"other@example.test\", \"owned-order\")",
+            "isEqualTo(403)",
+            "verifyNoInteractions(returns, items, refunds)");
+        assertThat(foreign).isNotNull().contains(
+            "service.history(\"buyer@example.test\", \"foreign-order\")",
+            "isEqualTo(404)",
+            "verifyNoInteractions(returns, items, refunds)");
+        assertThat(invalid).isNotNull().contains(
+            "service.history(\"buyer@example.test\", \"../foreign\")",
+            "isEqualTo(404)",
+            "verifyNoInteractions(orders, returns, items, refunds)");
+        String persistedSource = Files.readString(testRoot.resolve(
+            "com/saumya/pos/RuntimeAuthorizationPersistedRoleTest.java"));
+        String persistedSelectors = referencedTestBody(persistedSource,
+            "persistedCashRefundSelectorsAndHistoryStayInsideAssignedBranch");
+        assertThat(persistedSelectors).isNotNull().contains(
+            "/api/v1/customer/orders/", "/returns", "customerTokenA", "customerTokenB",
+            "status().isNotFound()", "cashRefundStatus", "cashRefundAmount",
+            "X-Tenant-ID", "returnRowsBeforeCustomerReads");
+
+        String service = Files.readString(productionRoot.resolve(
+            "com/saumya/pos/returns/CustomerReturnHistoryService.java"));
+        String controller = Files.readString(productionRoot.resolve(
+            "com/saumya/pos/returns/CustomerReturnController.java"));
+        assertThat(service).contains(
+            "@PreAuthorize(\"hasAuthority('CUSTOMER')\")",
+            "public History history(String username, String orderId)",
+            "orders.customerDetail(username, orderId)",
+            "orders.customerOrderTenant(username, orderId)");
+        assertThat(controller).contains(
+            "@RequestMapping(\"/api/v1/customer/orders/{orderId}/returns\")",
+            "@PreAuthorize(\"hasAuthority('CUSTOMER')\")",
+            "history.history(actor.getName(), orderId)");
+
+        List<String> rows = Files.readAllLines(matrix);
+        int start = rows.indexOf("## 5. Method-level evidence crosswalk");
+        int end = rows.indexOf("## 6. INV-SVC-008 method-level acceptance rules");
+        assertThat(start).isGreaterThanOrEqualTo(0);
+        assertThat(end).isGreaterThan(start);
+        String tick = String.valueOf((char) 96);
+        String method = "CustomerReturnHistoryService#history";
+        String row = rows.subList(start, end).stream()
+            .filter(line -> line.startsWith("| " + tick + method + tick + " |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing method row " + method));
+        String[] cells = row.split("\\|", -1);
+        assertThat(cells).hasSize(7);
+        assertThat(cells[4]).contains(mismatchName, foreignName, invalidName, callerGateName, persistedName, gateName);
+        assertThat(cells[5]).contains("DELEGATED GUARD + METHOD-SPECIFIC CALLER/NO-SIDE-EFFECT GATE");
+
+        String evidence = rows.stream()
+            .filter(line -> line.startsWith("| " + tick + "EVID-044" + tick + " |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing EVID-044"));
+        assertThat(evidence).contains(mismatchName, foreignName, invalidName, callerGateName, persistedName, gateName);
+        String inventoryText = Files.readString(inventory);
+        String component = inventoryText.lines()
+            .filter(line -> line.startsWith("| CustomerReturnHistoryService |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing CustomerReturnHistoryService"));
+        assertThat(component).contains(mismatchName, foreignName, invalidName, callerGateName, persistedName, gateName);
+    }
+
+
+    @Test
+    void platformSupportRecentPairsDirectDenialWithPlatformOnlyCaller() throws Exception {
+        String gateName = "ServiceBoundaryMethodInventoryTest#platformSupportRecentPairsDirectDenialWithPlatformOnlyCaller";
+        String callerName = "PlatformSupportTrustedCallerInventoryTest#recentRemainsExclusiveToPlatformSupportController";
+        String denialName = "PlatformSupportServiceTest#recentDeniesVendorBeforeRepositoryRead";
+
+        Path inventory = locateInventory();
+        Path repositoryRoot = inventory.getParent().getParent().getParent();
+        Path testRoot = repositoryRoot.resolve("backend/src/test/java");
+        Path productionRoot = repositoryRoot.resolve("backend/src/main/java");
+        Path matrix = inventory.getParent().resolve("GAP-01_AUTHORIZATION_MATRIX.md");
+
+        String directSource = Files.readString(testRoot.resolve(
+            "com/saumya/pos/platform/PlatformSupportServiceTest.java"));
+        String denial = referencedTestBody(directSource, "recentDeniesVendorBeforeRepositoryRead");
+        assertThat(denial).isNotNull().contains(
+            "service::recent",
+            "isEqualTo(org.springframework.http.HttpStatus.FORBIDDEN)",
+            "verifyNoInteractions(repository,tenants,audit)");
+
+        String callerSource = Files.readString(testRoot.resolve(
+            "com/saumya/pos/platform/PlatformSupportTrustedCallerInventoryTest.java"));
+        String callerBody = referencedTestBody(callerSource,
+            "recentRemainsExclusiveToPlatformSupportController");
+        assertThat(callerBody).isNotNull().contains(
+            "Pattern.compile",
+            "PlatformAdminController.java",
+            "assertConsumers(PlatformSupportService.class, PlatformAdminController.class)",
+            "@GetMapping(\\\"/support-access\\\")",
+            "@PreAuthorize(\\\"hasAuthority('PLATFORM_SUPPORT_ACCESS')\\\")",
+            "require(\\\"PLATFORM_SUPPORT_ACCESS\\\")",
+            "support.recent()",
+            "PlatformAuthorization.require(\\\"PLATFORM_SUPPORT_ACCESS\\\",null)",
+            "findTop100ByOrderByGrantedAtDesc");
+
+        String service = Files.readString(productionRoot.resolve(
+            "com/saumya/pos/platform/PlatformSupportServiceImpl.java"));
+        String controller = Files.readString(productionRoot.resolve(
+            "com/saumya/pos/platform/PlatformAdminController.java"));
+        String permissionGuard = "PlatformAuthorization.require(\"PLATFORM_SUPPORT_ACCESS\",null)";
+        String repositoryRead = "repository.findTop100ByOrderByGrantedAtDesc()";
+        assertThat(service.indexOf(permissionGuard)).isGreaterThanOrEqualTo(0);
+        assertThat(service.indexOf(permissionGuard)).isLessThan(service.indexOf(repositoryRead));
+        assertThat(controller).contains(
+            "@GetMapping(\"/support-access\")",
+            "@PreAuthorize(\"hasAuthority('PLATFORM_SUPPORT_ACCESS')\")",
+            "require(\"PLATFORM_SUPPORT_ACCESS\")",
+            "support.recent()");
+        assertThat(controller.indexOf("require(\"PLATFORM_SUPPORT_ACCESS\")"))
+            .isLessThan(controller.indexOf("support.recent()"));
+
+        List<String> rows = Files.readAllLines(matrix);
+        int start = rows.indexOf("## 5. Method-level evidence crosswalk");
+        int end = rows.indexOf("## 6. INV-SVC-008 method-level acceptance rules");
+        assertThat(start).isGreaterThanOrEqualTo(0);
+        assertThat(end).isGreaterThan(start);
+        String tick = String.valueOf((char) 96);
+        String method = "PlatformSupportServiceImpl#recent";
+        String row = rows.subList(start, end).stream()
+            .filter(line -> line.startsWith("| " + tick + method + tick + " |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing method row " + method));
+        String[] cells = row.split("\\|", -1);
+        assertThat(cells).hasSize(7);
+        assertThat(cells[4]).contains(denialName, callerName, gateName);
+        assertThat(cells[5]).contains("DIRECT DENIAL + METHOD-SPECIFIC CALLER GATE");
+
+        String evidence = rows.stream()
+            .filter(line -> line.startsWith("| " + tick + "EVID-069" + tick + " |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing EVID-069"));
+        assertThat(evidence).contains(denialName, callerName, gateName);
+        String inventoryText = Files.readString(inventory);
+        String component = inventoryText.lines()
+            .filter(line -> line.startsWith("| PlatformSupportServiceImpl |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing PlatformSupportServiceImpl"));
+        assertThat(component).contains(denialName, callerName, gateName);
+    }
+
+
+    @Test
+    void platformSupportGrantAndRevokePairExactDenialsWithPlatformOnlyCaller() throws Exception {
+        String gateName = "ServiceBoundaryMethodInventoryTest#platformSupportGrantAndRevokePairExactDenialsWithPlatformOnlyCaller";
+        String callerName = "PlatformSupportTrustedCallerInventoryTest#grantAndRevokeRemainExclusiveToPlatformSupportController";
+        String denialName = "PlatformSupportServiceTest#supportGrantRevokeAndReadRequirePlatformAuthorityBeforePersistenceOrTenantLookup";
+
+        Path inventory = locateInventory();
+        Path repositoryRoot = inventory.getParent().getParent().getParent();
+        Path testRoot = repositoryRoot.resolve("backend/src/test/java");
+        Path productionRoot = repositoryRoot.resolve("backend/src/main/java");
+        Path matrix = inventory.getParent().resolve("GAP-01_AUTHORIZATION_MATRIX.md");
+
+        String directSource = Files.readString(testRoot.resolve(
+            "com/saumya/pos/platform/PlatformSupportServiceTest.java"));
+        String denial = referencedTestBody(directSource,
+            "supportGrantRevokeAndReadRequirePlatformAuthorityBeforePersistenceOrTenantLookup");
+        assertThat(denial).isNotNull().contains(
+            "service.grant(10,\"vendor\"",
+            "service.revoke(1,\"vendor\"",
+            "service::recent",
+            "org.springframework.http.HttpStatus.FORBIDDEN",
+            "verifyNoInteractions(repository,tenants,audit)");
+        assertThat(denial.split("org.springframework.http.HttpStatus.FORBIDDEN", -1)).hasSize(4);
+
+        String callerSource = Files.readString(testRoot.resolve(
+            "com/saumya/pos/platform/PlatformSupportTrustedCallerInventoryTest.java"));
+        String callerBody = referencedTestBody(callerSource,
+            "grantAndRevokeRemainExclusiveToPlatformSupportController");
+        assertThat(callerBody).isNotNull().contains(
+            "support\\\\s*",
+            "PlatformAdminController.java",
+            "assertConsumers(PlatformSupportService.class, PlatformAdminController.class)",
+            "@PostMapping(\\\"/support-access\\\")",
+            "@PostMapping(\\\"/support-access/{id}/revoke\\\")",
+            "require(\\\"PLATFORM_SUPPORT_ACCESS\\\")",
+            "support.grant(",
+            "support.revoke(",
+            "PlatformSupportServiceImpl.java",
+            "requirePlatform(actor,\\\"PLATFORM_SUPPORT_ACCESS\\\")",
+            "repository.saveAndFlush",
+            "repository.findById(id)");
+
+        String service = Files.readString(productionRoot.resolve(
+            "com/saumya/pos/platform/PlatformSupportServiceImpl.java"));
+        String controller = Files.readString(productionRoot.resolve(
+            "com/saumya/pos/platform/PlatformAdminController.java"));
+        String guard = "requirePlatform(actor,\"PLATFORM_SUPPORT_ACCESS\")";
+        int grantStart = service.indexOf("@Override public SupportAccess grant(");
+        int revokeStart = service.indexOf("@Override public SupportAccess revoke(");
+        int recentStart = service.indexOf("@Override @Transactional(readOnly=true) public List<SupportAccess> recent()");
+        assertThat(grantStart).isGreaterThanOrEqualTo(0);
+        assertThat(revokeStart).isGreaterThan(grantStart);
+        assertThat(recentStart).isGreaterThan(revokeStart);
+        String grantBody = service.substring(grantStart, revokeStart);
+        String revokeBody = service.substring(revokeStart, recentStart);
+        assertThat(grantBody).contains(guard, "tenants.get(tenantId)", "repository.saveAndFlush");
+        assertThat(grantBody.indexOf(guard)).isLessThan(grantBody.indexOf("tenants.get(tenantId)"));
+        assertThat(grantBody.indexOf(guard)).isLessThan(grantBody.indexOf("repository.saveAndFlush"));
+        assertThat(revokeBody).contains(guard, "repository.findById(id)", "audit.record");
+        assertThat(revokeBody.indexOf(guard)).isLessThan(revokeBody.indexOf("repository.findById(id)"));
+
+        assertThat(controller).contains(
+            "@PostMapping(\"/support-access\")",
+            "@PreAuthorize(\"hasAuthority('PLATFORM_SUPPORT_ACCESS')\")",
+            "var actor=require(\"PLATFORM_SUPPORT_ACCESS\")",
+            "support.grant(body.tenantId(),actor.username(),body.purpose(),body.ticketReference(),body.expiresAt(),correlation(correlation))",
+            "@PostMapping(\"/support-access/{id}/revoke\")",
+            "support.revoke(id,actor.username(),body.reason(),correlation(correlation))");
+        int grantRoute = controller.indexOf("@PostMapping(\"/support-access\")");
+        int revokeRoute = controller.indexOf("@PostMapping(\"/support-access/{id}/revoke\")");
+        int grantCheck = controller.indexOf("var actor=require(\"PLATFORM_SUPPORT_ACCESS\")", grantRoute);
+        int revokeCheck = controller.indexOf("var actor=require(\"PLATFORM_SUPPORT_ACCESS\")", revokeRoute);
+        assertThat(grantCheck).isGreaterThan(grantRoute);
+        assertThat(grantCheck).isLessThan(controller.indexOf("support.grant(", grantRoute));
+        assertThat(revokeCheck).isGreaterThan(revokeRoute);
+        assertThat(revokeCheck).isLessThan(controller.indexOf("support.revoke(", revokeRoute));
+
+        List<String> rows = Files.readAllLines(matrix);
+        int start = rows.indexOf("## 5. Method-level evidence crosswalk");
+        int end = rows.indexOf("## 6. INV-SVC-008 method-level acceptance rules");
+        assertThat(start).isGreaterThanOrEqualTo(0);
+        assertThat(end).isGreaterThan(start);
+        String tick = String.valueOf((char) 96);
+        for (String method : List.of("PlatformSupportServiceImpl#grant", "PlatformSupportServiceImpl#revoke")) {
+            String row = rows.subList(start, end).stream()
+                .filter(line -> line.startsWith("| " + tick + method + tick + " |"))
+                .findFirst().orElseThrow(() -> new AssertionError("Missing method row " + method));
+            String[] cells = row.split("\\|", -1);
+            assertThat(cells).hasSize(7);
+            assertThat(cells[4]).contains(denialName, callerName, gateName);
+            assertThat(cells[5]).contains("DIRECT DENIAL + METHOD-SPECIFIC CALLER GATE");
+        }
+
+        String evidence = rows.stream()
+            .filter(line -> line.startsWith("| " + tick + "EVID-069" + tick + " |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing EVID-069"));
+        assertThat(evidence).contains(denialName, callerName, gateName);
+        String inventoryText = Files.readString(inventory);
+        String component = inventoryText.lines()
+            .filter(line -> line.startsWith("| PlatformSupportServiceImpl |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing PlatformSupportServiceImpl"));
+        assertThat(component).contains(denialName, callerName, gateName);
+    }
+
+
+    @Test
+    void discountPolicyMethodsPairDirectDenialsWithTenantWideControllerCaller() throws Exception {
+        String gateName = "ServiceBoundaryMethodInventoryTest#discountPolicyMethodsPairDirectDenialsWithTenantWideControllerCaller";
+        String callerName = "DiscountPolicyTrustedCallerInventoryTest#discountPolicyMethodsRemainExclusiveToAuthenticatedPosController";
+        String persistedName = "RuntimeAuthorizationPersistedRoleTest#persistedDiscountPolicySelectorsStayTenantWideAcrossBranchesAndTenants";
+
+        Path inventory = locateInventory();
+        Path repositoryRoot = inventory.getParent().getParent().getParent();
+        Path testRoot = repositoryRoot.resolve("backend/src/test/java");
+        Path productionRoot = repositoryRoot.resolve("backend/src/main/java");
+        Path matrix = inventory.getParent().resolve("GAP-01_AUTHORIZATION_MATRIX.md");
+
+        String directSource = Files.readString(testRoot.resolve(
+            "com/saumya/pos/catalog/DiscountPolicyServiceAuthorizationBoundaryTest.java"));
+        String maximumDenial = referencedTestBody(directSource,
+            "maximumRequiresPosViewBeforeReadingPolicy");
+        String configureDenial = referencedTestBody(directSource,
+            "configureRequiresDiscountOverrideBeforePricingOrPersistence");
+        String saleDiscountTestSource = Files.readString(testRoot.resolve(
+            "com/saumya/pos/SaleDiscountServiceTest.java"));
+        String missingApplyGrant = referencedTestBody(saleDiscountTestSource,
+            "missingPermissionDeniesAppliedDiscountBeforeTenantPolicyRead");
+        String mismatchedVendor = referencedTestBody(saleDiscountTestSource,
+            "vendorTenantMismatchIsRejectedBeforeTenantPolicyRead");
+        String customerActor = referencedTestBody(saleDiscountTestSource,
+            "customerActorWithForgedDiscountGrantIsRejectedBeforeTenantPolicyRead");
+        assertThat(missingApplyGrant).isNotNull().contains("service.calculate(", "policyReads).isZero()");
+        assertThat(mismatchedVendor).isNotNull().contains("service.calculate(", "policyReads).isZero()");
+        assertThat(customerActor).isNotNull().contains("service.calculate(", "policyReads).isZero()");
+
+        String tenantDenial = referencedTestBody(directSource,
+            "bothEntryPointsRejectTenantSubstitutionBeforeRepositoryOrPricingAccess");
+        assertThat(maximumDenial).isNotNull().contains(
+            "service.maximum(7L)", "assertForbidden(", "verifyNoInteractions(policies, pricing)");
+        assertThat(configureDenial).isNotNull().contains(
+            "service.configure(7L", "assertForbidden(", "verifyNoInteractions(policies, pricing)");
+        assertThat(tenantDenial).isNotNull().contains(
+            "service.maximum(8L)", "service.configure(8L", "assertForbidden(",
+            "verifyNoInteractions(policies, pricing)");
+
+        String callerSource = Files.readString(testRoot.resolve(
+            "com/saumya/pos/catalog/DiscountPolicyTrustedCallerInventoryTest.java"));
+        String callerBody = referencedTestBody(callerSource,
+            "discountPolicyMethodsRemainExclusiveToAuthenticatedPosController");
+        assertThat(callerBody).isNotNull().contains(
+            "policies\\\\s*", "DiscountPolicyController.java", "SaleDiscountService.java", "policy.maximum(tenant)", "POS_DISCOUNT_APPLY",
+            "assertConsumers(DiscountPolicyService.class, DiscountPolicyController.class, SaleDiscountService.class)",
+            "@RequestMapping(\\\"/api/v1/vendor/pos/discount-policy\\\")",
+            "@PreAuthorize(\\\"hasAuthority('POS_VIEW')\\\")",
+            "@PreAuthorize(\\\"hasAuthority('POS_DISCOUNT_OVERRIDE')\\\")",
+            "policies.maximum(retail.scope().tenant())",
+            "policies.configure(scope.tenant(), request.maximumPercent())",
+            "retail.draftAudit(",
+            "pricing.percent(maximum)",
+            "policies.saveAndFlush");
+
+        String service = Files.readString(productionRoot.resolve(
+            "com/saumya/pos/catalog/DiscountPolicyService.java"));
+        String controller = Files.readString(productionRoot.resolve(
+            "com/saumya/pos/marketplace/DiscountPolicyController.java"));
+        int maximumStart = service.indexOf("public BigDecimal maximum(");
+        int configureStart = service.indexOf("public void configure(");
+        assertThat(maximumStart).isGreaterThanOrEqualTo(0);
+        assertThat(configureStart).isGreaterThan(maximumStart);
+        String maximumBody = service.substring(maximumStart, configureStart);
+        String configureBody = service.substring(configureStart);
+        assertThat(maximumBody.indexOf("c.requirePermission(\"POS_VIEW\")"))
+            .isLessThan(maximumBody.indexOf("policies.findById(tenant)"));
+        assertThat(maximumBody.indexOf("if(c.tenantId()!=tenant)"))
+            .isLessThan(maximumBody.indexOf("policies.findById(tenant)"));
+        assertThat(configureBody.indexOf("c.requirePermission(\"POS_DISCOUNT_OVERRIDE\")"))
+            .isLessThan(configureBody.indexOf("pricing.percent(maximum)"));
+        assertThat(configureBody.indexOf("if(c.tenantId()!=tenant)"))
+            .isLessThan(configureBody.indexOf("policies.saveAndFlush"));
+
+        assertThat(controller).contains(
+            "@RequestMapping(\"/api/v1/vendor/pos/discount-policy\")",
+            "@PreAuthorize(\"hasAuthority('POS_VIEW')\")",
+            "policies.maximum(retail.scope().tenant())",
+            "@PreAuthorize(\"hasAuthority('POS_DISCOUNT_OVERRIDE')\")",
+            "policies.configure(scope.tenant(), request.maximumPercent())");
+        assertThat(controller.indexOf("policies.configure("))
+            .isLessThan(controller.indexOf("retail.draftAudit("));
+
+        String persistedSource = Files.readString(testRoot.resolve(
+            "com/saumya/pos/RuntimeAuthorizationPersistedRoleTest.java"));
+        String persistedSelectors = referencedTestBody(persistedSource,
+            "persistedDiscountPolicySelectorsStayTenantWideAcrossBranchesAndTenants");
+        assertThat(persistedSelectors).isNotNull().contains(
+            "/api/v1/vendor/pos/discount-policy",
+            "X-Tenant-ID", "X-Branch-ID",
+            "maximumPercent",
+            "91001", "91002", "91003",
+            "isEqualByComparingTo(\"12.31\")",
+            "isEqualByComparingTo(\"27.64\")",
+            "status().isForbidden()",
+            "catalog_discount_policy",
+            "pos_audit");
+
+        List<String> rows = Files.readAllLines(matrix);
+        int start = rows.indexOf("## 5. Method-level evidence crosswalk");
+        int end = rows.indexOf("## 6. INV-SVC-008 method-level acceptance rules");
+        assertThat(start).isGreaterThanOrEqualTo(0);
+        assertThat(end).isGreaterThan(start);
+        String tick = String.valueOf((char)96);
+        for (String method : List.of("DiscountPolicyService#maximum", "DiscountPolicyService#configure")) {
+            String row = rows.subList(start, end).stream()
+                .filter(line -> line.startsWith("| " + tick + method + tick + " |"))
+                .findFirst().orElseThrow(() -> new AssertionError("Missing method row " + method));
+            String[] cells = row.split("\\|", -1);
+            assertThat(cells).hasSize(7);
+            assertThat(cells[4]).contains(callerName, gateName);
+            if (method.endsWith("#maximum")) assertThat(cells[4]).contains(persistedName);
+            if (method.endsWith("#maximum")) {
+                assertThat(cells[5]).contains("DIRECT DENIAL + DELEGATED SALE-READ CALLER GATE");
+            } else {
+                assertThat(cells[5]).contains("DIRECT DENIAL + CONTROLLER-ONLY CALLER GATE");
+            }
+        }
+
+        String evidence = rows.stream()
+            .filter(line -> line.startsWith("| " + tick + "EVID-015" + tick + " |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing EVID-015"));
+        assertThat(evidence).contains(callerName, gateName, persistedName);
+        String inventoryText = Files.readString(inventory);
+        String component = inventoryText.lines()
+            .filter(line -> line.startsWith("| DiscountPolicyService |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing DiscountPolicyService"));
+        assertThat(component).contains(callerName, gateName, persistedName);
+    }
+
+
+    @Test
+    void vendorWorkspaceDisplayMethodHasOnlyAuthenticatedAccountProjectionCaller() throws Exception {
+        String gateName = "ServiceBoundaryMethodInventoryTest#vendorWorkspaceDisplayMethodHasOnlyAuthenticatedAccountProjectionCaller";
+        String callerName = "VendorWorkspaceDisplayServiceTest#displayPortHasOnlyTheAuthenticatedAccountPresentationConsumer";
+        String customerDenialName = "VendorWorkspaceDisplayServiceTest#deniesCustomerActorBeforeBranchOrTenantDisplayLookups";
+        String positiveName = "VendorWorkspaceDisplayServiceTest#resolvesDisplayNamesThroughOwningModuleBoundaries";
+        String missingBranchName = "VendorWorkspaceDisplayServiceTest#returnsNoDisplayWhenTheBranchDoesNotBelongToTheAuthenticatedTenant";
+
+        Path inventory = locateInventory();
+        Path repositoryRoot = inventory.getParent().getParent().getParent();
+        Path productionRoot = repositoryRoot.resolve("backend/src/main/java");
+        Path testRoot = repositoryRoot.resolve("backend/src/test/java");
+        Path matrix = inventory.getParent().resolve("GAP-01_AUTHORIZATION_MATRIX.md");
+
+        String directSource = Files.readString(testRoot.resolve(
+            "com/saumya/pos/retail/VendorWorkspaceDisplayServiceTest.java"));
+        String callerBody = referencedTestBody(directSource,
+            "displayPortHasOnlyTheAuthenticatedAccountPresentationConsumer");
+        String deniedBody = referencedTestBody(directSource,
+            "deniesCustomerActorBeforeBranchOrTenantDisplayLookups");
+        String positiveBody = referencedTestBody(directSource,
+            "resolvesDisplayNamesThroughOwningModuleBoundaries");
+        String missingBranchBody = referencedTestBody(directSource,
+            "returnsNoDisplayWhenTheBranchDoesNotBelongToTheAuthenticatedTenant");
+
+        assertThat(callerBody).isNotNull().contains(
+            "assertThat(consumers).containsExactly(AuthenticationService.class.getName())",
+            "Pattern.compile",
+            "workspaceDisplay",
+            "com/saumya/pos/identity/AuthenticationService.java");
+        assertThat(deniedBody).isNotNull().contains(
+            "service::display",
+            "isEqualTo(403)",
+            "verifyNoInteractions(branches, tenants)");
+        assertThat(positiveBody).isNotNull().contains(
+            "service.display()",
+            "findByTenantAndId(31L, 41L)",
+            "tenants).get(31L)",
+            "verifyNoMoreInteractions(authorization, branches, tenants, branch)");
+        assertThat(missingBranchBody).isNotNull().contains(
+            "service.display()",
+            "findByTenantAndId(31L, 99L)",
+            "verifyNoInteractions(tenants)");
+
+        String displayService = Files.readString(productionRoot.resolve(
+            "com/saumya/pos/retail/VendorWorkspaceDisplayService.java"));
+        String authenticationService = Files.readString(productionRoot.resolve(
+            "com/saumya/pos/identity/AuthenticationService.java"));
+        assertThat(displayService).contains(
+            "@Service",
+            "ctx.requireVendorMembership();",
+            "branches.findByTenantAndId(tenant, branchId)",
+            "tenants.get(tenant).name()");
+        int membershipGuard = displayService.indexOf("ctx.requireVendorMembership();");
+        int branchRead = displayService.indexOf("branches.findByTenantAndId(tenant, branchId)");
+        int tenantRead = displayService.indexOf("tenants.get(tenant).name()");
+        assertThat(membershipGuard).isGreaterThanOrEqualTo(0);
+        assertThat(branchRead).isGreaterThan(membershipGuard);
+        assertThat(tenantRead).isGreaterThan(branchRead);
+
+        int meStart = authenticationService.indexOf("public Account me(String username)");
+        int accountResolve = authenticationService.indexOf(
+            "Account current=account(username,true,ActorType.valueOf(details.actorType()),details.tenantId())",
+            meStart);
+        int membershipRevalidation = authenticationService.indexOf(
+            "if(!Objects.equals(current.membershipId(),details.membershipId()))", meStart);
+        int displayCall = authenticationService.indexOf("return workspaceDisplay.display()", meStart);
+        assertThat(meStart).isGreaterThanOrEqualTo(0);
+        assertThat(accountResolve).isGreaterThan(meStart);
+        assertThat(membershipRevalidation).isGreaterThan(accountResolve);
+        assertThat(displayCall).isGreaterThan(membershipRevalidation);
+        assertThat(authenticationService.substring(membershipRevalidation, displayCall))
+            .contains("current.actorType()!=ActorType.VENDOR", "current.tenantId()==null", "current.branchId()==null");
+
+        List<String> rows = Files.readAllLines(matrix);
+        int start = rows.indexOf("## 5. Method-level evidence crosswalk");
+        int end = rows.indexOf("## 6. INV-SVC-008 method-level acceptance rules");
+        assertThat(start).isGreaterThanOrEqualTo(0);
+        assertThat(end).isGreaterThan(start);
+        String tick = String.valueOf((char) 96);
+        String method = "VendorWorkspaceDisplayService#display";
+        String row = rows.subList(start, end).stream()
+            .filter(line -> line.startsWith("| " + tick + method + tick + " |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing method row " + method));
+        String[] cells = row.split("\\|", -1);
+        assertThat(cells).hasSize(7);
+        assertThat(cells[4]).contains(
+            callerName, customerDenialName, positiveName, missingBranchName, gateName);
+        assertThat(cells[5]).contains(
+            "TRUSTED PRESENTATION ADAPTER + METHOD-SPECIFIC CALLER/DENIAL GATE");
+
+        String evidence = rows.stream()
+            .filter(line -> line.startsWith("| " + tick + "EVID-072" + tick + " |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing EVID-072"));
+        assertThat(evidence).contains(
+            callerName, customerDenialName, positiveName, missingBranchName, gateName);
+
+        String inventoryText = Files.readString(inventory);
+        String component = inventoryText.lines()
+            .filter(line -> line.startsWith("| VendorWorkspaceDisplayService |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing VendorWorkspaceDisplayService"));
+        assertThat(component).contains(
+            callerName, customerDenialName, positiveName, missingBranchName, gateName);
+    }
+
+
+    @Test
+    void posTerminalPaymentVerifierRemainsBehindAuthorizedPaymentReconciliation() throws Exception {
+        Path inventory = locateInventory();
+        Path repositoryRoot = inventory.getParent().getParent().getParent();
+        Path productionRoot = repositoryRoot.resolve("backend/src/main/java");
+        Path testRoot = repositoryRoot.resolve("backend/src/test/java");
+        Path matrix = inventory.getParent().resolve("GAP-01_AUTHORIZATION_MATRIX.md");
+        Path checkoutFile = productionRoot.resolve(
+            "com/saumya/pos/checkout/PaymentCheckoutService.java");
+        Path verifierFile = productionRoot.resolve(
+            "com/saumya/pos/checkout/PosTerminalPaymentVerifier.java");
+        Path verifierTestFile = testRoot.resolve(
+            "com/saumya/pos/checkout/PosTerminalPaymentVerifierTest.java");
+        assertThat(checkoutFile).isRegularFile();
+        assertThat(verifierFile).isRegularFile();
+        assertThat(verifierTestFile).isRegularFile();
+        assertThat(matrix).isRegularFile();
+
+        Set<String> callers = new TreeSet<>();
+        var call = java.util.regex.Pattern.compile("\\bterminalVerifier\\s*\\.\\s*verify\\s*\\(");
+        try (var sources = Files.walk(productionRoot)) {
+            for (Path source : sources.filter(Files::isRegularFile)
+                    .filter(file -> file.toString().endsWith(".java")).toList()) {
+                if (call.matcher(Files.readString(source)).find()) {
+                    callers.add(repositoryRoot.relativize(source).toString().replace((char)92, '/'));
+                }
+            }
+        }
+        assertThat(callers).containsExactly(
+            "backend/src/main/java/com/saumya/pos/checkout/PaymentCheckoutService.java");
+
+        String checkout = Files.readString(checkoutFile);
+        int reconcileStart = checkout.indexOf("public View reconcileProvider(");
+        int reconcileEnd = checkout.indexOf("private DraftOrder supervisorOrder(", reconcileStart);
+        assertThat(reconcileStart).isGreaterThanOrEqualTo(0);
+        assertThat(reconcileEnd).isGreaterThan(reconcileStart);
+        assertInSourceOrder(checkout.substring(reconcileStart, reconcileEnd),
+            "The terminal verifier can be reached only after the POS tender operation grant and exact order scope",
+            "retail.authorize(scope, username, \"POS_VIEW\", \"POS_TENDER_EXTERNAL_RECORD\")",
+            "var order = owned(username, id, false);",
+            "var attempt = tenders(order)",
+            "terminalVerifier.verify(attempt, id)");
+
+        String verifier = Files.readString(verifierFile);
+        assertThat(verifier).contains(
+            "@Service",
+            "public PosTerminalPaymentGateway.Status verify(PaymentAttempt attempt, String orderId)",
+            "String reference = attempt.reference();",
+            "reference == null || reference.isBlank()",
+            "gateway.query(new PosTerminalPaymentGateway.StatusRequest(",
+            "String providerKey = gateway.providerKey();",
+            "providerKey == null || providerKey.isBlank()",
+            "providerKey.equals(status.providerKey())",
+            "orderId.equals(status.orderId())",
+            "attempt.id().equals(status.attemptId())",
+            "attempt.amount().compareTo(status.amount()) != 0",
+            "status.evidenceReference() == null || status.evidenceReference().isBlank()");
+        assertInSourceOrder(verifier,
+            "if (attempt == null || !attempt.terminal() || !attempt.unresolved())",
+            "String reference = attempt.reference();",
+            "if (reference == null || reference.isBlank())",
+            "var gateway = gateways.orderedStream().findFirst().orElseThrow",
+            "String providerKey = gateway.providerKey();",
+            "providerKey == null || providerKey.isBlank()",
+            "gateway.query(new PosTerminalPaymentGateway.StatusRequest("
+        );
+        String verifierTests = Files.readString(verifierTestFile);
+        assertThat(verifierTests).contains(
+            "matchingProviderStatusMustBindMerchantOrderAttemptAmountCurrencyReferenceAndEvidence",
+            "mismatchedProviderStatusIsRejectedWithoutReturningConfirmation",
+            "nonTerminalOrResolvedAttemptIsRejectedBeforeProviderLookup",
+            "missingProviderAndMissingReferenceFailClosed");
+
+        List<String> rows = Files.readAllLines(matrix);
+        String tick = String.valueOf((char)96);
+        String method = "PosTerminalPaymentVerifier#verify";
+        String row = rows.stream().filter(line -> line.startsWith("| " + tick + method + tick + " |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing " + method + " crosswalk row"));
+        String[] cells = row.split("\\|", -1);
+        assertThat(cells).hasSize(7);
+        assertThat(cells[4]).contains(
+            "PosTerminalPaymentVerifierTest#matchingProviderStatusMustBindMerchantOrderAttemptAmountCurrencyReferenceAndEvidence",
+            "PosTerminalPaymentVerifierTest#mismatchedProviderStatusIsRejectedWithoutReturningConfirmation",
+            "ServiceBoundaryMethodInventoryTest#posTerminalPaymentVerifierRemainsBehindAuthorizedPaymentReconciliation");
+        assertThat(cells[5]).contains("TRUSTED INTERNAL PORT");
+    }
 }

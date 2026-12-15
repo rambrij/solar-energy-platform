@@ -76,6 +76,28 @@ class RuntimeAuthorizationPersistedRoleTest {
 
     @BeforeEach
     void seedPersistedViewOnlyActor() {
+        String shiftReviewSession = "runtime-pos-shift-review-session";
+        String[] shiftReviewUsers = {
+            "runtime.pos.shift.reviewer@example.test",
+            "runtime.pos.shift.wrongregister@example.test",
+            "runtime.pos.shift.unassigned@example.test",
+            "runtime.pos.shift.branchb@example.test"
+        };
+        // This fixture replaces both test tenants below. Clear all of their audit rows,
+        // including cashier-owned POS movement/close rows from the persisted shift scenario.
+        MySqlPosFixtureCleanup.clearAudit(db, "DELETE FROM pos_audit WHERE tenant_id IN (91001,91002)");
+        db.update("DELETE FROM pos_shift_reviews WHERE tenant_id=91001 AND session_id=?", shiftReviewSession);
+        db.update("DELETE FROM pos_cash_movements WHERE tenant_id=91001 AND session_id=?", shiftReviewSession);
+        db.update("DELETE FROM pos_sessions WHERE id=?", shiftReviewSession);
+        for (String username : shiftReviewUsers) {
+            db.update("DELETE FROM identity_refresh_tokens WHERE username=?", username);
+            db.update("DELETE FROM employee_register_assignments WHERE username=?", username);
+            db.update("DELETE FROM employee_role_assignments WHERE username=?", username);
+        }
+        db.update("DELETE FROM employees WHERE username IN (?,?,?,?)", (Object[]) shiftReviewUsers);
+        db.update("DELETE FROM users WHERE username IN (?,?,?,?)", (Object[]) shiftReviewUsers);
+        db.update("DELETE FROM vendor_role_permissions WHERE role_id IN (SELECT id FROM vendor_roles WHERE tenant_id=91001 AND role_key='runtime-pos-shift-reviewer')");
+        db.update("DELETE FROM vendor_roles WHERE tenant_id=91001 AND role_key='runtime-pos-shift-reviewer'");
         db.update("DELETE FROM inventory_receipts WHERE id IN ('runtime-stock-receipt-branch-a','runtime-stock-receipt-branch-b')");
         db.update("DELETE FROM vendor_payment_account_events WHERE account_id IN (SELECT id FROM vendor_payment_accounts WHERE provider_key IN ('RUNTIME-GAP-P006','RUNTIME-FOREIGN-GAP-P006'))");
         db.update("DELETE FROM vendor_payment_accounts WHERE provider_key IN ('RUNTIME-GAP-P006','RUNTIME-FOREIGN-GAP-P006')");
@@ -111,7 +133,7 @@ class RuntimeAuthorizationPersistedRoleTest {
         // Remove tender attempts and their orders before deleting their referenced sessions.
         db.update("DELETE FROM vendor_payment_attempts WHERE tenant_id=91001 AND order_id IN ('runtime-pos-tender-branch-a','runtime-pos-tender-branch-b')");
         db.update("DELETE FROM orders WHERE id IN ('runtime-pos-tender-branch-a','runtime-pos-tender-branch-b','runtime-assigned-pos-draft','runtime-unassigned-pos-draft')");
-        db.update("DELETE FROM pos_sessions WHERE id IN ('runtime-assigned-session','runtime-unassigned-session','runtime-branch-b-payment-session')");
+        db.update("DELETE FROM pos_sessions WHERE id IN ('runtime-assigned-session','runtime-unassigned-session','runtime-branch-b-payment-session','runtime-pos-shift-review-session')");
         db.update("DELETE FROM employee_register_assignments WHERE tenant_id=91001 AND register_id IN (910910011,910910012,910910013)");
         db.update("DELETE FROM registers WHERE id IN (910910011,910910012,910910013)");
         db.update("DELETE FROM pos_stock_locations WHERE tenant_id=91001 AND branch_id=91001");
@@ -879,6 +901,31 @@ class RuntimeAuthorizationPersistedRoleTest {
         long roleId = db.queryForObject(
             "SELECT id FROM vendor_roles WHERE tenant_id=91001 AND role_key='runtime-matrix-viewer'",
             Long.class);
+        String manager = "runtime.installation.manager@example.test";
+        String managerPassword = "RuntimeInstallationManagerPassword!2026";
+        long managerUserId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM users", Long.class);
+        db.update("INSERT INTO users(id,username,password_hash,enabled) VALUES(?,?,?,TRUE)",
+            managerUserId, manager, passwords.encode(managerPassword));
+        db.update("INSERT INTO employees(username,tenant_id,branch_id,enabled) VALUES(?,91001,91001,TRUE)",
+            manager);
+        db.update("""
+            INSERT INTO vendor_roles(tenant_id,role_key,display_name,active,created_by,updated_by)
+            VALUES(91001,'runtime-installation-assignment-manager','Runtime installation assignment manager',TRUE,?,?)
+            """, USER, USER);
+        long managerRoleId = db.queryForObject(
+            "SELECT id FROM vendor_roles WHERE tenant_id=91001 AND role_key='runtime-installation-assignment-manager'",
+            Long.class);
+        db.update("""
+            INSERT INTO vendor_role_permissions(tenant_id,role_id,permission,created_by)
+            VALUES(91001,?,'INSTALLATION_VIEW',?),(91001,?,'INSTALLATION_ASSIGN',?)
+            """, managerRoleId, USER, managerRoleId, USER);        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM vendor_role_permissions WHERE tenant_id=91001 AND role_id=?",
+            Long.class, managerRoleId)).isEqualTo(2L);
+        db.update("""
+            INSERT INTO employee_role_assignments(tenant_id,branch_id,username,role_id,active,assigned_by)
+            VALUES(91001,91001,?,?,TRUE,?)
+            """, manager, managerRoleId, USER);
+
         db.update("""
             INSERT INTO employee_role_assignments(tenant_id,branch_id,username,role_id,active,assigned_by)
             VALUES(91001,91001,?,?,TRUE,?)
@@ -935,6 +982,7 @@ class RuntimeAuthorizationPersistedRoleTest {
 
         String primaryToken = bearerToken();
         String peerToken = bearerToken(peer, peerPassword);
+        String managerToken = bearerToken(manager, managerPassword);
 
         JsonNode primaryList = json.readTree(mvc.perform(get("/api/v1/vendor/installations")
                 .header("Authorization", "Bearer " + primaryToken))
@@ -960,6 +1008,73 @@ class RuntimeAuthorizationPersistedRoleTest {
         mvc.perform(get("/api/v1/vendor/installations/" + primaryJobId)
                 .header("Authorization", "Bearer " + peerToken))
             .andExpect(status().isNotFound());
+        String transferToPeer = json.writeValueAsString(Map.of(
+            "expectedVersion", 0L,
+            "assignedTo", peer,
+            "scheduledAt", scheduled.toInstant().toString(),
+            "reason", "Persisted same-role installation assignment transfer"));
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch(
+                "/api/v1/vendor/installations/" + primaryJobId + "/assignment")
+                .with(csrf()).header("Authorization", "Bearer " + managerToken)
+                .contentType(APPLICATION_JSON).content(transferToPeer))
+            .andExpect(status().isOk());
+        assertThat(db.queryForObject(
+            "SELECT assigned_to FROM installation_jobs WHERE tenant_id=91001 AND id=?",
+            String.class, primaryJobId)).isEqualTo(peer);
+        assertThat(db.queryForObject(
+            "SELECT version FROM installation_jobs WHERE tenant_id=91001 AND id=?",
+            Long.class, primaryJobId)).isEqualTo(1L);
+
+        JsonNode previousOwnerList = json.readTree(mvc.perform(get("/api/v1/vendor/installations")
+                .header("Authorization", "Bearer " + primaryToken))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(previousOwnerList).isEmpty();
+        JsonNode newOwnerList = json.readTree(mvc.perform(get("/api/v1/vendor/installations")
+                .header("Authorization", "Bearer " + peerToken))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(newOwnerList).hasSize(2);
+        assertThat(newOwnerList.toString()).contains(Long.toString(primaryJobId), Long.toString(peerJobId));
+        mvc.perform(get("/api/v1/vendor/installations/" + primaryJobId)
+                .header("Authorization", "Bearer " + primaryToken))
+            .andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/vendor/installations/" + primaryJobId)
+                .header("Authorization", "Bearer " + peerToken))
+            .andExpect(status().isOk());
+
+        String restoreOwner = json.writeValueAsString(Map.of(
+            "expectedVersion", 1L,
+            "assignedTo", USER,
+            "scheduledAt", scheduled.toInstant().toString(),
+            "reason", "Restore original installation assignment after selector transfer"));
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch(
+                "/api/v1/vendor/installations/" + primaryJobId + "/assignment")
+                .with(csrf()).header("Authorization", "Bearer " + managerToken)
+                .contentType(APPLICATION_JSON).content(restoreOwner))
+            .andExpect(status().isOk());
+        assertThat(db.queryForObject(
+            "SELECT assigned_to FROM installation_jobs WHERE tenant_id=91001 AND id=?",
+            String.class, primaryJobId)).isEqualTo(USER);
+        assertThat(db.queryForObject(
+            "SELECT version FROM installation_jobs WHERE tenant_id=91001 AND id=?",
+            Long.class, primaryJobId)).isEqualTo(2L);
+
+        JsonNode restoredPrimaryList = json.readTree(mvc.perform(get("/api/v1/vendor/installations")
+                .header("Authorization", "Bearer " + primaryToken))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        JsonNode restoredPeerList = json.readTree(mvc.perform(get("/api/v1/vendor/installations")
+                .header("Authorization", "Bearer " + peerToken))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(restoredPrimaryList).hasSize(1);
+        assertThat(restoredPrimaryList.get(0).path("id").asLong()).isEqualTo(primaryJobId);
+        assertThat(restoredPeerList).hasSize(1);
+        assertThat(restoredPeerList.get(0).path("id").asLong()).isEqualTo(peerJobId);
+        mvc.perform(get("/api/v1/vendor/installations/" + primaryJobId)
+                .header("Authorization", "Bearer " + primaryToken))
+            .andExpect(status().isOk());
+        mvc.perform(get("/api/v1/vendor/installations/" + primaryJobId)
+                .header("Authorization", "Bearer " + peerToken))
+            .andExpect(status().isNotFound());
+
     }
 
     @Test
@@ -1973,6 +2088,7 @@ class RuntimeAuthorizationPersistedRoleTest {
         String peer = "runtime.report.export.branch.peer@example.test";
         String peerPassword = "RuntimeReportExportPeerPassword!2026";
         long peerUserId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM users", Long.class);
+
         db.update("INSERT INTO users(id,username,password_hash,enabled) VALUES(?,?,?,TRUE)",
             peerUserId, peer, passwords.encode(peerPassword));
         db.update("INSERT INTO employees(username,tenant_id,branch_id,enabled) VALUES(?,91001,91003,TRUE)", peer);
@@ -2000,6 +2116,32 @@ class RuntimeAuthorizationPersistedRoleTest {
         Long roleId = db.queryForObject(
             "SELECT id FROM vendor_roles WHERE tenant_id=91001 AND role_key='runtime-matrix-viewer'",
             Long.class);
+        assertThat(db.queryForObject("""
+            SELECT COUNT(*) FROM vendor_role_permissions
+            WHERE tenant_id=91001 AND role_id=?
+              AND permission IN ('POS_REPORT_VIEW','POS_CASHIER_REPORT_VIEW')
+            """, Integer.class, roleId)).isEqualTo(2);
+
+        db.update("""
+            INSERT INTO employee_role_assignments(tenant_id,branch_id,username,role_id,active,assigned_by)
+            VALUES(91001,91003,?,?,TRUE,?)
+            """, peer, roleId, USER);
+        db.update("""
+            INSERT INTO employee_register_assignments(tenant_id,branch_id,username,register_id,active,assigned_by)
+            VALUES(91001,91003,?,910910015,TRUE,?)
+            """, peer, USER);
+
+        String unassigned = "runtime.report.export.branch.unassigned@example.test";
+        String unassignedPassword = "RuntimeReportExportUnassignedPassword!2026";
+        long unassignedUserId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM users", Long.class);
+        db.update("INSERT INTO users(id,username,password_hash,enabled) VALUES(?,?,?,TRUE)",
+            unassignedUserId, unassigned, passwords.encode(unassignedPassword));
+        db.update("INSERT INTO employees(username,tenant_id,branch_id,enabled) VALUES(?,91001,91003,TRUE)", unassigned);
+        db.update("""
+            INSERT INTO employee_role_assignments(tenant_id,branch_id,username,role_id,active,assigned_by)
+            VALUES(91001,91003,?,?,TRUE,?)
+            """, unassigned, roleId, USER);
+
         db.update("""
             INSERT INTO vendor_role_permissions(tenant_id,role_id,permission,created_by)
             VALUES(91001,?,'POS_REPORT_EXPORT',?)
@@ -2039,6 +2181,72 @@ class RuntimeAuthorizationPersistedRoleTest {
             new BigDecimal("125.00"), new BigDecimal("125.00"), new BigDecimal("125.00"));
         db.update(insertItem, orderB, productB, "Branch B secret export product",
             new BigDecimal("975.00"), new BigDecimal("975.00"), new BigDecimal("975.00"));
+
+        String branchAToken = bearerToken();
+        String branchBToken = bearerToken(peer, peerPassword);
+        String unassignedToken = bearerToken(unassigned, unassignedPassword);
+
+        JsonNode branchASalesReport = json.readTree(mvc.perform(get("/api/v1/vendor/pos/reports/sales")
+                .param("from", reportDay.toString()).param("to", reportDay.toString())
+                .param("channel", "IN_STORE")
+                .header("Authorization", "Bearer " + branchAToken)
+                .header("X-Tenant-ID", "91002").header("X-Branch-ID", "91003"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(branchASalesReport.path("branchId").asLong()).isEqualTo(91001);
+        assertThat(branchASalesReport.path("totals").path("paidOrders").asLong()).isEqualTo(1L);
+        assertThat(branchASalesReport.path("totals").path("sales").decimalValue())
+            .isEqualByComparingTo("125.00");
+        assertThat(branchASalesReport.toString()).doesNotContain("975.00");
+
+        JsonNode branchBSalesReport = json.readTree(mvc.perform(get("/api/v1/vendor/pos/reports/sales")
+                .param("from", reportDay.toString()).param("to", reportDay.toString())
+                .param("channel", "IN_STORE")
+                .header("Authorization", "Bearer " + branchBToken)
+                .header("X-Tenant-ID", "91002").header("X-Branch-ID", "91001"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(branchBSalesReport.path("branchId").asLong()).isEqualTo(91003);
+        assertThat(branchBSalesReport.path("totals").path("paidOrders").asLong()).isEqualTo(1L);
+        assertThat(branchBSalesReport.path("totals").path("sales").decimalValue())
+            .isEqualByComparingTo("975.00");
+        assertThat(branchBSalesReport.toString()).doesNotContain("125.00");
+
+        JsonNode branchACashierReport = json.readTree(mvc.perform(get("/api/v1/vendor/pos/reports/cashier-sales")
+                .param("from", reportDay.toString()).param("to", reportDay.toString())
+                .param("page", "0").param("size", "12")
+                .header("Authorization", "Bearer " + branchAToken)
+                .header("X-Tenant-ID", "91002").header("X-Branch-ID", "91003"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(branchACashierReport.path("branchId").asLong()).isEqualTo(91001);
+        assertThat(branchACashierReport.path("pageTotals").path("sales").decimalValue())
+            .isEqualByComparingTo("125.00");
+        assertThat(branchACashierReport.path("items")).hasSize(1);
+        assertThat(branchACashierReport.path("items").get(0).path("cashier").asText()).isEqualTo(USER);
+        assertThat(branchACashierReport.toString()).doesNotContain(peer, orderB, "975.00");
+
+        JsonNode branchBCashierReport = json.readTree(mvc.perform(get("/api/v1/vendor/pos/reports/cashier-sales")
+                .param("from", reportDay.toString()).param("to", reportDay.toString())
+                .param("page", "0").param("size", "12")
+                .header("Authorization", "Bearer " + branchBToken)
+                .header("X-Tenant-ID", "91002").header("X-Branch-ID", "91001"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(branchBCashierReport.path("branchId").asLong()).isEqualTo(91003);
+        assertThat(branchBCashierReport.path("pageTotals").path("sales").decimalValue())
+            .isEqualByComparingTo("975.00");
+        assertThat(branchBCashierReport.path("items")).hasSize(1);
+        assertThat(branchBCashierReport.path("items").get(0).path("cashier").asText()).isEqualTo(peer);
+        assertThat(branchBCashierReport.toString()).doesNotContain(USER, orderA, "125.00");
+
+        mvc.perform(get("/api/v1/vendor/pos/reports/sales")
+                .param("from", reportDay.toString()).param("to", reportDay.toString())
+                .param("channel", "IN_STORE")
+                .header("Authorization", "Bearer " + unassignedToken))
+            .andExpect(status().isForbidden());
+        mvc.perform(get("/api/v1/vendor/pos/reports/cashier-sales")
+                .param("from", reportDay.toString()).param("to", reportDay.toString())
+                .param("page", "0").param("size", "12")
+                .header("Authorization", "Bearer " + unassignedToken))
+            .andExpect(status().isForbidden());
+
 
         String request = json.writeValueAsString(Map.of(
             "from", reportDay.toString(),
@@ -2217,6 +2425,22 @@ class RuntimeAuthorizationPersistedRoleTest {
         String cashierB = "runtime.refund.selector.cashier.b@example.test";
         String requesterB = "runtime.refund.selector.requester.b@example.test";
         String password = "RuntimeRefundSelectorPassword!2026";
+        String customerA = "runtime.refund.selector.customer.a@example.test";
+        String customerB = "runtime.refund.selector.customer.b@example.test";
+        String customerPassword = "RuntimeRefundSelectorCustomerPassword!2026";
+        long customerAUserId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM users", Long.class);
+        db.update("INSERT INTO users(id,username,password_hash,enabled) VALUES(?,?,?,TRUE)",
+            customerAUserId, customerA, passwords.encode(customerPassword));
+        long customerAProfileId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM customer_profiles", Long.class);
+        db.update("INSERT INTO customer_profiles(id,user_id,display_name) VALUES(?,?,?)",
+            customerAProfileId, customerAUserId, "Runtime refund history Customer A");
+        long customerBUserId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM users", Long.class);
+        db.update("INSERT INTO users(id,username,password_hash,enabled) VALUES(?,?,?,TRUE)",
+            customerBUserId, customerB, passwords.encode(customerPassword));
+        long customerBProfileId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM customer_profiles", Long.class);
+        db.update("INSERT INTO customer_profiles(id,user_id,display_name) VALUES(?,?,?)",
+            customerBProfileId, customerBUserId, "Runtime refund history Customer B");
+
         for (String username : List.of(requesterA, cashierB, requesterB)) {
             long id = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM users", Long.class);
             db.update("INSERT INTO users(id,username,password_hash,enabled) VALUES(?,?,?,TRUE)",
@@ -2281,6 +2505,11 @@ class RuntimeAuthorizationPersistedRoleTest {
         db.update(insertOrder, orderB, 91001L, 91003L, cashierB, "runtime-refund-selector-cashier-b",
             "refund-selector-order-b-" + UUID.randomUUID(), "b".repeat(64), new BigDecimal("990.00"),
             new BigDecimal("990.00"), 9912102L, java.sql.Timestamp.from(createdAt), 91003L);
+
+        db.update("UPDATE orders SET customer_id=? WHERE tenant_id=91001 AND id=?",
+            customerAProfileId, orderA);
+        db.update("UPDATE orders SET customer_id=? WHERE tenant_id=91001 AND id=?",
+            customerBProfileId, orderB);
 
         String insertOrderItem = """
             INSERT INTO order_items(tenant_id,order_id,product_id,name,quantity,price,tax_rate,tax,total,
@@ -2355,6 +2584,8 @@ class RuntimeAuthorizationPersistedRoleTest {
 
         String token = bearerToken();
         String branchBToken = bearerToken(cashierB, password);
+        String customerTokenA = bearerToken(customerA, customerPassword);
+        String customerTokenB = bearerToken(customerB, customerPassword);
         mvc.perform(get("/api/v1/vendor/pos/returns/" + returnA)
                 .header("Authorization", "Bearer " + token))
             .andExpect(status().isOk());
@@ -2452,6 +2683,69 @@ class RuntimeAuthorizationPersistedRoleTest {
             SELECT COUNT(*) FROM pos_return_events
             WHERE tenant_id=91001 AND return_id=? AND action='REFUND_COPY'
             """, Integer.class, returnB)).isZero();
+        int returnRowsBeforeCustomerReads = db.queryForObject(
+            "SELECT COUNT(*) FROM pos_returns WHERE tenant_id=91001 AND id IN (?,?)",
+            Integer.class, returnA, returnB);
+        int returnItemRowsBeforeCustomerReads = db.queryForObject(
+            "SELECT COUNT(*) FROM pos_return_items WHERE tenant_id=91001 AND return_id IN (?,?)",
+            Integer.class, returnA, returnB);
+        int cashRefundRowsBeforeCustomerReads = db.queryForObject(
+            "SELECT COUNT(*) FROM pos_cash_refunds WHERE tenant_id=91001 AND return_id IN (?,?)",
+            Integer.class, returnA, returnB);
+
+        JsonNode customerAHistory = json.readTree(mvc.perform(
+                get("/api/v1/customer/orders/" + orderA + "/returns")
+                    .header("Authorization", "Bearer " + customerTokenA)
+                    .header("X-Tenant-ID", "91003").header("X-Tenant-Id", "91003"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(customerAHistory.path("orderId").asText()).isEqualTo(orderA);
+        assertThat(customerAHistory.path("returns")).hasSize(1);
+        JsonNode customerAReturn = customerAHistory.path("returns").get(0);
+        assertThat(customerAReturn.path("id").asText()).isEqualTo(returnA);
+        assertThat(customerAReturn.path("state").asText()).isEqualTo("INSPECTED");
+        assertThat(customerAReturn.path("cashRefundStatus").asText()).isEqualTo("PAID");
+        assertThat(customerAReturn.path("cashRefundAmount").decimalValue()).isEqualByComparingTo("110.00");
+        assertThat(customerAReturn.path("items").get(0).path("name").asText())
+            .isEqualTo("Branch A refund selector product");
+        assertThat(customerAHistory.toString())
+            .doesNotContain(returnB, orderB, "BRANCH-B-SECRET", requesterA, USER,
+                "runtime-refund-selector-requester-a", "Independent approval", "Receipt verified");
+
+        JsonNode customerBHistory = json.readTree(mvc.perform(
+                get("/api/v1/customer/orders/" + orderB + "/returns")
+                    .header("Authorization", "Bearer " + customerTokenB)
+                    .header("X-Tenant-ID", "91001").header("X-Tenant-Id", "91001"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(customerBHistory.path("orderId").asText()).isEqualTo(orderB);
+        assertThat(customerBHistory.path("returns")).hasSize(1);
+        JsonNode customerBReturn = customerBHistory.path("returns").get(0);
+        assertThat(customerBReturn.path("id").asText()).isEqualTo(returnB);
+        assertThat(customerBReturn.path("cashRefundStatus").asText()).isEqualTo("PAID");
+        assertThat(customerBReturn.path("cashRefundAmount").decimalValue()).isEqualByComparingTo("990.00");
+        assertThat(customerBReturn.path("items").get(0).path("name").asText())
+            .isEqualTo("BRANCH-B-SECRET refund selector product");
+        assertThat(customerBHistory.toString())
+            .doesNotContain(returnA, orderA, requesterB, cashierB, USER, "Independent approval", "Receipt verified");
+
+        mvc.perform(get("/api/v1/customer/orders/" + orderB + "/returns")
+                .header("Authorization", "Bearer " + customerTokenA)
+                .header("X-Tenant-ID", "91001").header("X-Tenant-Id", "91001"))
+            .andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/customer/orders/" + orderA + "/returns")
+                .header("Authorization", "Bearer " + customerTokenB)
+                .header("X-Tenant-ID", "91003").header("X-Tenant-Id", "91003"))
+            .andExpect(status().isNotFound());
+
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM pos_returns WHERE tenant_id=91001 AND id IN (?,?)",
+            Integer.class, returnA, returnB)).isEqualTo(returnRowsBeforeCustomerReads);
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM pos_return_items WHERE tenant_id=91001 AND return_id IN (?,?)",
+            Integer.class, returnA, returnB)).isEqualTo(returnItemRowsBeforeCustomerReads);
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM pos_cash_refunds WHERE tenant_id=91001 AND return_id IN (?,?)",
+            Integer.class, returnA, returnB)).isEqualTo(cashRefundRowsBeforeCustomerReads);
+
     }
 
 
@@ -4617,6 +4911,14 @@ class RuntimeAuthorizationPersistedRoleTest {
                    'Runtime cross-vendor quotation ownership evidence',?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,0)
             """,quotationASecondVendor,validUntil,quotationVendorB);
 
+        db.update("""
+            INSERT INTO quotation_revisions
+                (tenant_id,quotation_id,revision_number,status,currency,valid_until,
+                 subtotal,tax_total,total,terms,created_by,created_at,sent_at,version)
+            VALUES(91001,?,2,'DRAFT','INR',?,100.00,0.00,100.00,
+                   'Runtime draft quotation document lifecycle evidence',?,CURRENT_TIMESTAMP,NULL,0)
+            """, quotationA, validUntil, USER);
+
         String vendorToken = bearerToken();
         String peerToken = bearerToken(peer, peerPassword);
         String customerTokenA = bearerToken(customerA, customerPasswordA);
@@ -4676,6 +4978,60 @@ class RuntimeAuthorizationPersistedRoleTest {
             WHERE (tenant_id=91001 AND quotation_id IN (?,?))
                OR (tenant_id=91002 AND quotation_id=?)
             """,Long.class,quotationA,quotationB,quotationASecondVendor);
+
+        // A valid owned SENT revision reaches the document renderer boundary.
+        // The fixture intentionally has no quotation lines, so the service returns
+        // 409 before rendering or QUOTATION_DOCUMENT_VIEWED audit persistence.
+        mvc.perform(get("/api/v1/vendor/quotations/" + quotationA + "/revisions/1/document")
+                .header("Authorization", "Bearer " + vendorToken))
+            .andExpect(status().isConflict());
+        mvc.perform(get("/api/v1/vendor/quotations/" + quotationB + "/revisions/1/document")
+                .header("Authorization", "Bearer " + peerToken))
+            .andExpect(status().isConflict());
+        mvc.perform(get("/api/v1/customer/quotations/" + quotationA + "/revisions/1/document")
+                .header("Authorization", "Bearer " + customerTokenA)
+                .header("X-Tenant-ID", "91002").header("X-Tenant-Id", "91002"))
+            .andExpect(status().isConflict());
+        mvc.perform(get("/api/v1/customer/quotations/" + quotationASecondVendor + "/revisions/1/document")
+                .header("Authorization", "Bearer " + customerTokenA)
+                .header("X-Tenant-ID", "91001").header("X-Tenant-Id", "91001"))
+            .andExpect(status().isConflict());
+        mvc.perform(get("/api/v1/customer/quotations/" + quotationB + "/revisions/1/document")
+                .header("Authorization", "Bearer " + customerTokenB)
+                .header("X-Tenant-ID", "91002").header("X-Tenant-Id", "91002"))
+            .andExpect(status().isConflict());
+
+        // Foreign customer, unassigned same-role peer and foreign tenant selectors
+        // remain indistinguishable from absent resources.
+        mvc.perform(get("/api/v1/vendor/quotations/" + quotationA + "/revisions/1/document")
+                .header("Authorization", "Bearer " + peerToken))
+            .andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/vendor/quotations/" + quotationB + "/revisions/1/document")
+                .header("Authorization", "Bearer " + vendorToken))
+            .andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/vendor/quotations/" + quotationASecondVendor + "/revisions/1/document")
+                .header("Authorization", "Bearer " + vendorToken))
+            .andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/customer/quotations/" + quotationB + "/revisions/1/document")
+                .header("Authorization", "Bearer " + customerTokenA)
+                .header("X-Tenant-ID", "91001").header("X-Tenant-Id", "91001"))
+            .andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/customer/quotations/" + quotationA + "/revisions/1/document")
+                .header("Authorization", "Bearer " + customerTokenB)
+                .header("X-Tenant-ID", "91001").header("X-Tenant-Id", "91001"))
+            .andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/customer/quotations/" + quotationASecondVendor + "/revisions/1/document")
+                .header("Authorization", "Bearer " + customerTokenB)
+                .header("X-Tenant-ID", "91002").header("X-Tenant-Id", "91002"))
+            .andExpect(status().isNotFound());
+
+        // DRAFT revisions are not downloadable even by the assigned vendor or owner.
+        mvc.perform(get("/api/v1/vendor/quotations/" + quotationA + "/revisions/2/document")
+                .header("Authorization", "Bearer " + vendorToken))
+            .andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/customer/quotations/" + quotationA + "/revisions/2/document")
+                .header("Authorization", "Bearer " + customerTokenA))
+            .andExpect(status().isNotFound());
         mvc.perform(post("/api/v1/customer/quotations/" + quotationB + "/revisions/1/decision")
                 .with(csrf()).header("Authorization", "Bearer " + customerTokenA)
                 .contentType(APPLICATION_JSON)
@@ -6342,5 +6698,506 @@ class RuntimeAuthorizationPersistedRoleTest {
             Long.class,transferId)).isEqualTo(3);
     }
 
+
+    @Test
+    // GAP01-POS-DRAWER-SHIFT-LIFECYCLE: live role/register revocation, branch/register peers, drawer and maker-checker review.
+    void persistedPosShiftAndDrawerSelectorsStayInsideAssignedTenantBranchAndRegisterResources() throws Exception {
+        String sessionId = "runtime-pos-shift-review-session";
+        String owner = USER;
+        String reviewer = "runtime.pos.shift.reviewer@example.test";
+        String wrongRegisterReviewer = "runtime.pos.shift.wrongregister@example.test";
+        String unassignedReviewer = "runtime.pos.shift.unassigned@example.test";
+        String branchReviewer = "runtime.pos.shift.branchb@example.test";
+        String reviewerPassword = "RuntimePosShiftReviewerPassword!2026";
+        String roleKey = "runtime-pos-shift-reviewer";
+        String closeRequestId = "11111111-1111-4111-8111-111111111111";
+
+        // Branch B shares the tenant and role catalogue, but not the branch's
+        // register, session, drawer or variance-review selectors.
+        db.update("INSERT INTO branches(id,tenant_id,name) VALUES(91003,91001,'Runtime Shift Review Branch B')");
+        db.update("""
+            INSERT INTO pos_stock_locations(tenant_id,branch_id,stock_location_id,location_code,display_name,active)
+            VALUES(91001,91001,91001,'POS_DEFAULT','Runtime shift review branch A',TRUE),
+                  (91001,91003,91003,'POS_DEFAULT','Runtime shift review branch B',TRUE)
+            """);
+        db.update("INSERT INTO registers(id,tenant_id,branch_id) VALUES(910910011,91001,91001),(910910012,91001,91001),(910910013,91001,91003)");
+
+        Long ownerRoleId = db.queryForObject(
+            "SELECT id FROM vendor_roles WHERE tenant_id=91001 AND role_key='runtime-matrix-viewer'",
+            Long.class);
+        for (String permission : List.of("POS_SESSION_CLOSE", "POS_CASH_IN", "POS_SHIFT_VARIANCE_APPROVE")) {
+            db.update("""
+                INSERT INTO vendor_role_permissions(tenant_id,role_id,permission,created_by)
+                VALUES(91001,?,?,?)
+                """, ownerRoleId, permission, USER);
+        }
+
+        db.update("""
+            INSERT INTO vendor_roles(tenant_id,role_key,display_name,active,created_by,updated_by)
+            VALUES(91001,?,'Runtime persisted POS shift reviewer',TRUE,?,?)
+            """, roleKey, USER, USER);
+        long reviewerRoleId = db.queryForObject(
+            "SELECT id FROM vendor_roles WHERE tenant_id=91001 AND role_key=?",
+            Long.class, roleKey);
+        for (String permission : List.of("POS_VIEW", "POS_SHIFT_VARIANCE_APPROVE")) {
+            db.update("""
+                INSERT INTO vendor_role_permissions(tenant_id,role_id,permission,created_by)
+                VALUES(91001,?,?,?)
+                """, reviewerRoleId, permission, USER);
+        }
+
+        // Three reviewers share the exact same persisted role but have
+        // different resource scope: assigned register, wrong register, and
+        // no register. A fourth reviewer is assigned on another branch.
+        for (String username : List.of(reviewer, wrongRegisterReviewer, unassignedReviewer, branchReviewer)) {
+            long userId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM users", Long.class);
+            db.update("INSERT INTO users(id,username,password_hash,enabled) VALUES(?,?,?,TRUE)",
+                userId, username, passwords.encode(reviewerPassword));
+            long branchId = username.equals(branchReviewer) ? 91003L : 91001L;
+            db.update("INSERT INTO employees(username,tenant_id,branch_id,enabled) VALUES(?,91001,?,TRUE)",
+                username, branchId);
+            db.update("""
+                INSERT INTO employee_role_assignments(tenant_id,branch_id,username,role_id,active,assigned_by)
+                VALUES(91001,?,?,?,TRUE,?)
+                """, branchId, username, reviewerRoleId, USER);
+        }
+
+        db.update("""
+            INSERT INTO employee_register_assignments(tenant_id,branch_id,username,register_id,active,assigned_by)
+            VALUES(91001,91001,?,910910011,TRUE,?),
+                  (91001,91001,?,910910012,TRUE,?),
+                  (91001,91003,?,910910013,TRUE,?)
+            """, owner, USER, wrongRegisterReviewer, USER, branchReviewer, USER);
+        db.update("""
+            INSERT INTO employee_register_assignments(tenant_id,branch_id,username,register_id,active,assigned_by)
+            VALUES(91001,91001,?,910910011,TRUE,?)
+            """, reviewer, USER);
+
+        db.update("""
+            INSERT INTO pos_sessions(id,tenant_id,branch_id,cashier,register_id,state,opening_float)
+            VALUES(?,91001,91001,?,910910011,'OPEN',100.00)
+            """, sessionId, owner);
+
+        String ownerToken = bearerToken(owner, PASSWORD);
+        String reviewerToken = bearerToken(reviewer, reviewerPassword);
+        String wrongRegisterToken = bearerToken(wrongRegisterReviewer, reviewerPassword);
+        String unassignedToken = bearerToken(unassignedReviewer, reviewerPassword);
+        String branchToken = bearerToken(branchReviewer, reviewerPassword);
+
+        String movementPath = "/api/v1/vendor/pos/sessions/" + sessionId + "/cash-movements";
+        String movementKey = "runtime-shift-cash-in-001";
+        String movementBody = json.writeValueAsString(Map.of(
+            "type", "CASH_IN", "amount", new BigDecimal("25.00"), "reason", "Persisted shift test float"));
+        mvc.perform(post(movementPath).with(csrf())
+                .header("Authorization", "Bearer " + ownerToken)
+                .header("Idempotency-Key", movementKey)
+                .header("X-Tenant-ID", "91002")
+                .header("X-Branch-ID", "91003")
+                .contentType(APPLICATION_JSON).content(movementBody))
+            .andExpect(status().isOk());
+        JsonNode preCloseDrawer = json.readTree(mvc.perform(get(
+                "/api/v1/vendor/pos/sessions/" + sessionId + "/reconciliation")
+                .header("Authorization", "Bearer " + ownerToken))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(preCloseDrawer.path("openingFloat").decimalValue()).isEqualByComparingTo("100.00");
+        assertThat(preCloseDrawer.path("cashIn").decimalValue()).isEqualByComparingTo("25.00");
+        assertThat(preCloseDrawer.path("expectedCash").decimalValue()).isEqualByComparingTo("125.00");
+
+        String closePath = "/api/v1/vendor/pos/sessions/" + sessionId + "/close";
+        String reviewPath = "/api/v1/vendor/pos/sessions/" + sessionId + "/approve-variance";
+        String pendingPath = "/api/v1/vendor/pos/sessions/pending-variances";
+        String reviewBody = json.writeValueAsString(Map.of(
+            "requestId", closeRequestId, "reason", "Independent persisted supervisor count"));
+        mvc.perform(post(closePath).with(csrf())
+                .header("Authorization", "Bearer " + ownerToken)
+                .contentType(APPLICATION_JSON)
+                .content(json.writeValueAsString(Map.of(
+                    "countedCash", new BigDecimal("130.00"),
+                    "reason", "Counted drawer differs from expected",
+                    "requestId", closeRequestId))))
+            .andExpect(status().isOk());
+        assertThat(db.queryForObject(
+            "SELECT state FROM pos_sessions WHERE tenant_id=91001 AND branch_id=91001 AND id=?",
+            String.class, sessionId)).isEqualTo("CLOSING");
+        assertThat(db.queryForObject(
+            "SELECT cash_variance FROM pos_sessions WHERE tenant_id=91001 AND id=?",
+            BigDecimal.class, sessionId)).isEqualByComparingTo("5.00");
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM pos_shift_reviews WHERE tenant_id=91001 AND session_id=?",
+            Long.class, sessionId)).isZero();
+
+        // The cashier holds the review grant but cannot approve their own
+        // count. The denial must leave the frozen request and review ledger intact.
+        mvc.perform(post(reviewPath).with(csrf())
+                .header("Authorization", "Bearer " + ownerToken)
+                .contentType(APPLICATION_JSON).content(reviewBody))
+            .andExpect(status().isForbidden());
+
+        JsonNode exactReviewerQueue = json.readTree(mvc.perform(get(pendingPath)
+                .header("Authorization", "Bearer " + reviewerToken))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(exactReviewerQueue.size()).isEqualTo(1);
+        assertThat(exactReviewerQueue.get(0).path("sessionId").asText()).isEqualTo(sessionId);
+
+        JsonNode wrongRegisterQueue = json.readTree(mvc.perform(get(pendingPath)
+                .header("Authorization", "Bearer " + wrongRegisterToken))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(wrongRegisterQueue.size()).isZero();
+        mvc.perform(post(reviewPath).with(csrf())
+                .header("Authorization", "Bearer " + wrongRegisterToken)
+                .contentType(APPLICATION_JSON).content(reviewBody))
+            .andExpect(status().isNotFound());
+
+        JsonNode branchQueue = json.readTree(mvc.perform(get(pendingPath)
+                .header("Authorization", "Bearer " + branchToken)
+                .header("X-Tenant-ID", "91002").header("X-Branch-ID", "91001"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(branchQueue.size()).isZero();
+        mvc.perform(post(reviewPath).with(csrf())
+                .header("Authorization", "Bearer " + branchToken)
+                .contentType(APPLICATION_JSON).content(reviewBody))
+            .andExpect(status().isNotFound());
+
+        mvc.perform(get(pendingPath).header("Authorization", "Bearer " + unassignedToken))
+            .andExpect(status().isForbidden());
+        mvc.perform(post(reviewPath).with(csrf())
+                .header("Authorization", "Bearer " + unassignedToken)
+                .contentType(APPLICATION_JSON).content(reviewBody))
+            .andExpect(status().isForbidden());
+
+        // Live role revocation and live register revocation must each deny the
+        // same already-issued reviewer token without altering the pending shift.
+        int roleRevoked = db.update("""
+            DELETE FROM employee_role_assignments
+            WHERE tenant_id=91001 AND branch_id=91001 AND username=? AND role_id=?
+            """, reviewer, reviewerRoleId);
+        assertThat(roleRevoked).isEqualTo(1);
+        mvc.perform(get(pendingPath).header("Authorization", "Bearer " + reviewerToken))
+            .andExpect(status().isForbidden());
+        int roleRestored = db.update("""
+            INSERT INTO employee_role_assignments(tenant_id,branch_id,username,role_id,active,assigned_by)
+            VALUES(91001,91001,?,?,TRUE,?)
+            """, reviewer, reviewerRoleId, USER);
+        assertThat(roleRestored).isEqualTo(1);
+
+        int registerRevoked = db.update("""
+            DELETE FROM employee_register_assignments
+            WHERE tenant_id=91001 AND branch_id=91001 AND username=? AND register_id=910910011
+            """, reviewer);
+        assertThat(registerRevoked).isEqualTo(1);
+        mvc.perform(get(pendingPath).header("Authorization", "Bearer " + reviewerToken))
+            .andExpect(status().isForbidden());
+        int registerRestored = db.update("""
+            INSERT INTO employee_register_assignments(tenant_id,branch_id,username,register_id,active,assigned_by)
+            VALUES(91001,91001,?,910910011,TRUE,?)
+            """, reviewer, USER);
+        assertThat(registerRestored).isEqualTo(1);
+
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM pos_shift_reviews WHERE tenant_id=91001 AND session_id=?",
+            Long.class, sessionId)).isZero();
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM pos_audit WHERE tenant_id=91001 AND action='SHIFT_VARIANCE_APPROVE' AND resource_id=?",
+            Long.class, sessionId)).isZero();
+        assertThat(db.queryForObject(
+            "SELECT state FROM pos_sessions WHERE tenant_id=91001 AND branch_id=91001 AND id=?",
+            String.class, sessionId)).isEqualTo("CLOSING");
+
+        // Exact same-tenant, same-branch and same-register reviewer can approve
+        // once. A replay of the same decision is idempotent.
+        mvc.perform(post(reviewPath).with(csrf())
+                .header("Authorization", "Bearer " + reviewerToken)
+                .contentType(APPLICATION_JSON).content(reviewBody))
+            .andExpect(status().isOk());
+        mvc.perform(post(reviewPath).with(csrf())
+                .header("Authorization", "Bearer " + reviewerToken)
+                .contentType(APPLICATION_JSON).content(reviewBody))
+            .andExpect(status().isOk());
+        assertThat(db.queryForObject(
+            "SELECT state FROM pos_sessions WHERE tenant_id=91001 AND branch_id=91001 AND id=?",
+            String.class, sessionId)).isEqualTo("CLOSED");
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM pos_shift_reviews WHERE tenant_id=91001 AND session_id=?",
+            Long.class, sessionId)).isEqualTo(1);
+        assertThat(db.queryForObject(
+            "SELECT reviewer FROM pos_shift_reviews WHERE tenant_id=91001 AND session_id=?",
+            String.class, sessionId)).isEqualTo(reviewer);
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM pos_audit WHERE tenant_id=91001 AND action='SHIFT_VARIANCE_APPROVE' AND resource_id=?",
+            Long.class, sessionId)).isEqualTo(1);
+
+        // A peer with a real assignment to another register, and a peer on
+        // another branch, cannot use owner-scoped drawer or close-status IDs.
+        mvc.perform(get("/api/v1/vendor/pos/sessions/" + sessionId + "/reconciliation")
+                .header("Authorization", "Bearer " + wrongRegisterToken))
+            .andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/vendor/pos/sessions/" + sessionId + "/close-status")
+                .header("Authorization", "Bearer " + wrongRegisterToken))
+            .andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/vendor/pos/sessions/" + sessionId + "/reconciliation")
+                .header("Authorization", "Bearer " + branchToken))
+            .andExpect(status().isNotFound());
+
+        // The acknowledged movement retry is safe after close: one movement,
+        // one audit event and unchanged drawer total.
+        mvc.perform(post(movementPath).with(csrf())
+                .header("Authorization", "Bearer " + ownerToken)
+                .header("Idempotency-Key", movementKey)
+                .contentType(APPLICATION_JSON).content(movementBody))
+            .andExpect(status().isOk());
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM pos_cash_movements WHERE tenant_id=91001 AND session_id=?",
+            Long.class, sessionId)).isEqualTo(1);
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM pos_audit WHERE tenant_id=91001 AND action='CASH_IN' AND resource_id IN (SELECT id FROM pos_cash_movements WHERE tenant_id=91001 AND session_id=?)",
+            Long.class, sessionId)).isEqualTo(1);
+        JsonNode finalDrawer = json.readTree(mvc.perform(get(
+                "/api/v1/vendor/pos/sessions/" + sessionId + "/reconciliation")
+                .header("Authorization", "Bearer " + ownerToken))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(finalDrawer.path("expectedCash").decimalValue()).isEqualByComparingTo("125.00");
+        assertThat(finalDrawer.path("cashIn").decimalValue()).isEqualByComparingTo("25.00");
+    }
+
+
+
+
+
+    @Test
+    @org.springframework.transaction.annotation.Transactional
+    void persistedDiscountPolicySelectorsStayTenantWideAcrossBranchesAndTenants() throws Exception {
+        String suffix = UUID.randomUUID().toString().replace("-", "").substring(0, 12);
+        String branchUser = "runtime.discount.branch." + suffix + "@example.test";
+        String branchPassword = "RuntimeDiscountBranch!2026";
+        String tenantBUser = "runtime.discount.tenantb." + suffix + "@example.test";
+        String tenantBPassword = "RuntimeDiscountTenantB!2026";
+
+        db.update("""
+            INSERT INTO tenants(id,name,slug,legal_name,lifecycle_status)
+            VALUES(91002,'Runtime Discount Tenant B','runtime-discount-tenant-b',
+                'Runtime Discount Tenant B','ACTIVE')
+            """);
+        db.update("""
+            INSERT INTO branches(id,tenant_id,name)
+            VALUES(91002,91002,'Runtime Discount Tenant B Branch'),
+                  (91003,91001,'Runtime Discount Tenant A Branch B')
+            """);
+
+        long branchUserId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM users", Long.class);
+        db.update("INSERT INTO users(id,username,password_hash,enabled) VALUES(?,?,?,TRUE)",
+            branchUserId, branchUser, passwords.encode(branchPassword));
+        db.update("INSERT INTO employees(username,tenant_id,branch_id,enabled) VALUES(?,91001,91003,TRUE)",
+            branchUser);
+        new com.saumya.pos.isolation.TenantIsolationFixture(db,passwords)
+            .seedEntitlements(91001, branchUser);
+        String branchRoleKey = "runtime-discount-branch-" + suffix;
+        db.update("""
+            INSERT INTO vendor_roles(tenant_id,role_key,display_name,active,created_by,updated_by)
+            VALUES(91001,?,'Runtime discount policy POS view branch role',TRUE,?,?)
+            """, branchRoleKey, USER, USER);
+        long branchRoleId = db.queryForObject(
+            "SELECT id FROM vendor_roles WHERE tenant_id=91001 AND role_key=?",
+            Long.class, branchRoleKey);
+        db.update("""
+            INSERT INTO vendor_role_permissions(tenant_id,role_id,permission,created_by)
+            VALUES(91001,?,'INVENTORY_VIEW',?),
+                  (91001,?,'POS_VIEW',?),
+                  (91001,?,'POS_RETURN_VIEW',?)
+            """, branchRoleId, USER, branchRoleId, USER, branchRoleId, USER);
+        db.update("""
+            INSERT INTO employee_role_assignments(tenant_id,branch_id,username,role_id,active,assigned_by)
+            VALUES(91001,91003,?,?,TRUE,?)
+            """, branchUser, branchRoleId, USER);
+
+        long tenantBUserId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM users", Long.class);
+        db.update("INSERT INTO users(id,username,password_hash,enabled) VALUES(?,?,?,TRUE)",
+            tenantBUserId, tenantBUser, passwords.encode(tenantBPassword));
+        db.update("INSERT INTO employees(username,tenant_id,branch_id,enabled) VALUES(?,91002,91002,TRUE)",
+            tenantBUser);
+        new com.saumya.pos.isolation.TenantIsolationFixture(db,passwords)
+            .seedEntitlements(91002, tenantBUser);
+        String tenantBRoleKey = "runtime-discount-tenant-b-" + suffix;
+        db.update("""
+            INSERT INTO vendor_roles(tenant_id,role_key,display_name,active,created_by,updated_by)
+            VALUES(91002,?,'Runtime discount policy POS view Tenant B role',TRUE,?,?)
+            """, tenantBRoleKey, tenantBUser, tenantBUser);
+        long tenantBRoleId = db.queryForObject(
+            "SELECT id FROM vendor_roles WHERE tenant_id=91002 AND role_key=?",
+            Long.class, tenantBRoleKey);
+        db.update("""
+            INSERT INTO vendor_role_permissions(tenant_id,role_id,permission,created_by)
+            VALUES(91002,?,'POS_VIEW',?)
+            """, tenantBRoleId, tenantBUser);
+        db.update("""
+            INSERT INTO employee_role_assignments(tenant_id,branch_id,username,role_id,active,assigned_by)
+            VALUES(91002,91002,?,?,TRUE,?)
+            """, tenantBUser, tenantBRoleId, tenantBUser);
+
+        // catalog_discount_policy is keyed by tenant_id, not branch_id. Seed a
+        // deliberately different value per tenant so branch-wide versus tenant
+        // isolation is observable through the authenticated HTTP selector.
+        for (Object[] policy : new Object[][] {
+            {91001L, new BigDecimal("12.31")},
+            {91002L, new BigDecimal("27.64")}
+        }) {
+            long tenantId = ((Number) policy[0]).longValue();
+            BigDecimal maximum = (BigDecimal) policy[1];
+            int existing = db.queryForObject(
+                "SELECT COUNT(*) FROM catalog_discount_policy WHERE tenant_id=?",
+                Integer.class, tenantId);
+            if (existing == 0) {
+                db.update("INSERT INTO catalog_discount_policy(tenant_id,maximum_percent) VALUES(?,?)",
+                    tenantId, maximum);
+            } else {
+                db.update("UPDATE catalog_discount_policy SET maximum_percent=? WHERE tenant_id=?",
+                    maximum, tenantId);
+            }
+        }
+
+        String tokenA = bearerToken();
+        String branchToken = bearerToken(branchUser, branchPassword);
+        String tenantBToken = bearerToken(tenantBUser, tenantBPassword);
+        String policyRoute = "/api/v1/vendor/pos/discount-policy";
+
+        JsonNode tenantABranchA = json.readTree(mvc.perform(get(policyRoute)
+                .header("Authorization", "Bearer " + tokenA)
+                .header("X-Tenant-ID", "91002").header("X-Tenant-Id", "91002")
+                .header("X-Branch-ID", "91003"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(tenantABranchA.path("maximumPercent").decimalValue())
+            .isEqualByComparingTo("12.31");
+
+        // A second employee in another branch of the same tenant sees the same
+        // tenant-owned policy; this selector intentionally has no branch filter.
+        JsonNode tenantABranchB = json.readTree(mvc.perform(get(policyRoute)
+                .header("Authorization", "Bearer " + branchToken)
+                .header("X-Tenant-ID", "91002").header("X-Tenant-Id", "91002")
+                .header("X-Branch-ID", "91002"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(tenantABranchB.path("maximumPercent").decimalValue())
+            .isEqualByComparingTo("12.31");
+
+        // Tenant B sees its own distinct policy even when both scope headers
+        // attempt to select Tenant A and Branch A.
+        JsonNode tenantBPolicy = json.readTree(mvc.perform(get(policyRoute)
+                .header("Authorization", "Bearer " + tenantBToken)
+                .header("X-Tenant-ID", "91001").header("X-Tenant-Id", "91001")
+                .header("X-Branch-ID", "91001"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(tenantBPolicy.path("maximumPercent").decimalValue())
+            .isEqualByComparingTo("27.64");
+
+        long auditBeforeDeniedMutation = db.queryForObject(
+            "SELECT COUNT(*) FROM pos_audit WHERE tenant_id IN (91001,91002)", Long.class);
+        mvc.perform(post(policyRoute).with(csrf())
+                .header("Authorization", "Bearer " + tokenA)
+                .contentType(APPLICATION_JSON)
+                .content(json.writeValueAsString(Map.of("maximumPercent", new BigDecimal("99.99")))))
+            .andExpect(status().isForbidden());
+        assertThat(db.queryForObject(
+            "SELECT maximum_percent FROM catalog_discount_policy WHERE tenant_id=91001",
+            BigDecimal.class)).isEqualByComparingTo("12.31");
+        assertThat(db.queryForObject(
+            "SELECT maximum_percent FROM catalog_discount_policy WHERE tenant_id=91002",
+            BigDecimal.class)).isEqualByComparingTo("27.64");
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM pos_audit WHERE tenant_id IN (91001,91002)", Long.class))
+            .isEqualTo(auditBeforeDeniedMutation);
+    }
+
+    @Test
+    @org.springframework.transaction.annotation.Transactional
+    void persistedCustomerOrderHistoryListAndDetailStayInsideGlobalCustomerAcrossVendorTenants() throws Exception {
+        String customerA = "runtime.order-history.customer.a." + UUID.randomUUID() + "@example.test";
+        String customerB = "runtime.order-history.customer.b." + UUID.randomUUID() + "@example.test";
+        String passwordA = "RuntimeOrderHistoryCustomerPasswordA!2026";
+        String passwordB = "RuntimeOrderHistoryCustomerPasswordB!2026";
+
+        long userAId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM users", Long.class);
+        db.update("INSERT INTO users(id,username,password_hash,enabled) VALUES(?,?,?,TRUE)",
+            userAId, customerA, passwords.encode(passwordA));
+        long profileAId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM customer_profiles", Long.class);
+        db.update("INSERT INTO customer_profiles(id,user_id,display_name) VALUES(?,?,?)",
+            profileAId, userAId, "Runtime order-history customer A");
+
+        long userBId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM users", Long.class);
+        db.update("INSERT INTO users(id,username,password_hash,enabled) VALUES(?,?,?,TRUE)",
+            userBId, customerB, passwords.encode(passwordB));
+        long profileBId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM customer_profiles", Long.class);
+        db.update("INSERT INTO customer_profiles(id,user_id,display_name) VALUES(?,?,?)",
+            profileBId, userBId, "Runtime order-history customer B");
+
+        db.update("""
+            INSERT INTO tenants(id,name,slug,legal_name,lifecycle_status)
+            VALUES(91002,'Runtime Order History Vendor B','runtime-order-history-vendor-b',
+                   'Runtime Order History Vendor B','ACTIVE')
+            """);
+        db.update("INSERT INTO branches(id,tenant_id,name) VALUES(91002,91002,'Runtime Order History Branch B')");
+
+        String orderA = UUID.randomUUID().toString();
+        String orderASecondVendor = UUID.randomUUID().toString();
+        String orderB = UUID.randomUUID().toString();
+        String insertOrder = """
+            INSERT INTO orders(id,tenant_id,customer_id,sales_channel,idempotency_key,
+                request_hash,total,tax_invoice,status,payment_method,created_at)
+            VALUES(?,?,?,'ONLINE',?,?,100.00,FALSE,'PAID','MOCK_UPI',CURRENT_TIMESTAMP)
+            """;
+        db.update(insertOrder, orderA, 91001L, profileAId,
+            "runtime-order-history-a-" + UUID.randomUUID(), "a".repeat(64));
+        db.update(insertOrder, orderASecondVendor, 91002L, profileAId,
+            "runtime-order-history-a-vendor-b-" + UUID.randomUUID(), "b".repeat(64));
+        db.update(insertOrder, orderB, 91001L, profileBId,
+            "runtime-order-history-b-" + UUID.randomUUID(), "c".repeat(64));
+
+        String tokenA = bearerToken(customerA, passwordA);
+        String tokenB = bearerToken(customerB, passwordB);
+
+        JsonNode historyA = json.readTree(mvc.perform(get("/api/v1/customer/orders")
+                .param("status", "PAID").param("page", "0").param("size", "10")
+                .header("Authorization", "Bearer " + tokenA)
+                .header("X-Tenant-ID", "91001"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(historyA.path("totalElements").asLong()).isEqualTo(2);
+        assertThat(historyA.path("items").toString()).contains(orderA, orderASecondVendor)
+            .doesNotContain(orderB, customerB);
+        assertThat(historyA.path("items").toString()).contains("Runtime Matrix Vendor",
+            "Runtime Order History Vendor B");
+
+        JsonNode historyB = json.readTree(mvc.perform(get("/api/v1/customer/orders")
+                .param("status", "PAID").param("page", "0").param("size", "10")
+                .header("Authorization", "Bearer " + tokenB)
+                .header("X-Tenant-ID", "91002"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(historyB.path("totalElements").asLong()).isEqualTo(1);
+        assertThat(historyB.path("items").toString()).contains(orderB)
+            .doesNotContain(orderA, orderASecondVendor, customerA);
+
+        JsonNode filteredA = json.readTree(mvc.perform(get("/api/v1/customer/orders")
+                .param("status", "PAID").param("reference", orderASecondVendor.substring(0, 8))
+                .header("Authorization", "Bearer " + tokenA)
+                .header("X-Tenant-ID", "91001"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(filteredA.path("totalElements").asLong()).isEqualTo(1);
+        assertThat(filteredA.path("items").get(0).path("id").asText()).isEqualTo(orderASecondVendor);
+        assertThat(filteredA.path("items").get(0).path("vendorName").asText())
+            .isEqualTo("Runtime Order History Vendor B");
+
+        JsonNode ownDetail = json.readTree(mvc.perform(get("/api/v1/customer/orders/" + orderASecondVendor)
+                .header("Authorization", "Bearer " + tokenA)
+                .header("X-Tenant-ID", "91001"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(ownDetail.path("order").path("id").asText()).isEqualTo(orderASecondVendor);
+        assertThat(ownDetail.path("order").path("vendorName").asText())
+            .isEqualTo("Runtime Order History Vendor B");
+
+        mvc.perform(get("/api/v1/customer/orders/" + orderASecondVendor)
+                .header("Authorization", "Bearer " + tokenB)
+                .header("X-Tenant-ID", "91002"))
+            .andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/customer/orders/" + orderB)
+                .header("Authorization", "Bearer " + tokenA)
+                .header("X-Tenant-ID", "91001"))
+            .andExpect(status().isNotFound());
+    }
 
 }

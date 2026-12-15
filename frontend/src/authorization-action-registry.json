@@ -2113,6 +2113,48 @@
       "backendOperation": "GET /api/v1/vendor/pos/refunds/quote/{returnId}"
     },
     {
+      "id": "pos-exchange-replacement-search",
+      "component": "ExchangeEstimate.tsx",
+      "trigger": "submit",
+      "method": "GET",
+      "endpoint": "/api/v1/vendor/pos/catalogue",
+      "permissions": [
+        "POS_VIEW"
+      ],
+      "actor": "VENDOR",
+      "backendOperation": "GET /api/v1/vendor/pos/catalogue"
+    },
+    {
+      "id": "pos-exchange-reserve",
+      "component": "ExchangeEstimate.tsx",
+      "trigger": "button",
+      "method": "POST",
+      "endpoint": "/api/v1/vendor/pos/refunds",
+      "permissions": [
+        "POS_VIEW",
+        "POS_REFUND_VIEW",
+        "POS_REFUND_APPROVE",
+        "POS_REFUND_CASH_RECORD"
+      ],
+      "actor": "VENDOR",
+      "backendOperation": "POST /api/v1/vendor/pos/refunds"
+    },
+    {
+      "id": "pos-exchange-estimate",
+      "component": "ExchangeEstimate.tsx",
+      "trigger": "submit",
+      "method": "GET",
+      "endpoint": "/api/v1/vendor/pos/refunds/quote/{returnId}",
+      "permissions": [
+        "POS_VIEW",
+        "POS_REFUND_VIEW",
+        "POS_REFUND_APPROVE",
+        "POS_REFUND_CASH_RECORD"
+      ],
+      "actor": "VENDOR",
+      "backendOperation": "GET /api/v1/vendor/pos/refunds/quote/{returnId}"
+    },
+    {
       "id": "pos-refund-read",
       "component": "RefundJournal.tsx",
       "trigger": "load",
@@ -2453,6 +2495,31 @@
       "backendOperation": "GET /api/v1/vendor/pos/sessions/history"
     },
     {
+      "id": "pos-supervisor-drawer-review",
+      "component": "ShiftHistory.tsx",
+      "trigger": "submit",
+      "method": "GET",
+      "endpoint": "/api/v1/vendor/pos/sessions/{id}/drawer-review",
+      "permissions": [
+        "POS_VIEW",
+        "POS_REPORT_VIEW"
+      ],
+      "actor": "VENDOR",
+      "backendOperation": "GET /api/v1/vendor/pos/sessions/{id}/drawer-review"
+    },
+    {
+      "id": "pos-shift-reopen",
+      "component": "ShiftHistory.tsx",
+      "trigger": "submit",
+      "method": "POST",
+      "endpoint": "/api/v1/vendor/pos/sessions/{id}/reopen",
+      "permissions": [
+        "POS_SESSION_REOPEN"
+      ],
+      "actor": "VENDOR",
+      "backendOperation": "POST /api/v1/vendor/pos/sessions/{id}/reopen"
+    },
+    {
       "id": "pos-stock-list",
       "component": "StockReceiving.tsx",
       "trigger": "load",
@@ -2707,6 +2774,18 @@
       ],
       "actor": "VENDOR",
       "backendOperation": "POST /api/v1/vendor/pos/sales/{id}/tenders/{attemptId}/unknown"
+    },
+    {
+      "id": "split-tender-provider-reconcile",
+      "component": "SplitTenderCheckout.tsx",
+      "trigger": "reconcile-provider-status",
+      "method": "POST",
+      "endpoint": "/api/v1/vendor/pos/sales/{id}/tenders/{attemptId}/reconcile",
+      "permissions": [
+        "POS_TENDER_EXTERNAL_RECORD"
+      ],
+      "actor": "VENDOR",
+      "backendOperation": "POST /api/v1/vendor/pos/sales/{id}/tenders/{attemptId}/reconcile"
     },
     {
       "id": "transfer-approve",
@@ -4082,6 +4161,18 @@
   ],
   "buttons": [
     {
+      "id": "pos-supervisor-drawer-review",
+      "component": "ShiftHistory.tsx",
+      "trigger": "submit",
+      "backendOperation": "GET /api/v1/vendor/pos/sessions/{id}/drawer-review"
+    },
+    {
+      "id": "pos-shift-reopen",
+      "component": "ShiftHistory.tsx",
+      "trigger": "submit",
+      "backendOperation": "POST /api/v1/vendor/pos/sessions/{id}/reopen"
+    },
+    {
       "id": "customer-confirm-survey",
       "component": "CustomerRequests.tsx",
       "trigger": "button",
@@ -4500,6 +4591,24 @@
       "component": "CashRefunds.tsx",
       "trigger": "button",
       "backendOperation": "POST /api/v1/vendor/pos/refunds"
+    },
+    {
+      "id": "pos-exchange-replacement-search",
+      "component": "ExchangeEstimate.tsx",
+      "trigger": "submit",
+      "backendOperation": "GET /api/v1/vendor/pos/catalogue"
+    },
+    {
+      "id": "pos-exchange-reserve",
+      "component": "ExchangeEstimate.tsx",
+      "trigger": "button",
+      "backendOperation": "POST /api/v1/vendor/pos/refunds"
+    },
+    {
+      "id": "pos-exchange-estimate",
+      "component": "ExchangeEstimate.tsx",
+      "trigger": "submit",
+      "backendOperation": "GET /api/v1/vendor/pos/refunds/quote/{returnId}"
     },
     {
       "id": "pos-refunds-export",
@@ -5011,9 +5120,9 @@
         "pos-product-create"
       ]
     },
-    "TerminalTenderReview.tsx:11": {
+    "TerminalTenderReview.tsx:24": {
       "fn": "api",
-      "argument": "id?`/payments/review/${encodeURIComponent(id)}`:'/payments/awaiting-review'",
+      "argument": "id?`/payments/review/${encodeURIComponent(id)}${attemptId?`?attemptId=${encodeURIComponent(attemptId)}`:''}`:'/payments/awaiting-review'",
       "actions": [
         "pos-tender-review-read",
         "pos-tender-review-awaiting-read"

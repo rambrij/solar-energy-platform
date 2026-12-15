@@ -63,7 +63,7 @@ class SolarPackageServiceTrustedCallerInventoryTest {
             "owned(username,id,true)", "payable(order");
         assertOrder(source, "public View finalizeVerified(",
             "retail.authorize(scope,username,\"POS_TENDER_MANUAL_VERIFY\")",
-            "supervisorOrder(scope, id)", "payable(order");
+            "supervisorOrder(scope,id,false)", "payable(order");
     }
 
     private static void assertOrder(String source, String methodSignature, String... tokens) {

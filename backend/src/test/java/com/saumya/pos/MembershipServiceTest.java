@@ -122,7 +122,7 @@ class MembershipServiceTest {
         var templates=StandardRoleTemplates.ALL.stream().filter(StandardRoleTemplates.Definition::supported).toList();
         var roleIds=new HashMap<String,Long>();
         for(var template:templates)roleIds.put(template.roleKey(),99L+roleIds.size());
-        long adminRoleId=roleIds.get(StandardRoleTemplates.standardRoleKey("VENDOR_ADMIN",1));
+        long adminRoleId=roleIds.get(templates.stream().filter(template->template.key().equals("VENDOR_ADMIN")).findFirst().orElseThrow().roleKey());
         when(db.queryForObject(startsWith("SELECT id FROM vendor_roles"),eq(Long.class),eq(7L),anyString()))
             .thenAnswer(call->roleIds.get(call.getArgument(3)));
         when(db.queryForObject(startsWith("SELECT COUNT(*) FROM employee_role_assignments"),eq(Integer.class),eq(7L),eq("admin@example.com"))).thenReturn(0);

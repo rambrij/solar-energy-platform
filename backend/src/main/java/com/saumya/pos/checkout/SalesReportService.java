@@ -24,7 +24,8 @@ public class SalesReportService {
                          BigDecimal unpaidAmount,long cancelledOrders,long expiredOrders,BigDecimal discounts){}
     public record Channel(String channel,Totals totals){}
     public record Day(LocalDate date,Totals totals){}
-    public record Report(long branchId,LocalDate from,LocalDate to,String channel,Instant generatedAt,Totals totals,List<Channel> channels,List<Day> days){}
+    public record TenderTotal(String method,long tenders,BigDecimal appliedAmount){}
+    public record Report(long branchId,LocalDate from,LocalDate to,String channel,Instant generatedAt,Totals totals,List<Channel> channels,List<Day> days,List<TenderTotal> tenderTotals){}
     private static class Bucket {
         long paid,units,invoices,unpaid,cancelled,expired;
         BigDecimal discounts=BigDecimal.ZERO,sales=BigDecimal.ZERO,tax=BigDecimal.ZERO,cash=BigDecimal.ZERO,change=BigDecimal.ZERO,unpaidAmount=BigDecimal.ZERO;
@@ -60,6 +61,9 @@ public class SalesReportService {
         var total=new Bucket();var byChannel=new LinkedHashMap<String,Bucket>();for(String name:names)byChannel.put(name,new Bucket());
         var days=new ArrayList<Day>();
         buckets.forEach((day,values)->{var daily=new Bucket();values.forEach((name,b)->{daily.add(b);byChannel.get(name).add(b);});total.add(daily);days.add(new Day(day,daily.view()));});
-        return new Report(scope.branch(),from,to,channel,clock.instant(),total.view(),byChannel.entrySet().stream().map(e->new Channel(e.getKey(),e.getValue().view())).toList(),List.copyOf(days));
+        var tenderTotals=reports.tenders(scope.tenant(),scope.branch(),channel,start,until).stream()
+            .map(row->new TenderTotal(row.method(),row.tenders(),row.appliedAmount()))
+            .sorted(Comparator.comparing(TenderTotal::method)).toList();
+        return new Report(scope.branch(),from,to,channel,clock.instant(),total.view(),byChannel.entrySet().stream().map(e->new Channel(e.getKey(),e.getValue().view())).toList(),List.copyOf(days),tenderTotals);
     }
 }

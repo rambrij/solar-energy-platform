@@ -22,7 +22,7 @@ The approved sales-channel policy is platform-selected: the Platform Super Admin
 
 Authentication and authorization are enforced by the backend. Platform, Vendor and Customer actor contexts are separate; permissions are never merged across contexts. Vendor tenant and branch scope come from authenticated server-side membership, not request-supplied identifiers. Frontend route and action checks are for usability and are not an authorization boundary.
 
-**Database baseline:** the production schema is installed by the single consolidated versioned migration, `V1__base_schema.sql`. Local demo data is kept separately in `db/local-migration/afterMigrateApplied__local_demo.sql` and is available only when the `local` Spring profile is active. The local seed is not part of the production schema migration.
+**Database baseline:** Flyway installs the production baseline with `V1__base_schema.sql` and then applies later versioned migrations. Local demo data is kept separately in `db/local-migration/afterMigrateApplied__local_demo.sql` and is available only when the `local` Spring profile is active. The local seed is not part of the production schema migration.
 
 ## Repository layout
 

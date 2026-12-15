@@ -24,6 +24,18 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @WebMvcTest(CashRefundController.class)
 @Import(AuthorizationTestSecurityConfiguration.class)
 class CashRefundControllerAuthorizationTest {
+    @org.springframework.boot.test.mock.mockito.MockBean
+    private com.saumya.pos.retail.PosService retail;
+
+    @org.springframework.boot.test.mock.mockito.MockBean
+    private com.saumya.pos.catalog.PosCatalogService catalogue;
+
+    @org.springframework.boot.test.mock.mockito.MockBean
+    private com.saumya.pos.shared.Pricing pricing;
+
+    @org.springframework.boot.test.mock.mockito.MockBean
+    private com.saumya.pos.checkout.CheckoutService checkout;
+
     
     @Autowired
     private MockMvc mvc;
@@ -162,14 +174,14 @@ class CashRefundControllerAuthorizationTest {
             "Quote message"
         );
         
-        when(service.quote(eq("return-456"), eq("session-123"))).thenReturn(mockQuote);
+        when(service.quote(eq("return-456"), eq("session-123"),eq(false))).thenReturn(mockQuote);
         
         mvc.perform(get("/api/v1/vendor/pos/refunds/quote/return-456")
             .param("sessionId", "session-123"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.returnId").value("return-456"));
         
-        verify(service).quote(eq("return-456"), eq("session-123"));
+        verify(service).quote(eq("return-456"), eq("session-123"),eq(false));
     }
     
     @Test
@@ -179,7 +191,7 @@ class CashRefundControllerAuthorizationTest {
             .param("sessionId", "session-123"))
             .andExpect(status().isForbidden());
         
-        verify(service, never()).quote(any(), any());
+        verify(service, never()).quote(any(), any(), org.mockito.ArgumentMatchers.anyBoolean());
     }
     
     @Test
@@ -189,7 +201,7 @@ class CashRefundControllerAuthorizationTest {
             .param("sessionId", "session-123"))
             .andExpect(status().isForbidden());
         
-        verify(service, never()).quote(any(), any());
+        verify(service, never()).quote(any(), any(), org.mockito.ArgumentMatchers.anyBoolean());
     }
     
     @Test
@@ -199,7 +211,7 @@ class CashRefundControllerAuthorizationTest {
             .param("sessionId", "session-123"))
             .andExpect(status().isForbidden());
         
-        verify(service, never()).quote(any(), any());
+        verify(service, never()).quote(any(), any(), org.mockito.ArgumentMatchers.anyBoolean());
     }
     
     @Test
@@ -208,7 +220,7 @@ class CashRefundControllerAuthorizationTest {
             .param("sessionId", "session-123"))
             .andExpect(status().isUnauthorized());
         
-        verify(service, never()).quote(any(), any());
+        verify(service, never()).quote(any(), any(), org.mockito.ArgumentMatchers.anyBoolean());
     }
     
     // ==================== PAY ENDPOINT TESTS ====================
@@ -374,7 +386,7 @@ class CashRefundControllerAuthorizationTest {
             .param("sessionId", "session-123"))
             .andExpect(status().isForbidden());
         
-        verify(service, never()).quote(any(), any());
+        verify(service, never()).quote(any(), any(), org.mockito.ArgumentMatchers.anyBoolean());
     }
     
     @Test

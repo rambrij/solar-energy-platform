@@ -49,22 +49,40 @@ public class CheckoutService {
     }
     public record QuotationLineSnapshot(long productId,String name,int quantity,BigDecimal listPrice,BigDecimal unitPrice,BigDecimal discountPercent,BigDecimal taxRate,BigDecimal tax,BigDecimal total) {}
     public record Item(@Positive long productId,@Min(1) @Max(10000) int quantity) {}
-    public record PosDraft(@NotBlank String sessionId,@NotEmpty @Size(max=100) List<@Valid Item> items,boolean invoiceRequested,SaleDiscountService.Request discounts,@Valid BuyerDetailsPolicy.Input buyer) {}
+    public record ExchangeHold(String returnId, BigDecimal returnValue, BigDecimal replacementTotal) {}
+    public record PosDraft(@NotBlank String sessionId,@NotEmpty @Size(max=100) List<@Valid Item> items,
+            boolean invoiceRequested,SaleDiscountService.Request discounts,@Valid BuyerDetailsPolicy.Input buyer,
+            @com.fasterxml.jackson.annotation.JsonIgnore ExchangeHold exchangeHold) {
+        public PosDraft(String sessionId,List<Item> items,boolean invoiceRequested,
+                SaleDiscountService.Request discounts,BuyerDetailsPolicy.Input buyer){
+            this(sessionId,items,invoiceRequested,discounts,buyer,null);
+        }
+    }
     public record OnlineDraft(@NotBlank @Size(max=36) String expectedCartId, @Size(max=1000) String deliveryAddress) {
         public OnlineDraft(String expectedCartId) { this(expectedCartId, null); }
     }
-    public record CashSale(@NotBlank String sessionId,@NotEmpty @Size(max=100) List<@Valid Item> items,@NotNull @DecimalMin("0.00") @Digits(integer=12,fraction=2) BigDecimal cashReceived,boolean invoiceRequested,SaleDiscountService.Request discounts,@Valid BuyerDetailsPolicy.Input buyer) {}
+    public record ExchangeSettlement(String replacementOrderId,String returnId,BigDecimal expectedDifference,
+            java.util.function.Supplier<BigDecimal> verifiedCredit) {}
+    public record CashSale(@NotBlank String sessionId,@NotEmpty @Size(max=100) List<@Valid Item> items,
+            @NotNull @DecimalMin("0.00") @Digits(integer=12,fraction=2) BigDecimal cashReceived,
+            boolean invoiceRequested,SaleDiscountService.Request discounts,@Valid BuyerDetailsPolicy.Input buyer,
+            @com.fasterxml.jackson.annotation.JsonIgnore ExchangeSettlement exchangeSettlement) {
+        public CashSale(String sessionId,List<Item> items,BigDecimal cashReceived,boolean invoiceRequested,
+                SaleDiscountService.Request discounts,BuyerDetailsPolicy.Input buyer){
+            this(sessionId,items,cashReceived,invoiceRequested,discounts,buyer,null);
+        }
+    }
     public record Cash(@NotNull @DecimalMin("0.00") @Digits(integer=12,fraction=2) BigDecimal cashReceived) {}
     public record Cancel(@NotBlank @Size(max=250) String reason) {}
-    public record Line(long productId,String name,int quantity,BigDecimal unitPrice,BigDecimal taxRate,BigDecimal tax,BigDecimal total,BigDecimal listPrice,BigDecimal discount) {}
+    public record Line(long productId,String name,int quantity,BigDecimal unitPrice,BigDecimal taxRate,BigDecimal tax,BigDecimal total,BigDecimal listPrice,BigDecimal discount,String description) {}
     public record PackageLine(long packageId,String sku,String name,String brand,String systemType,boolean batteryIncluded,
         int quantity,BigDecimal unitPrice,BigDecimal taxRate,BigDecimal tax,BigDecimal total,String warrantySummary,
         String technicalSpecifications,String description,BigDecimal systemCapacityKw) {}
     public record Draft(String id,String vendorName,String channel,String status,Instant expiresAt,BigDecimal total,
-        List<Line> items,boolean paymentAvailable,String message,String sessionId,boolean expired,List<PackageLine> packages) {
+        List<Line> items,boolean paymentAvailable,String message,String sessionId,boolean expired,List<PackageLine> packages,String exchangeReturnId) {
         public Draft(String id,String vendorName,String channel,String status,Instant expiresAt,BigDecimal total,
                 List<Line> items,boolean paymentAvailable,String message,String sessionId,boolean expired){
-            this(id,vendorName,channel,status,expiresAt,total,items,paymentAvailable,message,sessionId,expired,List.of());
+            this(id,vendorName,channel,status,expiresAt,total,items,paymentAvailable,message,sessionId,expired,List.of(),null);
         }
     }
     private ResponseStatusException missing(){return new ResponseStatusException(NOT_FOUND,"Draft unavailable");}
@@ -84,11 +102,12 @@ public class CheckoutService {
         boolean expired=recoveryPolicy.expired(order.status(),order.expires(),clock.instant());
         boolean paymentAvailable=("ONLINE".equals(order.channel())?onlinePaymentAvailable(order)
             :terminalPolicies.find(order.tenant(),order.branch()).map(BranchPolicyService.Policy::enabled).orElse(false))
-            &&!expired&&"DRAFT".equals(order.status());
+            &&!expired&&"DRAFT".equals(order.status())&&order.exchangeReturnId()==null;
         return new Draft(order.id(),catalogue.vendor(order.tenant()).name(),order.channel(),order.status(),
             order.expires(),order.total(),stored(order).stream().map(l->new Line(l.product(),l.name(),l.quantity(),
-            l.price(),l.rate(),l.tax(),l.total(),l.listPrice(),l.discount())).toList(),paymentAvailable,
-            recoveryPolicy.message(order.status(),expired),order.session(),expired,packageLines(order));
+            l.price(),l.rate(),l.tax(),l.total(),l.listPrice(),l.discount(),l.description())).toList(),paymentAvailable,
+            order.exchangeReturnId()==null?recoveryPolicy.message(order.status(),expired):"Exchange replacement reservation",
+            order.session(),expired,packageLines(order),order.exchangeReturnId());
     }
     private List<PackageLine> packageLines(DraftOrder order){
         if(packageOrderLines==null)return List.of();
@@ -140,26 +159,75 @@ public class CheckoutService {
     
     public Draft pos(String username, String clientKey, PosDraft request) {
         var scope=retail.scope();retail.authorize(scope,username,"POS_VIEW","POS_SALE_CREATE");
-        return reservePos(scope, clientKey, request, "POS", "");
+        if(request.exchangeHold()==null)return reservePos(scope, clientKey, request, "POS", "");
+        retail.authorize(scope,username,"POS_REFUND_VIEW","POS_REFUND_APPROVE","POS_REFUND_CASH_RECORD","POS_SALE_CANCEL");
+        retail.lockOutlet(scope);
+        return reservePos(scope,clientKey,request,"POS_EXCHANGE",request.exchangeHold().toString());
     }
     
     public Map<String, Object> cashSale(String username, String clientKey, CashSale request) {
         validateCash(request.cashReceived());
         var scope = retail.scope();retail.authorize(scope,username,"POS_SALE_CREATE","POS_TENDER_CASH_RECORD","POS_RECEIPT_VIEW");
         retail.lockOutlet(scope);
+        if(request.exchangeSettlement()!=null)
+            return settleExchange(scope,request.sessionId(),request.exchangeSettlement());
         var draft=reservePos(scope,clientKey,new PosDraft(request.sessionId(),request.items(),request.invoiceRequested(),request.discounts(),request.buyer()),"POS_CASH","|CASH|"+request.cashReceived().setScale(2).toPlainString());
         return finalizeOwnedCash(scope,draft.id(),request.cashReceived());
+    }
+    private Map<String,Object> settleExchange(PosService.Scope scope,String session,ExchangeSettlement settlement){
+        retail.authorize(scope,scope.cashier(),"POS_VIEW","POS_REFUND_VIEW","POS_REFUND_APPROVE","POS_REFUND_CASH_RECORD");
+        var order=orders.lock(scope.tenant(),settlement.replacementOrderId()).orElseThrow(this::missing);
+        owned(scope,order);
+        if(!Objects.equals(order.session(),session)||!Objects.equals(order.exchangeReturnId(),settlement.returnId())
+                ||order.exchangeReturnValue()==null)throw missing();
+        BigDecimal difference=order.total().subtract(order.exchangeReturnValue());
+        if(settlement.expectedDifference()==null||difference.compareTo(settlement.expectedDifference())!=0)
+            conflict("Exchange difference changed; reload the held replacement");
+        if("PAID".equals(order.status()))return receipts.receipt(scope,order.id());
+
+        paymentPolicy.requireMockEnabled();
+        if(paymentPolicy.mockOutcome()!=VendorPaymentAdapter.Outcome.SUCCESS)
+            conflict("Mock exchange adjustment was not confirmed; no stock or funds moved");
+        retail.requireOpen(scope,session);
+        if(!"DRAFT".equals(order.status())||!order.expires().isAfter(clock.instant()))
+            conflict("Exchange hold is no longer payable");
+        if(order.exchangeReturnValue().compareTo(settlement.verifiedCredit().get())!=0)
+            conflict("Return value changed; cancel the hold and recalculate the exchange");
+
+        var expected=validateHeldLines(scope,order);
+        var receipt=retail.allocateReceipt(scope);
+        if(receipt.invoiceRequired()||order.invoiceRequested())
+            conflict("Exchange settlement requires approved tax-invoice and credit-note handling");
+        var consumed=stock.consume(scope.tenant(),order.id());
+        if(consumed.isEmpty()||!consumed.equals(expected))
+            throw new IllegalStateException("Reservation does not match exchange snapshots");
+        order.settleExchange(receipt.number(),clock.instant());
+        documents.issue(scope,order,receipt,false,false);
+        orders.flush();
+        posState(order);
+        return receipts.receipt(scope,order.id());
     }
     private void validateCash(BigDecimal cash){if(cash==null||cash.signum()<0||cash.scale()>2||cash.precision()-cash.scale()>12)throw new ResponseStatusException(BAD_REQUEST,"Cash must be non-negative with at most 12 integer and two fractional digits");}
     private Draft reservePos(PosService.Scope scope,String clientKey,PosDraft request,String operation,String cashFingerprint){
         String key=key(operation+":"+scope.cashier(),clientKey);
         var buyer=buyers.canonical(request.buyer());
         String hash=sha(request.sessionId()+"|"+request.items().stream().sorted(Comparator.comparingLong(Item::productId)).toList()+"|"+request.invoiceRequested()+"|"+request.discounts()+(buyer==null?"":"|BUYER|"+sha(buyers.fingerprint(buyer)))+cashFingerprint);
-        var prior=orders.findByTenantIdAndKey(scope.tenant(),key);if(prior.isPresent()){owned(scope,prior.get());return replay(prior.get(),hash);}
+        var exchange=request.exchangeHold();
+        var prior=exchange==null?orders.findByTenantIdAndKey(scope.tenant(),key):orders.lockByTenantAndKey(scope.tenant(),key);
+        if(prior.isPresent()){owned(scope,prior.get());return replay(prior.get(),hash);}
         retail.requireOpen(scope,request.sessionId());
+        if(exchange!=null&&!orders.findByTenantIdAndBranchIdAndExchangeReturnIdAndStatus(
+                scope.tenant(),scope.branch(),exchange.returnId(),"DRAFT").isEmpty())conflict("Resolve the existing replacement hold first");
         var result=create(scope.tenant(),null,scope.branch(),scope.cashier(),request.sessionId(),"IN_STORE",key,hash,scope.branch(),"POS:"+sha(scope.cashier()+"|"+request.sessionId()),request.items(),request.invoiceRequested(),request.discounts());
         var config=terminalPolicies.find(scope.tenant(),scope.branch()).orElseThrow(this::missing);buyers.capture(scope.tenant(),result.id(),buyer,config.buyerDetailsRequired()&&(config.invoiceRequired()||request.invoiceRequested()));
-        retail.draftAudit(scope,"DRAFT_RESERVE",result.id());return result;
+        retail.draftAudit(scope,"DRAFT_RESERVE",result.id());
+        if(exchange==null)return result;
+        if(result.total().compareTo(exchange.replacementTotal())!=0)
+            conflict("Replacement price changed; refresh the exchange estimate");
+        var order=orders.lock(scope.tenant(),result.id()).orElseThrow(this::missing);
+        order.markExchange(exchange.returnId(),exchange.returnValue());
+        orders.flush();
+        return view(order);
     }
     /**
      * Converts an already accepted, server-priced quotation into the normal ONLINE order draft.
@@ -251,13 +319,17 @@ public class CheckoutService {
         if(productCount+packageCount==0||productCount+packageCount>100)
             throw new ResponseStatusException(BAD_REQUEST,"Draft requires 1..100 distinct products or solar packages");
         if(orders.existsByTenantIdAndDraftOwner(tenant,owner))conflict("Resolve the existing reserved draft first");
-        String id=UUID.randomUUID().toString();Instant expires=clock.instant().plusSeconds(ttl);BigDecimal total=BigDecimal.ZERO;
-        var saved=new ArrayList<DraftLine>();var seen=new HashSet<Long>();
+        String id=UUID.randomUUID().toString();
+        // Orders and stock reservations persist expiration at whole-second precision.
+        Instant expires=clock.instant().plusSeconds(ttl).truncatedTo(java.time.temporal.ChronoUnit.SECONDS);
+        record ProductQuote(CatalogService.ProductInfo product, int quantity) {}
+        var quoted = new ArrayList<ProductQuote>();
+        var seen = new HashSet<Long>();
         var requiredStock=new LinkedHashMap<Long,Integer>();
         for(var item:items.stream().sorted(Comparator.comparingLong(Item::productId)).toList()){
             if(!seen.add(item.productId()))conflict("Duplicate product");
-            var p=catalogue.lockForSale(tenant,item.productId());var amount=pricing.line(p.price(),p.taxRate(),item.quantity());total=total.add(amount.total());
-            saved.add(new DraftLine(tenant,id,p.id(),p.name(),item.quantity(),p.price(),p.taxRate(),amount.tax(),amount.total(),p.listPrice(),p.discountPercent()));
+            var p=catalogue.lockForSale(tenant,item.productId());
+            quoted.add(new ProductQuote(p, item.quantity()));
             requiredStock.put(p.id(),item.quantity());
         }
         var packageHeaders=new ArrayList<com.saumya.pos.checkout.internal.OrderPackageLine>();
@@ -294,12 +366,22 @@ public class CheckoutService {
         // The legacy product discount calculator requires at least one product line.
         // Package-only carts are priced/taxed by the package header above and must not
         // be forced through a synthetic or zero-value product line.
-        var priced=saved.isEmpty()?List.<com.saumya.pos.shared.BillPricing.Line>of():
-            discounts.calculate(tenant,saved.stream().map(l->new com.saumya.pos.shared.BillPricing.Input(
-                l.product(),l.price(),l.quantity(),l.rate(),BigDecimal.ZERO)).toList(),discountRequest);
-        total=BigDecimal.ZERO;
-        for(int i=0;i<saved.size();i++){var value=priced.get(i);saved.get(i).manualDiscount(value.manualDiscount(),value.tax(),value.total());total=total.add(value.total());}
-        total=total.add(packageTotal);
+        var priced=quoted.isEmpty()?List.<com.saumya.pos.shared.BillPricing.Line>of():
+            discounts.calculate(tenant,quoted.stream().map(line->new com.saumya.pos.shared.BillPricing.Input(
+                line.product().id(),line.product().price(),line.quantity(),line.product().taxRate(),BigDecimal.ZERO)).toList(),
+                discountRequest);
+        var saved = new ArrayList<DraftLine>();
+        BigDecimal total = packageTotal;
+        for (int i = 0; i < quoted.size(); i++) {
+            var quote = quoted.get(i);
+            var product = quote.product();
+            var amount = priced.get(i);
+            var line = new DraftLine(tenant,id,product.id(),product.name(),quote.quantity(),product.price(),
+                    product.taxRate(),amount.tax(),amount.total(),product.listPrice(),product.discountPercent(),product.description());
+            line.manualDiscount(amount.manualDiscount(),amount.tax(),amount.total());
+            saved.add(line);
+            total = total.add(amount.total());
+        }
         var order=orders.saveAndFlush(new DraftOrder(id,tenant,customer,posBranch,cashier,session,channel,key,hash,total,branch,owner,expires,invoice));
         if(discountRequest!=null)order.discountReason(discountRequest.reason());
         lines.saveAllAndFlush(saved);
@@ -355,22 +437,32 @@ public class CheckoutService {
     }
     private Map<String,Object> finalizeOwnedCash(PosService.Scope s,String id,BigDecimal cash){
         retail.lockOutlet(s);var order=orders.lock(s.tenant(),id).orElseThrow(this::missing);owned(s,order);
+        if(order.exchangeReturnId()!=null)conflict("Exchange holds cannot be paid as ordinary sales");
         if("PAID".equals(order.status())){if(cash.compareTo(order.cash())!=0)conflict("Cash amount differs from completed sale");return receipts.receipt(s,id);}
         if(paymentAttempts.findByTenantAndOrder(s.tenant(),id).isPresent())conflict("This draft uses an external payment attempt; recover that payment instead of collecting cash");
         retail.requireOpen(s,order.session());
         if(!"DRAFT".equals(order.status())||!order.expires().isAfter(clock.instant()))conflict("Draft is cancelled or expired; refresh/cancel it before starting another sale");
         if(cash.compareTo(order.total())<0)conflict("Cash received is below amount due");
-        var stored=stored(order);
-        for(var line:stored){var p=catalogue.lockForSale(s.tenant(),line.product());if(p.price().compareTo(line.price())!=0||p.taxRate().compareTo(line.rate())!=0||p.listPrice().compareTo(line.listPrice())!=0||p.discountPercent().compareTo(line.discountPercent())!=0)conflict("Catalogue price/tax changed; cancel and recreate the draft");}
-        if(!order.expires().isAfter(clock.instant()))conflict("Draft expired while validating catalogue; refresh/cancel it");
+        var expected=validateHeldLines(s,order);
         var consumed=stock.consume(s.tenant(),id);
-        var expected=new LinkedHashMap<Long,Integer>();for(var line:stored)expected.put(line.product(),line.quantity());
         if(consumed.isEmpty()||!consumed.equals(expected))throw new IllegalStateException("Reservation does not match draft snapshots");
         var receipt=retail.allocateReceipt(s);boolean invoice=receipt.invoiceRequired()||order.invoiceRequested();
         var tender=paymentAttempts.saveAndFlush(PaymentAttempt.cash(order.tenant(),id,order.total(),order.total(),cash,"cash-finalize",sha(cash.setScale(2).toPlainString()),s.cashier(),clock.instant()));
         events.publishEvent(new com.saumya.pos.shared.CashTenderRecorded(tender.id(),order.tenant(),order.branch(),order.session(),id,tender.cash(),tender.change()));
         order.pay(cash,receipt.number(),invoice,clock.instant());documents.issue(s,order,receipt,invoice,false);orders.flush();posState(order);
         return receipts.receipt(s,id);
+    }
+    private Map<Long,Integer> validateHeldLines(PosService.Scope scope,DraftOrder order){
+        var expected=new LinkedHashMap<Long,Integer>();
+        for(var line:stored(order)){
+            var product=catalogue.lockForSale(scope.tenant(),line.product());
+            if(product.price().compareTo(line.price())!=0||product.taxRate().compareTo(line.rate())!=0
+                    ||product.listPrice().compareTo(line.listPrice())!=0||product.discountPercent().compareTo(line.discountPercent())!=0)
+                conflict("Catalogue price/tax changed; cancel and recreate the draft");
+            expected.put(line.product(),line.quantity());
+        }
+        if(!order.expires().isAfter(clock.instant()))conflict("Draft expired while validating catalogue; refresh/cancel it");
+        return expected;
     }
     public void expire(long tenant,String id){
         var authentication=org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();

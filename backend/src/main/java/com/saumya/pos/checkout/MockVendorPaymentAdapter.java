@@ -40,8 +40,8 @@ public class MockVendorPaymentAdapter implements VendorPaymentAdapter {
                 ||request.amount()==null||request.amount().signum()<0
                 ||!"INR".equals(request.currency())
                 ||!providerKey().equals(request.providerKey())
-                ||request.merchantAccount()==null
-                ||!request.merchantAccount().matches("mock-vendor-[0-9]+")){
+                ||request.orderTenantId()<1
+                ||!PaymentPolicy.mockMerchant(request.orderTenantId()).equals(request.merchantAccount())){
             throw new IllegalArgumentException("Mock payment context is invalid");
         }
     }

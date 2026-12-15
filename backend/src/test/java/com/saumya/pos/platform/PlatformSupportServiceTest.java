@@ -59,7 +59,10 @@ class PlatformSupportServiceTest {
                 new SimpleGrantedAuthority(com.saumya.pos.security.AuthorizationContext.ACTOR_CONTEXT_VENDOR))));
         var service=new PlatformSupportServiceImpl(repository,tenants,audit,Clock.systemUTC());
 
-        assertThatThrownBy(service::recent).isInstanceOf(ResponseStatusException.class);
+        assertThatThrownBy(service::recent)
+            .isInstanceOfSatisfying(ResponseStatusException.class,
+                error -> assertThat(error.getStatusCode())
+                    .isEqualTo(org.springframework.http.HttpStatus.FORBIDDEN));
         verifyNoInteractions(repository,tenants,audit);
     }
 
@@ -69,10 +72,18 @@ class PlatformSupportServiceTest {
         var service=new PlatformSupportServiceImpl(repository,tenants,audit,Clock.systemUTC());
 
         assertThatThrownBy(()->service.grant(10,"vendor","Investigation","SUP-99",
-            Instant.now().plus(Duration.ofHours(1)),"trace")).isInstanceOf(ResponseStatusException.class);
+            Instant.now().plus(Duration.ofHours(1)),"trace"))
+            .isInstanceOfSatisfying(ResponseStatusException.class,
+                error -> assertThat(error.getStatusCode())
+                    .isEqualTo(org.springframework.http.HttpStatus.FORBIDDEN));
         assertThatThrownBy(()->service.revoke(1,"vendor","Completed","trace"))
-            .isInstanceOf(ResponseStatusException.class);
-        assertThatThrownBy(service::recent).isInstanceOf(ResponseStatusException.class);
+            .isInstanceOfSatisfying(ResponseStatusException.class,
+                error -> assertThat(error.getStatusCode())
+                    .isEqualTo(org.springframework.http.HttpStatus.FORBIDDEN));
+        assertThatThrownBy(service::recent)
+            .isInstanceOfSatisfying(ResponseStatusException.class,
+                error -> assertThat(error.getStatusCode())
+                    .isEqualTo(org.springframework.http.HttpStatus.FORBIDDEN));
 
         verifyNoInteractions(repository,tenants,audit);
     }

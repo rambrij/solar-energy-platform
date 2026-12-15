@@ -110,4 +110,18 @@ class VendorCustomerPurchaseHistoryServiceAuthorizationBoundaryTest {
         verify(attempts).findAllForHistoryByTenantAndOrder(71L,"order-a");
         verify(invoices).findByTenantAndOrder(71L,"order-a");
     }
+    @Test void malformedRelationshipIdIsRejectedBeforeAnyCollaboratorRead() {
+        var crm=mock(VendorCustomerCrmService.class);
+        var orders=mock(DraftRepository.class);
+        var attempts=mock(PaymentAttemptRepository.class);
+        var invoices=mock(InvoiceSnapshotRepository.class);
+        var service=new VendorCustomerPurchaseHistoryService(crm,orders,attempts,invoices);
+
+        for (String invalid : new String[] { null, "", "../foreign", "x".repeat(37), "relationship?x=1" }) {
+            assertThatThrownBy(() -> service.forRelationship(invalid))
+                .isInstanceOfSatisfying(ResponseStatusException.class, error ->
+                    assertThat(error.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND));
+        }
+        verifyNoInteractions(crm,orders,attempts,invoices);
+    }
 }

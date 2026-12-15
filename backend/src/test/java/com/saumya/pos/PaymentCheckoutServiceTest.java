@@ -149,7 +149,8 @@ class PaymentCheckoutServiceTest {
   assertDenied(()->service.start("attacker","order-1","UPI"));
   assertDenied(()->service.confirm("attacker","order-1","attempt-1"));
   assertDenied(()->service.unknown("attacker","order-1","attempt-1"));
-  assertDenied(()->service.reviewStatus("attacker","order-1"));
+  assertDenied(()->service.reconcileProvider("attacker","order-1","attempt-1"));
+  assertDenied(()->service.reviewStatus("attacker","order-1",null));
   assertDenied(()->service.awaitingReview("attacker"));
   assertDenied(()->service.finalizeVerified("attacker","order-1","attempt-1"));
   assertDenied(()->service.verifyEvidence("attacker","order-1",review));
@@ -215,6 +216,15 @@ class PaymentCheckoutServiceTest {
             Clock.systemUTC());
         assertDenied(() -> finalizeService.finalizeTenders("cashier", "finalize-order"));
         verifyNoInteractions(finalizeOrders, finalizeAttempts);
+
+        var reconcileOrders = mock(DraftRepository.class);
+        var reconcileAttempts = mock(PaymentAttemptRepository.class);
+        var reconcileService = new PaymentCheckoutService(reconcileOrders, null, reconcileAttempts, policy(),
+            null, null, null,
+            new DenyingGrantPosService("POS_VIEW", "POS_TENDER_EXTERNAL_RECORD"),
+            Clock.systemUTC());
+        assertDenied(() -> reconcileService.reconcileProvider("cashier", "reconcile-order", "attempt-1"));
+        verifyNoInteractions(reconcileOrders, reconcileAttempts);
 
         var unknownOrders = mock(DraftRepository.class);
         var unknownAttempts = mock(PaymentAttemptRepository.class);

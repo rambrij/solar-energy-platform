@@ -69,6 +69,8 @@ class PosServiceBoundaryTest {
             PosService.ReviewAction.APPROVE)).isInstanceOfSatisfying(ResponseStatusException.class, error -> assertThat(error.getStatusCode().value()).isEqualTo(403));
         assertThatThrownBy(()->service.cashMovement(scope,"session-1","movement-1",movement))
             .isInstanceOfSatisfying(ResponseStatusException.class, error -> assertThat(error.getStatusCode().value()).isEqualTo(403));
+        assertThatThrownBy(()->service.reviewDrawer(scope,"session-1"))
+            .isInstanceOfSatisfying(ResponseStatusException.class, error -> assertThat(error.getStatusCode().value()).isEqualTo(403));
         assertThatThrownBy(()->service.reconciliation(scope,"session-1"))
             .isInstanceOfSatisfying(ResponseStatusException.class, error -> assertThat(error.getStatusCode().value()).isEqualTo(403));
 

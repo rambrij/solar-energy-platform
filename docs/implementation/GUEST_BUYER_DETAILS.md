@@ -25,7 +25,7 @@ Staff receipt and PDF APIs obtain snapshots through a checkout service that veri
 
 Cancelled or expired unpaid drafts remove their optional snapshot in the same transaction that releases stock. Confirmed or unresolved tenders prevent that cleanup. Paid snapshots remain part of the issued transaction record and must follow the vendor's approved financial-document retention policy; no arbitrary legal retention duration or automatic financial-record deletion is introduced.
 
-The current billing panel exposes an optional buyer-details section. Browser receipts, customer-owned linked POS receipts and PDF copies show the saved values. Pending command details live only in session storage for safe retry and are cleared after acknowledgement or a definite initial rejection.
+The billing panel exposes an optional buyer-details section. Saving a reservation clears the buyer form after acknowledgement so cancelling that reservation cannot carry its details into the next bill. The receipt uses the saved snapshot. A reservation that requires buyer details returns the outlet policy message so the cashier can correct the form. Browser receipts, customer-owned linked POS receipts and PDF copies show the saved values. Pending command details live only in session storage for safe retry and are cleared after acknowledgement or a definite initial rejection.
 
 ## Assumptions for the PR
 

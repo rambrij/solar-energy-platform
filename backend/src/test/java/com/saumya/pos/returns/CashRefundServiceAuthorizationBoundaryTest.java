@@ -43,12 +43,44 @@ class CashRefundServiceAuthorizationBoundaryTest {
             "return-1", "session-1", "Verified cash refund",
             "a".repeat(64), "CASH_HANDED_TO_BUYER");
 
-        assertDenied(() -> service.quote("return-1", "session-1"));
+        assertDenied(() -> service.quote("return-1", "session-1",false));
+        assertDenied(() -> service.quote("return-1", "session-1",true));
         assertDenied(() -> service.pay("client-key-123", validPay));
         assertDenied(() -> service.get("refund-1"));
         assertDenied(() -> service.byReturn("return-1"));
         assertDenied(service::list);
         assertDenied(() -> service.copy("refund-1"));
+
+        verifyNoInteractions(refunds, amounts, returns, returnedItems, events, sales, allocation, rules);
+    }
+
+    @Test
+    void originalTerminalRefundRequiresManualVerificationGrantBeforeAnyRefundSideEffect() {
+        var auth = mock(AuthorizationContext.class);
+        when(auth.current()).thenReturn(new AuthorizationContext.Context(
+            "supervisor", 7L, 12L, "7:supervisor",
+            Set.of("POS_VIEW", "POS_REFUND_VIEW", "POS_REFUND_APPROVE", "POS_REFUND_CASH_RECORD"),
+            false, false, true));
+
+        var refunds = mock(CashRefundRepository.class);
+        var amounts = mock(CashRefundItemRepository.class);
+        var returns = mock(ReturnRepository.class);
+        var returnedItems = mock(ReturnItemRepository.class);
+        var events = mock(ReturnEventRepository.class);
+        var sales = mock(ReturnSaleAccess.class);
+        var allocation = mock(RefundAllocation.class);
+        var rules = mock(ReturnRules.class);
+        var service = new CashRefundService(refunds, amounts, returns, returnedItems, events,
+            sales, new PosService(null, null, auth), allocation, rules, Clock.systemUTC());
+
+        var simulatedPay = new CashRefundService.Pay(
+            "return-1", "session-1", "Original terminal refund",
+            "a".repeat(64), "SIMULATE_ORIGINAL_TENDER");
+
+        // The base refund grants are deliberately present. Only the distinct
+        // POS_TENDER_MANUAL_VERIFY grant is absent for this operation.
+        assertDenied(() -> service.quote("return-1", "session-1", true));
+        assertDenied(() -> service.pay("client-key-123", simulatedPay));
 
         verifyNoInteractions(refunds, amounts, returns, returnedItems, events, sales, allocation, rules);
     }

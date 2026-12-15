@@ -140,9 +140,11 @@ jobs:
       - name: Install frontend dependencies
         working-directory: frontend
         run: npm ci
-      - name: Install pinned Playwright and accessibility runners
+      - name: Verify lockfile-installed Playwright and accessibility dependencies
         working-directory: frontend
-        run: npm install --no-save --package-lock=false @playwright/test@1.52.0 @axe-core/playwright@4.14.0
+        run: |
+          npx playwright --version
+          npm ls @playwright/test @axe-core/playwright --depth=0
       - name: Prefer reachable HTTPS Ubuntu package mirrors
         shell: bash
         run: |
@@ -178,7 +180,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ runner.arch }}-chromium-firefox-webkit-1.52.0
+          key: playwright-${{ runner.os }}-${{ runner.arch }}-chromium-firefox-webkit-${{ hashFiles('frontend/package-lock.json') }}
 
       - name: Install Playwright Chromium, Firefox and WebKit browsers
         if: steps.playwright-browser-cache.outputs.cache-hit != 'true'

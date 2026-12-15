@@ -2,7 +2,7 @@
 
 **Status: OPEN — human review has not been recorded.**  
 **Target:** WCAG 2.2 AA for core transactional screens; responsive desktop, tablet and mobile behavior.  
-**Automated baseline:** `frontend/e2e/accessibility.spec.ts` runs axe-core WCAG 2.2 A/AA rules and horizontal-overflow checks. Automated scans do not replace this protocol.
+**Automated baseline:** `frontend/e2e/accessibility.spec.ts` runs axe-core WCAG 2.2 A/AA checks and horizontal-overflow assertions for the core route/state inventory at 390×844, 768×1024 and 1280×900. Keyboard regressions cover product and employee forms, the POS session-to-receipt flow, and the mobile workspace drawer focus trap/Escape restoration. Automated scans do not replace this protocol.
 
 ## Purpose and completion rule
 
@@ -23,6 +23,14 @@ Recommended coverage:
 - Viewports: 320×568, 390×844, 768×1024 and 1280×900; also test browser zoom at 200% and reflow at 400% where applicable.
 
 For each page, inspect the page title, one main landmark, navigation landmarks, heading hierarchy, form labels/instructions, table headers and relationships, accessible names for controls, current/expanded/selected state, error summaries, live status announcements, focus order, focus visibility and focus restoration after dialogs/route transitions.
+
+## Automated regression coverage (supporting evidence only)
+
+- Core customer transactional routes, customer after-sales routes, vendor operational routes, cashier session selection and Platform Administration receive axe-core WCAG 2.2 A/AA scans and horizontal-overflow checks at 390×844, 768×1024 and 1280×900.
+- Product creation and employee invitation forms are opened and dismissed with the keyboard.
+- The POS cashier regression uses keyboard-only interaction to open and dismiss the mobile workspace drawer, resume an assigned register, scan a SKU, navigate to Current Bill, enter cash, complete a non-production sale and reach its receipt. The cashier session, active catalogue, current bill and receipt are scanned at all three automated breakpoints.
+- This evidence demonstrates browser automation only. It does not record an NVDA/VoiceOver result, approve the final Product/QA inventory, or satisfy the manual sign-off below.
+
 
 ## Manual journey checklist
 

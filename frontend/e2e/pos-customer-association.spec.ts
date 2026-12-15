@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 import { apiAs, demo, signIn } from './helpers';
-import { createStockedProduct, openOrResume } from './pos-fixtures';
+import { createStockedProduct, openOrResume, openWorkspaceLink } from './pos-fixtures';
 
 const pos = '/api/v1/vendor/pos';
 const association = '/api/v1/customer/pos-association';
@@ -36,7 +36,7 @@ test('POS-003 requires customer sign-in and consent and rejects links for cancel
     const orderId = await reserve();
     await page.goto('/vendor/pos');
     await page.getByRole('button', { name: 'Resume register ' + registerId, exact: true }).click();
-    await page.getByRole('link', { name: 'Held Bills' }).click();
+    await openWorkspaceLink(page, 'Held Bills');
     const draft = page.getByRole('region', { name: 'Draft ' + orderId });
     const createLink = draft.getByRole('button', { name: 'Create customer approval link' });
     await expect(createLink).toBeDisabled();

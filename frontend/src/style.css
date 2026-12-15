@@ -1137,7 +1137,7 @@ button+button {
 .pos-workspace .catalogue-panel>.category-navigation h3 { display:none; }
 .pos-workspace .catalogue-panel>.category-navigation .category-choice { width:auto; margin:0; gap:7px; padding:8px 11px; min-height:38px; }
 .retail-bill-panel { border-top:4px solid #edbb39; }
-.billing-basket .bill-columns { display:grid; grid-template-columns:minmax(0,1fr) 112px 65px; gap:10px; padding:11px 0; border-top:1px solid var(--line); border-bottom:1px solid var(--line); font-size:.68rem; color:#8191a0; text-transform:uppercase; letter-spacing:1px; }
+.billing-basket .bill-columns { display:grid; grid-template-columns:minmax(0,1fr) 112px 65px; gap:10px; padding:11px 0; border-top:1px solid var(--line); border-bottom:1px solid var(--line); font-size:.68rem; color:var(--muted); text-transform:uppercase; letter-spacing:1px; }
 .bill-columns span:nth-child(2) { text-align:center; }
 .bill-columns span:last-child { text-align:right; }
 .bill-lines { list-style:none; padding:0; margin:0; }

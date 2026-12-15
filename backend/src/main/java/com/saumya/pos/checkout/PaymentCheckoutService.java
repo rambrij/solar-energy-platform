@@ -26,8 +26,12 @@ public class PaymentCheckoutService {
  @org.springframework.beans.factory.annotation.Autowired private VendorPaymentAdapter adapter;
  @org.springframework.beans.factory.annotation.Autowired private VendorPaymentAccountRepository vendorPaymentAccounts;
  @org.springframework.beans.factory.annotation.Autowired private BranchPolicyService terminalPolicies;
- @org.springframework.beans.factory.annotation.Autowired private TerminalTenderRules terminalRules;
- @org.springframework.beans.factory.annotation.Autowired private com.saumya.pos.cart.CartService carts;
+    @org.springframework.beans.factory.annotation.Autowired
+    private TerminalTenderRules terminalRules;
+    @org.springframework.beans.factory.annotation.Autowired
+    private PosTerminalPaymentVerifier terminalVerifier;
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.saumya.pos.cart.CartService carts;
  @org.springframework.beans.factory.annotation.Autowired private OrderPackageLineRepository packageOrderLines;
  @org.springframework.beans.factory.annotation.Autowired private OrderPackageComponentRepository packageOrderComponents;
  @org.springframework.beans.factory.annotation.Autowired private com.saumya.pos.catalog.SolarPackageService solarPackages;
@@ -35,7 +39,9 @@ public class PaymentCheckoutService {
  private final DraftRepository orders;private final DraftLineRepository lines;private final PaymentAttemptRepository attempts;
  private final PaymentPolicy policy;private final CustomerAccess customers;private final CatalogService catalogue;private final InventoryService stock;private final PosService retail;private final Clock clock;
  public PaymentCheckoutService(DraftRepository orders,DraftLineRepository lines,PaymentAttemptRepository attempts,PaymentPolicy policy,CustomerAccess customers,CatalogService catalogue,InventoryService stock,PosService retail,Clock clock){this.orders=orders;this.lines=lines;this.attempts=attempts;this.policy=policy;this.customers=customers;this.catalogue=catalogue;this.stock=stock;this.retail=retail;this.clock=clock;}
- public record TenderRequest(@jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Pattern(regexp="CASH|UPI|CARD") String method,@jakarta.validation.constraints.NotNull @jakarta.validation.constraints.DecimalMin("0.00") @jakarta.validation.constraints.Digits(integer=12,fraction=2) BigDecimal appliedAmount,@jakarta.validation.constraints.DecimalMin("0.00") @jakarta.validation.constraints.Digits(integer=12,fraction=2) BigDecimal cashReceived){}
+ public record TenderRequest(@jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Pattern(regexp="CASH|UPI|CARD") String method,@jakarta.validation.constraints.NotNull @jakarta.validation.constraints.DecimalMin("0.00") @jakarta.validation.constraints.Digits(integer=12,fraction=2) BigDecimal appliedAmount,@jakarta.validation.constraints.DecimalMin("0.00") @jakarta.validation.constraints.Digits(integer=12,fraction=2) BigDecimal cashReceived,@jakarta.validation.constraints.Pattern(regexp="[A-Za-z0-9._-]{4,80}") String providerReference){
+  public TenderRequest(String method,BigDecimal appliedAmount,BigDecimal cashReceived){this(method,appliedAmount,cashReceived,null);}
+ }
  public record TenderSummary(String orderId,String orderStatus,BigDecimal total,BigDecimal confirmed,BigDecimal remaining,boolean splitEnabled,List<String> availableMethods,List<View> tenders){}
  private List<PaymentAttempt> tenders(DraftOrder order){return attempts.findAllByTenantAndOrderOrderByCreatedAscIdAsc(order.tenant(),order.id());}
  private BigDecimal collected(DraftOrder order){return tenders(order).stream().filter(a->"CONFIRMED".equals(a.state())).map(PaymentAttempt::amount).reduce(BigDecimal.ZERO,BigDecimal::add);}
@@ -55,11 +61,11 @@ public class PaymentCheckoutService {
  public record ReceiptTender(String method,BigDecimal appliedAmount,BigDecimal orderTotal,BigDecimal cashReceived,BigDecimal changeGiven,String reference,String paymentMode,String collectedBy,Instant collectedAt){public ReceiptTender(String method,BigDecimal appliedAmount,BigDecimal cashReceived,BigDecimal changeGiven,String reference){this(method,appliedAmount,appliedAmount,cashReceived,changeGiven,reference,null,null,null);}}
  public TenderSummary tenderStatus(String username,String id){return summary(owned(username,id,false));}
  public TenderSummary tender(String username,String id,String key,TenderRequest request){
-  if(key==null||!key.matches("[A-Za-z0-9_-]{8,80}")||request==null||request.method()==null||!Set.of("CASH","UPI","CARD").contains(request.method())||request.appliedAmount()==null||request.appliedAmount().signum()<0||request.appliedAmount().scale()>2||request.appliedAmount().precision()-request.appliedAmount().scale()>12)throw new ResponseStatusException(BAD_REQUEST,"Valid tender method, amount and idempotency key required");
+  if(key==null||!key.matches("[A-Za-z0-9_-]{8,80}")||request==null||request.method()==null||!Set.of("CASH","UPI","CARD").contains(request.method())||request.appliedAmount()==null||request.appliedAmount().signum()<0||request.appliedAmount().scale()>2||request.appliedAmount().precision()-request.appliedAmount().scale()>12||(request.providerReference()!=null&&!request.providerReference().matches("[A-Za-z0-9._-]{4,80}"))||("CASH".equals(request.method())&&request.providerReference()!=null))throw new ResponseStatusException(BAD_REQUEST,"Valid tender method, amount and idempotency key required");
   var scope=retail.scope();
   retail.authorize(scope,username,"POS_VIEW","POS_SALE_CREATE",
       "CASH".equals(request.method())?"POS_TENDER_CASH_RECORD":"POS_TENDER_EXTERNAL_RECORD");
-  var order=owned(username,id,false);String fingerprint=request.method()+"|"+request.appliedAmount().setScale(2)+"|"+(request.cashReceived()==null?"":request.cashReceived().stripTrailingZeros().toPlainString());
+  var order=owned(username,id,false);String fingerprint=request.method()+"|"+request.appliedAmount().setScale(2)+"|"+(request.cashReceived()==null?"":request.cashReceived().stripTrailingZeros().toPlainString())+(request.providerReference()==null?"":"|"+request.providerReference());
   String hash;try{hash=HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(fingerprint.getBytes(java.nio.charset.StandardCharsets.UTF_8)));}catch(java.security.NoSuchAlgorithmException e){throw new IllegalStateException(e);}
   var prior=tenders(order).stream().filter(a->key.equals(a.key())).findFirst();if(prior.isPresent()){if(!hash.equals(prior.get().hash()))conflict("Idempotency key already used for a different tender");return summary(order);}
   payable(order,collected(order).signum()>0);var configured=terminalPolicy(order);var confirmed=collected(order);var remaining=order.total().subtract(confirmed);
@@ -73,7 +79,9 @@ public class PaymentCheckoutService {
   }else{
    if(request.cashReceived()!=null)throw new ResponseStatusException(BAD_REQUEST,"External tender cannot contain cash received");
    if(!terminalAvailable(configured,request.method()))conflict("This outlet does not offer the selected vendor terminal method");
-   attempt=PaymentAttempt.terminal(order.tenant(),id,request.method(),terminalRules.token(configured.merchant(request.method()),80),request.appliedAmount(),order.total(),configured.currency(),clock.instant());attempt.command(key,hash);
+   attempt=PaymentAttempt.terminal(order.tenant(),id,request.method(),terminalRules.token(configured.merchant(request.method()),80),request.appliedAmount(),order.total(),configured.currency(),clock.instant());
+   if(request.providerReference()!=null)attempt.recordTerminalReference(request.providerReference());
+   attempt.command(key,hash);
   }
   attempts.saveAndFlush(attempt);if("CASH".equals(attempt.method()))events.publishEvent(new com.saumya.pos.shared.CashTenderRecorded(attempt.id(),order.tenant(),order.branch(),order.session(),id,attempt.cash(),attempt.change()));retail.draftAudit(new PosService.Scope(order.tenant(),order.branch(),username),"TENDER_RECORD",id);
   if("CASH".equals(request.method())&&collected(order).compareTo(order.total())==0)complete(order,attempt,false);
@@ -326,21 +334,51 @@ public class PaymentCheckoutService {
   if(!online)events.publishEvent(new com.saumya.pos.shared.PosDraftStateChanged(order.tenant(),order.branch(),order.cashier(),order.session(),order.id(),order.status()));
   if(online)carts.archivePurchased(order.customer(),order.tenant(),purchasedProducts,purchasedPackages);
  }
- 
- public View unknown(String username, String id, String attemptId) {
-  var scope=retail.scope();
-  retail.authorize(scope,username,"POS_VIEW","POS_TENDER_EXTERNAL_RECORD");
+    
+    public View unknown(String username, String id, String attemptId) {
+        var scope = retail.scope();
+        retail.authorize(scope, username, "POS_VIEW", "POS_TENDER_EXTERNAL_RECORD");
+        var order = owned(username, id, false);
+        var a = tenders(order).stream().filter(t -> t.id().equals(attemptId)).findFirst().orElseThrow(this::missing);
+        if (!a.id().equals(attemptId) || !a.terminal()) throw missing();
+        if ("PENDING_VERIFICATION".equals(a.state())) {
+            if (!"DRAFT".equals(order.status())) conflict("Only an unresolved draft tender can be marked unknown");
+            retail.requireOpenForTender(new PosService.Scope(order.tenant(), order.branch(), username), order.session(), "POS_TENDER_EXTERNAL_RECORD");
+            a.unknown();
+            attempts.flush();
+            retail.draftAudit(new PosService.Scope(order.tenant(), order.branch(), username), "TERMINAL_TENDER_UNKNOWN", id);
+        }
+        return tenderView(order, a, false);
+    }
+    
+    /** Reconcile a pending/unknown terminal attempt through an authenticated provider. */
+    public View reconcileProvider(String username, String id, String attemptId) {
+  var scope = retail.scope();
+  retail.authorize(scope, username, "POS_VIEW", "POS_TENDER_EXTERNAL_RECORD");
   var order = owned(username, id, false);
-  var a = tenders(order).stream().filter(t -> t.id().equals(attemptId)).findFirst().orElseThrow(this::missing);
-  if (!a.id().equals(attemptId) || !a.terminal()) throw missing();
-  if ("PENDING_VERIFICATION".equals(a.state())) {
-   if(!"DRAFT".equals(order.status()))conflict("Only an unresolved draft tender can be marked unknown");
-   retail.requireOpenForTender(new PosService.Scope(order.tenant(),order.branch(),username),order.session(),"POS_TENDER_EXTERNAL_RECORD");
-   a.unknown();
-   attempts.flush();
-   retail.draftAudit(new PosService.Scope(order.tenant(), order.branch(), username), "TERMINAL_TENDER_UNKNOWN", id);
+  var attempt = tenders(order).stream().filter(t -> t.id().equals(attemptId)).findFirst().orElseThrow(this::missing);
+  if (!attempt.terminal() || !attempt.unresolved())
+   throw new ResponseStatusException(CONFLICT, "Only an unresolved terminal tender can be reconciled");
+  var status = terminalVerifier.verify(attempt, id);
+  String reviewer = "system:provider:" + status.providerKey();
+  if (status.state() == PosTerminalPaymentGateway.State.UNKNOWN) {
+   attempt.unknown();
+  } else if (status.state() == PosTerminalPaymentGateway.State.CONFIRMED) {
+   attempt.review(reviewer, "CONFIRM", status.providerReference(), status.evidenceReference(), "Authenticated provider status", clock.instant());
+  } else {
+   attempt.review(reviewer, "FAIL", status.providerReference(), status.evidenceReference(), "Authenticated provider status", clock.instant());
+   if (collected(order).signum() == 0) {
+    stock.release(order.tenant(), id);
+    order.cancel("Terminal provider reported failure", clock.instant());
+   }
   }
-  return tenderView(order,a,false);
+  attempts.flush();
+  retail.draftAudit(scope, "TERMINAL_PROVIDER_RECONCILE", id);
+  if ("CONFIRMED".equals(attempt.state()) && collected(order).compareTo(order.total()) == 0 && "DRAFT".equals(order.status())) {
+   payable(order, true);
+   complete(order, attempt, false);
+  }
+  return tenderView(order, attempt, false);
  }
  
  private DraftOrder supervisorOrder(PosService.Scope scope, String id, boolean readOnly) {

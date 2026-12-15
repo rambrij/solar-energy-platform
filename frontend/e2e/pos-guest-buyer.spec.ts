@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
 import { apiAs, demo, signIn } from './helpers';
-import { createStockedProduct, openOrResume } from './pos-fixtures';
+import { createStockedProduct, openOrResume, openWorkspaceLink } from './pos-fixtures';
 
 const pos = '/api/v1/vendor/pos';
 const reason = 'Optional guest buyer snapshot acceptance';
@@ -33,7 +33,7 @@ test('POS-004 captures optional guest details once and protects the receipt snap
     await scanner.fill(product.sku);
     await scanner.press('Enter');
     await expect(page.getByText('Added ' + product.name, { exact: true })).toBeVisible();
-    await page.getByRole('link', { name: 'Current Bill' }).click();
+    await openWorkspaceLink(page, 'Current Bill');
   }
   async function reserve() {
     const saved = page.waitForResponse(response => response.url().endsWith(pos + '/drafts') &&

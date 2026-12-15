@@ -96,9 +96,38 @@ public class PaymentAttempt {
  public BigDecimal cash(){return cash==null?BigDecimal.ZERO:cash;}
  public BigDecimal change(){return change==null?BigDecimal.ZERO:change;}
  public void command(String key,String hash){this.key=key;this.hash=hash;}
- public String id(){return id;} public String order(){return order;} public String method(){return method;}
- public String merchant(){return merchant;} public String state(){return state;}
- public BigDecimal amount(){return amount;} public BigDecimal orderTotal(){return orderTotal;}
+    
+    public String id() {
+        return id;
+    }
+    
+    public long tenantId() {
+        return tenant;
+    }
+    
+    public String order() {
+        return order;
+    }
+    
+    public String method() {
+        return method;
+    }
+    
+    public String merchant() {
+        return merchant;
+    }
+    
+    public String state() {
+        return state;
+    }
+    
+    public BigDecimal amount() {
+        return amount;
+    }
+    
+    public BigDecimal orderTotal() {
+        return orderTotal;
+    }
  public String currency(){return currency;}
  public String paymentMode(){return paymentMode;} public String providerKey(){return providerKey;}
  public String checkoutUrl(){return checkoutUrl;}
@@ -117,6 +146,14 @@ public class PaymentAttempt {
  public void pending(String reference){state="PENDING";this.reference=reference;}
  public boolean terminal(){return "POS_TERMINAL".equals(origin);}
  public boolean unresolved(){return terminal()&&java.util.Set.of("PENDING_VERIFICATION","UNKNOWN_RECONCILIATION_REQUIRED").contains(state);}
+ /** Store the external terminal reference as lookup metadata only; it never confirms payment. */
+ public void recordTerminalReference(String value){
+  if(!terminal()||!unresolved()||value==null||value.isBlank()||value.length()>80)
+   throw new IllegalArgumentException("A valid terminal reference is required for an unresolved terminal tender");
+  if(reference!=null&&!reference.equals(value))
+   throw new IllegalStateException("Terminal reference is immutable once recorded");
+  reference=value;
+ }
  public void unknown(){state="UNKNOWN_RECONCILIATION_REQUIRED";}
  public String reference(){return reference;} public String reviewer(){return reviewer;}
  public String evidence(){return evidence;} public String reason(){return reason;} public Instant reviewedAt(){return reviewedAt;}

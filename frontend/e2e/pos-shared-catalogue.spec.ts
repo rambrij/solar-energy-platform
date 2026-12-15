@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
 import { apiAs, demo, signIn } from './helpers';
-import { createStockedProduct, openOrResume } from './pos-fixtures';
+import { createStockedProduct, openOrResume, openWorkspaceLink } from './pos-fixtures';
 
 const pos = '/api/v1/vendor/pos';
 const storefront = '/api/v1/marketplace/vendors/saumya-rooftops';
@@ -82,7 +82,7 @@ test('POS-006, POS-008, POS-009, POS-018 and POS-032 preserve shared pricing, or
   await scanner.fill(product.sku);
   await scanner.press('Enter');
   await expect(page.getByText('Added ' + product.name, { exact: true })).toBeVisible();
-  await page.getByRole('link', { name: 'Current Bill' }).click();
+  await openWorkspaceLink(page, 'Current Bill');
   await page.getByLabel('Include buyer details supplied for this sale').check();
   await page.getByLabel('Buyer contact (optional)', { exact: true }).fill(demo.secondCustomer.username);
   await page.getByLabel('Cash received', { exact: true }).fill('5');
@@ -152,7 +152,26 @@ test('POS-006, POS-008, POS-009, POS-018 and POS-032 preserve shared pricing, or
   try {
     customer = await signIn(customerPage, demo.secondCustomer.username, demo.secondCustomer.password);
     await customerPage.goto('/vendors/saumya-rooftops/products');
-    await customerPage.getByLabel('Search products', { exact: true }).fill(product.sku);
+    // Customer sign-in and cookie refresh can both publish a fresh actor snapshot
+    // during route mount. Wait for that boot sequence before entering controlled input.
+    await customerPage.waitForLoadState('networkidle');
+    const customerCatalogue = customerPage.getByRole('region', { name: 'Vendor products' });
+    await expect(customerCatalogue).toHaveAttribute('aria-busy', 'false');
+    const search = customerPage.getByLabel('Search products', { exact: true });
+    const filteredCatalogueResponse = customerPage.waitForResponse(response => {
+      const url = new URL(response.url());
+      return url.pathname === '/api/v1/marketplace/vendors/saumya-rooftops/catalogue'
+        && url.searchParams.get('q') === product.sku
+        && response.request().method() === 'GET';
+    });
+    await search.fill(product.sku);
+    await expect(search).toHaveValue(product.sku);
+    const filteredCatalogue = await filteredCatalogueResponse;
+    expect(filteredCatalogue.status()).toBe(200);
+    const filteredBody = await filteredCatalogue.json();
+    expect(filteredBody.items).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: product.id, discountPercent: 50 }),
+    ]));
     const card = customerPage.locator('li.product-card').filter({ hasText: product.name });
     await expect(card.getByText('50% approved offer')).toBeVisible();
     const cartAdded = customerPage.waitForResponse(response => response.url().endsWith('/api/v1/customer/cart/items') &&

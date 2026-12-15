@@ -576,6 +576,35 @@ public class PosService {
     private Map<String,Object> one(String sql,Object...args) {
         return db.queryForList(sql,args).stream().findFirst().orElseThrow(()->new ResponseStatusException(NOT_FOUND,"Resource unavailable"));
     }
-    private void audit(Scope s,String action,String id) { db.update("INSERT INTO pos_audit(id,tenant_id,actor,action,resource_id) VALUES(?,?,?,?,?)",UUID.randomUUID().toString(),s.tenant,s.cashier,action,id); }
-    private void fail(String message) { throw new ResponseStatusException(CONFLICT,message); }
+    
+    private void audit(Scope s, String action, String id) {
+        String correlation = UUID.randomUUID().toString();
+        var order = db.queryForList(
+                """
+                        SELECT branch_id,session_id,total,status FROM orders WHERE tenant_id=? AND id=?
+                        """, s.tenant, id
+        ).stream().findFirst().orElse(null);
+        String session = order == null ? ( db.queryForList(
+                "SELECT id,state FROM pos_sessions WHERE tenant_id=? AND branch_id=? AND id=?",
+                s.tenant, s.branch, id
+        ).stream().findFirst().map(row -> id).orElse(null) )
+                : (String) order.get("session_id");
+        BigDecimal amount = order == null ? null : (BigDecimal) order.get("total");
+        String before = order == null ? null : (String) order.get("status");
+        // Terminal evidence is owned by checkout. Retail audit writes intentionally
+        // do not query checkout tables; checkout passes evidence through its own
+        // boundary when an operation needs to record it.
+        db.update(
+                """
+                        INSERT INTO pos_audit(id,tenant_id,actor,action,resource_id,branch_id,session_id,
+                            terminal_reference,amount,reason,correlation_id,before_state,after_state)
+                        VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)
+                        """, UUID.randomUUID().toString(), s.tenant, s.cashier, action, id, s.branch,
+                session, null, amount, "POS action: " + action, correlation, before, action
+        );
+    }
+    
+    private void fail(String message) {
+        throw new ResponseStatusException(CONFLICT, message);
+    }
 }

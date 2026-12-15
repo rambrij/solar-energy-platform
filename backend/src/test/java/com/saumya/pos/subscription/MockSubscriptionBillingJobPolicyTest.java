@@ -39,16 +39,18 @@ class MockSubscriptionBillingJobPolicyTest {
         assertThatCode(() -> job(new String[] {"local"}, false)).doesNotThrowAnyException();
         assertThatCode(() -> job(new String[] {"test"}, false)).doesNotThrowAnyException();
     }
-
+    
     @Test
-    void deploymentAndMixedProfilesNeedExplicitSimulationOptIn() {
+    void deploymentAndMixedProfilesRemainFailClosedEvenWithLegacyOverride() {
         for (String[] profiles : new String[][] {
-            {"staging"}, {"prod"}, {"production"}, {"test", "staging"}, {"local", "staging"}
+                { "staging" }, { "prod" }, { "production" }, { "test", "staging" }, { "local", "staging" }
         }) {
             assertThatThrownBy(() -> job(profiles, false))
-                .as("Profiles %s must not silently enable mock subscription billing", java.util.Arrays.toString(profiles))
-                .isInstanceOf(IllegalStateException.class);
-            assertThatCode(() -> job(profiles, true)).doesNotThrowAnyException();
+                    .as("Profiles %s must not silently enable mock subscription billing", java.util.Arrays.toString(profiles))
+                    .isInstanceOf(IllegalStateException.class);
+            assertThatThrownBy(() -> job(profiles, true))
+                    .as("Profiles %s must remain fail-closed even with the legacy override", java.util.Arrays.toString(profiles))
+                    .isInstanceOf(IllegalStateException.class);
         }
     }
 

@@ -2854,6 +2854,12 @@
       "assignment": "POS_ORDER_OWNER_REGISTER_AND_SESSION",
       "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
     },
+    "PaymentCheckoutController#reconcileProvider": {
+      "actor": "VENDOR",
+      "scope": "TENANT_OWNED_POS_ORDER_AND_SESSION",
+      "assignment": "ASSIGNED_REGISTER_AND_OPEN_SESSION_EXTERNAL_TENDER",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
     "PaymentCheckoutController#review": {
       "actor": "MIXED",
       "scope": "CUSTOMER_SELF_OR_VENDOR_TENANT",

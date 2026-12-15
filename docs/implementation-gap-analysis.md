@@ -1451,3 +1451,14 @@ The gate is linked from the 13 GAP-01 crosswalk rows, both component inventory s
 - The pre-existing regression test `PosTerminalPaymentVerifierTest#missingProviderAndMissingReferenceFailClosed` showed the verifier had called `providerKey()` even on a missing-reference attempt. The source-order gate now prevents that interaction and preserves 503 for a valid-reference attempt when no provider is configured.
 - Corrected the terminal credential test's review projection to preserve the original safe terminal reference while continuing to assert that evidence and review reason are empty.
 - This changes only fail-closed ordering and test assertions; it does not change permissions, tenant/branch scope or payment state transitions. GAP-01 remains **IN PROGRESS — NOT ACCEPTANCE-COMPLETE**.
+
+## 151. POS split-tender refund and terminal-refund authorization regression — 2026-12-15
+
+- Extended `PosTest#originalTenderRefundSimulationIsBoundToConfirmedTenderAndDoesNotDebitCash` to cover both single-tender UPI/card simulations and split cash+UPI/cash+card cases. For split sales, both refund preview and refund execution (using a deliberately fabricated quote hash) must fail with non-disclosing 404; no `pos_cash_refunds` row is written, the original order remains PAID, and the refund drawer remains unchanged.
+- Added `CashRefundServiceAuthorizationBoundaryTest#originalTerminalRefundRequiresManualVerificationGrantBeforeAnyRefundSideEffect`: base refund grants alone cannot invoke original-terminal refund preview or execution; the distinct `POS_TENDER_MANUAL_VERIFY` permission is required before locks, resource reads or repository/audit collaborators.
+- Updated the POS acceptance traceability, the GAP-01 method/evidence crosswalk and the detailed service-boundary policy inventory. Split-tender refunds remain explicitly unsupported; no allocation or settlement behavior was added.
+- Extended the connected POS cashier browser journey with WCAG 2.2 AA axe scans and horizontal-overflow assertions for the current-sale view at 390/768/1280 px and the issued receipt at 390/1280 px.
+- No production service behavior, permission grant, payment adapter, WhatsApp adapter, database schema or migration changed. Customer purchase/subscription payments and WhatsApp remain mock-only; split refunds remain blocked.
+- GAP-01 remains **IN PROGRESS — NOT ACCEPTANCE-COMPLETE**; these tests close only the named direct-denial and POS evidence slices. The complete persisted actor/resource selector cross-product, remaining public-method evidence, accessibility manual review and external tax/provider approval gates remain open.
+- Exact-head CI verification is pending for the resulting feature-branch commit; no functionality is marked complete until the H2, MySQL 8.4, frontend/build and browser E2E jobs succeed.
+

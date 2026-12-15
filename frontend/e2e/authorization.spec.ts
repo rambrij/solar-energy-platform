@@ -1,6 +1,27 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { apiAs, demo, ensureCustomSalesRole, signIn } from './helpers';
+
+async function scanPosMainAt(page: Page, width: number, label: string) {
+  await page.setViewportSize({ width, height: 900 });
+  const results = await new AxeBuilder({ page })
+    .include('main')
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+    .analyze();
+  expect(results.violations.map(item => ({
+    id: item.id,
+    impact: item.impact,
+    help: item.help,
+    nodes: item.nodes.map(node => ({ target: node.target, failureSummary: node.failureSummary })),
+  })), label + ' ' + width + 'px WCAG 2.2 AA').toEqual([]);
+
+  const layout = await page.evaluate(() => ({
+    viewport: document.documentElement.clientWidth,
+    document: document.documentElement.scrollWidth,
+  }));
+  expect(layout.document, label + ' ' + width + 'px horizontal overflow')
+    .toBeLessThanOrEqual(layout.viewport);
+}
 
 test('Solar home and the selected catalogue are available without login', async ({ page, request }) => {
   const storefrontResponse = await request.get('/api/v1/marketplace/storefront');
@@ -529,11 +550,18 @@ test('Cashier: resume assigned register, scan a barcode and complete a guest cas
   await page.getByRole('link', { name: 'Current Bill' }).click();
   await expect(page.getByRole('heading', { name: 'Current sale', level: 2 })).toBeVisible();
   await expect(page.getByText(product.name, { exact: true })).toBeVisible();
+  for (const width of [390, 768, 1280]) {
+    await scanPosMainAt(page, width, 'POS current sale');
+  }
   await page.getByLabel('Cash received', { exact: true }).fill('1000000');
   await page.getByRole('button', { name: 'Complete cash sale' }).click();
   const receipt = page.getByRole('region', { name: 'Sale receipt' });
   await expect(receipt.getByText('Vendor sale receipt')).toBeVisible({ timeout: 30_000 });
   await expect(receipt.getByText(product.name, { exact: true })).toBeVisible();
+  for (const width of [390, 1280]) {
+    await scanPosMainAt(page, width, 'POS sale receipt');
+    await expect(receipt.getByText(product.name, { exact: true })).toBeVisible();
+  }
 });
 test('Revoked custom Sales role loses existing bearer access and protected route after refresh', async ({ page, browser }) => {
   const adminContext = await browser.newContext();

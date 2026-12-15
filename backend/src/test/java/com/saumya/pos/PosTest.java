@@ -2587,7 +2587,7 @@ class PosTest {
  }
 
  @org.junit.jupiter.params.ParameterizedTest
- @org.junit.jupiter.params.provider.CsvSource({"CARD,false","UPI,false","UPI,true"})
+ @org.junit.jupiter.params.provider.CsvSource({"CARD,false","UPI,false","CARD,true","UPI,true"})
  void originalTenderRefundSimulationIsBoundToConfirmedTenderAndDoesNotDebitCash(String method,boolean split){
   enableReturns();
   enableTerminal();

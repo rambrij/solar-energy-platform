@@ -1517,3 +1517,14 @@ No local clone/build is claimed: the container could not resolve github.com. The
 - Updated docs/accessibility/GAP-07_MANUAL_REVIEW.md to map the automated coverage while retaining the human review and sign-off as OPEN. Automated results are not represented as NVDA/VoiceOver evidence.
 - No production UI component, authorization rule, role grant, tenant/vendor boundary, business workflow, API contract, database schema or migration changed. Existing single-vendor and POS cashier/session behavior is preserved.
 - GAP-07 remains **PARTIAL** until the exact-head CI checks pass and Product/QA approve the route inventory and record manual keyboard and screen-reader evidence with named reviewers.
+
+
+## 155. Commercial MVP delivery branch and Browser E2E CI opt-in — 2026-12-16
+
+- Created `feature/commercial-mvp-pos-implementation` from `develop` at `a9f2118fb15695ef6cd9910270aa7cf7f7e7353f`; no change was made directly to `develop`.
+- Read both Version 2.0 source-of-truth documents in full. The approved business and technical requirements remain unchanged; current implementation/evidence disposition is consolidated in [COMMERCIAL_MVP_RELEASE_STATUS_2026-12-16.md](COMMERCIAL_MVP_RELEASE_STATUS_2026-12-16.md).
+- Updated `.github/workflows/pos-tests.yml` so Browser E2E is opt-in only when repository Actions variable `RUN_BROWSER_E2E` equals `true`. The browser job, Playwright source/configuration/dependencies, disposable MySQL 8.4 stack and artifacts/cleanup remain intact. Backend H2, MySQL 8.4 and frontend jobs remain enabled.
+- Current Browser E2E disposition is **PENDING / NOT EXECUTED**; no E2E-dependent criteria are certified by a skipped job. Older exact-head results remain tied to their original SHA.
+- Existing feature modules are extensive and source review confirms server-side selected-vendor validation, local/test-only mock payment policy, local/test-only mock messaging policy, shared POS/order/inventory services and blocked split-tender refund behavior. No duplicate ledger or additional commercial ownership is introduced.
+- GAP-01 remains **OPEN**, GAP-07 **PARTIAL**, GAP-08 **PARTIAL**, GAP-09 **POLICY-DEPENDENT / BLOCKED**, GAP-10 **EXTERNAL APPROVAL GATE**, and GAP-06 requires repository-administrator action. No acceptance status is upgraded based solely on code presence or documentation.
+- A full local test run was not possible in this execution environment because GitHub could not be resolved for cloning. Candidate H2/MySQL/frontend conclusions must be read from Actions for the resulting commit; Browser E2E stays pending until explicitly enabled.

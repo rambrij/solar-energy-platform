@@ -195,7 +195,7 @@ test('P3-01 vendor create and invitation dialogs remain keyboard reachable',asyn
   await expect(productDialog).toBeHidden();
 
   await page.goto('/vendor/pos/employees');
-  await expect(page.getByRole('heading',{name:/Employees/i})).toBeVisible();
+  await expect(page.getByRole('heading',{name:/Employees/i,level:1})).toBeVisible();
   const invite=page.getByRole('button',{name:'Invite Employee',exact:true});
   await expect(invite).toBeVisible();
   await tabTo(page,invite);

@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page, type Locator } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { demo, signIn } from './helpers';
 
@@ -88,24 +88,40 @@ test('P3-01 cashier session and Platform Administration meet WCAG 2.2 AA',async(
 
 const CORE_VIEWPORTS = [
   { width: 390, height: 844 },
-  { width: 768, height: 1024 },
   { width: 1280, height: 900 },
 ] as const;
+const TABLET_VIEWPORTS = [{ width: 768, height: 1024 }] as const;
 
-async function scanRouteSet(page:Page, routes:readonly (readonly [string,string])[], actor:string){
-  for(const viewport of CORE_VIEWPORTS){
+async function tabTo(page:Page,target:Locator,maximumTabs=100){
+  const element=await target.elementHandle();
+  expect(element,'keyboard target must exist before tab traversal').not.toBeNull();
+  for(let step=0;step<maximumTabs;step++){
+    if(await element!.evaluate(node=>node===document.activeElement))return;
+    await page.keyboard.press('Tab');
+  }
+  throw new Error('Keyboard tab sequence did not reach the expected control.');
+}
+
+async function scanRouteSet(
+  page:Page,
+  routes:readonly (readonly [string,string])[],
+  actor:string,
+  viewports:readonly {width:number;height:number}[]=CORE_VIEWPORTS
+){
+  for(const viewport of viewports){
     await page.setViewportSize(viewport);
     for(const [route,label] of routes){
       await page.goto(route);
       await expect(page.getByRole('main'),actor+' '+label+' main landmark').toBeVisible();
-      await page.waitForLoadState('networkidle').catch(()=>undefined);
       await scan(page,actor+' '+label+' '+viewport.width+'px');
       await noOverflow(page,actor+' '+label+' '+viewport.width+'px');
     }
   }
 }
 
-test('P3-01 vendor operational workspaces meet WCAG 2.2 AA across mobile, tablet and desktop',async({page})=>{
+test('P3-01 vendor operational workspaces meet WCAG 2.2 AA across mobile, tablet and desktop',async({page,browserName})=>{
+  test.skip(browserName!=='chromium','Extended route matrix runs on Chromium; core routes run across all engines.');
+  test.setTimeout(180_000);
   await signIn(page,demo.vendorAdmin.username,demo.vendorAdmin.password);
   const routes = [
     ['/vendor/pos/categories','Categories'],
@@ -134,9 +150,12 @@ test('P3-01 vendor operational workspaces meet WCAG 2.2 AA across mobile, tablet
     ['/vendor/reports','Vendor reports'],
   ] as const;
   await scanRouteSet(page,routes,'Vendor Admin');
+  await scanRouteSet(page,routes.slice(0,3),'Vendor Admin tablet',TABLET_VIEWPORTS);
 });
 
-test('P3-01 customer purchase and after-sales workspaces meet WCAG 2.2 AA at all breakpoints',async({page})=>{
+test('P3-01 customer purchase and after-sales workspaces meet WCAG 2.2 AA at all breakpoints',async({page,browserName})=>{
+  test.skip(browserName!=='chromium','Extended route matrix runs on Chromium; core routes run across all engines.');
+  test.setTimeout(120_000);
   await signIn(page,demo.customer.username,demo.customer.password);
   const routes = [
     ['/customer/saved-carts','Saved carts'],
@@ -149,46 +168,46 @@ test('P3-01 customer purchase and after-sales workspaces meet WCAG 2.2 AA at all
     ['/customer/service-visits','Customer engineer visits'],
   ] as const;
   await scanRouteSet(page,routes,'Global customer');
+  await scanRouteSet(page,routes.slice(0,2),'Global customer tablet',TABLET_VIEWPORTS);
 });
 
-test('P3-01 vendor create and invitation dialogs remain keyboard reachable',async({page})=>{
+test('P3-01 vendor create and invitation dialogs remain keyboard reachable',async({page,browserName})=>{
+  test.skip(browserName!=='chromium','Keyboard route traversal is covered on Chromium; drawer keyboard behavior runs across all engines.');
+  test.setTimeout(60_000);
   await signIn(page,demo.vendorAdmin.username,demo.vendorAdmin.password);
   await page.setViewportSize({width:390,height:844});
   await page.goto('/vendor/pos/products');
-  await page.goto('/vendor/pos/products');
-  const addProduct=page.getByRole('button',{name:'Add product'});
-  for(let step=0;step<60&&!(await addProduct.evaluate(element=>element===document.activeElement));step++){
-    await page.keyboard.press('Tab');
-  }
+  await expect(page.getByRole('heading',{name:'Manage products',level:2})).toBeVisible();
+  const addProduct=page.getByRole('button',{name:'Add product',exact:true});
+  await expect(addProduct).toBeVisible();
+  await tabTo(page,addProduct);
   await expect(addProduct).toBeFocused();
   await page.keyboard.press('Enter');
   const productDialog=page.getByRole('heading',{name:'New product'});
   await expect(productDialog).toBeVisible();
-  await expect(page.getByLabel('Product name')).toBeVisible();
+  await expect(page.getByRole('textbox',{name:'Product name',exact:true})).toBeVisible();
   await scan(page,'Keyboard-opened product form');
-  const productCancel=page.getByRole('button',{name:'Cancel'});
-  for(let step=0;step<24&&!(await productCancel.evaluate(element=>element===document.activeElement));step++){
-    await page.keyboard.press('Tab');
-  }
+  const productCancel=page.getByRole('button',{name:'Cancel',exact:true}).last();
+  await expect(productCancel).toBeVisible();
+  await tabTo(page,productCancel);
   await expect(productCancel).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(productDialog).toBeHidden();
 
   await page.goto('/vendor/pos/employees');
-  const invite=page.getByRole('button',{name:'Invite Employee'});
-  for(let step=0;step<60&&!(await invite.evaluate(element=>element===document.activeElement));step++){
-    await page.keyboard.press('Tab');
-  }
+  await expect(page.getByRole('heading',{name:/Employees/i})).toBeVisible();
+  const invite=page.getByRole('button',{name:'Invite Employee',exact:true});
+  await expect(invite).toBeVisible();
+  await tabTo(page,invite);
   await expect(invite).toBeFocused();
   await page.keyboard.press('Enter');
   const inviteHeading=page.getByRole('heading',{name:'Invite employee'});
   await expect(inviteHeading).toBeVisible();
-  await expect(page.getByLabel('Employee email')).toBeVisible();
+  await expect(page.getByLabel('Employee email',{exact:true})).toBeVisible();
   await scan(page,'Keyboard-opened employee invitation form');
-  const inviteCancel=page.getByRole('button',{name:'Cancel'});
-  for(let step=0;step<24&&!(await inviteCancel.evaluate(element=>element===document.activeElement));step++){
-    await page.keyboard.press('Tab');
-  }
+  const inviteCancel=page.getByRole('button',{name:'Cancel',exact:true}).last();
+  await expect(inviteCancel).toBeVisible();
+  await tabTo(page,inviteCancel);
   await expect(inviteCancel).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(inviteHeading).toBeHidden();

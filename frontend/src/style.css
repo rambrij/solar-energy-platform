@@ -288,7 +288,7 @@ button+button {
   font-weight:750;
   letter-spacing:1.6px;
   text-transform:uppercase;
-  color:#6a7f92;
+  color:#53697f;
   display:block;
   margin-bottom:8px
 }
@@ -478,7 +478,7 @@ button+button {
   justify-content:space-between;
   gap:16px;
   font-size:.74rem;
-  color:#6a7f92;
+  color:#53697f;
   padding:22px max(24px,calc((100vw - 1360px)/2))
 }
 .site-footer span:first-child {

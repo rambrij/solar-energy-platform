@@ -28,7 +28,7 @@ The authoritative requirement baseline remains unchanged: PRD §9.2 and §13, an
 
 ## Test and change evidence
 
-- The full suite is executed by [the POS CI workflow](../../.github/workflows/pos-tests.yml): H2 backend, MySQL 8.4 backend, frontend tests/build, MySQL backup/restore verification and Playwright browser E2E.
+- The active CI lanes are H2 backend, MySQL 8.4 backend, frontend tests/build, MySQL backup/restore verification and authorization evidence. Browser E2E is retained in [the POS CI workflow](../../.github/workflows/pos-tests.yml) but is temporarily opt-in through repository variable `RUN_BROWSER_E2E=true`; while not enabled, Browser E2E is **PENDING / NOT EXECUTED**.
 - A CI result applies only to the exact commit SHA attached to that run. A cancelled, pending, failed or older run is not acceptance evidence for a later branch head.
 - The latest verified implementation detail for each POS criterion is in [POS_ACCEPTANCE_TRACEABILITY.md](POS_ACCEPTANCE_TRACEABILITY.md). Related implementation contracts include [POS catalogue](POS_CATALOGUE.md), [terminal tender verification](TERMINAL_TENDER_VERIFICATION.md), [cash refunds](CASH_REFUNDS.md), [cash refund reports](CASH_REFUND_REPORTS.md), [report exports](REPORT_EXPORTS.md) and [return audit timeline](RETURN_AUDIT_TIMELINE.md).
 - The previous baseline status narrative is preserved at [archive/POS_STATUS_2026-11_HISTORICAL.md](archive/POS_STATUS_2026-11_HISTORICAL.md); it is historical evidence only and must not be used as the current feature-status statement.
@@ -66,3 +66,12 @@ The hardening branch head `f514f14577ef58276f879f421eaee32026573c52` was validat
 The runtime authorization report recorded 216/216 actor scenarios, 265 anonymous-route checks, 264 missing-permission checks and 144 persisted-actor endpoint checks passing; it reported zero protected routes without persisted-actor authorization evidence. This is meaningful regression evidence, not completion of the broader INV-SVC-007 / INV-SVC-008 exhaustive cross-product and per-method review.
 
 The Commercial MVP remains **not certified**. This exact-head CI result does not approve jurisdiction-specific invoice/credit-note policy, physical scanner/terminal/printer hardware, paid-sale reversal or exceptional discount policy, manual keyboard/screen-reader review, production load/DR targets, or external provider/legal approvals. Payment and WhatsApp integrations remain mock-only; split-tender refunds remain blocked.
+
+
+## 2026-12-16 — Commercial MVP implementation branch and Browser E2E gate
+
+- The delivery branch `feature/commercial-mvp-pos-implementation` was created from `develop` at `a9f2118fb15695ef6cd9910270aa7cf7f7e7353f`; `develop` was not modified.
+- The Browser E2E job is skipped unless repository Actions variable `RUN_BROWSER_E2E` equals the string `true`. The Playwright tests, dependencies, E2E configuration, disposable MySQL 8.4 stack and reporting/cleanup steps are preserved.
+- Browser E2E for this delivery branch is **PENDING / NOT EXECUTED** until the opt-in variable is enabled and the exact branch-head job passes. POS criteria that depend on browser evidence are not accepted by this change.
+- Backend H2/MySQL and frontend CI jobs remain enabled. The prior exact-head run on `f514f14577ef58276f879f421eaee32026573c52` is historical evidence for that SHA only and must not be attributed to this delivery branch.
+- GAP-01 remains OPEN; GAP-07 remains PARTIAL pending human keyboard/screen-reader review; GAP-08 remains PARTIAL pending measured production performance and recovery evidence. Tax/provider, refund-policy and repository-protection decisions remain approval/admin gates.

@@ -1,8 +1,16 @@
 import { test, expect, type Page, type Locator } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { demo, signIn } from './helpers';
+import { randomUUID } from 'node:crypto';
+import { apiAs, demo, signIn } from './helpers';
+import { createStockedProduct, openOrResume } from './pos-fixtures';
 
 const TAGS=['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa'];
+
+const CORE_VIEWPORTS = [
+  { width: 390, height: 844 },
+  { width: 768, height: 1024 },
+  { width: 1280, height: 900 },
+] as const;
 
 async function scan(page:Page,label:string){
   const result=await new AxeBuilder({page}).withTags(TAGS).analyze();
@@ -22,6 +30,14 @@ async function noOverflow(page:Page,label:string){
   expect(size.document,label+' horizontal overflow').toBeLessThanOrEqual(size.viewport);
 }
 
+async function scanAtCoreWidths(page:Page,label:string){
+  for(const viewport of CORE_VIEWPORTS){
+    await page.setViewportSize(viewport);
+    await scan(page,label+' '+viewport.width+'px');
+    await noOverflow(page,label+' '+viewport.width+'px');
+  }
+}
+
 test('P3-01 customer transaction routes meet WCAG 2.2 AA at mobile and desktop widths',async({page})=>{
   await signIn(page,demo.customer.username,demo.customer.password);
   const routes=[
@@ -31,7 +47,7 @@ test('P3-01 customer transaction routes meet WCAG 2.2 AA at mobile and desktop w
     ['/customer/reserved-cart','Customer checkout'],
     ['/customer/profile','Customer profile'],
   ] as const;
-  for(const viewport of [{width:390,height:844},{width:1280,height:900}]){
+  for(const viewport of CORE_VIEWPORTS){
     await page.setViewportSize(viewport);
     for(const [route,label] of routes){
       await page.goto(route);
@@ -45,7 +61,7 @@ test('P3-01 customer transaction routes meet WCAG 2.2 AA at mobile and desktop w
 
 test('P3-01 vendor catalogue and employee workflows include accessible open forms',async({page})=>{
   await signIn(page,demo.vendorAdmin.username,demo.vendorAdmin.password);
-  for(const viewport of [{width:390,height:844},{width:1280,height:900}]){
+  for(const viewport of CORE_VIEWPORTS){
     await page.setViewportSize(viewport);
     await page.goto('/vendor/pos/products');
     await expect(page.getByRole('heading',{name:'Manage products',level:2})).toBeVisible();
@@ -67,7 +83,7 @@ test('P3-01 vendor catalogue and employee workflows include accessible open form
 
 test('P3-01 cashier session and Platform Administration meet WCAG 2.2 AA',async({page})=>{
   await signIn(page,demo.cashier.username,demo.cashier.password);
-  for(const viewport of [{width:390,height:844},{width:1280,height:900}]){
+  for(const viewport of CORE_VIEWPORTS){
     await page.setViewportSize(viewport);
     await page.goto('/vendor/pos');
     await expect(page.getByRole('heading',{name:'Open cashier session'})).toBeVisible();
@@ -76,7 +92,7 @@ test('P3-01 cashier session and Platform Administration meet WCAG 2.2 AA',async(
   }
   await page.getByRole('button',{name:'Sign out'}).click();
   await signIn(page,demo.platformAdmin.username,demo.platformAdmin.password);
-  for(const viewport of [{width:390,height:844},{width:1280,height:900}]){
+  for(const viewport of CORE_VIEWPORTS){
     await page.setViewportSize(viewport);
     await page.goto('/platform');
     await expect(page.getByRole('navigation',{name:'Platform navigation'})).toBeVisible();
@@ -86,11 +102,6 @@ test('P3-01 cashier session and Platform Administration meet WCAG 2.2 AA',async(
 });
 
 
-const CORE_VIEWPORTS = [
-  { width: 390, height: 844 },
-  { width: 1280, height: 900 },
-] as const;
-const TABLET_VIEWPORTS = [{ width: 768, height: 1024 }] as const;
 
 async function tabTo(page:Page,target:Locator,maximumTabs=100){
   const element=await target.elementHandle();
@@ -100,6 +111,16 @@ async function tabTo(page:Page,target:Locator,maximumTabs=100){
     await page.keyboard.press('Tab');
   }
   throw new Error('Keyboard tab sequence did not reach the expected control.');
+}
+
+async function shiftTabTo(page:Page,target:Locator,maximumTabs=100){
+  const element=await target.elementHandle();
+  expect(element,'keyboard target must exist before reverse tab traversal').not.toBeNull();
+  for(let step=0;step<maximumTabs;step++){
+    if(await element!.evaluate(node=>node===document.activeElement))return;
+    await page.keyboard.press('Shift+Tab');
+  }
+  throw new Error('Reverse keyboard tab sequence did not reach the expected control.');
 }
 
 async function scanRouteSet(
@@ -150,7 +171,6 @@ test('P3-01 vendor operational workspaces meet WCAG 2.2 AA across mobile, tablet
     ['/vendor/reports','Vendor reports'],
   ] as const;
   await scanRouteSet(page,routes,'Vendor Admin');
-  await scanRouteSet(page,routes.slice(0,3),'Vendor Admin tablet',TABLET_VIEWPORTS);
 });
 
 test('P3-01 customer purchase and after-sales workspaces meet WCAG 2.2 AA at all breakpoints',async({page,browserName})=>{
@@ -168,7 +188,6 @@ test('P3-01 customer purchase and after-sales workspaces meet WCAG 2.2 AA at all
     ['/customer/service-visits','Customer engineer visits'],
   ] as const;
   await scanRouteSet(page,routes,'Global customer');
-  await scanRouteSet(page,routes.slice(0,2),'Global customer tablet',TABLET_VIEWPORTS);
 });
 
 test('P3-01 vendor create and invitation forms remain keyboard reachable and dismissible',async({page,browserName})=>{
@@ -221,4 +240,85 @@ test('P3-01 vendor create and invitation forms remain keyboard reachable and dis
   await page.keyboard.press('Enter');
   await expect(inviteForm).toBeHidden();
   await expect(invite).toHaveAttribute('aria-expanded','false');
+});
+
+
+test('P3-01 POS cashier can complete a sale using the keyboard and access the receipt',async({page,browserName})=>{
+  test.skip(browserName!=='chromium','The end-to-end keyboard sale runs on Chromium; axe route scans run across all engines.');
+  test.setTimeout(180_000);
+
+  const token=await signIn(page,demo.vendorAdmin.username,demo.vendorAdmin.password);
+  const employees=await apiAs(page,token,'/api/v1/vendor/employees');
+  expect(employees.status).toBe(200);
+  const cashier=employees.body.find((row:{username:string})=>row.username===demo.vendorAdmin.username);
+  const registerId=cashier?.registerIds?.[0];
+  expect(registerId,'vendor admin must have an assigned register for the POS keyboard journey').toBeTruthy();
+
+  const sku='P301-'+randomUUID().slice(0,8).toUpperCase();
+  const product=await createStockedProduct(page,token,sku,8.5,'P3-01 keyboard-only cashier sale');
+  const sessionId=await openOrResume(page,token,Number(registerId));
+  expect(sessionId).toBeTruthy();
+
+  await page.goto('/vendor/pos');
+  await page.setViewportSize({width:390,height:844});
+  const menuToggle=page.getByRole('button',{name:'Open workspace menu',exact:true});
+  await tabTo(page,menuToggle);
+  await page.keyboard.press('Enter');
+  const menu=page.getByRole('dialog',{name:'Workspace menu'});
+  await expect(menu).toBeVisible();
+  const navigation=page.getByRole('navigation',{name:'Workspace sections'});
+  const closeMenu=page.getByRole('button',{name:'Close workspace navigation',exact:true});
+  await expect(closeMenu).toBeFocused();
+  const lastMenuControl=navigation.locator('a[href], button:not([disabled])').last();
+  await page.keyboard.press('Shift+Tab');
+  await expect(lastMenuControl).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(closeMenu).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(menuToggle).toHaveAttribute('aria-expanded','false');
+  await expect(menuToggle).toBeFocused();
+
+  await scanAtCoreWidths(page,'POS cashier session selection');
+  await page.setViewportSize({width:1280,height:900});
+  const resume=page.getByRole('button',{name:'Resume register '+registerId,exact:true});
+  await expect(resume).toBeVisible();
+  await tabTo(page,resume);
+  await expect(resume).toBeFocused();
+  await page.keyboard.press('Enter');
+
+  const search=page.getByRole('textbox',{name:'Search name, SKU or scan barcode'});
+  await expect(search).toBeVisible();
+  await scanAtCoreWidths(page,'POS active cashier catalogue');
+  await page.setViewportSize({width:1280,height:900});
+  await tabTo(page,search);
+  await page.keyboard.type(product.sku);
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('Added '+product.name,{exact:true})).toBeVisible();
+  await expect(search).toBeFocused();
+
+  const currentBill=page.getByRole('link',{name:'Current Bill',exact:true});
+  await expect(currentBill).toBeVisible();
+  await shiftTabTo(page,currentBill);
+  await expect(currentBill).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading',{name:'Current sale',exact:true})).toBeVisible();
+  await expect(page.locator('#main-content')).toBeFocused();
+  await scanAtCoreWidths(page,'POS current bill with an item');
+
+  await page.setViewportSize({width:1280,height:900});
+  const cash=page.getByLabel('Cash received',{exact:true});
+  await tabTo(page,cash);
+  await page.keyboard.type('20.00');
+  await expect(page.getByText(/Cash covers the estimated bill\./)).toBeVisible();
+  const complete=page.getByRole('button',{name:'Complete cash sale',exact:true});
+  await expect(complete).toBeEnabled();
+  await tabTo(page,complete);
+  await expect(complete).toBeFocused();
+  await page.keyboard.press('Enter');
+
+  const receipt=page.getByRole('region',{name:'Sale receipt'});
+  await expect(receipt).toBeVisible();
+  await expect(receipt.getByRole('heading').first()).toContainText('Receipt');
+  await expect(page.locator('#main-content')).toBeFocused();
+  await scanAtCoreWidths(page,'POS completed sale receipt');
 });

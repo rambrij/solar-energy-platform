@@ -1,6 +1,6 @@
 # GAP-01 Authorization Matrix and Method-Level Evidence
 
-**Branch:** `feature/phase1-implementation-gap-analysis`  
+**Branch:** `feature/commercial-mvp-pos-implementation`  
 **Status:** **IN PROGRESS — NOT ACCEPTANCE-COMPLETE**  
 **Inventory baseline:** 91 managed component rows; 412 public method entries.
 **Service evidence sets:** The 91 `EVID-nnn` rows contain 490 distinct `Test#method` references across 107 checked-in test classes; all were source-resolved. The additional acceptance-test links in §2.8 are separate. Link resolution is traceability, not proof of independent behavioral coverage for each method.
@@ -33,13 +33,13 @@ This crosswalk supports GAP-01 / INV-SVC-007 / INV-SVC-008. The existing `docs/R
 
 ### 2.1 Live controller-operation policy inventory
 
-The backend already maintains a route-level policy matrix at `backend/src/test/resources/runtime-authorization-matrix.json` (source blob `ea76580eeafb6cfda6d8e8c1020ece92801fa2da`). This is the canonical actor/scope/assignment crosswalk for mapped Spring MVC handlers; this GAP-01 document supplements it with service-method and persisted-resource evidence rather than duplicating its 285 endpoint entries.
+The backend already maintains a route-level policy matrix at `backend/src/test/resources/runtime-authorization-matrix.json` (source blob `0fcb2047576e234296b4bf526ca71d645ffac0a4`). This is the canonical actor/scope/assignment crosswalk for mapped Spring MVC handlers; this GAP-01 document supplements it with service-method and persisted-resource evidence rather than duplicating its 287 endpoint entries.
 
 | Matrix element | Current count | Meaning |
 |---|---:|---|
-| `actorProfiles` | 47 | Named persisted or negative actor profiles, including Platform, Vendor, Customer, assigned-resource peers, wrong tenant/customer, view-only and no-permission actors |
-| `runtimeScenarios` | 150 | Declared endpoint/actor/resource outcomes with expected status and source test references |
-| `operationPolicies` | 285 | One entry per live controller operation (`ControllerSimpleName#JavaMethodName`) with actor, scope, assignment and runtime-test metadata |
+| `actorProfiles` | 53 | Named persisted or negative actor profiles, including Platform, Vendor, Customer, assigned-resource peers, wrong tenant/customer, view-only and no-permission actors |
+| `runtimeScenarios` | 216 | Declared endpoint/actor/resource outcomes with expected status and source test references |
+| `operationPolicies` | 287 | One entry per live controller operation (`ControllerSimpleName#JavaMethodName`) with actor, scope, assignment and runtime-test metadata |
 | `actorContextAcceptance` | 18 | Explicit Customer/Vendor/Platform context separation, token-family and actor-marker acceptance cases |
 
 The checked-in gates already enforce the controller-level layer:

@@ -98,7 +98,7 @@
       "scope": "PLATFORM_GLOBAL",
       "expected": 200,
       "test": "PosTest#p006PlatformSuperAdminAndSupportUsePersistedPlatformGrantsWithoutVendorAuthority",
-      "note": "Read-only support actor coverage; support grant mutation is not yet runtime-verified in this shared immutable-audit fixture."
+      "note": "The GET read is exercised in this shared runtime matrix. Persisted grant/revoke lifecycle, append-only audit evidence and idempotent revoke are exercised separately by PlatformSupportRuntimeAuthorizationAcceptance in dedicated H2 and MySQL 8.4 CI steps."
     },
     {
       "id": "P006-SUPPORT-CANNOT-ADMIN",

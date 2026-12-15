@@ -91,12 +91,20 @@ These are recorded as approval or operational gates, not COMPLETE features.
 
 ## 7. Tests and exact-head evidence
 
-**This snapshot itself does not claim a test execution result for the new feature-branch commit.** At review time:
-- The latest completed exact POS evidence available in repository documentation is run #49552957904 on the different SHA `f514f14577ef58276f879f421eaee32026573c52`: backend H2 1,467 tests (13 skipped), MySQL 8.4 1,467 tests, 91 frontend test files and production build, 184 Playwright executions, MySQL backup/restore 132 tables; recorded runtime authorization scenarios 216/216, anonymous checks 265, missing-permission checks 264 and persisted endpoint checks 144.
-- That run did not complete GAP-01 exhaustive service/resource proof, manual accessibility, production load/DR, tax/legal/provider approval or business-policy decisions.
-- Local test execution was unavailable during this repository session because the execution environment could not resolve GitHub for a repository clone. Do not describe local tests as run.
-- Report the new candidate workflow's H2, MySQL and frontend results only after retrieving actual run/check conclusions for its commit. Report Browser E2E as skipped/PENDING until explicitly enabled.
+**Exact candidate:** `23a1daa9e9f35a37ab3fd5e5a55996b1e58289ba`  
+**GitHub Actions:** [run #49639342358](https://github.com/rambrij/solar-energy-platform/actions/runs/49639342358) — **PASS** for frontend, backend H2 and backend MySQL 8.4.
 
+- Backend H2: 1,472 tests, 0 failures, 0 errors, 13 skipped.
+- Backend MySQL 8.4: 1,472 tests, 0 failures, 0 errors, 0 skipped.
+- Frontend: 91 test files and 575 tests passed; `npm run build` passed.
+- Dedicated P0-06 Platform Support persisted grant/revoke acceptance: PASS on H2 and MySQL 8.4. Grant and revoke audit assertions, expiry/scope behavior and idempotent revoke are covered by the dedicated acceptance fixture.
+- MySQL 8.4 backup/restore: PASS; 132 tables restored into a separate disposable schema.
+- Runtime authorization report (both database lanes): 216/216 declared actor scenarios; 265 anonymous-route checks; 264 missing-permission checks; 144 persisted-actor endpoint checks passed. No protected route was reported without persisted-actor authorization evidence.
+- Browser E2E: **PENDING / NOT EXECUTED**. The workflow correctly skipped Playwright because the repository Actions variable `RUN_BROWSER_E2E` was not set to `true`. A skipped job is not a pass.
+- The H2 suite has 13 skipped tests; the MySQL suite has none. Database-specific migration tests intentionally skipped by their H2 guards remain separately exercised on MySQL 8.4.
+- Local test execution is not claimed. The evidence above is from the hosted GitHub Actions run and applies only to the exact candidate SHA stated above.
+
+This green CI run resolves the previously failing inventory boundary assertion and verifies the current application/backend/frontend lanes. It does **not** complete GAP-01's exhaustive direct-service and persisted selector cross-product, Browser E2E acceptance, manual accessibility review, production load/DR, legal/tax/provider approvals or business-policy decisions.
 ## 8. Decision and scope record
 
 - Preserve the Platform Super Admin-selected single active online vendor. Every unselected vendor remains POS-only.
@@ -125,3 +133,11 @@ These are recorded as approval or operational gates, not COMPLETE features.
 - The branch-level catalogue and stock-scope guard now requires at least one active assigned OPEN session in both legacy and paged catalogue paths. The designated stock-location check, tenant/branch derivation, POS_VIEW grant, register assignment and exact session checks for actual order/tender/drawer commands remain in place.
 - Added direct boundary tests for two OPEN sessions and zero-session denial to `InventoryServiceAuthorizationBoundaryTest`.
 - This is a targeted POS availability fix, not a closure of GAP-01 or E2E-dependent acceptance. Exact-head CI will be reported separately; Browser E2E remains **PENDING / NOT EXECUTED**.
+
+
+## 9.3 CI assertion correction and exact-head verification — 2026-12-16
+
+- The first workflow run on the live paged POS catalogue fix failed in H2 and MySQL on one test-only expectation: `InventoryServiceAuthorizationBoundaryTest#posCatalogueStockScopeAllowsMultipleAssignedOpenRegisterSessions` expected two designated stock-location lookups, while the two guarded service calls correctly performed three.
+- Corrected only the Mockito invocation count from two to three. No production code, authorization predicate, tenant/branch/register scope, permission, API, schema or financial rule changed in this repair.
+- The follow-up exact-head run [#49639342358](https://github.com/rambrij/solar-energy-platform/actions/runs/49639342358) on `23a1daa9e9f35a37ab3fd5e5a55996b1e58289ba` passed H2 (1,472 tests; 13 skipped), MySQL 8.4 (1,472 tests; no skips), frontend (575 tests / 91 files and production build), both dedicated P0-06 grant/revoke acceptance steps, and MySQL backup/restore (132 tables).
+- Browser E2E was skipped under the explicit opt-in and remains **PENDING / NOT EXECUTED**. GAP-01 and other external/manual acceptance gates remain open.

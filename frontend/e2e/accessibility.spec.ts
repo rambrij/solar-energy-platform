@@ -171,7 +171,7 @@ test('P3-01 customer purchase and after-sales workspaces meet WCAG 2.2 AA at all
   await scanRouteSet(page,routes.slice(0,2),'Global customer tablet',TABLET_VIEWPORTS);
 });
 
-test('P3-01 vendor create and invitation dialogs remain keyboard reachable',async({page,browserName})=>{
+test('P3-01 vendor create and invitation forms remain keyboard reachable and dismissible',async({page,browserName})=>{
   test.skip(browserName!=='chromium','Keyboard route traversal is covered on Chromium; drawer keyboard behavior runs across all engines.');
   test.setTimeout(60_000);
   await signIn(page,demo.vendorAdmin.username,demo.vendorAdmin.password);
@@ -200,15 +200,25 @@ test('P3-01 vendor create and invitation dialogs remain keyboard reachable',asyn
   await expect(invite).toBeVisible();
   await tabTo(page,invite);
   await expect(invite).toBeFocused();
+  await expect(invite).toHaveAttribute('aria-expanded','false');
   await page.keyboard.press('Enter');
+
+  const inviteForm=page.locator('#invite-employee-form');
   const inviteHeading=page.getByRole('heading',{name:'Invite employee'});
+  const employeeEmail=page.getByLabel('Employee email',{exact:true});
+  await expect(invite).toHaveAttribute('aria-expanded','true');
+  await expect(inviteForm).toBeVisible();
   await expect(inviteHeading).toBeVisible();
-  await expect(page.getByLabel('Employee email',{exact:true})).toBeVisible();
+  await expect(employeeEmail).toBeVisible();
   await scan(page,'Keyboard-opened employee invitation form');
-  const inviteCancel=page.getByRole('button',{name:'Cancel',exact:true}).last();
-  await expect(inviteCancel).toBeVisible();
-  await tabTo(page,inviteCancel);
-  await expect(inviteCancel).toBeFocused();
+
+  // The invitation is an inline form, not a modal: the trigger is its
+  // accessible expand/collapse control and therefore the keyboard close path.
+  await tabTo(page,employeeEmail);
+  await expect(employeeEmail).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(invite).toBeFocused();
   await page.keyboard.press('Enter');
-  await expect(inviteHeading).toBeHidden();
+  await expect(inviteForm).toBeHidden();
+  await expect(invite).toHaveAttribute('aria-expanded','false');
 });

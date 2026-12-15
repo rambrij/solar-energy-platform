@@ -1,5 +1,7 @@
 # Commercial MVP POS acceptance
 
+> **Current delivery execution status (2026-12-16):** Browser E2E is **PENDING / NOT EXECUTED** on `feature/commercial-mvp-pos-implementation` because the Playwright / MySQL 8.4 workflow job is temporarily opt-in. Existing Playwright source and scenario references remain valid test definitions, not current execution evidence. Do not mark POS-041–POS-046 or any other E2E-dependent criterion COMPLETE until the job is re-enabled and passes against the exact candidate SHA. See [Commercial MVP Release Status](COMMERCIAL_MVP_RELEASE_STATUS_2026-12-16.md).
+
 The SRS/HLD §12.15 defines POS-001–046 and §25.8 defines the corresponding end-to-end scenarios. The files below provide test entry points for each group. A listed test is evidence for its assertions. Full acceptance also requires the MySQL 8.4 and Playwright runs for this branch.
 
 | Criteria | Implementation and automated evidence | Remaining acceptance work |

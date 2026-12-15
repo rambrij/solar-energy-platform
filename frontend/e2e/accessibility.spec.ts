@@ -155,23 +155,41 @@ test('P3-01 vendor create and invitation dialogs remain keyboard reachable',asyn
   await signIn(page,demo.vendorAdmin.username,demo.vendorAdmin.password);
   await page.setViewportSize({width:390,height:844});
   await page.goto('/vendor/pos/products');
-  await page.getByRole('button',{name:'Add product'}).focus();
+  await page.goto('/vendor/pos/products');
+  const addProduct=page.getByRole('button',{name:'Add product'});
+  for(let step=0;step<60&&!(await addProduct.evaluate(element=>element===document.activeElement));step++){
+    await page.keyboard.press('Tab');
+  }
+  await expect(addProduct).toBeFocused();
   await page.keyboard.press('Enter');
   const productDialog=page.getByRole('heading',{name:'New product'});
   await expect(productDialog).toBeVisible();
-  await expect(page.getByLabel(/Product name/i)).toBeVisible();
+  await expect(page.getByLabel('Product name')).toBeVisible();
   await scan(page,'Keyboard-opened product form');
-  await page.keyboard.press('Escape');
+  const productCancel=page.getByRole('button',{name:'Cancel'});
+  for(let step=0;step<24&&!(await productCancel.evaluate(element=>element===document.activeElement));step++){
+    await page.keyboard.press('Tab');
+  }
+  await expect(productCancel).toBeFocused();
+  await page.keyboard.press('Enter');
   await expect(productDialog).toBeHidden();
 
   await page.goto('/vendor/pos/employees');
   const invite=page.getByRole('button',{name:'Invite Employee'});
-  await invite.focus();
+  for(let step=0;step<60&&!(await invite.evaluate(element=>element===document.activeElement));step++){
+    await page.keyboard.press('Tab');
+  }
+  await expect(invite).toBeFocused();
   await page.keyboard.press('Enter');
   const inviteHeading=page.getByRole('heading',{name:'Invite employee'});
   await expect(inviteHeading).toBeVisible();
-  await expect(page.getByLabel(/Email/i)).toBeVisible();
+  await expect(page.getByLabel('Employee email')).toBeVisible();
   await scan(page,'Keyboard-opened employee invitation form');
-  await page.keyboard.press('Escape');
+  const inviteCancel=page.getByRole('button',{name:'Cancel'});
+  for(let step=0;step<24&&!(await inviteCancel.evaluate(element=>element===document.activeElement));step++){
+    await page.keyboard.press('Tab');
+  }
+  await expect(inviteCancel).toBeFocused();
+  await page.keyboard.press('Enter');
   await expect(inviteHeading).toBeHidden();
 });

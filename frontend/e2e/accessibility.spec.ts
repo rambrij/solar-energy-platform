@@ -266,7 +266,10 @@ test('P3-01 POS cashier can complete a sale using the keyboard and access the re
   // covered by the form journeys below and is unstable across mobile emulation.
   await menuToggle.focus();
   await expect(menuToggle).toBeFocused();
-  await page.keyboard.press('Enter');
+  // Space activates a focused button on key release, after the drawer's
+  // focus-management effect has moved focus into the opened navigation.
+  await menuToggle.press('Space');
+  await expect(menuToggle).toHaveAttribute('aria-expanded','true');
   const menu=page.getByRole('dialog',{name:'Workspace menu'});
   await expect(menu).toBeVisible();
   const navigation=page.getByRole('navigation',{name:'Workspace sections'});

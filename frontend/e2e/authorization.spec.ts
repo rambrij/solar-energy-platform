@@ -46,8 +46,9 @@ test('Solar home and the selected catalogue are available without login', async 
   await expect(categoryToggle).toHaveAttribute('aria-expanded', 'true');
   await expect(header.getByRole('link', { name: 'All products' })).toBeVisible();
   await expect(catalogue.getByRole('navigation', { name: 'Product categories' })).toBeHidden();
-  // Close the header flyout before activating the catalogue's own category disclosure.
-  await page.keyboard.press('Escape');
+  // Close the header flyout through its supported toggle before activating
+  // the catalogue's separate category disclosure (hover does not focus the toggle).
+  if (await categoryToggle.getAttribute('aria-expanded') === 'true') await categoryToggle.click();
   await expect(categoryToggle).toHaveAttribute('aria-expanded', 'false');
   await catalogue.locator('summary').filter({ hasText: 'Browse by category' }).click();
   await expect(catalogue.getByRole('navigation', { name: 'Product categories' })).toBeVisible();
@@ -352,7 +353,11 @@ test('Customer: purchase history opens only in the customer marketplace context'
   await expect(page.getByRole('region', { name: 'Customer cart' })).toBeVisible();
   await page.getByRole('link', { name: 'Saumya Solar ENERGY FOR A BRIGHTER TOMORROW home', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Make more of every sunrise.' })).toBeVisible();
-  await expect(page.locator('.marketplace-header-links').getByRole('link', { name: 'Products' }))
+  const mainNavigation = page.getByRole('navigation', { name: 'Main navigation' });
+  if (!(await mainNavigation.isVisible().catch(() => false))) {
+    await page.locator('.marketplace-menu > summary').click();
+  }
+  await expect(mainNavigation.getByRole('link', { name: 'Products', exact: true }))
     .toHaveAttribute('href', '/vendors/saumya-rooftops/products');
   expect(await page.evaluate(() => performance.timeOrigin)).toBe(documentStart);
 });

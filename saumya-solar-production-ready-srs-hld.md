@@ -1937,3 +1937,8 @@ Customer context permits only that global customer's own marketplace resources a
 Implementation note: the current employees table is keyed by username and currently models one vendor membership per employee identity. Vendor token `membership_id` is therefore a server-derived composite key of `tenant_id:username`. Supporting an employee with multiple concurrent vendor memberships requires a separate persisted membership model and is not part of RC-01.
 
 Implementation tracking and the verification boundary for P0-07 are recorded in [P0-07 — Explicit actor-context separation](docs/implementation/P0_07_ACTOR_CONTEXT_SEPARATION.md).
+
+
+## Implementation verification status — 2026-12-16
+
+This status appendix records the delivery evidence boundary; the technical requirements, API/data constraints, security controls, and release acceptance criteria in this SRS/HLD remain normative and unchanged. The current implementation-to-requirement crosswalk and open release gates are maintained in [Commercial MVP Release Status](docs/implementation/COMMERCIAL_MVP_RELEASE_STATUS_2026-12-16.md). CI continues to execute backend H2, MySQL 8.4, frontend and applicable authorization/persistence checks. Browser E2E is temporarily opt-in through repository Actions variable `RUN_BROWSER_E2E=true`; until enabled and passed on the exact candidate SHA, Browser E2E is **PENDING / NOT EXECUTED** and E2E-dependent criteria remain unverified. Mock payment and messaging providers remain local/test-only, vendor purchase funds remain vendor-direct, and split-tender refunds remain blocked.

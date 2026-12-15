@@ -1508,3 +1508,10 @@ No production authorization behavior, schema, migration, FK definition or busine
 - It asserts that no cash-refund row or return event is written, the return remains `NOT_INITIATED`, the original order remains `PAID`, and expected drawer cash remains unchanged.
 - Production authorization already enforced this separate grant; this is persisted-role regression evidence. No permission is broadened and no refund settlement behavior changes.
 - This is one bounded INV-SVC-007/008 proof. The exhaustive actor/role/tenant/branch/resource/operation/lifecycle matrix and remaining method review stay open.
+
+
+## 2026-12-15 exact-head CI verification
+
+The method inventory remains **IN PROGRESS** under INV-SVC-007 and INV-SVC-008. The current hardening head `f514f14577ef58276f879f421eaee32026573c52` passed [GitHub Actions run #49552957904](https://github.com/rambrij/solar-energy-platform/actions/runs/49552957904): H2 backend 1,467 tests (13 skipped), MySQL 8.4 backend 1,467 tests (no skips), frontend 91 test files and build, and 184 Playwright browser executions. The runtime report passed 216/216 declared actor scenarios, 265 anonymous-route checks, 264 missing-permission checks and 144 persisted-actor endpoint checks, with zero protected routes reported without persisted-actor evidence.
+
+These numbers verify the checked-in suite at this exact SHA; they do not close the missing full persisted role/tenant/branch/resource/selector/operation/lifecycle matrix or the remaining per-method direct-denial/no-side-effect and trusted/public-caller review. Keep GAP-01 marked **IN PROGRESS — NOT ACCEPTANCE-COMPLETE**.

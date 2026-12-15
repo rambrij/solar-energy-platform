@@ -1472,3 +1472,39 @@ The gate is linked from the 13 GAP-01 crosswalk rows, both component inventory s
 - No production payment/refund logic, permission grants, database schema or Flyway migrations changed; split-tender refunds remain blocked.
 - GAP-01 remains **IN PROGRESS — NOT ACCEPTANCE-COMPLETE**. The full INV-SVC-007 persisted selector cross-product and remaining INV-SVC-008 public/trusted-caller method review are still required. GAP-02 remains accepted for the unchanged schema. GAP-03/04/05/10 remain approval-gated; GAP-06 requires repository administrator access; GAP-07 still requires manual keyboard/screen-reader review; GAP-08 still requires staging load and production DR evidence; GAP-09 remains a product-scope decision.
 - Exact-head H2, MySQL 8.4, frontend/build and browser validation of this complete next increment are required before it can be treated as accepted.
+
+
+## 153. Releases A–D and POS exact-head review — 2026-12-15
+
+**Reviewed base:** `feat/releases-a-d-pos-acceptance-hardening-20261215` at `f514f14577ef58276f879f421eaee32026573c52`.  
+**Destination requested:** existing `feature/releases-a-d-pos-acceptance` (fast-forward only; no new branch).  
+**Business source SHA:** `65aaa1ef3a6a2c8ea5de88e33879d38966db472d`.  
+**SRS/HLD source SHA:** `c8c6556748edf0799e5547c090af0e1675ba8db9`.
+
+### Repository inventory and implementation coverage
+
+The current tree contains 1,065 tracked blobs: 432 backend production Java files, 247 backend Java test files, 210 frontend TypeScript/TSX files, 91 frontend unit/component test files, 11 Playwright specs, one CI workflow, and nine Flyway SQL migrations (V1–V9). The existing modular monolith already contains substantial Release A foundation and identity/RBAC/tenant enforcement; Release B selected-storefront, catalog, customer identity/CRM and solar-package journeys; Release C cart/checkout/orders, POS, payments abstraction, receipts/returns and shared inventory; and Release D SaaS subscription lifecycle, fulfilment, shipment, installation, warranty, service, reporting and audit. Existing implementations were reused; this review did not find evidence supporting a replacement architecture or duplicate service layer.
+
+### Current evidence and acceptance status
+
+- **GAP-01 / INV-SVC-007 / INV-SVC-008 — OPEN:** 91 managed components and 412 public method entries are inventoried. Latest runtime evidence passed 216/216 declared actor scenarios, 265 anonymous-route checks, 264 missing-permission checks and 144 persisted-actor endpoint checks; the report lists zero protected routes lacking persisted-actor authorization evidence. This still does not prove every role × actor × tenant × branch × assigned-resource × selector × operation × lifecycle combination or direct-denial/no-side-effect behavior for every remaining method. Do not mark GAP-01 complete.
+- **GAP-02 — ACCEPTED for the current tenant-ownership schema evidence:** 225 composite-FK edges across 97 tenant-owned child tables and 850 source-linked DML references are covered by the recorded persistence evidence. No schema or migration was changed in this increment; rerun the ownership ledger if a future FK/schema change occurs.
+- **GAP-03 / GAP-04 — APPROVAL/RELEASE-E GATES:** no concrete vendor-direct live PSP connector, provider-backed merchant verification flow or live platform subscription processor is activated. Payment remains mock-only as requested; mock mode is guarded to explicit local/test profiles and the normal application default is disabled. With no concrete gateway connector, live payment fails closed.
+- **GAP-05 — APPROVAL/RELEASE-E GATE:** WhatsApp/SMS delivery remains mock-only; the mock provider is guarded to local/test profiles. No real WhatsApp provider is introduced.
+- **GAP-06 — REPOSITORY GOVERNANCE:** the reviewed branch metadata reports branch protection disabled. Enabling required checks/rulesets is a repository settings action and remains outstanding; source code cannot certify it.
+- **GAP-07 — PARTIAL:** automated axe/WCAG and responsive/no-overflow browser checks passed on the current CI run, including POS cashier and receipt routes. Manual keyboard and screen-reader review remains required.
+- **GAP-08 — PARTIAL:** the workflow's MySQL 8.4 backup/restore verification passed (132 tables). Load/performance, production RPO/RTO, availability and production recovery rehearsal remain unverified.
+- **GAP-09 — POLICY-DEPENDENT:** paid-sale void/reversal and above-cap discount exception handling remain fail-closed pending approved financial/document/stock policy. Split-tender refund allocation remains deliberately blocked per the current instruction; do not implement it.
+- **GAP-10 — EXTERNAL APPROVAL GATE:** statutory tax invoice/credit-note rules, buyer-data retention, provider eligibility and payment/legal/commercial approvals must be supplied by qualified owners. The application must not guess these rules.
+
+### Exact-head CI evidence
+
+GitHub Actions [run #49552957904](https://github.com/rambrij/solar-energy-platform/actions/runs/49552957904) validated this exact base SHA on 2026-12-15; all four jobs succeeded:
+- H2 backend: 1,467 tests, 0 failures/errors, 13 skipped.
+- MySQL 8.4 backend: 1,467 tests, 0 failures/errors/skips.
+- Frontend: 91 test files passed; production TypeScript/Vite build passed.
+- Browser E2E: 184 Playwright executions passed across Chromium, Firefox, WebKit and mobile Chromium.
+- MySQL backup/restore: PASS; 132 tables.
+- Runtime authorization report: 216/216 actor scenarios, 265 anonymous-route checks, 264 missing-permission checks and 144 persisted-actor endpoint checks passed; zero protected routes were reported without persisted-actor authorization evidence.
+
+No local clone/build is claimed: the container could not resolve github.com. The validation above is from the successful hosted GitHub Actions run and applies only to `f514f14577ef58276f879f421eaee32026573c52`. The requirements and SRS/HLD source documents were not modified. The latest commit does not certify all Release A–D acceptance: open items above remain blockers or external gates.

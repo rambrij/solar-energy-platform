@@ -35,3 +35,10 @@ The SRS/HLD §12.15 defines POS-001–046 and §25.8 defines the corresponding e
 See [POS catalogue](POS_CATALOGUE.md), [terminal review](TERMINAL_TENDER_VERIFICATION.md), [cash refunds](CASH_REFUNDS.md), and [the authorization matrix](../security/GAP-01_AUTHORIZATION_MATRIX.md). Payment and WhatsApp remain mock-only.
 
 Terminal reconciliation lookup uses `GET /api/v1/vendor/pos/payments/review/{id}` with an optional `attemptId`. Historical reads require the supervisor grant and assignment to the original register. Recording a decision still requires the original session to be open and an independent reviewer. Flyway V7 preserves the configured currency for new terminal attempts. Earlier attempts show an unavailable currency if it was never captured.
+
+
+## Exact-head verification — 2026-12-15
+
+All current POS traceability tests and the surrounding release regression suite passed on `f514f14577ef58276f879f421eaee32026573c52` in [GitHub Actions run #49552957904](https://github.com/rambrij/solar-energy-platform/actions/runs/49552957904): H2 1,467/1,467 (13 skipped), MySQL 8.4 1,467/1,467 (no skips), 91 frontend test files plus production build, and 184 Playwright browser executions across Chromium, Firefox, WebKit and mobile Chromium. MySQL backup/restore verification passed for 132 tables.
+
+This verifies the exact hardening commit and its checked-in test assertions. It does not convert every POS-001–POS-046 criterion into unconditional production acceptance. The open items in the table remain open: approved tax-invoice/credit-note triggers and buyer-data retention, deployed scanner/terminal/printer qualification, paid-sale reversal and above-cap discount policy, full persisted authorization selector/method evidence, and manual accessibility review. UPI/card provider integration and WhatsApp are intentionally mock-only; split-tender refunds are explicitly unsupported and must remain denied. Split tender for receiving a sale remains separate from split-refund allocation.

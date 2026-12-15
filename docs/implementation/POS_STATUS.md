@@ -51,3 +51,18 @@ No PRD or SRS/HLD source-of-truth requirement has been changed by this status re
 - The receipt eyebrow uses the existing `--muted` token within `.sale-receipt`; this fixes the 4.14:1 contrast finding without changing global hero or marketing eyebrow styling.
 - Added `PosTest#persistedSupervisorNeedsSeparateManualVerificationGrantForOriginalTenderRefund` for CARD and UPI. The persisted supervisor role keeps base refund grants but loses `POS_TENDER_MANUAL_VERIFY`; original-tender preview and execution must return 403 with no refund rows/events, no change to PAID order state, and no drawer-cash change.
 - Split-tender refunds remain blocked. Payments and WhatsApp remain mock-only. No schema, migration, provider adapter or permission grant changed.
+
+
+## Exact-head automated validation — 2026-12-15
+
+The hardening branch head `f514f14577ef58276f879f421eaee32026573c52` was validated by GitHub Actions run [#49552957904](https://github.com/rambrij/solar-energy-platform/actions/runs/49552957904). All four workflow jobs completed successfully:
+
+- Backend H2: 1,467 tests, 0 failures, 0 errors, 13 skipped.
+- Backend MySQL 8.4: 1,467 tests, 0 failures, 0 errors, 0 skipped.
+- Frontend: all 91 test files passed; TypeScript/Vite production build passed.
+- Browser E2E: 184 Playwright executions passed across Chromium, Firefox, WebKit and mobile Chromium.
+- MySQL backup/restore smoke: PASS; 132 tables restored and verified.
+
+The runtime authorization report recorded 216/216 actor scenarios, 265 anonymous-route checks, 264 missing-permission checks and 144 persisted-actor endpoint checks passing; it reported zero protected routes without persisted-actor authorization evidence. This is meaningful regression evidence, not completion of the broader INV-SVC-007 / INV-SVC-008 exhaustive cross-product and per-method review.
+
+The Commercial MVP remains **not certified**. This exact-head CI result does not approve jurisdiction-specific invoice/credit-note policy, physical scanner/terminal/printer hardware, paid-sale reversal or exceptional discount policy, manual keyboard/screen-reader review, production load/DR targets, or external provider/legal approvals. Payment and WhatsApp integrations remain mock-only; split-tender refunds remain blocked.

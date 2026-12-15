@@ -133,9 +133,10 @@ class RuntimeAuthorizationPersistedRoleTest {
         // Remove tender attempts and their orders before deleting their referenced sessions.
         db.update("DELETE FROM vendor_payment_attempts WHERE tenant_id=91001 AND order_id IN ('runtime-pos-tender-branch-a','runtime-pos-tender-branch-b')");
         db.update("DELETE FROM orders WHERE id IN ('runtime-pos-tender-branch-a','runtime-pos-tender-branch-b','runtime-assigned-pos-draft','runtime-unassigned-pos-draft')");
+        db.update("DELETE FROM pos_sessions WHERE tenant_id=91001 AND branch_id=91001 AND register_id=910910016");
         db.update("DELETE FROM pos_sessions WHERE id IN ('runtime-assigned-session','runtime-unassigned-session','runtime-branch-b-payment-session','runtime-pos-shift-review-session')");
-        db.update("DELETE FROM employee_register_assignments WHERE tenant_id=91001 AND register_id IN (910910011,910910012,910910013)");
-        db.update("DELETE FROM registers WHERE id IN (910910011,910910012,910910013)");
+        db.update("DELETE FROM employee_register_assignments WHERE tenant_id=91001 AND register_id IN (910910011,910910012,910910013,910910016)");
+        db.update("DELETE FROM registers WHERE id IN (910910011,910910012,910910013,910910016)");
         db.update("DELETE FROM pos_stock_locations WHERE tenant_id=91001 AND branch_id=91001");
         db.update("DELETE FROM warehouse_inventory WHERE tenant_id=91001 AND warehouse_id IN (SELECT id FROM warehouses WHERE tenant_id=91001 AND branch_id=91003)");
         db.update("DELETE FROM warehouses WHERE tenant_id=91001 AND branch_id=91003");
@@ -652,9 +653,133 @@ class RuntimeAuthorizationPersistedRoleTest {
         mvc.perform(get("/api/v1/vendor/pos/returns/" + absentReturnId + "/events")
                 .header("Authorization", "Bearer " + unassignedPeerToken))
             .andExpect(status().isForbidden());
+
+        // This intentionally unassigned OPEN row belongs to the fixture cashier,
+        // but is not a real assigned till. Close it so the next opening probe
+        // checks POS_SESSION_OPEN_MULTIPLE against exactly one active shift.
+        db.update("UPDATE pos_sessions SET state='CLOSED' WHERE id='runtime-unassigned-session'");
+        verifyPersistedMultipleRegisterGrantControlsSecondOpenAndCatalogueScope(unassignedPeerToken);
     }
 
 
+
+    private void verifyPersistedMultipleRegisterGrantControlsSecondOpenAndCatalogueScope(
+            String unassignedPeerToken) throws Exception {
+        final long secondRegisterId = 910910016L;
+        final String openPath = "/api/v1/vendor/pos/sessions";
+        final String cataloguePath = "/api/v1/vendor/pos/catalogue";
+        Long roleId = db.queryForObject("""
+            SELECT id FROM vendor_roles
+            WHERE tenant_id=91001 AND role_key='runtime-matrix-viewer'
+            """, Long.class);
+
+        // The persisted cashier has POS_VIEW. Add POS_SESSION_OPEN but
+        // deliberately withhold POS_SESSION_OPEN_MULTIPLE for the first probe.
+        db.update("""
+            INSERT INTO vendor_role_permissions(tenant_id,role_id,permission,created_by)
+            VALUES(91001,?,'POS_SESSION_OPEN',?)
+            """, roleId, USER);
+        db.update("INSERT INTO registers(id,tenant_id,branch_id) VALUES(910910016,91001,91001)");
+        db.update("""
+            INSERT INTO employee_register_assignments(
+                tenant_id,branch_id,username,register_id,active,assigned_by
+            ) VALUES(91001,91001,?,910910016,TRUE,?)
+            """, USER, USER);
+
+        String requestBody = json.writeValueAsString(Map.of(
+            "registerId", secondRegisterId,
+            "openingFloat", BigDecimal.ZERO
+        ));
+        String baseCashierToken = bearerToken();
+        long openSessionsBefore = db.queryForObject("""
+            SELECT COUNT(*) FROM pos_sessions
+            WHERE tenant_id=91001 AND branch_id=91001 AND cashier=?
+              AND state IN ('OPEN','CLOSING')
+            """, Long.class, USER);
+        long sessionOpenAuditBefore = db.queryForObject("""
+            SELECT COUNT(*) FROM pos_audit
+            WHERE tenant_id=91001 AND branch_id=91001 AND actor=? AND action='SESSION_OPEN'
+            """, Long.class, USER);
+        assertThat(openSessionsBefore).isEqualTo(1L);
+        assertThat(db.queryForObject("""
+            SELECT COUNT(*) FROM pos_sessions
+            WHERE tenant_id=91001 AND branch_id=91001 AND register_id=910910016
+            """, Long.class)).isZero();
+
+        mvc.perform(post(openPath).with(csrf())
+                .header("Authorization", "Bearer " + baseCashierToken)
+                .header("X-Tenant-ID", "91002")
+                .header("X-Branch-ID", "91003")
+                .contentType(APPLICATION_JSON).content(requestBody))
+            .andExpect(status().isForbidden());
+
+        assertThat(db.queryForObject("""
+            SELECT COUNT(*) FROM pos_sessions
+            WHERE tenant_id=91001 AND branch_id=91001 AND cashier=?
+              AND state IN ('OPEN','CLOSING')
+            """, Long.class, USER)).isEqualTo(openSessionsBefore);
+        assertThat(db.queryForObject("""
+            SELECT COUNT(*) FROM pos_sessions
+            WHERE tenant_id=91001 AND branch_id=91001 AND register_id=910910016
+            """, Long.class)).isZero();
+        assertThat(db.queryForObject("""
+            SELECT COUNT(*) FROM pos_audit
+            WHERE tenant_id=91001 AND branch_id=91001 AND actor=? AND action='SESSION_OPEN'
+            """, Long.class, USER)).isEqualTo(sessionOpenAuditBefore);
+
+        // Grant the separate multi-register operation and retry with the same actor.
+        db.update("""
+            INSERT INTO vendor_role_permissions(tenant_id,role_id,permission,created_by)
+            VALUES(91001,?,'POS_SESSION_OPEN_MULTIPLE',?)
+            """, roleId, USER);
+        String multiRegisterToken = bearerToken();
+        String openedBody = mvc.perform(post(openPath).with(csrf())
+                .header("Authorization", "Bearer " + multiRegisterToken)
+                .header("X-Tenant-ID", "91002")
+                .header("X-Branch-ID", "91003")
+                .contentType(APPLICATION_JSON).content(requestBody))
+            .andExpect(status().isOk())
+            .andReturn().getResponse().getContentAsString();
+        String openedSessionId = json.readTree(openedBody).path("id").asText();
+        assertThat(openedSessionId).isNotBlank();
+
+        Map<String,Object> persistedSession = db.queryForMap("""
+            SELECT tenant_id,branch_id,cashier,register_id,state
+            FROM pos_sessions WHERE tenant_id=91001 AND id=?
+            """, openedSessionId);
+        assertThat(((Number)persistedSession.get("tenant_id")).longValue()).isEqualTo(91001L);
+        assertThat(((Number)persistedSession.get("branch_id")).longValue()).isEqualTo(91001L);
+        assertThat(persistedSession.get("cashier")).isEqualTo(USER);
+        assertThat(((Number)persistedSession.get("register_id")).longValue()).isEqualTo(secondRegisterId);
+        assertThat(persistedSession.get("state")).isEqualTo("OPEN");
+        assertThat(db.queryForObject("""
+            SELECT COUNT(*) FROM pos_sessions s
+            JOIN employee_register_assignments a
+              ON a.tenant_id=s.tenant_id AND a.branch_id=s.branch_id
+             AND a.username=s.cashier AND a.register_id=s.register_id AND a.active=TRUE
+            WHERE s.tenant_id=91001 AND s.branch_id=91001 AND s.cashier=? AND s.state='OPEN'
+            """, Long.class, USER)).isEqualTo(2L);
+        assertThat(db.queryForObject("""
+            SELECT COUNT(*) FROM pos_audit
+            WHERE tenant_id=91001 AND branch_id=91001 AND actor=? AND action='SESSION_OPEN'
+            """, Long.class, USER)).isEqualTo(sessionOpenAuditBefore + 1);
+
+        JsonNode catalogue = json.readTree(mvc.perform(get(cataloguePath)
+                .param("q", "RUNTIME-BRANCH-RECEIPT")
+                .header("Authorization", "Bearer " + multiRegisterToken)
+                .header("X-Tenant-ID", "91002")
+                .header("X-Branch-ID", "91003"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(catalogue.path("items")).hasSize(1);
+        assertThat(catalogue.path("items").get(0).path("id").asLong()).isEqualTo(919122L);
+        assertThat(catalogue.path("items").get(0).path("quantity").asLong()).isEqualTo(7L);
+
+        // A same-role peer cannot bypass the live register-assignment predicate.
+        mvc.perform(get(cataloguePath)
+                .param("q", "RUNTIME-BRANCH-RECEIPT")
+                .header("Authorization", "Bearer " + unassignedPeerToken))
+            .andExpect(status().isForbidden());
+    }
 
     @Test
     void persistedWarehouseTransferSelectorsStayInsideAssignedBranch() throws Exception {

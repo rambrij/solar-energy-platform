@@ -93,3 +93,11 @@ The Commercial MVP remains **not certified**. This exact-head CI result does not
 - Added `InventoryServiceAuthorizationBoundaryTest#posCatalogueStockScopeAllowsMultipleAssignedOpenRegisterSessions` and `#posCatalogueStockScopeStillRejectsWhenNoAssignedOpenSessionExists` to verify the live catalogue stock scope permits multiple assigned sessions and denies when none remain.
 - Session-specific order/tender/return/drawer commands continue to use the exact owner/session validation; `requireOwnerOpenSession` remains bound to the requested session ID and register assignment. No permission, schema, migration or financial policy changed.
 - Exact-head H2/MySQL/frontend verification is pending for this follow-up commit; Browser E2E remains PENDING / NOT EXECUTED by configuration.
+
+
+## 2026-12-16 — Persisted POS second-register authorization acceptance
+
+- Added a database-backed actor/resource lifecycle to `RuntimeAuthorizationPersistedRoleTest#persistedRoleIsBoundToSameTenantBranchAndAssignedRegisterResources`: a cashier with `POS_SESSION_OPEN` but no `POS_SESSION_OPEN_MULTIPLE` receives 403 when opening a second assigned register, with session and audit counts unchanged.
+- Granting the distinct `POS_SESSION_OPEN_MULTIPLE` permission permits the second register through the existing authenticated POST route. Both OPEN sessions must join the actor's active register assignments.
+- The same persisted cashier can still read the live paged POS catalogue at the authenticated branch quantity despite forged tenant/branch headers; a same-role peer without a register assignment receives 403.
+- The runtime matrix adds two actor profiles and four explicit scenarios. This is one GAP-01 selector/lifecycle slice, not full GAP-01 closure. Exact-head CI is pending; Browser E2E remains **PENDING / NOT EXECUTED**.

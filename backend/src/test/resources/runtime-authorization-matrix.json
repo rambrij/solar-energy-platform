@@ -68,7 +68,9 @@
     "WAREHOUSE_TRANSFER_SOURCE_CHECKER": "Persisted same-tenant source-branch employee with the same transfer role as the maker; may approve only another employee's transfer and dispatch only from the authenticated source branch.",
     "WAREHOUSE_TRANSFER_DESTINATION_OPERATOR": "Persisted same-tenant destination-branch employee with INVENTORY_VIEW and INVENTORY_TRANSFER; may view and receive transfers destined for its assigned branch, but cannot create, approve, cancel or dispatch a source-branch transfer.",
     "ROLE_ASSIGNMENT_REVOKED": "Persisted vendor employee with a live bearer whose active role assignment is revoked and later restored; required grants must disappear until re-assignment.",
-    "POS_VIEW_TENANT_B": "Persisted Tenant B employee in tenant 91002 and branch 91002 with POS_VIEW only; POS discount policy reads derive tenant from membership and remain distinct from Tenant A."
+    "POS_VIEW_TENANT_B": "Persisted Tenant B employee in tenant 91002 and branch 91002 with POS_VIEW only; POS discount policy reads derive tenant from membership and remain distinct from Tenant A.",
+    "POS_MULTI_REGISTER_CASHIER": "Persisted Vendor employee with POS_VIEW and POS_SESSION_OPEN, active assignments to two registers in one branch, and one live OPEN session; opening a second session is denied until POS_SESSION_OPEN_MULTIPLE is persisted.",
+    "SAME_ROLE_MULTI_REGISTER_NO_ASSIGNMENT": "Persisted Vendor employee with the exact same role as POS_MULTI_REGISTER_CASHIER but no active employee_register_assignments row; branch-level POS catalogue must deny access."
   },
   "runtimeScenarios": [
     {
@@ -2212,6 +2214,46 @@
       "expected": 403,
       "test": "RuntimeAuthorizationPersistedRoleTest#persistedDiscountPolicySelectorsStayTenantWideAcrossBranchesAndTenants",
       "sideEffect": "tenant policy values and POS audit row count remain unchanged"
+    },
+    {
+      "id": "P007-POS-MULTI-REGISTER-OPEN-NO-GRANT-DENY",
+      "actor": "POS_MULTI_REGISTER_CASHIER",
+      "endpoint": "POST /api/v1/vendor/pos/sessions",
+      "permission": "POS_SESSION_OPEN",
+      "scope": "TENANT_91001_BRANCH_91001_SECOND_ASSIGNED_REGISTER_WITHOUT_POS_SESSION_OPEN_MULTIPLE",
+      "expected": 403,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedRoleIsBoundToSameTenantBranchAndAssignedRegisterResources",
+      "sideEffect": "The cashier already has one OPEN assigned till; the second assigned register is not opened, OPEN-session count is unchanged and no SESSION_OPEN POS audit row is added."
+    },
+    {
+      "id": "P007-POS-MULTI-REGISTER-OPEN-GRANT",
+      "actor": "POS_MULTI_REGISTER_CASHIER",
+      "endpoint": "POST /api/v1/vendor/pos/sessions",
+      "permission": "POS_SESSION_OPEN",
+      "scope": "TENANT_91001_BRANCH_91001_SECOND_ASSIGNED_REGISTER_WITH_POS_SESSION_OPEN_MULTIPLE",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedRoleIsBoundToSameTenantBranchAndAssignedRegisterResources",
+      "sideEffect": "The same cashier opens the second assigned register only after the separate POS_SESSION_OPEN_MULTIPLE grant; persisted tenant, branch, cashier and register ignore forged tenant/branch headers."
+    },
+    {
+      "id": "P007-POS-MULTI-REGISTER-CATALOGUE",
+      "actor": "POS_MULTI_REGISTER_CASHIER",
+      "endpoint": "GET /api/v1/vendor/pos/catalogue",
+      "permission": "POS_VIEW",
+      "scope": "TENANT_91001_BRANCH_91001_TWO_ASSIGNMENT_QUALIFIED_OPEN_SESSIONS",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedRoleIsBoundToSameTenantBranchAndAssignedRegisterResources",
+      "sideEffect": "The live paged catalogue returns product 919122 at Branch 91001 quantity 7 while the cashier has two assignment-qualified OPEN registers; forged tenant/branch headers are ignored."
+    },
+    {
+      "id": "P007-POS-MULTI-REGISTER-UNASSIGNED-DENY",
+      "actor": "SAME_ROLE_MULTI_REGISTER_NO_ASSIGNMENT",
+      "endpoint": "GET /api/v1/vendor/pos/catalogue",
+      "permission": "POS_VIEW",
+      "scope": "TENANT_91001_BRANCH_91001_NO_ACTIVE_REGISTER_ASSIGNMENT",
+      "expected": 403,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedRoleIsBoundToSameTenantBranchAndAssignedRegisterResources",
+      "sideEffect": "A same-role peer without an active register assignment cannot use the branch-level catalogue even though the role has POS_VIEW and POS_SESSION_OPEN_MULTIPLE."
     }
   ],
   "notApplicableResources": [

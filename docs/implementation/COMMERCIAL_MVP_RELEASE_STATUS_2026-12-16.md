@@ -141,3 +141,12 @@ This green CI run resolves the previously failing inventory boundary assertion a
 - Corrected only the Mockito invocation count from two to three. No production code, authorization predicate, tenant/branch/register scope, permission, API, schema or financial rule changed in this repair.
 - The follow-up exact-head run [#49639342358](https://github.com/rambrij/solar-energy-platform/actions/runs/49639342358) on `23a1daa9e9f35a37ab3fd5e5a55996b1e58289ba` passed H2 (1,472 tests; 13 skipped), MySQL 8.4 (1,472 tests; no skips), frontend (575 tests / 91 files and production build), both dedicated P0-06 grant/revoke acceptance steps, and MySQL backup/restore (132 tables).
 - Browser E2E was skipped under the explicit opt-in and remains **PENDING / NOT EXECUTED**. GAP-01 and other external/manual acceptance gates remain open.
+
+
+## 9.4 Persisted POS multi-register grant and catalogue acceptance — 2026-12-16
+
+- Added persisted-actor coverage for the second-register lifecycle: 403 with no session/audit side effects when `POS_SESSION_OPEN_MULTIPLE` is absent; 200 only after that distinct persisted grant is added.
+- Verified two assignment-qualified OPEN tills retain live paged catalogue access for the authenticated branch quantity while forged headers are ignored; an unassigned same-role peer remains denied.
+- Updated the runtime authorization matrix with two actor profiles and four scenarios, and linked the test to GAP-01, POS status and acceptance traceability. No production authorization, permission, tenant, register/session ownership or financial policy changed.
+- The last exact-head verification before this addition was [run #49640749977](https://github.com/rambrij/solar-energy-platform/actions/runs/49640749977), which passed frontend, H2 and MySQL 8.4 and the 132-table MySQL backup/restore. **This new persisted test and matrix increment are awaiting their own exact-head CI result.**
+- GAP-01 remains IN PROGRESS; Browser E2E remains **PENDING / NOT EXECUTED**.

@@ -1532,3 +1532,12 @@ These numbers verify the checked-in suite at this exact SHA; they do not close t
 - Added `InventoryServiceAuthorizationBoundaryTest#posCatalogueStockScopeAllowsMultipleAssignedOpenRegisterSessions` and `#posCatalogueStockScopeStillRejectsWhenNoAssignedOpenSessionExists`. The first exercises two OPEN assigned sessions and the POS stock projection; the second proves no-session denial occurs before stock quantities are read.
 - `requireOwnerOpenSession` remains unchanged and still requires exactly one matching OPEN register row for the explicit requested session ID, then verifies the actor's register assignment. This change does not relax sale/tender/refund/drawer ownership.
 - No schema, permission, route, payment, return or financial policy changed. GAP-01 / INV-SVC-007 / INV-SVC-008 remain IN PROGRESS.
+
+
+### 10.85 Persisted second-register grant and paged POS catalogue selector evidence — 2026-12-16
+
+- Extended `RuntimeAuthorizationPersistedRoleTest#persistedRoleIsBoundToSameTenantBranchAndAssignedRegisterResources` with real login/JWT and persisted role/register/employee-assignment records.
+- With `POS_SESSION_OPEN` but without `POS_SESSION_OPEN_MULTIPLE`, a second-register POST is denied with 403 before session insertion or the `SESSION_OPEN` audit write. The same persisted cashier is then granted the separate multi-register permission and can open the second assigned till through the existing HTTP route.
+- The test asserts both OPEN sessions join active register assignments, and the live `GET /api/v1/vendor/pos/catalogue` still returns Branch 91001's quantity 7 while tenant/branch request headers are forged. A same-role peer with no active register assignment continues to receive 403.
+- Fixture cleanup removes the generated second session, register assignment and register on every database run. No production source, permission catalogue, tenant policy, session ownership rule, schema or financial behavior changed.
+- This closes one additional persisted INV-SVC-007 selector/lifecycle slice only. The complete actor/role/tenant/branch/resource/selector/operation/lifecycle cross-product and remaining INV-SVC-008 method-level direct-denial/trusted-caller proof remain IN PROGRESS; GAP-01 is NOT ACCEPTANCE-COMPLETE.

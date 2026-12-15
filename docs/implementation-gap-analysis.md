@@ -1546,3 +1546,11 @@ No local clone/build is claimed: the container could not resolve github.com. The
 - Added `InventoryServiceAuthorizationBoundaryTest#posCatalogueStockScopeAllowsMultipleAssignedOpenRegisterSessions` and `#posCatalogueStockScopeStillRejectsWhenNoAssignedOpenSessionExists`, covering multi-session success and empty-session 403 before stock quantity reads.
 - The exact session-ID path `requireOwnerOpenSession` is unchanged and still requires one matching OPEN session with the right cashier/register assignment for a particular order. No session ownership, tenant isolation, permission or financial policy was relaxed.
 - Combined with section 156, both the retained POS product-read path and current paged catalogue path now support the already-authorised multi-register workflow. GAP-01 remains **OPEN** and Browser E2E remains **PENDING / NOT EXECUTED**.
+
+
+## 158. Persisted POS multi-register operation-grant and catalogue lifecycle — 2026-12-16
+
+- Added persisted HTTP evidence for the independent `POS_SESSION_OPEN_MULTIPLE` rule: the second assigned-register POST is denied before session/audit side effects when the grant is absent, and succeeds only after the grant is persisted.
+- The same cashier's two assignment-qualified OPEN sessions retain access to the live paged POS catalogue with membership-derived branch quantity; a same-role peer without an active register assignment remains denied.
+- Added two actor profiles and four runtime authorization scenarios, plus service-boundary and POS acceptance traceability links. Production code, permissions, route definitions, schema and financial policies are unchanged.
+- This is one bounded INV-SVC-007 slice only. GAP-01 remains **OPEN / NOT ACCEPTANCE-COMPLETE**; INV-SVC-008 remaining method proof, Browser E2E, manual accessibility and external approval gates remain open.

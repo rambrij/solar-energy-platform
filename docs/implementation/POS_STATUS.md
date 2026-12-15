@@ -75,3 +75,12 @@ The Commercial MVP remains **not certified**. This exact-head CI result does not
 - Browser E2E for this delivery branch is **PENDING / NOT EXECUTED** until the opt-in variable is enabled and the exact branch-head job passes. POS criteria that depend on browser evidence are not accepted by this change.
 - Backend H2/MySQL and frontend CI jobs remain enabled. The prior exact-head run on `f514f14577ef58276f879f421eaee32026573c52` is historical evidence for that SHA only and must not be attributed to this delivery branch.
 - GAP-01 remains OPEN; GAP-07 remains PARTIAL pending human keyboard/screen-reader review; GAP-08 remains PARTIAL pending measured production performance and recovery evidence. Tax/provider, refund-policy and repository-protection decisions remain approval/admin gates.
+
+
+## 2026-12-16 — Authorized multi-register catalogue read correction
+
+- Fixed a functional conflict between the existing `POS_SESSION_OPEN_MULTIPLE` capability and the branch-level POS catalogue guard. The catalogue previously required exactly one assigned OPEN session, which made the catalogue unavailable after an authorized cashier opened a second register.
+- The read now requires at least one assigned OPEN session. It continues to derive tenant/branch/cashier from the authenticated context and joins only the cashier's active register assignments; session-specific sale, drawer, close, tender and recovery commands continue to validate their explicit session ownership and OPEN state.
+- Added `PosTest#posCatalogueRemainsAvailableForAuthorizedCashierWithMultipleOpenRegisters`, which persists two assigned OPEN sessions and asserts the POS catalogue and active-session list remain available.
+- No permission is broadened, no tenant/branch boundary is relaxed, no session mutation rule changes, and no database migration is needed.
+- This is one bounded regression fix; GAP-01 remains OPEN and Browser E2E remains PENDING / NOT EXECUTED.

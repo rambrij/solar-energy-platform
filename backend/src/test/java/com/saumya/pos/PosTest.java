@@ -1275,6 +1275,20 @@ class PosTest {
   }
   assertThat(db.queryForObject("SELECT COUNT(*) FROM pos_sessions WHERE tenant_id=1 AND cashier='alice' AND state IN ('OPEN','CLOSING')",Integer.class)).isEqualTo(1);
  }
+ @Test void posCatalogueRemainsAvailableForAuthorizedCashierWithMultipleOpenRegisters() throws Exception {
+  update("INSERT INTO registers VALUES(3,1,1)");
+  assignRegister("alice",1,1,3);
+  asScope(a,()->service.open(a,new PosService.OpenSession(3,BigDecimal.TEN)));
+  assertThat(db.queryForObject("SELECT COUNT(*) FROM pos_sessions WHERE tenant_id=1 AND branch_id=1 AND cashier='alice' AND state='OPEN'",Integer.class)).isEqualTo(2);
+
+  mvc.perform(get("/api/v1/vendor/pos/catalogue").with(user("alice").authorities(()->"POS_VIEW")))
+    .andExpect(status().isOk())
+    .andExpect(jsonPath("$.totalElements").value(1));
+  mvc.perform(get("/api/v1/vendor/pos/sessions/active").with(user("alice").authorities(()->"POS_VIEW")))
+    .andExpect(status().isOk())
+    .andExpect(jsonPath("$.length()").value(2));
+ }
+
  @Test void databaseRejectsCrossBranchSessionAndOrderRelationships(){
   var draft=as("alice",()->checkout.pos("alice","p005-cross-branch",posDraft()));
   assertThatThrownBy(()->update("UPDATE pos_sessions SET branch_id=2 WHERE tenant_id=1 AND id=?",session))

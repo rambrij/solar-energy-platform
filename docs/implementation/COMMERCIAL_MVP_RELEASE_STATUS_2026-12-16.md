@@ -106,3 +106,14 @@ These are recorded as approval or operational gates, not COMPLETE features.
 - Do not implement offline POS completion, multi-vendor cart, platform-owned commercial inventory/orders, or new vendor/marketplace models without approval.
 - Retain historical financial and audit records; do not edit applied migrations or weaken tenant keys/security to simplify this implementation.
 - This document is the consolidated current snapshot, not a substitute for exact-head CI artifacts or required Product, QA, Finance, Tax, Legal, Provider and repository-administrator approvals.
+
+
+## 9.1 Code-addressable POS workflow correction — 2026-12-16
+
+**Implemented; exact-head CI pending at commit creation.**
+
+- The existing multi-register permission already allowed the same cashier to hold two OPEN sessions on two assigned registers. The POS catalogue read incorrectly rejected that valid state by requiring exactly one OPEN session.
+- Updated the branch-level catalogue guard to require at least one assigned OPEN session, keeping the existing tenant/branch/cashier and active-register assignment predicates.
+- Added an H2/MySQL-executed backend regression test that opens two assigned sessions and checks both catalogue access and the active-session selector.
+- The change does not relax sale/tender/cash-drawer/session-specific ownership checks, grant permissions, alter business policy or require a migration.
+- This implementation does not close GAP-01, GAP-07, GAP-08 or Browser E2E acceptance.

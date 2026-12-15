@@ -1528,3 +1528,12 @@ No local clone/build is claimed: the container could not resolve github.com. The
 - Existing feature modules are extensive and source review confirms server-side selected-vendor validation, local/test-only mock payment policy, local/test-only mock messaging policy, shared POS/order/inventory services and blocked split-tender refund behavior. No duplicate ledger or additional commercial ownership is introduced.
 - GAP-01 remains **OPEN**, GAP-07 **PARTIAL**, GAP-08 **PARTIAL**, GAP-09 **POLICY-DEPENDENT / BLOCKED**, GAP-10 **EXTERNAL APPROVAL GATE**, and GAP-06 requires repository-administrator action. No acceptance status is upgraded based solely on code presence or documentation.
 - A full local test run was not possible in this execution environment because GitHub could not be resolved for cloning. Candidate H2/MySQL/frontend conclusions must be read from Actions for the resulting commit; Browser E2E stays pending until explicitly enabled.
+
+
+## 156. POS catalogue availability with authorised multiple tills — 2026-12-16
+
+- Reviewed the existing multi-register workflow and found a functional contradiction: `PosService.open` permits a second assigned register when the persisted role grants `POS_SESSION_OPEN_MULTIPLE`, but `requireOpenPosScope` denied the branch-level catalogue whenever more than one assigned OPEN session existed.
+- Changed only the catalogue-read precondition from exactly one OPEN session to at least one OPEN session; the query remains tenant/branch/cashier scoped and joins active employee-register assignments. Explicit session commands continue to authorize the session ID and current state separately.
+- Added `PosTest#posCatalogueRemainsAvailableForAuthorizedCashierWithMultipleOpenRegisters` to verify two persisted OPEN sessions and successful authenticated catalogue + active-session reads.
+- No permissions were broadened, no migrations added, and no payment/refund/financial behavior changed. This resolves one in-scope POS usability gap without changing the approved multi-register business rule.
+- GAP-01 remains **OPEN**: the full persisted actor/resource cross-product and remaining method-level direct-denial/trusted-caller evidence are not completed. Browser E2E remains **PENDING / NOT EXECUTED** under the CI opt-in restriction.

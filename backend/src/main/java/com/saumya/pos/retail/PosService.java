@@ -75,7 +75,7 @@ public class PosService {
             "An active register assignment is required");
     }
 
-    /** POS reads without an explicit session id use the authenticated cashier's sole OPEN session. */
+    /** Branch catalogue reads require an assigned OPEN session; session-owned commands validate their explicit session separately. */
     public void requireOpenPosScope(Scope s,String permission) {
         requireAssignedRegisterScope(s,permission);
         var active=db.queryForList("""
@@ -88,7 +88,7 @@ public class PosService {
               ON r.tenant_id=p.tenant_id AND r.branch_id=p.branch_id AND r.id=p.register_id
             WHERE p.tenant_id=? AND p.branch_id=? AND p.cashier=? AND p.state='OPEN'
             """,s.tenant(),s.branch(),s.cashier());
-        if(active.size()!=1)throw new ResponseStatusException(FORBIDDEN,"An assigned OPEN register session is required");
+        if(active.isEmpty())throw new ResponseStatusException(FORBIDDEN,"An assigned OPEN register session is required");
     }
 
     public List<Map<String,Object>> products(Scope s) {

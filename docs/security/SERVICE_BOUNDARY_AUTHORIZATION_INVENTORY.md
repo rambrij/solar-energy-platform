@@ -1515,3 +1515,11 @@ No production authorization behavior, schema, migration, FK definition or busine
 The method inventory remains **IN PROGRESS** under INV-SVC-007 and INV-SVC-008. The current hardening head `f514f14577ef58276f879f421eaee32026573c52` passed [GitHub Actions run #49552957904](https://github.com/rambrij/solar-energy-platform/actions/runs/49552957904): H2 backend 1,467 tests (13 skipped), MySQL 8.4 backend 1,467 tests (no skips), frontend 91 test files and build, and 184 Playwright browser executions. The runtime report passed 216/216 declared actor scenarios, 265 anonymous-route checks, 264 missing-permission checks and 144 persisted-actor endpoint checks, with zero protected routes reported without persisted-actor evidence.
 
 These numbers verify the checked-in suite at this exact SHA; they do not close the missing full persisted role/tenant/branch/resource/selector/operation/lifecycle matrix or the remaining per-method direct-denial/no-side-effect and trusted/public-caller review. Keep GAP-01 marked **IN PROGRESS — NOT ACCEPTANCE-COMPLETE**.
+
+
+### 10.83 POS catalogue read remains available with multiple permission-authorized tills — 2026-12-16
+
+- Corrected `PosService.requireOpenPosScope`: a branch-level catalogue read now requires at least one OPEN session joined to an active register assignment, rather than exactly one. The previous exact-one predicate contradicted the existing `POS_SESSION_OPEN_MULTIPLE` permission, because a cashier could legitimately open a second assigned till but then lost access to the shared catalogue.
+- Session-owned mutations and reads retain their exact session-ID, tenant, branch, cashier, register-assignment and lifecycle checks; this is not a session selector or permission bypass.
+- Added `PosTest#posCatalogueRemainsAvailableForAuthorizedCashierWithMultipleOpenRegisters`. It creates a second same-branch register assignment, opens the second shift through the existing permission-checked service, then proves the POS catalogue and active-session selector both return successfully with two OPEN sessions.
+- No permission grant, route, API contract, payment behavior, tenant policy or schema changed. This closes one POS usability regression only; INV-SVC-007/008 and GAP-01 remain **IN PROGRESS — NOT ACCEPTANCE-COMPLETE**.

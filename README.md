@@ -32,7 +32,7 @@ Authentication and authorization are enforced by the backend. Platform, Vendor a
 - `backend/src/test/java` — unit, integration, architecture, authorization and MySQL persistence-contract tests.
 - `frontend/src` — React workspaces, navigation, session state and API clients.
 - `frontend/e2e` — Playwright browser journeys.
-- `.github/workflows/pos-tests.yml` — backend H2/MySQL, frontend and browser E2E validation.
+- `.github/workflows/pos-tests.yml` — backend H2/MySQL and frontend validation; Browser E2E remains retained but is temporarily opt-in.
 - `docs/demo/README.md` — local demo identities, roles and walkthroughs.
 - `docs/implementation` and `docs/security` — implementation guidance and verification evidence.
 
@@ -173,7 +173,7 @@ npm run test:e2e
 
 The browser tests require the local application, a disposable MySQL database, and the local seed actors. Use `MOCK_PAYMENT_ENABLED` only in local/test environments.
 
-GitHub Actions is defined in [pos-tests.yml](.github/workflows/pos-tests.yml). The workflow runs backend tests on H2 and MySQL 8.4, Platform Support authorization acceptance, frontend tests/build, and Playwright browser E2E. A green workflow does not automatically close separately tracked security or production-readiness acceptance gates.
+GitHub Actions is defined in [pos-tests.yml](.github/workflows/pos-tests.yml). Backend tests on H2 and MySQL 8.4, Platform Support authorization acceptance, and frontend tests/build run normally. The Playwright / MySQL 8.4 Browser E2E job is temporarily skipped unless the repository Actions variable `RUN_BROWSER_E2E` is explicitly set to `true`. The job, Playwright tests, configuration, dependencies, MySQL stack and artifact steps are retained. To re-enable it, set **Settings → Secrets and variables → Actions → Variables → `RUN_BROWSER_E2E` = `true`**; remove the variable or set it to another value to skip it again. While disabled, Browser E2E acceptance is **PENDING / NOT EXECUTED**, and E2E-dependent criteria must not be marked complete. A green workflow does not automatically close separately tracked security or production-readiness acceptance gates.
 
 ## Security and operational boundaries
 

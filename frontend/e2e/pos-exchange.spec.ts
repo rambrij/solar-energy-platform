@@ -96,11 +96,21 @@ test('POS exchange settlement, receipt recovery and physical cash refund reconci
       await page.goto('/vendor/pos/refunds');
       const resume = page.getByRole('button', { name: 'Resume register ' + reviewer.registerIds[0], exact: true });
       const refunds = page.getByRole('region', { name: 'Cash refunds' });
-      await expect(resume.or(refunds).first()).toBeVisible();
-      if (await resume.isVisible()) await resume.click();
+      const sessionBadge = page.locator('.workspace-session-strip .badge');
       await expect(refunds).toBeVisible();
+      // The refund section can render before SessionStart has loaded the assigned
+      // sessions. Wait for either an already-active session or the resume action;
+      // do not mistake the visible refund form for an active paying register.
+      await expect.poll(async () =>
+        (await sessionBadge.textContent())?.trim() === 'Session OPEN' ||
+        await resume.isVisible().catch(() => false)
+      ).toBe(true);
+      if (await resume.isVisible()) await resume.click();
+      await expect(sessionBadge).toHaveText('Session OPEN');
       await refunds.getByLabel('Inspected return ID').fill(returnId);
-      await refunds.getByRole('button', { name: 'Calculate cash refund' }).click();
+      const calculateRefund = refunds.getByRole('button', { name: 'Calculate cash refund' });
+      await expect(calculateRefund).toBeEnabled();
+      await calculateRefund.click();
       if (!direction.exchange) {
         const payingDrawer = pos + '/sessions/' + reviewerSession + '/reconciliation';
         const salesDrawer = pos + '/sessions/' + makerSession + '/reconciliation';

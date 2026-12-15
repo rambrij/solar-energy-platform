@@ -2035,3 +2035,11 @@ tbody tr:hover { background: #fbfcfd; }
   .checkout-address button { width: 100%; }
 }
 .line-description{font-weight:400;color:var(--muted);white-space:pre-wrap;overflow-wrap:anywhere}
+
+
+/* POS tablet layout: the sale workspace must collapse before the two-column desktop minimums apply. */
+@media (max-width: 800px) {
+  .pos-workspace .checkout-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

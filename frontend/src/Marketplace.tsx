@@ -193,7 +193,17 @@ function MarketplaceContent({ canShop }: { canShop: boolean }) {
     pendingProductIdsRef.current = next;
     setPendingProductIds(next);
   }
-  useEffect(()=>{setCartEdits({});},[cart?.id]);
+  const previousCartId = useRef<string | null>(null);
+  useEffect(()=>{
+    const currentCartId=cart?.id??null;
+    // Do not run a redundant state reset when the first cart loads. That
+    // passive effect can race with an immediate quantity edit on first paint.
+    if(previousCartId.current!==null&&previousCartId.current!==currentCartId){
+      setCartEdits({});
+      setPackageCartEdits({});
+    }
+    previousCartId.current=currentCartId;
+  },[cart?.id]);
   const cartQuantity=(line:Line)=>Number(cartEdits[line.productId]??line.quantity);
   const validCartQuantity=(line:Line)=>Number.isInteger(cartQuantity(line))&&cartQuantity(line)>=1&&cartQuantity(line)<=10000;
   async function loadCart() {

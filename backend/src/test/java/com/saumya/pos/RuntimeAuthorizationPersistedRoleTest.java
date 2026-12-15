@@ -7104,4 +7104,100 @@ class RuntimeAuthorizationPersistedRoleTest {
             "SELECT COUNT(*) FROM pos_audit WHERE tenant_id IN (91001,91002)", Long.class))
             .isEqualTo(auditBeforeDeniedMutation);
     }
+
+    @Test
+    @org.springframework.transaction.annotation.Transactional
+    void persistedCustomerOrderHistoryListAndDetailStayInsideGlobalCustomerAcrossVendorTenants() throws Exception {
+        String customerA = "runtime.order-history.customer.a." + UUID.randomUUID() + "@example.test";
+        String customerB = "runtime.order-history.customer.b." + UUID.randomUUID() + "@example.test";
+        String passwordA = "RuntimeOrderHistoryCustomerPasswordA!2026";
+        String passwordB = "RuntimeOrderHistoryCustomerPasswordB!2026";
+
+        long userAId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM users", Long.class);
+        db.update("INSERT INTO users(id,username,password_hash,enabled) VALUES(?,?,?,TRUE)",
+            userAId, customerA, passwords.encode(passwordA));
+        long profileAId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM customer_profiles", Long.class);
+        db.update("INSERT INTO customer_profiles(id,user_id,display_name) VALUES(?,?,?)",
+            profileAId, userAId, "Runtime order-history customer A");
+
+        long userBId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM users", Long.class);
+        db.update("INSERT INTO users(id,username,password_hash,enabled) VALUES(?,?,?,TRUE)",
+            userBId, customerB, passwords.encode(passwordB));
+        long profileBId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM customer_profiles", Long.class);
+        db.update("INSERT INTO customer_profiles(id,user_id,display_name) VALUES(?,?,?)",
+            profileBId, userBId, "Runtime order-history customer B");
+
+        db.update("""
+            INSERT INTO tenants(id,name,slug,legal_name,lifecycle_status)
+            VALUES(91002,'Runtime Order History Vendor B','runtime-order-history-vendor-b',
+                   'Runtime Order History Vendor B','ACTIVE')
+            """);
+        db.update("INSERT INTO branches(id,tenant_id,name) VALUES(91002,91002,'Runtime Order History Branch B')");
+
+        String orderA = UUID.randomUUID().toString();
+        String orderASecondVendor = UUID.randomUUID().toString();
+        String orderB = UUID.randomUUID().toString();
+        String insertOrder = """
+            INSERT INTO orders(id,tenant_id,customer_id,sales_channel,idempotency_key,
+                request_hash,total,tax_invoice,status,payment_method,created_at)
+            VALUES(?,?,?,'ONLINE',?,?,100.00,FALSE,'PAID','MOCK_UPI',CURRENT_TIMESTAMP)
+            """;
+        db.update(insertOrder, orderA, 91001L, profileAId,
+            "runtime-order-history-a-" + UUID.randomUUID(), "a".repeat(64));
+        db.update(insertOrder, orderASecondVendor, 91002L, profileAId,
+            "runtime-order-history-a-vendor-b-" + UUID.randomUUID(), "b".repeat(64));
+        db.update(insertOrder, orderB, 91001L, profileBId,
+            "runtime-order-history-b-" + UUID.randomUUID(), "c".repeat(64));
+
+        String tokenA = bearerToken(customerA, passwordA);
+        String tokenB = bearerToken(customerB, passwordB);
+
+        JsonNode historyA = json.readTree(mvc.perform(get("/api/v1/customer/orders")
+                .param("status", "PAID").param("page", "0").param("size", "10")
+                .header("Authorization", "Bearer " + tokenA)
+                .header("X-Tenant-ID", "91001"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(historyA.path("totalElements").asLong()).isEqualTo(2);
+        assertThat(historyA.path("items").toString()).contains(orderA, orderASecondVendor)
+            .doesNotContain(orderB, customerB);
+        assertThat(historyA.path("items").toString()).contains("Runtime Matrix Vendor",
+            "Runtime Order History Vendor B");
+
+        JsonNode historyB = json.readTree(mvc.perform(get("/api/v1/customer/orders")
+                .param("status", "PAID").param("page", "0").param("size", "10")
+                .header("Authorization", "Bearer " + tokenB)
+                .header("X-Tenant-ID", "91002"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(historyB.path("totalElements").asLong()).isEqualTo(1);
+        assertThat(historyB.path("items").toString()).contains(orderB)
+            .doesNotContain(orderA, orderASecondVendor, customerA);
+
+        JsonNode filteredA = json.readTree(mvc.perform(get("/api/v1/customer/orders")
+                .param("status", "PAID").param("reference", orderASecondVendor.substring(0, 8))
+                .header("Authorization", "Bearer " + tokenA)
+                .header("X-Tenant-ID", "91001"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(filteredA.path("totalElements").asLong()).isEqualTo(1);
+        assertThat(filteredA.path("items").get(0).path("id").asText()).isEqualTo(orderASecondVendor);
+        assertThat(filteredA.path("items").get(0).path("vendorName").asText())
+            .isEqualTo("Runtime Order History Vendor B");
+
+        JsonNode ownDetail = json.readTree(mvc.perform(get("/api/v1/customer/orders/" + orderASecondVendor)
+                .header("Authorization", "Bearer " + tokenA)
+                .header("X-Tenant-ID", "91001"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(ownDetail.path("order").path("id").asText()).isEqualTo(orderASecondVendor);
+        assertThat(ownDetail.path("order").path("vendorName").asText())
+            .isEqualTo("Runtime Order History Vendor B");
+
+        mvc.perform(get("/api/v1/customer/orders/" + orderASecondVendor)
+                .header("Authorization", "Bearer " + tokenB)
+                .header("X-Tenant-ID", "91002"))
+            .andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/customer/orders/" + orderB)
+                .header("Authorization", "Bearer " + tokenA)
+                .header("X-Tenant-ID", "91001"))
+            .andExpect(status().isNotFound());
+    }
+
 }

@@ -84,3 +84,94 @@ test('P3-01 cashier session and Platform Administration meet WCAG 2.2 AA',async(
     await noOverflow(page,'Platform Administration '+viewport.width+'px');
   }
 });
+
+
+const CORE_VIEWPORTS = [
+  { width: 390, height: 844 },
+  { width: 768, height: 1024 },
+  { width: 1280, height: 900 },
+] as const;
+
+async function scanRouteSet(page:Page, routes:readonly (readonly [string,string])[], actor:string){
+  for(const viewport of CORE_VIEWPORTS){
+    await page.setViewportSize(viewport);
+    for(const [route,label] of routes){
+      await page.goto(route);
+      await expect(page.getByRole('main'),actor+' '+label+' main landmark').toBeVisible();
+      await page.waitForLoadState('networkidle').catch(()=>undefined);
+      await scan(page,actor+' '+label+' '+viewport.width+'px');
+      await noOverflow(page,actor+' '+label+' '+viewport.width+'px');
+    }
+  }
+}
+
+test('P3-01 vendor operational workspaces meet WCAG 2.2 AA across mobile, tablet and desktop',async({page})=>{
+  await signIn(page,demo.vendorAdmin.username,demo.vendorAdmin.password);
+  const routes = [
+    ['/vendor/pos/categories','Categories'],
+    ['/vendor/pos/solar-packages','Solar packages'],
+    ['/vendor/pos/stock','Stock receiving'],
+    ['/vendor/pos/warehouses','Warehouses and transfers'],
+    ['/vendor/pos/settings','Outlet settings'],
+    ['/vendor/pos/roles','Roles and permissions'],
+    ['/vendor/customers','Customer CRM'],
+    ['/vendor/enquiries','Enquiries and leads'],
+    ['/vendor/pos/site-surveys','Site surveys'],
+    ['/vendor/pos/quotations','Quotations'],
+    ['/vendor/shipments','Shipments'],
+    ['/vendor/installations','Installations'],
+    ['/vendor/service-requests','Service requests'],
+    ['/vendor/warranty-claims','Warranty claims'],
+    ['/vendor/service-visits','Engineer visits'],
+    ['/vendor/online-returns','Online returns'],
+    ['/vendor/pos/sales-history','POS sales history'],
+    ['/vendor/pos/after-sales','POS returns'],
+    ['/vendor/pos/refunds','POS refunds'],
+    ['/vendor/pos/drawer-records','Drawer records'],
+    ['/vendor/pos/shift-review','Supervisor shift review'],
+    ['/vendor/pos/terminal-verification','Terminal verification'],
+    ['/vendor/invoices','Vendor invoice register'],
+    ['/vendor/reports','Vendor reports'],
+  ] as const;
+  await scanRouteSet(page,routes,'Vendor Admin');
+});
+
+test('P3-01 customer purchase and after-sales workspaces meet WCAG 2.2 AA at all breakpoints',async({page})=>{
+  await signIn(page,demo.customer.username,demo.customer.password);
+  const routes = [
+    ['/customer/saved-carts','Saved carts'],
+    ['/customer/quotations','Customer quotations'],
+    ['/customer/installations','Customer installations'],
+    ['/customer/service-requests','Customer service requests'],
+    ['/customer/returns','Customer online returns'],
+    ['/customer/warranties','Customer warranties'],
+    ['/customer/warranty-claims','Customer warranty claims'],
+    ['/customer/service-visits','Customer engineer visits'],
+  ] as const;
+  await scanRouteSet(page,routes,'Global customer');
+});
+
+test('P3-01 vendor create and invitation dialogs remain keyboard reachable',async({page})=>{
+  await signIn(page,demo.vendorAdmin.username,demo.vendorAdmin.password);
+  await page.setViewportSize({width:390,height:844});
+  await page.goto('/vendor/pos/products');
+  await page.getByRole('button',{name:'Add product'}).focus();
+  await page.keyboard.press('Enter');
+  const productDialog=page.getByRole('heading',{name:'New product'});
+  await expect(productDialog).toBeVisible();
+  await expect(page.getByLabel(/Product name/i)).toBeVisible();
+  await scan(page,'Keyboard-opened product form');
+  await page.keyboard.press('Escape');
+  await expect(productDialog).toBeHidden();
+
+  await page.goto('/vendor/pos/employees');
+  const invite=page.getByRole('button',{name:'Invite Employee'});
+  await invite.focus();
+  await page.keyboard.press('Enter');
+  const inviteHeading=page.getByRole('heading',{name:'Invite employee'});
+  await expect(inviteHeading).toBeVisible();
+  await expect(page.getByLabel(/Email/i)).toBeVisible();
+  await scan(page,'Keyboard-opened employee invitation form');
+  await page.keyboard.press('Escape');
+  await expect(inviteHeading).toBeHidden();
+});

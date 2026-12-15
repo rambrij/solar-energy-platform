@@ -1,0 +1,108 @@
+# Commercial MVP Releases A–D — implementation and acceptance status
+
+**Snapshot date:** 2026-12-16  
+**Repository:** `rambrij/solar-energy-platform`  
+**Delivery branch:** `feature/commercial-mvp-pos-implementation`  
+**Base:** `develop` at `a9f2118fb15695ef6cd9910270aa7cf7f7e7353f`  
+**Overall disposition:** **IN PROGRESS — Commercial MVP and Releases A–D are NOT certified complete.**
+
+## 1. Verification rules
+
+The business authority is [Product Requirements v2.0](../../saumya-solar-energy-solution-requirements.md); the technical authority is [SRS/HLD v2.0](../../saumya-solar-production-ready-srs-hld.md). A requirement is complete only when its implementation, authorization, persistence, integration behavior and applicable acceptance tests have been verified on the candidate commit. The presence of a screen, API, service or test definition is not sufficient.
+
+Status vocabulary:
+- **PASS** — exact-candidate evidence executed and passed.
+- **PARTIAL** — some implementation/evidence exists; required evidence or approval remains.
+- **OPEN** — mandatory acceptance work remains.
+- **BLOCKED** — deliberately unavailable under an explicit restriction or unresolved prerequisite.
+- **PENDING / NOT EXECUTED** — the required test or review has not run for this candidate.
+- **NOT IN MVP** — explicitly outside the approved scope.
+
+## 2. Repository and implementation assessment
+
+The repository is already a substantial Java 21 / Spring Boot modular monolith with React 19 / TypeScript, MySQL 8.4 and Flyway. Existing modules cover identity and actor context, platform tenant configuration, selected marketplace seller, customer identity/CRM, catalog and solar packages, cart/checkout, shared order/inventory, POS registers and cashier sessions, tender verification, receipts, returns, refunds, subscription billing, operations and reporting.
+
+Targeted source review confirms these important controls are present:
+- Platform marketplace seller configuration accepts only the canonical selected-seller setting and validates that the selected tenant is ACTIVE; public catalog reads resolve the selected seller and reject a different slug.
+- Cashier POS and online flows use tenant-owned order/catalog/inventory services rather than a separate platform-owned commerce ledger.
+- Mock payment is disabled by default. The payment policy rejects enabled mocks unless the active profiles are exclusively `local` or `test`; no live-provider connector means online payment fails closed rather than falling back to simulated success.
+- Mock messaging requires an explicit flag and local/test-only profile; the mock result is labelled `SIMULATED`.
+- Split-tender refund execution remains blocked by existing policy/tests. This delivery does not implement or enable split refunds.
+
+No duplicate commercial domain, platform-owned customer purchase inventory/order/payment ledger, customer-facing seller picker or multi-vendor cart is introduced.
+
+## 3. Releases A–D coverage disposition
+
+| Release / area | Existing implementation observed | Delivery disposition |
+|---|---|---|
+| **A — Foundation** | Spring Security/JWT actor contexts, persisted vendor membership and permissions, tenant ownership constraints, Flyway baseline and versioned POS migrations, audit and shared-domain API. | **PARTIAL** — broad implementation exists. GAP-01 method-level and persisted actor/resource cross-product evidence remains OPEN; current candidate CI evidence is pending. |
+| **B — Vendor marketplace and customer identity** | Platform-selected active seller, public seller/catalog server checks, global customer identity and portal, tenant-private customer relationships/CRM, vendor-owned products and solar packages. | **PARTIAL** — implementation is present; exact-candidate backend/frontend verification remains pending. Seller selection is not client-controlled. |
+| **C — Commercial transactions and POS** | One-vendor cart and checkout, vendor-owned orders/payments, connected-mode walk-in POS, register/cashier sessions, SKU/barcode search, price/tax snapshots, draft reservations, idempotency, cash/external-tender state controls, receipts, POS returns/refunds and shared stock concurrency. | **PARTIAL** — feature coverage is substantial. E2E-dependent POS acceptance is PENDING / NOT EXECUTED. Tax/credit-note issuance, paid-sale reversal policy and provider production support remain approval-gated. Split-tender refunds are BLOCKED. |
+| **D — SaaS billing and operations** | Separate platform subscription billing records, plan/entitlement and grace/suspension lifecycle, inventory/fulfilment, shipment, installation, warranty/service, reporting, notifications and audit modules. | **PARTIAL** — implementation exists, but complete Release D acceptance and exact-candidate regression evidence are not certified; operational production SLO/DR and repository governance remain open. |
+
+This assessment is not a claim that every public service method, selector or lifecycle combination has been manually audited. The documented authorization inventories define the remaining proof required.
+
+## 4. Browser E2E / CI policy
+
+**Browser E2E status: PENDING / NOT EXECUTED.**
+
+The `browser-e2e` job in [pos-tests.yml](../../.github/workflows/pos-tests.yml) now has an explicit opt-in condition:
+
+```yaml
+if: ${{ vars.RUN_BROWSER_E2E == 'true' }}
+```
+
+- Backend H2 and MySQL 8.4 jobs remain enabled.
+- Frontend tests, authorization-registry checks and production build remain enabled.
+- Existing Playwright specs, configuration, dependencies, disposable MySQL 8.4 Compose stack, browser installation, reports, artifacts and teardown steps remain in the repository and workflow.
+- Re-enable by setting the repository Actions variable `RUN_BROWSER_E2E` to the string `true`. When unset or any other value, GitHub Actions skips this job.
+- A skipped job is not a pass. POS/browser-dependent acceptance remains unverified until the job runs and passes on the exact candidate SHA.
+- Prior run evidence on commit `f514f14577ef58276f879f421eaee32026573c52` (run [#49552957904](https://github.com/rambrij/solar-energy-platform/actions/runs/49552957904)) is historical evidence for that different commit only; it does not verify this branch.
+
+## 5. GAP and approval register
+
+| ID | Status | Remaining requirement / evidence |
+|---|---|---|
+| GAP-01 / INV-SVC-007 / INV-SVC-008 | **OPEN** | Complete persisted actor × role × tenant × branch × assigned-resource × selector × operation × lifecycle cross-product; remaining service-method denial/no-side-effect or reviewed trusted-caller proof. Existing route matrices and prior runtime counts are not a substitute for full evidence. |
+| GAP-02 | **PASS on recorded prior evidence; revalidate on schema changes** | Prior MySQL ownership evidence recorded 225 composite-FK edges / 97 child tables / 850 source-linked DML references. No schema change is made in this delivery. |
+| GAP-03 / GAP-04 | **BLOCKED — external/provider approval / Release E** | No live vendor-direct PSP or live platform subscription processor. Require written merchant/provider and target-market approval, provider docs/credentials, signed webhook/replay controls, refund and reconciliation proof. |
+| GAP-05 | **BLOCKED — external approval / Release E** | Messaging/WhatsApp remains mock-only; real provider activation needs approved provider, consent and template policy. |
+| GAP-06 | **OPEN — repository administration** | Current repository API reports branch protection disabled. Enabling rulesets/required checks is an administrator action outside source commits. |
+| GAP-07 | **PARTIAL** | Automated axe WCAG 2.2 A/AA, responsive route scans and keyboard POS journeys exist. Manual keyboard-only and screen-reader review, Product/QA route inventory approval and named reviewer sign-off remain OPEN. |
+| GAP-08 | **PARTIAL** | MySQL 8.4 backup/restore smoke was previously verified (132 tables); load/capacity, production availability, RPO/RTO and recovery rehearsal are unverified. |
+| GAP-09 | **BLOCKED — Product Owner policy** | Paid-sale void/reversal and above-cap discount exception semantics remain fail-closed pending approved stock/tender/document/audit policy. Split-tender refunds remain deliberately BLOCKED and are not to be implemented. |
+| GAP-10 | **BLOCKED — legal/tax/privacy/provider approval** | Tax invoice and credit-note triggers, buyer-data collection/retention, KYC, refund windows and vendor-direct settlement eligibility require qualified approval and must not be inferred by code. |
+
+The repository protection observation is taken from branch metadata at review time; a repository administrator must verify and configure rulesets in GitHub.
+
+## 6. Additional enterprise review
+
+Existing enterprise controls to preserve: server-derived tenant/branch/cashier/session scope; same-tenant persistence constraints; price/tax snapshots; idempotent sale drafts and payment attempts; inventory reservation/issue concurrency; payment timeout/unknown reconciliation; append-only audit and reprint evidence; immutable cashier close with supervisor review; and tenant-scoped reports.
+
+No further business rules were silently invented. Items that may be commercially necessary but require explicit decisions are:
+1. Jurisdiction-specific GST invoice/credit-note and statutory retention policy.
+2. Paid-sale void/reversal and above-cap discount approval matrix.
+3. Vendor-direct provider capability, terminal integration and original-tender refund availability.
+4. POS outage and business-continuity procedure; application-level offline sale completion remains outside MVP.
+5. Production capacity, availability, backup retention, recovery objectives and incident ownership.
+6. GitHub branch protection and mandatory check policy.
+
+These are recorded as approval or operational gates, not COMPLETE features.
+
+## 7. Tests and exact-head evidence
+
+**This snapshot itself does not claim a test execution result for the new feature-branch commit.** At review time:
+- The latest completed exact POS evidence available in repository documentation is run #49552957904 on the different SHA `f514f14577ef58276f879f421eaee32026573c52`: backend H2 1,467 tests (13 skipped), MySQL 8.4 1,467 tests, 91 frontend test files and production build, 184 Playwright executions, MySQL backup/restore 132 tables; recorded runtime authorization scenarios 216/216, anonymous checks 265, missing-permission checks 264 and persisted endpoint checks 144.
+- That run did not complete GAP-01 exhaustive service/resource proof, manual accessibility, production load/DR, tax/legal/provider approval or business-policy decisions.
+- Local test execution was unavailable during this repository session because the execution environment could not resolve GitHub for a repository clone. Do not describe local tests as run.
+- Report the new candidate workflow's H2, MySQL and frontend results only after retrieving actual run/check conclusions for its commit. Report Browser E2E as skipped/PENDING until explicitly enabled.
+
+## 8. Decision and scope record
+
+- Preserve the Platform Super Admin-selected single active online vendor. Every unselected vendor remains POS-only.
+- Preserve direct vendor ownership of customer purchase funds. No platform custody, pooled balance, settlement split, commission or payout ledger.
+- Keep mock payment and messaging explicitly local/test only and off by default outside those profiles.
+- Do not implement split-tender refunds.
+- Do not implement offline POS completion, multi-vendor cart, platform-owned commercial inventory/orders, or new vendor/marketplace models without approval.
+- Retain historical financial and audit records; do not edit applied migrations or weaken tenant keys/security to simplify this implementation.
+- This document is the consolidated current snapshot, not a substitute for exact-head CI artifacts or required Product, QA, Finance, Tax, Legal, Provider and repository-administrator approvals.

@@ -9,6 +9,7 @@ type Reconciliation = {
   openingFloat: number;
   cashReceived: number;
   changeGiven: number;
+  cashApplied: number;
   cashIn: number;
   cashOut: number;
   safeDrops: number;
@@ -73,7 +74,8 @@ export default function CashDrawer({ session, revision, disabled, readOnly = fal
     setError('');
     setNotice('');
     try {
-      await api(`/sessions/${session}/cash-movements`, attempt.body, attempt.key);
+      const result = await api(`/sessions/${session}/cash-movements`, attempt.body, attempt.key);
+      if (typeof result?.id !== 'string' || !result.id) throw new Error('Missing movement acknowledgement');
       sessionStorage.removeItem(storageKey);
       setPending(undefined);
       onPendingChange(false);
@@ -84,8 +86,7 @@ export default function CashDrawer({ session, revision, disabled, readOnly = fal
       setRefresh(value => value + 1);
     } catch (e) {
       // A denied retry cannot tell us whether the earlier request committed.
-      const deniedRetry = !!pending && e instanceof ApiError && [403, 404].includes(e.status);
-      if (e instanceof ApiError && [400, 403, 404, 409].includes(e.status) && !deniedRetry) {
+      if (!pending && e instanceof ApiError && [400, 403, 404, 409].includes(e.status)) {
         sessionStorage.removeItem(storageKey);
         setPending(undefined);
         onPendingChange(false);
@@ -105,6 +106,7 @@ export default function CashDrawer({ session, revision, disabled, readOnly = fal
         <dt>Opening float</dt><dd>{money(summary.openingFloat)}</dd>
         <dt>Cash received from sales</dt><dd>{money(summary.cashReceived)}</dd>
         <dt>Change given</dt><dd>{money(summary.changeGiven)}</dd>
+        <dt>Cash applied to sales</dt><dd>{money(summary.cashApplied)}</dd>
         <dt>Cash refunds paid</dt><dd>{money(summary.cashRefunds??0)}</dd>
         <dt>Cash-in</dt><dd>{money(summary.cashIn)}</dd>
         <dt>Cash-out</dt><dd>{money(summary.cashOut)}</dd>

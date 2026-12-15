@@ -1,5 +1,7 @@
 package com.saumya.pos.platform;
 
+import com.saumya.pos.isolation.ImmutableTenantAuditAssertions;
+
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.Instant;
@@ -110,6 +112,13 @@ class PlatformSupportRuntimeAuthorizationAcceptance {
         assertThat(db.queryForObject(
             "SELECT COUNT(*) FROM platform_audit_events WHERE actor_username=? AND action IN ('SUPPORT_ACCESS_GRANTED','SUPPORT_ACCESS_REVOKED') AND resource_id=? AND outcome='SUCCESS'",
             Integer.class, username, Long.toString(grantId))).isEqualTo(2);
+        Long auditEventId = db.queryForObject("""
+            SELECT id FROM platform_audit_events
+            WHERE actor_username=? AND action='SUPPORT_ACCESS_GRANTED' AND resource_id=? AND outcome='SUCCESS'
+            ORDER BY id DESC LIMIT 1
+            """, Long.class, username, Long.toString(grantId));
+        ImmutableTenantAuditAssertions.assertAppendOnly(db, "platform_audit_events",
+            "id=?", auditEventId);
 
         // The same persisted global support identity must not obtain unrelated
         // platform administration or vendor privileges.

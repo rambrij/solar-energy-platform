@@ -7,9 +7,9 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.util.Set;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.env.Environment;
-import org.springframework.core.env.Profiles;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
@@ -34,6 +34,16 @@ class MockSubscriptionBillingJob {
     private final int maxAttempts;
     private final long retrySeconds;
 
+    /** Backwards-compatible constructor for local/test callers; non-test opt-in defaults off. */
+    MockSubscriptionBillingJob(TenantSubscriptionRepository subscriptions, SubscriptionInvoiceRepository invoices,
+        SubscriptionPaymentRepository payments, SubscriptionPlanVersionRepository versions,
+        SubscriptionEventRepository events, TenantLifecycleService tenants, MockSubscriptionBillingReminder reminder,
+        Clock clock, Environment environment, boolean enabled, String outcome, int maxAttempts, long retrySeconds) {
+        this(subscriptions,invoices,payments,versions,events,tenants,reminder,clock,environment,
+            enabled,outcome,maxAttempts,retrySeconds,false);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
     MockSubscriptionBillingJob(TenantSubscriptionRepository subscriptions, SubscriptionInvoiceRepository invoices,
         SubscriptionPaymentRepository payments, SubscriptionPlanVersionRepository versions,
         SubscriptionEventRepository events, TenantLifecycleService tenants, MockSubscriptionBillingReminder reminder,
@@ -41,13 +51,18 @@ class MockSubscriptionBillingJob {
         @Value("${subscriptions.mock.enabled:false}") boolean enabled,
         @Value("${subscriptions.mock.outcome:}") String outcome,
         @Value("${subscriptions.mock.max-attempts:0}") int maxAttempts,
-        @Value("${subscriptions.mock.retry-seconds:0}") long retrySeconds) {
-        if(enabled&&!environment.acceptsProfiles(Profiles.of("(local | test) & !prod & !production")))
-            throw new IllegalStateException("Mock subscription billing requires a local or test profile");
-        if(enabled&&(!("SUCCESS".equals(outcome)||"FAIL".equals(outcome))
-            ||maxAttempts<1||maxAttempts>8||retrySeconds<1||retrySeconds>3600))
+        @Value("${subscriptions.mock.retry-seconds:0}") long retrySeconds,
+        @Value("${subscriptions.mock.allow-non-test-profiles:false}") boolean allowNonTestProfiles) {
+        Set<String> profiles = Set.of(environment.getActiveProfiles());
+        boolean localOrTestOnly = !profiles.isEmpty() && Set.of("local", "test").containsAll(profiles);
+        // Never allow a deployment override to activate simulated subscription
+        // collection outside the explicit local/test profiles.
+        if (enabled && (!localOrTestOnly || profiles.stream().anyMatch(profile -> "prod".equalsIgnoreCase(profile) || "production".equalsIgnoreCase(profile))))
+            throw new IllegalStateException("Mock subscription billing is permitted only in an explicit local or test profile; production always fails closed");
+        if (enabled && ( !( "SUCCESS".equals(outcome) || "FAIL".equals(outcome) )
+                || maxAttempts < 1 || maxAttempts > 8 || retrySeconds < 1 || retrySeconds > 3600 ))
             throw new IllegalStateException("Configure a mock billing outcome, 1–8 attempts and 1–3600 retry seconds");
-        this.subscriptions=subscriptions;
+        this.subscriptions = subscriptions;
         this.invoices=invoices;
         this.payments=payments;
         this.versions=versions;

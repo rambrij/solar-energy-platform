@@ -21,10 +21,16 @@ it('does not send a mutation when profile loading fails',async()=>{
 it('requires confirmation before revoking other sessions and keeps the current device signed in',async()=>{
  vi.mocked(marketplaceApi).mockResolvedValueOnce({id:42,email:'buyer@example.test',displayName:'Solar Buyer'}).mockResolvedValueOnce({revoked:true});
  render(<CustomerProfile/>);await screen.findByLabelText('Display name');
- fireEvent.click(screen.getByText('Sign out other devices'));
- expect(screen.getByRole('dialog').textContent).toContain('current device remains active');
+ const trigger=screen.getByRole('button',{name:'Sign out other devices'});
+ trigger.focus();fireEvent.click(trigger);
+ const dialog=screen.getByRole('dialog',{name:'Sign out other sessions?'});
+ expect(document.activeElement).toBe(screen.getByRole('button',{name:'Keep other sessions'}));
+ expect(dialog.textContent).toContain('current device remains active');
  expect(marketplaceApi).toHaveBeenCalledTimes(1);
- fireEvent.click(screen.getByText('Keep other sessions'));expect(screen.queryByRole('dialog')).toBeNull();
+ fireEvent(dialog,new Event('cancel',{cancelable:true}));
+ expect(screen.queryByRole('dialog')).toBeNull();
+ expect(document.activeElement).toBe(trigger);
+ expect(marketplaceApi).toHaveBeenCalledTimes(1);
  fireEvent.click(screen.getByText('Sign out other devices'));fireEvent.click(screen.getByText('Confirm sign out'));
  await waitFor(()=>expect(marketplaceApi).toHaveBeenLastCalledWith('/api/v1/auth/sessions/revoke-others','POST',{}));
  await screen.findByText('Other active sessions were signed out. This device remains signed in.');

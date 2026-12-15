@@ -92,4 +92,29 @@ class SubscriptionPlanServiceTest {
         verifyNoInteractions(plans,versions);
     }
 
+    @Test void platformActorWithoutPlanManagementOrSubscriptionViewCannotCreateReviseActivateOrList(){
+        var service=new SubscriptionPlanServiceImpl(plans,versions,Clock.systemUTC(),new ObjectMapper());
+        var auth=mock(AuthorizationContext.class);
+        when(auth.current()).thenReturn(new AuthorizationContext.Context(
+            "auditor@platform.test",null,null,null,Set.of("PLATFORM_AUDIT_VIEW"),true,false,false));
+        ReflectionTestUtils.setField(service,"authorization",auth);
+
+        assertThatThrownBy(()->service.create(input("799"),"auditor@platform.test",null))
+            .isInstanceOfSatisfying(org.springframework.web.server.ResponseStatusException.class,
+                error->assertThat(error.getStatusCode().value()).isEqualTo(403));
+        assertThatThrownBy(()->service.revise(1,input("999"),"auditor@platform.test",null))
+            .isInstanceOfSatisfying(org.springframework.web.server.ResponseStatusException.class,
+                error->assertThat(error.getStatusCode().value()).isEqualTo(403));
+        assertThatThrownBy(()->service.setActive(1,false,"auditor@platform.test",null))
+            .isInstanceOfSatisfying(org.springframework.web.server.ResponseStatusException.class,
+                error->assertThat(error.getStatusCode().value()).isEqualTo(403));
+        assertThatThrownBy(service::list)
+            .isInstanceOfSatisfying(org.springframework.web.server.ResponseStatusException.class,
+                error->assertThat(error.getStatusCode().value()).isEqualTo(403));
+
+        verify(auth,times(4)).current();
+        verifyNoMoreInteractions(auth);
+        verifyNoInteractions(plans,versions);
+    }
+
 }

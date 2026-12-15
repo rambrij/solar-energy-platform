@@ -19,7 +19,7 @@ public class DraftRecoveryService {
     
     public record Recovery(
             String id, String vendorName, String channel, String status, Instant expiresAt, BigDecimal total,
-            List<CheckoutService.Line> items, String sessionId, boolean expired, String message
+            List<CheckoutService.Line> items, String sessionId, boolean expired, String message, String exchangeReturnId
     ) {
     }
     
@@ -36,7 +36,15 @@ public class DraftRecoveryService {
         validate(id);
         var scope = retail.scope();
         retail.authorize(scope,username,"POS_VIEW");
-        var order=orders.recoverPos(scope.tenant(), scope.branch(), scope.cashier(), id).orElseThrow(this::missing);
+        // An active assignment is required before consulting the draft's session reference.
+        retail.requireAssignedRegisterScope(scope,"POS_VIEW");
+        String session=orders.recoverPosSession(
+            scope.tenant(),scope.branch(),scope.cashier(),id).orElseThrow(this::missing);
+        // Retail owns POS session/register assignment data; authorize that exact
+        // session through its service before loading the full checkout draft.
+        retail.requireAssignedSession(scope,session);
+        var order=orders.recoverPos(
+            scope.tenant(),scope.branch(),scope.cashier(),session,id).orElseThrow(this::missing);
         retail.requireAssignedSession(scope,order.session());
         return view(order);
     }
@@ -50,6 +58,6 @@ public class DraftRecoveryService {
  private Recovery view(DraftOrder order){
   em.refresh(order,jakarta.persistence.LockModeType.PESSIMISTIC_READ);
   boolean expired=policy.expired(order.status(),order.expires(),clock.instant());
-  return new Recovery(order.id(),catalog.vendor(order.tenant()).name(),order.channel(),order.status(),order.expires(),order.total(),lines.lockedLines(order.tenant(),order.id()).stream().map(l->new CheckoutService.Line(l.product(),l.name(),l.quantity(),l.price(),l.rate(),l.tax(),l.total(),l.listPrice(),l.discount())).toList(),order.session(),expired,policy.message(order.status(),expired));
+  return new Recovery(order.id(),catalog.vendor(order.tenant()).name(),order.channel(),order.status(),order.expires(),order.total(),lines.lockedLines(order.tenant(),order.id()).stream().map(l->new CheckoutService.Line(l.product(),l.name(),l.quantity(),l.price(),l.rate(),l.tax(),l.total(),l.listPrice(),l.discount(),l.description())).toList(),order.session(),expired,policy.message(order.status(),expired),order.exchangeReturnId());
  }
 }

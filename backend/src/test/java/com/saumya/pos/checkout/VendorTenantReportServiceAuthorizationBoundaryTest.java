@@ -38,7 +38,9 @@ class VendorTenantReportServiceAuthorizationBoundaryTest {
             "customer@example.test", null, null, null, Set.of("CUSTOMER"), false, true, false));
         var service = new VendorTenantReportService(repository, auth, Clock.fixed(NOW, ZoneOffset.UTC));
 
-        assertThatThrownBy(() -> service.report(null, null)).isInstanceOf(ResponseStatusException.class);
+        assertThatThrownBy(() -> service.report(null, null))
+            .isInstanceOfSatisfying(ResponseStatusException.class, error ->
+                assertThat(error.getStatusCode().value()).isEqualTo(403));
         verifyNoInteractions(repository);
     }
 
@@ -50,7 +52,23 @@ class VendorTenantReportServiceAuthorizationBoundaryTest {
             Set.of("INVENTORY_VIEW"), false, false, true));
         var service = new VendorTenantReportService(repository, auth, Clock.fixed(NOW, ZoneOffset.UTC));
 
-        assertThatThrownBy(() -> service.report(null, null)).isInstanceOf(ResponseStatusException.class);
+        assertThatThrownBy(() -> service.report(null, null))
+            .isInstanceOfSatisfying(ResponseStatusException.class, error ->
+                assertThat(error.getStatusCode().value()).isEqualTo(403));
+        verifyNoInteractions(repository);
+    }
+
+    @Test void customerWithForgedReportPermissionCannotQueryTenantReportingData() {
+        var repository = mock(VendorTenantAnalyticsRepository.class);
+        var auth = mock(AuthorizationContext.class);
+        when(auth.current()).thenReturn(new AuthorizationContext.Context(
+            "customer@example.test", null, null, null,
+            Set.of("POS_REPORT_VIEW"), false, true, false));
+        var service = new VendorTenantReportService(repository, auth, Clock.fixed(NOW, ZoneOffset.UTC));
+
+        assertThatThrownBy(() -> service.report(null, null))
+            .isInstanceOfSatisfying(ResponseStatusException.class, error ->
+                assertThat(error.getStatusCode().value()).isEqualTo(403));
         verifyNoInteractions(repository);
     }
 
@@ -81,7 +99,7 @@ class VendorTenantReportServiceAuthorizationBoundaryTest {
                 new BigDecimal("1500"), new BigDecimal("20")))));
         when(repository.confirmedTendersForTenant(71L, Instant.parse("2026-11-28T00:00:00Z"),
             Instant.parse("2026-11-29T00:00:00Z"))).thenReturn(List.of(
-                new VendorTenantTenderAggregate("ONLINE", "UPI", "ONLINE_MOCK", 2, new BigDecimal("1200"))));
+                new VendorTenantTenderAggregate("ONLINE", "UPI", "MOCK", 2, new BigDecimal("1200"))));
 
         var service = new VendorTenantReportService(repository, auth, Clock.fixed(NOW, ZoneOffset.UTC));
         var result = service.report(TODAY, TODAY);
@@ -96,6 +114,7 @@ class VendorTenantReportServiceAuthorizationBoundaryTest {
         assertThat(result.outlets()).hasSize(1);
         assertThat(result.topProducts()).hasSize(1);
         assertThat(result.confirmedTenders()).hasSize(1);
+        assertThat(result.confirmedTenders().getFirst().paymentMode()).isEqualTo("MOCK");
         verify(repository).ordersForTenant(eq(71L), any(Instant.class), any(Instant.class));
     }
 

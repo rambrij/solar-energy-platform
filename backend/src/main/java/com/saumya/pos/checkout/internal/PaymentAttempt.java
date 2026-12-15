@@ -16,6 +16,7 @@ public class PaymentAttempt {
  @Column(nullable=false,length=48) private String state;
  @Column(nullable=false,length=24) private String origin="ONLINE_MOCK";
  @Column(name="payment_mode",nullable=false,length=12) private String paymentMode="MOCK";
+ @Column(length=3) private String currency;
  @Column(name="provider_key",length=40) private String providerKey="MOCK";
  @Column(name="order_total",nullable=false,precision=19,scale=2) private BigDecimal orderTotal;
  @Column(name="checkout_url",length=2048) private String checkoutUrl;
@@ -75,7 +76,7 @@ public class PaymentAttempt {
    throw new IllegalArgumentException("Cash received must cover the applied cash amount and have a collector");
   var a=new PaymentAttempt(tenant,order,"CASH",applied,orderTotal,"CASH",null,"vendor-cash-"+tenant,now);
   a.origin="POS_CASH";a.state="CONFIRMED";a.cash=received;a.change=received.subtract(applied);
-  a.confirmed=now;a.collectedBy=collector;a.collectedAt=now;a.command(key,hash);return a;
+  a.confirmed=now;a.collectedBy=collector;a.collectedAt=now.truncatedTo(java.time.temporal.ChronoUnit.MICROS);a.command(key,hash);return a;
  }
  public static PaymentAttempt terminal(long tenant,String order,String method,String merchant,
         BigDecimal amount,Instant now){
@@ -83,19 +84,55 @@ public class PaymentAttempt {
  }
  public static PaymentAttempt terminal(long tenant,String order,String method,String merchant,
         BigDecimal amount,BigDecimal orderTotal,Instant now){
+  return terminal(tenant,order,method,merchant,amount,orderTotal,null,now);
+ }
+ public static PaymentAttempt terminal(long tenant,String order,String method,String merchant,
+        BigDecimal amount,BigDecimal orderTotal,String currency,Instant now){
   var a=new PaymentAttempt(tenant,order,method,amount,orderTotal,"TERMINAL",null,merchant,now);
+  a.currency=currency;
   a.origin="POS_TERMINAL";a.providerKey=null;a.state="PENDING_VERIFICATION";return a;
  }
  public String key(){return key;} public String hash(){return hash;}
  public BigDecimal cash(){return cash==null?BigDecimal.ZERO:cash;}
  public BigDecimal change(){return change==null?BigDecimal.ZERO:change;}
  public void command(String key,String hash){this.key=key;this.hash=hash;}
- public String id(){return id;} public String order(){return order;} public String method(){return method;}
- public String merchant(){return merchant;} public String state(){return state;}
- public BigDecimal amount(){return amount;} public BigDecimal orderTotal(){return orderTotal;}
+    
+    public String id() {
+        return id;
+    }
+    
+    public long tenantId() {
+        return tenant;
+    }
+    
+    public String order() {
+        return order;
+    }
+    
+    public String method() {
+        return method;
+    }
+    
+    public String merchant() {
+        return merchant;
+    }
+    
+    public String state() {
+        return state;
+    }
+    
+    public BigDecimal amount() {
+        return amount;
+    }
+    
+    public BigDecimal orderTotal() {
+        return orderTotal;
+    }
+ public String currency(){return currency;}
  public String paymentMode(){return paymentMode;} public String providerKey(){return providerKey;}
  public String checkoutUrl(){return checkoutUrl;}
  public String collectedBy(){return collectedBy;} public Instant collectedAt(){return collectedAt;}
+ public Instant createdAt(){return created;} public Instant confirmedAt(){return confirmed;}
  public void useAdapter(String mode,String providerKey,String merchant){
   if(!"PENDING".equals(state)||(!"MOCK".equals(mode)&&!"LIVE".equals(mode))
        ||providerKey==null||providerKey.isBlank()||merchant==null||merchant.isBlank())
@@ -109,6 +146,14 @@ public class PaymentAttempt {
  public void pending(String reference){state="PENDING";this.reference=reference;}
  public boolean terminal(){return "POS_TERMINAL".equals(origin);}
  public boolean unresolved(){return terminal()&&java.util.Set.of("PENDING_VERIFICATION","UNKNOWN_RECONCILIATION_REQUIRED").contains(state);}
+ /** Store the external terminal reference as lookup metadata only; it never confirms payment. */
+ public void recordTerminalReference(String value){
+  if(!terminal()||!unresolved()||value==null||value.isBlank()||value.length()>80)
+   throw new IllegalArgumentException("A valid terminal reference is required for an unresolved terminal tender");
+  if(reference!=null&&!reference.equals(value))
+   throw new IllegalStateException("Terminal reference is immutable once recorded");
+  reference=value;
+ }
  public void unknown(){state="UNKNOWN_RECONCILIATION_REQUIRED";}
  public String reference(){return reference;} public String reviewer(){return reviewer;}
  public String evidence(){return evidence;} public String reason(){return reason;} public Instant reviewedAt(){return reviewedAt;}

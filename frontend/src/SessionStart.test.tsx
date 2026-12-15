@@ -74,3 +74,13 @@ it('does not activate a shift that closed before resume', async () => {
 it('blocks new session selection after a failed own-session lookup until refresh succeeds',async()=>{
  let failed=true;vi.mocked(api).mockImplementation(async()=>{if(failed)throw new Error('offline');return [];});render(<SessionStart onSession={vi.fn()}/>);await screen.findByText(/Could not load your open sessions/);expect(screen.getByText('Load assigned registers').matches(':disabled')).toBe(true);expect(screen.getByText('Open session').matches(':disabled')).toBe(true);failed=false;fireEvent.click(screen.getByText('Refresh open sessions'));await screen.findByText('No open sessions found for your account.');await waitFor(()=>expect(screen.getByText('Load assigned registers').matches(':disabled')).toBe(false));
 });
+
+it('explains missing outlet stock configuration and clears the error after recovery', async () => {
+  vi.mocked(api).mockRejectedValueOnce(new ApiError(403, 'POS_STOCK_LOCATION_REQUIRED')).mockResolvedValueOnce([]);
+  render(<SessionStart onSession={vi.fn()} />);
+  expect((await screen.findByRole('alert')).textContent).toContain('Your assigned outlet needs an active POS stock location');
+  expect(screen.getByText('Open session').matches(':disabled')).toBe(true);
+  fireEvent.click(screen.getByText('Refresh open sessions'));
+  await screen.findByText('No open sessions found for your account.');
+  expect(screen.queryByRole('alert')).toBeNull();
+});

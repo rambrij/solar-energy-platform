@@ -22,6 +22,8 @@ import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandl
 import org.springframework.web.method.HandlerMethod;
 
 import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -68,6 +70,61 @@ class RuntimeAuthorizationEndpointInventoryTest {
             int controllerOrder = controller.compareTo(other.controller);
             return controllerOrder != 0 ? controllerOrder : operation.compareTo(other.operation);
         }
+    }
+
+    @Test
+    void everyRuntimeMatrixTestReferenceResolvesToAnExistingTestClassAndMethod() throws Exception {
+        JsonNode matrix;
+        try (InputStream stream = getClass().getResourceAsStream("/runtime-authorization-matrix.json")) {
+            assertThat(stream).as("runtime-authorization-matrix.json is present").isNotNull();
+            matrix = objectMapper.readTree(stream);
+        }
+
+        Path testRoot = repositoryRoot().resolve("backend/src/test/java");
+        List<String> references = new ArrayList<>();
+        matrix.path("operationPolicies").fields().forEachRemaining(entry ->
+            references.addAll(splitTestReferences(entry.getValue().path("runtimeTest").asText())));
+        matrix.path("runtimeScenarios").forEach(scenario ->
+            references.addAll(splitTestReferences(scenario.path("test").asText())));
+        matrix.path("actorContextAcceptance").forEach(scenario ->
+            references.addAll(splitTestReferences(scenario.path("test").asText())));
+
+        assertThat(references).as("runtime matrix contains source-backed test references").isNotEmpty();
+        for (String reference : references) {
+            String[] parts = reference.split("#", 2);
+            String className = parts[0].trim();
+            assertThat(className).as("test class reference is nonblank").isNotBlank();
+            List<Path> candidates;
+            try (var paths = Files.walk(testRoot)) {
+                candidates = paths.filter(Files::isRegularFile)
+                    .filter(candidate -> candidate.getFileName().toString().equals(className + ".java"))
+                    .toList();
+            }
+            assertThat(candidates)
+                .as("runtime matrix test class %s must exist in backend test sources", className)
+                .hasSize(1);
+            if (parts.length == 2) {
+                String methodName = parts[1].trim();
+                String source = Files.readString(candidates.get(0));
+                assertThat(source)
+                    .as("runtime matrix test method %s#%s must exist", className, methodName)
+                    .containsPattern("\\bvoid\\s+" + java.util.regex.Pattern.quote(methodName) + "\\s*\\(");
+            }
+        }
+    }
+
+    private static List<String> splitTestReferences(String value) {
+        if (value == null || value.isBlank()) return List.of();
+        return java.util.Arrays.stream(value.split(";"))
+            .map(String::trim).filter(reference -> !reference.isBlank()).toList();
+    }
+
+    private static Path repositoryRoot() {
+        for (Path cursor = Path.of("").toAbsolutePath(); cursor != null; cursor = cursor.getParent()) {
+            if (Files.isDirectory(cursor.resolve("backend/src/test/java"))
+                && Files.isDirectory(cursor.resolve("backend/src/test/resources"))) return cursor;
+        }
+        throw new AssertionError("Could not locate repository root from test working directory");
     }
 
     @Test

@@ -271,10 +271,14 @@ it('loads own archived carts and requires confirmation before restoring', async 
     return path.startsWith('/api/v1/customer/') ? cart : publicResult(path);
   });
   window.history.replaceState({},'','/customer/saved-carts');render(<Marketplace />); fireEvent.click(await screen.findByText('Load archived carts'));
-  fireEvent.click(await screen.findByText('Restore Saved Vendor cart'));
-  await screen.findByRole('dialog');
+  const trigger = await screen.findByRole('button', { name: 'Restore Saved Vendor cart' });
+  trigger.focus();
+  fireEvent.click(trigger);
+  await screen.findByRole('dialog', { name: 'Restore archived vendor cart?' });
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Keep active cart' }));
   expect(vi.mocked(marketplaceApi).mock.calls.some(call => call[0].endsWith('/restore'))).toBe(false);
   fireEvent.click(screen.getByText('Keep active cart')); expect(screen.queryByRole('dialog')).toBeNull();
+  expect(document.activeElement).toBe(trigger);
   fireEvent.click(screen.getByText('Restore Saved Vendor cart')); fireEvent.click(screen.getByText('Confirm cart restore'));
   await screen.findByText(/Archived cart restored with current prices/);
   expect(marketplaceApi).toHaveBeenCalledWith('/api/v1/customer/cart/restore', 'POST', { archivedCartId: 'saved-cart', expectedCartId: 'cart-a' });
@@ -326,6 +330,7 @@ it('takes Buy Now straight to the existing reservation checkout after updating t
   });
   render(<Marketplace />);
   const dialog = await screen.findByRole('dialog');
+  await within(dialog).findByText('Solar Panel');
   fireEvent.change(within(dialog).getByLabelText('Quantity'), { target: { value: '2' } });
   fireEvent.click(within(dialog).getByRole('button', { name: 'Buy Now' }));
   expect(await screen.findByRole('heading', { name: 'Checkout', level: 1 })).toBeTruthy();
@@ -417,7 +422,7 @@ it('navigates from the sidebar cart to the solar home without remounting the sto
   expect(fireEvent.click(sidebar.getByRole('link', { name: 'Cart' }))).toBe(false);
   expect(await screen.findByRole('region', { name: 'Customer cart' })).toBeTruthy();
   await waitFor(() => expect(marketplaceApi).toHaveBeenCalledWith('/api/v1/customer/cart'));
-  expect(fireEvent.click(screen.getByRole('link', { name: 'Saumya Solar home' }))).toBe(false);
+  expect(fireEvent.click(screen.getByRole('link', { name: 'Saumya Solar ENERGY FOR A BRIGHTER TOMORROW home' }))).toBe(false);
   expect(await screen.findByRole('heading', { name: 'Make more of every sunrise.' })).toBeTruthy();
   expect(header.getByRole('link', { name: 'Cart' }).getAttribute('href')).toBe('/customer/cart');
   expect(vi.mocked(marketplaceApi).mock.calls.filter(([path]) => path === '/api/v1/marketplace/storefront')).toHaveLength(1);

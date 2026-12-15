@@ -350,3 +350,17 @@ V27 adds `products.serial_tracking_required` and tenant-child table `inventory_r
 | `inventory_serial_asset_positions` | Inventory / serialized stock | TENANT_CHILD | Yes, NOT NULL | Composite inbound-asset, tenant/branch/warehouse and tenant/product transfer FKs; current location and reservation projection. |
 | `inventory_transfer_serial_assets` | Inventory transfers | TENANT_CHILD | Yes, NOT NULL | Tenant/transfer/product and tenant/inbound-asset/product composite FKs; serial assignment/state for each transfer. |
 | `inventory_serial_asset_movements` | Inventory / serialized stock | TENANT_CHILD | Yes, NOT NULL | Tenant/inbound-asset/product, transfer and actor FKs; immutable serial movement history. |
+
+
+## 2026-12-07 current-source addendum — GAP-02 composite ownership acceptance candidate
+
+> This addendum is the current evidence snapshot for `feature/phase1-implementation-gap-analysis`; the older table totals and migration references above remain historical context and are not reused as current schema counts.
+
+- **Schema source:** `backend/src/main/resources/db/migration/V1__base_schema.sql` (`schemaBlobSha=e7f15918ff35642a17c58d999a2d9fab9e98c1a0`).
+- **Manifest:** `backend/src/test/resources/tenant-composite-fk-reconciliation.json`.
+- **Scope:** 225 tenant-owned composite foreign-key edges across 97 tenant-owned child tables. The platform-owned `fk_vendor_online_branch` seller-selection relationship is deliberately excluded from this tenant-owned edge inventory.
+- **DML evidence:** 850 source-linked evidence claims with unique marker identities, covering same-tenant positive INSERT, foreign-parent INSERT/UPDATE rejection, tenant-substitution UPDATE rejection, structurally nullable references and immutable audit/event rows. Structural `NOT_APPLICABLE` classifications retain explicit reasons in the manifest; they are not counted as unproven failures.
+- **Acceptance test:** `TenantCompositeFkEvidenceTraceabilityTest` checks all 225 edges, all 97 child tables, all 850 marker references, uniqueness of markers and exact occurrence inside the referenced test method. The accepted manifest status is rejected by the test if any edge is not marked `ACCEPTED`.
+- **Evidence prerequisite:** the prior exact-head workflow [#47865954731](https://github.com/rambrij/solar-energy-platform/actions/runs/47865954731) passed H2 (1,153 tests; 0 failures/errors; 12 skipped), MySQL 8.4 (1,153 tests; 0 failures/errors/skips), frontend checks/build and Playwright browser authorization E2E on commit `b4e37a272f53df521069d7b283d6b01bd29b85a4`. The acceptance-candidate commit is being revalidated separately; do not treat the prior run as the final validation of the changed acceptance manifest.
+
+No production schema, FK, data, trigger or tenant-ownership behavior was changed by this evidence-ledger update.

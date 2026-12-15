@@ -32,27 +32,63 @@ class ServiceVisitServiceAuthorizationBoundaryTest {
         vendor(Set.of("SERVICE_VIEW"));
         assertThatThrownBy(()->service().create(new ServiceVisitService.Create(
             "SERVICE_REQUEST",9,"Solar site",clock.instant().plusSeconds(3600),"engineer@vendor.test","Reason")))
-            .isInstanceOf(ResponseStatusException.class);
+            .isInstanceOfSatisfying(ResponseStatusException.class,e->
+                assertThat(e.getStatusCode()).isEqualTo(org.springframework.http.HttpStatus.FORBIDDEN));
         assertThatThrownBy(()->service().assign(9,new ServiceVisitService.Assignment(
             0,"engineer@vendor.test",clock.instant().plusSeconds(3600),"Reason")))
-            .isInstanceOf(ResponseStatusException.class);
+            .isInstanceOfSatisfying(ResponseStatusException.class,e->
+                assertThat(e.getStatusCode()).isEqualTo(org.springframework.http.HttpStatus.FORBIDDEN));
         verifyNoInteractions(db,orders,outbox);
     }
 
     @Test void unrelatedVendorGrantCannotReadVisitQueue(){
         vendor(Set.of("SHIPMENT_VIEW","SHIPMENT_UPDATE"));
-        assertThatThrownBy(service()::vendorList).isInstanceOf(ResponseStatusException.class);
+        assertThatThrownBy(service()::vendorList).isInstanceOfSatisfying(ResponseStatusException.class,e->
+                assertThat(e.getStatusCode()).isEqualTo(org.springframework.http.HttpStatus.FORBIDDEN));
         verifyNoInteractions(db,orders,outbox);
+    }
+
+    @Test void assignmentAndDetailSelectorsRejectMissingServicePermissionsBeforeJdbc(){
+        vendor(Set.of("SHIPMENT_VIEW","SHIPMENT_UPDATE"));
+        assertThatThrownBy(service()::eligibleAssignees).isInstanceOfSatisfying(ResponseStatusException.class,e->
+                assertThat(e.getStatusCode()).isEqualTo(org.springframework.http.HttpStatus.FORBIDDEN));
+        assertThatThrownBy(()->service().vendorGet(81)).isInstanceOfSatisfying(ResponseStatusException.class,e->
+                assertThat(e.getStatusCode()).isEqualTo(org.springframework.http.HttpStatus.FORBIDDEN));
+        assertThatThrownBy(()->service().recordNote(81,new ServiceVisitService.VisitNote(
+            0,"Engineer progress note",true))).isInstanceOfSatisfying(ResponseStatusException.class,e->
+                assertThat(e.getStatusCode()).isEqualTo(org.springframework.http.HttpStatus.FORBIDDEN));
+        verifyNoInteractions(db,orders,outbox,serviceSla);
+    }
+
+    @Test void transitionSpecificPermissionIsRequiredBeforeVisitLockOrRead(){
+        vendor(Set.of("SERVICE_VIEW"));
+        for(String next:List.of("IN_PROGRESS","COMPLETED","CANCELLED")){
+            assertThatThrownBy(()->service().updateStatus(81,
+                new ServiceVisitService.StatusChange(0,next,"Runtime permission boundary probe")))
+                .isInstanceOfSatisfying(ResponseStatusException.class,e->
+                    assertThat(e.getStatusCode()).isEqualTo(org.springframework.http.HttpStatus.FORBIDDEN));
+        }
+        verifyNoInteractions(db,orders,outbox,serviceSla);
+    }
+
+    @Test void unsupportedStatusIsRejectedBeforeVisitRead(){
+        vendor(Set.of("SHIPMENT_VIEW"));
+        assertThatThrownBy(()->service().updateStatus(81,
+            new ServiceVisitService.StatusChange(0,"NOT_A_STATUS","Invalid transition probe")))
+            .isInstanceOfSatisfying(ResponseStatusException.class,e->
+                assertThat(e.getStatusCode()).isEqualTo(org.springframework.http.HttpStatus.CONFLICT));
+        verifyNoInteractions(db,orders,outbox,serviceSla);
     }
 
     @Test void customerVisitLookupUsesOnlyAuthenticatedPaidOrderReferences(){
         when(authorization.current()).thenReturn(new AuthorizationContext.Context(
             "customer@example.test",null,null,null,Set.of("CUSTOMER"),false,true,false));
         when(orders.customerPaidOnlineOrderReferences("customer@example.test")).thenReturn(List.of());
+        assertThat(service().customerList("customer@example.test")).isEmpty();
         assertThatThrownBy(()->service().customerGet("customer@example.test",77))
             .isInstanceOfSatisfying(ResponseStatusException.class,e->
                 assertThat(e.getStatusCode()).isEqualTo(org.springframework.http.HttpStatus.NOT_FOUND));
-        verify(orders).customerPaidOnlineOrderReferences("customer@example.test");
+        verify(orders,times(2)).customerPaidOnlineOrderReferences("customer@example.test");
         verifyNoInteractions(db,outbox);
     }
 
@@ -60,7 +96,11 @@ class ServiceVisitServiceAuthorizationBoundaryTest {
         when(authorization.current()).thenReturn(new AuthorizationContext.Context(
             "someone-else@example.test",null,null,null,Set.of("CUSTOMER"),false,true,false));
         assertThatThrownBy(()->service().customerList("customer@example.test"))
-            .isInstanceOf(ResponseStatusException.class);
+            .isInstanceOfSatisfying(ResponseStatusException.class,e->
+                assertThat(e.getStatusCode()).isEqualTo(org.springframework.http.HttpStatus.FORBIDDEN));
+        assertThatThrownBy(()->service().customerGet("customer@example.test",81))
+            .isInstanceOfSatisfying(ResponseStatusException.class,e->
+                assertThat(e.getStatusCode()).isEqualTo(org.springframework.http.HttpStatus.FORBIDDEN));
         verifyNoInteractions(db,orders,outbox);
     }
 }

@@ -57,6 +57,20 @@ class InstallationServiceAuthorizationBoundaryTest {
     }
 
     @Test
+    void commissionAndCancelPermissionsAreRequiredBeforeInstallationLookup() {
+        vendorContext(Set.of("INSTALLATION_VIEW","INSTALLATION_UPDATE"));
+        assertThatThrownBy(()->service().updateStatus(11,
+            new InstallationService.StatusChange(0,"COMPLETED","Commission permission probe")))
+            .isInstanceOfSatisfying(ResponseStatusException.class,
+                error->assertThat(error.getStatusCode().value()).isEqualTo(403));
+        assertThatThrownBy(()->service().updateStatus(11,
+            new InstallationService.StatusChange(0,"CANCELLED","Assignment permission probe")))
+            .isInstanceOfSatisfying(ResponseStatusException.class,
+                error->assertThat(error.getStatusCode().value()).isEqualTo(403));
+        verifyNoInteractions(db,orders,eventOutbox);
+    }
+
+    @Test
     void commissioningIsRejectedBeforeWritesWhileRequiredChecklistItemsRemain() {
         vendorContext(Set.of("INSTALLATION_VIEW","INSTALLATION_UPDATE","INSTALLATION_COMMISSION"));
         when(db.queryForList(contains("FOR UPDATE"),eq(7L),eq(11L))).thenReturn(List.of(Map.of(
@@ -89,4 +103,20 @@ class InstallationServiceAuthorizationBoundaryTest {
         verify(orders).customerPaidOnlineOrderReferences("customer@example.test");
         verify(db).queryForList(contains("WHERE tenant_id=? AND order_id=?"),eq(7L),eq("owned-order"));
     }
+
+    @Test
+    void customerDetailPropagatesAuthenticatedOrderOwnershipDenialBeforeInstallationReads() {
+        var denial = new ResponseStatusException(
+            org.springframework.http.HttpStatus.FORBIDDEN,
+            "Authenticated customer identity required");
+        when(orders.customerPaidOnlineOrderReferences("attacker@example.test"))
+            .thenThrow(denial);
+
+        assertThatThrownBy(() -> service().customerGet("attacker@example.test", 91))
+            .isSameAs(denial);
+
+        verify(orders).customerPaidOnlineOrderReferences("attacker@example.test");
+        verifyNoInteractions(db, eventOutbox);
+    }
+
 }

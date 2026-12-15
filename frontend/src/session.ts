@@ -198,7 +198,8 @@ let entitlementRefresh:Promise<void>|undefined;
 
 /** Recheck the vendor snapshot without disrupting an unchanged workspace. */
 export function refreshVendorEntitlements(){
- if(snapshot.account?.actorType!=='VENDOR'||refreshTask||entitlementRefresh)return;
+ if(snapshot.account?.actorType!=='VENDOR'||refreshTask)return;
+ if(entitlementRefresh)return entitlementRefresh;
  const current=generation;
  const previousToken=token;
  entitlementRefresh=(async()=>{
@@ -212,6 +213,7 @@ export function refreshVendorEntitlements(){
    entitlementRefresh=undefined;
   }
  })();
+ return entitlementRefresh;
 }
 export async function resendCustomerEmailVerification(email:string){
  await authRequest('/email-verification/resend',{email});
@@ -309,9 +311,21 @@ export async function authenticatedFetch(path:string,options:RequestInit={}){
   }
  }
  if(response.status===403&&token&&current===generation){
-  // A 403 reconciles the canonical server snapshot, but the rejected operation
-  // is never replayed, including mutations with idempotency keys.
-  await restoreSession();
+  // A setup denial is already scoped to the authenticated vendor and its assigned outlet.
+  // Recheck effective grants in place so the caller can display the reason.
+  const route = path.split('?')[0];
+  const setupRead = (options.method ?? 'GET') === 'GET' &&
+   (route === '/api/v1/vendor/pos/registers' || route === '/api/v1/vendor/pos/sessions/active');
+  const problem = setupRead ? await response.clone().json().catch(() => null) : null;
+  if (current === generation) {
+   if (snapshot.account?.actorType === 'VENDOR' &&
+       (problem?.code === 'POS_REGISTER_ASSIGNMENT_REQUIRED' || problem?.code === 'POS_STOCK_LOCATION_REQUIRED')) {
+    await refreshVendorEntitlements();
+   } else {
+    // Other denials still clear and rebuild the authenticated snapshot without replaying the request.
+    await restoreSession();
+   }
+  }
  }
  return response;
 }

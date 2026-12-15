@@ -25,12 +25,12 @@ public class CatalogService {
     public record VendorInfo(long id,String slug,String name,boolean active){}
     List<String> publishedBrands(long tenant){return products.brands(tenant,true);}
     public record CategoryInfo(long id,String name,String slug,long products){}
-    public record ProductInfo(long id,String sku,String barcode,String name,BigDecimal price,BigDecimal taxRate,boolean published,boolean inStock,BigDecimal listPrice,BigDecimal discountPercent,Long categoryId,String categoryName,String brand){
-        public ProductInfo(long id,String sku,String barcode,String name,BigDecimal price,BigDecimal taxRate,boolean published,boolean inStock){this(id,sku,barcode,name,price,taxRate,published,inStock,price,BigDecimal.ZERO,null,"Other",null);}
+    public record ProductInfo(long id,String sku,String barcode,String name,BigDecimal price,BigDecimal taxRate,boolean published,boolean inStock,BigDecimal listPrice,BigDecimal discountPercent,Long categoryId,String categoryName,String brand,String description){
+        public ProductInfo(long id,String sku,String barcode,String name,BigDecimal price,BigDecimal taxRate,boolean published,boolean inStock){this(id,sku,barcode,name,price,taxRate,published,inStock,price,BigDecimal.ZERO,null,"Other",null,null);}
     }
     private VendorInfo info(TenantLifecycleService.TenantSummary t){return new VendorInfo(t.id(),t.slug(),t.name(),"ACTIVE".equals(t.lifecycleStatus()));}
     private ProductInfo info(long tenant,Product p){return info(tenant,p,false);}
-    private ProductInfo info(long tenant,Product p,boolean locked){var quote=promotions.price(tenant,p.id(),p.price(),locked);var category=categories.forProduct(tenant,p.id());return new ProductInfo(p.id(),p.sku(),p.barcode(),p.name(),quote.price(),p.taxRate(),p.published(),stock.publicInStock(tenant,p.id()),p.price(),quote.percent(),category.map(CategoryRow::id).orElse(null),category.map(CategoryRow::name).orElse("Other"),p.brand());}
+    private ProductInfo info(long tenant,Product p,boolean locked){var quote=promotions.price(tenant,p.id(),p.price(),locked);var category=categories.forProduct(tenant,p.id());return new ProductInfo(p.id(),p.sku(),p.barcode(),p.name(),quote.price(),p.taxRate(),p.published(),stock.publicInStock(tenant,p.id()),p.price(),quote.percent(),category.map(CategoryRow::id).orElse(null),category.map(CategoryRow::name).orElse("Other"),p.brand(),p.description());}
     public List<CategoryInfo> categories(String slug){return publishedCategories(requireSelectedOnlineVendor(slug).id());}
     public List<CategoryInfo> publishedCategories(long tenant){return categories.published(tenant).stream().map(c->new CategoryInfo(c.id(),c.name(),c.slug(),c.products())).toList();}
     private ResponseStatusException missing(){return new ResponseStatusException(HttpStatus.NOT_FOUND,"Catalogue resource unavailable");}

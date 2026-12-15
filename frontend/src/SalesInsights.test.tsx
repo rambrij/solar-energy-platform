@@ -7,7 +7,7 @@ vi.mock('./session',()=>({useSession:()=>({status:'authenticated',loading:false,
 vi.mock('./reportExportApi',()=>({requestReportExport:vi.fn(),downloadReportCsv:vi.fn()}));
 vi.mock('./api', () => ({ api: vi.fn() }));
 const totals = { paidOrders: 1, sales: 110, tax: 10, beforeTax: 100, cashReceived: 120, changeGiven: 10, cashApplied: 110, units: 1, invoices: 1, unpaidOrders: 2, unpaidAmount: 500, cancelledOrders: 3, expiredOrders: 4 };
-const report = { branchId: 1, from: '2026-11-12', to: '2026-11-13', channel: 'ALL', generatedAt: '2026-11-13T12:00:00Z', totals, channels: [{ channel: 'IN_STORE', totals }], days: [{ date: '2026-11-13', totals }] };
+const report = { branchId: 1, from: '2026-11-12', to: '2026-11-13', channel: 'ALL', generatedAt: '2026-11-13T12:00:00Z', totals, tenderTotals: [{method: 'CASH', tenders: 1, appliedAmount: 110}], channels: [{ channel: 'IN_STORE', totals }], days: [{ date: '2026-11-13', totals }] };
 afterEach(() => { cleanup(); vi.resetAllMocks(); });
 function dates(from = '2026-11-12', to = '2026-11-13') { fireEvent.change(screen.getByLabelText('Sales from (UTC)'), { target: { value: from } }); fireEvent.change(screen.getByLabelText('Sales to (UTC)'), { target: { value: to } }); }
 it('does not request staff reports before explicit loading', () => { render(<SalesInsights/>); expect(api).not.toHaveBeenCalled(); });

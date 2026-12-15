@@ -44,15 +44,24 @@ public class OrderHistoryService {
     public record Order(String id,String vendorName,String channel,String status,Instant createdAt,Instant expiresAt,
                         BigDecimal total,Long receiptNumber,boolean taxInvoice,String paymentState){}
     public record History(List<Order> items,int page,int size,long totalElements,int totalPages){}
-    public record Line(long productId,String name,int quantity,BigDecimal unitPrice,BigDecimal taxRate,BigDecimal tax,BigDecimal total,BigDecimal listPrice,BigDecimal discount){}
+    public record Line(long productId,String name,int quantity,BigDecimal unitPrice,BigDecimal taxRate,BigDecimal tax,BigDecimal total,BigDecimal listPrice,BigDecimal discount,String description){}
     public record PackageComponent(long productId,String role,String sku,String name,int quantityPerPackage){}
     public record PackageLine(long packageId,String sku,String name,String brand,String systemType,boolean batteryIncluded,
         String warrantySummary,String technicalSpecifications,String description,BigDecimal systemCapacityKw,int quantity,
         BigDecimal unitPrice,BigDecimal taxRate,BigDecimal tax,BigDecimal total,List<PackageComponent> components){}
-    public record Detail(Order order,List<Line> items,List<PackageLine> packages,BigDecimal cashReceived,
+    /** Payment attempt facts are scoped by the owning order and contain no merchant credentials. */
+    public record PaymentTransaction(String attemptId,String method,String state,BigDecimal amount,
+        String currency,String paymentMode,String providerKey,String providerReference,Instant createdAt,Instant confirmedAt){}
+    public record Detail(Order order,List<Line> items,List<PackageLine> packages,
+        List<PaymentTransaction> paymentTransactions,BigDecimal cashReceived,
         BigDecimal changeGiven,String cancellationReason,Instant statusChangedAt){
-        public Detail(Order order,List<Line> items,BigDecimal cashReceived,BigDecimal changeGiven,String cancellationReason,Instant statusChangedAt){
-            this(order,items,List.of(),cashReceived,changeGiven,cancellationReason,statusChangedAt);
+        public Detail(Order order,List<Line> items,List<PackageLine> packages,BigDecimal cashReceived,
+                BigDecimal changeGiven,String cancellationReason,Instant statusChangedAt){
+            this(order,items,packages,List.of(),cashReceived,changeGiven,cancellationReason,statusChangedAt);
+        }
+        public Detail(Order order,List<Line> items,BigDecimal cashReceived,BigDecimal changeGiven,
+                String cancellationReason,Instant statusChangedAt){
+            this(order,items,List.of(),List.of(),cashReceived,changeGiven,cancellationReason,statusChangedAt);
         }
     }
     private static void bad(String reason){throw new ResponseStatusException(HttpStatus.BAD_REQUEST,reason);}
@@ -151,7 +160,7 @@ public class OrderHistoryService {
     
     private Detail detail(Specification<DraftOrder> scope, String id) {
         var order=orders.findOne(scope.and((r,q,b)->b.equal(r.get("id"),id))).orElseThrow(this::missing);
-        var snapshots=lines.lines(order.tenant(),order.id()).stream().map(l->new Line(l.product(),l.name(),l.quantity(),l.price(),l.rate(),l.tax(),l.total(),l.listPrice(),l.discount())).toList();
+        var snapshots=lines.lines(order.tenant(),order.id()).stream().map(l->new Line(l.product(),l.name(),l.quantity(),l.price(),l.rate(),l.tax(),l.total(),l.listPrice(),l.discount(),l.description())).toList();
         var attempts = paymentAttempts.findAllForHistoryByTenantAndOrder(order.tenant(), order.id());
         var packages=packageOrderLines==null?List.<PackageLine>of():packageOrderLines.findByIdTenantIdAndIdOrderIdOrderByIdPackageId(order.tenant(),order.id()).stream().map(line->{
             var components=packageOrderComponents.findByIdTenantIdAndIdOrderIdOrderByIdPackageIdAscIdProductIdAsc(order.tenant(),order.id()).stream()
@@ -162,6 +171,10 @@ public class OrderHistoryService {
                 line.warrantySummary(),line.technicalSpecifications(),line.description(),line.systemCapacityKw(),
                 line.quantity(),line.unitPrice(),line.taxRate(),line.tax(),line.total(),components);
         }).toList();
-        return new Detail(view(order,new HashMap<>(),attempts),snapshots,packages,order.cash(),order.change(),order.cancellationReason(),order.changed());
+        var paymentTransactions=attempts.stream().map(attempt->new PaymentTransaction(
+            attempt.id(),attempt.method(),attempt.state(),attempt.amount(),"INR",attempt.paymentMode(),
+            attempt.providerKey(),attempt.reference(),attempt.createdAt(),attempt.confirmedAt())).toList();
+        return new Detail(view(order,new HashMap<>(),attempts),snapshots,packages,paymentTransactions,
+            order.cash(),order.change(),order.cancellationReason(),order.changed());
     }
 }

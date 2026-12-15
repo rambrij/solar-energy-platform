@@ -8,7 +8,7 @@ import org.springframework.data.domain.*;
 import org.springframework.web.server.ResponseStatusException;
 import static org.assertj.core.api.Assertions.*;
 class RegisterDirectoryServiceTest {
- int reads;Object[] arguments;RegisterDirectoryService service;
+ int reads,assignedScopeChecks;boolean denyRegisterAssignment;Object[] arguments;RegisterDirectoryService service;
     
     @BeforeEach
     void setup() {
@@ -29,10 +29,20 @@ class RegisterDirectoryServiceTest {
                 assertThat(scope.cashier()).isEqualTo(actor);
                 assertThat(permissions).containsExactly("POS_VIEW");
             }
-            @Override public void requireAssignedRegisterScope(Scope scope,String permission){}
+            @Override public void requireAssignedRegisterScope(Scope scope,String permission){
+                assignedScopeChecks++;
+                assertThat(scope.tenant()).isEqualTo(7);
+                assertThat(scope.branch()).isEqualTo(9);
+                assertThat(scope.cashier()).isEqualTo("user");
+                assertThat(permission).isEqualTo("POS_VIEW");
+                if(denyRegisterAssignment)
+                    throw new ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN,
+                        "An active register assignment is required");
+            }
         };
         service = new RegisterDirectoryService(repository, retail);
     }
- @Test void usesCanonicalTenantBranchAndBoundedPage(){var r=service.directory("user",0,12);assertThat(arguments).containsExactly(7L,9L,"user",PageRequest.of(0,12));assertThat(r.branchId()).isEqualTo(9);assertThat(r.items()).containsExactly(new RegisterDirectoryService.Register(3,true));}
- @Test void invalidBoundsStopBeforeRepositoryAccess(){for(int page:List.of(-1,10001))assertThatThrownBy(()->service.directory("cashier",page,12)).isInstanceOf(ResponseStatusException.class);for(int size:List.of(0,49))assertThatThrownBy(()->service.directory("cashier",0,size)).isInstanceOf(ResponseStatusException.class);assertThat(reads).isZero();}
+ @Test void usesCanonicalTenantBranchAndBoundedPage(){var r=service.directory("user",0,12);assertThat(arguments).containsExactly(7L,9L,"user",PageRequest.of(0,12));assertThat(r.branchId()).isEqualTo(9);assertThat(r.items()).containsExactly(new RegisterDirectoryService.Register(3,true));assertThat(assignedScopeChecks).isEqualTo(1);}
+ @Test void invalidBoundsStopBeforeRepositoryAccess(){for(int page:List.of(-1,10001))assertThatThrownBy(()->service.directory("cashier",page,12)).isInstanceOf(ResponseStatusException.class);for(int size:List.of(0,49))assertThatThrownBy(()->service.directory("cashier",0,size)).isInstanceOf(ResponseStatusException.class);assertThat(reads).isZero();assertThat(assignedScopeChecks).isZero();}
+ @Test void missingActiveRegisterAssignmentDeniesBeforeDirectoryRepositoryRead(){denyRegisterAssignment=true;assertThatThrownBy(()->service.directory("user",0,12)).isInstanceOfSatisfying(ResponseStatusException.class,e->assertThat(e.getStatusCode().value()).isEqualTo(403));assertThat(assignedScopeChecks).isEqualTo(1);assertThat(reads).isZero();}
 }

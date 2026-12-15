@@ -1,7 +1,7 @@
 import {useEffect,useRef,useState} from 'react';
 import {marketplaceApi} from './marketplaceApi';
 import {marketplaceMoney} from './marketplaceMoney';
-type Payment={orderId:string;attemptId:string|null;state:string;amount:number;orderTotal:number;paymentAvailable:boolean;checkoutUrl:string|null};
+type Payment={orderId:string;attemptId:string|null;state:string;amount:number;orderTotal:number;paymentAvailable:boolean;checkoutUrl:string|null;paymentMode?:string;message?:string};
 type Props={orderId:string;disabled?:boolean;onComplete:()=>void;onBusyChange:(busy:boolean)=>void};
 export default function PaymentCheckout({orderId,disabled=false,onComplete,onBusyChange}:Props){
  const [payment,setPayment]=useState<Payment>(),[busy,setBusy]=useState(false),[error,setError]=useState(''),[uncertain,setUncertain]=useState(false);
@@ -35,6 +35,7 @@ export default function PaymentCheckout({orderId,disabled=false,onComplete,onBus
  return <section className="payment-checkout" aria-label={`Payment for ${orderId}`} aria-busy={busy}>
   <h3>Payment</h3>
   {busy&&!payment&&<p role="status">Loading payment options…</p>}
+  {payment?.paymentMode==='MOCK'&&<p role="status" className="payment-note">System simulation — this updates your order and vendor records, but no real funds are collected.</p>}
   {error&&<p role="alert">{error}</p>}
   {payment&&!payment.paymentAvailable&&payment.state!=='PENDING'&&payment.state!=='CONFIRMED'&&<p>Payment is currently unavailable for this order.</p>}
   {canStart&&<div className="payment-actions">

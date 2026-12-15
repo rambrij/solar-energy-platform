@@ -75,6 +75,45 @@ class PaymentCheckoutServiceTest {
      ReflectionTestUtils.setField(service,"entitlements",mock(TenantEntitlementPolicy.class));
   assertThat(service.start("buyer","sale","UPI").attemptId()).isEqualTo(attempt.id());assertThatThrownBy(()->service.start("buyer","sale","CARD")).isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
  }
+ @Test void customerPaymentStatusDoesNotExposeVendorMerchantOrPosReviewFields(){
+  var customer=new CustomerAccess(null,null){public long resolve(String name){return 7;}public void lock(long id){}};
+  var order=new DraftOrder("sale",1,7L,null,null,null,"ONLINE","key","hash",BigDecimal.TEN,1,"owner",
+      Instant.now().plusSeconds(600),false);
+  var attempt=PaymentAttempt.online(1,"sale","UPI",BigDecimal.TEN,BigDecimal.TEN,
+      "LIVE","RAZORPAY","merchant-account-private",Instant.parse("2026-12-06T10:00:00Z"));
+  attempt.confirm(Instant.parse("2026-12-06T10:01:00Z"),"provider-reference-1");
+  var attempts=(PaymentAttemptRepository)Proxy.newProxyInstance(PaymentAttemptRepository.class.getClassLoader(),
+      new Class<?>[]{PaymentAttemptRepository.class},(proxy,method,args)->{
+       if(method.getName().equals("findByTenantAndOrder"))return Optional.of(attempt);
+       throw new AssertionError("Unexpected payment repository call: "+method.getName());
+      });
+  var retail=new PosService(null,null,null){@Override public void authorizeCustomer(String actor){}};
+  var service=new PaymentCheckoutService(orders(order),null,attempts,policy(),customer,null,null,retail,Clock.systemUTC());
+  ReflectionTestUtils.setField(service,"entitlements",mock(TenantEntitlementPolicy.class));
+  var result=service.status("buyer","sale");
+  assertThat(result.state()).isEqualTo("CONFIRMED");
+  assertThat(result.reference()).isEqualTo("provider-reference-1");
+  assertThat(result.paymentMode()).isEqualTo("LIVE");
+  assertThat(result.merchantAccount()).isNull();
+  assertThat(result.cashier()).isNull();
+  assertThat(result.reviewedBy()).isNull();
+  assertThat(result.evidenceReference()).isNull();
+  assertThat(result.collectedBy()).isNull();
+ }
+
+ @Test void customerPaymentStatusRejectsInStoreOrdersBeforeReadingTenderDetails(){
+  var customer=new CustomerAccess(null,null){public long resolve(String name){return 7;}public void lock(long id){}};
+  var order=new DraftOrder("store-sale",1,7L,10L,"cashier","session","IN_STORE","key","hash",BigDecimal.TEN,
+      1,"owner",Instant.now(),false);
+  var attempts=mock(PaymentAttemptRepository.class);
+  var retail=new PosService(null,null,null){@Override public void authorizeCustomer(String actor){}};
+  var service=new PaymentCheckoutService(orders(order),null,attempts,policy(),customer,null,null,retail,Clock.systemUTC());
+  assertThatThrownBy(()->service.status("buyer","store-sale"))
+      .isInstanceOf(org.springframework.web.server.ResponseStatusException.class)
+      .hasFieldOrPropertyWithValue("status",org.springframework.http.HttpStatus.NOT_FOUND);
+  verifyNoInteractions(attempts);
+ }
+
  @Test void orderStatusTimeNeverRoundsIntoFuture(){
   var order=new DraftOrder("sale",1,null,1L,"cashier","session","IN_STORE","key","hash",BigDecimal.TEN,1,"owner",Instant.now(),false);var now=Instant.parse("2026-11-14T00:00:00.123456789Z");order.finish("PAID",now);assertThat(order.changed()).isEqualTo(Instant.parse("2026-11-14T00:00:00.123456Z"));assertThat(order.changed()).isBefore(now);
  }
@@ -110,7 +149,8 @@ class PaymentCheckoutServiceTest {
   assertDenied(()->service.start("attacker","order-1","UPI"));
   assertDenied(()->service.confirm("attacker","order-1","attempt-1"));
   assertDenied(()->service.unknown("attacker","order-1","attempt-1"));
-  assertDenied(()->service.reviewStatus("attacker","order-1"));
+  assertDenied(()->service.reconcileProvider("attacker","order-1","attempt-1"));
+  assertDenied(()->service.reviewStatus("attacker","order-1",null));
   assertDenied(()->service.awaitingReview("attacker"));
   assertDenied(()->service.finalizeVerified("attacker","order-1","attempt-1"));
   assertDenied(()->service.verifyEvidence("attacker","order-1",review));
@@ -123,6 +163,78 @@ class PaymentCheckoutServiceTest {
       .isInstanceOf(org.springframework.web.server.ResponseStatusException.class)
       .hasFieldOrPropertyWithValue("status",org.springframework.http.HttpStatus.FORBIDDEN);
  }
+
+
+    @Test
+    void posTenderMutationsRejectMissingOperationGrantBeforeOrderLookup() {
+        class DenyingGrantPosService extends PosService {
+            private final List<String> expected;
+
+            DenyingGrantPosService(String... expected) {
+                super(null, null, null);
+                this.expected = List.of(expected);
+            }
+
+            @Override
+            public Scope scope() {
+                return new Scope(7, 9, "cashier");
+            }
+
+            @Override
+            public void authorize(Scope scope, String actor, String... permissions) {
+                assertThat(actor).isEqualTo("cashier");
+                assertThat(permissions).containsExactlyElementsOf(expected);
+                throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.FORBIDDEN, "Missing operation grant");
+            }
+        }
+
+        var tenderOrders = mock(DraftRepository.class);
+        var tenderAttempts = mock(PaymentAttemptRepository.class);
+        var tenderService = new PaymentCheckoutService(tenderOrders, null, tenderAttempts, policy(),
+            null, null, null,
+            new DenyingGrantPosService("POS_VIEW", "POS_SALE_CREATE", "POS_TENDER_EXTERNAL_RECORD"),
+            Clock.systemUTC());
+        assertDenied(() -> tenderService.tender("cashier", "tender-order", "tender-key-1234",
+            new PaymentCheckoutService.TenderRequest("UPI", BigDecimal.TEN, null)));
+        verifyNoInteractions(tenderOrders, tenderAttempts);
+
+        var cashOrders = mock(DraftRepository.class);
+        var cashAttempts = mock(PaymentAttemptRepository.class);
+        var cashTenderService = new PaymentCheckoutService(cashOrders, null, cashAttempts, policy(),
+            null, null, null,
+            new DenyingGrantPosService("POS_VIEW", "POS_SALE_CREATE", "POS_TENDER_CASH_RECORD"),
+            Clock.systemUTC());
+        assertDenied(() -> cashTenderService.tender("cashier", "cash-order", "cash-key-1234",
+            new PaymentCheckoutService.TenderRequest("CASH", BigDecimal.TEN, BigDecimal.TEN)));
+        verifyNoInteractions(cashOrders, cashAttempts);
+
+        var finalizeOrders = mock(DraftRepository.class);
+        var finalizeAttempts = mock(PaymentAttemptRepository.class);
+        var finalizeService = new PaymentCheckoutService(finalizeOrders, null, finalizeAttempts, policy(),
+            null, null, null, new DenyingGrantPosService("POS_VIEW", "POS_SALE_CREATE"),
+            Clock.systemUTC());
+        assertDenied(() -> finalizeService.finalizeTenders("cashier", "finalize-order"));
+        verifyNoInteractions(finalizeOrders, finalizeAttempts);
+
+        var reconcileOrders = mock(DraftRepository.class);
+        var reconcileAttempts = mock(PaymentAttemptRepository.class);
+        var reconcileService = new PaymentCheckoutService(reconcileOrders, null, reconcileAttempts, policy(),
+            null, null, null,
+            new DenyingGrantPosService("POS_VIEW", "POS_TENDER_EXTERNAL_RECORD"),
+            Clock.systemUTC());
+        assertDenied(() -> reconcileService.reconcileProvider("cashier", "reconcile-order", "attempt-1"));
+        verifyNoInteractions(reconcileOrders, reconcileAttempts);
+
+        var unknownOrders = mock(DraftRepository.class);
+        var unknownAttempts = mock(PaymentAttemptRepository.class);
+        var unknownService = new PaymentCheckoutService(unknownOrders, null, unknownAttempts, policy(),
+            null, null, null,
+            new DenyingGrantPosService("POS_VIEW", "POS_TENDER_EXTERNAL_RECORD"),
+            Clock.systemUTC());
+        assertDenied(() -> unknownService.unknown("cashier", "unknown-order", "attempt-1"));
+        verifyNoInteractions(unknownOrders, unknownAttempts);
+    }
 
 
  @Test

@@ -20,7 +20,8 @@ it('completes an in-app payment with one Pay action and keeps provider internals
  render(<PaymentCheckout orderId="order-1" onComplete={complete} onBusyChange={vi.fn()}/>);
  await screen.findByText('Pay with UPI');
  fireEvent.click(screen.getByText('Pay with UPI'));
- expect(screen.queryByText(/simulation|mock-vendor/i)).toBeNull();
+ expect(screen.getByText('System simulation — this updates your order and vendor records, but no real funds are collected.')).toBeTruthy();
+ expect(screen.queryByText(/mock-vendor/i)).toBeNull();
  await waitFor(()=>expect(complete).toHaveBeenCalledOnce());expect(api).not.toHaveBeenCalled();
 });
 it('offers a retry after a confirmed failure rather than leaving the order stuck',async()=>{

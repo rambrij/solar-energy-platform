@@ -180,7 +180,7 @@ INSERT INTO demo_local_standard_permissions VALUES
 ('VENDOR_ADMIN','POS_RETURN_APPROVE'),('VENDOR_ADMIN','POS_RETURN_CREATE'),('VENDOR_ADMIN','POS_RETURN_INSPECT'),
 ('VENDOR_ADMIN','POS_RETURN_VIEW'),('VENDOR_ADMIN','POS_SAFE_DROP'),('VENDOR_ADMIN','POS_SALE_CANCEL'),
 ('VENDOR_ADMIN','POS_SALE_CREATE'),('VENDOR_ADMIN','POS_SESSION_CLOSE'),('VENDOR_ADMIN','POS_SESSION_OPEN'),
-('VENDOR_ADMIN','POS_SESSION_REOPEN'),('VENDOR_ADMIN','POS_SETTINGS_MANAGE'),('VENDOR_ADMIN','POS_SHIFT_VARIANCE_APPROVE'),
+('VENDOR_ADMIN','POS_SESSION_OPEN_MULTIPLE'),('VENDOR_ADMIN','POS_SESSION_REOPEN'),('VENDOR_ADMIN','POS_SETTINGS_MANAGE'),('VENDOR_ADMIN','POS_SHIFT_VARIANCE_APPROVE'),
 ('VENDOR_ADMIN','POS_TENDER_CASH_RECORD'),('VENDOR_ADMIN','POS_TENDER_EXTERNAL_RECORD'),('VENDOR_ADMIN','POS_TENDER_MANUAL_VERIFY'),
 ('VENDOR_ADMIN','POS_VIEW'),('VENDOR_ADMIN','PRICE_UPDATE'),('VENDOR_ADMIN','PRICE_VIEW'),('VENDOR_ADMIN','PRODUCT_ARCHIVE'),
 ('VENDOR_ADMIN','PRODUCT_CREATE'),('VENDOR_ADMIN','PRODUCT_UPDATE'),('VENDOR_ADMIN','PRODUCT_VIEW'),('VENDOR_ADMIN','SHIPMENT_UPDATE'),('VENDOR_ADMIN','SHIPMENT_VIEW'),('VENDOR_ADMIN','INSTALLATION_VIEW'),('VENDOR_ADMIN','INSTALLATION_ASSIGN'),('VENDOR_ADMIN','INSTALLATION_UPDATE'),('VENDOR_ADMIN','INSTALLATION_COMMISSION'),
@@ -203,22 +203,22 @@ INSERT INTO demo_local_standard_permissions VALUES
 ('ACCOUNTANT','POS_VIEW'),('ACCOUNTANT','POS_REPORT_VIEW'),('ACCOUNTANT','POS_REFUND_VIEW'),('ACCOUNTANT','INVOICE_VIEW'),('VENDOR_ADMIN','RETURN_APPROVE'),('VENDOR_ADMIN','RETURN_VIEW'),('INVENTORY_MANAGER','RETURN_VIEW');
 
 INSERT INTO vendor_roles(tenant_id,role_key,display_name,active,created_by,updated_by,template_key,template_version)
-SELECT DISTINCT e.tenant_id,CONCAT('standard:',p.role_name),p.role_name,TRUE,admin.username,admin.username,p.role_name,1
+SELECT DISTINCT e.tenant_id,CONCAT('standard:',p.role_name,CASE WHEN p.role_name='VENDOR_ADMIN' THEN ':v2' ELSE '' END),p.role_name,TRUE,admin.username,admin.username,p.role_name,CASE WHEN p.role_name='VENDOR_ADMIN' THEN 2 ELSE 1 END
 FROM employees e
 JOIN (SELECT DISTINCT role_name FROM demo_local_standard_permissions) p
 JOIN employees admin ON admin.tenant_id=e.tenant_id AND admin.username LIKE '%.admin@somya.local'
-WHERE NOT EXISTS(SELECT 1 FROM vendor_roles r WHERE r.tenant_id=e.tenant_id AND r.role_key=CONCAT('standard:',p.role_name));
+WHERE NOT EXISTS(SELECT 1 FROM vendor_roles r WHERE r.tenant_id=e.tenant_id AND r.role_key=CONCAT('standard:',p.role_name,CASE WHEN p.role_name='VENDOR_ADMIN' THEN ':v2' ELSE '' END));
 
 INSERT INTO vendor_role_permissions(tenant_id,role_id,permission,created_by)
 SELECT r.tenant_id,r.id,p.permission,admin.username
-FROM vendor_roles r JOIN demo_local_standard_permissions p ON r.role_key=CONCAT('standard:',p.role_name)
+FROM vendor_roles r JOIN demo_local_standard_permissions p ON r.role_key=CONCAT('standard:',p.role_name,CASE WHEN p.role_name='VENDOR_ADMIN' THEN ':v2' ELSE '' END)
 JOIN employees admin ON admin.tenant_id=r.tenant_id AND admin.username LIKE '%.admin@somya.local'
 WHERE NOT EXISTS(SELECT 1 FROM vendor_role_permissions rp WHERE rp.tenant_id=r.tenant_id AND rp.role_id=r.id AND rp.permission=p.permission);
 
 INSERT INTO employee_role_assignments(tenant_id,branch_id,username,role_id,active,assigned_by)
 SELECT a.tenant_id,a.branch_id,a.username,r.id,TRUE,admin.username
 FROM demo_local_accounts a
-JOIN vendor_roles r ON r.tenant_id=a.tenant_id AND r.role_key=CONCAT('standard:',a.role_name)
+JOIN vendor_roles r ON r.tenant_id=a.tenant_id AND r.role_key=CONCAT('standard:',a.role_name,CASE WHEN a.role_name='VENDOR_ADMIN' THEN ':v2' ELSE '' END)
 JOIN employees admin ON admin.tenant_id=a.tenant_id AND admin.username LIKE '%.admin@somya.local'
 WHERE a.tenant_id IS NOT NULL
   AND a.role_name IN ('VENDOR_ADMIN','POS_CASHIER','SALES_MANAGER','SALES_EXECUTIVE','INVENTORY_MANAGER','ACCOUNTANT','OPERATIONS_MANAGER','SERVICE_MANAGER','SERVICE_ENGINEER');

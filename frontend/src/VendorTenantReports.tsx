@@ -3,7 +3,7 @@ import {vendorApi} from './api';
 import {usePermissions} from './usePermissions';
 
 type Totals={paidOrders:number;sales:number;tax:number;beforeTax:number;cashReceived:number;changeGiven:number;cashApplied:number;units:number;invoices:number;distinctCustomers:number;unpaidOrders:number;unpaidAmount:number;cancelledOrders:number;expiredOrders:number;discounts:number};
-type Overview={from:string;to:string;generatedAt:string;totals:Totals;channels:{channel:string;totals:Totals}[];days:{date:string;totals:Totals}[];outlets:{outlet:string;channel:string;orders:number;paidOrders:number;paidSales:number;unpaidOrders:number;unpaidAmount:number}[];topProducts:{productId:number;productName:string;units:number;sales:number;discounts:number}[];confirmedTenders:{channel:string;method:string;origin:string;tenders:number;confirmedAmount:number}[]};
+type Overview={from:string;to:string;generatedAt:string;totals:Totals;channels:{channel:string;totals:Totals}[];days:{date:string;totals:Totals}[];outlets:{outlet:string;channel:string;orders:number;paidOrders:number;paidSales:number;unpaidOrders:number;unpaidAmount:number}[];topProducts:{productId:number;productName:string;units:number;sales:number;discounts:number}[];confirmedTenders:{channel:string;method:string;paymentMode:string;tenders:number;confirmedAmount:number}[]};
 type RefundTotals={refunds:number;units:number;cash:number;beforeTax:number;tax:number};
 type Refunds={from:string;to:string;generatedAt:string;totals:RefundTotals;days:{date:string;totals:RefundTotals}[]};
 const money=(value:number)=>Number(value??0).toFixed(2);
@@ -66,8 +66,8 @@ export default function VendorTenantReports(){
    <h3>Top 10 products by recorded sales</h3>
    {!overview.topProducts.length?<p className="empty-state">No paid product lines in this period.</p>:<div className="table-scroll"><table className="data-table"><thead><tr><th>Product</th><th>Units</th><th>Sales incl. tax</th><th>Discounts</th></tr></thead><tbody>{overview.topProducts.map(row=><tr key={row.productId}><td>{row.productName}</td><td>{row.units}</td><td>{money(row.sales)}</td><td>{money(row.discounts)}</td></tr>)}</tbody></table></div>}
    <h3>Confirmed tenders</h3>
-   <p>Only confirmed payment attempts are included; pending or unknown terminal attempts are not treated as paid.</p>
-   {!overview.confirmedTenders.length?<p className="empty-state">No confirmed tenders in this period.</p>:<div className="table-scroll"><table className="data-table"><thead><tr><th>Channel</th><th>Method</th><th>Origin</th><th>Count</th><th>Confirmed amount</th></tr></thead><tbody>{overview.confirmedTenders.map((row,i)=><tr key={row.channel+'-'+row.method+'-'+row.origin+'-'+i}><td>{channelName(row.channel)}</td><td>{row.method}</td><td>{row.origin}</td><td>{row.tenders}</td><td>{money(row.confirmedAmount)}</td></tr>)}</tbody></table></div>}
+   <p>Only confirmed payment attempts are included; pending or unknown terminal attempts are not treated as paid. Mock totals are saved application records, not bank settlement.</p>
+   {!overview.confirmedTenders.length?<p className="empty-state">No confirmed tenders in this period.</p>:<div className="table-scroll"><table className="data-table"><thead><tr><th>Channel</th><th>Method</th><th>Payment mode</th><th>Count</th><th>Recorded amount</th></tr></thead><tbody>{overview.confirmedTenders.map((row,i)=><tr key={row.channel+'-'+row.method+'-'+row.paymentMode+'-'+i}><td>{channelName(row.channel)}</td><td>{row.method}</td><td>{row.paymentMode==='MOCK'?'System simulation — no funds collected':row.paymentMode}</td><td>{row.tenders}</td><td>{money(row.confirmedAmount)}</td></tr>)}</tbody></table></div>}
    {hasPermission('POS_REFUND_VIEW')&&<>
     <h3>Paid POS cash refunds</h3>
     {refundError&&<p role="alert">{refundError}</p>}

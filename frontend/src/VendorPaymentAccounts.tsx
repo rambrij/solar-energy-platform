@@ -48,9 +48,9 @@ export default function VendorPaymentAccounts(){
 
  if(!canView)return <section aria-label="Vendor payment account"><p role="alert">Access denied. Vendor profile view permission is required.</p></section>;
  return <section className="vendor-payment-accounts" aria-labelledby="vendor-payment-accounts-title" aria-busy={loading||saving}>
-  <h3 id="vendor-payment-accounts-title">Vendor payment account</h3>
-  <p>Submit the merchant-account reference issued by your selected payment provider. Do not enter API keys, passwords, bank login details or other provider secrets here.</p>
-  <p>Online payments remain unavailable until a real provider verifies the merchant identity and direct vendor settlement is approved for the target product and jurisdiction.</p>
+  <h3 id="vendor-payment-accounts-title">Live-provider account onboarding</h3>
+  <p>This form stores a masked merchant-account reference for a future verified live-provider integration. Do not enter API keys, passwords, bank login details or other provider secrets here.</p>
+  <p>The system mock payment flow does not require a vendor merchant account. It records simulated payment attempts and updates the vendor order and invoice workflow, but no real funds are collected or settled. Submitting this reference does not enable live payments or change mock checkout behavior.</p>
   {error&&<p role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}
   {loading&&<p role="status">Loading merchant account status…</p>}
   {!loading&&!accounts.length&&<p className="empty-state">No merchant account reference has been submitted.</p>}

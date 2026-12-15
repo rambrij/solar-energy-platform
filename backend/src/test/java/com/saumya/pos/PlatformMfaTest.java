@@ -12,6 +12,7 @@ import com.saumya.pos.security.VendorMembershipAccess;
 import com.saumya.pos.security.AuthorizationContext;
 import com.saumya.pos.shared.PlatformAuditPort;
 import java.time.Clock;
+import org.springframework.http.HttpStatus;
 import java.util.Set;
 import static org.mockito.Mockito.*;
 
@@ -68,17 +69,33 @@ class PlatformMfaTest {
         var totp=mock(PlatformTotp.class);
         var authorization=mock(AuthorizationContext.class);
         var audit=mock(PlatformAuditPort.class);
-        when(authorization.current()).thenReturn(new AuthorizationContext.Context(
-            "vendor@example.test",7L,12L,"7:vendor@example.test",Set.of("POS_VIEW"),false,false,true));
+        var vendorContext = new AuthorizationContext.Context(
+            "vendor@example.test",7L,12L,"7:vendor@example.test",Set.of("POS_VIEW"),false,false,true);
+        var platformWithoutManage = new AuthorizationContext.Context(
+            "operator@platform.test",null,null,null,Set.of(),true,false,false);
+        var platformWithoutAudit = new AuthorizationContext.Context(
+            "vendor@example.test",null,null,null,Set.of(),true,false,false);
+        when(authorization.current()).thenReturn(
+            vendorContext, platformWithoutManage, vendorContext, platformWithoutAudit);
         var service=new PlatformMfaService(users,grants,tokens,sessions,customers,memberships,
             crypto,totp,Clock.systemUTC(),authorization,audit,java.util.Optional.empty());
 
         assertThatThrownBy(()->service.issueEnrollment("operator@platform.test","P0-02 direct-call denial"))
-            .isInstanceOf(org.springframework.web.server.ResponseStatusException.class)
-            .hasMessageContaining("Platform identity required");
+            .isInstanceOfSatisfying(org.springframework.web.server.ResponseStatusException.class, error -> {
+                assertThat(error.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+                assertThat(error).hasMessageContaining("Platform identity required");
+            });
+        assertThatThrownBy(()->service.issueEnrollment("operator@platform.test","missing identity grant"))
+            .isInstanceOfSatisfying(org.springframework.web.server.ResponseStatusException.class, error ->
+                assertThat(error.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN));
         assertThatThrownBy(()->service.status("vendor@example.test"))
-            .isInstanceOf(org.springframework.web.server.ResponseStatusException.class)
-            .hasMessageContaining("Platform actor does not match");
+            .isInstanceOfSatisfying(org.springframework.web.server.ResponseStatusException.class, error -> {
+                assertThat(error.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+                assertThat(error).hasMessageContaining("Platform actor does not match");
+            });
+        assertThatThrownBy(()->service.status("vendor@example.test"))
+            .isInstanceOfSatisfying(org.springframework.web.server.ResponseStatusException.class, error ->
+                assertThat(error.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN));
 
         verifyNoInteractions(users,grants,tokens,sessions,customers,memberships,crypto,totp,audit);
     }
@@ -99,9 +116,11 @@ class PlatformMfaTest {
             crypto,totp,Clock.systemUTC(),authorization,audit,java.util.Optional.empty());
 
         assertThatThrownBy(()->service.start("not-a-valid-enrollment-token"))
-            .isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
+            .isInstanceOfSatisfying(org.springframework.web.server.ResponseStatusException.class, error ->
+                assertThat(error.getStatusCode()).isEqualTo(HttpStatus.GONE));
         assertThatThrownBy(()->service.complete("not-a-valid-enrollment-token","123456"))
-            .isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
+            .isInstanceOfSatisfying(org.springframework.web.server.ResponseStatusException.class, error ->
+                assertThat(error.getStatusCode()).isEqualTo(HttpStatus.GONE));
 
         verifyNoInteractions(users,grants,tokens,sessions,customers,memberships,crypto,totp,audit);
     }

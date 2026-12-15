@@ -9,6 +9,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.Optional;
+import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -40,6 +41,23 @@ class VendorPaymentAccountServiceTest {
     private AuthorizationContext.Context actor(String... permissions) {
         return new AuthorizationContext.Context("vendor.admin@example.test",71L,null,"membership-1",
             Set.of(permissions),false,false,true);
+    }
+
+    @Test void listUsesOnlyTheAuthenticatedMembershipTenantAndMasksProviderReference() {
+        when(authorization.current()).thenReturn(actor("TENANT_PROFILE_VIEW"));
+        VendorPaymentAccount account=new VendorPaymentAccount(71L,"RAZORPAY","acc_1234567890",
+            "vendor.admin@example.test",now);
+        ReflectionTestUtils.setField(account,"id",90L);
+        when(accounts.findTop10ByTenantIdOrderByUpdatedAtDesc(71L)).thenReturn(List.of(account));
+
+        var result=service.list();
+
+        assertThat(result).hasSize(1);
+        assertThat(result.getFirst().id()).isEqualTo(90L);
+        assertThat(result.getFirst().maskedMerchantAccountReference()).isEqualTo("••••7890");
+        assertThat(result.getFirst().maskedMerchantAccountReference()).doesNotContain("123456");
+        verify(accounts).findTop10ByTenantIdOrderByUpdatedAtDesc(71L);
+        verifyNoInteractions(events);
     }
 
     @Test void firstSubmissionCreatesPendingAccountAndMasksProviderReference() {

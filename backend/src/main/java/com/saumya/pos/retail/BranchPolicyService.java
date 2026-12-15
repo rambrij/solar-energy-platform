@@ -1,5 +1,6 @@
 package com.saumya.pos.retail;
 import com.saumya.pos.retail.internal.*;
+import com.saumya.pos.shared.PaymentCredentialGuard;
 import java.time.Clock;
 import java.util.*;
 import jakarta.validation.constraints.*;
@@ -9,9 +10,9 @@ import org.springframework.web.server.ResponseStatusException;
 import static org.springframework.http.HttpStatus.*;
 @Service
 public class BranchPolicyService {
- private final BranchConfigurationRepository branches;private final PosService retail;private final BranchSettingsEventRepository events;private final RetailSequenceRepository sequence;private final RegisterDirectoryRepository registers;private final Clock clock;
+ private final BranchConfigurationRepository branches;private final PosService retail;private final BranchSettingsEventRepository events;private final RetailSequenceRepository sequence;private final Clock clock;
  @jakarta.persistence.PersistenceContext private jakarta.persistence.EntityManager em;
- public BranchPolicyService(BranchConfigurationRepository branches,PosService retail,BranchSettingsEventRepository events,RetailSequenceRepository sequence,RegisterDirectoryRepository registers,Clock clock){this.branches=branches;this.retail=retail;this.events=events;this.sequence=sequence;this.registers=registers;this.clock=clock;}
+ public BranchPolicyService(BranchConfigurationRepository branches,PosService retail,BranchSettingsEventRepository events,RetailSequenceRepository sequence,Clock clock){this.branches=branches;this.retail=retail;this.events=events;this.sequence=sequence;this.clock=clock;}
  public record Policy(long branch,String name,long version,boolean enabled,String upi,String card,boolean split,int days,boolean cashRefunds,boolean invoiceRequired,boolean buyerDetailsRequired,boolean creditNotesEnabled,String currency){public String merchant(String method){return "UPI".equals(method)?upi:card;}}
  public record Settings(@NotBlank @Size(max=160) String name,long expectedVersion,boolean enabled,@Size(max=80) String upi,@Size(max=80) String card,boolean split,@Min(0) @Max(365) int days,boolean cashRefunds,boolean invoiceRequired,boolean buyerDetailsRequired,boolean creditNotesEnabled,@NotBlank @Pattern(regexp="[A-Z]{3}") String currency,@NotBlank @Size(max=250) String reason){}
  private Policy view(BranchConfiguration b){return new Policy(b.id(),b.name(),b.version(),b.terminal(),b.upi(),b.card(),b.split(),b.returnDays(),b.cashRefunds(),b.invoice(),b.buyerDetails(),b.creditNotes(),b.currency());}
@@ -41,7 +42,8 @@ public class BranchPolicyService {
     
     private String reference(String value) {
         if (value == null || value.isBlank()) return null;
-        if (!value.matches("[A-Za-z0-9._-]{4,80}") || value.chars().filter(Character::isDigit).count() > 12)
+        if (!value.matches("[A-Za-z0-9._-]{4,80}") || value.chars().filter(Character::isDigit).count() > 12
+                || PaymentCredentialGuard.containsCredential(value))
             throw new ResponseStatusException(BAD_REQUEST, "Use an opaque vendor account reference without payment credentials");
         return value;
     }
@@ -60,6 +62,8 @@ public class BranchPolicyService {
         } catch (Exception e) {
             throw new ResponseStatusException(BAD_REQUEST, "Valid currency required");
         }
+        if (PaymentCredentialGuard.containsCredential(request.name()) || PaymentCredentialGuard.containsCredential(request.reason()))
+            throw new ResponseStatusException(BAD_REQUEST, "Remove payment credentials from outlet settings");
         String upi = reference(request.upi()), card = reference(request.card());
         if (request.enabled() && upi == null && card == null)
             throw new ResponseStatusException(BAD_REQUEST, "At least one vendor terminal account reference is required");
@@ -72,10 +76,10 @@ public class BranchPolicyService {
     
     @Transactional
     public long createRegister(String username, String reason) {
-        if (reason == null || reason.isBlank() || reason.length() > 250)
+        if (reason == null || reason.isBlank() || reason.length() > 250 || PaymentCredentialGuard.containsCredential(reason))
             throw new ResponseStatusException(BAD_REQUEST, "Register setup reason required");
         var scope = retail.scope();retail.authorize(scope,username,"POS_VIEW","POS_SETTINGS_MANAGE");
-        retail.lockOutlet(scope);
+        retail.lockOutletForRegisterSetup(scope);
         long id = sequence.register().orElseThrow().allocate();
         em.persist(new RegisterRecord(id, scope.tenant(), scope.branch()));
         em.flush();

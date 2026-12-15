@@ -105,7 +105,7 @@ export default function PlatformSubscriptions(){
     <label>Transition reason<input required maxLength={500} value={statusReason} onChange={e=>setStatusReason(e.target.value)}/></label>
     <div className="platform-form-actions"><button disabled={busy||!selectedTransition||!statusReason.trim()} onClick={()=>void change()}>Apply status transition</button></div></>:<p>No administrative transitions are available for this subscription.</p>}
    </div><p>Activation requires a verified payment outcome. The local mock billing job can reactivate eligible subscriptions.</p></>}
-   <article><h3>Invoices</h3>{billing?.invoices?.length?billing.invoices.map(i=><p key={i.id}>{i.invoiceNumber} · {i.currency} {i.total} · {i.status}{i.mockNextAttemptAt&&<> · Test retry <time dateTime={i.mockNextAttemptAt}>{new Date(i.mockNextAttemptAt).toLocaleString()}</time></>}{i.invoiceNumber.startsWith('MOCK-SUB-')&&
+   <article><h3>Invoices</h3>{billing?.invoices?.length?billing.invoices.map(i=><p key={i.id}>{i.invoiceNumber} · {i.currency} {i.total} · {i.status}{i.invoiceNumber.startsWith('MOCK-SUB-')&&<> · Simulated invoice — no real funds collected</>}{i.mockNextAttemptAt&&<> · Test retry <time dateTime={i.mockNextAttemptAt}>{new Date(i.mockNextAttemptAt).toLocaleString()}</time></>}{i.invoiceNumber.startsWith('MOCK-SUB-')&&
     <button type="button" className="secondary" onClick={()=>void downloadInvoice(selected,i.id)}>Download mock invoice PDF</button>}</p>):<p>No subscription invoices recorded yet.</p>}</article>
    {billing&&<SubscriptionPayments key={selected} billing={billing}/>}
    <h3>Subscription events</h3><div className="platform-table-wrap"><table><thead><tr><th>Time</th><th>From</th><th>To</th><th>Actor</th><th>Reason</th></tr></thead><tbody>{events.map(e=><tr key={e.id}><td>{new Date(e.occurredAt).toLocaleString()}</td><td>{e.oldStatus??'—'}</td><td>{e.newStatus}</td><td>{e.actor}</td><td>{e.reason}</td></tr>)}</tbody></table></div>
@@ -121,6 +121,8 @@ function SubscriptionPayments({billing}:{billing:BillingHistory}){
 
  return <article>
   <h3>Subscription payment attempts</h3>
+  {billing.payments.some(payment=>payment.provider==='MOCK_SUBSCRIPTION')&&
+   <p role="status">System mock billing updates platform invoice, payment and subscription records for workflow testing. No real charge or funds settlement occurs.</p>}
   {billing.invoices.length>0&&<label>Filter payment attempts by invoice
    <select value={selectedInvoice?invoiceFilter:''} onChange={event=>setInvoiceFilter(event.target.value)}>
     <option value="">All invoices</option>
@@ -133,7 +135,7 @@ function SubscriptionPayments({billing}:{billing:BillingHistory}){
      <thead><tr><th>Invoice</th><th>Provider</th><th>Reference</th><th>Amount</th><th>Status</th><th>Attempted</th><th>Confirmed</th></tr></thead>
      <tbody>{payments.map(payment=><tr key={payment.id}>
       <td>{invoices.get(payment.invoiceId)??`Invoice #${payment.invoiceId}`}</td>
-      <td>{payment.provider==='MOCK_SUBSCRIPTION'?'Mock subscription':payment.provider}</td>
+      <td>{payment.provider==='MOCK_SUBSCRIPTION'?'System simulation — no real funds collected':payment.provider}</td>
       <td>{payment.providerPaymentReference??'—'}</td>
       <td>{payment.currency} {payment.amount}</td>
       <td>{payment.status}</td>

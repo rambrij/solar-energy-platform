@@ -142,6 +142,57 @@ class TenantSubscriptionServiceAuthorizationTest {
         verifyNoInteractions(events);
     }
 
+    @Test
+    void platformActorWithoutSubscriptionAdjustCannotCreateOrTransitionBeforeAnyAccess() {
+        var subscriptions=mock(TenantSubscriptionRepository.class);
+        var plans=mock(SubscriptionPlanRepository.class);
+        var versions=mock(SubscriptionPlanVersionRepository.class);
+        var events=mock(SubscriptionEventRepository.class);
+        var invoices=mock(SubscriptionInvoiceRepository.class);
+        var payments=mock(SubscriptionPaymentRepository.class);
+        var tenants=mock(TenantLifecycleService.class);
+        var authorization=mock(AuthorizationContext.class);
+        when(authorization.current()).thenReturn(new AuthorizationContext.Context("platform",null,null,null,
+            java.util.Set.of("PLATFORM_SUBSCRIPTION_VIEW"),true,false,false));
+        var service=new TenantSubscriptionServiceImpl(subscriptions,plans,versions,events,invoices,
+            payments,tenants,new ObjectMapper(),Clock.systemUTC());
+        ReflectionTestUtils.setField(service,"authorization",authorization);
+
+        denied(()->service.create(null,"platform"));
+        denied(()->service.transition(1L,"CANCELLED","Reason","platform",0L));
+
+        verify(authorization,times(2)).current();
+        verifyNoMoreInteractions(authorization);
+        verifyNoInteractions(subscriptions,plans,versions,events,invoices,payments,tenants);
+    }
+
+    @Test
+    void platformActorWithoutSubscriptionViewCannotReadSubscriptionDetailsBeforeAnyAccess() {
+        var subscriptions=mock(TenantSubscriptionRepository.class);
+        var plans=mock(SubscriptionPlanRepository.class);
+        var versions=mock(SubscriptionPlanVersionRepository.class);
+        var events=mock(SubscriptionEventRepository.class);
+        var invoices=mock(SubscriptionInvoiceRepository.class);
+        var payments=mock(SubscriptionPaymentRepository.class);
+        var tenants=mock(TenantLifecycleService.class);
+        var authorization=mock(AuthorizationContext.class);
+        when(authorization.current()).thenReturn(new AuthorizationContext.Context("platform",null,null,null,
+            java.util.Set.of("PLATFORM_SUBSCRIPTION_ADJUST"),true,false,false));
+        var service=new TenantSubscriptionServiceImpl(subscriptions,plans,versions,events,invoices,
+            payments,tenants,new ObjectMapper(),Clock.systemUTC());
+        ReflectionTestUtils.setField(service,"authorization",authorization);
+
+        denied(()->service.forTenant(7L));
+        denied(service::all);
+        denied(()->service.events(1L));
+        denied(()->service.billingHistory(1L));
+        denied(()->service.mockInvoice(1L,2L));
+
+        verify(authorization,times(5)).current();
+        verifyNoMoreInteractions(authorization);
+        verifyNoInteractions(subscriptions,plans,versions,events,invoices,payments,tenants);
+    }
+
     private static void denied(org.assertj.core.api.ThrowableAssert.ThrowingCallable call) {
         assertThatThrownBy(call)
             .isInstanceOf(ResponseStatusException.class)

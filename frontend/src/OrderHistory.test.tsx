@@ -158,3 +158,25 @@ it('links a customer-owned online draft to checkout with its reservation referen
  expect(link.getAttribute('href')).toBe('/customer/reserved-cart?reservation='+draft.id);
  expect(marketplaceApi).not.toHaveBeenCalledWith('/api/v1/customer/checkout/drafts/'+draft.id);
 });
+
+
+it('shows persisted mock payment attempts and clearly states that funds were not collected',async()=>{
+ vi.mocked(marketplaceApi).mockImplementation(async path=>{
+  if(path.endsWith('/shipments')||path.endsWith('/serial-assets'))return [];
+  if(path.includes('/orders/'))return {
+   order:{...order,channel:'ONLINE',status:'PAID'},
+   items:[],packages:[],cashReceived:null,changeGiven:null,cancellationReason:null,statusChangedAt:order.createdAt,
+   paymentTransactions:[{attemptId:'attempt-mock-1',method:'UPI',state:'CONFIRMED',amount:110,currency:'INR',
+    paymentMode:'MOCK',providerKey:'MOCK',providerReference:'MOCK-SUCCESS-attempt-mock-1',
+    createdAt:order.createdAt,confirmedAt:order.createdAt}]
+  };
+  return page;
+ });
+ render(<OrderHistory mode="online"/>);
+ fireEvent.click(screen.getByText('Load order history'));
+ fireEvent.click(await screen.findByText('View order '+order.id));
+ expect(await screen.findByText('Payment attempts')).toBeTruthy();
+ expect(screen.getByText('System simulation — no real funds were collected.')).toBeTruthy();
+ expect(screen.getByText('Payment reference: MOCK-SUCCESS-attempt-mock-1')).toBeTruthy();
+ expect(screen.getByText('Transaction ID: attempt-mock-1')).toBeTruthy();
+});

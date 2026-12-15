@@ -49,6 +49,7 @@ public class RefundHistoryService {
   Specification<CashRefund> owned = (r, q, b) -> {
    var rules = new ArrayList<jakarta.persistence.criteria.Predicate>();
    rules.add(b.equal(r.get("tenant"), scope.tenant()));
+   rules.add(b.equal(r.get("method"), "CASH"));
    rules.add(b.equal(r.get("branch"), scope.branch()));
    rules.add(b.greaterThanOrEqualTo(r.get("paid"), start));
    rules.add(b.lessThan(r.get("paid"), until));

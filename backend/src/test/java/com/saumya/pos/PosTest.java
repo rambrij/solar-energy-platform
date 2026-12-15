@@ -84,7 +84,10 @@ class PosTest {
   // MySQL suites share a migrated schema. Keep the catalogue created by Flyway for later test classes.
   update("DELETE FROM subscription_plan_versions WHERE created_by<>'system:default-plan-catalogue'");
   update("DELETE FROM subscription_plans WHERE NOT EXISTS (SELECT 1 FROM subscription_plan_versions v WHERE v.plan_id=subscription_plans.id)");
-  for(String table:List.of("catalog_change_events","branch_settings_events","identity_security_events","identity_refresh_tokens","platform_mfa_enrollment_tokens","platform_support_access","vendor_access_audit_events","employee_register_assignments","employee_role_assignments","vendor_role_permissions","vendor_roles","pos_customer_challenges","tenant_customers","catalog_discount_policy","receipt_document_audit","report_export_audit","pos_cash_refund_items","pos_cash_refunds","inventory_return_dispositions","pos_return_events","pos_return_items","pos_returns","catalog_promotion_audit","catalog_promotions","product_categories","catalog_categories","stock_reservations","vendor_invoices","installation_events","installation_jobs","inventory_ledger","order_items","orders","cart_items","carts","customer_profiles","platform_user_permissions","pos_shift_reviews","pos_cash_movements","pos_audit","pos_sessions","registers","inventory","pos_stock_locations","products","employees","branches","tenants")) update("DELETE FROM "+table);
+  // Reset immutable POS artifacts in the shared test schema, then restore their
+  // append-only DELETE guards before any scenario executes.
+  MySqlPosFixtureCleanup.clearPosImmutableArtifacts(db);
+  for(String table:List.of("catalog_change_events","branch_settings_events","identity_security_events","identity_refresh_tokens","platform_mfa_enrollment_tokens","platform_support_access","vendor_access_audit_events","employee_register_assignments","employee_role_assignments","vendor_role_permissions","vendor_roles","pos_customer_challenges","tenant_customers","catalog_discount_policy","receipt_document_audit","report_export_audit","pos_cash_refund_items","pos_cash_refunds","inventory_return_dispositions","pos_return_events","pos_return_items","pos_returns","catalog_promotion_audit","catalog_promotions","product_categories","catalog_categories","stock_reservations","vendor_invoices","installation_events","installation_jobs","inventory_serial_asset_positions","inventory_transfer_serial_assets","inventory_transfer_events","inventory_transfer_movements","warehouse_audit_events","inventory_transfers","warehouse_inventory","warehouses","inventory_ledger","order_items","orders","cart_items","carts","customer_profiles","platform_user_permissions","pos_shift_reviews","pos_cash_movements","pos_sessions","registers","inventory","pos_stock_locations","products","employees","branches","tenants")) update("DELETE FROM "+table);
   update("DELETE FROM users WHERE id>0");
   update("INSERT INTO tenants(id,name,slug,legal_name,lifecycle_status) VALUES(1,'Vendor A','vendor-1','Vendor A','ACTIVE'),(2,'Vendor B','vendor-2','Vendor B','ACTIVE')");
   update("INSERT INTO branches(id,tenant_id,name) VALUES(1,1,'A'),(2,2,'B')");
@@ -210,7 +213,16 @@ class PosTest {
 
  org.springframework.test.web.servlet.request.RequestPostProcessor bearer(String username,String password)throws Exception{var response=mvc.perform(post("/api/v1/auth/login").with(csrf()).contentType("application/json").content(new com.fasterxml.jackson.databind.ObjectMapper().writeValueAsString(Map.of("username",username,"password",password)))).andExpect(status().isOk()).andReturn();String token=new com.fasterxml.jackson.databind.ObjectMapper().readTree(response.getResponse().getContentAsString()).get("accessToken").asText();return request->{request.addHeader("Authorization","Bearer "+token);return request;};}
  CheckoutService.CashSale sale(long product,String cash){return new CheckoutService.CashSale(session,List.of(new CheckoutService.Item(product,1)),new BigDecimal(cash),false,null,null);}
- com.saumya.pos.checkout.PaymentCheckoutService.View terminal(String username,String id,String method){var amount=as(username, () -> payments.tenderStatus(username,id)).remaining();var result=as(username, () -> payments.tender(username,id,"terminal-"+method,new com.saumya.pos.checkout.PaymentCheckoutService.TenderRequest(method,amount,null)));return result.tenders().getLast();}
+ com.saumya.pos.checkout.PaymentCheckoutService.View terminal(String username,String id,String method){
+  var amount=as(username,()->payments.tenderStatus(username,id)).remaining();
+  var result=as(username,()->payments.tender(username,id,"terminal-"+method,
+      new com.saumya.pos.checkout.PaymentCheckoutService.TenderRequest(method,amount,null,"terminal-ref-"+method)));
+  var pending=result.tenders().stream().filter(tender->method.equals(tender.method())
+      &&"PENDING_VERIFICATION".equals(tender.state())).toList();
+  assertThat(pending).as("submitted %s terminal tender awaiting verification",method).hasSize(1);
+  assertThat(db.queryForObject("SELECT provider_reference FROM vendor_payment_attempts WHERE id=?",String.class,pending.getFirst().attemptId())).isEqualTo("terminal-ref-"+method);
+  return pending.getFirst();
+ }
 
  @Test void multipleVendorRolesComposeAndRevocationImmediatelyChangesEffectivePermissions() {
   update("UPDATE employee_role_assignments SET active=FALSE,revoked_by='alice',revoked_at=CURRENT_TIMESTAMP WHERE tenant_id=1 AND username='alice' AND active=TRUE");
@@ -692,6 +704,65 @@ class PosTest {
   update("UPDATE employees SET enabled=FALSE WHERE username='alice'");
   mvc.perform(get("/api/v1/vendor/pos/products").header("Authorization","Bearer "+login.accessToken())).andExpect(status().isUnauthorized());
  }
+ @Test void reservedPosLineRetainsItsDescriptionAndRejectsForeignProductReferences() {
+  update("UPDATE products SET description='Original panel description' WHERE tenant_id=1 AND id=1");
+  var draft = as("alice", () -> checkout.pos("alice","pos009-description",posDraft()));
+  assertThat(draft.items().getFirst().description()).isEqualTo("Original panel description");
+  assertThatThrownBy(() -> update("UPDATE order_items SET product_id=2 WHERE tenant_id=1 AND order_id=?",draft.id()))
+      .isInstanceOf(org.springframework.dao.DataAccessException.class)
+      .hasMessageMatching("(?is).*order_items_ibfk_2.*");
+  update("UPDATE products SET name='Renamed panel',description='New catalogue copy' WHERE tenant_id=1 AND id=1");
+  as("alice", () -> checkout.finalizeCash("alice",draft.id(),new BigDecimal("120")));
+  assertThat(db.queryForMap("""
+      SELECT product_id,name,description_snapshot,price,tax,discount
+      FROM order_items WHERE tenant_id=1 AND order_id=?
+      """,draft.id())).containsEntry("product_id",1L).containsEntry("name","Panel")
+      .containsEntry("description_snapshot","Original panel description")
+      .containsEntry("price",new BigDecimal("100.00")).containsEntry("tax",new BigDecimal("10.00"))
+      .containsEntry("discount",new BigDecimal("0.00"));
+ }
+
+ @Test void ordersPersistChannelSpecificIdentityAndRejectMismatchedScope() throws Exception {
+  configureOnline();
+  update("UPDATE inventory SET quantity=4 WHERE tenant_id=1 AND branch_id=1 AND product_id=1");
+  var sale = as("alice", () -> checkout.cashSale("alice", "pos008-scope", sale(1, "120")));
+  String guestId = (String) sale.get("id");
+  var guest = db.queryForMap("""
+      SELECT tenant_id,branch_id,cashier,session_id,customer_id,sales_channel,stock_branch_id,status
+      FROM orders WHERE id=?
+      """, guestId);
+  assertThat(guest).containsEntry("tenant_id",1L).containsEntry("branch_id",1L)
+      .containsEntry("stock_branch_id",1L).containsEntry("cashier","alice").containsEntry("session_id",session)
+      .containsEntry("customer_id",null).containsEntry("sales_channel","IN_STORE").containsEntry("status","PAID");
+
+  var online = onlineDraft("pos008-online");
+  var attempt = asCustomer("customer", () -> payments.start("customer",online.id(),"UPI"));
+  asCustomer("customer", () -> payments.confirm("customer",online.id(),attempt.attemptId()));
+  var order = db.queryForMap("""
+      SELECT tenant_id,branch_id,cashier,session_id,customer_id,sales_channel,stock_branch_id,status
+      FROM orders WHERE id=?
+      """, online.id());
+  assertThat(order).containsEntry("tenant_id",1L).containsEntry("branch_id",null).containsEntry("cashier",null)
+      .containsEntry("session_id",null).containsEntry("stock_branch_id",1L).containsEntry("customer_id",100L)
+      .containsEntry("sales_channel","ONLINE").containsEntry("status","PAID");
+  assertThatThrownBy(() -> update("UPDATE orders SET customer_id=NULL WHERE id=?",online.id()))
+      .isInstanceOf(org.springframework.dao.DataAccessException.class)
+      .hasMessageMatching("(?is).*chk_order_channel_context.*");
+  assertThatThrownBy(() -> update("UPDATE orders SET session_id=NULL WHERE id=?",guestId))
+      .isInstanceOf(org.springframework.dao.DataAccessException.class)
+      .hasMessageMatching("(?is).*chk_order_channel_context.*");
+  assertThatThrownBy(() -> update("UPDATE orders SET cashier='bob' WHERE id=?",guestId))
+      .isInstanceOf(org.springframework.dao.DataAccessException.class)
+      .hasMessageMatching("(?is).*orders_ibfk_1.*");
+
+  var customer = user("customer").authorities(()->"CUSTOMER");
+  mvc.perform(get("/api/v1/customer/orders/"+guestId).with(customer)).andExpect(status().isNotFound());
+  mvc.perform(get("/api/v1/customer/orders/"+online.id()).with(customer))
+      .andExpect(status().isOk()).andExpect(jsonPath("$.order.channel").value("ONLINE"));
+  mvc.perform(get("/api/v1/vendor/pos/orders/"+online.id()).with(user("alice").authorities(()->"POS_VIEW")))
+      .andExpect(status().isNotFound());
+ }
+
  @Test void guestAssociationRequiresCustomerProofAndOnlyCreatesCurrentVendorRelationship() throws Exception {
   configureOnline();var draft=as("alice",()->as("alice", () -> checkout.pos("alice","customer-association",posDraft())));
   assertThat(db.queryForObject("SELECT customer_id FROM orders WHERE id=?",Long.class,draft.id())).isNull();
@@ -716,8 +787,24 @@ class PosTest {
   var draft=as("alice", () -> checkout.pos("alice","drawer-partial",posDraft()));var request=new com.saumya.pos.checkout.PaymentCheckoutService.TenderRequest("CASH",new BigDecimal("40"),new BigDecimal("50"));
   as("alice", () -> payments.tender("alice",draft.id(),"drawer-cash",request));
   var scope=new PosService.Scope(1,1,"alice");var first=asScope(scope, () -> service.reconciliation(scope,session));
-  assertThat(first.cashReceived()).isEqualByComparingTo("50");assertThat(first.changeGiven()).isEqualByComparingTo("10");assertThat(first.expectedCash()).isEqualByComparingTo("90");
+  assertThat(first.cashReceived()).isEqualByComparingTo("50");assertThat(first.changeGiven()).isEqualByComparingTo("10");assertThat(first.cashApplied()).isEqualByComparingTo("40");assertThat(first.expectedCash()).isEqualByComparingTo("90");
   as("alice", () -> payments.tender("alice",draft.id(),"drawer-cash",request));assertThat(asScope(scope, () -> service.reconciliation(scope,session))).isEqualTo(first);
+  var savedCash = db.queryForMap("""
+      SELECT p.collected_by, p.collected_at, p.amount, d.cash_received, d.change_given,
+             d.order_reference, d.session_id, s.register_id
+      FROM vendor_payment_attempts p
+      JOIN pos_drawer_tenders d ON d.id=p.id AND d.tenant_id=p.tenant_id AND d.order_reference=p.order_id
+      JOIN pos_sessions s ON s.tenant_id=d.tenant_id AND s.branch_id=d.branch_id AND s.id=d.session_id
+      WHERE p.tenant_id=? AND p.order_id=? AND s.cashier=p.collected_by
+      """,1,draft.id());
+  assertThat(savedCash.get("collected_by")).isEqualTo("alice");
+  assertThat(savedCash.get("order_reference")).isEqualTo(draft.id());
+  assertThat(savedCash.get("session_id")).isEqualTo(session);
+  assertThat(savedCash.get("collected_at")).isNotNull();
+  assertThat(((Number)savedCash.get("register_id")).longValue()).isPositive();
+  assertThat((BigDecimal)savedCash.get("amount")).isEqualByComparingTo("40");
+  assertThat((BigDecimal)savedCash.get("cash_received")).isEqualByComparingTo("50");
+  assertThat((BigDecimal)savedCash.get("change_given")).isEqualByComparingTo("10");
   as("alice", () -> payments.tender("alice",draft.id(),"drawer-rest",new com.saumya.pos.checkout.PaymentCheckoutService.TenderRequest("CASH",new BigDecimal("70"),new BigDecimal("70"))));
   assertThat(asScope(scope, () -> service.reconciliation(scope,session)).expectedCash()).isEqualByComparingTo("160");
   payments.finalizeTenders("alice",draft.id());assertThat(asScope(scope, () -> service.reconciliation(scope,session)).expectedCash()).isEqualByComparingTo("160");
@@ -760,6 +847,37 @@ class PosTest {
   assertThat(as("alice",()->payments.finalizeTenders("alice",draft.id())).orderStatus()).isEqualTo("PAID");
   assertThat(as("alice", () -> payments.tender("alice",draft.id(),"split-cash",new com.saumya.pos.checkout.PaymentCheckoutService.TenderRequest("CASH",new BigDecimal("40"),new BigDecimal("50")))).confirmed()).isEqualByComparingTo("110");
   assertThat(receiptReader.receipt(a,draft.id()).get("payment_method")).isEqualTo("SPLIT");assertThat(asScope(a, () -> service.reconciliation(a,session)).expectedCash()).isEqualByComparingTo("90");
+  assertThat(db.queryForObject("SELECT COUNT(*) FROM inventory_ledger",Integer.class)).isEqualTo(1);
+ }
+ @Test void zeroTotalDraftStillRequiresAConfirmedTender(){
+  enableTerminal();
+  update("UPDATE products SET price=0 WHERE id=1");
+  var draft=as("alice", () -> checkout.pos("alice","zero-failed-draft",posDraft()));
+  assertThatThrownBy(()->as("alice",()->payments.finalizeTenders("alice",draft.id())))
+      .hasMessageContaining("Confirmed tenders must equal");
+  var attempt=terminal("alice",draft.id(),"UPI");
+  assertThatThrownBy(()->as("alice",()->payments.finalizeTenders("alice",draft.id())))
+      .hasMessageContaining("Confirmed tenders must equal");
+  as("manager", () -> tenderReviews.review("manager",draft.id(),terminalReview(attempt.attemptId(),"FAIL")));
+  assertThat(db.queryForObject("SELECT status FROM orders WHERE id=?",String.class,draft.id())).isEqualTo("CANCELLED");
+  assertThat(db.queryForObject("SELECT COUNT(*) FROM inventory_ledger",Integer.class)).isZero();
+  assertThat(db.queryForObject("SELECT receipt_number FROM orders WHERE id=?",Long.class,draft.id())).isNull();
+ }
+ @Test void cashSettlementPreservesTheVerifiedTerminalReference(){
+  enableTerminal();
+  update("UPDATE branches SET split_tender_enabled=TRUE WHERE id=1");
+  var draft=as("alice", () -> checkout.pos("alice","terminal-first-draft",posDraft()));
+  var tender=as("alice", () -> payments.tender("alice",draft.id(),"terminal-first-upi",
+      new com.saumya.pos.checkout.PaymentCheckoutService.TenderRequest("UPI",new BigDecimal("70"),null)));
+  var attempt=tender.tenders().getFirst();
+  assertThat(as("manager", () -> tenderReviews.review("manager",draft.id(),terminalReview(attempt.attemptId(),"CONFIRM"))).orderStatus()).isEqualTo("DRAFT");
+  var cash=new com.saumya.pos.checkout.PaymentCheckoutService.TenderRequest("CASH",new BigDecimal("40"),new BigDecimal("50"));
+  assertThat(as("alice", () -> payments.tender("alice",draft.id(),"terminal-first-cash",cash)).orderStatus()).isEqualTo("PAID");
+  var receipt=as("alice", () -> receiptReader.receipt(a,draft.id()));
+  assertThat(receipt).containsEntry("payment_method","SPLIT").containsEntry("payment_reference","terminal-result-123");
+  assertThat(as("alice", () -> payments.tender("alice",draft.id(),"terminal-first-cash",cash)).orderStatus()).isEqualTo("PAID");
+  assertThat(as("alice", () -> payments.finalizeTenders("alice",draft.id())).orderStatus()).isEqualTo("PAID");
+  assertThat(as("alice", () -> receiptReader.receipt(a,draft.id()))).isEqualTo(receipt);
   assertThat(db.queryForObject("SELECT COUNT(*) FROM inventory_ledger",Integer.class)).isEqualTo(1);
  }
  @Test void cashierDiscountIsAuthorizedAndStoredBeforePayment() throws Exception {
@@ -826,13 +944,26 @@ class PosTest {
  @Test void onlineReceiptCannotExposeGuestPosSale(){configureOnline();String id=(String)as("alice",()->as("alice", () -> checkout.cashSale("alice","receipt-pos-private",sale(1,"120")))).get("id");assertThatThrownBy(()->onlineReceipts.read("customer",id)).isInstanceOf(org.springframework.web.server.ResponseStatusException.class);}
  @Test void onlinePaymentIsDurableVendorOwnedAndConfirmedExactlyOnce(){
   configureOnline();var draft=onlineDraft("online-payment");var started=asCustomer("customer", () -> payments.start("customer",draft.id(),"UPI"));
-  assertThat(started.merchantAccount()).isEqualTo("mock-vendor-1");assertThat(started.state()).isEqualTo("PENDING");
+  assertThat(started.merchantAccount()).isNull();assertThat(started.state()).isEqualTo("PENDING");
+  assertThat(db.queryForObject("SELECT merchant_account FROM vendor_payment_attempts WHERE id=?",String.class,started.attemptId())).isEqualTo("mock-vendor-1");
   assertThat(db.queryForObject("SELECT status FROM orders",String.class)).isEqualTo("DRAFT");assertThat(as("alice",()->stock.atBranch(1,1,1))).isZero();
   assertThat(asCustomer("customer", () -> payments.start("customer",draft.id(),"UPI")).attemptId()).isEqualTo(started.attemptId());assertThatThrownBy(()->asCustomer("customer", () -> payments.start("customer",draft.id(),"CARD")));
   assertThat(asCustomer("customer", () -> payments.confirm("customer",draft.id(),started.attemptId())).state()).isEqualTo("CONFIRMED");asCustomer("customer", () -> payments.confirm("customer",draft.id(),started.attemptId()));
   assertThat(db.queryForObject("SELECT COUNT(*) FROM inventory_ledger",Integer.class)).isEqualTo(1);assertThat(db.queryForObject("SELECT payment_method FROM orders",String.class)).isEqualTo("MOCK_UPI");
   assertThat(db.queryForObject("SELECT customer_id FROM orders",Long.class)).isEqualTo(100);assertThat(db.queryForObject("SELECT cash_received FROM orders",BigDecimal.class)).isNull();
   assertThat(asCustomer("customer", () -> marketplace.cart(100)).id()).isNull();
+ }
+ @Test void mockOnlinePaymentRejectsAnAttemptBoundToAnotherVendor(){
+  configureOnline();
+  var draft=onlineDraft("merchant-mismatch-online");
+  var started=asCustomer("customer",()->payments.start("customer",draft.id(),"CARD"));
+  update("UPDATE vendor_payment_attempts SET merchant_account='mock-vendor-2' WHERE tenant_id=1 AND id=?",started.attemptId());
+  assertThatThrownBy(()->asCustomer("customer",()->payments.confirm("customer",draft.id(),started.attemptId())))
+      .hasMessageContaining("merchant account changed");
+  assertThat(db.queryForObject("SELECT status FROM orders WHERE id=?",String.class,draft.id())).isEqualTo("DRAFT");
+  assertThat(db.queryForObject("SELECT state FROM vendor_payment_attempts WHERE id=?",String.class,started.attemptId())).isEqualTo("PENDING");
+  assertThat(db.queryForObject("SELECT COUNT(*) FROM pos_drawer_tenders",Integer.class)).isZero();
+  assertThat(db.queryForObject("SELECT COUNT(*) FROM inventory_ledger",Integer.class)).isZero();
  }
  @Test void onlinePaymentKeepsEditedCartAndIssuesConfiguredTaxInvoice(){
   configureOnline();update("UPDATE inventory SET quantity=3 WHERE tenant_id=1");update("UPDATE branches SET invoice_required=TRUE WHERE id=1");var draft=onlineDraft("online-edited-cart");var attempt=asCustomer("customer", () -> payments.start("customer",draft.id(),"CARD"));
@@ -847,7 +978,7 @@ class PosTest {
  @Test void terminalUnknownCanConfirmAfterOriginalTtlWithoutRechargingOrReleasingStock(){
   enableTerminal();var draft=as("alice", () -> checkout.pos("alice","terminal-late-result",posDraft()));var attempt=terminal("alice",draft.id(),"UPI");as("alice", () -> payments.unknown("alice",draft.id(),attempt.attemptId()));update("UPDATE orders SET expires_at=?",java.sql.Timestamp.from(java.time.Instant.now().minusSeconds(60)));draftExpiry.runBatch();
   assertThat(as("alice",()->stock.atBranch(1,1,1))).isZero();assertThatThrownBy(()->as("alice", () -> checkout.cancelPos("alice",draft.id(),"Cannot discard funds")));assertThatThrownBy(()->terminal("alice",draft.id(),"CARD"));assertThatThrownBy(()->as("bob", () -> tenderReviews.review("bob",draft.id(),terminalReview(attempt.attemptId(),"CONFIRM"))));
-  assertThat(as("manager", () -> payments.awaitingReview("manager"))).hasSize(1);as("manager", () -> tenderReviews.review("manager",draft.id(),terminalReview(attempt.attemptId(),"CONFIRM")));assertThat(as("manager", () -> payments.awaitingReview("manager"))).isEmpty();assertThat(as("manager",()->payments.reviewStatus("manager",draft.id())).state()).isEqualTo("CONFIRMED");assertThat(db.queryForObject("SELECT reviewed_by FROM vendor_payment_attempts",String.class)).isEqualTo("manager");assertThat(db.queryForObject("SELECT evidence_reference FROM vendor_payment_attempts",String.class)).isEqualTo("evidence-record-123");assertThat(db.queryForObject("SELECT reviewed_at FROM vendor_payment_attempts",java.sql.Timestamp.class)).isNotNull();assertThat(db.queryForObject("SELECT COUNT(*) FROM vendor_payment_attempts",Integer.class)).isEqualTo(1);
+  assertThat(as("manager", () -> payments.awaitingReview("manager"))).hasSize(1);as("manager", () -> tenderReviews.review("manager",draft.id(),terminalReview(attempt.attemptId(),"CONFIRM")));assertThat(as("manager", () -> payments.awaitingReview("manager"))).isEmpty();assertThat(as("manager",()->payments.reviewStatus("manager",draft.id(),null)).state()).isEqualTo("CONFIRMED");assertThat(db.queryForObject("SELECT reviewed_by FROM vendor_payment_attempts",String.class)).isEqualTo("manager");assertThat(db.queryForObject("SELECT evidence_reference FROM vendor_payment_attempts",String.class)).isEqualTo("evidence-record-123");assertThat(db.queryForObject("SELECT reviewed_at FROM vendor_payment_attempts",java.sql.Timestamp.class)).isNotNull();assertThat(db.queryForObject("SELECT COUNT(*) FROM vendor_payment_attempts",Integer.class)).isEqualTo(1);
  }
  @Test void unknownTerminalTenderRequiresOpenCashierSessionAndHasNoSideEffects(){
   enableTerminal();
@@ -918,11 +1049,67 @@ class PosTest {
   assertThat(db.queryForObject("SELECT state FROM vendor_payment_attempts WHERE id=?",String.class,attempt.attemptId())).isEqualTo("PENDING_VERIFICATION");
   assertThat(db.queryForObject("SELECT status FROM orders WHERE id=?",String.class,draft.id())).isEqualTo("DRAFT");
  }
+ @Test void providerReconciliationRejectsRevokedOriginalRegisterBeforeProviderLookup() throws Exception {
+  enableTerminal();
+  update("INSERT INTO registers(id,tenant_id,branch_id) VALUES(3,1,1)");
+  assignRegister("alice",1,1,3);
+  var draft=as("alice",()->checkout.pos("alice","provider-reconcile-revoked-register",posDraft()));
+  var attempt=terminal("alice",draft.id(),"CARD");
+  update("UPDATE employee_register_assignments SET active=FALSE,revoked_by='alice',revoked_at=CURRENT_TIMESTAMP WHERE tenant_id=1 AND username='alice' AND register_id=1");
+
+  String path="/api/v1/vendor/pos/sales/"+draft.id()+"/tenders/"+attempt.attemptId()+"/reconcile";
+  mvc.perform(post(path).with(csrf()).with(bearer("alice","StaffPasswordForTests")))
+    .andExpect(status().isNotFound());
+
+  assertThat(db.queryForObject("SELECT state FROM vendor_payment_attempts WHERE id=?",String.class,attempt.attemptId())).isEqualTo("PENDING_VERIFICATION");
+  assertThat(db.queryForObject("SELECT provider_reference FROM vendor_payment_attempts WHERE id=?",String.class,attempt.attemptId())).isEqualTo(attempt.reference());
+  assertThat(db.queryForObject("SELECT evidence_reference FROM vendor_payment_attempts WHERE id=?",String.class,attempt.attemptId())).isNull();
+  assertThat(db.queryForObject("SELECT review_reason FROM vendor_payment_attempts WHERE id=?",String.class,attempt.attemptId())).isNull();
+  assertThat(db.queryForObject("SELECT status FROM orders WHERE id=?",String.class,draft.id())).isEqualTo("DRAFT");
+  assertThat(db.queryForObject("SELECT COUNT(*) FROM pos_audit WHERE action='TERMINAL_PROVIDER_RECONCILE'",Integer.class)).isZero();
+  assertThat(db.queryForObject("SELECT COUNT(*) FROM inventory_ledger WHERE order_id=?",Integer.class,draft.id())).isZero();
+ }
  @Test void terminalReviewApiRequiresIndependentPermissionCsrfAndSafeEvidence() throws Exception {
   enableTerminal();var draft=as("alice", () -> checkout.pos("alice","terminal-review-api",posDraft()));var attempt=terminal("alice",draft.id(),"CARD");String path="/api/v1/vendor/pos/payments/review/"+draft.id();String body="{\"attemptId\":\""+attempt.attemptId()+"\",\"decision\":\"CONFIRM\",\"reference\":\"terminal-123\",\"evidence\":\"proof-123\",\"reason\":\"Verified original vendor account and full amount\"}";
   mvc.perform(get(path).with(user("manager").authorities(()->"POS_VIEW"))).andExpect(status().isForbidden());mvc.perform(post(path).with(user("manager").authorities(()->"POS_TENDER_MANUAL_VERIFY")).contentType("application/json").content(body)).andExpect(status().isForbidden());
   mvc.perform(post(path).with(csrf()).with(user("alice").authorities(()->"POS_TENDER_MANUAL_VERIFY")).contentType("application/json").content(body)).andExpect(status().isForbidden());mvc.perform(post(path).with(csrf()).with(user("manager").authorities(()->"POS_TENDER_MANUAL_VERIFY")).contentType("application/json").content(body.replace("terminal-123","4111111111111111"))).andExpect(status().isBadRequest());
   mvc.perform(post(path).with(csrf()).with(bearer("manager","StaffPasswordForTests")).contentType("application/json").content(body)).andExpect(status().isOk()).andExpect(jsonPath("$.state").value("CONFIRMED"));assertThat(db.queryForObject("SELECT COUNT(*) FROM pos_audit WHERE action='TERMINAL_TENDER_CONFIRM'",Integer.class)).isEqualTo(1);
+ }
+ @Test
+ @org.junit.jupiter.api.extension.ExtendWith(org.springframework.boot.test.system.OutputCaptureExtension.class)
+ void rejectedTerminalCredentialsNeverReachAuditEvidenceOrLogs(org.springframework.boot.test.system.CapturedOutput logs) throws Exception {
+  enableTerminal();
+  var draft=as("alice",()->checkout.pos("alice","pos017-safe-review",posDraft()));
+  var attempt=terminal("alice",draft.id(),"CARD");
+  String settings="/api/v1/vendor/pos/settings";
+  String review="/api/v1/vendor/pos/payments/review/"+draft.id();
+  var before=as("alice",()->branchPolicies.current("alice"));
+  var json=new com.fasterxml.jackson.databind.ObjectMapper();
+  for(String credential:List.of("cvv2_987","sk_test_POS017Synthetic","4111-1111-1111-1111")){
+   var settingsBody=new com.saumya.pos.retail.BranchPolicyService.Settings(
+       before.name(),before.version(),true,before.upi(),credential,before.split(),before.days(),
+       before.cashRefunds(),before.invoiceRequired(),before.buyerDetailsRequired(),before.creditNotesEnabled(),before.currency(),"Synthetic verification fixture");
+   mvc.perform(post(settings).with(csrf()).with(user("alice").authorities(()->"POS_SETTINGS_MANAGE"))
+       .contentType("application/json").content(json.writeValueAsString(settingsBody)))
+       .andExpect(status().isBadRequest()).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString(credential))));
+   for(var supplied:List.of(
+       new com.saumya.pos.checkout.PaymentCheckoutService.Review(attempt.attemptId(),"CONFIRM",credential,"proof-123","Verified"),
+       new com.saumya.pos.checkout.PaymentCheckoutService.Review(attempt.attemptId(),"CONFIRM","terminal-123",credential,"Verified"),
+       new com.saumya.pos.checkout.PaymentCheckoutService.Review(attempt.attemptId(),"CONFIRM","terminal-123","proof-123",credential))){
+    mvc.perform(post(review).with(csrf()).with(bearer("manager","StaffPasswordForTests"))
+        .contentType("application/json").content(json.writeValueAsString(supplied)))
+        .andExpect(status().isBadRequest()).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString(credential))));
+   }
+   assertThat(logs.getAll()).doesNotContain(credential);
+  }
+  assertThat(as("alice",()->branchPolicies.current("alice"))).isEqualTo(before);
+  assertThat(db.queryForObject("SELECT COUNT(*) FROM branch_settings_events",Integer.class)).isZero();
+  assertThat(db.queryForObject("SELECT COUNT(*) FROM vendor_payment_attempts WHERE id=? AND provider_reference=? AND evidence_reference IS NULL AND review_reason IS NULL AND state='PENDING_VERIFICATION'",Integer.class,attempt.attemptId(),attempt.reference())).isEqualTo(1);
+  assertThat(db.queryForObject("SELECT COUNT(*) FROM pos_audit WHERE action='TERMINAL_TENDER_CONFIRM'",Integer.class)).isZero();
+  var report=as("manager",()->payments.reviewStatus("manager",draft.id(),attempt.attemptId()));
+  assertThat(report.reference()).isEqualTo(attempt.reference());
+  assertThat(report.evidenceReference()).isNull();
+  assertThat(report.reviewReason()).isNull();
  }
  @Test void posCardPaymentIssuesReceiptWithoutIncreasingCashDrawer(){
   enableTerminal();
@@ -932,7 +1119,7 @@ class PosTest {
   assertThatThrownBy(()->as("alice", () -> tenderReviews.review("alice",draft.id(),terminalReview(attempt.attemptId(),"CONFIRM"))));
   as("manager", () -> tenderReviews.review("manager",draft.id(),terminalReview(attempt.attemptId(),"CONFIRM")));var receipt=as("alice", () -> receiptReader.receipt(a,draft.id()));assertThat(receipt.get("payment_method")).isEqualTo("CARD");assertThat(receipt.get("payment_reference")).isEqualTo("terminal-result-123");assertThat(receipt.get("cash_received")).isEqualTo(new BigDecimal("0.00"));assertThat(asScope(a, () -> service.reconciliation(a,session)).expectedCash()).isEqualByComparingTo("50");
   assertThat(db.queryForObject("SELECT COUNT(*) FROM customer_profiles",Integer.class)).isZero();
-  assertThatThrownBy(()->new org.springframework.transaction.support.TransactionTemplate(transactions).executeWithoutResult(tx->returnSaleAccess.cashSale(1,1,draft.id()))).isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
+  assertThatThrownBy(()->new org.springframework.transaction.support.TransactionTemplate(transactions).executeWithoutResult(tx->returnSaleAccess.cashSale(1,1,draft.id(),false,null))).isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
  }
 
  @Test void independentTenderSupervisorCanFinalizeWithoutSaleCreatePermission(){
@@ -1069,6 +1256,25 @@ class PosTest {
   assertThat(db.queryForObject("SELECT COUNT(*) FROM pos_sessions WHERE tenant_id=1 AND register_id=1 AND state IN ('OPEN','CLOSING')",Integer.class)).isEqualTo(1);
  }
 
+ @Test void concurrentDifferentRegisterOpensRequireTheMultiRegisterGrant() throws Exception {
+  removeAssignedRolePermission("alice","POS_SESSION_OPEN_MULTIPLE");
+  asScope(a,()->service.close(a,session,new BigDecimal("50")));
+  update("INSERT INTO registers VALUES(3,1,1)");
+  assignRegister("alice",1,1,3);
+  var ready=new CountDownLatch(2);
+  try(var pool=Executors.newFixedThreadPool(2)){
+   var results=List.of(1L,3L).stream().map(register->pool.submit(()->{
+    ready.countDown();
+    if(!ready.await(10,TimeUnit.SECONDS))throw new AssertionError("Shift workers did not start");
+    try{
+     asScope(a,()->service.open(a,new PosService.OpenSession(register,BigDecimal.TEN)));
+     return 200;
+    }catch(org.springframework.web.server.ResponseStatusException denied){return denied.getStatusCode().value();}
+   })).toList();
+   assertThat(List.of(results.get(0).get(),results.get(1).get())).containsExactlyInAnyOrder(200,403);
+  }
+  assertThat(db.queryForObject("SELECT COUNT(*) FROM pos_sessions WHERE tenant_id=1 AND cashier='alice' AND state IN ('OPEN','CLOSING')",Integer.class)).isEqualTo(1);
+ }
  @Test void databaseRejectsCrossBranchSessionAndOrderRelationships(){
   var draft=as("alice",()->checkout.pos("alice","p005-cross-branch",posDraft()));
   assertThatThrownBy(()->update("UPDATE pos_sessions SET branch_id=2 WHERE tenant_id=1 AND id=?",session))
@@ -1104,6 +1310,42 @@ class PosTest {
   assertThatThrownBy(()->as("alice",()->stock.atBranchForPos(1,1,1)))
     .isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
   assertThat(db.queryForObject("SELECT quantity FROM inventory WHERE tenant_id=1 AND branch_id=1 AND product_id=1",Integer.class)).isEqualTo(quantity);
+ }
+
+ @Test void firstRegisterRequiresAnActiveStockLocationButNoExistingRegisterAssignment() throws Exception {
+  String path = "/api/v1/vendor/pos/registers";
+  String create = "{\"reason\":\"First till for this outlet\"}";
+  var admin = user("bob").authorities(()->"POS_VIEW", ()->"POS_SETTINGS_MANAGE");
+  update("DELETE FROM employee_register_assignments WHERE tenant_id=2 AND username='bob'");
+  update("DELETE FROM registers WHERE tenant_id=2");
+  update("UPDATE pos_stock_locations SET active=FALSE WHERE tenant_id=2 AND branch_id=2");
+
+  mvc.perform(post(path).with(admin).with(csrf()).contentType("application/json").content(create))
+      .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("POS_STOCK_LOCATION_REQUIRED"));
+  mvc.perform(get("/api/v1/vendor/pos/sessions/active").with(admin))
+      .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("POS_STOCK_LOCATION_REQUIRED"));
+  assertThat(db.queryForObject("SELECT COUNT(*) FROM registers WHERE tenant_id=2", Integer.class)).isZero();
+  assertThat(db.queryForObject("SELECT COUNT(*) FROM branch_settings_events WHERE tenant_id=2", Integer.class)).isZero();
+
+  update("UPDATE pos_stock_locations SET active=TRUE WHERE tenant_id=2 AND branch_id=2");
+  mvc.perform(post(path).with(admin).with(csrf()).contentType("application/json").content(create))
+      .andExpect(status().isOk()).andExpect(jsonPath("$.id").isNumber());
+  long register = db.queryForObject("SELECT id FROM registers WHERE tenant_id=2 AND branch_id=2", Long.class);
+  assertThat(db.queryForObject("SELECT COUNT(*) FROM pos_audit WHERE tenant_id=2 AND action='REGISTER_CREATE'",
+      Integer.class)).isEqualTo(1);
+  var cashier = user("bob").authorities(()->"POS_VIEW", ()->"POS_SESSION_OPEN");
+  mvc.perform(get(path).with(cashier)).andExpect(status().isForbidden())
+      .andExpect(jsonPath("$.code").value("POS_REGISTER_ASSIGNMENT_REQUIRED"));
+  var open = "{\"registerId\":" + register + ",\"openingFloat\":0}";
+  mvc.perform(post("/api/v1/vendor/pos/sessions").with(cashier).with(csrf())
+      .contentType("application/json").content(open)).andExpect(status().isNotFound());
+  assertThat(db.queryForObject("SELECT COUNT(*) FROM pos_sessions WHERE tenant_id=2", Integer.class)).isZero();
+
+  assignRegister("bob",2,2,register);
+  mvc.perform(post("/api/v1/vendor/pos/sessions").with(cashier).with(csrf())
+      .contentType("application/json").content(open)).andExpect(status().isOk());
+  assertThat(db.queryForObject("SELECT branch_id FROM pos_sessions WHERE tenant_id=2 AND cashier='bob'",
+      Long.class)).isEqualTo(2L);
  }
 
  @Test void inventoryReservationConsumeAndReleaseRecheckLiveSessionAndRegisterAssignment(){
@@ -1167,7 +1409,9 @@ class PosTest {
   assertThatThrownBy(()->asScope(cashier,()->service.reopen(cashier,session,new PosService.ReopenSession(BigDecimal.TEN,"Supervisor approved reopen"))))
     .isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
   var manager=supervisor("manager");
-  Map<String,Object> reopened=asScope(manager,()->service.reopen(manager,session,new PosService.ReopenSession(new BigDecimal("20"),"Drawer inspected and approved")));
+  var request=new PosService.ReopenSession(new BigDecimal("20"),"Drawer inspected and approved",UUID.randomUUID());
+  Map<String,Object> reopened=asScope(manager,()->service.reopen(manager,session,request));
+  assertThat(asScope(manager,()->service.reopen(manager,session,request))).isEqualTo(reopened);
   String newSession=(String)reopened.get("id");
   assertThat(newSession).isNotEqualTo(session);
   assertThat(db.queryForObject("SELECT state FROM pos_sessions WHERE id=?",String.class,session)).isEqualTo("CLOSED");
@@ -1175,6 +1419,12 @@ class PosTest {
   assertThat(db.queryForObject("SELECT cashier FROM pos_sessions WHERE id=?",String.class,newSession)).isEqualTo("manager");
   assertThat(db.queryForObject("SELECT register_id FROM pos_sessions WHERE id=?",Long.class,newSession)).isEqualTo(1L);
   assertThat(db.queryForObject("SELECT COUNT(*) FROM vendor_access_audit_events WHERE tenant_id=1 AND resource_id=? AND reason=?",Integer.class,newSession,"Drawer inspected and approved")).isEqualTo(1);
+  assertThat(db.queryForObject("SELECT correlation_id FROM vendor_access_audit_events WHERE resource_id=? AND action='SESSION_REOPENED'",String.class,newSession))
+    .isEqualTo(session+":"+request.requestId());
+  asScope(manager,()->service.close(manager,newSession,new BigDecimal("20")));
+  assertThat(asScope(manager,()->service.reopen(manager,session,request))).isEqualTo(reopened);
+  assertThatThrownBy(()->asScope(manager,()->service.reopen(manager,session,new PosService.ReopenSession(BigDecimal.ZERO,request.reason(),request.requestId()))))
+    .isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
   assertThatThrownBy(()->asScope(a,()->service.cashMovement(a,session,"closed-till",movement(PosService.MovementType.CASH_IN,"1","Closed drawer"))))
     .isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
  }
@@ -1395,6 +1645,38 @@ class PosTest {
   employee(name,1,1);
   return new PosService.Scope(1,1,name);
  }
+ @Test void managerDrawerReviewRequiresBothAssignmentsAndAuditsOnlySuccessfulReads() throws Exception {
+  var manager=supervisor("drawer-manager");
+  String path="/api/v1/vendor/pos/sessions/"+session+"/drawer-review";
+  update("INSERT INTO branches(id,tenant_id,name) VALUES(3,1,'Other review branch')");
+  update("INSERT INTO registers VALUES(3,1,3)");
+  employee("review-other-branch",1,3);
+
+  for(String other:List.of("bob","review-other-branch"))
+   mvc.perform(get(path).with(user(other).authorities(()->"POS_VIEW",()->"POS_REPORT_VIEW")))
+       .andExpect(status().isNotFound());
+  mvc.perform(get(path).with(user(manager.cashier()).authorities(()->"POS_VIEW")))
+      .andExpect(status().isForbidden());
+  assertThat(asScope(manager,()->service.reviewDrawer(manager,session)).drawer().expectedCash()).isEqualByComparingTo("50");
+  mvc.perform(get(path).with(user(manager.cashier()).authorities(()->"POS_VIEW",()->"POS_REPORT_VIEW")))
+      .andExpect(status().isOk()).andExpect(jsonPath("$.cashier").value("alice"))
+      .andExpect(jsonPath("$.registerId").value(1)).andExpect(jsonPath("$.drawer.sessionId").value(session));
+
+  update("DELETE FROM employee_register_assignments WHERE tenant_id=1 AND username=? AND register_id=1",manager.cashier());
+  mvc.perform(get(path).with(user(manager.cashier()).authorities(()->"POS_VIEW",()->"POS_REPORT_VIEW")))
+      .andExpect(status().isNotFound());
+  assignRegister(manager.cashier(),1,1,1);
+  update("DELETE FROM employee_register_assignments WHERE tenant_id=1 AND username='alice' AND register_id=1");
+  mvc.perform(get(path).with(user(manager.cashier()).authorities(()->"POS_VIEW",()->"POS_REPORT_VIEW")))
+      .andExpect(status().isNotFound());
+  var reads=db.queryForList("SELECT tenant_id,actor,resource_id FROM pos_audit WHERE action='SUPERVISOR_DRAWER_VIEW'");
+  assertThat(reads).hasSize(2).allSatisfy(row->{
+   assertThat(((Number)row.get("tenant_id")).longValue()).isEqualTo(1);
+   assertThat(row.get("actor")).isEqualTo(manager.cashier());
+   assertThat(row.get("resource_id")).isEqualTo(session);
+  });
+ }
+
  @Test void discrepancyRequiresReasonAndFreezesTheCountAndRegister(){
   assertThatThrownBy(()->asScope(a, () -> service.close(a,session,BigDecimal.ZERO," ")));
   assertThat(asScope(a, () -> service.closeStatus(a,session)).state()).isEqualTo("OPEN");
@@ -2273,12 +2555,268 @@ class PosTest {
   return (String)as("manager",()->service.open(new PosService.Scope(1,1,"manager"),new PosService.OpenSession(3,new BigDecimal(floatAmount)))).get("id");
  }
  com.saumya.pos.returns.CashRefundService.Pay refundPay(String returned,String paying){
-  var q=as("manager", () -> refunds.quote(returned,paying));
+  var q=as("manager", () -> refunds.quote(returned,paying,false));
   return new com.saumya.pos.returns.CashRefundService.Pay(returned,paying,"Independent cash handover",q.quoteHash(),"CASH_HANDED_TO_BUYER");
  }
+ @org.junit.jupiter.params.ParameterizedTest
+ @org.junit.jupiter.params.provider.ValueSource(strings={"CARD","UPI"})
+ void inspectedTerminalReturnCannotBeRefundedFromCashDrawer(String method){
+  enableReturns();
+  enableTerminal();
+  var sale=as("alice",()->checkout.pos("alice","terminal-refund-original",posDraft()));
+  var tender=terminal("alice",sale.id(),method);
+  as("manager",()->tenderReviews.review("manager",sale.id(),terminalReview(tender.attemptId(),"CONFIRM")));
+  var returned=as("alice",()->returns.create("terminal-refund-intake",returnRequest(sale.id(),1)));
+  as("manager",()->returns.review(returned.id(),approveReturn()));
+  as("manager",()->returns.inspect(returned.id(),inspectReturn("DAMAGED","QUARANTINE")));
+  String paying=refundSession("200");
+  update("UPDATE branches SET cash_refunds_enabled=TRUE WHERE id=1");
+  var command=new com.saumya.pos.returns.CashRefundService.Pay(returned.id(),paying,
+      "Cash must not substitute for the original tender","0".repeat(64),"CASH_HANDED_TO_BUYER");
+
+  assertThatThrownBy(()->as("manager",()->refunds.quote(returned.id(),paying,false)))
+      .isInstanceOfSatisfying(org.springframework.web.server.ResponseStatusException.class,
+          error->assertThat(error.getStatusCode().value()).isEqualTo(404));
+  assertThatThrownBy(()->as("manager",()->refunds.pay("terminal-cash-denied",command)))
+      .isInstanceOfSatisfying(org.springframework.web.server.ResponseStatusException.class,
+          error->assertThat(error.getStatusCode().value()).isEqualTo(404));
+  assertThat(as("manager",()->service.reconciliation(new PosService.Scope(1,1,"manager"),paying)).expectedCash())
+      .isEqualByComparingTo("200");
+  assertThat(as("alice",()->returns.get(returned.id())).refundStatus()).isEqualTo("NOT_INITIATED");
+  assertThat(as("alice",()->payments.tenderStatus("alice",sale.id())).orderStatus()).isEqualTo("PAID");
+ }
+
+ @org.junit.jupiter.params.ParameterizedTest
+ @org.junit.jupiter.params.provider.CsvSource({"CARD,false","UPI,false","CARD,true","UPI,true"})
+ void originalTenderRefundSimulationIsBoundToConfirmedTenderAndDoesNotDebitCash(String method,boolean split){
+  enableReturns();
+  enableTerminal();
+  var request=new CheckoutService.PosDraft(session,List.of(new CheckoutService.Item(1,1)),false,null,null);
+  var sale=as("alice",()->checkout.pos("alice","mock-refund-original",request));
+  if(split){
+   update("UPDATE branches SET split_tender_enabled=TRUE WHERE id=1");
+   as("alice",()->payments.tender("alice",sale.id(),"mock-refund-split-cash",
+       new com.saumya.pos.checkout.PaymentCheckoutService.TenderRequest("CASH",new BigDecimal("40"),new BigDecimal("40"))));
+  }
+  var tender=terminal("alice",sale.id(),method);
+  as("manager",()->tenderReviews.review("manager",sale.id(),terminalReview(tender.attemptId(),"CONFIRM")));
+  var returned=as("alice",()->returns.create("mock-refund-intake",returnRequest(sale.id(),1)));
+  as("manager",()->returns.review(returned.id(),approveReturn()));
+  as("manager",()->returns.inspect(returned.id(),inspectReturn("DAMAGED","QUARANTINE")));
+  String paying=refundSession("200");
+  if(split){
+   assertThatThrownBy(()->as("manager",()->refunds.quote(returned.id(),paying,true)))
+       .isInstanceOfSatisfying(org.springframework.web.server.ResponseStatusException.class,
+           error->assertThat(error.getStatusCode().value()).isEqualTo(404));
+
+   // Block the execution endpoint as well as preview: a caller must not bypass
+   // the unsupported split-refund allocation by submitting a fabricated quote hash.
+   var blockedExecution=new com.saumya.pos.returns.CashRefundService.Pay(returned.id(),paying,
+       "Split-tender original refunds remain blocked","a".repeat(64),"SIMULATE_ORIGINAL_TENDER");
+   assertThatThrownBy(()->as("manager",()->refunds.pay("mock-refund-split-blocked",blockedExecution)))
+       .isInstanceOfSatisfying(org.springframework.web.server.ResponseStatusException.class,
+           error->assertThat(error.getStatusCode().value()).isEqualTo(404));
+
+   assertThat(as("alice",()->returns.get(returned.id())).refundStatus()).isEqualTo("NOT_INITIATED");
+   assertThat(as("alice",()->payments.tenderStatus("alice",sale.id())).orderStatus()).isEqualTo("PAID");
+   assertThat(as("manager",()->service.reconciliation(new PosService.Scope(1,1,"manager"),paying)).expectedCash())
+       .isEqualByComparingTo("200");
+   assertThat(db.queryForObject("SELECT COUNT(*) FROM pos_cash_refunds",Integer.class)).isZero();
+   return;
+  }
+  var quote=as("manager",()->refunds.quote(returned.id(),paying,true));
+  var command=new com.saumya.pos.returns.CashRefundService.Pay(returned.id(),paying,
+      "Simulate on original merchant tender",quote.quoteHash(),"SIMULATE_ORIGINAL_TENDER");
+
+  var simulated=as("manager",()->refunds.pay("mock-refund-once",command));
+  assertThat(simulated.method()).isEqualTo(method);
+  assertThat(simulated.status()).isEqualTo("MOCK_REFUNDED");
+  assertThat(simulated.amount()).isEqualByComparingTo("110");
+  assertThat(as("manager",()->refunds.pay("mock-refund-once",command)).id()).isEqualTo(simulated.id());
+  assertThat(db.queryForObject("SELECT original_payment_attempt FROM pos_cash_refunds WHERE id=?",
+      String.class,simulated.id())).isEqualTo(tender.attemptId());
+  assertThat(as("manager",()->service.reconciliation(new PosService.Scope(1,1,"manager"),paying)).expectedCash())
+      .isEqualByComparingTo("200");
+  assertThat(as("alice",()->payments.tenderStatus("alice",sale.id())).orderStatus()).isEqualTo("PAID");
+ }
+
+ @org.junit.jupiter.params.ParameterizedTest
+ @org.junit.jupiter.params.provider.ValueSource(strings={"CARD","UPI"})
+ void persistedSupervisorNeedsSeparateManualVerificationGrantForOriginalTenderRefund(String method){
+  enableReturns();
+  enableTerminal();
+  var sale=as("alice",()->checkout.pos("alice","persisted-manual-refund-"+method,posDraft()));
+  var tender=terminal("alice",sale.id(),method);
+  as("manager",()->tenderReviews.review("manager",sale.id(),terminalReview(tender.attemptId(),"CONFIRM")));
+  var returned=as("alice",()->returns.create("persisted-manual-refund-return",returnRequest(sale.id(),1)));
+  as("manager",()->returns.review(returned.id(),approveReturn()));
+  as("manager",()->returns.inspect(returned.id(),inspectReturn("DAMAGED","QUARANTINE")));
+  String paying=refundSession("200");
+
+  var baseRefundPermissions=List.of("POS_REFUND_VIEW","POS_REFUND_APPROVE","POS_REFUND_CASH_RECORD");
+  assertThat(effectivePermissions("manager")).containsAll(baseRefundPermissions)
+      .contains("POS_TENDER_MANUAL_VERIFY");
+  removeAssignedRolePermission("manager","POS_TENDER_MANUAL_VERIFY");
+  assertThat(effectivePermissions("manager")).containsAll(baseRefundPermissions)
+      .doesNotContain("POS_TENDER_MANUAL_VERIFY");
+
+  int refundRowsBefore=db.queryForObject(
+      "SELECT COUNT(*) FROM pos_cash_refunds WHERE tenant_id=1 AND return_id=?",
+      Integer.class,returned.id());
+  int returnEventsBefore=db.queryForObject(
+      "SELECT COUNT(*) FROM pos_return_events WHERE tenant_id=1 AND return_id=?",
+      Integer.class,returned.id());
+  var blockedExecution=new com.saumya.pos.returns.CashRefundService.Pay(returned.id(),paying,
+      "Persisted role lacks original-tender manual verification","a".repeat(64),"SIMULATE_ORIGINAL_TENDER");
+
+  assertThatThrownBy(()->as("manager",()->refunds.quote(returned.id(),paying,true)))
+      .isInstanceOfSatisfying(org.springframework.web.server.ResponseStatusException.class,
+          error->assertThat(error.getStatusCode().value()).isEqualTo(403));
+  assertThatThrownBy(()->as("manager",()->refunds.pay("persisted-manual-refund-denied-"+method,blockedExecution)))
+      .isInstanceOfSatisfying(org.springframework.web.server.ResponseStatusException.class,
+          error->assertThat(error.getStatusCode().value()).isEqualTo(403));
+
+  assertThat(db.queryForObject(
+      "SELECT COUNT(*) FROM pos_cash_refunds WHERE tenant_id=1 AND return_id=?",
+      Integer.class,returned.id())).isEqualTo(refundRowsBefore);
+  assertThat(db.queryForObject(
+      "SELECT COUNT(*) FROM pos_return_events WHERE tenant_id=1 AND return_id=?",
+      Integer.class,returned.id())).isEqualTo(returnEventsBefore);
+  assertThat(as("alice",()->returns.get(returned.id())).refundStatus()).isEqualTo("NOT_INITIATED");
+  assertThat(db.queryForObject("SELECT status FROM orders WHERE tenant_id=1 AND id=?",
+      String.class,sale.id())).isEqualTo("PAID");
+  assertThat(as("manager",()->service.reconciliation(new PosService.Scope(1,1,"manager"),paying)).expectedCash())
+      .isEqualByComparingTo("200");
+ }
+
+ @org.junit.jupiter.params.ParameterizedTest
+ @org.junit.jupiter.params.provider.CsvSource({"60,-44,false","100,0,false","120,22,false","60,-44,true"})
+ void mockExchangeSettlesDifferenceAndIssuesExactlyOneReceipt(int unitPrice,int difference,boolean originalTerminal) throws Exception {
+  String returned;
+  if(originalTerminal){
+   enableReturns();
+   enableTerminal();
+   var originalDraft=as("alice",()->checkout.pos("alice","exchange-original-card",
+       new CheckoutService.PosDraft(session,List.of(new CheckoutService.Item(1,1)),false,null,null)));
+   var attempt=terminal("alice",originalDraft.id(),"CARD");
+   as("manager",()->tenderReviews.review("manager",originalDraft.id(),terminalReview(attempt.attemptId(),"CONFIRM")));
+   var returnedCase=as("alice",()->returns.create("exchange-original-card-return",returnRequest(originalDraft.id(),1)));
+   as("manager",()->returns.review(returnedCase.id(),approveReturn()));
+   as("manager",()->returns.inspect(returnedCase.id(),inspectReturn("DAMAGED","QUARANTINE")));
+   returned=returnedCase.id();
+  }else returned=inspectedRefundReturn();
+  String paying=refundSession("200");
+  update("UPDATE branches SET cash_refunds_enabled=TRUE WHERE id=1");
+  update("INSERT INTO products(id,tenant_id,sku,name,price,tax_rate,published) VALUES(3,1,'REPLACE','Replacement panel',?,10,TRUE)",unitPrice);
+  update("INSERT INTO inventory(tenant_id,branch_id,product_id,quantity) VALUES(1,1,3,1)");
+  var current=as("manager",()->refunds.quote(returned,paying,originalTerminal));
+  var hold=new com.saumya.pos.returns.CashRefundService.Pay(returned,paying,"Hold replacement",
+      current.quoteHash(),"RESERVE_EXCHANGE",new com.saumya.pos.returns.CashRefundService.ExchangeReservation(
+          "REPLACE",1,originalTerminal,BigDecimal.valueOf(110+difference)));
+  String path="/api/v1/vendor/pos/refunds";
+  var actor=bearer("manager","StaffPasswordForTests");
+  var result=mvc.perform(post(path).with(csrf()).with(actor).header("Idempotency-Key","mock-exchange-hold")
+      .contentType("application/json").content(json.writeValueAsString(hold))).andExpect(status().isOk())
+      .andReturn().getResponse();
+  String id=json.readTree(result.getContentAsString()).get("id").asText();
+  var settle=new com.saumya.pos.returns.CashRefundService.Pay(returned,paying,"Simulation",
+      current.quoteHash(),"SETTLE_EXCHANGE_MOCK",null,
+      new com.saumya.pos.returns.CashRefundService.ExchangeSettlement(id,BigDecimal.valueOf(difference),originalTerminal));
+  var mismatched=new com.saumya.pos.returns.CashRefundService.Pay(returned,paying,"Simulation",
+      current.quoteHash(),"SETTLE_EXCHANGE_MOCK",null,
+      new com.saumya.pos.returns.CashRefundService.ExchangeSettlement(id,BigDecimal.valueOf(difference+1),originalTerminal));
+  mvc.perform(post(path).with(csrf()).with(actor).header("Idempotency-Key","wrong-exchange-difference")
+      .contentType("application/json").content(json.writeValueAsString(mismatched))).andExpect(status().isConflict());
+  assertThat(db.queryForObject("SELECT reserved FROM inventory WHERE tenant_id=1 AND product_id=3",Integer.class)).isEqualTo(1);
+
+  for(int replay=0;replay<2;replay++){
+   mvc.perform(post(path).with(csrf()).with(actor).header("Idempotency-Key","mock-exchange-settle")
+       .contentType("application/json").content(json.writeValueAsString(settle)))
+       .andExpect(status().isOk()).andExpect(jsonPath("$.id").value(id))
+       .andExpect(jsonPath("$.exchange_return_id").value(returned)).andExpect(jsonPath("$.exchange_credit").value(110))
+       .andExpect(jsonPath("$.exchange_difference").value(difference)).andExpect(jsonPath("$.receipt_number").value(2))
+       .andExpect(jsonPath("$.payment_mode").value("MOCK")).andExpect(jsonPath("$.cash_received").value(0));
+  }
+  assertThat(db.queryForObject("SELECT COUNT(*) FROM inventory_ledger WHERE order_id=?",Integer.class,id)).isEqualTo(1);
+  assertThat(db.queryForObject("SELECT COUNT(*) FROM pos_cash_refunds",Integer.class)).isZero();
+  assertThat(as("manager",()->service.reconciliation(new PosService.Scope(1,1,"manager"),paying)).expectedCash())
+      .isEqualByComparingTo("200");
+  assertThatThrownBy(()->as("manager",()->refunds.quote(returned,paying,originalTerminal)))
+      .hasMessageContaining("already been used for an exchange");
+ }
+
+ @Test void exchangeHoldReservesReplacementAndBlocksOrdinaryTenderAndReleasesOnCancel() throws Exception {
+  String returned=inspectedRefundReturn(), paying=refundSession("200");
+  update("UPDATE branches SET cash_refunds_enabled=TRUE WHERE id=1");
+  update("INSERT INTO products(id,tenant_id,sku,name,price,tax_rate,published) VALUES(3,1,'REPLACE','Replacement panel',60,10,TRUE)");
+  update("INSERT INTO inventory(tenant_id,branch_id,product_id,quantity) VALUES(1,1,3,2)");
+  var current=as("manager",()->refunds.quote(returned,paying,false));
+  var payload=new com.saumya.pos.returns.CashRefundService.Pay(returned,paying,"Hold replacement",
+      current.quoteHash(),"RESERVE_EXCHANGE",new com.saumya.pos.returns.CashRefundService.ExchangeReservation(
+          "REPLACE",2,false,new BigDecimal("132.00")));
+  var stale=new com.saumya.pos.returns.CashRefundService.Pay(returned,paying,"Hold replacement",
+      current.quoteHash(),"RESERVE_EXCHANGE",new com.saumya.pos.returns.CashRefundService.ExchangeReservation(
+          "REPLACE",2,false,new BigDecimal("130.00")));
+  String path="/api/v1/vendor/pos/refunds";
+  var actor=bearer("manager","StaffPasswordForTests");
+  mvc.perform(post(path).with(csrf()).with(actor).header("Idempotency-Key","exchange-stale-test")
+      .contentType("application/json").content(json.writeValueAsString(stale))).andExpect(status().isConflict());
+  assertThat(db.queryForObject("SELECT reserved FROM inventory WHERE tenant_id=1 AND product_id=3",Integer.class)).isZero();
+
+  var response=mvc.perform(post(path).with(csrf()).with(actor).header("Idempotency-Key","exchange-hold-test")
+      .contentType("application/json").content(json.writeValueAsString(payload)))
+      .andExpect(status().isOk()).andExpect(jsonPath("$.exchangeReturnId").value(returned))
+      .andExpect(jsonPath("$.total").value(132)).andExpect(jsonPath("$.paymentAvailable").value(false))
+      .andReturn().getResponse();
+  String id=json.readTree(response.getContentAsString()).get("id").asText();
+  mvc.perform(post(path).with(csrf()).with(actor).header("Idempotency-Key","exchange-hold-test")
+      .contentType("application/json").content(json.writeValueAsString(payload)))
+      .andExpect(status().isOk()).andExpect(jsonPath("$.id").value(id));
+  mvc.perform(post(path).with(csrf()).with(actor).header("Idempotency-Key","exchange-hold-other-key")
+      .contentType("application/json").content(json.writeValueAsString(payload))).andExpect(status().isConflict());
+  assertThat(db.queryForObject("SELECT reserved FROM inventory WHERE tenant_id=1 AND product_id=3",Integer.class)).isEqualTo(2);
+  assertThatThrownBy(()->as("manager",()->checkout.finalizeCash("manager",id,new BigDecimal("132"))))
+      .hasMessageContaining("Exchange holds cannot be paid as ordinary sales");
+  assertThatThrownBy(()->as("manager",()->payments.tender("manager",id,"exchange-ordinary-tender",
+      new com.saumya.pos.checkout.PaymentCheckoutService.TenderRequest("CASH",new BigDecimal("132"),new BigDecimal("132")))))
+      .hasMessageContaining("Exchange holds cannot be paid as ordinary sales");
+  as("manager",()->checkout.cancelPos("manager",id,"Release exchange hold"));
+  assertThat(db.queryForObject("SELECT reserved FROM inventory WHERE tenant_id=1 AND product_id=3",Integer.class)).isZero();
+  assertThat(db.queryForObject("SELECT COUNT(*) FROM pos_cash_refunds",Integer.class)).isZero();
+  assertThat(db.queryForObject("SELECT receipt_number FROM orders WHERE id=?",Long.class,id)).isNull();
+ }
+
+ @Test void exchangeEstimateUsesPaidReturnValueAndScopedReplacementPriceWithoutWrites() throws Exception {
+  String returned=inspectedRefundReturn(), paying=refundSession("200");
+  update("UPDATE branches SET cash_refunds_enabled=TRUE WHERE id=1");
+  update("INSERT INTO products(id,tenant_id,sku,name,price,tax_rate,published) VALUES(3,1,'REPLACE','Replacement panel',60,10,TRUE)");
+  update("INSERT INTO inventory(tenant_id,branch_id,product_id,quantity) VALUES(1,1,3,2)");
+  String path="/api/v1/vendor/pos/refunds/quote/"+returned;
+  var authorised=user("manager").authorities(()->"POS_VIEW",()->"POS_REFUND_VIEW",()->"POS_REFUND_APPROVE",
+      ()->"POS_REFUND_CASH_RECORD",()->"POS_SALE_CREATE");
+
+  mvc.perform(get(path).param("sessionId",paying).param("replacementCode","REPLACE")
+      .param("replacementQuantity","2").with(authorised))
+      .andExpect(status().isOk()).andExpect(jsonPath("$.replacementTotal").value(132))
+      .andExpect(jsonPath("$.returnValue").value(110)).andExpect(jsonPath("$.difference").value(22));
+  mvc.perform(get(path).param("sessionId",paying).param("replacementCode","REPLACE")
+      .param("replacementQuantity","1").with(authorised))
+      .andExpect(status().isOk()).andExpect(jsonPath("$.difference").value(-44));
+  mvc.perform(get(path).param("sessionId",paying).param("replacementCode","REPLACE")
+      .param("replacementQuantity","3").with(authorised)).andExpect(status().isConflict());
+  mvc.perform(get(path).param("sessionId",paying).param("replacementCode","REPLACE")
+      .param("replacementQuantity","1").with(user("manager").authorities(()->"POS_VIEW",()->"POS_REFUND_VIEW",
+          ()->"POS_REFUND_APPROVE",()->"POS_REFUND_CASH_RECORD"))).andExpect(status().isForbidden());
+
+  assertThat(db.queryForObject("SELECT COUNT(*) FROM pos_cash_refunds",Integer.class)).isZero();
+  assertThat(db.queryForObject("SELECT COUNT(*) FROM orders",Integer.class)).isEqualTo(1);
+  assertThat(db.queryForObject("SELECT quantity-reserved FROM inventory WHERE tenant_id=1 AND branch_id=1 AND product_id=3",
+      Integer.class)).isEqualTo(2);
+ }
+
  @Test void cashRefundIsOnceOnlyAndDebitsPayingDrawerWithoutChangingOriginalSale(){
   String returned=inspectedRefundReturn(),paying=refundSession("200");
-  assertThatThrownBy(()->as("manager", () -> refunds.quote(returned,paying))).isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
+  assertThatThrownBy(()->as("manager", () -> refunds.quote(returned,paying,false))).isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
   update("UPDATE branches SET cash_refunds_enabled=TRUE WHERE id=1");
   var command=refundPay(returned,paying);var paid=as("manager", () -> refunds.pay("refund-once1",command));
   assertThat(paid.amount()).isEqualByComparingTo("110");assertThat(paid.items()).hasSize(1);
@@ -2294,11 +2832,11 @@ class PosTest {
  }
  @Test void cashRefundRejectsInsufficientFundsSelfApprovalAndTaxInvoice(){
   String returned=inspectedRefundReturn(),paying=refundSession("50");update("UPDATE branches SET cash_refunds_enabled=TRUE WHERE id=1");
-  assertThatThrownBy(()->as("alice", () -> refunds.quote(returned,session))).isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
-  var q=as("manager", () -> refunds.quote(returned,paying));assertThat(q.enoughCash()).isFalse();
+  assertThatThrownBy(()->as("alice", () -> refunds.quote(returned,session,false))).isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
+  var q=as("manager", () -> refunds.quote(returned,paying,false));assertThat(q.enoughCash()).isFalse();
   assertThatThrownBy(()->as("manager", () -> refunds.pay("refund-short",refundPay(returned,paying)))).isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
   update("UPDATE orders SET tax_invoice=TRUE");
-  assertThatThrownBy(()->as("manager", () -> refunds.quote(returned,paying))).isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
+  assertThatThrownBy(()->as("manager", () -> refunds.quote(returned,paying,false))).isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
   assertThat(db.queryForObject("SELECT COUNT(*) FROM pos_cash_refunds",Integer.class)).isZero();
  }
  @Test void concurrentRefundRetriesCreateOneImmutablePayment() throws Exception {
@@ -3820,7 +4358,7 @@ class PosTest {
     assertThat(db.queryForObject("SELECT COUNT(*) FROM vendor_roles WHERE template_key=?",Integer.class,template.key())).isZero();
     continue;
    }
-   long id=db.queryForObject("SELECT id FROM vendor_roles WHERE template_key=? AND template_version=1 AND tenant_id=1",Long.class,template.key());
+   long id=db.queryForObject("SELECT id FROM vendor_roles WHERE template_key=? AND template_version=? AND tenant_id=1",Long.class,template.key(),template.version());
    boolean initial=template.key().equals("VENDOR_ADMIN");
    String actor=initial?admin:target;
    if(!initial)as(admin,()->roleService.assignRoles(target,List.of(id),"Runtime template scenario"));
@@ -3880,6 +4418,38 @@ class PosTest {
   mvc.perform(get("/api/v1/vendor/pos/reports/sales").header("Authorization","Bearer "+token)
       .param("from","2026-11-01").param("to","2026-11-20").param("channel","ALL"))
     .andExpect(status().isOk());
+
+  // The peer receives the exact same persisted Accountant role in the same
+  // tenant and branch, but no active register assignment. Branch membership
+  // and POS_REPORT_VIEW alone must not grant the branch report selector.
+  String unassignedAccountant="finance.unassigned@saumya.demo.test";
+  String unassignedPassword="FinanceUnassigned2026!";
+  long unassignedUserId=db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM users",Long.class);
+  db.update("INSERT INTO users(id,username,password_hash,enabled) VALUES(?,?,?,TRUE)",
+    unassignedUserId,unassignedAccountant,encoder.encode(unassignedPassword));
+  db.update("INSERT INTO employees(username,tenant_id,branch_id,enabled) VALUES(?,910001,910001,TRUE)",
+    unassignedAccountant);
+  Long accountantRoleId=db.queryForObject("""
+    SELECT role_id FROM employee_role_assignments
+    WHERE tenant_id=910001 AND username=? AND active=TRUE
+    """,Long.class,accountant);
+  db.update("""
+    INSERT INTO employee_role_assignments(tenant_id,branch_id,username,role_id,active,assigned_by)
+    VALUES(910001,910001,?,?,TRUE,?)
+    """,unassignedAccountant,accountantRoleId,accountant);
+  assertThat(db.queryForObject("""
+    SELECT role_id FROM employee_role_assignments
+    WHERE tenant_id=910001 AND username=? AND active=TRUE
+    """,Long.class,unassignedAccountant)).isEqualTo(accountantRoleId);
+  assertThat(db.queryForObject("""
+    SELECT COUNT(*) FROM employee_register_assignments
+    WHERE tenant_id=910001 AND branch_id=910001 AND username=? AND active=TRUE
+    """,Integer.class,unassignedAccountant)).isZero();
+  String unassignedAccountantToken=demoToken(unassignedAccountant,unassignedPassword);
+  mvc.perform(get("/api/v1/vendor/pos/reports/sales")
+      .header("Authorization","Bearer "+unassignedAccountantToken)
+      .param("from","2026-11-01").param("to","2026-11-20").param("channel","ALL"))
+    .andExpect(status().isForbidden());
 
   int receiptsBefore=db.queryForObject("SELECT COUNT(*) FROM inventory_receipts WHERE tenant_id=910001",Integer.class);
   int ledgerBefore=db.queryForObject("SELECT COUNT(*) FROM inventory_ledger WHERE tenant_id=910001",Integer.class);
@@ -3992,6 +4562,71 @@ class PosTest {
     .andExpect(status().isForbidden());
  }
 
+ @Test void p006VendorWarrantyRegistrationIsTenantScopedOverPersistedHttpActor() throws Exception {
+  multiVendorDemo();
+  // Warranty rows/events are append-only in production; isolate this probe with rollback instead of DELETE cleanup.
+  var testTransaction=transactions.getTransaction(new org.springframework.transaction.support.DefaultTransactionDefinition());
+  try {
+
+  String customer="asha@customer.demo.test";
+  asCustomer(customer,()->marketplace.put(949001,new CartService.Item(910301,1)));
+  var cart=asCustomer(customer,()->marketplace.cart(949001));
+  var draft=asCustomer(customer,()->checkout.online(customer,"p006-warranty-tenant-order",
+      new CheckoutService.OnlineDraft(cart.id())));
+  var attempt=asCustomer(customer,()->payments.start(customer,draft.id(),"UPI"));
+  asCustomer(customer,()->payments.confirm(customer,draft.id(),attempt.attemptId()));
+
+  assertThat(db.queryForObject(
+      "SELECT COUNT(*) FROM orders WHERE tenant_id=910001 AND id=? AND sales_channel='ONLINE' AND status='PAID' AND customer_id IS NOT NULL",
+      Integer.class,draft.id())).isEqualTo(1);
+
+  java.time.LocalDate start=java.time.LocalDate.now(java.time.ZoneOffset.UTC);
+  String request=json.writeValueAsString(new com.saumya.pos.warranty.WarrantyController.RegisterRequest(
+      draft.id(),910301L,start,start.plusYears(5),"Five-year solar module warranty",
+      "Persisted-actor tenant ownership acceptance probe"));
+
+  String vendorAToken=demoToken("admin@saumya.demo.test","SaumyaAdmin2026!");
+  var registered=mvc.perform(post("/api/v1/vendor/warranties")
+      .header("Authorization","Bearer "+vendorAToken).with(csrf())
+      .contentType("application/json").content(request))
+    .andExpect(status().isCreated())
+    .andExpect(jsonPath("$.orderId").value(draft.id()))
+    .andExpect(jsonPath("$.productId").value(910301))
+    .andReturn();
+  long warrantyId=json.readTree(registered.getResponse().getContentAsString()).get("id").asLong();
+
+  assertThat(db.queryForObject(
+      "SELECT COUNT(*) FROM warranty_records WHERE tenant_id=910001 AND id=? AND order_id=? AND product_id=910301",
+      Integer.class,warrantyId,draft.id())).isEqualTo(1);
+  assertThat(db.queryForObject(
+      "SELECT COUNT(*) FROM warranty_events WHERE tenant_id=910001 AND warranty_id=? AND event_type='REGISTERED'",
+      Integer.class,warrantyId)).isEqualTo(1);
+
+  int vendorAEventsBeforeDenied=db.queryForObject(
+      "SELECT COUNT(*) FROM warranty_events WHERE tenant_id=910001",Integer.class);
+  String accountantToken=demoToken("finance@saumya.demo.test","SaumyaFinance2026!");
+  mvc.perform(post("/api/v1/vendor/warranties")
+      .header("Authorization","Bearer "+accountantToken).with(csrf())
+      .contentType("application/json").content(request))
+    .andExpect(status().isForbidden());
+  assertThat(db.queryForObject(
+      "SELECT COUNT(*) FROM warranty_events WHERE tenant_id=910001",Integer.class))
+    .isEqualTo(vendorAEventsBeforeDenied);
+
+  String vendorBToken=demoToken("admin@helio.demo.test","HelioAdmin2026!");
+  mvc.perform(post("/api/v1/vendor/warranties")
+      .header("Authorization","Bearer "+vendorBToken).with(csrf())
+      .contentType("application/json").content(request))
+    .andExpect(status().isNotFound());
+  assertThat(db.queryForObject(
+      "SELECT COUNT(*) FROM warranty_records WHERE tenant_id=920001 AND order_id=? AND product_id=910301",
+      Integer.class,draft.id())).isZero();
+  assertThat(db.queryForObject(
+      "SELECT COUNT(*) FROM warranty_events WHERE tenant_id=920001",Integer.class)).isZero();
+  } finally {
+    transactions.rollback(testTransaction);
+  }
+ }
  @Test void p006CashierHttpChecksSameBranchUnassignedRegisterAndForeignSession() throws Exception {
   multiVendorDemo();
   long secondRegister=db.queryForObject("SELECT COALESCE(MAX(id),0)+100 FROM registers WHERE tenant_id=930001 AND branch_id=930001",Long.class);
@@ -4000,6 +4635,30 @@ class PosTest {
   update("UPDATE employee_register_assignments SET active=FALSE,revoked_by='admin@lumina.demo.test',revoked_at=CURRENT_TIMESTAMP WHERE tenant_id=930001 AND username='cashier2@lumina.demo.test'");
   assignRegister("cashier2@lumina.demo.test",930001,930001,secondRegister);
 
+  // Add a second branch under the SAME tenant. A vendor employee's
+  // persisted tenant role must not widen their branch or assigned-register
+  // resource scope merely because the target resource shares the tenant.
+  long siblingBranch=db.queryForObject("SELECT COALESCE(MAX(id),0)+1000 FROM branches",Long.class);
+  long siblingRegister=db.queryForObject("SELECT COALESCE(MAX(id),0)+1000 FROM registers",Long.class);
+  update("INSERT INTO branches(id,tenant_id,name) VALUES(?,?,?)",siblingBranch,930001L,"Lumina secondary branch");
+  update("INSERT INTO registers(id,tenant_id,branch_id) VALUES(?,?,?)",siblingRegister,930001L,siblingBranch);
+  String siblingCashierName="cashier-branch-b@lumina.demo.test";
+  employee(siblingCashierName,930001,siblingBranch);
+  String siblingCashier=demoToken(siblingCashierName,"StaffPasswordForTests");
+
+  // Warehouses are branch-owned resources inside the same tenant. The
+  // branch-B actor has INVENTORY_VIEW but must not discover branch A's stock.
+  long branchAWarehouse=db.queryForObject("SELECT COALESCE(MAX(id),0)+1000 FROM warehouses",Long.class);
+  long branchBWarehouse=branchAWarehouse+1;
+  String warehouseInsert="""
+      INSERT INTO warehouses(id,tenant_id,branch_id,code,name,active,created_by,updated_by,created_at,updated_at)
+      VALUES(?,?,?,?,?,TRUE,?,?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)
+      """;
+  update(warehouseInsert,branchAWarehouse,930001L,930001L,"BRANCH-A","Branch A Warehouse",
+      "admin@lumina.demo.test","admin@lumina.demo.test");
+  update(warehouseInsert,branchBWarehouse,930001L,siblingBranch,"BRANCH-B","Branch B Warehouse",
+      siblingCashierName,siblingCashierName);
+
   String cashierOne=demoToken("cashier@lumina.demo.test","LuminaTill2026!");
   String cashierTwo=demoToken("cashier2@lumina.demo.test","StaffPasswordForTests");
   String sessionBody="{\"registerId\":930011,\"openingFloat\":0}";
@@ -4007,6 +4666,17 @@ class PosTest {
       .contentType("application/json").content(sessionBody))
     .andExpect(status().isOk()).andReturn();
   String sessionId=new com.fasterxml.jackson.databind.ObjectMapper().readTree(opened.getResponse().getContentAsString()).get("id").asText();
+
+  int warehousesBefore=db.queryForObject("SELECT COUNT(*) FROM warehouses WHERE tenant_id=930001",Integer.class);
+  mvc.perform(get("/api/v1/vendor/inventory/warehouses/"+branchBWarehouse+"/stock")
+      .header("Authorization","Bearer "+siblingCashier))
+    .andExpect(status().isOk());
+  mvc.perform(get("/api/v1/vendor/inventory/warehouses/"+branchAWarehouse+"/stock")
+      .header("Authorization","Bearer "+siblingCashier))
+    .andExpect(status().isNotFound());
+  assertThat(db.queryForObject("SELECT COUNT(*) FROM warehouses WHERE tenant_id=930001",Integer.class))
+    .as("branch-scoped warehouse reads must not mutate warehouse ownership rows")
+    .isEqualTo(warehousesBefore);
 
   int sessionsBefore=db.queryForObject("SELECT COUNT(*) FROM pos_sessions WHERE tenant_id=930001",Integer.class);
   mvc.perform(post("/api/v1/vendor/pos/sessions").header("Authorization","Bearer "+cashierTwo).with(csrf())
@@ -4017,11 +4687,23 @@ class PosTest {
   mvc.perform(post("/api/v1/vendor/pos/sessions").header("Authorization","Bearer "+cashierOne).with(csrf())
       .contentType("application/json").content("{\"registerId\":920011,\"openingFloat\":0}"))
     .andExpect(status().isNotFound());
+  // Same-tenant branch substitution is denied just like cross-tenant
+  // substitution. An actor with a valid role in branch A cannot open a
+  // branch B register, and a branch B cashier cannot read branch A's session.
+  mvc.perform(post("/api/v1/vendor/pos/sessions").header("Authorization","Bearer "+cashierOne).with(csrf())
+      .contentType("application/json").content("{\"registerId\":"+siblingRegister+",\"openingFloat\":0}"))
+    .andExpect(status().isNotFound());
+  mvc.perform(get("/api/v1/vendor/pos/sessions/"+sessionId).header("Authorization","Bearer "+siblingCashier))
+    .andExpect(status().isNotFound());
   assertThat(db.queryForObject("SELECT COUNT(*) FROM pos_sessions WHERE tenant_id=930001",Integer.class))
-    .as("wrong-register and wrong-branch session opens must not create a session").isEqualTo(sessionsBefore);
+    .as("same-branch unassigned, cross-tenant, and same-tenant cross-branch attempts must not create a session")
+    .isEqualTo(sessionsBefore);
 
   mvc.perform(post("/api/v1/vendor/pos/sessions").header("Authorization","Bearer "+cashierTwo).with(csrf())
       .contentType("application/json").content("{\"registerId\":"+secondRegister+",\"openingFloat\":0}"))
+    .andExpect(status().isOk());
+  mvc.perform(post("/api/v1/vendor/pos/sessions").header("Authorization","Bearer "+siblingCashier).with(csrf())
+      .contentType("application/json").content("{\"registerId\":"+siblingRegister+",\"openingFloat\":0}"))
     .andExpect(status().isOk());
  }
 
@@ -4473,6 +5155,9 @@ class PosTest {
   Long cashierRecoveryRegister=db.queryForObject("SELECT COALESCE(MAX(id),910011)+1 FROM registers WHERE tenant_id=910001 AND branch_id=910001",Long.class);
   update("INSERT INTO registers(id,tenant_id,branch_id) VALUES(?,910001,910001)",cashierRecoveryRegister);
   assignRegister(cashierName,910001,910001,cashierRecoveryRegister);
+  // This actor exercises opening a spare till while a seeded shift is active.
+  if(assignedRolePermissionCount(cashierName,"POS_SESSION_OPEN_MULTIPLE")==0)
+   addAssignedRolePermission(cashierName,"POS_SESSION_OPEN_MULTIPLE");
 
   // Finalize is a read of an already-paid sale in this sweep. Seed that sale
   // through the real checkout flow so the probe proves endpoint authorization
@@ -4532,6 +5217,8 @@ class PosTest {
   List<String> endpointFailures=new ArrayList<>();
   int negativeActorChecks=0,negativeActorFailures=0;
   List<String> negativeActorFailureDetails=new ArrayList<>();
+  int persistedRoleChecks=0,persistedRoleFailures=0;
+  List<String> persistedRoleFailureDetails=new ArrayList<>();
   int foreignResourceChecks=0,foreignResourceFailures=0;
   List<String> foreignResourceFailureDetails=new ArrayList<>();
   for(var entry:requestMappings.getHandlerMethods().entrySet()){
@@ -4661,6 +5348,33 @@ class PosTest {
       System.out.println("P002_ENDPOINT_WRONG_ACTOR|"+httpMethod.name()+"|"+route+"|"
           +actor+"->"+wrongActor+"|"+wrongStatus+"|"+(wrongStatus==403||wrongStatus==404?"PASS":"FAIL"));
      }
+     // Exercise the same protected endpoint with every persisted same-tenant
+     // vendor role that lacks the declared grants. These accounts are real
+     // employees and their role assignments are loaded from the database;
+     // they are not synthetic SecurityContext authorities. Keep each request
+     // isolated so a denial cannot leave business writes behind.
+     if(permissionGated&&!actor.startsWith("PLATFORM")&&!actor.equals("CUSTOMER")){
+      for(String roleActor:List.of("VENDOR_ADMIN","VENDOR_ADMIN_SUPERVISOR","SALES_MANAGER",
+          "INVENTORY_MANAGER","POS_CASHIER","ACCOUNTANT")){
+       if(roleActor.equals(actor)||matrixActorSatisfies(grants.getOrDefault(roleActor,Set.of()),policy.value()))continue;
+       request.with(servletRequest->{
+        servletRequest.removeHeader("Authorization");
+        servletRequest.addHeader("Authorization","Bearer "+tokens.get(roleActor));
+        return servletRequest;
+       });
+       var roleResponse=performInRollbackTransaction(request);
+       int roleStatus=roleResponse.getResponse().getStatus();
+       persistedRoleChecks++;
+       if(roleStatus!=403&&roleStatus!=404){
+        persistedRoleFailures++;
+        persistedRoleFailureDetails.add(roleActor+" "+httpMethod.name()+" "+route
+            +" policy="+policy.value()+" expected 403/404 but got "+roleStatus+" body="
+            +roleResponse.getResponse().getContentAsString());
+       }
+       System.out.println("P006_ENDPOINT_PERSISTED_ROLE|"+httpMethod.name()+"|"+route+"|"
+           +roleActor+"|"+roleStatus+"|"+(roleStatus==403||roleStatus==404?"PASS":"FAIL"));
+      }
+     }
      // Cross-tenant/customer resource probes use a real second persisted
      // identity with the same actor class and sufficient broad grants. Only
      // resource-selector routes are probed: collection endpoints are allowed
@@ -4754,6 +5468,10 @@ class PosTest {
   negativeActorFailureDetails.forEach(failure->System.out.println("P002_ENDPOINT_WRONG_ACTOR_FAILURE|"+failure));
   assertThat(negativeActorFailures).as("wrong persisted actor must be denied before endpoint business execution").isZero();
   System.out.println("P002_ENDPOINT_WRONG_ACTOR_SUMMARY|checks="+negativeActorChecks+"|failures="+negativeActorFailures+"|database=ROLLBACK_PER_PROBE");
+  assertThat(persistedRoleChecks).as("all underprivileged persisted vendor-role combinations must be exercised").isGreaterThan(100);
+  persistedRoleFailureDetails.forEach(failure->System.out.println("P006_ENDPOINT_PERSISTED_ROLE_FAILURE|"+failure));
+  assertThat(persistedRoleFailures).as("same-tenant persisted vendor roles without required grants must be denied").isZero();
+  System.out.println("P006_ENDPOINT_PERSISTED_ROLE_SUMMARY|checks="+persistedRoleChecks+"|failures="+persistedRoleFailures+"|database=ROLLBACK_PER_PROBE");
   assertThat(foreignResourceChecks).as("all resource-selector routes must be probed with a second persisted tenant/customer identity").isGreaterThan(10);
   foreignResourceFailureDetails.forEach(failure->System.out.println("P002_ENDPOINT_FOREIGN_RESOURCE_FAILURE|"+failure));
   assertThat(foreignResourceFailures).as("foreign tenant/customer resource selectors must return non-disclosing 403/404").isZero();

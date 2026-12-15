@@ -63,3 +63,85 @@ it('does not expose paid-refund recovery without POS_REFUND_VIEW',()=>{
  expect(screen.getByText('Calculate cash refund')).toBeTruthy();
  expect(screen.queryByText('Recover paid refund')).toBeNull();
 });
+
+it('submits an explicitly confirmed mock original-tender refund with no cash handover',async()=>{
+ const state=vi.mocked(useSession).getMockImplementation()!();
+ vi.mocked(useSession).mockReturnValue({...state,account:{...state.account!,permissions:[...state.account!.permissions,'POS_TENDER_MANUAL_VERIFY']}});
+ const simulated={...paid,method:'UPI',status:'MOCK_REFUNDED'};
+ vi.mocked(api).mockImplementation(async (_path,body)=>body?simulated:{...quote,drawerCash:0,message:'MOCK UPI original-tender refund. No funds move.'});
+ render(<CashRefunds {...props}/>);
+ fireEvent.change(screen.getByLabelText('Inspected return ID'),{target:{value:'return-1'}});
+ fireEvent.click(screen.getByLabelText('Simulate refund to the original UPI or card tender'));
+ fireEvent.click(screen.getByText('Calculate mock original-tender refund'));
+ await screen.findByText('MOCK UPI original-tender refund. No funds move.');
+ expect(api).toHaveBeenCalledWith('/refunds/quote/return-1?sessionId=shift-1&simulated=true');
+ fireEvent.change(screen.getByLabelText('Cash refund reason'),{target:{value:'Approved simulation'}});
+ expect((screen.getByText('Record mock original-tender refund') as HTMLButtonElement).disabled).toBe(true);
+ fireEvent.click(screen.getByLabelText('I approve this simulation. No funds will move.'));
+ fireEvent.click(screen.getByText('Record mock original-tender refund'));
+ await waitFor(()=>expect(props.onRecorded).toHaveBeenCalledWith(simulated));
+ expect(api).toHaveBeenCalledWith('/refunds',expect.objectContaining({confirmation:'SIMULATE_ORIGINAL_TENDER'}),expect.any(String));
+});
+
+it('estimates a replacement price difference without enabling refund submission in the preview',async()=>{
+ const state=vi.mocked(useSession).getMockImplementation()!();
+ vi.mocked(useSession).mockReturnValue({...state,account:{...state.account!,permissions:[...state.account!.permissions,'POS_SALE_CREATE']}});
+ vi.mocked(api).mockImplementation(async path=>path.includes('replacementCode=')
+  ?{replacementName:'Replacement panel',quantity:2,replacementTotal:132,returnValue:110,difference:22}:quote);
+ render(<CashRefunds {...props}/>);
+ await review();
+ fireEvent.click(screen.getByText('Estimate a replacement exchange'));
+ expect(screen.queryByText('Approve & record cash handover')).toBeNull();
+ fireEvent.change(screen.getByLabelText('Replacement SKU or barcode'),{target:{value:'REPLACE'}});
+ fireEvent.change(screen.getByLabelText('Replacement quantity'),{target:{value:'2'}});
+ fireEvent.click(screen.getByText('Calculate exchange difference'));
+ await screen.findByText('Estimated amount to collect');
+ expect(screen.getByText('22.00')).toBeTruthy();
+ expect(api).toHaveBeenLastCalledWith('/refunds/quote/return-1?sessionId=shift-1&simulated=false&replacementCode=REPLACE&replacementQuantity=2');
+ expect(props.onRecorded).not.toHaveBeenCalled();
+});
+
+it('finds an in-stock replacement by name and settles the server-calculated mock price difference',async()=>{
+ const state=vi.mocked(useSession).getMockImplementation()!();
+ vi.mocked(useSession).mockReturnValue({...state,account:{...state.account!,permissions:[...state.account!.permissions,'POS_SALE_CREATE','POS_SALE_CANCEL','POS_RECEIPT_VIEW']}});
+ const onExchangeReceipt=vi.fn();
+ vi.mocked(api).mockImplementation(async (path,body)=>{
+  if(path==='/refunds'){
+   if((body as {confirmation:string}).confirmation==='SETTLE_EXCHANGE_MOCK')
+    return {id:'replacement-hold',receipt_number:2,exchange_difference:-44,payment_mode:'MOCK'};
+   return {id:'replacement-hold',status:'DRAFT',expiresAt:'2026-12-12T09:00:00Z'};
+  }
+  if(path.startsWith('/catalogue?'))return {items:[{id:3,name:'Replacement panel',sku:'REPLACE',quantity:4}]};
+  if(path.includes('replacementCode='))return {replacementName:'Replacement panel',quantity:1,replacementTotal:66,returnValue:110,difference:-44,returnQuoteHash:quote.quoteHash};
+  return quote;
+ });
+ render(<CashRefunds {...props} onExchangeReceipt={onExchangeReceipt}/>);
+ await review();
+ fireEvent.click(screen.getByText('Estimate a replacement exchange'));
+ fireEvent.click(screen.getByText('Find replacement by name'));
+ fireEvent.change(screen.getByLabelText('Replacement product name'),{target:{value:'Replacement panel'}});
+ fireEvent.click(screen.getByText('Search replacement products'));
+ fireEvent.click(await screen.findByRole('button',{name:'Select Replacement panel (REPLACE)'}));
+ expect(api).toHaveBeenCalledWith('/catalogue?q=Replacement+panel&inStock=true&size=12');
+ expect(screen.getByLabelText<HTMLInputElement>('Replacement SKU or barcode').value).toBe('REPLACE');
+ fireEvent.click(screen.getByText('Calculate exchange difference'));
+ await screen.findByText('Estimated amount to refund');
+ expect(screen.getByText('44.00')).toBeTruthy();
+ expect(api).toHaveBeenLastCalledWith('/refunds/quote/return-1?sessionId=shift-1&simulated=false&replacementCode=REPLACE&replacementQuantity=1');
+ fireEvent.click(screen.getByRole('button',{name:'Reserve replacement stock'}));
+ await screen.findByText(/Replacement reservation replacement-hold/);
+ expect(api).toHaveBeenLastCalledWith('/refunds',expect.objectContaining({
+  confirmation:'RESERVE_EXCHANGE',quoteHash:quote.quoteHash,exchangeReservation:{
+   code:'REPLACE',quantity:1,simulated:false,replacementTotal:66,
+  },
+ }),expect.any(String));
+ const settle=screen.getByRole<HTMLButtonElement>('button',{name:'Settle mock exchange and open receipt'});
+ expect(settle.disabled).toBe(true);
+ fireEvent.click(screen.getByLabelText('Confirm mock exchange adjustment. No funds will move.'));
+ fireEvent.click(settle);
+ await waitFor(()=>expect(onExchangeReceipt).toHaveBeenCalledWith(expect.objectContaining({receipt_number:2,exchange_difference:-44})));
+ expect(api).toHaveBeenLastCalledWith('/refunds',expect.objectContaining({
+  confirmation:'SETTLE_EXCHANGE_MOCK',exchangeSettlement:{replacementOrderId:'replacement-hold',difference:-44,originalTerminal:false},
+ }),expect.any(String));
+ expect(props.onRecorded).not.toHaveBeenCalled();
+});

@@ -1,4 +1,4 @@
-import {render,screen,fireEvent,waitFor,cleanup} from '@testing-library/react';
+import {act,render,screen,fireEvent,waitFor,cleanup} from '@testing-library/react';
 import {afterEach,beforeEach,expect,it,vi} from 'vitest';
 import App from './App';
 import {api,ApiError,vendorApi} from './api';
@@ -58,14 +58,14 @@ it('clears a closed saved session without reopening it and offers authorized ses
  expect(screen.queryByLabelText('Movement amount')).toBeNull();
  expect(vi.mocked(api).mock.calls.some(call=>call[0].endsWith('/resume'))).toBe(false);
 });
-it('retains unresolved sale details through a failed saved-session check and a denied retry',async()=>{
+it.each([403,409])('retains unresolved sale details after a failed session check and retry HTTP %s',async(status)=>{
  const attempt={key:'old-sale-key',body:{sessionId:'session',items:[{productId:1,quantity:1}],cashReceived:'10',invoiceRequested:false}};
  sessionStorage.setItem('pos-session-v1','session');sessionStorage.setItem('pos-attempt-v1',JSON.stringify(attempt));
  let checked=false;
  mockBackend(async(path)=>{
   if(path==='/products')return [];
   if(path==='/sessions/session'){if(!checked){checked=true;throw new Error('Offline');}return {id:'session',state:'OPEN'};}
-  if(path==='/sales')throw new ApiError(403);
+  if(path==='/sales')throw new ApiError(status);
   return {state:'OPEN',openingFloat:0,cashReceived:0,changeGiven:0,cashIn:0,cashOut:0,safeDrops:0,expectedCash:0,movements:[]};
  });
  window.history.replaceState({},'','/vendor/pos/current-sale');render(<App/>);
@@ -183,7 +183,16 @@ it('can finalize an owned reservation after its hold reduces free catalogue stoc
   if (path === '/drafts/d1/finalize-cash') { paid = true; return receipt; }
   return original(path, body, key);
  });
- render(<App/>); fireEvent.click(await screen.findByText('Add Panel'));visitPos('/vendor/pos/current-sale');await screen.findByText('Reserve walk-in sale without payment'); fireEvent.click(screen.getByText('Reserve walk-in sale without payment'));
+ render(<App/>);
+ fireEvent.click(await screen.findByText('Add Panel'));
+ visitPos('/vendor/pos/current-sale');
+ const include = screen.getByLabelText('Include buyer details supplied for this sale') as HTMLInputElement;
+ fireEvent.click(include);
+ fireEvent.change(screen.getByLabelText('Buyer name'), { target: { value: 'Walk-in buyer' } });
+ fireEvent.click(await screen.findByText('Reserve walk-in sale without payment'));
+ await waitFor(() => expect(include.checked).toBe(false));
+ expect(api).toHaveBeenCalledWith('/drafts', expect.objectContaining({ buyer: { name: 'Walk-in buyer' } }), expect.any(String));
+ expect(screen.queryByLabelText('Buyer name')).toBeNull();
  visitPos('/vendor/pos'); await screen.findByText('0 available'); visitPos('/vendor/pos/current-sale');
  fireEvent.change(await screen.findByLabelText('Cash received for reserved sale'), { target: { value: '100' } }); const complete = screen.getByText('Complete reserved cash sale'); expect((complete as HTMLButtonElement).disabled).toBe(false); fireEvent.click(complete);
  await screen.findByLabelText('Sale receipt'); expect(api).toHaveBeenCalledWith('/drafts/d1/finalize-cash', { cashReceived: '100' }, undefined);
@@ -247,4 +256,51 @@ it('blocks a direct Enquiries URL without lead access',()=>{
  expect(screen.queryByRole('heading',{name:'Enquiries',level:1})).toBeNull();
  expect(screen.queryByRole('link',{name:'Enquiries'})).toBeNull();
  expect(vendorApi).not.toHaveBeenCalledWith('/leads');
+});
+
+it('keeps the bill usable when a cashier leaves an unfinished barcode lookup', async () => {
+ retailMock();
+ const original = vi.mocked(api).getMockImplementation()!;
+ const product = { id: 1, name: 'Panel', sku: 'P1', barcode: '123', price: 90, tax_rate: 10, quantity: 2 };
+ let finishScan!: (value: typeof product) => void;
+ vi.mocked(api).mockImplementation((path, body, key) => path.startsWith('/catalogue/scan?')
+  ? new Promise(resolve => { finishScan = resolve; })
+  : original(path, body, key));
+
+ render(<App/>);
+ fireEvent.click(await screen.findByText('Add Panel'));
+ const search = screen.getByLabelText('Search name, SKU or scan barcode');
+ fireEvent.change(search, { target: { value: '123' } });
+ fireEvent.submit(search.closest('form')!);
+
+ visitPos('/vendor/pos/current-sale');
+ const cash = await screen.findByLabelText('Cash received') as HTMLInputElement;
+ expect(cash.disabled).toBe(false);
+ await act(async () => finishScan(product));
+ expect(screen.getByText('1 items')).toBeTruthy();
+ expect(cash.disabled).toBe(false);
+});
+
+/**
+ * Verifies that a failed POS sale keeps only non-sensitive retry data in shared
+ * session storage while the current tab can still retain the in-memory attempt.
+ */
+it('does not persist buyer details in the shared sale retry record', async () => {
+ retailMock();
+ const original = vi.mocked(api).getMockImplementation()!;
+ mockBackend(async (path, body, key) => {
+  if (path === '/sales') throw new Error('Lost sale response');
+  return original(path, body, key);
+ });
+ render(<App/>);
+ fireEvent.click(await screen.findByText('Add Panel'));
+ visitPos('/vendor/pos/current-sale');
+ fireEvent.click(await screen.findByLabelText('Include buyer details supplied for this sale'));
+ fireEvent.change(await screen.findByLabelText('Buyer name'), { target: { value: 'Walk-in buyer' } });
+ fireEvent.change(await screen.findByLabelText('Cash received'), { target: { value: '100' } });
+ fireEvent.click(screen.getByText('Complete cash sale'));
+ await screen.findByText('Retry same sale');
+ const saved = JSON.parse(sessionStorage.getItem('pos-attempt-v1')!);
+ expect(saved.body.buyer).toBeUndefined();
+ expect(saved.body.items).toEqual([{ productId: 1, quantity: 1 }]);
 });

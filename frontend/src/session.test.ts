@@ -122,6 +122,24 @@ describe('canonical authenticated session snapshot',()=>{
   expect(fetchMock.mock.calls.filter(([url])=>url==='/api/v1/vendor/pos/sales')).toHaveLength(1);
  });
 
+ it('preserves an unchanged workspace while reconciling a scoped POS setup denial', async () => {
+  const fetchMock = vi.mocked(fetch);
+  loginSequence(fetchMock);
+  const problem = { code: 'POS_REGISTER_ASSIGNMENT_REQUIRED' };
+  const denial = response(problem, 403);
+  denial.clone = () => response(problem, 403);
+  fetchMock.mockResolvedValueOnce(denial).mockResolvedValueOnce(authMe());
+  await signIn('actor@example.test','safe-test-password');
+  const { result } = renderHook(() => useSession());
+  const before = result.current;
+  const rejected = await authenticatedFetch('/api/v1/vendor/pos/registers?page=0');
+  expect(rejected.status).toBe(403);
+  expect(await rejected.json()).toEqual(problem);
+  expect(result.current).toBe(before);
+  expect(fetchMock.mock.calls.map(([url]) => url).slice(-2))
+   .toEqual(['/api/v1/vendor/pos/registers?page=0', '/api/v1/auth/me']);
+ });
+
  it('clears protected permissions when the 403-triggered refresh fails',async()=>{
   const fetchMock=vi.mocked(fetch);loginSequence(fetchMock);
   fetchMock.mockResolvedValueOnce(response({detail:'Forbidden'},403))

@@ -42,6 +42,7 @@
     "POS_SALE_CREATE",
     "POS_SESSION_CLOSE",
     "POS_SESSION_OPEN",
+    "POS_SESSION_OPEN_MULTIPLE",
     "POS_SESSION_REOPEN",
     "POS_SETTINGS_MANAGE",
     "POS_SHIFT_VARIANCE_APPROVE",
@@ -440,7 +441,8 @@
     "VendorTenantRefundAnalyticsController": "VENDOR_MEMBERSHIP_DERIVED_TENANT_WIDE_POS_REFUND_REPORTING",
     "WarehouseInventoryController": "VENDOR_INVENTORY_TRANSFER_AND_VIEW",
     "OnlineOrderController": "Customer-owned delivered paid online orders; authenticated tenant-scoped vendor review and return-window configuration; no refunds or inventory mutations",
-    "ServiceSlaEscalationController": "VENDOR_TENANT_SERVICE_SLA_ESCALATION_POLICY_AND_ACKNOWLEDGEMENT_SCOPE"
+    "ServiceSlaEscalationController": "VENDOR_TENANT_SERVICE_SLA_ESCALATION_POLICY_AND_ACKNOWLEDGEMENT_SCOPE",
+    "VendorCustomerPurchaseHistoryController": "VENDOR_CUSTOMER_PURCHASE_HISTORY_SCOPE; existing consented relationship under active tenant; CUSTOMER_RELATION_VIEW and POS_REPORT_VIEW"
   },
   "customerPermissions": [
     "CUSTOMER"
@@ -920,11 +922,11 @@
       "permission": "POS_REPORT_VIEW",
       "status": "IMPLEMENTED",
       "actor": "VENDOR",
-      "endpoint": "GET /api/v1/vendor/pos/reports/sales; GET /api/v1/vendor/pos/reports/cash-refunds; GET /api/v1/vendor/reports/overview",
-      "service": "SalesReportService; RefundReportService; VendorTenantReportService",
-      "scope": "Branch-scoped POS reports use the authenticated tenant/branch; tenant-wide overview derives tenant only from active AuthorizationContext membership and queries independent aggregates.",
-      "ui": "POS > Sales insights; POS > Refund insights; Vendor workspace > Reports > Vendor performance",
-      "test": "SalesReportServiceTest; RefundReportControllerAuthorizationTest; VendorTenantReportServiceAuthorizationBoundaryTest; RuntimeAuthorizationEndpointInventoryTest; OpenApiContractTest"
+      "endpoint": "GET /api/v1/vendor/pos/reports/sales; GET /api/v1/vendor/pos/reports/cash-refunds; GET /api/v1/vendor/reports/overview; GET /api/v1/vendor/pos/sessions/{id}/drawer-review",
+      "service": "SalesReportService; RefundReportService; VendorTenantReportService; PosService#reviewDrawer",
+      "scope": "Branch-scoped POS reports use the authenticated tenant/branch; tenant-wide overview derives tenant only from active AuthorizationContext membership and queries independent aggregates. Drawer review also requires POS_VIEW, exact active register assignments for both actors, and a read audit.",
+      "ui": "POS > Sales insights; POS > Refund insights; Vendor workspace > Reports > Vendor performance; POS > Drawer Records",
+      "test": "SalesReportServiceTest; RefundReportControllerAuthorizationTest; VendorTenantReportServiceAuthorizationBoundaryTest; RuntimeAuthorizationEndpointInventoryTest; OpenApiContractTest; PosTest#managerDrawerReviewRequiresBothAssignmentsAndAuditsOnlySuccessfulReads"
     },
     {
       "permission": "POS_RETURN_APPROVE",
@@ -1025,6 +1027,16 @@
       "scope": "Tenant + assigned register; cashier-owned session; reopen is separately granted",
       "ui": "POS > Register > open/close/reopen shift",
       "test": "PosControllerAuthorizationTest; PosTest#p006EveryApplicableLiveEndpointExecutesWithMatchingPersistedActor"
+    },
+    {
+      "permission": "POS_SESSION_OPEN_MULTIPLE",
+      "status": "IMPLEMENTED",
+      "actor": "VENDOR",
+      "endpoint": "POST /api/v1/vendor/pos/sessions and /sessions/{id}/reopen",
+      "service": "PosService",
+      "scope": "Additional active shift for the same cashier in the tenant; active assignment and register occupancy still apply",
+      "ui": "POS > Register > open a second shift",
+      "test": "pos-identity.spec.ts"
     },
     {
       "permission": "POS_SESSION_REOPEN",
@@ -1396,6 +1408,12 @@
     }
   },
   "approvedPermissionRefinements": [
+    {
+      "id": "POS_SESSION_OPEN_MULTIPLE",
+      "parentSrsPermissions": ["POS_SESSION_OPEN"],
+      "sourceSections": ["SRS/HLD POS-020"],
+      "rationale": "Separately authorize multiple active registers for the same cashier."
+    },
     {
       "id": "CATALOG_PROMOTION_MANAGE",
       "parentSrsPermissions": [

@@ -4,9 +4,7 @@ import com.saumya.pos.retail.BranchPolicyService;
 import com.saumya.pos.retail.PosService;
 import com.saumya.pos.retail.internal.BranchConfigurationRepository;
 import com.saumya.pos.retail.internal.BranchSettingsEventRepository;
-import com.saumya.pos.retail.internal.RegisterDirectoryRepository;
 import com.saumya.pos.retail.internal.RetailSequenceRepository;
-import java.math.BigDecimal;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
@@ -20,12 +18,13 @@ class BranchPolicyServiceAuthorizationBoundaryTest {
         var retail=mock(PosService.class);
         var events=mock(BranchSettingsEventRepository.class);
         var sequences=mock(RetailSequenceRepository.class);
-        var registers=mock(RegisterDirectoryRepository.class);
         var scope=new PosService.Scope(7,12,"cashier");
         when(retail.scope()).thenReturn(scope);
-        doThrow(new ResponseStatusException(HttpStatus.FORBIDDEN,"POS settings authorization denied"))
-            .when(retail).authorize(eq(scope),eq("cashier"),any(String[].class));
-        var service=new BranchPolicyService(branches,retail,events,sequences,registers,java.time.Clock.systemUTC());
+        var missingGrant = new ResponseStatusException(HttpStatus.FORBIDDEN,"POS settings authorization denied");
+        doThrow(missingGrant).when(retail).authorize(scope,"cashier","POS_VIEW");
+        doThrow(missingGrant).when(retail).authorize(scope,"cashier","POS_SETTINGS_MANAGE");
+        doThrow(missingGrant).when(retail).authorize(scope,"cashier","POS_VIEW","POS_SETTINGS_MANAGE");
+        var service=new BranchPolicyService(branches,retail,events,sequences,java.time.Clock.systemUTC());
         var settings=new BranchPolicyService.Settings("Outlet",0,false,null,null,false,14,
             false,false,false,false,"INR","Approved settings change");
 
@@ -35,7 +34,10 @@ class BranchPolicyServiceAuthorizationBoundaryTest {
         denied(()->service.update("cashier",settings));
         denied(()->service.createRegister("cashier","Approved register creation"));
 
-        verifyNoInteractions(branches,events,sequences,registers);
+        verify(retail,times(3)).authorize(scope,"cashier","POS_VIEW");
+        verify(retail).authorize(scope,"cashier","POS_SETTINGS_MANAGE");
+        verify(retail).authorize(scope,"cashier","POS_VIEW","POS_SETTINGS_MANAGE");
+        verifyNoInteractions(branches,events,sequences);
     }
 
     private static void denied(org.assertj.core.api.ThrowableAssert.ThrowingCallable call) {

@@ -1,0 +1,102 @@
+package com.saumya.pos.checkout;
+
+import com.saumya.pos.checkout.internal.DraftLineRepository;
+import com.saumya.pos.checkout.internal.DraftRepository;
+import com.saumya.pos.checkout.internal.InvoiceSnapshotRepository;
+import com.saumya.pos.checkout.internal.PaymentAttemptRepository;
+import com.saumya.pos.retail.PosService;
+import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
+
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.*;
+
+class CheckoutReceiptServiceAuthorizationBoundaryTest {
+
+    private static final String ACTOR = "cashier@vendor.test";
+    private static final PosService.Scope SCOPE = new PosService.Scope(7L, 11L, ACTOR);
+
+    private record Fixture(
+        CheckoutReceiptService service,
+        DraftRepository orders,
+        DraftLineRepository lines,
+        InvoiceSnapshotRepository invoices,
+        PaymentAttemptRepository tenders,
+        BuyerDetailsService buyers,
+        PosService retail
+    ) {}
+
+    @Test
+    void receiptRejectsMissingPermissionBeforeAnyReceiptRead() {
+        var fixture = fixture();
+        doThrow(forbidden()).when(fixture.retail()).authorize(eq(SCOPE), eq(ACTOR), any(String[].class));
+
+        assertForbidden(() -> fixture.service().receipt(SCOPE, "receipt-001"));
+
+        verifyNoReceiptCollaboratorInteractions(fixture);
+    }
+
+    @Test
+    void receiptRejectsMissingRegisterAssignmentBeforeAnyReceiptRead() {
+        var fixture = fixture();
+        doThrow(forbidden()).when(fixture.retail())
+            .requireAssignedRegisterScope(SCOPE, "POS_RECEIPT_VIEW");
+
+        assertForbidden(() -> fixture.service().receipt(SCOPE, "receipt-001"));
+
+        verifyNoReceiptCollaboratorInteractions(fixture);
+    }
+
+    @Test
+    void reprintRejectsMissingPermissionBeforeReceiptReadOrAuditWrite() {
+        var fixture = fixture();
+        doThrow(forbidden()).when(fixture.retail()).authorize(
+            eq(SCOPE), eq(ACTOR), any(String[].class));
+
+        assertForbidden(() -> fixture.service().reprint(SCOPE, "receipt-001"));
+
+        verifyNoReceiptCollaboratorInteractions(fixture);
+        verify(fixture.retail(), never()).draftAudit(any(), any(), any());
+    }
+
+    @Test
+    void reprintRejectsMissingRegisterAssignmentBeforeReceiptReadOrAuditWrite() {
+        var fixture = fixture();
+        doThrow(forbidden()).when(fixture.retail())
+            .requireAssignedRegisterScope(SCOPE, "POS_RECEIPT_REPRINT");
+
+        assertForbidden(() -> fixture.service().reprint(SCOPE, "receipt-001"));
+
+        verifyNoReceiptCollaboratorInteractions(fixture);
+        verify(fixture.retail(), never()).draftAudit(any(), any(), any());
+    }
+
+    private static Fixture fixture() {
+        var orders = mock(DraftRepository.class);
+        var lines = mock(DraftLineRepository.class);
+        var invoices = mock(InvoiceSnapshotRepository.class);
+        var tenders = mock(PaymentAttemptRepository.class);
+        var buyers = mock(BuyerDetailsService.class);
+        var retail = mock(PosService.class);
+        when(retail.scope()).thenReturn(SCOPE);
+        var service = new CheckoutReceiptService(orders, lines, invoices, tenders, buyers, retail);
+        return new Fixture(service, orders, lines, invoices, tenders, buyers, retail);
+    }
+
+    private static void verifyNoReceiptCollaboratorInteractions(Fixture fixture) {
+        verifyNoInteractions(fixture.orders(), fixture.lines(), fixture.invoices(), fixture.tenders(), fixture.buyers());
+    }
+
+    private static ResponseStatusException forbidden() {
+        return new ResponseStatusException(HttpStatus.FORBIDDEN, "POS receipt access denied");
+    }
+
+    private static void assertForbidden(org.assertj.core.api.ThrowableAssert.ThrowingCallable action) {
+        assertThatThrownBy(action).isInstanceOfSatisfying(ResponseStatusException.class,
+            error -> org.assertj.core.api.Assertions.assertThat(error.getStatusCode())
+                .isEqualTo(HttpStatus.FORBIDDEN));
+    }
+}

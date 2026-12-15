@@ -3,6 +3,7 @@ package com.saumya.pos.inventory;
 import com.saumya.pos.inventory.internal.*;
 import com.saumya.pos.identity.CustomerAccess;
 import com.saumya.pos.security.AuthorizationContext;
+import com.saumya.pos.shared.DomainProblem;
 import java.time.Instant;
 import java.util.*;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -44,7 +45,8 @@ public class InventoryService {
  /** Resolves the sole server-configured POS stock location. No caller-supplied location id is accepted. */
  private long designatedLocation(long tenant,long branch){
   var rows=balances.activePosStockLocations(tenant,branch);
-  if(rows.size()!=1)throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Branch has no active designated stock location");
+  if(rows.size()!=1)throw new DomainProblem(HttpStatus.FORBIDDEN,"POS_STOCK_LOCATION_REQUIRED",
+      "Branch has no active designated stock location");
   return rows.getFirst();
  }
  private void requireAssignedRegister(AuthorizationContext.Context context,long tenant,long branch){

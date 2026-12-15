@@ -8,14 +8,18 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -57,4 +61,24 @@ class QuotationDocumentServiceTest {
         assertThat(result.content()).startsWith("%PDF-".getBytes(java.nio.charset.StandardCharsets.US_ASCII));
         verify(quotations).customerDocument("customer@example.test",42,3);
     }
+    @Test void vendorAuthorizationDenialPropagatesBeforePdfRendering() {
+        var denied=new ResponseStatusException(HttpStatus.FORBIDDEN,"Vendor quotation access denied");
+        when(quotations.vendorDocument(42,3)).thenThrow(denied);
+
+        assertThatThrownBy(()->service.vendor(42,3)).isSameAs(denied);
+
+        verify(quotations).vendorDocument(42,3);
+        verifyNoInteractions(renderer);
+    }
+
+    @Test void customerOwnershipDenialPropagatesBeforePdfRendering() {
+        var denied=new ResponseStatusException(HttpStatus.FORBIDDEN,"Customer identity mismatch");
+        when(quotations.customerDocument("other@example.test",42,3)).thenThrow(denied);
+
+        assertThatThrownBy(()->service.customer("other@example.test",42,3)).isSameAs(denied);
+
+        verify(quotations).customerDocument("other@example.test",42,3);
+        verifyNoInteractions(renderer);
+    }
+
 }

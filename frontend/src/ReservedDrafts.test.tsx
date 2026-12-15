@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import {useSession} from './session';
 import ReservedDrafts from './ReservedDrafts';
-import { api } from './api';
+import { api, ApiError } from './api';
 import { marketplaceApi } from './marketplaceApi';
 vi.mock('./api', async original => ({ ...await original<typeof import('./api')>(), api: vi.fn() }));
 vi.mock('./marketplaceApi', async original => ({ ...await original<typeof import('./marketplaceApi')>(), marketplaceApi: vi.fn() }));
@@ -34,6 +34,20 @@ it('persists the original create request and key across reloads and edited selec
   fireEvent.click(screen.getByText('Retry same draft operation'));
   await waitFor(() => expect(vi.mocked(api).mock.calls.filter(call => call[1])).toHaveLength(2));
   const calls = vi.mocked(api).mock.calls.filter(call => call[1]); expect(calls[0]).toEqual(calls[1]); expect(onBlocked).toHaveBeenCalledWith(true);
+});
+it('explains the configured buyer requirements and keeps the rejected form available', async () => {
+  const message = 'Buyer name and address are required by this outlet';
+  vi.mocked(api).mockImplementation(async (_path, body) => {
+    if (body) throw new ApiError(409, 'BUYER_DETAILS_REQUIRED', message);
+    return [];
+  });
+  const onDraftCreated = vi.fn();
+  render(<ReservedDrafts mode="pos" session="s1" items={[{ productId: 1, quantity: 1 }]}
+    invoiceRequested buyer={{ name: 'Guest' }} onDraftCreated={onDraftCreated} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Reserve walk-in sale without payment' }));
+  await screen.findByText(message);
+  expect(onDraftCreated).not.toHaveBeenCalled();
+  expect(sessionStorage.getItem('pos-reserved-attempt-v1:s1')).toBeNull();
 });
 it('finalizes cash into a receipt and keeps receipt recovery separate from a new sale', async () => {
   let paid = false; const receipt = { id: 'd1', total: 110, cash_received: 120, change_given: 10 };

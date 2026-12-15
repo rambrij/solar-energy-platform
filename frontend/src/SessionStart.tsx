@@ -13,20 +13,27 @@ export default function SessionStart({ onSession, requiredSessionId }: Props) {
   const canOpenSession = permissions.includes('POS_SESSION_OPEN');
   const canResumeSession = canViewSessions && canOpenSession;
   const [sessions, setSessions] = useState<Session[]>([]);
+  const canOpenAnother = sessions.length === 0 || permissions.includes('POS_SESSION_OPEN_MULTIPLE');
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [sessionListError, setSessionListError] = useState('');
   const [revision, setRevision] = useState(0);
   const [register,setRegister]=useState(''),[sessionListFailed,setSessionListFailed]=useState(false);
 
   useEffect(() => {
     let active = true;
-    if (!canViewSessions) { setLoading(false); setSessionListFailed(true); setError('POS_VIEW permission is required to inspect assigned sessions.'); return () => { active = false; }; }
+    if (!canViewSessions) { setLoading(false); setSessionListFailed(true); setSessionListError('POS_VIEW permission is required to inspect assigned sessions.'); return () => { active = false; }; }
     setLoading(true);
+    setSessionListError('');
     api('/sessions/active').then(value => {
       if (active) {setSessions(value);setSessionListFailed(false);}
-    }).catch(() => {
-      if (active) {setSessionListFailed(true);setError('Could not load your open sessions. Check your login and refresh the list before opening a new session.');}
+    }).catch((failure: unknown) => {
+      if (!active) return;
+      setSessionListFailed(true);
+      setSessionListError(failure instanceof ApiError && failure.code === 'POS_STOCK_LOCATION_REQUIRED'
+        ? 'Your assigned outlet needs an active POS stock location. Contact your vendor administrator, then refresh open sessions.'
+        : 'Could not load your open sessions. Check your login and refresh the list before opening a new session.');
     }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [revision, canViewSessions]);
@@ -45,7 +52,7 @@ export default function SessionStart({ onSession, requiredSessionId }: Props) {
 
   async function open(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!canOpenSession || !canViewSessions || requiredSessionId||!register||sessionListFailed||loading||busy) return;
+    if (!canOpenSession || !canViewSessions || requiredSessionId||!register||!canOpenAnother||sessionListFailed||loading||busy) return;
     const data = new FormData(event.currentTarget);
     setBusy(true); setError('');
     try {
@@ -60,12 +67,14 @@ export default function SessionStart({ onSession, requiredSessionId }: Props) {
   }
 
   return <section aria-label="Cashier session selection">
+    {sessionListError && <p role="alert">{sessionListError}</p>}
     {error && <p role="alert">{error}</p>}
     {requiredSessionId && <p role="alert">A saved sale is unresolved. Resume its original session before starting another one.</p>}
     <form onSubmit={open}>
       <h2>Open cashier session</h2>
-      <fieldset disabled={busy || !!requiredSessionId || loading || sessionListFailed}>
-        {canResumeSession && <RegisterPicker disabled={busy||!!requiredSessionId||loading||sessionListFailed} onSelect={setRegister}/>}
+      {!canOpenAnother && <p>Resume or close your current shift before opening another register.</p>}
+      <fieldset disabled={busy || !!requiredSessionId || loading || sessionListFailed || !canOpenAnother}>
+        {canResumeSession && <RegisterPicker disabled={busy||!!requiredSessionId||loading||sessionListFailed||!canOpenAnother} onSelect={setRegister}/>}
         <label>Opening float <input name="float" type="number" min="0" step="0.01" required /></label>
         {canOpenSession && <button disabled={!canViewSessions || !register}>Open session</button>}
       </fieldset>

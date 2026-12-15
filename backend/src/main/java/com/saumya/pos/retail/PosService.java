@@ -1,6 +1,7 @@
 package com.saumya.pos.retail;
 import com.saumya.pos.catalog.CatalogService;
 import com.saumya.pos.identity.CustomerAccess;
+import com.saumya.pos.shared.DomainProblem;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import java.math.*;
@@ -28,7 +29,10 @@ public class PosService {
     }
     public record Scope(long tenant, long branch, String cashier) {}
     public record OpenSession(@Positive long registerId, @NotNull @DecimalMin("0.00") @Digits(integer=12,fraction=2) BigDecimal openingFloat) {}
-    public record ReopenSession(@NotNull @DecimalMin("0.00") @Digits(integer=12,fraction=2) BigDecimal openingFloat, @NotBlank @Size(max=250) String reason) {}
+    public record ReopenSession(@NotNull @DecimalMin("0.00") @Digits(integer=12,fraction=2) BigDecimal openingFloat,
+                                @NotBlank @Size(max=250) String reason, UUID requestId) {
+        public ReopenSession(BigDecimal openingFloat, String reason) { this(openingFloat, reason, null); }
+    }
     public enum MovementType { CASH_IN, CASH_OUT, SAFE_DROP }
     public record CashMovement(
         @NotNull MovementType type,
@@ -37,7 +41,7 @@ public class PosService {
     
     public record Reconciliation(
             String sessionId, String state, BigDecimal openingFloat,
-            BigDecimal cashReceived, BigDecimal changeGiven, BigDecimal cashIn,
+            BigDecimal cashReceived, BigDecimal changeGiven, BigDecimal cashApplied, BigDecimal cashIn,
             BigDecimal cashOut, BigDecimal safeDrops, BigDecimal expectedCash,
             BigDecimal countedCash, BigDecimal variance, List<Map<String, Object>> movements, BigDecimal cashRefunds
     ) {
@@ -67,7 +71,8 @@ public class PosService {
         authorize(s,s.cashier(),permission);
         catalogue.requirePosStockLocation(s.tenant(),s.branch());
         Integer count=db.queryForObject("SELECT COUNT(*) FROM employee_register_assignments WHERE tenant_id=? AND branch_id=? AND username=? AND active=TRUE",Integer.class,s.tenant(),s.branch(),s.cashier());
-        if(count==null||count==0)throw new ResponseStatusException(FORBIDDEN,"An active register assignment is required");
+        if(count==null||count==0)throw new DomainProblem(FORBIDDEN,"POS_REGISTER_ASSIGNMENT_REQUIRED",
+            "An active register assignment is required");
     }
 
     /** POS reads without an explicit session id use the authenticated cashier's sole OPEN session. */
@@ -120,11 +125,13 @@ public class PosService {
     public Map<String,Object> open(Scope s, OpenSession request) {
         authorize(s,s.cashier(),"POS_SESSION_OPEN");
         catalogue.requirePosStockLocation(s.tenant(),s.branch());
-        // Lock the register before checking occupancy, including on MySQL.
+        lockOutletForShiftOpening(s);
+        // Serialize opening with register occupancy and concurrent assignment revocation.
         one("SELECT id FROM registers WHERE tenant_id=? AND branch_id=? AND id=? FOR UPDATE",s.tenant,s.branch,request.registerId);
-        if(db.queryForList("SELECT register_id FROM employee_register_assignments WHERE tenant_id=? AND branch_id=? AND username=? AND register_id=? AND active=TRUE",s.tenant,s.branch,s.cashier,request.registerId).isEmpty())
+        if(db.queryForList("SELECT register_id FROM employee_register_assignments WHERE tenant_id=? AND branch_id=? AND username=? AND register_id=? AND active=TRUE FOR UPDATE",s.tenant,s.branch,s.cashier,request.registerId).isEmpty())
             throw new ResponseStatusException(NOT_FOUND,"Register unavailable");
         if (!db.queryForList("SELECT id FROM pos_sessions WHERE tenant_id=? AND register_id=? AND state IN ('OPEN','CLOSING')",s.tenant,request.registerId).isEmpty()) fail("Register already occupied");
+        requireCapacityForAnotherShift(s);
         String id=UUID.randomUUID().toString();
         insertOpenSession(s,id,request.registerId,request.openingFloat);
         audit(s,"SESSION_OPEN",id);
@@ -138,20 +145,51 @@ public class PosService {
         catalogue.requirePosStockLocation(s.tenant(),s.branch());
         if(request==null||request.reason()==null||request.reason().isBlank())
             throw new ResponseStatusException(BAD_REQUEST,"A reopen reason is required");
+        lockOutletForShiftOpening(s);
         var prior=one("SELECT p.register_id,p.state FROM pos_sessions p WHERE p.tenant_id=? AND p.branch_id=? AND p.id=? FOR UPDATE",
             s.tenant(),s.branch(),previousSessionId);
         if(!"CLOSED".equals(prior.get("state")))throw new ResponseStatusException(CONFLICT,"Only a CLOSED session can be reopened as a new shift");
         long register=((Number)prior.get("register_id")).longValue();
         one("SELECT id FROM registers WHERE tenant_id=? AND branch_id=? AND id=? FOR UPDATE",s.tenant(),s.branch(),register);
         requireAssignedRegister(s,register);
+        String reason=request.reason().strip();
+        String correlation=previousSessionId+":"+Objects.requireNonNullElseGet(request.requestId(),UUID::randomUUID);
+        if(request.requestId()!=null) {
+            var recorded=db.queryForList("""
+                SELECT p.id,p.opening_float,e.reason
+                FROM vendor_access_audit_events e JOIN pos_sessions p
+                  ON p.tenant_id=e.tenant_id AND p.id=e.resource_id AND p.cashier=e.actor_username
+                WHERE e.tenant_id=? AND e.actor_username=? AND e.action='SESSION_REOPENED'
+                  AND e.resource_type='POS_SESSION' AND e.correlation_id=? AND p.branch_id=? AND p.register_id=?
+                """,s.tenant(),s.cashier(),correlation,s.branch(),register);
+            if(!recorded.isEmpty()) {
+                var saved=recorded.getFirst();
+                if(request.openingFloat().compareTo((BigDecimal)saved.get("opening_float"))!=0||!reason.equals(saved.get("reason")))
+                    fail("Reopen request ID already used with a different float or reason");
+                return Map.of("id",saved.get("id"),"previousSessionId",previousSessionId);
+            }
+        }
         if(!db.queryForList("SELECT id FROM pos_sessions WHERE tenant_id=? AND register_id=? AND state IN ('OPEN','CLOSING')",
             s.tenant(),register).isEmpty())fail("Register already occupied");
+        requireCapacityForAnotherShift(s);
         String id=UUID.randomUUID().toString();
         insertOpenSession(s,id,register,request.openingFloat());
-        db.update("INSERT INTO vendor_access_audit_events(tenant_id,actor_username,resource_type,resource_id,action,reason) VALUES(?,?,?,?,?,?)",
-            s.tenant(),s.cashier(),"POS_SESSION",id,"SESSION_REOPENED",request.reason().strip());
+        db.update("INSERT INTO vendor_access_audit_events(tenant_id,actor_username,resource_type,resource_id,action,reason,correlation_id) VALUES(?,?,?,?,?,?,?)",
+            s.tenant(),s.cashier(),"POS_SESSION",id,"SESSION_REOPENED",reason,correlation);
         audit(s,"SESSION_REOPEN",id);
         return Map.of("id",id,"previousSessionId",previousSessionId);
+    }
+
+    private void lockOutletForShiftOpening(Scope scope) {
+        one("SELECT id FROM branches WHERE tenant_id=? AND id=? FOR UPDATE",scope.tenant(),scope.branch());
+    }
+
+    private void requireCapacityForAnotherShift(Scope scope) {
+        var current=db.queryForList("""
+            SELECT id FROM pos_sessions WHERE tenant_id=? AND cashier=?
+            AND state IN ('OPEN','CLOSING') LIMIT 1 FOR UPDATE
+            """,scope.tenant(),scope.cashier());
+        if(!current.isEmpty())authorize(scope,scope.cashier(),"POS_SESSION_OPEN_MULTIPLE");
     }
 
     private void insertOpenSession(Scope s,String id,long registerId,BigDecimal openingFloat) {
@@ -273,6 +311,14 @@ public class PosService {
         if(assigned==null||assigned==0)throw new ResponseStatusException(FORBIDDEN,"An active register assignment is required");
         one("SELECT id FROM branches WHERE tenant_id=? AND id=? FOR UPDATE",s.tenant,s.branch);
     }
+    /** Register setup can bootstrap the first till before any cashier assignments exist. */
+    @Transactional(propagation=org.springframework.transaction.annotation.Propagation.MANDATORY)
+    void lockOutletForRegisterSetup(Scope scope) {
+        authorize(scope, scope.cashier(), "POS_VIEW", "POS_SETTINGS_MANAGE");
+        catalogue.requirePosStockLocation(scope.tenant(), scope.branch());
+        one("SELECT id FROM branches WHERE tenant_id=? AND id=? FOR UPDATE", scope.tenant(), scope.branch());
+    }
+
     /** Inventory receipt serialization is a distinct boundary; inventory staff need not hold POS_VIEW. */
     @Transactional(propagation=org.springframework.transaction.annotation.Propagation.MANDATORY)
     public void lockInventoryOutlet(Scope s){
@@ -481,11 +527,32 @@ public class PosService {
         requireAssignedRegisterScope(s,"POS_VIEW");
         return reconciliationInternal(s,id);
     }
+    public record DrawerReview(String cashier,long registerId,Reconciliation drawer) {}
+
+    @Transactional
+    public DrawerReview reviewDrawer(Scope reviewer,String sessionId) {
+        authorize(reviewer,reviewer.cashier(),"POS_VIEW","POS_REPORT_VIEW");
+        catalogue.requirePosStockLocation(reviewer.tenant(),reviewer.branch());
+        var shift=one("""
+            SELECT p.cashier,p.register_id
+            FROM pos_sessions p
+            JOIN employee_register_assignments assignment
+              ON assignment.tenant_id=p.tenant_id AND assignment.branch_id=p.branch_id
+             AND assignment.register_id=p.register_id AND assignment.username=? AND assignment.active=TRUE
+            WHERE p.tenant_id=? AND p.branch_id=? AND p.id=?
+            FOR UPDATE
+            """,reviewer.cashier(),reviewer.tenant(),reviewer.branch(),sessionId);
+        String cashier=(String)shift.get("cashier");
+        var drawer=reconciliationInternal(new Scope(reviewer.tenant(),reviewer.branch(),cashier),sessionId);
+        audit(reviewer,"SUPERVISOR_DRAWER_VIEW",sessionId);
+        return new DrawerReview(cashier,((Number)shift.get("register_id")).longValue(),drawer);
+    }
+
     private Reconciliation reconciliationInternal(Scope s,String id) {
         var shift=one("SELECT p.state,p.opening_float,p.counted_cash,p.register_id FROM pos_sessions p JOIN employee_register_assignments a ON a.tenant_id=p.tenant_id AND a.branch_id=p.branch_id AND a.username=p.cashier AND a.register_id=p.register_id AND a.active=TRUE WHERE p.tenant_id=? AND p.branch_id=? AND p.cashier=? AND p.id=? FOR UPDATE",
             s.tenant,s.branch,s.cashier,id);
-        var sales=db.queryForList("SELECT cash_received,change_given FROM pos_drawer_tenders WHERE tenant_id=? AND session_id=? ORDER BY id FOR UPDATE",s.tenant,id);
-        var refunds=db.queryForList("SELECT amount FROM pos_cash_refunds WHERE tenant_id=? AND session_id=? ORDER BY id FOR UPDATE",s.tenant,id);
+        var sales=db.queryForList("SELECT cash_received,change_given FROM pos_drawer_tenders WHERE tenant_id=? AND branch_id=? AND session_id=? ORDER BY id FOR UPDATE",s.tenant,s.branch,id);
+        var refunds=db.queryForList("SELECT amount FROM pos_cash_refunds WHERE tenant_id=? AND session_id=? AND refund_method='CASH' ORDER BY id FOR UPDATE",s.tenant,id);
         var movements=db.queryForList("SELECT id,movement_type,amount,reason,cashier,created_at FROM pos_cash_movements WHERE tenant_id=? AND session_id=? ORDER BY created_at,id FOR UPDATE",
             s.tenant,id);
         BigDecimal cashIn=BigDecimal.ZERO,cashOut=BigDecimal.ZERO,drops=BigDecimal.ZERO;
@@ -500,14 +567,44 @@ public class PosService {
         BigDecimal opening=(BigDecimal)shift.get("opening_float"),received=BigDecimal.ZERO,change=BigDecimal.ZERO,cashRefunds=BigDecimal.ZERO;
         for(var sale:sales){received=received.add((BigDecimal)sale.get("cash_received"));change=change.add((BigDecimal)sale.get("change_given"));}
         for(var refund:refunds)cashRefunds=cashRefunds.add((BigDecimal)refund.get("amount"));
-        BigDecimal expected=opening.add(received).subtract(change).add(cashIn).subtract(cashOut).subtract(drops).subtract(cashRefunds);
+        BigDecimal applied=received.subtract(change);
+        BigDecimal expected=opening.add(applied).add(cashIn).subtract(cashOut).subtract(drops).subtract(cashRefunds);
         BigDecimal counted=(BigDecimal)shift.get("counted_cash");
-        return new Reconciliation(id,(String)shift.get("state"),opening,received,change,cashIn,cashOut,drops,expected,counted,
+        return new Reconciliation(id,(String)shift.get("state"),opening,received,change,applied,cashIn,cashOut,drops,expected,counted,
             counted==null?null:counted.subtract(expected),movements,cashRefunds);
     }
     private Map<String,Object> one(String sql,Object...args) {
         return db.queryForList(sql,args).stream().findFirst().orElseThrow(()->new ResponseStatusException(NOT_FOUND,"Resource unavailable"));
     }
-    private void audit(Scope s,String action,String id) { db.update("INSERT INTO pos_audit(id,tenant_id,actor,action,resource_id) VALUES(?,?,?,?,?)",UUID.randomUUID().toString(),s.tenant,s.cashier,action,id); }
-    private void fail(String message) { throw new ResponseStatusException(CONFLICT,message); }
+    
+    private void audit(Scope s, String action, String id) {
+        String correlation = UUID.randomUUID().toString();
+        var order = db.queryForList(
+                """
+                        SELECT branch_id,session_id,total,status FROM orders WHERE tenant_id=? AND id=?
+                        """, s.tenant, id
+        ).stream().findFirst().orElse(null);
+        String session = order == null ? ( db.queryForList(
+                "SELECT id,state FROM pos_sessions WHERE tenant_id=? AND branch_id=? AND id=?",
+                s.tenant, s.branch, id
+        ).stream().findFirst().map(row -> id).orElse(null) )
+                : (String) order.get("session_id");
+        BigDecimal amount = order == null ? null : (BigDecimal) order.get("total");
+        String before = order == null ? null : (String) order.get("status");
+        // Terminal evidence is owned by checkout. Retail audit writes intentionally
+        // do not query checkout tables; checkout passes evidence through its own
+        // boundary when an operation needs to record it.
+        db.update(
+                """
+                        INSERT INTO pos_audit(id,tenant_id,actor,action,resource_id,branch_id,session_id,
+                            terminal_reference,amount,reason,correlation_id,before_state,after_state)
+                        VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)
+                        """, UUID.randomUUID().toString(), s.tenant, s.cashier, action, id, s.branch,
+                session, null, amount, "POS action: " + action, correlation, before, action
+        );
+    }
+    
+    private void fail(String message) {
+        throw new ResponseStatusException(CONFLICT, message);
+    }
 }

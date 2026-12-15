@@ -19,7 +19,7 @@
     "PLATFORM_SUPER_ADMIN": "Persisted users row plus all PLATFORM_* grants in platform_user_permissions; no tenant membership.",
     "PLATFORM_SUPPORT": "Persisted global user with PLATFORM_SUPPORT_ACCESS only in platform_user_permissions; no tenant membership; may grant/revoke bounded audited support access but cannot administer tenants or vendor data.",
     "VENDOR_ADMIN": "Persisted vendor employee with tenant-owned Vendor Admin role assigned through employee_role_assignments; effective permissions are the active role-permission union and all data queries remain tenant-scoped.",
-    "CUSTOM_VENDOR_ROLE": "Persisted employee membership with a tenant-owned custom role containing only PRODUCT_VIEW; no hardcoded role-name authorization.",
+    "CUSTOM_VENDOR_ROLE": "Persisted Vendor employee with an active tenant-owned custom role. CRM scenarios explicitly exercise CUSTOMER_RELATION_VIEW, CRM_NOTE_VIEW, CRM_NOTE_CREATE and CRM_NOTE_UPDATE grants; the role key itself never authorizes access.",
     "POS_CASHIER": "Persisted employee role with POS operation grants and employee_register_assignments for the exact tenant branch/register.",
     "ACCOUNTANT": "Persisted vendor employee with tenant-owned Accountant role grants and explicit active register assignment for branch-scoped reports; cannot receive stock, operate cashier sales or cross into customer APIs.",
     "CUSTOMER": "Persisted global user and customer_profiles row; no vendor membership.",
@@ -31,7 +31,44 @@
     "ANONYMOUS": "No bearer token.",
     "WRONG_ASSIGNMENT": "Persisted active vendor employee with required operation permissions, assigned to a different register in the same branch; forged target register/session identifiers must not grant access.",
     "CUSTOMER_VENDOR_DUAL_IDENTITY": "One persisted global user with both customer_profiles and an active employee membership. Ambiguous login must return 409; a selected Customer context has CUSTOMER only and no tenant; a selected Vendor context has only persisted vendor-role grants and a server-resolved tenant plus composite membership key.",
-    "PLATFORM_VENDOR_OVERLAP": "Rejected identity configuration: a platform_user_permissions identity must not have a customer profile or employee membership. Vendor commercial work must use a separate global authentication identity; no Platform/Vendor context switch."
+    "PLATFORM_VENDOR_OVERLAP": "Rejected identity configuration: a platform_user_permissions identity must not have a customer profile or employee membership. Vendor commercial work must use a separate global authentication identity; no Platform/Vendor context switch.",
+    "SAME_TENANT_OTHER_BRANCH": "Persisted vendor employee with INVENTORY_VIEW, POS_VIEW and POS_RETURN_VIEW in a second branch of the same tenant; branch-qualified warehouse, POS-settings and POS return-detail ID reads must not expose resources owned by the first branch, and view-only authority cannot mutate settings.",
+    "SAME_ROLE_ASSIGNED_INSTALLATION": "Two persisted employees in the same tenant and branch share the exact role with INSTALLATION_VIEW but not INSTALLATION_ASSIGN; vendor list and ID selectors expose only the actor's assigned installation.",
+    "SAME_ROLE_ASSIGNED_SERVICE_VISIT": "Two persisted employees in the same tenant and branch share the exact role with SERVICE_VIEW but not SERVICE_ASSIGN; the vendor service-visit list and ID selector expose only the authenticated employee's assigned visit.",
+    "SAME_ROLE_ASSIGNED_SERVICE_REQUEST": "Two persisted employees in the same tenant and branch share the exact role with SERVICE_VIEW but not SERVICE_ASSIGN; vendor service-request list and ID selectors expose only the authenticated employee's assigned request.",
+    "SAME_ROLE_ASSIGNED_SITE_SURVEY": "Two persisted employees in the same tenant and branch share the exact role with LEAD_VIEW but not LEAD_ASSIGN; the vendor site-survey list exposes only surveys assigned to the authenticated employee.",
+    "SAME_ROLE_ASSIGNED_LEAD": "Two persisted employees in the same tenant and branch share the exact role with LEAD_VIEW but not LEAD_ASSIGN; vendor lead inbox and request selectors expose only leads assigned to the authenticated employee and hide unassigned leads.",
+    "VENDOR_A_PRODUCT_VIEW": "Persisted Vendor A employee with PRODUCT_VIEW in tenant 91001; tenant, product and image selectors derive from the authenticated membership.",
+    "VENDOR_B_MINIMUM_PRODUCT_VIEW": "Persisted Vendor B employee with a minimum custom role granting only PRODUCT_VIEW in tenant 91002; tenant, product and image selectors derive from the authenticated membership.",
+    "SLA_DASHBOARD_TENANT_A_ASSIGNED_VIEW_ONLY": "Persisted Vendor A employee with SERVICE_VIEW only in tenant 91001; dashboard is restricted to service requests and warranty claims assigned to this exact authenticated employee.",
+    "SLA_DASHBOARD_TENANT_A_PEER_ASSIGNED_VIEW_ONLY": "Persisted same-tenant and same-branch peer with the same SERVICE_VIEW-only role as the primary Vendor A actor; dashboard is restricted to the peer's own assigned service requests and warranty claims.",
+    "SLA_DASHBOARD_TENANT_A_SERVICE_ASSIGN_MANAGER": "Persisted Vendor A employee with SERVICE_VIEW and SERVICE_ASSIGN in tenant 91001; may see all open service requests and warranty claims inside tenant 91001, but no other tenant.",
+    "SLA_DASHBOARD_TENANT_B_ASSIGNED_VIEW_ONLY": "Persisted Vendor B employee with SERVICE_VIEW only in tenant 91002; dashboard is restricted to service requests and warranty claims assigned to this exact authenticated employee and cannot be switched with tenant headers.",
+    "VENDOR_ENGINEER": "Persisted vendor employee in the authenticated tenant with SERVICE_VIEW and no assignment to the target warranty claim; the claim selector must return non-disclosing 404.",
+    "VENDOR_WITHOUT_SERVICE_ASSIGN": "Persisted vendor employee with service-view capability but without SERVICE_ASSIGN; the assignee directory is forbidden before employee and role-permission reads.",
+    "GLOBAL_CUSTOMER": "Persisted global customer identity with CUSTOMER context only, no vendor membership or tenant authority; quotation and profile selectors derive customer ownership from the authenticated principal.",
+    "INSTALLATION_ASSIGN_MANAGER": "Persisted tenant 91001, branch 91001 employee with an active custom role granting INSTALLATION_VIEW and INSTALLATION_ASSIGN; may reassign only tenant-owned installation jobs inside the authenticated tenant and branch.",
+    "NEW_ASSIGNED_INSTALLATION_OWNER": "Persisted tenant 91001, branch 91001 employee with the same INSTALLATION_VIEW-only role as the original installation owner; after an authorized assignment transfer, may read only the installation newly assigned to this employee.",
+    "PREVIOUS_ASSIGNED_INSTALLATION_OWNER": "Persisted original installation owner in tenant 91001, branch 91001 with INSTALLATION_VIEW; initially assigned to the target job, then must lose its list and ID selectors after the job is transferred to a peer.",
+    "RESTORED_ASSIGNED_INSTALLATION_OWNER": "The same persisted original installation owner after the assignment manager restores assigned_to; list and ID selectors must become available again only after the persisted assignment is restored.",
+    "CUSTOMER_A": "Persisted global customer A identity and customer_profiles row; profile reads and updates are bound to Customer A despite forged customer, user or tenant selectors.",
+    "CUSTOMER_B": "Persisted global customer B identity and customer_profiles row; profile reads are bound to Customer B despite forged customer, user or tenant selectors naming Customer A.",
+    "VENDOR_A_SERVICE_VIEW_UPDATE": "Persisted Vendor A employee in tenant 91001 with SERVICE_VIEW and SERVICE_UPDATE; may read its tenant's SLA escalation queue and acknowledge own-tenant escalations, but cannot read Vendor B data.",
+    "VENDOR_B_SERVICE_VIEW_ONLY": "Persisted Vendor B employee in tenant 91002 with SERVICE_VIEW only; can read own SLA escalation policy and queue but cannot mutate escalation policy or acknowledge escalations.",
+    "VENDOR_A_SHIPMENT_VIEW_ONLY": "Persisted Vendor A employee in tenant 91001 with SHIPMENT_VIEW only; shipment queues, lists and serial-asset selectors remain within Vendor A.",
+    "VENDOR_B_SHIPMENT_VIEW_ONLY": "Persisted Vendor B employee in tenant 91002 with SHIPMENT_VIEW only; shipment queues, lists and serial-asset selectors remain within Vendor B.",
+    "POS_VIEW_BRANCH_A_ASSIGNED_REGISTER": "Persisted POS_VIEW employee in tenant 91001, branch 91001, with an active assignment to register 910910011; tender selectors remain in Branch A.",
+    "POS_VIEW_BRANCH_B_ASSIGNED_REGISTER": "Persisted POS_VIEW employee in tenant 91001, branch 91003, with an active assignment to register 910910013; tender selectors remain in Branch B.",
+    "SAME_ROLE_POS_VIEW_NO_ACTIVE_REGISTER": "Persisted same-tenant/branch peer with the same POS_VIEW-only role as the assigned cashier but no active employee_register_assignments row; assigned-register tender selectors deny with 403.",
+    "SLA_POLICY_TENANT_A_SERVICE_ASSIGN": "Persisted Vendor A employee with SERVICE_VIEW and SERVICE_ASSIGN in tenant 91001; policy updates are permitted only against the authenticated tenant.",
+    "VENDOR_PAYMENT_ACCOUNT_TENANT_A_UPDATE_ONLY": "Persisted Vendor A employee in tenant 91001 with TENANT_PROFILE_UPDATE only; may submit a merchant-account reference only for its own tenant, without profile-view authority.",
+    "BRANCH_SETTINGS_BRANCH_B_MANAGER": "Persisted Vendor employee in tenant 91001, branch 91003, with POS_SETTINGS_MANAGE only; may update that assigned branch's settings, but lacks POS_VIEW and cannot read branch settings or create a register.",
+    "TENANT_B_INVENTORY_RECEIVE_ONLY": "Persisted Vendor B employee in tenant 91002, branch 91002, with the exact INVENTORY_RECEIVE permission only; can receive stock only in its authenticated tenant/branch, and forged tenant/branch headers do not redirect writes.",
+    "WAREHOUSE_TRANSFER_SOURCE_OPERATOR": "Persisted same-tenant source-branch employee with INVENTORY_VIEW and INVENTORY_TRANSFER; may create, approve with maker-checker separation, and dispatch transfers sourced at its assigned branch, but cannot receive at a different destination branch.",
+    "WAREHOUSE_TRANSFER_SOURCE_CHECKER": "Persisted same-tenant source-branch employee with the same transfer role as the maker; may approve only another employee's transfer and dispatch only from the authenticated source branch.",
+    "WAREHOUSE_TRANSFER_DESTINATION_OPERATOR": "Persisted same-tenant destination-branch employee with INVENTORY_VIEW and INVENTORY_TRANSFER; may view and receive transfers destined for its assigned branch, but cannot create, approve, cancel or dispatch a source-branch transfer.",
+    "ROLE_ASSIGNMENT_REVOKED": "Persisted vendor employee with a live bearer whose active role assignment is revoked and later restored; required grants must disappear until re-assignment.",
+    "POS_VIEW_TENANT_B": "Persisted Tenant B employee in tenant 91002 and branch 91002 with POS_VIEW only; POS discount policy reads derive tenant from membership and remain distinct from Tenant A."
   },
   "runtimeScenarios": [
     {
@@ -366,6 +403,24 @@
       "test": "RuntimeAuthorizationPersistedRoleTest#disabledPersistedIdentityCannotAuthenticate"
     },
     {
+      "id": "P006-DISABLED-BEARER-REVALIDATION",
+      "actor": "DISABLED",
+      "endpoint": "GET /api/v1/vendor/products",
+      "permission": "PRODUCT_VIEW",
+      "scope": "PERSISTED_IDENTITY_DISABLED_AFTER_BEARER_ISSUANCE",
+      "expected": 401,
+      "test": "RuntimeAuthorizationPersistedRoleTest#sameBearerLosesAndRegainsVendorScopeWhenUserIsDisabledAndReenabled"
+    },
+    {
+      "id": "P006-DISABLED-MEMBERSHIP-BEARER-REVALIDATION",
+      "actor": "DISABLED",
+      "endpoint": "GET /api/v1/vendor/products",
+      "permission": "PRODUCT_VIEW",
+      "scope": "PERSISTED_EMPLOYEE_MEMBERSHIP_DISABLED_AFTER_BEARER_ISSUANCE",
+      "expected": 401,
+      "test": "RuntimeAuthorizationPersistedRoleTest#sameBearerLosesAndRegainsVendorScopeWhenEmployeeMembershipIsDisabledAndReenabled"
+    },
+    {
       "id": "P006-PLATFORM-TO-CUSTOMER-BOUNDARY",
       "actor": "PLATFORM_SUPER_ADMIN",
       "endpoint": "GET /api/v1/customer/cart",
@@ -439,7 +494,8 @@
       "permission": "CUSTOMER",
       "scope": "GLOBAL_CUSTOMER_PAID_ONLINE_ORDER_OWNERSHIP",
       "expected": 200,
-      "test": "ServiceRequestServiceAuthorizationBoundaryTest#customerListQueriesOnlyOrdersResolvedForTheAuthenticatedCustomer"
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCustomerServiceRequestSelectorsStayInsideOwnedPaidOrders",
+      "assertion": "Two persisted customers in the same tenant each see only their own paid-order service-request workspace."
     },
     {
       "id": "P006-CUSTOMER-FOREIGN-SERVICE-REQUEST-404",
@@ -448,7 +504,8 @@
       "permission": "CUSTOMER",
       "scope": "GLOBAL_CUSTOMER_PAID_ONLINE_ORDER_SERVICE_REQUEST_OWNERSHIP",
       "expected": 404,
-      "test": "ServiceRequestServiceAuthorizationBoundaryTest#customerCannotReadAServiceRequestOutsideTheirOwnedPaidOrderReferences"
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCustomerServiceRequestSelectorsStayInsideOwnedPaidOrders",
+      "assertion": "A customer receives non-disclosing 404 for the other customer's service-request ID in both directions."
     },
     {
       "id": "P006-VENDOR-SERVICE-REQUEST-TENANT-SCOPE",
@@ -466,8 +523,8 @@
       "permission": "SERVICE_CREATE",
       "scope": "AUTHENTICATED_VENDOR_TENANT_PAID_ONLINE_ORDER_ITEM",
       "expected": 201,
-      "test": "WarrantyControllerAuthorizationTest#serviceCreateCanRegisterWarranty",
-      "sideEffect": "Controller SERVICE_CREATE gate is tested with a mocked service; WarrantyServiceAuthorizationBoundaryTest#vendorRegistersPaidOrderItemWithImmutableAuditAndOutbox verifies tenant-qualified order locking, one immutable registration/event and outbox append. Persisted-actor HTTP registration remains a follow-up acceptance probe."
+      "test": "PosTest#p006VendorWarrantyRegistrationIsTenantScopedOverPersistedHttpActor",
+      "sideEffect": "A persisted Vendor A administrator JWT registers coverage for a real paid online order item (201), creating exactly one tenant-owned warranty and REGISTERED event. An authenticated accountant without SERVICE_CREATE is denied before any event append (403). A persisted Vendor B administrator with SERVICE_CREATE cannot register Vendor A's order (404); Vendor B warranty/event rows remain unchanged."
     },
     {
       "id": "P006-CUSTOMER-OWN-WARRANTY",
@@ -522,6 +579,1639 @@
       "scope": "AUTHENTICATED_VENDOR_TENANT_AND_ASSIGNED_EMPLOYEE",
       "expected": 404,
       "test": "WarrantyClaimServiceAuthorizationBoundaryTest#vendorMustHaveServiceViewBeforeClaimQueries"
+    },
+    {
+      "id": "P006-CASHIER-SAME-TENANT-OTHER-BRANCH-REGISTER",
+      "actor": "POS_CASHIER",
+      "endpoint": "POST /api/v1/vendor/pos/sessions",
+      "permission": "POS_SESSION_OPEN",
+      "scope": "AUTHENTICATED_TENANT_AND_BRANCH_BOUND_REGISTER_ASSIGNMENT",
+      "expected": 404,
+      "test": "PosTest#p006CashierHttpChecksSameBranchUnassignedRegisterAndForeignSession",
+      "sideEffect": "opening a register in another branch of the same tenant creates no session"
+    },
+    {
+      "id": "P006-CASHIER-SAME-TENANT-OTHER-BRANCH-SESSION",
+      "actor": "WRONG_ASSIGNMENT",
+      "endpoint": "GET /api/v1/vendor/pos/sessions/{id}",
+      "permission": "POS_VIEW",
+      "scope": "AUTHENTICATED_TENANT_BRANCH_AND_SESSION_OWNER",
+      "expected": 404,
+      "test": "PosTest#p006CashierHttpChecksSameBranchUnassignedRegisterAndForeignSession",
+      "sideEffect": "branch B cashier cannot read branch A session in the same tenant"
+    },
+    {
+      "id": "P006-INVENTORY-SAME-TENANT-OTHER-BRANCH-WAREHOUSE",
+      "actor": "SAME_TENANT_OTHER_BRANCH",
+      "endpoint": "GET /api/v1/vendor/inventory/warehouses/{id}/stock",
+      "permission": "INVENTORY_VIEW",
+      "scope": "AUTHENTICATED_TENANT_AND_ACTIVE_BRANCH_RESOURCE_OWNERSHIP",
+      "expected": 404,
+      "test": "PosTest#p006CashierHttpChecksSameBranchUnassignedRegisterAndForeignSession",
+      "sideEffect": "warehouse and inventory rows remain unchanged; same actor can read branch B warehouse"
+    },
+    {
+      "id": "P006-ACCOUNTANT-SAME-ROLE-UNASSIGNED-REGISTER",
+      "actor": "ACCOUNTANT",
+      "endpoint": "GET /api/v1/vendor/pos/reports/sales",
+      "permission": "POS_VIEW+POS_REPORT_VIEW",
+      "scope": "SAME_TENANT_BRANCH_SAME_ROLE_BUT_NO_REGISTER_ASSIGNMENT",
+      "expected": 403,
+      "test": "PosTest#p006AccountantCanReadAssignedFinancialReportsButCannotReceiveInventory",
+      "sideEffect": "peer has the exact same persisted role ID as the assigned accountant but no active employee_register_assignments row; report access is denied"
+    },
+    {
+      "id": "P006-SAME-ROLE-INSTALLATION-ASSIGNMENT",
+      "actor": "SAME_ROLE_ASSIGNED_INSTALLATION",
+      "endpoint": "GET /api/v1/vendor/installations and GET /api/v1/vendor/installations/{id}",
+      "permission": "INSTALLATION_VIEW",
+      "scope": "TENANT_BRANCH_AND_ASSIGNED_INSTALLATION",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedInstallationAssignmentRestrictsSameRolePeersOnListAndIdSelectors",
+      "denial": "Peer-owned installation ID returns non-disclosing 404; list contains only the authenticated employee's assigned installation."
+    },
+    {
+      "id": "P006-SAME-ROLE-SERVICE-VISIT-ASSIGNMENT",
+      "actor": "SAME_ROLE_ASSIGNED_SERVICE_VISIT",
+      "endpoint": "GET /api/v1/vendor/service-visits and GET /api/v1/vendor/service-visits/{id}",
+      "permission": "SERVICE_VIEW",
+      "scope": "TENANT_BRANCH_AND_ASSIGNED_SERVICE_VISIT",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedServiceRequestAndVisitAssignmentsRestrictSameRolePeersOnListAndIdSelectors",
+      "denial": "Peer-owned visit ID returns non-disclosing 404; each list contains only the authenticated employee's assigned visit."
+    },
+    {
+      "id": "P006-SAME-ROLE-SERVICE-REQUEST-ASSIGNMENT",
+      "actor": "SAME_ROLE_ASSIGNED_SERVICE_REQUEST",
+      "endpoint": "GET /api/v1/vendor/service-requests and GET /api/v1/vendor/service-requests/{id}",
+      "permission": "SERVICE_VIEW",
+      "scope": "TENANT_BRANCH_AND_ASSIGNED_SERVICE_REQUEST",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedServiceRequestAndVisitAssignmentsRestrictSameRolePeersOnListAndIdSelectors",
+      "denial": "Peer-owned request ID returns non-disclosing 404; each list contains only the authenticated employee's assigned request."
+    },
+    {
+      "id": "P006-SAME-ROLE-SITE-SURVEY-ASSIGNMENT",
+      "actor": "SAME_ROLE_ASSIGNED_SITE_SURVEY",
+      "endpoint": "GET /api/v1/vendor/site-surveys",
+      "permission": "LEAD_VIEW",
+      "scope": "TENANT_BRANCH_AND_ASSIGNED_SITE_SURVEY",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedLeadAndSiteSurveyAssignmentRestrictSameRolePeersOnSelectors",
+      "denial": "Each same-role employee receives only their own assigned site survey; the peer-owned survey is not present in the list."
+    },
+    {
+      "id": "P006-SAME-ROLE-LEAD-ASSIGNMENT",
+      "actor": "SAME_ROLE_ASSIGNED_LEAD",
+      "endpoint": "GET /api/v1/vendor/leads and GET /api/v1/vendor/leads?request={id}",
+      "permission": "LEAD_VIEW",
+      "scope": "TENANT_BRANCH_AND_ASSIGNED_LEAD",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedLeadAndSiteSurveyAssignmentRestrictSameRolePeersOnSelectors",
+      "denial": "Peer-owned and unassigned lead request selectors return an empty list; each inbox contains only the authenticated employee's assigned lead."
+    },
+    {
+      "id": "P006-VIEW-ONLY-ASSIGNED-SHIFT-HISTORY",
+      "actor": "VIEW_ONLY",
+      "endpoint": "GET /api/v1/vendor/pos/sessions/history",
+      "permission": "POS_VIEW",
+      "scope": "SAME_TENANT_BRANCH_SAME_ROLE_WITH_ACTIVE_REGISTER_ASSIGNMENT",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedRoleIsBoundToSameTenantBranchAndAssignedRegisterResources"
+    },
+    {
+      "id": "P006-VIEW-ONLY-UNASSIGNED-SHIFT-HISTORY-DENY",
+      "actor": "VIEW_ONLY",
+      "endpoint": "GET /api/v1/vendor/pos/sessions/history",
+      "permission": "POS_VIEW",
+      "scope": "SAME_TENANT_BRANCH_SAME_ROLE_WITHOUT_ACTIVE_REGISTER_ASSIGNMENT",
+      "expected": 403,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedRoleIsBoundToSameTenantBranchAndAssignedRegisterResources"
+    },
+    {
+      "id": "P006-VIEW-ONLY-ASSIGNED-CASHIER-SALES",
+      "actor": "VIEW_ONLY",
+      "endpoint": "GET /api/v1/vendor/pos/reports/cashier-sales",
+      "permission": "POS_VIEW+POS_REPORT_VIEW+POS_CASHIER_REPORT_VIEW",
+      "scope": "SAME_TENANT_BRANCH_SAME_ROLE_WITH_ACTIVE_REGISTER_ASSIGNMENT",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedRoleIsBoundToSameTenantBranchAndAssignedRegisterResources"
+    },
+    {
+      "id": "P006-VIEW-ONLY-UNASSIGNED-CASHIER-SALES-DENY",
+      "actor": "VIEW_ONLY",
+      "endpoint": "GET /api/v1/vendor/pos/reports/cashier-sales",
+      "permission": "POS_VIEW+POS_REPORT_VIEW+POS_CASHIER_REPORT_VIEW",
+      "scope": "SAME_TENANT_BRANCH_SAME_ROLE_WITHOUT_ACTIVE_REGISTER_ASSIGNMENT",
+      "expected": 403,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedRoleIsBoundToSameTenantBranchAndAssignedRegisterResources"
+    },
+    {
+      "id": "P006-POS-SETTINGS-OWN-BRANCH",
+      "actor": "SAME_TENANT_OTHER_BRANCH",
+      "endpoint": "GET /api/v1/vendor/pos/settings",
+      "permission": "POS_VIEW",
+      "scope": "AUTHENTICATED_MEMBERSHIP_BRANCH",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedRoleIsBoundToSameTenantBranchAndAssignedRegisterResources",
+      "sideEffect": "response contains only the authenticated membership branch settings projection"
+    },
+    {
+      "id": "P006-POS-SETTINGS-MUTATION-DENIED",
+      "actor": "SAME_TENANT_OTHER_BRANCH",
+      "endpoint": "POST /api/v1/vendor/pos/settings",
+      "permission": "POS_SETTINGS_MANAGE",
+      "scope": "AUTHENTICATED_MEMBERSHIP_BRANCH",
+      "expected": 403,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedRoleIsBoundToSameTenantBranchAndAssignedRegisterResources",
+      "sideEffect": "branch settings version and branch_settings_events count unchanged"
+    },
+    {
+      "id": "P006-INVENTORY-RECEIPTS-BRANCH-A-ONLY",
+      "actor": "VENDOR_ADMIN",
+      "endpoint": "GET /api/v1/vendor/inventory/receipts?productId={id}",
+      "permission": "INVENTORY_VIEW",
+      "scope": "AUTHENTICATED_MEMBERSHIP_TENANT_AND_BRANCH",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedRoleIsBoundToSameTenantBranchAndAssignedRegisterResources",
+      "sideEffect": "only the branch-A receipt is returned; branch-B receipt ID and reason are absent"
+    },
+    {
+      "id": "P006-INVENTORY-RECEIPTS-BRANCH-B-ONLY",
+      "actor": "SAME_TENANT_OTHER_BRANCH",
+      "endpoint": "GET /api/v1/vendor/inventory/receipts?productId={id}",
+      "permission": "INVENTORY_VIEW",
+      "scope": "SAME_TENANT_OTHER_BRANCH_MEMBERSHIP_BRANCH",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedRoleIsBoundToSameTenantBranchAndAssignedRegisterResources",
+      "sideEffect": "only the branch-B receipt is returned; branch-A receipt ID and reason are absent"
+    },
+    {
+      "id": "P006-INVENTORY-WAREHOUSE-OWN-BRANCH-STOCK",
+      "actor": "SAME_TENANT_OTHER_BRANCH",
+      "endpoint": "GET /api/v1/vendor/inventory/warehouses/{id}/stock",
+      "permission": "INVENTORY_VIEW",
+      "scope": "AUTHENTICATED_TENANT_AND_ACTIVE_BRANCH_RESOURCE_OWNERSHIP",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedRoleIsBoundToSameTenantBranchAndAssignedRegisterResources",
+      "sideEffect": "branch-B actor can read only the branch-B warehouse stock projection"
+    },
+    {
+      "id": "P006-POS-SETTINGS-OWN-BRANCH-READ",
+      "actor": "SAME_TENANT_OTHER_BRANCH",
+      "endpoint": "GET /api/v1/vendor/pos/settings",
+      "permission": "POS_VIEW",
+      "scope": "AUTHENTICATED_MEMBERSHIP_BRANCH",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedRoleIsBoundToSameTenantBranchAndAssignedRegisterResources",
+      "sideEffect": "response identifies only branch 91003"
+    },
+    {
+      "id": "P006-POS-SETTINGS-VIEW-ONLY-MUTATION-DENY",
+      "actor": "SAME_TENANT_OTHER_BRANCH",
+      "endpoint": "POST /api/v1/vendor/pos/settings",
+      "permission": "POS_SETTINGS_MANAGE",
+      "scope": "SAME_TENANT_OTHER_BRANCH_VIEW_ONLY_ROLE",
+      "expected": 403,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedRoleIsBoundToSameTenantBranchAndAssignedRegisterResources",
+      "sideEffect": "branch settings version and branch_settings_events count remain unchanged"
+    },
+    {
+      "id": "P006-CUSTOMER-FOREIGN-SERVICE-REQUEST-CREATE-DENY",
+      "actor": "WRONG_CUSTOMER",
+      "endpoint": "POST /api/v1/customer/service-requests",
+      "permission": "CUSTOMER",
+      "scope": "GLOBAL_CUSTOMER_PAID_ONLINE_ORDER_OWNERSHIP",
+      "expected": 404,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCustomerServiceRequestSelectorsStayInsideOwnedPaidOrders",
+      "sideEffect": "service_requests row count unchanged for both customers' paid orders"
+    },
+    {
+      "id": "P006-VENDOR-SERVICE-ASSIGNEE-DIRECTORY-DENY",
+      "actor": "VENDOR_WITHOUT_SERVICE_ASSIGN",
+      "endpoint": "GET /api/v1/vendor/service-requests/assignees",
+      "permission": "SERVICE_ASSIGN",
+      "scope": "AUTHENTICATED_VENDOR_TENANT",
+      "expected": 403,
+      "test": "ServiceRequestServiceAuthorizationBoundaryTest#eligibleAssigneesRequiresServiceAssignBeforeEmployeeOrRoleReads",
+      "sideEffect": "employee and role permission queries not executed"
+    },
+    {
+      "id": "P006-CUSTOMER-SERVICE-REQUEST-IDENTITY-DENY",
+      "actor": "WRONG_CUSTOMER",
+      "endpoint": "GET /api/v1/customer/service-requests and GET /api/v1/customer/service-requests/orders",
+      "permission": "CUSTOMER",
+      "scope": "AUTHENTICATED_GLOBAL_CUSTOMER_IDENTITY",
+      "expected": 403,
+      "test": "ServiceRequestServiceAuthorizationBoundaryTest#customerOwnedReadMethodsPropagateIdentityDenialBeforeRequestQueries",
+      "sideEffect": "service-request JDBC, outbox and SLA collaborators untouched"
+    },
+    {
+      "id": "P006-VENDOR-SOLAR-PACKAGE-TENANT-LIST",
+      "actor": "CUSTOM_VENDOR_ROLE",
+      "endpoint": "GET /api/v1/vendor/packages",
+      "permission": "PRODUCT_VIEW",
+      "scope": "PERSISTED_AUTHENTICATED_TENANT_ONLY",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedSolarPackageListAndForeignIdUpdateStayInsideAuthenticatedTenant",
+      "assertion": "Only the authenticated vendor tenant's solar package and component snapshot are projected."
+    },
+    {
+      "id": "P006-VENDOR-SOLAR-PACKAGE-FOREIGN-ID",
+      "actor": "CUSTOM_VENDOR_ROLE",
+      "endpoint": "PUT /api/v1/vendor/packages/{foreignPackageId}",
+      "permission": "PRODUCT_UPDATE",
+      "scope": "PERSISTED_PACKAGE_TENANT_AND_FOREIGN_ID_SELECTOR",
+      "expected": 404,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedSolarPackageListAndForeignIdUpdateStayInsideAuthenticatedTenant",
+      "sideEffect": "Foreign package name/version and component snapshot remain unchanged."
+    },
+    {
+      "id": "P006-VENDOR-CRM-CONSENTED-CUSTOMER-LIST",
+      "actor": "CUSTOM_VENDOR_ROLE",
+      "endpoint": "GET /api/v1/vendor/customers",
+      "permission": "CUSTOMER_RELATION_VIEW",
+      "scope": "PERSISTED_CONSENTED_VENDOR_CUSTOMER_TENANT_ONLY_WITH_FORGED_X_TENANT_ID_91002",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedVendorCrmRelationshipAndForeignNoteSelectorsStayInsideAuthenticatedTenant",
+      "assertion": "Authenticated Vendor A sees only its own consented customer relationship despite a forged Vendor B tenant header."
+    },
+    {
+      "id": "P006-VENDOR-CRM-FOREIGN-NOTE-READ",
+      "actor": "CUSTOM_VENDOR_ROLE",
+      "endpoint": "GET /api/v1/vendor/customers/{foreignRelationshipId}/crm-notes",
+      "permission": "CRM_NOTE_VIEW",
+      "scope": "PERSISTED_TENANT_CUSTOMER_RELATIONSHIP_SELECTOR_WITH_FORGED_X_TENANT_ID_91002",
+      "expected": 404,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedVendorCrmRelationshipAndForeignNoteSelectorsStayInsideAuthenticatedTenant",
+      "sideEffect": "Foreign relationship is rejected before CRM note lookup.",
+      "assertion": "Vendor A receives 404 for Vendor B's relationship even when a forged tenant header names Vendor B."
+    },
+    {
+      "id": "P006-VENDOR-CRM-FOREIGN-NOTE-CREATE",
+      "actor": "CUSTOM_VENDOR_ROLE",
+      "endpoint": "POST /api/v1/vendor/customers/{foreignRelationshipId}/crm-notes",
+      "permission": "CRM_NOTE_CREATE",
+      "scope": "PERSISTED_TENANT_CUSTOMER_RELATIONSHIP_SELECTOR_WITH_FORGED_X_TENANT_ID_91002",
+      "expected": 404,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedVendorCrmRelationshipAndForeignNoteSelectorsStayInsideAuthenticatedTenant",
+      "sideEffect": "No CRM note or CRM_NOTE audit event is written.",
+      "assertion": "Vendor A cannot create a note for Vendor B's relationship; no CRM note or CRM_NOTE audit event is written."
+    },
+    {
+      "id": "P006-VENDOR-QUOTATION-ASSIGNED-LEAD-LIST",
+      "actor": "CUSTOM_VENDOR_ROLE",
+      "endpoint": "GET /api/v1/vendor/quotations",
+      "permission": "LEAD_VIEW",
+      "scope": "PERSISTED_TENANT_AND_ASSIGNED_LEAD_ONLY",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedQuotationSelectorsRespectAssignedLeadAndCustomerOwnership",
+      "assertion": "A persisted view-only vendor actor sees the quotation for its assigned lead and not a peer employee's assigned quotation."
+    },
+    {
+      "id": "P006-VENDOR-QUOTATION-PEER-LEAD-EXCLUDED",
+      "actor": "CUSTOM_VENDOR_ROLE",
+      "endpoint": "GET /api/v1/vendor/quotations",
+      "permission": "LEAD_VIEW",
+      "scope": "PERSISTED_SAME_TENANT_PEER_ASSIGNMENT",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedQuotationSelectorsRespectAssignedLeadAndCustomerOwnership",
+      "assertion": "A second persisted same-role actor sees only the quotation for its own assigned lead."
+    },
+    {
+      "id": "P006-CUSTOMER-QUOTATION-OWN-LIST",
+      "actor": "GLOBAL_CUSTOMER",
+      "endpoint": "GET /api/v1/customer/quotations",
+      "permission": "CUSTOMER",
+      "scope": "PERSISTED_AUTHENTICATED_CUSTOMER_ID",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedQuotationSelectorsRespectAssignedLeadAndCustomerOwnership",
+      "assertion": "Two persisted customer identities receive only their own quotation list rows."
+    },
+    {
+      "id": "P006-CUSTOMER-QUOTATION-FOREIGN-ID",
+      "actor": "GLOBAL_CUSTOMER",
+      "endpoint": "GET /api/v1/customer/quotations/{foreignQuotationId}",
+      "permission": "CUSTOMER",
+      "scope": "PERSISTED_CUSTOMER_OWNERSHIP_ID_SELECTOR",
+      "expected": 404,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedQuotationSelectorsRespectAssignedLeadAndCustomerOwnership",
+      "assertion": "Each customer receives non-disclosing 404 for the other customer's quotation ID."
+    },
+    {
+      "id": "P006-CUSTOMER-QUOTATION-FOREIGN-DECISION",
+      "actor": "GLOBAL_CUSTOMER",
+      "endpoint": "POST /api/v1/customer/quotations/{foreignQuotationId}/revisions/{revision}/decision",
+      "permission": "CUSTOMER",
+      "scope": "PERSISTED_CUSTOMER_OWNERSHIP_MUTATION",
+      "expected": 404,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedQuotationSelectorsRespectAssignedLeadAndCustomerOwnership",
+      "sideEffect": "Quotation status/revision and quotation audit event counts remain unchanged."
+    },
+    {
+      "id": "P006-VENDOR-PAYMENT-ACCOUNT-TENANT-LIST",
+      "actor": "CUSTOM_VENDOR_ROLE",
+      "endpoint": "GET /api/v1/vendor/payment-accounts",
+      "permission": "TENANT_PROFILE_VIEW",
+      "scope": "PERSISTED_AUTHENTICATED_TENANT_ONLY",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedVendorPaymentAccountListIsTenantScopedAndViewOnlyCannotSubmit",
+      "assertion": "The persisted view role sees only its tenant's merchant-account row and only the masked reference is projected."
+    },
+    {
+      "id": "P006-VENDOR-PAYMENT-ACCOUNT-VIEW-ONLY-SUBMIT",
+      "actor": "CUSTOM_VENDOR_ROLE",
+      "endpoint": "PUT /api/v1/vendor/payment-accounts",
+      "permission": "TENANT_PROFILE_UPDATE",
+      "scope": "PERSISTED_VIEW_ONLY_ROLE_MUTATION",
+      "expected": 403,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedVendorPaymentAccountListIsTenantScopedAndViewOnlyCannotSubmit",
+      "sideEffect": "Merchant-account reference/version and append-only event count remain unchanged."
+    },
+    {
+      "id": "P006-POS-RETURN-BRANCH-A-OWN-DETAIL",
+      "actor": "VIEW_ONLY",
+      "endpoint": "GET /api/v1/vendor/pos/returns/{id}",
+      "permission": "POS_VIEW+POS_RETURN_VIEW",
+      "scope": "PERSISTED_TENANT_BRANCH_AND_ASSIGNED_REGISTER",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCashRefundSelectorsAndHistoryStayInsideAssignedBranch",
+      "assertion": "Branch A persisted view-only cashier reads the return ID owned by Branch A."
+    },
+    {
+      "id": "P006-POS-RETURN-BRANCH-A-FOREIGN-BRANCH-ID",
+      "actor": "VIEW_ONLY",
+      "endpoint": "GET /api/v1/vendor/pos/returns/{id}",
+      "permission": "POS_VIEW+POS_RETURN_VIEW",
+      "scope": "PERSISTED_SAME_TENANT_OTHER_BRANCH_RETURN_ID",
+      "expected": 404,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCashRefundSelectorsAndHistoryStayInsideAssignedBranch",
+      "denial": "Branch A cashier receives non-disclosing 404 for the Branch B return ID."
+    },
+    {
+      "id": "P006-POS-RETURN-BRANCH-B-OWN-DETAIL",
+      "actor": "SAME_TENANT_OTHER_BRANCH",
+      "endpoint": "GET /api/v1/vendor/pos/returns/{id}",
+      "permission": "POS_VIEW+POS_RETURN_VIEW",
+      "scope": "PERSISTED_TENANT_BRANCH_AND_ASSIGNED_REGISTER",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCashRefundSelectorsAndHistoryStayInsideAssignedBranch",
+      "assertion": "The same persisted view-only role in Branch B reads its own return ID."
+    },
+    {
+      "id": "P006-POS-RETURN-BRANCH-B-FOREIGN-BRANCH-ID",
+      "actor": "SAME_TENANT_OTHER_BRANCH",
+      "endpoint": "GET /api/v1/vendor/pos/returns/{id}",
+      "permission": "POS_VIEW+POS_RETURN_VIEW",
+      "scope": "PERSISTED_SAME_TENANT_OTHER_BRANCH_RETURN_ID",
+      "expected": 404,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCashRefundSelectorsAndHistoryStayInsideAssignedBranch",
+      "denial": "Branch B cashier receives non-disclosing 404 for the Branch A return ID."
+    },
+    {
+      "id": "P006-VENDOR-PROFILE-AUTHENTICATED-TENANT-READ",
+      "actor": "VENDOR_ADMIN",
+      "endpoint": "GET /api/v1/vendor/profile",
+      "permission": "TENANT_PROFILE_VIEW",
+      "scope": "PERSISTED_AUTHENTICATED_VENDOR_MEMBERSHIP_TENANT_ONLY",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#forgedTenantHeaderCannotChangePersistedVendorMembershipScope",
+      "assertion": "Vendor profile read returns tenantId and profile fields only for the active persisted membership tenant."
+    },
+    {
+      "id": "P006-VENDOR-PROFILE-FORGED-TENANT-HEADER-IGNORED",
+      "actor": "VENDOR_ADMIN",
+      "endpoint": "GET /api/v1/vendor/profile",
+      "permission": "TENANT_PROFILE_VIEW",
+      "scope": "PERSISTED_MEMBERSHIP_TENANT_IGNORES_CLIENT_TENANT_HEADERS",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#forgedTenantHeaderCannotChangePersistedVendorMembershipScope",
+      "assertion": "Supplying X-Tenant-ID/X-Tenant-Id for another tenant leaves the response bound to the authenticated membership tenant and excludes the foreign tenant profile."
+    },
+    {
+      "id": "P006-VENDOR-PROFILE-OTHER-TENANT-IDENTITY",
+      "actor": "WRONG_TENANT",
+      "endpoint": "GET /api/v1/vendor/profile",
+      "permission": "TENANT_PROFILE_VIEW",
+      "scope": "PERSISTED_SECOND_TENANT_MEMBERSHIP_PROFILE",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#forgedTenantHeaderCannotChangePersistedVendorMembershipScope",
+      "assertion": "A separate persisted employee in the second tenant can read that tenant's profile and receives no first-tenant profile data."
+    },
+    {
+      "id": "P006-VENDOR-PROFILE-VIEW-ONLY-UPDATE-DENY",
+      "actor": "VIEW_ONLY",
+      "endpoint": "PUT /api/v1/vendor/profile",
+      "permission": "TENANT_PROFILE_UPDATE",
+      "scope": "PERSISTED_VENDOR_ROLE_WITH_TENANT_PROFILE_VIEW_BUT_NO_UPDATE",
+      "expected": 403,
+      "test": "RuntimeAuthorizationPersistedRoleTest#everyMappedMutationRejectsPersistedViewOnlyActorBeforeAnySideEffect",
+      "sideEffect": "tenant_profile_audit_events and tenant_subscriptions counts remain unchanged; the view-only actor cannot update the vendor tenant profile."
+    },
+    {
+      "id": "P006-CUSTOMER-PROFILE-A-SELF-READ",
+      "actor": "CUSTOMER_A",
+      "endpoint": "GET /api/v1/customer/profile",
+      "permission": "CUSTOMER",
+      "scope": "PERSISTED_GLOBAL_CUSTOMER_PROFILE_SELF",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCustomerProfilesRemainBoundToAuthenticatedGlobalIdentity",
+      "assertion": "Customer A receives only the profile resolved from its authenticated identity even when query and user/customer/tenant headers name Customer B."
+    },
+    {
+      "id": "P006-CUSTOMER-PROFILE-A-SELF-UPDATE",
+      "actor": "CUSTOMER_A",
+      "endpoint": "PUT /api/v1/customer/profile",
+      "permission": "CUSTOMER",
+      "scope": "PERSISTED_GLOBAL_CUSTOMER_PROFILE_SELF_AND_ROW_LOCK",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCustomerProfilesRemainBoundToAuthenticatedGlobalIdentity",
+      "assertion": "Customer A can update its own profile; forged query/header selectors naming Customer B do not alter Customer B's profile row."
+    },
+    {
+      "id": "P006-CUSTOMER-PROFILE-B-SELF-READ",
+      "actor": "CUSTOMER_B",
+      "endpoint": "GET /api/v1/customer/profile",
+      "permission": "CUSTOMER",
+      "scope": "PERSISTED_GLOBAL_CUSTOMER_PROFILE_SELF",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCustomerProfilesRemainBoundToAuthenticatedGlobalIdentity",
+      "assertion": "Customer B receives only its own profile despite query and user/customer/tenant headers naming Customer A."
+    },
+    {
+      "id": "GAP01-SLA-ESCALATION-POLICY-TENANT-A",
+      "actor": "VENDOR_A_SERVICE_VIEW_UPDATE",
+      "endpoint": "GET /api/v1/vendor/service-sla/escalation-policies",
+      "permission": "SERVICE_VIEW",
+      "scope": "PERSISTED_VENDOR_A_TENANT",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedServiceSlaEscalationsStayInsideAuthenticatedVendorTenantAndOperationGrant",
+      "assertion": "Only Vendor A's escalation policy is returned despite a forged Vendor B tenant header."
+    },
+    {
+      "id": "GAP01-SLA-ESCALATION-POLICY-TENANT-B",
+      "actor": "VENDOR_B_SERVICE_VIEW_ONLY",
+      "endpoint": "GET /api/v1/vendor/service-sla/escalation-policies",
+      "permission": "SERVICE_VIEW",
+      "scope": "PERSISTED_VENDOR_B_TENANT",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedServiceSlaEscalationsStayInsideAuthenticatedVendorTenantAndOperationGrant",
+      "assertion": "Only Vendor B's escalation policy is returned despite a forged Vendor A tenant header."
+    },
+    {
+      "id": "GAP01-SLA-ESCALATION-QUEUE-TENANT-A",
+      "actor": "VENDOR_A_SERVICE_VIEW_UPDATE",
+      "endpoint": "GET /api/v1/vendor/service-sla/escalations",
+      "permission": "SERVICE_VIEW",
+      "scope": "PERSISTED_VENDOR_A_TENANT_ESCALATION_QUEUE",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedServiceSlaEscalationsStayInsideAuthenticatedVendorTenantAndOperationGrant",
+      "assertion": "The joined queue returns only Vendor A escalation/case identifiers and omits Vendor B escalation data."
+    },
+    {
+      "id": "GAP01-SLA-ESCALATION-QUEUE-TENANT-B",
+      "actor": "VENDOR_B_SERVICE_VIEW_ONLY",
+      "endpoint": "GET /api/v1/vendor/service-sla/escalations",
+      "permission": "SERVICE_VIEW",
+      "scope": "PERSISTED_VENDOR_B_TENANT_ESCALATION_QUEUE",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedServiceSlaEscalationsStayInsideAuthenticatedVendorTenantAndOperationGrant",
+      "assertion": "The joined queue returns only Vendor B escalation/case identifiers and omits Vendor A escalation data."
+    },
+    {
+      "id": "GAP01-SLA-ESCALATION-VIEW-ONLY-POLICY-SAVE",
+      "actor": "VENDOR_B_SERVICE_VIEW_ONLY",
+      "endpoint": "PUT /api/v1/vendor/service-sla/escalation-policies",
+      "permission": "SERVICE_ASSIGN",
+      "scope": "PERSISTED_VIEW_ONLY_ROLE_NO_SERVICE_ASSIGN",
+      "expected": 403,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedServiceSlaEscalationsStayInsideAuthenticatedVendorTenantAndOperationGrant",
+      "sideEffect": "Policy row count and immutable policy-audit count remain unchanged."
+    },
+    {
+      "id": "GAP01-SLA-ESCALATION-FOREIGN-ACK-DENIED",
+      "actor": "VENDOR_A_SERVICE_VIEW_UPDATE",
+      "endpoint": "POST /api/v1/vendor/service-sla/escalations/{foreignId}/acknowledge",
+      "permission": "SERVICE_UPDATE",
+      "scope": "FOREIGN_TENANT_ESCALATION_ID",
+      "expected": 404,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedServiceSlaEscalationsStayInsideAuthenticatedVendorTenantAndOperationGrant",
+      "sideEffect": "Foreign escalation remains OPEN and escalation-event count is unchanged."
+    },
+    {
+      "id": "GAP01-SLA-ESCALATION-VIEW-ONLY-ACK-DENIED",
+      "actor": "VENDOR_B_SERVICE_VIEW_ONLY",
+      "endpoint": "POST /api/v1/vendor/service-sla/escalations/{ownId}/acknowledge",
+      "permission": "SERVICE_UPDATE",
+      "scope": "PERSISTED_VIEW_ONLY_ROLE_NO_SERVICE_UPDATE",
+      "expected": 403,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedServiceSlaEscalationsStayInsideAuthenticatedVendorTenantAndOperationGrant",
+      "sideEffect": "Own escalation remains OPEN and no escalation event is appended."
+    },
+    {
+      "id": "GAP01-SLA-ESCALATION-OWN-ACK",
+      "actor": "VENDOR_A_SERVICE_VIEW_UPDATE",
+      "endpoint": "POST /api/v1/vendor/service-sla/escalations/{ownId}/acknowledge",
+      "permission": "SERVICE_UPDATE",
+      "scope": "PERSISTED_OWN_TENANT_ESCALATION",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedServiceSlaEscalationsStayInsideAuthenticatedVendorTenantAndOperationGrant",
+      "assertion": "Vendor A can acknowledge its own escalation; status becomes ACKNOWLEDGED and one tenant-scoped event is appended."
+    },
+    {
+      "id": "GAP01-SHIPMENT-QUEUE-TENANT-A",
+      "actor": "VENDOR_A_SHIPMENT_VIEW_ONLY",
+      "endpoint": "GET /api/v1/vendor/shipments/orders",
+      "permission": "SHIPMENT_VIEW",
+      "scope": "PERSISTED_VENDOR_A_TENANT_PAID_ONLINE_ELIGIBLE_ORDERS",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedVendorShipmentTenantSelectorsStayInsideAuthenticatedMembershipAndShipmentGrant",
+      "assertion": "Vendor A receives its own unshipped paid online order while Vendor B's eligible order remains absent despite forged Vendor B tenant headers."
+    },
+    {
+      "id": "GAP01-SHIPMENT-QUEUE-TENANT-B",
+      "actor": "VENDOR_B_SHIPMENT_VIEW_ONLY",
+      "endpoint": "GET /api/v1/vendor/shipments/orders",
+      "permission": "SHIPMENT_VIEW",
+      "scope": "PERSISTED_VENDOR_B_TENANT_PAID_ONLINE_ELIGIBLE_ORDERS",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedVendorShipmentTenantSelectorsStayInsideAuthenticatedMembershipAndShipmentGrant",
+      "assertion": "Vendor B receives its own unshipped paid online order while Vendor A's eligible order remains absent despite forged Vendor A tenant headers."
+    },
+    {
+      "id": "GAP01-SHIPMENT-LIST-TENANT-A",
+      "actor": "VENDOR_A_SHIPMENT_VIEW_ONLY",
+      "endpoint": "GET /api/v1/vendor/shipments",
+      "permission": "SHIPMENT_VIEW",
+      "scope": "PERSISTED_VENDOR_A_TENANT_SHIPMENTS_AND_EVENTS",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedVendorShipmentTenantSelectorsStayInsideAuthenticatedMembershipAndShipmentGrant",
+      "assertion": "Vendor A's shipment list contains its tracking and shipment event projection but no Vendor B order, tracking or internal reason."
+    },
+    {
+      "id": "GAP01-SHIPMENT-LIST-TENANT-B",
+      "actor": "VENDOR_B_SHIPMENT_VIEW_ONLY",
+      "endpoint": "GET /api/v1/vendor/shipments",
+      "permission": "SHIPMENT_VIEW",
+      "scope": "PERSISTED_VENDOR_B_TENANT_SHIPMENTS_AND_EVENTS",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedVendorShipmentTenantSelectorsStayInsideAuthenticatedMembershipAndShipmentGrant",
+      "assertion": "Vendor B's shipment list contains its tracking and shipment event projection but no Vendor A order, tracking or internal reason."
+    },
+    {
+      "id": "GAP01-SHIPMENT-SERIAL-ASSETS-TENANT-A",
+      "actor": "VENDOR_A_SHIPMENT_VIEW_ONLY",
+      "endpoint": "GET /api/v1/vendor/shipments/{ownId}/serial-assets",
+      "permission": "SHIPMENT_VIEW",
+      "scope": "PERSISTED_VENDOR_A_TENANT_SHIPMENT_SERIAL_ASSETS",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedVendorShipmentTenantSelectorsStayInsideAuthenticatedMembershipAndShipmentGrant",
+      "assertion": "Vendor A can list serial assets for its own shipment; Vendor B serial values are absent."
+    },
+    {
+      "id": "GAP01-SHIPMENT-SERIAL-ASSETS-TENANT-B",
+      "actor": "VENDOR_B_SHIPMENT_VIEW_ONLY",
+      "endpoint": "GET /api/v1/vendor/shipments/{ownId}/serial-assets",
+      "permission": "SHIPMENT_VIEW",
+      "scope": "PERSISTED_VENDOR_B_TENANT_SHIPMENT_SERIAL_ASSETS",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedVendorShipmentTenantSelectorsStayInsideAuthenticatedMembershipAndShipmentGrant",
+      "assertion": "Vendor B can list serial assets for its own shipment; Vendor A serial values are absent."
+    },
+    {
+      "id": "GAP01-SHIPMENT-FOREIGN-SERIAL-ASSETS-DENIED",
+      "actor": "VENDOR_A_SHIPMENT_VIEW_ONLY",
+      "endpoint": "GET /api/v1/vendor/shipments/{foreignId}/serial-assets",
+      "permission": "SHIPMENT_VIEW",
+      "scope": "FOREIGN_VENDOR_TENANT_SHIPMENT_ID",
+      "expected": 404,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedVendorShipmentTenantSelectorsStayInsideAuthenticatedMembershipAndShipmentGrant",
+      "sideEffect": "Foreign tenant serial assets are not read or returned."
+    },
+    {
+      "id": "GAP01-SHIPMENT-VIEW-ONLY-CREATE-DENIED",
+      "actor": "VENDOR_A_SHIPMENT_VIEW_ONLY",
+      "endpoint": "POST /api/v1/vendor/orders/{eligibleOrderId}/shipments",
+      "permission": "SHIPMENT_UPDATE",
+      "scope": "PERSISTED_SHIPMENT_VIEW_WITHOUT_SHIPMENT_UPDATE",
+      "expected": 403,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedVendorShipmentTenantSelectorsStayInsideAuthenticatedMembershipAndShipmentGrant",
+      "sideEffect": "Shipment count and vendor shipment audit count remain unchanged."
+    },
+    {
+      "id": "GAP01-SHIPMENT-VIEW-ONLY-CAPTURE-DENIED",
+      "actor": "VENDOR_A_SHIPMENT_VIEW_ONLY",
+      "endpoint": "POST /api/v1/vendor/shipments/{ownId}/serial-assets",
+      "permission": "SHIPMENT_UPDATE",
+      "scope": "PERSISTED_SHIPMENT_VIEW_WITHOUT_SHIPMENT_UPDATE",
+      "expected": 403,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedVendorShipmentTenantSelectorsStayInsideAuthenticatedMembershipAndShipmentGrant",
+      "sideEffect": "Shipment serial-asset and audit counts remain unchanged."
+    },
+    {
+      "id": "GAP01-SHIPMENT-VIEW-ONLY-EVENT-DENIED",
+      "actor": "VENDOR_A_SHIPMENT_VIEW_ONLY",
+      "endpoint": "POST /api/v1/vendor/shipments/{ownId}/events",
+      "permission": "SHIPMENT_UPDATE",
+      "scope": "PERSISTED_SHIPMENT_VIEW_WITHOUT_SHIPMENT_UPDATE",
+      "expected": 403,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedVendorShipmentTenantSelectorsStayInsideAuthenticatedMembershipAndShipmentGrant",
+      "sideEffect": "Shipment event and audit counts remain unchanged."
+    },
+    {
+      "id": "GAP01-POS-TENDER-BRANCH-A-OWN",
+      "actor": "POS_VIEW_BRANCH_A_ASSIGNED_REGISTER",
+      "endpoint": "GET /api/v1/vendor/pos/sales/{orderId}/tenders",
+      "permission": "POS_VIEW",
+      "scope": "PERSISTED_TENANT_91001_BRANCH_91001_REGISTER_910910011",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedRoleIsBoundToSameTenantBranchAndAssignedRegisterResources",
+      "assertion": "The assigned Branch A cashier receives its own tender summary and only the BRANCH-A-PRIVATE-MERCHANT reference."
+    },
+    {
+      "id": "GAP01-POS-TENDER-BRANCH-B-OWN",
+      "actor": "POS_VIEW_BRANCH_B_ASSIGNED_REGISTER",
+      "endpoint": "GET /api/v1/vendor/pos/sales/{orderId}/tenders",
+      "permission": "POS_VIEW",
+      "scope": "PERSISTED_TENANT_91001_BRANCH_91003_REGISTER_910910013",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedRoleIsBoundToSameTenantBranchAndAssignedRegisterResources",
+      "assertion": "The assigned Branch B cashier receives its own tender summary and only the BRANCH-B-PRIVATE-MERCHANT reference."
+    },
+    {
+      "id": "GAP01-POS-TENDER-CROSS-BRANCH-A-TO-B",
+      "actor": "POS_VIEW_BRANCH_A_ASSIGNED_REGISTER",
+      "endpoint": "GET /api/v1/vendor/pos/sales/{foreignOrderId}/tenders",
+      "permission": "POS_VIEW",
+      "scope": "SAME_TENANT_FOREIGN_BRANCH_B_ORDER_ID",
+      "expected": 404,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedRoleIsBoundToSameTenantBranchAndAssignedRegisterResources",
+      "sideEffect": "Branch B payment and merchant details are not projected to the Branch A actor."
+    },
+    {
+      "id": "GAP01-POS-TENDER-CROSS-BRANCH-B-TO-A",
+      "actor": "POS_VIEW_BRANCH_B_ASSIGNED_REGISTER",
+      "endpoint": "GET /api/v1/vendor/pos/sales/{foreignOrderId}/tenders",
+      "permission": "POS_VIEW",
+      "scope": "SAME_TENANT_FOREIGN_BRANCH_A_ORDER_ID",
+      "expected": 404,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedRoleIsBoundToSameTenantBranchAndAssignedRegisterResources",
+      "sideEffect": "Branch A payment and merchant details are not projected to the Branch B actor."
+    },
+    {
+      "id": "GAP01-POS-TENDER-UNASSIGNED-REGISTER-DENIED",
+      "actor": "SAME_ROLE_POS_VIEW_NO_ACTIVE_REGISTER",
+      "endpoint": "GET /api/v1/vendor/pos/sales/{orderId}/tenders",
+      "permission": "POS_VIEW",
+      "scope": "SAME_TENANT_BRANCH_A_ORDER_WITHOUT_REGISTER_ASSIGNMENT",
+      "expected": 403,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedRoleIsBoundToSameTenantBranchAndAssignedRegisterResources",
+      "sideEffect": "The unassigned same-role peer receives no tender summary and the payment-attempt row count remains unchanged."
+    },
+    {
+      "id": "GAP01-PRODUCT-IMAGES-TENANT-A-OWN",
+      "actor": "VENDOR_A_PRODUCT_VIEW",
+      "endpoint": "GET /api/v1/vendor/products/{productId}/images",
+      "permission": "PRODUCT_VIEW",
+      "scope": "PERSISTED_TENANT_91001_PRODUCT_919301",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedVendorProductImageSelectorsStayInsideAuthenticatedTenant",
+      "assertion": "Vendor A sees only its own product-image metadata and identifier."
+    },
+    {
+      "id": "GAP01-PRODUCT-IMAGES-TENANT-A-FORGED-TENANT",
+      "actor": "VENDOR_A_PRODUCT_VIEW",
+      "endpoint": "GET /api/v1/vendor/products/{productId}/images",
+      "permission": "PRODUCT_VIEW",
+      "scope": "PERSISTED_TENANT_91001_WITH_FORGED_X_TENANT_ID_91002",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedVendorProductImageSelectorsStayInsideAuthenticatedTenant",
+      "assertion": "A forged tenant header does not change Vendor A's product-image result; Vendor B image identifiers and alt text remain absent."
+    },
+    {
+      "id": "GAP01-PRODUCT-IMAGES-TENANT-B-OWN",
+      "actor": "VENDOR_B_MINIMUM_PRODUCT_VIEW",
+      "endpoint": "GET /api/v1/vendor/products/{productId}/images",
+      "permission": "PRODUCT_VIEW",
+      "scope": "PERSISTED_TENANT_91002_PRODUCT_919302_MINIMUM_ROLE",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedVendorProductImageSelectorsStayInsideAuthenticatedTenant",
+      "assertion": "Vendor B's minimum PRODUCT_VIEW role sees its own image metadata only."
+    },
+    {
+      "id": "GAP01-PRODUCT-IMAGES-CROSS-TENANT-PRODUCT-A",
+      "actor": "VENDOR_A_PRODUCT_VIEW",
+      "endpoint": "GET /api/v1/vendor/products/{foreignProductId}/images",
+      "permission": "PRODUCT_VIEW",
+      "scope": "FOREIGN_TENANT_91002_PRODUCT_919302",
+      "expected": 404,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedVendorProductImageSelectorsStayInsideAuthenticatedTenant",
+      "sideEffect": "Vendor A receives no Vendor B image metadata."
+    },
+    {
+      "id": "GAP01-PRODUCT-IMAGES-CROSS-TENANT-PRODUCT-B",
+      "actor": "VENDOR_B_MINIMUM_PRODUCT_VIEW",
+      "endpoint": "GET /api/v1/vendor/products/{foreignProductId}/images",
+      "permission": "PRODUCT_VIEW",
+      "scope": "FOREIGN_TENANT_91001_PRODUCT_919301",
+      "expected": 404,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedVendorProductImageSelectorsStayInsideAuthenticatedTenant",
+      "sideEffect": "Vendor B receives no Vendor A image metadata."
+    },
+    {
+      "id": "GAP01-PRODUCT-IMAGES-CROSS-IMAGE-ID-A",
+      "actor": "VENDOR_A_PRODUCT_VIEW",
+      "endpoint": "GET /api/v1/vendor/products/{ownProductId}/images/{foreignImageId}",
+      "permission": "PRODUCT_VIEW",
+      "scope": "TENANT_A_PRODUCT_919301_WITH_TENANT_B_IMAGE_ID",
+      "expected": 404,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedVendorProductImageSelectorsStayInsideAuthenticatedTenant",
+      "sideEffect": "The tenant-A product/image selector does not resolve Vendor B's image or invoke object storage."
+    },
+    {
+      "id": "GAP01-PRODUCT-IMAGES-CROSS-IMAGE-ID-B",
+      "actor": "VENDOR_B_MINIMUM_PRODUCT_VIEW",
+      "endpoint": "GET /api/v1/vendor/products/{ownProductId}/images/{foreignImageId}",
+      "permission": "PRODUCT_VIEW",
+      "scope": "TENANT_B_PRODUCT_919302_WITH_TENANT_A_IMAGE_ID",
+      "expected": 404,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedVendorProductImageSelectorsStayInsideAuthenticatedTenant",
+      "sideEffect": "The tenant-B product/image selector does not resolve Vendor A's image or invoke object storage."
+    },
+    {
+      "id": "GAP01-SLA-DASHBOARD-TENANT-A-ASSIGNED-ONLY",
+      "actor": "SLA_DASHBOARD_TENANT_A_ASSIGNED_VIEW_ONLY",
+      "endpoint": "GET /api/v1/vendor/service-sla",
+      "permission": "SERVICE_VIEW",
+      "scope": "PERSISTED_TENANT_91001_ASSIGNED_TO_AUTHENTICATED_EMPLOYEE",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedServiceSlaDashboardStaysInsideTenantAndAssignedCaseSelectors",
+      "assertion": "The SERVICE_VIEW-only actor sees its assigned service request and warranty claim, but not a same-role peer's cases, unassigned Tenant A cases, or tenant 91002 data."
+    },
+    {
+      "id": "GAP01-SLA-DASHBOARD-TENANT-A-FORGED-TENANT",
+      "actor": "SLA_DASHBOARD_TENANT_A_ASSIGNED_VIEW_ONLY",
+      "endpoint": "GET /api/v1/vendor/service-sla",
+      "permission": "SERVICE_VIEW",
+      "scope": "PERSISTED_TENANT_91001_WITH_FORGED_X_TENANT_ID_91002",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedServiceSlaDashboardStaysInsideTenantAndAssignedCaseSelectors",
+      "assertion": "Forged tenant headers do not change Vendor A's assigned-only service request and warranty-claim result; peer and unassigned cases remain absent."
+    },
+    {
+      "id": "GAP01-SLA-DASHBOARD-TENANT-A-PEER-ASSIGNED-ONLY",
+      "actor": "SLA_DASHBOARD_TENANT_A_PEER_ASSIGNED_VIEW_ONLY",
+      "endpoint": "GET /api/v1/vendor/service-sla",
+      "permission": "SERVICE_VIEW",
+      "scope": "SAME_TENANT_BRANCH_AND_ROLE_DIFFERENT_EMPLOYEE_ASSIGNMENT",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedServiceSlaDashboardStaysInsideTenantAndAssignedCaseSelectors",
+      "assertion": "An otherwise equivalent peer sees only the service request and warranty claim assigned to the peer, not the primary employee's or unassigned cases."
+    },
+    {
+      "id": "GAP01-SLA-DASHBOARD-TENANT-A-SERVICE-ASSIGN-TENANT-WIDE",
+      "actor": "SLA_DASHBOARD_TENANT_A_SERVICE_ASSIGN_MANAGER",
+      "endpoint": "GET /api/v1/vendor/service-sla",
+      "permission": "SERVICE_VIEW+SERVICE_ASSIGN",
+      "scope": "PERSISTED_TENANT_91001_SERVICE_ASSIGN_ELEVATION",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedServiceSlaDashboardStaysInsideTenantAndAssignedCaseSelectors",
+      "assertion": "SERVICE_ASSIGN permits visibility of both assigned and unassigned Tenant A service requests and warranty claims, but does not expose Tenant B's request or claim."
+    },
+    {
+      "id": "GAP01-SLA-DASHBOARD-TENANT-B-ASSIGNED-ONLY",
+      "actor": "SLA_DASHBOARD_TENANT_B_ASSIGNED_VIEW_ONLY",
+      "endpoint": "GET /api/v1/vendor/service-sla",
+      "permission": "SERVICE_VIEW",
+      "scope": "PERSISTED_TENANT_91002_ASSIGNED_TO_AUTHENTICATED_EMPLOYEE",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedServiceSlaDashboardStaysInsideTenantAndAssignedCaseSelectors",
+      "assertion": "The Vendor B SERVICE_VIEW-only actor sees its own service request and warranty claim and neither Vendor A employee's cases or unassigned Tenant A cases."
+    },
+    {
+      "id": "GAP01-SLA-POLICY-TENANT-A-SERVICE-ASSIGN-UPDATE",
+      "actor": "SLA_POLICY_TENANT_A_SERVICE_ASSIGN",
+      "endpoint": "PUT /api/v1/vendor/service-sla/policies",
+      "permission": "SERVICE_ASSIGN",
+      "scope": "PERSISTED_TENANT_91001_WITH_FORGED_X_TENANT_ID_91002",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedServiceSlaPoliciesStayInsideAuthenticatedVendorTenantAndViewGrant",
+      "assertion": "A persisted SERVICE_ASSIGN manager updates only tenant 91001's policy despite forged tenant 91002 headers; tenant 91002 target and audit remain unchanged."
+    },
+    {
+      "id": "GAP01-PAYMENT-ACCOUNT-TENANT-A-UPDATE-GRANTED",
+      "actor": "VENDOR_PAYMENT_ACCOUNT_TENANT_A_UPDATE_ONLY",
+      "endpoint": "PUT /api/v1/vendor/payment-accounts",
+      "permission": "TENANT_PROFILE_UPDATE",
+      "scope": "PERSISTED_TENANT_91001_WITH_FORGED_X_TENANT_ID_91002",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedVendorPaymentAccountListIsTenantScopedAndViewOnlyCannotSubmit",
+      "assertion": "A persisted TENANT_PROFILE_UPDATE actor updates only tenant 91001's provider record; response remains masked, tenant 91002 record/version/event count remain unchanged despite forged headers."
+    },
+    {
+      "id": "GAP01-CUSTOMER-WARRANTY-A-LIST-FORGED-TENANT",
+      "actor": "CUSTOMER_A",
+      "endpoint": "GET /api/v1/customer/warranties",
+      "permission": "CUSTOMER",
+      "scope": "CUSTOMER_A_OWN_PAID_ORDERS_WITH_FORGED_X_TENANT_ID_91002",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCustomerWarrantySelectorsStayInsideOwnedOrders",
+      "assertion": "Customer A's warranty list contains both of its paid-order warranties from Tenant A and Tenant B, omits Customer B's warranty, and ignores forged Vendor B tenant headers."
+    },
+    {
+      "id": "GAP01-CUSTOMER-WARRANTY-B-LIST-FORGED-TENANT",
+      "actor": "CUSTOMER_B",
+      "endpoint": "GET /api/v1/customer/warranties",
+      "permission": "CUSTOMER",
+      "scope": "CUSTOMER_B_OWN_PAID_ORDERS_WITH_FORGED_X_TENANT_ID_91002",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCustomerWarrantySelectorsStayInsideOwnedOrders",
+      "assertion": "Customer B's warranty list contains only its paid-order warranty despite a forged Vendor B tenant header."
+    },
+    {
+      "id": "GAP01-CUSTOMER-WARRANTY-A-OWN-DETAIL-FORGED-TENANT",
+      "actor": "CUSTOMER_A",
+      "endpoint": "GET /api/v1/customer/warranties/{id}",
+      "permission": "CUSTOMER",
+      "scope": "CUSTOMER_A_OWN_WARRANTY_ID_WITH_FORGED_X_TENANT_ID_91002",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCustomerWarrantySelectorsStayInsideOwnedOrders",
+      "assertion": "Customer A reads its own warranty despite the forged Vendor B tenant header."
+    },
+    {
+      "id": "GAP01-CUSTOMER-WARRANTY-A-FOREIGN-DETAIL-FORGED-TENANT",
+      "actor": "CUSTOMER_A",
+      "endpoint": "GET /api/v1/customer/warranties/{id}",
+      "permission": "CUSTOMER",
+      "scope": "CUSTOMER_A_SELECTS_CUSTOMER_B_WARRANTY_ID_WITH_FORGED_X_TENANT_ID_91002",
+      "expected": 404,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCustomerWarrantySelectorsStayInsideOwnedOrders",
+      "assertion": "Customer A receives a non-disclosing 404 for Customer B's warranty ID."
+    },
+    {
+      "id": "GAP01-CUSTOMER-WARRANTY-B-OWN-DETAIL-FORGED-TENANT",
+      "actor": "CUSTOMER_B",
+      "endpoint": "GET /api/v1/customer/warranties/{id}",
+      "permission": "CUSTOMER",
+      "scope": "CUSTOMER_B_OWN_WARRANTY_ID_WITH_FORGED_X_TENANT_ID_91002",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCustomerWarrantySelectorsStayInsideOwnedOrders",
+      "assertion": "Customer B reads its own warranty despite the forged Vendor B tenant header."
+    },
+    {
+      "id": "GAP01-CUSTOMER-WARRANTY-A-OWN-VENDOR-B-DETAIL-FORGED-TENANT-A",
+      "actor": "CUSTOMER_A",
+      "endpoint": "GET /api/v1/customer/warranties/{id}",
+      "permission": "CUSTOMER",
+      "scope": "CUSTOMER_A_OWN_TENANT_91002_WARRANTY_WITH_FORGED_TENANT_ID_91001",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCustomerWarrantySelectorsStayInsideOwnedOrders",
+      "assertion": "Customer A reads its own Tenant B warranty through its global paid-order history despite forged Tenant A tenant headers."
+    },
+    {
+      "id": "GAP01-CUSTOMER-WARRANTY-B-FOREIGN-VENDOR-B-DETAIL-FORGED-TENANT-A",
+      "actor": "CUSTOMER_B",
+      "endpoint": "GET /api/v1/customer/warranties/{id}",
+      "permission": "CUSTOMER",
+      "scope": "CUSTOMER_B_SELECTS_CUSTOMER_A_TENANT_91002_WARRANTY_WITH_FORGED_TENANT_ID_91001",
+      "expected": 404,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCustomerWarrantySelectorsStayInsideOwnedOrders",
+      "assertion": "Customer B receives a non-disclosing 404 for Customer A's Tenant B warranty even when the request names Tenant A."
+    },
+    {
+      "id": "GAP01-CUSTOMER-WARRANTY-B-FOREIGN-DETAIL-FORGED-TENANT",
+      "actor": "CUSTOMER_B",
+      "endpoint": "GET /api/v1/customer/warranties/{id}",
+      "permission": "CUSTOMER",
+      "scope": "CUSTOMER_B_SELECTS_CUSTOMER_A_WARRANTY_ID_WITH_FORGED_X_TENANT_ID_91002",
+      "expected": 404,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCustomerWarrantySelectorsStayInsideOwnedOrders",
+      "assertion": "Customer B receives a non-disclosing 404 for Customer A's warranty ID."
+    },
+    {
+      "id": "GAP01-CUSTOMER-WARRANTY-CLAIMS-A-LIST-CROSS-VENDOR",
+      "actor": "CUSTOMER_A",
+      "endpoint": "GET /api/v1/customer/warranty-claims",
+      "permission": "CUSTOMER",
+      "scope": "CUSTOMER_A_CLAIMS_ACROSS_TENANT_91001_AND_91002_WITH_FORGED_TENANT_91002",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCustomerWarrantySelectorsStayInsideOwnedOrders",
+      "assertion": "Customer A sees only its Tenant A and Tenant B warranty claims through global paid-order references."
+    },
+    {
+      "id": "GAP01-CUSTOMER-WARRANTY-CLAIMS-B-LIST-OWNER-SCOPE",
+      "actor": "CUSTOMER_B",
+      "endpoint": "GET /api/v1/customer/warranty-claims",
+      "permission": "CUSTOMER",
+      "scope": "CUSTOMER_B_CLAIMS_ONLY_OWN_TENANT_91001_WARRANTY_WITH_FORGED_TENANT_91002",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCustomerWarrantySelectorsStayInsideOwnedOrders",
+      "assertion": "Customer B sees only its own Tenant A warranty claim and not Customer A's Tenant A or Tenant B claims."
+    },
+    {
+      "id": "GAP01-CUSTOMER-WARRANTY-CLAIM-A-OWN-TENANT-B-DETAIL",
+      "actor": "CUSTOMER_A",
+      "endpoint": "GET /api/v1/customer/warranty-claims/{id}",
+      "permission": "CUSTOMER",
+      "scope": "CUSTOMER_A_OWN_TENANT_91002_CLAIM_WITH_FORGED_TENANT_91001",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCustomerWarrantySelectorsStayInsideOwnedOrders",
+      "assertion": "Customer A reads its own Tenant B warranty claim while the request names Tenant A."
+    },
+    {
+      "id": "GAP01-CUSTOMER-WARRANTY-CLAIM-B-FOREIGN-TENANT-B-DETAIL",
+      "actor": "CUSTOMER_B",
+      "endpoint": "GET /api/v1/customer/warranty-claims/{id}",
+      "permission": "CUSTOMER",
+      "scope": "CUSTOMER_B_SELECTS_CUSTOMER_A_TENANT_91002_CLAIM_WITH_FORGED_TENANT_91001",
+      "expected": 404,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCustomerWarrantySelectorsStayInsideOwnedOrders",
+      "assertion": "Customer B receives a non-disclosing 404 for Customer A's Tenant B warranty claim."
+    },
+    {
+      "id": "GAP01-CUSTOMER-ONLINE-RETURNS-A-LIST-FORGED-TENANT",
+      "actor": "CUSTOMER_A",
+      "endpoint": "GET /api/v1/customer/online-returns",
+      "permission": "CUSTOMER",
+      "scope": "CUSTOMER_A_OWN_PAID_ORDER_RETURN_WORKSPACE_WITH_FORGED_X_TENANT_ID_91002",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCustomerOnlineReturnWorkspaceAndCreateSelectorsStayInsideOwnedOrders",
+      "assertion": "Customer A sees only its own online-return workspace despite a forged Vendor B tenant header."
+    },
+    {
+      "id": "GAP01-CUSTOMER-ONLINE-RETURNS-B-LIST-FORGED-TENANT",
+      "actor": "CUSTOMER_B",
+      "endpoint": "GET /api/v1/customer/online-returns",
+      "permission": "CUSTOMER",
+      "scope": "CUSTOMER_B_OWN_PAID_ORDER_RETURN_WORKSPACE_WITH_FORGED_X_TENANT_ID_91002",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCustomerOnlineReturnWorkspaceAndCreateSelectorsStayInsideOwnedOrders",
+      "assertion": "Customer B sees only its own online-return workspace despite a forged Vendor B tenant header."
+    },
+    {
+      "id": "GAP01-CUSTOMER-ONLINE-RETURNS-A-CREATE-FOREIGN-ORDER-FORGED-TENANT",
+      "actor": "CUSTOMER_A",
+      "endpoint": "POST /api/v1/customer/online-returns",
+      "permission": "CUSTOMER",
+      "scope": "CUSTOMER_A_CREATES_AGAINST_CUSTOMER_B_ORDER_WITH_FORGED_X_TENANT_ID_91002",
+      "expected": 404,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCustomerOnlineReturnWorkspaceAndCreateSelectorsStayInsideOwnedOrders",
+      "assertion": "Customer A's cross-customer online-return create remains 404 and creates no return despite the forged tenant header."
+    },
+    {
+      "id": "GAP01-BRANCH-SETTINGS-MANAGER-READ-DENIED",
+      "actor": "BRANCH_SETTINGS_BRANCH_B_MANAGER",
+      "endpoint": "GET /api/v1/vendor/pos/settings",
+      "permission": "POS_VIEW",
+      "scope": "PERSISTED_TENANT_91001_BRANCH_91003_POS_SETTINGS_MANAGE_ONLY",
+      "expected": 403,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedBranchSettingsManagerStaysInsideAssignedBranchAndOperationGrant",
+      "assertion": "The manager lacks POS_VIEW and receives 403 before branch settings are returned."
+    },
+    {
+      "id": "GAP01-BRANCH-SETTINGS-MANAGER-UPDATE-OWN-BRANCH-FORGED-HEADERS",
+      "actor": "BRANCH_SETTINGS_BRANCH_B_MANAGER",
+      "endpoint": "POST /api/v1/vendor/pos/settings",
+      "permission": "POS_SETTINGS_MANAGE",
+      "scope": "PERSISTED_TENANT_91001_BRANCH_91003_WITH_FORGED_X_TENANT_ID_91002_AND_X_BRANCH_ID_91001",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedBranchSettingsManagerStaysInsideAssignedBranchAndOperationGrant",
+      "assertion": "The manager updates only assigned Branch B; forged tenant/branch headers do not switch scope and Branch A version/events remain unchanged."
+    },
+    {
+      "id": "GAP01-BRANCH-SETTINGS-MANAGER-REGISTER-REQUIRES-POS-VIEW",
+      "actor": "BRANCH_SETTINGS_BRANCH_B_MANAGER",
+      "endpoint": "POST /api/v1/vendor/pos/registers",
+      "permission": "POS_SETTINGS_MANAGE+POS_VIEW",
+      "scope": "PERSISTED_BRANCH_91003_POS_SETTINGS_MANAGE_ONLY_MISSING_POS_VIEW",
+      "expected": 403,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedBranchSettingsManagerStaysInsideAssignedBranchAndOperationGrant",
+      "assertion": "The register-creation service requires both POS_VIEW and POS_SETTINGS_MANAGE; a manager-only actor receives 403 without register or event writes."
+    },
+    {
+      "id": "GAP01-VENDOR-CRM-OWN-NOTE-CREATE-FORGED-TENANT",
+      "actor": "CUSTOM_VENDOR_ROLE",
+      "endpoint": "POST /api/v1/vendor/customers/{ownedRelationshipId}/crm-notes",
+      "permission": "CRM_NOTE_CREATE",
+      "scope": "PERSISTED_TENANT_91001_OWN_CONSENTED_RELATIONSHIP_WITH_FORGED_X_TENANT_ID_91002",
+      "expected": 201,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedVendorCrmRelationshipAndForeignNoteSelectorsStayInsideAuthenticatedTenant",
+      "assertion": "Vendor A creates a CRM note only for its own consented customer relationship using authenticated tenant scope."
+    },
+    {
+      "id": "GAP01-VENDOR-CRM-OWN-NOTE-UPDATE-FORGED-TENANT",
+      "actor": "CUSTOM_VENDOR_ROLE",
+      "endpoint": "PUT /api/v1/vendor/customers/{ownedRelationshipId}/crm-notes/{noteId}",
+      "permission": "CRM_NOTE_UPDATE",
+      "scope": "PERSISTED_TENANT_91001_OWN_NOTE_WITH_FORGED_X_TENANT_ID_91002",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedVendorCrmRelationshipAndForeignNoteSelectorsStayInsideAuthenticatedTenant",
+      "assertion": "Vendor A updates its own CRM note; note and audit remain in tenant 91001 despite the forged tenant header."
+    },
+    {
+      "id": "GAP01-VENDOR-CRM-FOREIGN-NOTE-UPDATE-FORGED-TENANT",
+      "actor": "CUSTOM_VENDOR_ROLE",
+      "endpoint": "PUT /api/v1/vendor/customers/{foreignRelationshipId}/crm-notes/{foreignNoteId}",
+      "permission": "CRM_NOTE_UPDATE",
+      "scope": "VENDOR_A_SELECTS_TENANT_91002_RELATIONSHIP_AND_NOTE_WITH_FORGED_X_TENANT_ID_91002",
+      "expected": 404,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedVendorCrmRelationshipAndForeignNoteSelectorsStayInsideAuthenticatedTenant",
+      "assertion": "Vendor A receives 404 for a Vendor B relationship/note and cannot change Vendor B's note or create a CRM_NOTE audit event."
+    },
+    {
+      "id": "GAP01-CUSTOMER-CROSS-VENDOR-INSTALLATION-LIST-OWN",
+      "actor": "CUSTOMER",
+      "endpoint": "GET /api/v1/customer/installations",
+      "permission": "CUSTOMER",
+      "scope": "GLOBAL_CUSTOMER_OWN_PAID_ORDERS_AND_INSTALLATIONS_IN_TENANTS_91001_AND_91002_DESPITE_FORGED_TENANT_HEADERS",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCustomerInstallationSelectorsStayInsideOwnedPaidOrders",
+      "assertion": "One authenticated global customer sees its two own paid-order installations across both vendor tenants; the other customer's installation is absent."
+    },
+    {
+      "id": "GAP01-CUSTOMER-CROSS-VENDOR-INSTALLATION-DETAIL-OWN",
+      "actor": "CUSTOMER",
+      "endpoint": "GET /api/v1/customer/installations/{tenantBInstallationId}",
+      "permission": "CUSTOMER",
+      "scope": "GLOBAL_CUSTOMER_OWN_PAID_ORDER_INSTALLATION_IN_TENANT_91002_WITH_FORGED_TENANT_ID_91001",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCustomerInstallationSelectorsStayInsideOwnedPaidOrders",
+      "assertion": "The global customer can open its own Tenant B installation even when the request header names Tenant A."
+    },
+    {
+      "id": "GAP01-CUSTOMER-CROSS-VENDOR-INSTALLATION-PEER-ID-DENIED",
+      "actor": "WRONG_CUSTOMER",
+      "endpoint": "GET /api/v1/customer/installations/{foreignCustomerInstallationId}",
+      "permission": "CUSTOMER",
+      "scope": "OTHER_GLOBAL_CUSTOMER_INSTALLATION_ID_IN_TENANT_91002_WITH_FORGED_TENANT_ID_91001",
+      "expected": 404,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCustomerInstallationSelectorsStayInsideOwnedPaidOrders",
+      "assertion": "A different global customer receives non-disclosing 404 for the peer customer's Tenant B installation ID."
+    },
+    {
+      "id": "GAP01-CUSTOMER-CROSS-VENDOR-SERVICE-REQUEST-ELIGIBLE-ORDERS",
+      "actor": "CUSTOMER",
+      "endpoint": "GET /api/v1/customer/service-requests/orders",
+      "permission": "CUSTOMER",
+      "scope": "GLOBAL_CUSTOMER_OWN_PAID_ORDERS_IN_TENANTS_91001_AND_91002_DESPITE_FORGED_TENANT_HEADERS",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCustomerServiceRequestSelectorsStayInsideOwnedPaidOrders",
+      "assertion": "One authenticated global customer sees its two own paid online order references across both vendors; the other customer's order is absent."
+    },
+    {
+      "id": "GAP01-CUSTOMER-CROSS-VENDOR-SERVICE-REQUEST-LIST",
+      "actor": "CUSTOMER",
+      "endpoint": "GET /api/v1/customer/service-requests",
+      "permission": "CUSTOMER",
+      "scope": "GLOBAL_CUSTOMER_OWN_SERVICE_REQUESTS_FROM_PAID_ORDERS_IN_TENANTS_91001_AND_91002",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCustomerServiceRequestSelectorsStayInsideOwnedPaidOrders",
+      "assertion": "The global customer sees only its two own service requests across tenants; the other customer's service request is absent."
+    },
+    {
+      "id": "GAP01-CUSTOMER-CROSS-VENDOR-SERVICE-REQUEST-DETAIL-OWN",
+      "actor": "CUSTOMER",
+      "endpoint": "GET /api/v1/customer/service-requests/{tenantBRequestId}",
+      "permission": "CUSTOMER",
+      "scope": "GLOBAL_CUSTOMER_OWN_PAID_ORDER_SERVICE_REQUEST_IN_TENANT_91002_WITH_FORGED_TENANT_ID_91001",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCustomerServiceRequestSelectorsStayInsideOwnedPaidOrders",
+      "assertion": "The global customer can open its own Tenant B service request even when the request header names Tenant A."
+    },
+    {
+      "id": "GAP01-CUSTOMER-CROSS-VENDOR-SERVICE-REQUEST-PEER-ID-DENIED",
+      "actor": "WRONG_CUSTOMER",
+      "endpoint": "GET /api/v1/customer/service-requests/{foreignCustomerRequestId}",
+      "permission": "CUSTOMER",
+      "scope": "OTHER_GLOBAL_CUSTOMER_SERVICE_REQUEST_ID_IN_TENANT_91002_WITH_FORGED_TENANT_ID_91001",
+      "expected": 404,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCustomerServiceRequestSelectorsStayInsideOwnedPaidOrders",
+      "assertion": "A different customer receives non-disclosing 404 for the peer customer's Tenant B service request ID."
+    },
+    {
+      "id": "GAP01-STOCK-RECEIPT-MINIMUM-INVENTORY-RECEIVE-GRANT-FORGED-TENANT",
+      "actor": "TENANT_B_INVENTORY_RECEIVE_ONLY",
+      "endpoint": "POST /api/v1/vendor/inventory/receipts",
+      "permission": "INVENTORY_RECEIVE",
+      "scope": "TENANT_B_BRANCH_91002_WITH_FORGED_TENANT_AND_BRANCH_91001_HEADERS",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedStockReceiptListSelectorsStayInsideAuthenticatedTenantBranchAndProductScope",
+      "assertion": "A persisted Tenant B employee with only INVENTORY_RECEIVE creates a receipt for its own Tenant B product; forged Tenant A tenant/branch headers do not redirect stock or receipt writes."
+    },
+    {
+      "id": "P006-CUSTOMER-QUOTATION-CROSS-VENDOR-OWN-LIST",
+      "actor": "GLOBAL_CUSTOMER",
+      "endpoint": "GET /api/v1/customer/quotations",
+      "permission": "CUSTOMER",
+      "scope": "PERSISTED_GLOBAL_CUSTOMER_OWNERSHIP_ACROSS_VENDOR_TENANTS",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedQuotationSelectorsRespectAssignedLeadAndCustomerOwnership",
+      "assertion": "Customer A receives its own Tenant A and Tenant B quotations despite Tenant A tenant headers; Customer B receives only its own Tenant A quotation despite Tenant B tenant headers."
+    },
+    {
+      "id": "P006-CUSTOMER-QUOTATION-CROSS-VENDOR-OWN-DETAIL",
+      "actor": "GLOBAL_CUSTOMER",
+      "endpoint": "GET /api/v1/customer/quotations/{quotationId}",
+      "permission": "CUSTOMER",
+      "scope": "PERSISTED_GLOBAL_CUSTOMER_OWN_DETAIL_CROSS_VENDOR_TENANT",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedQuotationSelectorsRespectAssignedLeadAndCustomerOwnership",
+      "assertion": "Customer A can open its own Tenant B quotation even when both tenant headers name Tenant A."
+    },
+    {
+      "id": "P006-CUSTOMER-QUOTATION-CROSS-VENDOR-FOREIGN-DETAIL",
+      "actor": "GLOBAL_CUSTOMER",
+      "endpoint": "GET /api/v1/customer/quotations/{foreignQuotationId}",
+      "permission": "CUSTOMER",
+      "scope": "PERSISTED_FOREIGN_CUSTOMER_ID_CROSS_VENDOR_TENANT",
+      "expected": 404,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedQuotationSelectorsRespectAssignedLeadAndCustomerOwnership",
+      "assertion": "Customer B receives non-disclosing 404 for Customer A's Tenant B quotation despite forged Tenant A headers."
+    },
+    {
+      "id": "P006-CUSTOMER-QUOTATION-CROSS-VENDOR-FOREIGN-DECISION",
+      "actor": "GLOBAL_CUSTOMER",
+      "endpoint": "POST /api/v1/customer/quotations/{foreignQuotationId}/revisions/{revision}/decision",
+      "permission": "CUSTOMER",
+      "scope": "PERSISTED_FOREIGN_DECISION_CROSS_VENDOR_TENANT",
+      "expected": 404,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedQuotationSelectorsRespectAssignedLeadAndCustomerOwnership",
+      "assertion": "Customer B cannot decide Customer A's Tenant B quotation; quotation, revision and audit records remain unchanged.",
+      "sideEffect": "Tenant B quotation remains OPEN, its revision remains SENT, and the audit count for the three fixture quotations is unchanged."
+    },
+    {
+      "id": "GAP01-CUSTOMER-SHIPMENT-CROSS-VENDOR-FEED-OWN",
+      "actor": "CUSTOMER",
+      "endpoint": "GET /api/v1/customer/shipments",
+      "permission": "CUSTOMER",
+      "scope": "GLOBAL_CUSTOMER_A_OWN_SHIPMENTS_IN_TENANTS_91001_AND_91002_WITH_FORGED_TENANT_A_HEADER",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCustomerShipmentFeedTrackingAndSerialSelectorsStayInsideOwnedOrders",
+      "assertion": "Customer A receives its own Tenant A and Tenant B shipment summaries despite a forged Tenant A header; Customer B's shipment remains absent."
+    },
+    {
+      "id": "GAP01-CUSTOMER-SHIPMENT-CROSS-VENDOR-DETAIL-OWN",
+      "actor": "CUSTOMER",
+      "endpoint": "GET /api/v1/customer/orders/{orderId}/shipments",
+      "permission": "CUSTOMER",
+      "scope": "CUSTOMER_A_OWN_PAID_ORDER_AND_SHIPMENT_IN_TENANT_91002_WITH_FORGED_TENANT_91001_HEADER",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCustomerShipmentFeedTrackingAndSerialSelectorsStayInsideOwnedOrders",
+      "assertion": "Customer A opens its own Tenant B shipment and safe delivered event while the request header names Tenant A; internal reason and actor fields are not projected."
+    },
+    {
+      "id": "GAP01-CUSTOMER-SHIPMENT-CROSS-VENDOR-DETAIL-PEER-DENIED",
+      "actor": "WRONG_CUSTOMER",
+      "endpoint": "GET /api/v1/customer/orders/{orderId}/shipments",
+      "permission": "CUSTOMER",
+      "scope": "CUSTOMER_B_SELECTS_CUSTOMER_A_TENANT_91002_ORDER_AND_SHIPMENT",
+      "expected": 404,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCustomerShipmentFeedTrackingAndSerialSelectorsStayInsideOwnedOrders",
+      "assertion": "Customer B receives non-disclosing 404 for Customer A's Tenant B shipment despite a forged Tenant B header."
+    },
+    {
+      "id": "GAP01-CUSTOMER-SHIPMENT-CROSS-VENDOR-SERIALS-OWN",
+      "actor": "CUSTOMER",
+      "endpoint": "GET /api/v1/customer/orders/{orderId}/serial-assets",
+      "permission": "CUSTOMER",
+      "scope": "CUSTOMER_A_OWN_SERIAL_ASSET_IN_TENANT_91002_WITH_FORGED_TENANT_91001_HEADER",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCustomerShipmentFeedTrackingAndSerialSelectorsStayInsideOwnedOrders",
+      "assertion": "Customer A sees its Tenant B serial asset only through the tenant resolved from its authenticated paid-order reference."
+    },
+    {
+      "id": "GAP01-CUSTOMER-SHIPMENT-CROSS-VENDOR-SERIALS-PEER-DENIED",
+      "actor": "WRONG_CUSTOMER",
+      "endpoint": "GET /api/v1/customer/orders/{orderId}/serial-assets",
+      "permission": "CUSTOMER",
+      "scope": "CUSTOMER_B_SELECTS_CUSTOMER_A_TENANT_91002_SERIAL_ASSET",
+      "expected": 404,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCustomerShipmentFeedTrackingAndSerialSelectorsStayInsideOwnedOrders",
+      "assertion": "Customer B receives non-disclosing 404 for Customer A's Tenant B serial asset."
+    },
+    {
+      "id": "GAP01-CUSTOMER-MARKETPLACE-REQUESTS-CROSS-VENDOR-LIST-OWN",
+      "actor": "CUSTOMER",
+      "endpoint": "GET /api/v1/customer/requests",
+      "permission": "CUSTOMER",
+      "scope": "GLOBAL_CUSTOMER_A_OWN_MARKETPLACE_REQUESTS_IN_TENANTS_91001_AND_91002_WITH_FORGED_TENANT_91001_HEADER",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCustomerMarketplaceRequestAndSurveySelectorsStayInsideOwnedRequests",
+      "assertion": "Customer A receives only its own Tenant A and Tenant B Marketplace requests despite a forged Tenant A header; Customer B's request remains absent."
+    },
+    {
+      "id": "GAP01-CUSTOMER-MARKETPLACE-REQUESTS-CROSS-VENDOR-ID-OWN",
+      "actor": "CUSTOMER",
+      "endpoint": "GET /api/v1/customer/requests",
+      "permission": "CUSTOMER",
+      "scope": "GLOBAL_CUSTOMER_A_OPTIONAL_REQUEST_SELECTOR_FOR_OWN_TENANT_91002_REQUEST_WITH_FORGED_TENANT_91001_HEADER",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCustomerMarketplaceRequestAndSurveySelectorsStayInsideOwnedRequests",
+      "assertion": "Customer A's optional request-ID selector returns its own Tenant B Marketplace request even when the request header names Tenant A."
+    },
+    {
+      "id": "GAP01-CUSTOMER-MARKETPLACE-REQUESTS-CROSS-VENDOR-ID-PEER-EMPTY",
+      "actor": "WRONG_CUSTOMER",
+      "endpoint": "GET /api/v1/customer/requests",
+      "permission": "CUSTOMER",
+      "scope": "GLOBAL_CUSTOMER_B_OPTIONAL_REQUEST_SELECTOR_FOR_CUSTOMER_A_TENANT_91002_REQUEST",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCustomerMarketplaceRequestAndSurveySelectorsStayInsideOwnedRequests",
+      "assertion": "Customer B's guessed request-ID selector returns an empty list for Customer A's Tenant B Marketplace request."
+    },
+    {
+      "id": "GAP01-CUSTOMER-MARKETPLACE-SURVEY-CROSS-VENDOR-CONFIRM-OWN",
+      "actor": "CUSTOMER",
+      "endpoint": "POST /api/v1/customer/site-surveys/{id}/confirmation",
+      "permission": "CUSTOMER",
+      "scope": "GLOBAL_CUSTOMER_A_OWN_TENANT_91002_SURVEY_CONFIRMATION_WITH_FORGED_TENANT_91001_HEADER",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCustomerMarketplaceRequestAndSurveySelectorsStayInsideOwnedRequests",
+      "assertion": "Customer A confirms its own Vendor B survey despite a forged Tenant A header; the Tenant B survey confirmation timestamp changes only for Customer A's owned survey."
+    },
+    {
+      "id": "GAP01-CUSTOMER-MARKETPLACE-SURVEY-CROSS-VENDOR-CONFIRM-PEER-DENIED",
+      "actor": "WRONG_CUSTOMER",
+      "endpoint": "POST /api/v1/customer/site-surveys/{id}/confirmation",
+      "permission": "CUSTOMER",
+      "scope": "GLOBAL_CUSTOMER_B_ATTEMPTS_CUSTOMER_A_TENANT_91002_SURVEY",
+      "expected": 404,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCustomerMarketplaceRequestAndSurveySelectorsStayInsideOwnedRequests",
+      "assertion": "Customer B receives non-disclosing 404 for Customer A's Tenant B site survey and the survey remains unchanged."
+    },
+    {
+      "id": "GAP01-WH-TRANSFER-SOURCE-CREATE",
+      "actor": "WAREHOUSE_TRANSFER_SOURCE_OPERATOR",
+      "endpoint": "POST /api/v1/vendor/inventory/transfers",
+      "permission": "INVENTORY_TRANSFER",
+      "scope": "PERSISTED_SOURCE_BRANCH_ONLY_WITH_INVENTORY_VIEW_AND_FORGED_CLIENT_SCOPE_HEADERS",
+      "expected": 201,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedWarehouseTransferLifecycleRequiresTheCorrectSourceAndDestinationBranchAndOperationGrant",
+      "assertion": "Source branch operator creates a draft transfer for a same-tenant destination; source inventory remains unchanged until dispatch."
+    },
+    {
+      "id": "GAP01-WH-TRANSFER-DESTINATION-VIEW",
+      "actor": "WAREHOUSE_TRANSFER_DESTINATION_OPERATOR",
+      "endpoint": "GET /api/v1/vendor/inventory/transfers",
+      "permission": "INVENTORY_VIEW",
+      "scope": "PERSISTED_DESTINATION_BRANCH_SELECTOR_WITH_FORGED_TENANT_AND_SOURCE_BRANCH_HEADERS",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedWarehouseTransferLifecycleRequiresTheCorrectSourceAndDestinationBranchAndOperationGrant",
+      "assertion": "Destination branch operator can see a transfer addressed to its branch; request headers do not select tenant or branch."
+    },
+    {
+      "id": "GAP01-WH-TRANSFER-OTHER-BRANCH-DETAIL",
+      "actor": "SAME_TENANT_OTHER_BRANCH",
+      "endpoint": "GET /api/v1/vendor/inventory/transfers/{transferId}",
+      "permission": "INVENTORY_VIEW",
+      "scope": "SAME_TENANT_UNRELATED_BRANCH_SELECTOR",
+      "expected": 404,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedWarehouseTransferLifecycleRequiresTheCorrectSourceAndDestinationBranchAndOperationGrant",
+      "assertion": "A same-tenant employee assigned to neither endpoint branch cannot list or open the transfer.",
+      "sideEffect": "Transfer state, event/movement counts and source/destination stock are asserted unchanged."
+    },
+    {
+      "id": "GAP01-WH-TRANSFER-DESTINATION-APPROVE-DENIED",
+      "actor": "WAREHOUSE_TRANSFER_DESTINATION_OPERATOR",
+      "endpoint": "POST /api/v1/vendor/inventory/transfers/{transferId}/approve",
+      "permission": "INVENTORY_TRANSFER",
+      "scope": "PERSISTED_DESTINATION_BRANCH_ATTEMPTS_SOURCE_APPROVAL",
+      "expected": 404,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedWarehouseTransferLifecycleRequiresTheCorrectSourceAndDestinationBranchAndOperationGrant",
+      "assertion": "Destination actor receives a non-disclosing 404 and the draft, events and movements remain unchanged.",
+      "sideEffect": "Transfer state, event/movement counts and source/destination stock are asserted unchanged."
+    },
+    {
+      "id": "GAP01-WH-TRANSFER-DESTINATION-CANCEL-DENIED",
+      "actor": "WAREHOUSE_TRANSFER_DESTINATION_OPERATOR",
+      "endpoint": "POST /api/v1/vendor/inventory/transfers/{transferId}/cancel",
+      "permission": "INVENTORY_TRANSFER",
+      "scope": "PERSISTED_DESTINATION_BRANCH_ATTEMPTS_SOURCE_CANCELLATION",
+      "expected": 404,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedWarehouseTransferLifecycleRequiresTheCorrectSourceAndDestinationBranchAndOperationGrant",
+      "assertion": "Destination actor receives a non-disclosing 404 without cancelling the draft or appending an event.",
+      "sideEffect": "Transfer state, event/movement counts and source/destination stock are asserted unchanged."
+    },
+    {
+      "id": "GAP01-WH-TRANSFER-MAKER-SELF-APPROVAL-DENIED",
+      "actor": "WAREHOUSE_TRANSFER_SOURCE_OPERATOR",
+      "endpoint": "POST /api/v1/vendor/inventory/transfers/{transferId}/approve",
+      "permission": "INVENTORY_TRANSFER",
+      "scope": "PERSISTED_SOURCE_MAKER_ATTEMPTS_SELF_APPROVAL",
+      "expected": 409,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedWarehouseTransferLifecycleRequiresTheCorrectSourceAndDestinationBranchAndOperationGrant",
+      "assertion": "The maker cannot approve their own transfer; status and all transfer side effects remain unchanged.",
+      "sideEffect": "Transfer state, event/movement counts and source/destination stock are asserted unchanged."
+    },
+    {
+      "id": "GAP01-WH-TRANSFER-SOURCE-CHECKER-APPROVE",
+      "actor": "WAREHOUSE_TRANSFER_SOURCE_CHECKER",
+      "endpoint": "POST /api/v1/vendor/inventory/transfers/{transferId}/approve",
+      "permission": "INVENTORY_TRANSFER",
+      "scope": "PERSISTED_SOURCE_BRANCH_DIFFERENT_EMPLOYEE_MAKER_CHECKER",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedWarehouseTransferLifecycleRequiresTheCorrectSourceAndDestinationBranchAndOperationGrant",
+      "assertion": "A second employee assigned to the source branch approves the draft."
+    },
+    {
+      "id": "GAP01-WH-TRANSFER-DESTINATION-DISPATCH-DENIED",
+      "actor": "WAREHOUSE_TRANSFER_DESTINATION_OPERATOR",
+      "endpoint": "POST /api/v1/vendor/inventory/transfers/{transferId}/dispatch",
+      "permission": "INVENTORY_TRANSFER",
+      "scope": "PERSISTED_DESTINATION_BRANCH_ATTEMPTS_SOURCE_DISPATCH",
+      "expected": 404,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedWarehouseTransferLifecycleRequiresTheCorrectSourceAndDestinationBranchAndOperationGrant",
+      "assertion": "Destination actor cannot dispatch stock from the source branch; no inventory or movement changes occur.",
+      "sideEffect": "Transfer state, event/movement counts and source/destination stock are asserted unchanged."
+    },
+    {
+      "id": "GAP01-WH-TRANSFER-SOURCE-DISPATCH",
+      "actor": "WAREHOUSE_TRANSFER_SOURCE_CHECKER",
+      "endpoint": "POST /api/v1/vendor/inventory/transfers/{transferId}/dispatch",
+      "permission": "INVENTORY_TRANSFER",
+      "scope": "PERSISTED_SOURCE_BRANCH_DISPATCH_AFTER_APPROVAL",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedWarehouseTransferLifecycleRequiresTheCorrectSourceAndDestinationBranchAndOperationGrant",
+      "assertion": "An authorized source-branch checker dispatches the approved transfer, debiting only source inventory."
+    },
+    {
+      "id": "GAP01-WH-TRANSFER-SOURCE-RECEIVE-DENIED",
+      "actor": "WAREHOUSE_TRANSFER_SOURCE_OPERATOR",
+      "endpoint": "POST /api/v1/vendor/inventory/transfers/{transferId}/receive",
+      "permission": "INVENTORY_TRANSFER",
+      "scope": "PERSISTED_SOURCE_BRANCH_ATTEMPTS_DESTINATION_RECEIPT",
+      "expected": 404,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedWarehouseTransferLifecycleRequiresTheCorrectSourceAndDestinationBranchAndOperationGrant",
+      "assertion": "Source branch actor cannot receive its own transfer; status, events, movements and destination stock remain unchanged.",
+      "sideEffect": "Transfer state, event/movement counts and source/destination stock are asserted unchanged."
+    },
+    {
+      "id": "GAP01-WH-TRANSFER-DESTINATION-PARTIAL-RECEIVE",
+      "actor": "WAREHOUSE_TRANSFER_DESTINATION_OPERATOR",
+      "endpoint": "POST /api/v1/vendor/inventory/transfers/{transferId}/receive",
+      "permission": "INVENTORY_TRANSFER",
+      "scope": "PERSISTED_DESTINATION_BRANCH_PARTIAL_RECEIPT",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedWarehouseTransferLifecycleRequiresTheCorrectSourceAndDestinationBranchAndOperationGrant",
+      "assertion": "Destination branch actor accepts an idempotent partial receipt and transfer status becomes PARTIALLY_RECEIVED."
+    },
+    {
+      "id": "GAP01-WH-TRANSFER-DESTINATION-FINAL-RECEIVE",
+      "actor": "WAREHOUSE_TRANSFER_DESTINATION_OPERATOR",
+      "endpoint": "POST /api/v1/vendor/inventory/transfers/{transferId}/receive",
+      "permission": "INVENTORY_TRANSFER",
+      "scope": "PERSISTED_DESTINATION_BRANCH_FINAL_RECEIPT",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedWarehouseTransferLifecycleRequiresTheCorrectSourceAndDestinationBranchAndOperationGrant",
+      "assertion": "Final receipt closes the transfer and only the destination branch inventory is credited."
+    },
+    {
+      "id": "GAP01-INVENTORY-RECEIPTS-FOREIGN-TENANT-PRODUCT-EMPTY",
+      "actor": "VENDOR_ADMIN",
+      "endpoint": "GET /api/v1/vendor/inventory/receipts?productId={foreignTenantProductId}",
+      "permission": "INVENTORY_VIEW",
+      "scope": "AUTHENTICATED_TENANT_WITH_FOREIGN_TENANT_PRODUCT_SELECTOR_AND_FORGED_TENANT_BRANCH_HEADERS",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedStockReceiptListSelectorsStayInsideAuthenticatedTenantBranchAndProductScope",
+      "assertion": "Tenant A receives an empty collection for Tenant B's product ID even when Tenant B tenant and branch headers are supplied; Tenant B receipt identifiers and reasons remain hidden."
+    },
+    {
+      "id": "P006-ROLE-ASSIGNMENT-LIFECYCLE",
+      "actor": "ROLE_ASSIGNMENT_REVOKED",
+      "endpoint": "GET /api/v1/vendor/roles",
+      "permission": "ROLE_VIEW",
+      "scope": "PERSISTED_ROLE_ASSIGNMENT_REVOKED_AND_RESTORED_AFTER_BEARER_ISSUANCE",
+      "expected": 403,
+      "test": "RuntimeAuthorizationPersistedRoleTest#removingPersistedRoleAssignmentImmediatelyRemovesEffectivePermission"
+    },
+    {
+      "id": "GAP01-SERVICE-REQUEST-OUTSIDE-PEER-SCOPE-404",
+      "actor": "SAME_ROLE_ASSIGNED_SERVICE_REQUEST",
+      "endpoint": "GET /api/v1/vendor/service-requests/{id}",
+      "permission": "SERVICE_VIEW",
+      "scope": "PERSISTED_SERVICE_REQUEST_ASSIGNED_TO_THIRD_SAME_TENANT_EMPLOYEE_WITHOUT_SERVICE_VIEW",
+      "expected": 404,
+      "assertion": "The primary employee and same-role peer both receive non-disclosing 404 after the request is assigned to a third same-tenant employee without SERVICE_VIEW; neither list contains the request despite forged tenant and branch headers.",
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedServiceRequestAndVisitAssignmentsRestrictSameRolePeersOnListAndIdSelectors",
+      "sideEffect": "GET list/detail probes leave service request and service visit row counts unchanged; fixture ends with original assigned_to values restored."
+    },
+    {
+      "id": "GAP01-SERVICE-REQUEST-TRANSFERRED-OLD-OWNER-404",
+      "actor": "SAME_ROLE_ASSIGNED_SERVICE_REQUEST",
+      "endpoint": "GET /api/v1/vendor/service-requests/{id}",
+      "permission": "SERVICE_VIEW",
+      "scope": "PERSISTED_SERVICE_REQUEST_REASSIGNED_FROM_PRIMARY_TO_SAME_ROLE_PEER",
+      "expected": 404,
+      "assertion": "The prior owner loses the ID selector immediately after assignment moves to the peer; the prior owner's list omits the request.",
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedServiceRequestAndVisitAssignmentsRestrictSameRolePeersOnListAndIdSelectors",
+      "sideEffect": "GET list/detail probes leave service request and service visit row counts unchanged; fixture ends with original assigned_to values restored."
+    },
+    {
+      "id": "GAP01-SERVICE-REQUEST-TRANSFERRED-NEW-OWNER-200",
+      "actor": "SAME_ROLE_ASSIGNED_SERVICE_REQUEST",
+      "endpoint": "GET /api/v1/vendor/service-requests/{id}",
+      "permission": "SERVICE_VIEW",
+      "scope": "PERSISTED_SERVICE_REQUEST_REASSIGNED_TO_AUTHENTICATED_SAME_ROLE_PEER",
+      "expected": 200,
+      "assertion": "The new assignee can read the request and sees it in the list only after the persisted assigned_to value is moved to that peer.",
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedServiceRequestAndVisitAssignmentsRestrictSameRolePeersOnListAndIdSelectors",
+      "sideEffect": "GET list/detail probes leave service request and service visit row counts unchanged; fixture ends with original assigned_to values restored."
+    },
+    {
+      "id": "GAP01-SERVICE-REQUEST-RESTORED-OWNER-200",
+      "actor": "SAME_ROLE_ASSIGNED_SERVICE_REQUEST",
+      "endpoint": "GET /api/v1/vendor/service-requests/{id}",
+      "permission": "SERVICE_VIEW",
+      "scope": "PERSISTED_SERVICE_REQUEST_ASSIGNMENT_RESTORED_TO_ORIGINAL_OWNER",
+      "expected": 200,
+      "assertion": "The same original bearer regains detail/list access after assignment restoration; the peer's detail selector returns 404 and its list omits the request.",
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedServiceRequestAndVisitAssignmentsRestrictSameRolePeersOnListAndIdSelectors",
+      "sideEffect": "GET list/detail probes leave service request and service visit row counts unchanged; fixture ends with original assigned_to values restored."
+    },
+    {
+      "id": "GAP01-SERVICE-VISIT-OUTSIDE-PEER-SCOPE-404",
+      "actor": "SAME_ROLE_ASSIGNED_SERVICE_VISIT",
+      "endpoint": "GET /api/v1/vendor/service-visits/{id}",
+      "permission": "SERVICE_VIEW",
+      "scope": "PERSISTED_SERVICE_VISIT_ASSIGNED_TO_THIRD_SAME_TENANT_EMPLOYEE_WITHOUT_SERVICE_VIEW",
+      "expected": 404,
+      "assertion": "The primary employee and same-role peer both receive non-disclosing 404 after the visit is assigned to a third same-tenant employee without SERVICE_VIEW; neither list contains the visit despite forged tenant and branch headers.",
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedServiceRequestAndVisitAssignmentsRestrictSameRolePeersOnListAndIdSelectors",
+      "sideEffect": "GET list/detail probes leave service request and service visit row counts unchanged; fixture ends with original assigned_to values restored."
+    },
+    {
+      "id": "GAP01-SERVICE-VISIT-TRANSFERRED-OLD-OWNER-404",
+      "actor": "SAME_ROLE_ASSIGNED_SERVICE_VISIT",
+      "endpoint": "GET /api/v1/vendor/service-visits/{id}",
+      "permission": "SERVICE_VIEW",
+      "scope": "PERSISTED_SERVICE_VISIT_REASSIGNED_FROM_PRIMARY_TO_SAME_ROLE_PEER",
+      "expected": 404,
+      "assertion": "The prior owner loses the ID selector immediately after assignment moves to the peer; the prior owner's list omits the visit.",
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedServiceRequestAndVisitAssignmentsRestrictSameRolePeersOnListAndIdSelectors",
+      "sideEffect": "GET list/detail probes leave service request and service visit row counts unchanged; fixture ends with original assigned_to values restored."
+    },
+    {
+      "id": "GAP01-SERVICE-VISIT-TRANSFERRED-NEW-OWNER-200",
+      "actor": "SAME_ROLE_ASSIGNED_SERVICE_VISIT",
+      "endpoint": "GET /api/v1/vendor/service-visits/{id}",
+      "permission": "SERVICE_VIEW",
+      "scope": "PERSISTED_SERVICE_VISIT_REASSIGNED_TO_AUTHENTICATED_SAME_ROLE_PEER",
+      "expected": 200,
+      "assertion": "The new assignee can read the visit and sees it in the list only after the persisted assigned_to value is moved to that peer.",
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedServiceRequestAndVisitAssignmentsRestrictSameRolePeersOnListAndIdSelectors",
+      "sideEffect": "GET list/detail probes leave service request and service visit row counts unchanged; fixture ends with original assigned_to values restored."
+    },
+    {
+      "id": "GAP01-SERVICE-VISIT-RESTORED-OWNER-200",
+      "actor": "SAME_ROLE_ASSIGNED_SERVICE_VISIT",
+      "endpoint": "GET /api/v1/vendor/service-visits/{id}",
+      "permission": "SERVICE_VIEW",
+      "scope": "PERSISTED_SERVICE_VISIT_ASSIGNMENT_RESTORED_TO_ORIGINAL_OWNER",
+      "expected": 200,
+      "assertion": "The same original bearer regains detail/list access after assignment restoration; the peer's detail selector returns 404 and its list omits the visit.",
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedServiceRequestAndVisitAssignmentsRestrictSameRolePeersOnListAndIdSelectors",
+      "sideEffect": "GET list/detail probes leave service request and service visit row counts unchanged; fixture ends with original assigned_to values restored."
+    },
+    {
+      "id": "GAP01-CUSTOMER-POS-RETURN-HISTORY-A-OWN",
+      "actor": "CUSTOMER_A",
+      "endpoint": "GET /api/v1/customer/orders/{orderId}/returns",
+      "permission": "CUSTOMER",
+      "scope": "PERSISTED_CUSTOMER_A_OWN_PAID_IN_STORE_ORDER_AND_RETURN_WITH_FORGED_TENANT_HEADER",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCashRefundSelectorsAndHistoryStayInsideAssignedBranch",
+      "assertion": "Customer A reads only its own paid IN_STORE order's POS return history; the response contains the safe return/item/refund projection and omits requester, reviewer, proof and session details."
+    },
+    {
+      "id": "GAP01-CUSTOMER-POS-RETURN-HISTORY-B-OWN",
+      "actor": "CUSTOMER_B",
+      "endpoint": "GET /api/v1/customer/orders/{orderId}/returns",
+      "permission": "CUSTOMER",
+      "scope": "PERSISTED_CUSTOMER_B_OWN_PAID_IN_STORE_ORDER_AND_RETURN_WITH_FORGED_TENANT_HEADER",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCashRefundSelectorsAndHistoryStayInsideAssignedBranch",
+      "assertion": "Customer B reads only its own branch-B paid IN_STORE order's POS return history despite a forged tenant header."
+    },
+    {
+      "id": "GAP01-CUSTOMER-POS-RETURN-HISTORY-A-FOREIGN-ORDER-404",
+      "actor": "WRONG_CUSTOMER",
+      "endpoint": "GET /api/v1/customer/orders/{orderId}/returns",
+      "permission": "CUSTOMER",
+      "scope": "CUSTOMER_A_SELECTS_CUSTOMER_B_PAID_IN_STORE_ORDER_RETURN_HISTORY",
+      "expected": 404,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCashRefundSelectorsAndHistoryStayInsideAssignedBranch",
+      "assertion": "Customer A receives a non-disclosing 404 when selecting Customer B's paid IN_STORE order return history."
+    },
+    {
+      "id": "GAP01-CUSTOMER-POS-RETURN-HISTORY-B-FOREIGN-ORDER-404",
+      "actor": "WRONG_CUSTOMER",
+      "endpoint": "GET /api/v1/customer/orders/{orderId}/returns",
+      "permission": "CUSTOMER",
+      "scope": "CUSTOMER_B_SELECTS_CUSTOMER_A_PAID_IN_STORE_ORDER_RETURN_HISTORY",
+      "expected": 404,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCashRefundSelectorsAndHistoryStayInsideAssignedBranch",
+      "assertion": "Customer B receives a non-disclosing 404 when selecting Customer A's paid IN_STORE order return history."
+    },
+    {
+      "id": "GAP01-CUSTOMER-POS-RETURN-HISTORY-NO-WRITE-SIDE-EFFECT",
+      "actor": "CUSTOMER",
+      "endpoint": "GET /api/v1/customer/orders/{orderId}/returns",
+      "permission": "CUSTOMER",
+      "scope": "PERSISTED_CUSTOMER_OWNED_ORDER_POS_RETURN_HISTORY_READ_ONLY",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCashRefundSelectorsAndHistoryStayInsideAssignedBranch",
+      "assertion": "Owner and foreign-order GET probes leave pos_returns, pos_return_items and pos_cash_refunds row counts unchanged.",
+      "sideEffect": "pos_returns, pos_return_items and pos_cash_refunds counts before and after all customer history GETs are identical."
+    },
+    {
+      "id": "GAP01-INSTALLATION-ASSIGN-MANAGER-TRANSFER",
+      "actor": "INSTALLATION_ASSIGN_MANAGER",
+      "endpoint": "PATCH /api/v1/vendor/installations/{id}/assignment",
+      "permission": "INSTALLATION_ASSIGN",
+      "scope": "TENANT_91001_BRANCH_91001_ASSIGNMENT_MANAGER_TO_SAME_ROLE_ENGINEER",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedInstallationAssignmentRestrictsSameRolePeersOnListAndIdSelectors",
+      "assertion": "A persisted employee with INSTALLATION_VIEW + INSTALLATION_ASSIGN can transfer a tenant-owned installation to another employee with INSTALLATION_VIEW."
+    },
+    {
+      "id": "GAP01-INSTALLATION-ASSIGN-OLD-OWNER-404",
+      "actor": "PREVIOUS_ASSIGNED_INSTALLATION_OWNER",
+      "endpoint": "GET /api/v1/vendor/installations/{id}",
+      "permission": "INSTALLATION_VIEW",
+      "scope": "SAME_TENANT_ASSIGNED_TO_CHANGED_FROM_ACTOR_TO_PEER",
+      "expected": 404,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedInstallationAssignmentRestrictsSameRolePeersOnListAndIdSelectors",
+      "assertion": "After assignment transfer, the former owner receives a non-disclosing 404 for the installation ID and an empty assigned-only list."
+    },
+    {
+      "id": "GAP01-INSTALLATION-ASSIGN-NEW-OWNER-200",
+      "actor": "NEW_ASSIGNED_INSTALLATION_OWNER",
+      "endpoint": "GET /api/v1/vendor/installations/{id}",
+      "permission": "INSTALLATION_VIEW",
+      "scope": "SAME_TENANT_ASSIGNED_TO_TRANSFERRED_TO_ACTOR",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedInstallationAssignmentRestrictsSameRolePeersOnListAndIdSelectors",
+      "assertion": "After assignment transfer, the new owner can read the installation ID and sees it in the assigned-only list."
+    },
+    {
+      "id": "GAP01-INSTALLATION-ASSIGN-RESTORE-OWNER",
+      "actor": "INSTALLATION_ASSIGN_MANAGER",
+      "endpoint": "PATCH /api/v1/vendor/installations/{id}/assignment",
+      "permission": "INSTALLATION_ASSIGN",
+      "scope": "RESTORE_ORIGINAL_ASSIGNED_TO_WITH_OPTIMISTIC_VERSION_1",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedInstallationAssignmentRestrictsSameRolePeersOnListAndIdSelectors",
+      "assertion": "The authorized manager restores the original engineer using expectedVersion 1 and the persisted aggregate version increments to 2."
+    },
+    {
+      "id": "GAP01-INSTALLATION-ASSIGN-RESTORED-OWNER-200",
+      "actor": "RESTORED_ASSIGNED_INSTALLATION_OWNER",
+      "endpoint": "GET /api/v1/vendor/installations/{id}",
+      "permission": "INSTALLATION_VIEW",
+      "scope": "SAME_TENANT_ASSIGNED_TO_RESTORED_TO_ORIGINAL_ACTOR",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedInstallationAssignmentRestrictsSameRolePeersOnListAndIdSelectors",
+      "assertion": "After restoration, the original owner can read the installation again and the peer receives 404."
+    },
+    {
+      "id": "P007-DISCOUNT-POLICY-TENANT-A-BRANCH-A",
+      "actor": "VIEW_ONLY",
+      "endpoint": "GET /api/v1/vendor/pos/discount-policy",
+      "permission": "POS_VIEW",
+      "scope": "TENANT_91001_POLICY",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedDiscountPolicySelectorsStayTenantWideAcrossBranchesAndTenants",
+      "sideEffect": "returns Tenant A maximumPercent 12.31 despite forged Tenant B tenant/branch headers"
+    },
+    {
+      "id": "P007-DISCOUNT-POLICY-TENANT-A-BRANCH-B",
+      "actor": "SAME_TENANT_OTHER_BRANCH",
+      "endpoint": "GET /api/v1/vendor/pos/discount-policy",
+      "permission": "POS_VIEW",
+      "scope": "TENANT_91001_POLICY_SHARED_ACROSS_BRANCHES",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedDiscountPolicySelectorsStayTenantWideAcrossBranchesAndTenants",
+      "sideEffect": "Tenant A Branch B reads the same tenant-wide maximumPercent 12.31 as Branch A"
+    },
+    {
+      "id": "P007-DISCOUNT-POLICY-TENANT-B",
+      "actor": "POS_VIEW_TENANT_B",
+      "endpoint": "GET /api/v1/vendor/pos/discount-policy",
+      "permission": "POS_VIEW",
+      "scope": "TENANT_91002_POLICY",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedDiscountPolicySelectorsStayTenantWideAcrossBranchesAndTenants",
+      "sideEffect": "returns Tenant B maximumPercent 27.64 despite forged Tenant A tenant/branch headers"
+    },
+    {
+      "id": "P007-DISCOUNT-POLICY-VIEW-ONLY-WRITE-DENY",
+      "actor": "VIEW_ONLY",
+      "endpoint": "POST /api/v1/vendor/pos/discount-policy",
+      "permission": "POS_DISCOUNT_OVERRIDE",
+      "scope": "TENANT_91001_POLICY_WRITE",
+      "expected": 403,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedDiscountPolicySelectorsStayTenantWideAcrossBranchesAndTenants",
+      "sideEffect": "tenant policy values and POS audit row count remain unchanged"
     }
   ],
   "notApplicableResources": [
@@ -904,13 +2594,13 @@
       "actor": "CUSTOMER",
       "scope": "CUSTOMER_OWNED_PAID_ORDER",
       "assignment": "NONE",
-      "runtimeTest": "PosTest#onlineReceiptApiEnforcesCustomerOwnershipAndAuditedCopyCsrf; CustomerReceiptDocumentServiceTest"
+      "runtimeTest": "PosTest#onlineReceiptApiEnforcesCustomerOwnershipAndAuditedCopyCsrf; CustomerReceiptDocumentServiceAuthorizationBoundaryTest"
     },
     "CustomerReturnController#read": {
       "actor": "CUSTOMER",
       "scope": "GLOBAL_CUSTOMER_OWNED_ORDER_POS_RETURN_STATUS",
       "assignment": "CUSTOMER_IDENTITY_AND_OWNED_PAID_IN_STORE_ORDER",
-      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; CustomerReturnControllerAuthorizationTest; CustomerReturnHistoryServiceTest"
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; CustomerReturnControllerAuthorizationTest; CustomerReturnHistoryServiceTest; RuntimeAuthorizationPersistedRoleTest"
     },
     "CustomerShipmentController#customerShipmentFeed": {
       "actor": "CUSTOMER",
@@ -958,7 +2648,7 @@
       "actor": "VENDOR",
       "scope": "AUTHENTICATED_VENDOR_TENANT_INSTALLATION_ASSIGNMENT",
       "assignment": "INSTALLATION_ASSIGN; tenant-qualified job row lock and optimistic version; assigned employee must hold active INSTALLATION_VIEW",
-      "runtimeTest": "InstallationControllerAuthorizationTest#managerCanCreateAndAssignInstallation"
+      "runtimeTest": "InstallationControllerAuthorizationTest#managerCanCreateAndAssignInstallation; RuntimeAuthorizationPersistedRoleTest"
     },
     "InstallationController#create": {
       "actor": "VENDOR",
@@ -1000,13 +2690,13 @@
       "actor": "VENDOR",
       "scope": "AUTHENTICATED_VENDOR_TENANT_AND_ASSIGNED_ENGINEER",
       "assignment": "INSTALLATION_VIEW; tenant-qualified job read; assignedTo must match actor unless INSTALLATION_ASSIGN",
-      "runtimeTest": "InstallationControllerAuthorizationTest#vendorGetRequiresInstallationView"
+      "runtimeTest": "InstallationControllerAuthorizationTest#vendorGetRequiresInstallationView; RuntimeAuthorizationPersistedRoleTest"
     },
     "InstallationController#vendorList": {
       "actor": "VENDOR",
       "scope": "AUTHENTICATED_VENDOR_TENANT_AND_ASSIGNED_ENGINEER",
       "assignment": "INSTALLATION_VIEW; INSTALLATION_ASSIGN widens list only inside authenticated tenant",
-      "runtimeTest": "InstallationControllerAuthorizationTest#vendorListRequiresInstallationView"
+      "runtimeTest": "InstallationControllerAuthorizationTest#vendorListRequiresInstallationView; RuntimeAuthorizationPersistedRoleTest"
     },
     "MarketplaceController#cart": {
       "actor": "CUSTOMER",
@@ -1072,19 +2762,19 @@
       "actor": "CUSTOMER",
       "scope": "CUSTOMER_OWNED_LINKED_REQUESTS_AND_SURVEY_SUMMARIES",
       "assignment": "Customer ID resolved from the authenticated principal; surveys joined to the same tenant and owned enquiry",
-      "runtimeTest": "PosTest#customerTracksOnlyExplicitlyLinkedRequestsAndTheirSurveySchedules"
+      "runtimeTest": "PosTest#customerTracksOnlyExplicitlyLinkedRequestsAndTheirSurveySchedules; RuntimeAuthorizationPersistedRoleTest#persistedCustomerMarketplaceRequestAndSurveySelectorsStayInsideOwnedRequests"
     },
     "MarketplaceEnquiryController#confirmSurvey": {
       "actor": "CUSTOMER",
       "scope": "CUSTOMER_OWNED_LINKED_SURVEY",
       "assignment": "The server resolves the customer and locks the survey through its same-tenant linked enquiry",
-      "runtimeTest": "PosTest#customerTracksOnlyExplicitlyLinkedRequestsAndTheirSurveySchedules"
+      "runtimeTest": "PosTest#customerTracksOnlyExplicitlyLinkedRequestsAndTheirSurveySchedules; RuntimeAuthorizationPersistedRoleTest#persistedCustomerMarketplaceRequestAndSurveySelectorsStayInsideOwnedRequests"
     },
     "MarketplaceEnquiryController#submit": {
       "actor": "PUBLIC",
       "scope": "ACTIVE_VENDOR_FROM_STOREFRONT_SLUG_AND_TENANT_OWNED_ENQUIRY",
       "assignment": "Explicit sharing consent; optional authenticated customer link only when contact email matches authenticated global identity; product ID constrained to published product under selected tenant; per-vendor requester rate limit",
-      "runtimeTest": "MarketplaceEnquiryServiceAuthorizationBoundaryTest#publicSubmissionRequiresExplicitSharingConsentBeforeTenantLookup"
+      "runtimeTest": "MarketplaceEnquiryServiceAuthorizationBoundaryTest#publicSubmissionRequiresExplicitSharingConsentBeforeTenantLookup; MarketplaceEnquiryServiceAuthorizationBoundaryTest#linkedEnquiryUsesExactDelegatedConsentAndRestoresCustomerContext"
     },
     "OnlineReceiptController#copy": {
       "actor": "CUSTOMER",
@@ -1162,6 +2852,12 @@
       "actor": "MIXED",
       "scope": "CUSTOMER_SELF_OR_VENDOR_TENANT",
       "assignment": "POS_ORDER_OWNER_REGISTER_AND_SESSION",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
+    },
+    "PaymentCheckoutController#reconcileProvider": {
+      "actor": "VENDOR",
+      "scope": "TENANT_OWNED_POS_ORDER_AND_SESSION",
+      "assignment": "ASSIGNED_REGISTER_AND_OPEN_SESSION_EXTERNAL_TENDER",
       "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
     },
     "PaymentCheckoutController#review": {
@@ -1440,6 +3136,12 @@
       "assignment": "ACTIVE_EMPLOYEE_REGISTER_ASSIGNMENT_AND_SESSION_STATE",
       "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
     },
+    "PosController#reviewDrawer": {
+      "actor": "VENDOR",
+      "scope": "TENANT_BRANCH_REGISTER_SESSION",
+      "assignment": "ACTIVE_EMPLOYEE_REGISTER_ASSIGNMENT_AND_SESSION_STATE",
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; PosTest#managerDrawerReviewRequiresBothAssignmentsAndAuditsOnlySuccessfulReads"
+    },
     "PosController#sessionDetails": {
       "actor": "VENDOR",
       "scope": "TENANT_BRANCH_REGISTER_SESSION",
@@ -1628,8 +3330,8 @@
     },
     "ReturnController#get": {
       "actor": "VENDOR",
-      "scope": "TENANT_OWNED_RETURN_AND_ORDER",
-      "assignment": "REGISTER_AND_SESSION_FOR_POS_MUTATION",
+      "scope": "TENANT_BRANCH_OWNED_RETURN_AND_ORDER",
+      "assignment": "ACTIVE_REGISTER_ASSIGNMENT_FOR_BRANCH_SCOPED_READ",
       "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
     },
     "ReturnController#inspect": {
@@ -2032,25 +3734,25 @@
       "actor": "VENDOR",
       "scope": "TENANT_PAID_ONLINE_ORDER",
       "assignment": "ACTIVE_VENDOR_MEMBERSHIP_AND_SHIPMENT_UPDATE",
-      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; ShipmentControllerAuthorizationTest; ShipmentServiceAuthorizationBoundaryTest"
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; ShipmentControllerAuthorizationTest; ShipmentServiceAuthorizationBoundaryTest; RuntimeAuthorizationPersistedRoleTest#persistedVendorShipmentTenantSelectorsStayInsideAuthenticatedMembershipAndShipmentGrant"
     },
     "VendorShipmentController#eligibleOrders": {
       "actor": "VENDOR",
       "scope": "TENANT_PAID_ONLINE_ORDERS",
       "assignment": "ACTIVE_VENDOR_MEMBERSHIP_AND_SHIPMENT_VIEW",
-      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; ShipmentControllerAuthorizationTest; ShipmentServiceAuthorizationBoundaryTest"
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; ShipmentControllerAuthorizationTest; ShipmentServiceAuthorizationBoundaryTest; RuntimeAuthorizationPersistedRoleTest#persistedVendorShipmentTenantSelectorsStayInsideAuthenticatedMembershipAndShipmentGrant"
     },
     "VendorShipmentController#event": {
       "actor": "VENDOR",
       "scope": "TENANT_SHIPMENT_APPEND_ONLY_EVENTS",
       "assignment": "ACTIVE_VENDOR_MEMBERSHIP_AND_SHIPMENT_UPDATE",
-      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; ShipmentControllerAuthorizationTest; ShipmentServiceAuthorizationBoundaryTest"
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; ShipmentControllerAuthorizationTest; ShipmentServiceAuthorizationBoundaryTest; RuntimeAuthorizationPersistedRoleTest#persistedVendorShipmentTenantSelectorsStayInsideAuthenticatedMembershipAndShipmentGrant"
     },
     "VendorShipmentController#shipments": {
       "actor": "VENDOR",
       "scope": "TENANT_OWNED_SHIPMENTS",
       "assignment": "ACTIVE_VENDOR_MEMBERSHIP_AND_SHIPMENT_VIEW",
-      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; ShipmentControllerAuthorizationTest; ShipmentServiceAuthorizationBoundaryTest"
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; ShipmentControllerAuthorizationTest; ShipmentServiceAuthorizationBoundaryTest; RuntimeAuthorizationPersistedRoleTest#persistedVendorShipmentTenantSelectorsStayInsideAuthenticatedMembershipAndShipmentGrant"
     },
     "VendorSiteSurveyController#create": {
       "actor": "VENDOR",
@@ -2072,9 +3774,9 @@
     },
     "VendorTenantProfileController#read": {
       "actor": "VENDOR",
-      "scope": "ACTIVE_VENDOR_TENANT_PROFILE",
-      "assignment": "TENANT_PROFILE_VIEW; tenant ID derived from authenticated membership",
-      "runtimeTest": "VendorTenantProfileServiceTest"
+      "scope": "PERSISTED_AUTHENTICATED_VENDOR_MEMBERSHIP_TENANT_ONLY",
+      "assignment": "TENANT_PROFILE_VIEW; tenant ID derived only from authenticated membership; no client-selected tenant parameter",
+      "runtimeTest": "VendorTenantProfileServiceTest; RuntimeAuthorizationPersistedRoleTest"
     },
     "VendorTenantProfileController#update": {
       "actor": "VENDOR",
@@ -2230,37 +3932,37 @@
       "actor": "VENDOR",
       "scope": "AUTHENTICATED_TENANT_AND_ACTIVE_BRANCH; TENANT_QUALIFIED_WAREHOUSE_OR_TRANSFER",
       "assignment": "SOURCE_BRANCH_FOR_CREATE_APPROVE_DISPATCH; DESTINATION_BRANCH_FOR_RECEIVE; MAKER_CHECKER_APPROVAL",
-      "runtimeTest": "WarehouseInventoryControllerAuthorizationTest; WarehouseInventoryServiceAuthorizationTest; RuntimeAuthorizationEndpointInventoryTest"
+      "runtimeTest": "WarehouseInventoryControllerAuthorizationTest; WarehouseInventoryServiceAuthorizationTest; RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest#persistedWarehouseTransferSelectorsStayInsideAssignedBranch; RuntimeAuthorizationPersistedRoleTest#persistedWarehouseTransferLifecycleRequiresTheCorrectSourceAndDestinationBranchAndOperationGrant"
     },
     "WarehouseInventoryController#transfer": {
       "actor": "VENDOR",
       "scope": "AUTHENTICATED_TENANT_AND_ACTIVE_BRANCH; TENANT_QUALIFIED_WAREHOUSE_OR_TRANSFER",
       "assignment": "SOURCE_BRANCH_FOR_CREATE_APPROVE_DISPATCH; DESTINATION_BRANCH_FOR_RECEIVE; MAKER_CHECKER_APPROVAL",
-      "runtimeTest": "WarehouseInventoryControllerAuthorizationTest; WarehouseInventoryServiceAuthorizationTest; RuntimeAuthorizationEndpointInventoryTest"
+      "runtimeTest": "WarehouseInventoryControllerAuthorizationTest; WarehouseInventoryServiceAuthorizationTest; RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest#persistedWarehouseTransferSelectorsStayInsideAssignedBranch; RuntimeAuthorizationPersistedRoleTest#persistedWarehouseTransferLifecycleRequiresTheCorrectSourceAndDestinationBranchAndOperationGrant"
     },
     "WarehouseInventoryController#createTransfer": {
       "actor": "VENDOR",
       "scope": "AUTHENTICATED_TENANT_AND_ACTIVE_BRANCH; TENANT_QUALIFIED_WAREHOUSE_OR_TRANSFER",
       "assignment": "SOURCE_BRANCH_FOR_CREATE_APPROVE_DISPATCH; DESTINATION_BRANCH_FOR_RECEIVE; MAKER_CHECKER_APPROVAL",
-      "runtimeTest": "WarehouseInventoryControllerAuthorizationTest; WarehouseInventoryServiceAuthorizationTest; RuntimeAuthorizationEndpointInventoryTest"
+      "runtimeTest": "WarehouseInventoryControllerAuthorizationTest; WarehouseInventoryServiceAuthorizationTest; RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest#persistedWarehouseTransferLifecycleRequiresTheCorrectSourceAndDestinationBranchAndOperationGrant"
     },
     "WarehouseInventoryController#approve": {
       "actor": "VENDOR",
       "scope": "AUTHENTICATED_TENANT_AND_ACTIVE_BRANCH; TENANT_QUALIFIED_WAREHOUSE_OR_TRANSFER",
       "assignment": "SOURCE_BRANCH_FOR_CREATE_APPROVE_DISPATCH; DESTINATION_BRANCH_FOR_RECEIVE; MAKER_CHECKER_APPROVAL",
-      "runtimeTest": "WarehouseInventoryControllerAuthorizationTest; WarehouseInventoryServiceAuthorizationTest; RuntimeAuthorizationEndpointInventoryTest"
+      "runtimeTest": "WarehouseInventoryControllerAuthorizationTest; WarehouseInventoryServiceAuthorizationTest; RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest#persistedWarehouseTransferLifecycleRequiresTheCorrectSourceAndDestinationBranchAndOperationGrant"
     },
     "WarehouseInventoryController#dispatch": {
       "actor": "VENDOR",
       "scope": "AUTHENTICATED_TENANT_AND_ACTIVE_BRANCH; TENANT_QUALIFIED_WAREHOUSE_OR_TRANSFER",
       "assignment": "SOURCE_BRANCH_FOR_CREATE_APPROVE_DISPATCH; DESTINATION_BRANCH_FOR_RECEIVE; MAKER_CHECKER_APPROVAL",
-      "runtimeTest": "WarehouseInventoryControllerAuthorizationTest; WarehouseInventoryServiceAuthorizationTest; RuntimeAuthorizationEndpointInventoryTest"
+      "runtimeTest": "WarehouseInventoryControllerAuthorizationTest; WarehouseInventoryServiceAuthorizationTest; RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest#persistedWarehouseTransferLifecycleRequiresTheCorrectSourceAndDestinationBranchAndOperationGrant"
     },
     "WarehouseInventoryController#receive": {
       "actor": "VENDOR",
       "scope": "AUTHENTICATED_TENANT_AND_ACTIVE_BRANCH; TENANT_QUALIFIED_WAREHOUSE_OR_TRANSFER",
       "assignment": "SOURCE_BRANCH_FOR_CREATE_APPROVE_DISPATCH; DESTINATION_BRANCH_FOR_RECEIVE; MAKER_CHECKER_APPROVAL",
-      "runtimeTest": "WarehouseInventoryControllerAuthorizationTest; WarehouseInventoryServiceAuthorizationTest; RuntimeAuthorizationEndpointInventoryTest"
+      "runtimeTest": "WarehouseInventoryControllerAuthorizationTest; WarehouseInventoryServiceAuthorizationTest; RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest#persistedWarehouseTransferLifecycleRequiresTheCorrectSourceAndDestinationBranchAndOperationGrant"
     },
     "WarehouseInventoryController#warehouseStock": {
       "actor": "VENDOR",
@@ -2272,7 +3974,7 @@
       "actor": "VENDOR",
       "scope": "AUTHENTICATED_TENANT_AND_SOURCE_BRANCH; TENANT_QUALIFIED_TRANSFER",
       "assignment": "SOURCE_BRANCH_ONLY; DRAFT_CREATOR_OR_APPROVED_TRANSFER_MANAGER; UNDISPATCHED_STATE",
-      "runtimeTest": "WarehouseInventoryControllerAuthorizationTest; WarehouseInventoryServiceAuthorizationTest; RuntimeAuthorizationEndpointInventoryTest"
+      "runtimeTest": "WarehouseInventoryControllerAuthorizationTest; WarehouseInventoryServiceAuthorizationTest; RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest#persistedWarehouseTransferLifecycleRequiresTheCorrectSourceAndDestinationBranchAndOperationGrant"
     },
     "OnlineOrderController#customerWorkspace": {
       "actor": "CUSTOMER",
@@ -2338,13 +4040,13 @@
       "actor": "VENDOR",
       "scope": "TENANT_SHIPMENT_SERIAL_ASSETS",
       "assignment": "ACTIVE_VENDOR_MEMBERSHIP_AND_SHIPMENT_VIEW",
-      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; ShipmentControllerAuthorizationTest; ShipmentServiceAuthorizationBoundaryTest"
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; ShipmentControllerAuthorizationTest; ShipmentServiceAuthorizationBoundaryTest; RuntimeAuthorizationPersistedRoleTest#persistedVendorShipmentTenantSelectorsStayInsideAuthenticatedMembershipAndShipmentGrant; ShipmentServiceAuthorizationBoundaryTest#vendorSerialAssetsRejectsMissingShipmentViewBeforeTenantScopedRead"
     },
     "VendorShipmentController#captureSerialAssets": {
       "actor": "VENDOR",
       "scope": "TENANT_PAID_ORDER_LINE_SERIAL_ASSET_CAPTURE",
       "assignment": "ACTIVE_VENDOR_MEMBERSHIP_AND_SHIPMENT_UPDATE",
-      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; ShipmentControllerAuthorizationTest; ShipmentServiceAuthorizationBoundaryTest"
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; ShipmentControllerAuthorizationTest; ShipmentServiceAuthorizationBoundaryTest; RuntimeAuthorizationPersistedRoleTest#persistedVendorShipmentTenantSelectorsStayInsideAuthenticatedMembershipAndShipmentGrant"
     },
     "CustomerShipmentController#customerSerialAssets": {
       "actor": "CUSTOMER",
@@ -2380,7 +4082,13 @@
       "actor": "PUBLIC",
       "scope": "PUBLISHED_TENANT_SOLAR_PACKAGE_AND_COMPONENTS",
       "assignment": "Only the platform-selected active vendor slug is eligible; package and every component must remain published and tenant-owned",
-      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; SolarPackageControllerAuthorizationTest#publicPackageDetailIsAnonymous"
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; SolarPackageControllerAuthorizationTest#publicPackageDetailIsAnonymousAndReturnsTheSelectedPublishedPackage"
+    },
+    "VendorCustomerPurchaseHistoryController#history": {
+      "actor": "VENDOR",
+      "scope": "ACTIVE_TENANT_CONSENTED_CUSTOMER_PURCHASE_HISTORY",
+      "assignment": "Requires CUSTOMER_RELATION_VIEW and POS_REPORT_VIEW. CRM service resolves only a relationship owned by active vendor membership. Orders are bounded and constrained by that tenant and linked global customer ID; payment attempts use tenant/order scope; invoice uses a tenant/order query. No merchant secret or other vendor data is exposed.",
+      "runtimeTest": "VendorCustomerPurchaseHistoryServiceAuthorizationBoundaryTest; VendorCustomerCrmServiceAuthorizationBoundaryTest; RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
     }
   },
   "operationPolicyKey": "ControllerSimpleName#JavaMethodName"

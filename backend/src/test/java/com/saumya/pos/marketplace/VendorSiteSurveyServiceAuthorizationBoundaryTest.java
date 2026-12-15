@@ -128,4 +128,25 @@ class VendorSiteSurveyServiceAuthorizationBoundaryTest {
                 e->assertThat(e.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND));
         verifyNoInteractions(audit);
     }
+    @Test void createAndUpdateRequireLeadUpdateBeforeAnyRepositoryOrAuditAccess() {
+        var authorization=mock(AuthorizationContext.class);
+        when(authorization.current()).thenReturn(new AuthorizationContext.Context(
+            "sales@vendor.test",71L,5L,"71:sales@vendor.test",
+            Set.of("LEAD_VIEW"),false,false,true));
+        var surveys=mock(SiteSurveyRepository.class);
+        var enquiries=mock(MarketplaceEnquiryRepository.class);
+        var audit=mock(VendorAccessAuditService.class);
+        var service=service(authorization,surveys,enquiries,audit);
+
+        assertThatThrownBy(()->service.create(44L,null))
+            .isInstanceOfSatisfying(ResponseStatusException.class,
+                e->assertThat(e.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN));
+        assertThatThrownBy(()->service.update(9L,null))
+            .isInstanceOfSatisfying(ResponseStatusException.class,
+                e->assertThat(e.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN));
+
+        verifyNoInteractions(surveys,enquiries,audit);
+    }
+
+
 }

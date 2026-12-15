@@ -38,7 +38,7 @@ class LocalDemoFlywaySeedMySqlTest {
    var flyway = Flyway.configure().dataSource(targetUrl,user,password)
        .locations("classpath:db/migration","classpath:db/local-migration")
        .schemas(schema).defaultSchema(schema).createSchemas(false).load();
-   assertThat(flyway.migrate().migrationsExecuted).isEqualTo(1);
+   assertThat(flyway.migrate().migrationsExecuted).isEqualTo(9);
    assertThat(flyway.migrate().migrationsExecuted).isZero();
    var dataSource=new org.springframework.jdbc.datasource.DriverManagerDataSource(targetUrl,user,password);
    JdbcTemplate db=new JdbcTemplate(dataSource);
@@ -126,7 +126,8 @@ class LocalDemoFlywaySeedMySqlTest {
    assertThat(count(db,"SELECT COUNT(*) FROM (SELECT tenant_id,sku FROM products WHERE tenant_id IN (910001,920001,930001) GROUP BY tenant_id,sku HAVING COUNT(*)>1) duplicate_skus")).isZero();
    assertThat(count(db,"SELECT COUNT(*) FROM vendor_roles WHERE role_key LIKE 'standard:%'")).isEqualTo(27);
    // V14 adds installation grants; V15 adds service grants; V20 adds invoice-view grants; V22 adds INVENTORY_TRANSFER for each seeded Vendor Admin and Inventory Manager role.
-   assertThat(count(db,"SELECT COUNT(*) FROM vendor_role_permissions")).isEqualTo(330);
+   assertThat(count(db,"SELECT COUNT(*) FROM vendor_role_permissions")).isEqualTo(333);
+   assertThat(count(db,"SELECT COUNT(*) FROM vendor_role_permissions WHERE permission='POS_SESSION_OPEN_MULTIPLE'")).isEqualTo(3);
    assertThat(count(db,"SELECT COUNT(*) FROM vendor_role_permissions WHERE permission='INVENTORY_TRANSFER'")).isEqualTo(6);
    assertThat(count(db,"SELECT COUNT(*) FROM vendor_role_permissions WHERE permission IN ('RETURN_VIEW','RETURN_APPROVE')")).isEqualTo(9);
    assertThat(count(db,"SELECT COUNT(*) FROM employee_role_assignments WHERE active=TRUE")).isEqualTo(27);
@@ -137,7 +138,7 @@ class LocalDemoFlywaySeedMySqlTest {
    assertThat(count(db,"SELECT COUNT(*) FROM platform_user_permissions WHERE permission='PLATFORM_TENANT_REACTIVATE'")).isEqualTo(1);
    assertThat(count(db,"SELECT COUNT(*) FROM vendor_role_permissions WHERE permission LIKE 'PLATFORM_%'")).isZero();
    assertThat(count(db,"SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='employee_permissions'")).isZero();
-   assertThat(count(db,"SELECT COUNT(*) FROM vendor_roles WHERE template_key IS NULL OR template_version<>1")).isZero();
+   assertThat(count(db,"SELECT COUNT(*) FROM vendor_roles WHERE template_key IS NULL OR template_version<>CASE WHEN template_key='VENDOR_ADMIN' THEN 2 ELSE 1 END")).isZero();
    assertThat(count(db,"SELECT COUNT(*) FROM employees e LEFT JOIN employee_role_assignments a ON a.tenant_id=e.tenant_id AND a.username=e.username AND a.active=TRUE WHERE (e.username LIKE '%.operations.manager@somya.local' OR e.username LIKE '%.service.manager@somya.local' OR e.username LIKE '%.service.engineer@somya.local' OR e.username LIKE '%.content.manager@somya.local') AND a.role_id IS NOT NULL")).isEqualTo(9);
   } finally {
    try(var admin=DriverManager.getConnection(baseUrl,user,password); Statement statement=admin.createStatement()){

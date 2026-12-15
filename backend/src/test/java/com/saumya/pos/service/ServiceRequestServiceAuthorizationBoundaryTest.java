@@ -37,16 +37,37 @@ class ServiceRequestServiceAuthorizationBoundaryTest {
     void unrelatedShipmentGrantCannotReadOrMutateServiceRequests() {
         vendorContext(Set.of("SHIPMENT_VIEW","SHIPMENT_UPDATE"));
         var service=service();
-        assertThatThrownBy(service::vendorList).isInstanceOf(ResponseStatusException.class);
-        assertThatThrownBy(()->service.vendorGet(10)).isInstanceOf(ResponseStatusException.class);
-        assertThatThrownBy(service::eligibleVendorOrders).isInstanceOf(ResponseStatusException.class);
-        assertThatThrownBy(()->service.createForVendor(new ServiceRequestService.Create(
-            "order-1","Issue","Details","NORMAL"))).isInstanceOf(ResponseStatusException.class);
-        assertThatThrownBy(()->service.assign(10,new ServiceRequestService.Assign(
-            0,"engineer@vendor.test","Reason"))).isInstanceOf(ResponseStatusException.class);
-        assertThatThrownBy(()->service.updateStatus(10,new ServiceRequestService.StatusChange(
-            0,"IN_PROGRESS","Started",true))).isInstanceOf(ResponseStatusException.class);
-        verifyNoInteractions(db,orders,outbox);
+        assertForbidden(service::vendorList);
+        assertForbidden(()->service.vendorGet(10));
+        assertForbidden(service::eligibleVendorOrders);
+        assertForbidden(()->service.createForVendor(new ServiceRequestService.Create(
+            "order-1","Issue","Details","NORMAL")));
+        assertForbidden(()->service.assign(10,new ServiceRequestService.Assign(
+            0,"engineer@vendor.test","Reason")));
+        assertForbidden(()->service.updateStatus(10,new ServiceRequestService.StatusChange(
+            0,"IN_PROGRESS","Started",true)));
+        verifyNoInteractions(db,orders,outbox,serviceSla);
+    }
+
+    @Test
+    void statusTransitionPermissionAndSupportedTargetAreCheckedBeforeRequestLookup() {
+        vendorContext(Set.of("SERVICE_RESOLVE"));
+        assertThatThrownBy(()->service().updateStatus(81,new ServiceRequestService.StatusChange(
+            0,"IN_PROGRESS","Missing update permission",true)))
+            .isInstanceOfSatisfying(ResponseStatusException.class,
+                error->assertThat(error.getStatusCode().value()).isEqualTo(403));
+
+        vendorContext(Set.of("SERVICE_UPDATE"));
+        assertThatThrownBy(()->service().updateStatus(81,new ServiceRequestService.StatusChange(
+            0,"RESOLVED","Missing resolve permission",true)))
+            .isInstanceOfSatisfying(ResponseStatusException.class,
+                error->assertThat(error.getStatusCode().value()).isEqualTo(403));
+        assertThatThrownBy(()->service().updateStatus(81,new ServiceRequestService.StatusChange(
+            0,"NOT_A_STATUS","Unsupported status",true)))
+            .isInstanceOfSatisfying(ResponseStatusException.class,
+                error->assertThat(error.getStatusCode().value()).isEqualTo(409));
+
+        verifyNoInteractions(db,orders,outbox,serviceSla);
     }
 
     @Test
@@ -88,4 +109,56 @@ class ServiceRequestServiceAuthorizationBoundaryTest {
         verify(orders).customerPaidOnlineOrderReferences("customer@example.test");
         verify(db).queryForList(contains("WHERE tenant_id=? AND order_id=?"),eq(7L),eq("owned-order"));
     }
+    @Test
+    void eligibleAssigneesRequiresServiceAssignBeforeEmployeeOrRoleReads() {
+        vendorContext(Set.of("SERVICE_VIEW"));
+        assertThatThrownBy(service()::eligibleAssignees)
+            .isInstanceOfSatisfying(ResponseStatusException.class, error ->
+                assertThat(error.getStatusCode().value()).isEqualTo(403));
+        verifyNoInteractions(db, orders, outbox, serviceSla);
+    }
+
+    @Test
+    void customerOwnedReadMethodsPropagateIdentityDenialBeforeRequestQueries() {
+        var denial = new ResponseStatusException(
+            org.springframework.http.HttpStatus.FORBIDDEN, "Authenticated customer identity required");
+        when(orders.customerPaidOnlineOrderReferences("attacker@example.test")).thenThrow(denial);
+
+        var service = service();
+        assertThatThrownBy(() -> service.eligibleCustomerOrders("attacker@example.test")).isSameAs(denial);
+        assertThatThrownBy(() -> service.customerList("attacker@example.test")).isSameAs(denial);
+        assertThatThrownBy(() -> service.customerGet("attacker@example.test", 91)).isSameAs(denial);
+
+        verify(orders, times(3)).customerPaidOnlineOrderReferences("attacker@example.test");
+        verifyNoInteractions(db, outbox, serviceSla);
+    }
+
+    @Test
+    void customerCreateRejectsVendorAndMismatchedCustomerBeforeOrderOrPersistenceAccess() {
+        var request = new ServiceRequestService.Create(
+            "foreign-order", "Service request", "Customer supplied request", "NORMAL");
+
+        vendorContext(Set.of("SERVICE_CREATE"));
+        assertThatThrownBy(() -> service().createForCustomer("engineer@vendor.test", request))
+            .isInstanceOfSatisfying(ResponseStatusException.class, error ->
+                assertThat(error.getStatusCode().value()).isEqualTo(403));
+
+        when(authorization.current()).thenReturn(new AuthorizationContext.Context(
+            "verified-buyer@example.test", null, null, null, Set.of("CUSTOMER"),
+            false, true, false));
+        assertThatThrownBy(() -> service().createForCustomer("attacker@example.test", request))
+            .isInstanceOfSatisfying(ResponseStatusException.class, error ->
+                assertThat(error.getStatusCode().value()).isEqualTo(403));
+
+        verifyNoInteractions(db, orders, outbox, serviceSla);
+    }
+
+
+    private static void assertForbidden(org.assertj.core.api.ThrowableAssert.ThrowingCallable operation) {
+        assertThatThrownBy(operation)
+            .isInstanceOfSatisfying(ResponseStatusException.class,
+                error -> assertThat(error.getStatusCode().value()).isEqualTo(403));
+    }
+
+
 }

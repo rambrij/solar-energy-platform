@@ -152,7 +152,7 @@ class PosControllerAuthorizationTest {
         when(posService.reconciliation(any(), any())).thenReturn(
             new PosService.Reconciliation("session-123", "OPEN", BigDecimal.valueOf(100),
                 BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
-                BigDecimal.ZERO, BigDecimal.valueOf(100), null, null, List.of(), BigDecimal.ZERO)
+                BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.valueOf(100), null, null, List.of(), BigDecimal.ZERO)
         );
         
         // READ allowed

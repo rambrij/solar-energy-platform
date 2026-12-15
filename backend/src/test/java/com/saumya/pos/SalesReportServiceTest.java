@@ -11,7 +11,7 @@ import org.springframework.web.server.ResponseStatusException;
 import static org.assertj.core.api.Assertions.*;
 class SalesReportServiceTest {
     final LocalDate today=LocalDate.of(2026,11,13);
-    int reads;List<SalesAggregate> orders=List.of();List<SalesLineAggregate> lines=List.of();boolean forbidden;
+    int reads;List<SalesAggregate> orders=List.of();List<SalesLineAggregate> lines=List.of();List<SalesTenderAggregate> tenders=List.of();boolean forbidden;
     Object[] arguments;SalesReportService service;
     
     @BeforeEach
@@ -21,7 +21,12 @@ class SalesReportServiceTest {
                 }, (proxy, method, args) -> {
                     reads++;
                     arguments = args;
-                    return method.getName().equals("orders") ? orders : lines;
+                    return switch(method.getName()) {
+                        case "orders" -> orders;
+                        case "lines" -> lines;
+                        case "tenders" -> tenders;
+                        default -> throw new AssertionError(method.getName());
+                    };
                 }
         );
         var retail = new PosService(null, null, null) {
@@ -38,7 +43,7 @@ class SalesReportServiceTest {
     @Test void defaultsToSevenUtcDaysAndServerMembership(){
         var report=service.report("cashier",null,null,null);
         assertThat(report.days()).hasSize(7);assertThat(report.from()).isEqualTo(today.minusDays(6));assertThat(report.to()).isEqualTo(today);assertThat(report.branchId()).isEqualTo(9);
-        assertThat(arguments).containsExactly(7L,9L,"ALL",Instant.parse("2026-11-07T00:00:00Z"),Instant.parse("2026-11-14T00:00:00Z"));assertThat(reads).isEqualTo(2);assertThat(report.totals().sales()).isEqualByComparingTo("0");
+        assertThat(arguments).containsExactly(7L,9L,"ALL",Instant.parse("2026-11-07T00:00:00Z"),Instant.parse("2026-11-14T00:00:00Z"));assertThat(reads).isEqualTo(3);assertThat(report.totals().sales()).isEqualByComparingTo("0");
     }
     @Test void paidTotalsDoNotMultiplyByLinesOrIncludeReservations(){
         orders=List.of(new SalesAggregate(today,"IN_STORE","PAID",1,new BigDecimal("120"),new BigDecimal("150"),new BigDecimal("30"),1),new SalesAggregate(today,"ONLINE","DRAFT",2,new BigDecimal("900"),BigDecimal.ZERO,BigDecimal.ZERO,0),new SalesAggregate(today,"ONLINE","CANCELLED",3,new BigDecimal("700"),BigDecimal.ZERO,BigDecimal.ZERO,0),new SalesAggregate(today,"ONLINE","EXPIRED",4,new BigDecimal("600"),BigDecimal.ZERO,BigDecimal.ZERO,0));
@@ -53,6 +58,13 @@ class SalesReportServiceTest {
         assertThatThrownBy(()->service.report("cashier",null,null,"FOREIGN")).isInstanceOf(ResponseStatusException.class);
         assertThatThrownBy(()->service.report("cashier",null,LocalDate.MIN,"ALL")).isInstanceOf(ResponseStatusException.class);assertThat(reads).isZero();
     }
-    @Test void failedMembershipStopsBothAggregateQueries(){forbidden=true;assertThatThrownBy(()->service.report("cashier",null,null,"ALL")).isInstanceOf(ResponseStatusException.class);assertThat(reads).isZero();}
+    @Test void failedMembershipStopsAllAggregateQueries(){forbidden=true;assertThatThrownBy(()->service.report("cashier",null,null,"ALL")).isInstanceOf(ResponseStatusException.class);assertThat(reads).isZero();}
     @Test void oneChannelIsExplicitAndZeroDaysAreRetained(){var report=service.report("cashier",today.minusDays(2),today,"online");assertThat(report.channels()).extracting(SalesReportService.Channel::channel).containsExactly("ONLINE");assertThat(report.days()).hasSize(3);assertThat(report.days()).allSatisfy(day->assertThat(day.totals().paidOrders()).isZero());}
+    @Test void appliedTenderTotalsPreservePaymentChannelsAndExactAmounts(){
+        tenders=List.of(new SalesTenderAggregate("ONLINE_GATEWAY",1,new BigDecimal("4.10")),
+            new SalesTenderAggregate("CASH",2,new BigDecimal("7.30")));
+        assertThat(service.report("cashier",today,today,"ALL").tenderTotals()).containsExactly(
+            new SalesReportService.TenderTotal("CASH",2,new BigDecimal("7.30")),
+            new SalesReportService.TenderTotal("ONLINE_GATEWAY",1,new BigDecimal("4.10")));
+    }
 }

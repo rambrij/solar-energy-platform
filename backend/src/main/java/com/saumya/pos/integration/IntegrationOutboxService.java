@@ -93,7 +93,7 @@ public class IntegrationOutboxService implements EventOutbox {
     }
 
     @Transactional
-    public List<Event> claim(String worker, int limit, Duration lease) {
+    List<Event> claim(String worker, int limit, Duration lease) {
         return claimRows(rows.claimable(clock.instant(), PageRequest.of(0, boundedLimit(limit))),
             worker, lease);
     }
@@ -129,13 +129,13 @@ public class IntegrationOutboxService implements EventOutbox {
     }
 
     @Transactional
-    public void published(String id, String worker) {
+    void published(String id, String worker) {
         rows.findByEventIdAndLeaseOwnerAndState(id, worker, "PROCESSING")
             .ifPresent(message -> message.published(clock.instant()));
     }
 
     @Transactional
-    public void failed(String id, String worker, Throwable cause) {
+    void failed(String id, String worker, Throwable cause) {
         rows.findByEventIdAndLeaseOwnerAndState(id, worker, "PROCESSING").ifPresent(message -> {
             long delay = Math.min(3_600L, 5L << Math.min(10, Math.max(0, message.attemptCount() - 1)));
             String error = cause == null ? "UnknownDeliveryFailure" : cause.getClass().getSimpleName();

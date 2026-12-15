@@ -7,6 +7,13 @@ it('separates list subtotal, approved savings and tax using per-line cent roundi
  expect(billEstimate(products, { 1: 2 })).toEqual({ subtotal: 200, discount: 20, tax: 18, total: 198 });
  expect(billEstimate([{ ...products[0], price: .05, list_price: .1 }], { 1: 3 })).toEqual({ subtotal: .3, discount: .15, tax: .02, total: .17 });
 });
+it('rounds an exact half cent up for tax and discount percentages', () => {
+ const line = { ...products[0], price: 3.75, list_price: 3.75, tax_rate: 9.2 };
+ expect(billEstimate([line], { 1: 1 })).toEqual({ subtotal: 3.75, discount: 0, tax: 0.35, total: 4.10 });
+ const discounts = { linePercent: { 1: 9.2 }, billPercent: 0, reason: 'Approved' };
+ expect(billEstimate([{ ...line, tax_rate: 0 }], { 1: 1 }, discounts))
+  .toEqual({ subtotal: 3.75, discount: 0.35, tax: 0, total: 3.40 });
+});
 it('supports quick quantity edits and preserves cash-only payment availability', () => {
  const quantity = vi.fn(), remove = vi.fn(); render(<BillingBasket products={products} cart={{ 1: 2 }} locked={false} onQuantity={quantity} onRemove={remove} cash="200" onCash={vi.fn()} invoice={false} onInvoice={vi.fn()}/>);
  fireEvent.click(screen.getByLabelText('Increase Panel')); expect(quantity).toHaveBeenCalledWith(1, 3);

@@ -1,24 +1,45 @@
 import CashTender from './CashTender';
 export type BillingProduct = { id: number; name: string; price: number; list_price?: number; tax_rate: number; quantity: number };
 export type SaleDiscounts = {linePercent:Record<number,number>;billPercent:number;reason:string};
-export function billEstimate(products: BillingProduct[], cart: Record<number, number>, discounts?:SaleDiscounts) {
-  let subtotal = 0, discount = 0, tax = 0, net = 0;
-  const percent=(value:number)=>Number.isFinite(value)?Math.min(100,Math.max(0,value)):0;
-  const lines=Object.entries(cart).sort(([a],[b])=>Number(a)-Number(b)).flatMap(([id,quantity])=>{
-    const product=products.find(item=>item.id===Number(id));
-    if(!product||!Number.isInteger(quantity)||quantity<1)return [];
-    const unit=Math.round(Number(product.price)*100),list=Math.round(Number(product.list_price??product.price)*100);
-    subtotal+=list*quantity;discount+=(list-unit)*quantity;
-    const lineDiscount=Math.round(unit*quantity*percent(Number(discounts?.linePercent[Number(id)]??0))/100);
-    discount+=lineDiscount;return [{net:unit*quantity-lineDiscount,rate:Number(product.tax_rate)}];
+const percentageScale = 10_000n;
+const toCents = (amount: number) => BigInt(Math.round(Number(amount) * 100));
+const toMoney = (cents: bigint) => Number(cents) / 100;
+function percentageOf(cents: bigint, rate: number) {
+  const bounded = Number.isFinite(rate) ? Math.min(100, Math.max(0, rate)) : 0;
+  const basisPoints = BigInt(Math.round(bounded * 100));
+  return (cents * basisPoints + percentageScale / 2n) / percentageScale;
+}
+
+export function billEstimate(products: BillingProduct[], cart: Record<number, number>, discounts?: SaleDiscounts) {
+  let subtotal = 0n, discount = 0n, tax = 0n, net = 0n;
+  const lines = Object.entries(cart).sort(([a], [b]) => Number(a) - Number(b)).flatMap(([id, quantity]) => {
+    const product = products.find(item => item.id === Number(id));
+    if (!product || !Number.isInteger(quantity) || quantity < 1) return [];
+    const gross = toCents(product.price) * BigInt(quantity);
+    const list = toCents(product.list_price ?? product.price) * BigInt(quantity);
+    const lineDiscount = percentageOf(gross, discounts?.linePercent[Number(id)] ?? 0);
+    subtotal += list;
+    discount += list - gross + lineDiscount;
+    return [{ net: gross - lineDiscount, rate: Number(product.tax_rate) }];
   });
-  const base=lines.reduce((sum,line)=>sum+line.net,0),billDiscount=Math.round(base*percent(Number(discounts?.billPercent??0))/100);
-  const allocated=lines.map(line=>base?Math.floor(billDiscount*line.net/base):0);
-  let remaining=billDiscount-allocated.reduce((a,b)=>a+b,0);
-  for(let i=0;remaining>0&&lines.length;i=(i+1)%lines.length){if(allocated[i]<lines[i].net){allocated[i]++;remaining--;}}
-  lines.forEach((line,index)=>{const amount=line.net-allocated[index];net+=amount;tax+=Math.round(amount*line.rate/100);});
-  discount+=billDiscount;
-  return { subtotal: subtotal / 100, discount: discount / 100, tax: tax / 100, total: (net + tax) / 100 };
+  const base = lines.reduce((sum, line) => sum + line.net, 0n);
+  const billDiscount = percentageOf(base, discounts?.billPercent ?? 0);
+  const allocated = lines.map(line => base === 0n ? 0n : billDiscount * line.net / base);
+  let remaining = billDiscount - allocated.reduce((sum, value) => sum + value, 0n);
+  // Match the server: distribute leftover cents in product ID order.
+  for (let i = 0; remaining > 0n; i = (i + 1) % lines.length) {
+    if (allocated[i] < lines[i].net) {
+      allocated[i]++;
+      remaining--;
+    }
+  }
+  lines.forEach((line, index) => {
+    const amount = line.net - allocated[index];
+    net += amount;
+    tax += percentageOf(amount, line.rate);
+  });
+  discount += billDiscount;
+  return { subtotal: toMoney(subtotal), discount: toMoney(discount), tax: toMoney(tax), total: toMoney(net + tax) };
 }
 export default function BillingBasket({ products, cart, locked, onQuantity, onRemove, cash, onCash, invoice, onInvoice, discounts, onDiscounts }: { products: BillingProduct[]; cart: Record<number, number>; locked: boolean; onQuantity: (id: number, quantity: number) => void; onRemove: (id: number) => void; cash: string; onCash: (value: string) => void; invoice: boolean; onInvoice: (value: boolean) => void; discounts?:SaleDiscounts; onDiscounts?:(value:SaleDiscounts)=>void }) {
   const amounts = billEstimate(products, cart,discounts);

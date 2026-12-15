@@ -227,7 +227,7 @@ export default function VendorAccessAdmin({mode}:{mode:'roles'|'employees'}){
      <p>{t.permissions.filter(p=>permissionOptions.includes(p)).join(', ')}</p>
      {canRoleCreate&&!t.deferredReason&&<>
       <button type="button" onClick={()=>{setSource(t);setRoleKey('');setDisplayName('');setSelectedPermissions(t.permissions.filter(p=>permissionOptions.includes(p)));setShowRoleForm(true);}}>Customize {t.key}</button>
-      {t.permissions.every(p=>permissionOptions.includes(p))&&<button type="button" disabled={busy} onClick={()=>void run(()=>vendorApi('/roles','POST',{roleKey:'standard:'+t.key,displayName:t.key,templateKey:t.key,templateVersion:t.version,permissions:t.permissions,reason:'Initialize standard tenant role '+t.key}),'Tenant role initialized.')}>Initialize {t.key}</button>}
+      {t.permissions.every(p=>permissionOptions.includes(p))&&<button type="button" disabled={busy} onClick={()=>void run(()=>vendorApi('/roles','POST',{roleKey:'standard:'+t.key+(t.version===1?'':':v'+t.version),displayName:t.key,templateKey:t.key,templateVersion:t.version,permissions:t.permissions,reason:'Initialize standard tenant role '+t.key}),'Tenant role initialized.')}>Initialize {t.key}</button>}
      </>}</article>)}</section>}
    {canRoleCreate&&<button type="button" disabled={busy} onClick={()=>{setSource(null);setRoleKey('');setDisplayName('');setSelectedPermissions([]);setShowRoleForm(true);}}>Create tenant role</button>}
    {canRoleCreate&&showRoleForm&&<form data-testid="create-role-form" onSubmit={e=>void createRole(e)} className="vendor-access-form">
@@ -355,7 +355,7 @@ export default function VendorAccessAdmin({mode}:{mode:'roles'|'employees'}){
     {(canRoleAssign||canUserUpdate||canUserDisable||canUserCreate)&&<label>Audit reason<input required maxLength={500} value={reason} onChange={e=>setReason(e.target.value)}/></label>}
     {canRoleAssign&&savedEmployee?.roleIds.some(id=>!canAssignRole(id))&&<p>Some current roles are outside your delegation permissions. Select the allowed roles to keep before saving.</p>}
     {canRoleAssign&&<><label>Role assignments<select multiple value={selectedRoles.map(String)} onChange={e=>setSelectedRoles(Array.from(e.target.selectedOptions).map(x=>Number(x.value)))}>{assignableRoles.map(r=><option key={r.id} value={r.id}>{r.displayName}</option>)}</select></label>{savedEmployee?.enabled!==false&&<button type="button" disabled={busy||!selectedRoles.every(canAssignRole)} onClick={()=>void assignRoles()}>Save role assignments</button>}</>}
-    {canRoleAssign&&<><label>Assigned register IDs (comma separated)<input value={registerIds} onChange={e=>setRegisterIds(e.target.value)}/></label><button type="button" disabled={busy} onClick={()=>void assignRegisters()}>Save register assignments</button></>}
+    {canRoleAssign&&savedEmployee?.enabled&&<><label>Assigned register IDs (comma separated)<input value={registerIds} onChange={e=>setRegisterIds(e.target.value)}/></label><button type="button" disabled={busy} onClick={()=>void assignRegisters()}>Save register assignments</button></>}
     {canUserUpdate&&<><label>New branch<select value={employeeBranch} onChange={e=>setEmployeeBranch(e.target.value)} disabled={!branches.length}>
      <option value="">Select branch</option>{branches.map(branch=><option key={branch.id} value={branch.id}>{branch.name} (#{branch.id})</option>)}
     </select></label><button type="button" className="secondary" disabled={busy||!selectedBranchIsValid} onClick={()=>void changeBranch()}>Change branch</button></>}

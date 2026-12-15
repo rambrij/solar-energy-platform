@@ -116,10 +116,81 @@ class WarrantyClaimServiceAuthorizationBoundaryTest {
         verifyNoInteractions(db,orders,outbox,storage);
     }
 
+    @Test void vendorClaimMethodsDenyMissingOperationGrantsBeforeDatabaseOrStorageAccess(){
+        vendor(Set.of("SERVICE_UPDATE"));
+        assertThatThrownBy(()->service().vendorGet(99)).isInstanceOf(ResponseStatusException.class);
+        assertThatThrownBy(()->service().vendorEvidence(99,"evidence-1")).isInstanceOf(ResponseStatusException.class);
+
+        vendor(Set.of("SERVICE_VIEW","SERVICE_ASSIGN"));
+        assertThatThrownBy(()->service().inspect(99,new WarrantyClaimService.Inspection(
+            0,"Inspection summary","Inspection note",true))).isInstanceOf(ResponseStatusException.class);
+        assertThatThrownBy(()->service().uploadVendorEvidence(99,"evidence.pdf","application/pdf",
+            new byte[]{'%', 'P','D','F'},true)).isInstanceOf(ResponseStatusException.class);
+
+        vendor(Set.of("SERVICE_VIEW","SERVICE_UPDATE"));
+        assertThatThrownBy(()->service().decide(99,new WarrantyClaimService.Decision(
+            0,"APPROVED","REPAIR","Decision reason"))).isInstanceOf(ResponseStatusException.class);
+        assertThatThrownBy(()->service().resolve(99,new WarrantyClaimService.Resolution(
+            0,"Resolution note"))).isInstanceOf(ResponseStatusException.class);
+        verifyNoInteractions(db,orders,outbox,storage,serviceSla);
+    }
+
+    @Test void customerClaimListsAndEvidenceRejectMismatchedIdentityBeforeOwnershipLookup(){
+        customer("different@example.test");
+        assertThatThrownBy(()->service().customerList("customer@example.test"))
+            .isInstanceOf(ResponseStatusException.class);
+        assertThatThrownBy(()->service().customerGet("customer@example.test",99))
+            .isInstanceOf(ResponseStatusException.class);
+        assertThatThrownBy(()->service().customerEvidence("customer@example.test",99,"evidence-1"))
+            .isInstanceOf(ResponseStatusException.class);
+        assertThatThrownBy(()->service().submit("customer@example.test",
+            new WarrantyClaimService.Create(99,"Panel issue","Customer claim")))
+            .isInstanceOf(ResponseStatusException.class);
+        assertThatThrownBy(()->service().uploadCustomerEvidence("customer@example.test",99,
+            "evidence.pdf","application/pdf",new byte[]{'%', 'P','D','F'}))
+            .isInstanceOf(ResponseStatusException.class);
+        verifyNoInteractions(db,orders,outbox,storage,serviceSla);
+    }
+
     @Test void serviceEngineerCannotAssignWithoutServiceAssign(){
         vendor(Set.of("SERVICE_VIEW","SERVICE_UPDATE"));
         assertThatThrownBy(()->service().assign(9,new WarrantyClaimService.Assignment(0,"other@vendor.test","Assign")))
             .isInstanceOf(ResponseStatusException.class);
         verifyNoInteractions(db,outbox,storage);
     }
+    @Test void sameTenantServicePeerCannotAccessAnotherEmployeesClaim(){
+        vendor(Set.of("SERVICE_VIEW","SERVICE_UPDATE","SERVICE_RESOLVE"));
+        var row=new java.util.HashMap<String,Object>();
+        row.put("id",99L);row.put("tenant_id",7L);row.put("warranty_id",88L);
+        row.put("order_id","order-1");row.put("status","SUBMITTED");
+        row.put("assigned_to","another-engineer@vendor.test");
+        row.put("inspection_summary",null);row.put("decision",null);
+        row.put("decision_reason",null);row.put("resolution_type",null);row.put("version",0L);
+        when(db.queryForList(anyString(),any(Object[].class))).thenReturn(List.of(row));
+
+        assertThatThrownBy(()->service().vendorGet(99))
+            .isInstanceOfSatisfying(ResponseStatusException.class,e->
+                assertThat(e.getStatusCode()).isEqualTo(org.springframework.http.HttpStatus.NOT_FOUND));
+        assertThatThrownBy(()->service().inspect(99,new WarrantyClaimService.Inspection(
+            0,"Inspection summary","Inspection note",true)))
+            .isInstanceOfSatisfying(ResponseStatusException.class,e->
+                assertThat(e.getStatusCode()).isEqualTo(org.springframework.http.HttpStatus.NOT_FOUND));
+        assertThatThrownBy(()->service().decide(99,new WarrantyClaimService.Decision(
+            0,"APPROVED","REPAIR","Decision reason")))
+            .isInstanceOfSatisfying(ResponseStatusException.class,e->
+                assertThat(e.getStatusCode()).isEqualTo(org.springframework.http.HttpStatus.NOT_FOUND));
+        assertThatThrownBy(()->service().resolve(99,new WarrantyClaimService.Resolution(
+            0,"Resolution note")))
+            .isInstanceOfSatisfying(ResponseStatusException.class,e->
+                assertThat(e.getStatusCode()).isEqualTo(org.springframework.http.HttpStatus.NOT_FOUND));
+        assertThatThrownBy(()->service().uploadVendorEvidence(99,"evidence.pdf","application/pdf",
+            new byte[]{'%', 'P','D','F'},true))
+            .isInstanceOfSatisfying(ResponseStatusException.class,e->
+                assertThat(e.getStatusCode()).isEqualTo(org.springframework.http.HttpStatus.NOT_FOUND));
+
+        verify(db,times(5)).queryForList(anyString(),any(Object[].class));
+        verify(db,never()).update(anyString(),any(Object[].class));
+        verifyNoInteractions(outbox,storage,serviceSla);
+    }
+
 }

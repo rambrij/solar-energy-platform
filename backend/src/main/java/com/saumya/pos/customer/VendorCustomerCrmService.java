@@ -32,6 +32,7 @@ public class VendorCustomerCrmService {
     }
 
     public record CustomerRelationship(String relationshipId, long customerId, String displayName, Instant consentAt, String provenance) {}
+    public record PurchaseHistoryOwner(long tenantId, long customerId) {}
     public record CrmNote(long id, String relationshipId, String note, String createdBy, String updatedBy,
                           Instant createdAt, Instant updatedAt, long version) {}
 
@@ -70,6 +71,23 @@ public class VendorCustomerCrmService {
         return relationships.findCustomerRelationships(context.tenantId()).stream()
             .map(row -> new CustomerRelationship(row.relationshipId(), row.customerId(), row.displayName(), row.consentAt(), row.provenance()))
             .toList();
+    }
+
+    /**
+     * Resolves an existing consented relationship owned by the authenticated vendor.
+     * Only the tenant/customer tuple is returned after both purchase-history permissions are checked.
+     */
+    @Transactional(readOnly = true)
+    public PurchaseHistoryOwner purchaseHistoryOwner(String relationshipId) {
+        var context = authorization.current();
+        context.requireVendorMembership();
+        context.requirePermissions("CUSTOMER_RELATION_VIEW", "POS_REPORT_VIEW");
+        if (relationshipId == null || !relationshipId.matches("[A-Za-z0-9-]{1,36}")) {
+            throw unavailable();
+        }
+        long customerId = relationships.findCustomerIdForTenantAndId(context.tenantId(), relationshipId)
+            .orElseThrow(this::unavailable);
+        return new PurchaseHistoryOwner(context.tenantId(), customerId);
     }
 
     @Transactional(readOnly = true)

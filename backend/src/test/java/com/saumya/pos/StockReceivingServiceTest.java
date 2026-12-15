@@ -60,4 +60,16 @@ class StockReceivingServiceTest {
   assertThat(view.serialNumbers()).containsExactly("SN-1","SN-2");
   verify(receiptRepo,never()).saveAndFlush(any());
  }
+
+ @Test void directListWithoutInventoryViewPermissionIsDeniedBeforeRepositoryRead(){
+  var repository=mock(StockReceiptRepository.class);
+  var service=new StockReceivingService(repository,null,Clock.systemUTC());
+  var authorization=mock(AuthorizationContext.class);
+  when(authorization.current()).thenReturn(new AuthorizationContext.Context("actor",1L,1L,"1:actor",Set.of("POS_VIEW"),false,false,true));
+  ReflectionTestUtils.setField(service,"authorization",authorization);
+  assertThatThrownBy(()->service.list(1,1,0,20,null))
+    .isInstanceOf(org.springframework.web.server.ResponseStatusException.class)
+    .satisfies(error->assertThat(((org.springframework.web.server.ResponseStatusException)error).getStatusCode().value()).isEqualTo(403));
+  verifyNoInteractions(repository);
+ }
 }

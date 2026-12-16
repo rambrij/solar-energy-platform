@@ -950,10 +950,12 @@ class ServiceBoundaryMethodInventoryTest {
         Path stockFile = testsRoot.resolve(
             "com/saumya/pos/inventory/StockReceivingServiceAuthorizationBoundaryTest.java");
         Path runtimeFile = testsRoot.resolve("com/saumya/pos/RuntimeAuthorizationPersistedRoleTest.java");
+        Path runtimeMatrix = repositoryRoot.resolve("backend/src/test/resources/runtime-authorization-matrix.json");
         Path matrix = inventory.getParent().resolve("GAP-01_AUTHORIZATION_MATRIX.md");
         assertThat(catalogFile).isRegularFile();
         assertThat(stockFile).isRegularFile();
         assertThat(runtimeFile).isRegularFile();
+        assertThat(runtimeMatrix).isRegularFile();
         assertThat(matrix).isRegularFile();
 
         String catalog = Files.readString(catalogFile);
@@ -980,11 +982,16 @@ class ServiceBoundaryMethodInventoryTest {
             stock, "receiveRejectsCustomerActorsAndForgedTenantBranchOrActorBeforeAnyCollaboratorAccess");
         String listTest = referencedTestBody(
             stock, "listRejectsCustomerActorsAndForgedTenantOrBranchBeforeRepositoryRead");
+        String warehouseReceiveTest = referencedTestBody(
+            stock, "receiveAtWarehouseRejectsCustomerActorsAndForgedTenantBranchOrActorBeforeAnyCollaboratorAccess");
         assertThat(receiveTest).contains("assertReceiveDenied(", "Set.of(\"INVENTORY_VIEW\")");
         assertThat(listTest).contains("assertListDenied(");
+        assertThat(warehouseReceiveTest).contains(
+            "assertWarehouseReceiveDenied(", "Set.of(\"CUSTOMER\", \"INVENTORY_RECEIVE\")");
 
         String receiveHelper = referencedTestBody(stock, "assertReceiveDenied");
         String listHelper = referencedTestBody(stock, "assertListDenied");
+        String warehouseReceiveHelper = referencedTestBody(stock, "assertWarehouseReceiveDenied");
         String collaboratorGuard = referencedTestBody(stock, "verifyNoCollaboratorInteractions");
         String denialHelper = referencedTestBody(stock, "assertDenied");
         assertThat(receiveHelper)
@@ -993,6 +1000,10 @@ class ServiceBoundaryMethodInventoryTest {
                 "verifyNoCollaboratorInteractions(fixture)");
         assertThat(listHelper)
             .contains("fixture.service().list(",
+                "assertDenied(",
+                "verifyNoCollaboratorInteractions(fixture)");
+        assertThat(warehouseReceiveHelper)
+            .contains("fixture.service().receiveAtWarehouse(",
                 "assertDenied(",
                 "verifyNoCollaboratorInteractions(fixture)");
         assertThat(denialHelper)
@@ -1004,7 +1015,8 @@ class ServiceBoundaryMethodInventoryTest {
                 "fixture.stock()",
                 "fixture.trackingPolicy()",
                 "fixture.serialAssets()",
-                "fixture.jdbc()");
+                "fixture.jdbc()",
+                "fixture.warehouseInventory()");
 
         List<String> matrixLines = Files.readAllLines(matrix);
         int start = matrixLines.indexOf("## 5. Method-level evidence crosswalk");
@@ -1036,22 +1048,38 @@ class ServiceBoundaryMethodInventoryTest {
             .isTrue();
         assertThat(stockRows.stream().anyMatch(line ->
             line.startsWith("| `StockReceivingService#receiveAtWarehouse`") &&
-            line.contains("StockReceivingServiceAuthorizationBoundaryTest#receiveAtWarehouseRejectsMissingInventoryPermissionBeforeAnyCollaboratorAccess")))
+            line.contains("StockReceivingServiceAuthorizationBoundaryTest#receiveAtWarehouseRejectsMissingInventoryPermissionBeforeAnyCollaboratorAccess") &&
+            line.contains("StockReceivingServiceAuthorizationBoundaryTest#receiveAtWarehouseRejectsCustomerActorsAndForgedTenantBranchOrActorBeforeAnyCollaboratorAccess")))
             .isTrue();
 
         String persistedAnchor = "RuntimeAuthorizationPersistedRoleTest#persistedStockReceiptListSelectorsStayInsideAuthenticatedTenantBranchAndProductScope";
+        String sameRoleBranchAnchor = "RuntimeAuthorizationPersistedRoleTest#persistedRoleIsBoundToSameTenantBranchAndAssignedRegisterResources";
         String persistedSource = Files.readString(runtimeFile);
+        String sameRoleBranchReceipts = referencedTestBody(
+            persistedSource, "persistedRoleIsBoundToSameTenantBranchAndAssignedRegisterResources");
+        assertThat(sameRoleBranchReceipts).contains(
+            "sameRoleBranchAUser", "branchUser", "branchRoleId", "employee_role_assignments",
+            "containsExactly(\"INVENTORY_VIEW\", \"POS_VIEW\")",
+            "runtime-stock-receipt-branch-a", "runtime-stock-receipt-branch-b",
+            "X-Tenant-ID", "X-Branch-ID", "status().isForbidden()",
+            "stockReceiptsBeforeDeniedMutation");
+        String runtimeMatrixContent = Files.readString(runtimeMatrix);
+        assertThat(runtimeMatrixContent).contains(
+            "GAP01-STOCK-RECEIPT-BRANCH-A-VIEWER-WRITE-DENIED",
+            "GAP01-STOCK-RECEIPT-BRANCH-B-VIEWER-WRITE-DENIED",
+            sameRoleBranchAnchor);
         String persistedReceipts = referencedTestBody(persistedSource,"persistedStockReceiptListSelectorsStayInsideAuthenticatedTenantBranchAndProductScope");
         assertThat(persistedReceipts).contains(
             "/api/v1/vendor/inventory/receipts","X-Tenant-ID","X-Branch-ID",
             "totalElements","status().isForbidden()","inventory_receipts");
         String evidenceSet = matrixLines.stream()
             .filter(line -> line.startsWith("| `EVID-061` |")).findFirst().orElseThrow();
-        assertThat(evidenceSet).contains(persistedAnchor,
-            "StockReceivingServiceAuthorizationBoundaryTest#receiveAtWarehouseRejectsMissingInventoryPermissionBeforeAnyCollaboratorAccess");
+        assertThat(evidenceSet).contains(persistedAnchor, sameRoleBranchAnchor,
+            "StockReceivingServiceAuthorizationBoundaryTest#receiveAtWarehouseRejectsMissingInventoryPermissionBeforeAnyCollaboratorAccess",
+            "StockReceivingServiceAuthorizationBoundaryTest#receiveAtWarehouseRejectsCustomerActorsAndForgedTenantBranchOrActorBeforeAnyCollaboratorAccess");
         String stockListRow = stockRows.stream()
             .filter(line -> line.startsWith("| `StockReceivingService#list`")).findFirst().orElseThrow();
-        assertThat(stockListRow).contains(persistedAnchor);
+        assertThat(stockListRow).contains(persistedAnchor, sameRoleBranchAnchor);
         String stockReceiveRow = stockRows.stream()
             .filter(line -> line.startsWith("| `StockReceivingService#receive`")).findFirst().orElseThrow();
         assertThat(stockReceiveRow).contains(persistedAnchor);
@@ -1079,7 +1107,8 @@ class ServiceBoundaryMethodInventoryTest {
         assertThat(inventoryEnd).isGreaterThan(inventoryStart);
         String stockInventoryRow = inventoryLines.subList(inventoryStart,inventoryEnd).stream()
             .filter(line -> line.startsWith("| StockReceivingService |")).findFirst().orElseThrow();
-        assertThat(stockInventoryRow).contains(persistedAnchor);
+        assertThat(stockInventoryRow).contains(persistedAnchor, sameRoleBranchAnchor,
+            "StockReceivingServiceAuthorizationBoundaryTest#receiveAtWarehouseRejectsCustomerActorsAndForgedTenantBranchOrActorBeforeAnyCollaboratorAccess");
 
     }
 

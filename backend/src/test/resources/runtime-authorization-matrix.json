@@ -735,23 +735,23 @@
     },
     {
       "id": "P006-INVENTORY-RECEIPTS-BRANCH-A-ONLY",
-      "actor": "VENDOR_ADMIN",
+      "actor": "VIEW_ONLY",
       "endpoint": "GET /api/v1/vendor/inventory/receipts?productId={id}",
       "permission": "INVENTORY_VIEW",
-      "scope": "AUTHENTICATED_MEMBERSHIP_TENANT_AND_BRANCH",
+      "scope": "SAME_TENANT_SHARED_ROLE_ID_BRANCH_91001_ASSIGNMENT",
       "expected": 200,
       "test": "RuntimeAuthorizationPersistedRoleTest#persistedRoleIsBoundToSameTenantBranchAndAssignedRegisterResources",
-      "sideEffect": "only the branch-A receipt is returned; branch-B receipt ID and reason are absent"
+      "sideEffect": "Only the Branch A receipt is returned. Branch A and Branch B employees share the same persisted role ID and view grants but are assigned to different branches; forged tenant/branch headers do not widen the selector."
     },
     {
       "id": "P006-INVENTORY-RECEIPTS-BRANCH-B-ONLY",
       "actor": "SAME_TENANT_OTHER_BRANCH",
       "endpoint": "GET /api/v1/vendor/inventory/receipts?productId={id}",
       "permission": "INVENTORY_VIEW",
-      "scope": "SAME_TENANT_OTHER_BRANCH_MEMBERSHIP_BRANCH",
+      "scope": "SAME_TENANT_SHARED_ROLE_ID_BRANCH_91003_ASSIGNMENT",
       "expected": 200,
       "test": "RuntimeAuthorizationPersistedRoleTest#persistedRoleIsBoundToSameTenantBranchAndAssignedRegisterResources",
-      "sideEffect": "only the branch-B receipt is returned; branch-A receipt ID and reason are absent"
+      "sideEffect": "Only the Branch B receipt is returned. Branch A and Branch B employees share the same persisted role ID and view grants but are assigned to different branches; forged tenant/branch headers do not widen the selector."
     },
     {
       "id": "P006-INVENTORY-WAREHOUSE-OWN-BRANCH-STOCK",
@@ -2839,6 +2839,28 @@
       "expected": 200,
       "test": "RuntimeAuthorizationPersistedRoleTest#persistedCashRefundSelectorsAndHistoryStayInsideAssignedBranch",
       "assertion": "Branch B report contains only Branch B refunds and totals despite forged tenant/branch headers."
+    },
+    {
+      "id": "GAP01-STOCK-RECEIPT-BRANCH-A-VIEWER-WRITE-DENIED",
+      "actor": "VIEW_ONLY",
+      "endpoint": "POST /api/v1/vendor/inventory/receipts",
+      "permission": "INVENTORY_RECEIVE",
+      "scope": "SAME_TENANT_91001_BRANCH_91001_SHARED_VIEW_ONLY_ROLE",
+      "expected": 403,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedRoleIsBoundToSameTenantBranchAndAssignedRegisterResources",
+      "assertion": "The Branch A employee with the shared persisted INVENTORY_VIEW+POS_VIEW role cannot receive stock despite forged branch/tenant headers.",
+      "sideEffect": "inventory_receipts row count remains unchanged; no stock receive is committed."
+    },
+    {
+      "id": "GAP01-STOCK-RECEIPT-BRANCH-B-VIEWER-WRITE-DENIED",
+      "actor": "SAME_TENANT_OTHER_BRANCH",
+      "endpoint": "POST /api/v1/vendor/inventory/receipts",
+      "permission": "INVENTORY_RECEIVE",
+      "scope": "SAME_TENANT_91001_BRANCH_91003_SHARED_VIEW_ONLY_ROLE",
+      "expected": 403,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedRoleIsBoundToSameTenantBranchAndAssignedRegisterResources",
+      "assertion": "The Branch B employee with the same persisted view-only role cannot receive stock despite forged branch/tenant headers.",
+      "sideEffect": "inventory_receipts row count remains unchanged; no stock receive is committed."
     }
   ],
   "notApplicableResources": [

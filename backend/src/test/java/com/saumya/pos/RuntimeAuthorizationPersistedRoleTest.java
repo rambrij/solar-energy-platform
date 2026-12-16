@@ -226,7 +226,13 @@ class RuntimeAuthorizationPersistedRoleTest {
         // that branch. The same role permission must not cross the branch boundary.
         db.update("INSERT INTO branches(id,tenant_id,name) VALUES(91003,91001,'Runtime Matrix Second Branch')");
         String branchUser = "runtime.branch.viewer@example.test";
+        String sameRoleBranchAUser = "runtime.primary.branch.viewer@example.test";
         String branchPassword = "RuntimeBranchPassword!2026";
+        long sameRoleBranchAUserId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM users", Long.class);
+        db.update("INSERT INTO users(id,username,password_hash,enabled) VALUES(?,?,?,TRUE)",
+            sameRoleBranchAUserId, sameRoleBranchAUser, passwords.encode(branchPassword));
+        db.update("INSERT INTO employees(username,tenant_id,branch_id,enabled) VALUES(?,91001,91001,TRUE)",
+            sameRoleBranchAUser);
         long branchUserId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM users", Long.class);
         db.update("INSERT INTO users(id,username,password_hash,enabled) VALUES(?,?,?,TRUE)",
             branchUserId, branchUser, passwords.encode(branchPassword));
@@ -250,8 +256,17 @@ class RuntimeAuthorizationPersistedRoleTest {
             """, branchRoleId, USER);
         db.update("""
             INSERT INTO employee_role_assignments(tenant_id,branch_id,username,role_id,active,assigned_by)
-            VALUES(91001,91003,?,?,TRUE,?)
-            """, branchUser, branchRoleId, USER);
+            VALUES(91001,91003,?,?,TRUE,?),(91001,91001,?,?,TRUE,?)
+            """, branchUser, branchRoleId, USER, sameRoleBranchAUser, branchRoleId, USER);
+        List<String> sameRolePermissions = db.queryForList(
+            "SELECT permission FROM vendor_role_permissions WHERE tenant_id=91001 AND role_id=? ORDER BY permission",
+            String.class, branchRoleId);
+        assertThat(sameRolePermissions).containsExactly("INVENTORY_VIEW", "POS_VIEW");
+        assertThat(db.queryForObject("""
+            SELECT COUNT(*) FROM employee_role_assignments
+            WHERE tenant_id=91001 AND role_id=? AND active=TRUE
+              AND ((branch_id=91001 AND username=?) OR (branch_id=91003 AND username=?))
+            """, Integer.class, branchRoleId, sameRoleBranchAUser, branchUser)).isEqualTo(2);
 
         db.update("""
             INSERT INTO warehouses(tenant_id,branch_id,code,name,active,created_by,updated_by,created_at,updated_at,version)
@@ -269,6 +284,7 @@ class RuntimeAuthorizationPersistedRoleTest {
             Long.class);
 
         String tenantBranchToken = bearerToken();
+        String sameRoleBranchAToken = bearerToken(sameRoleBranchAUser, branchPassword);
         String secondBranchToken = bearerToken(branchUser, branchPassword);
         JsonNode primaryWarehouses = json.readTree(mvc.perform(get("/api/v1/vendor/inventory/warehouses")
                 .header("Authorization", "Bearer " + tenantBranchToken))
@@ -356,10 +372,11 @@ class RuntimeAuthorizationPersistedRoleTest {
                 'runtime-stock-receipt-a',2,CURRENT_TIMESTAMP),
                   ('runtime-stock-receipt-branch-b',91001,91003,?,5,?,'Branch B confidential receipt',
                 'runtime-stock-receipt-b',5,CURRENT_TIMESTAMP)
-            """, receiptProductId, USER, receiptProductId, branchUser);
+            """, receiptProductId, sameRoleBranchAUser, receiptProductId, branchUser);
         JsonNode branchAReceipts = json.readTree(mvc.perform(get("/api/v1/vendor/inventory/receipts")
                 .param("productId", Long.toString(receiptProductId))
-                .header("Authorization", "Bearer " + tenantBranchToken))
+                .header("Authorization", "Bearer " + sameRoleBranchAToken)
+                .header("X-Tenant-ID", "91002").header("X-Branch-ID", "91003"))
             .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
         assertThat(branchAReceipts.path("items")).hasSize(1);
         assertThat(branchAReceipts.path("items").get(0).path("id").asText())
@@ -368,13 +385,38 @@ class RuntimeAuthorizationPersistedRoleTest {
             .doesNotContain("runtime-stock-receipt-branch-b", "Branch B confidential receipt");
         JsonNode branchBReceipts = json.readTree(mvc.perform(get("/api/v1/vendor/inventory/receipts")
                 .param("productId", Long.toString(receiptProductId))
-                .header("Authorization", "Bearer " + secondBranchToken))
+                .header("Authorization", "Bearer " + secondBranchToken)
+                .header("X-Tenant-ID", "91002").header("X-Branch-ID", "91001"))
             .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
         assertThat(branchBReceipts.path("items")).hasSize(1);
         assertThat(branchBReceipts.path("items").get(0).path("id").asText())
             .isEqualTo("runtime-stock-receipt-branch-b");
         assertThat(branchBReceipts.toString()).contains("Branch B confidential receipt")
             .doesNotContain("runtime-stock-receipt-branch-a", "Branch A inventory receipt");
+
+        long stockReceiptsBeforeDeniedMutation = db.queryForObject(
+            "SELECT COUNT(*) FROM inventory_receipts WHERE tenant_id=91001", Long.class);
+        String viewOnlyReceiptCommand = json.writeValueAsString(Map.of(
+            "productId", receiptProductId, "quantity", 1, "reason", "Same-role view-only receipt mutation"));
+        mvc.perform(post("/api/v1/vendor/inventory/receipts").with(csrf())
+                .header("Authorization", "Bearer " + sameRoleBranchAToken)
+                .header("Idempotency-Key", "runtime-branch-a-view-denied")
+                .header("X-Tenant-ID", "91002").header("X-Branch-ID", "91003")
+                .contentType(APPLICATION_JSON).content(viewOnlyReceiptCommand))
+            .andExpect(status().isForbidden());
+        mvc.perform(post("/api/v1/vendor/inventory/receipts").with(csrf())
+                .header("Authorization", "Bearer " + secondBranchToken)
+                .header("Idempotency-Key", "runtime-branch-b-view-denied")
+                .header("X-Tenant-ID", "91002").header("X-Branch-ID", "91001")
+                .contentType(APPLICATION_JSON).content(viewOnlyReceiptCommand))
+            .andExpect(status().isForbidden());
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM inventory_receipts WHERE tenant_id=91001", Long.class))
+            .isEqualTo(stockReceiptsBeforeDeniedMutation);
+        assertThat(db.queryForList(
+            "SELECT permission FROM vendor_role_permissions WHERE tenant_id=91001 AND role_id=? ORDER BY permission",
+            String.class, branchRoleId)).containsExactly("INVENTORY_VIEW", "POS_VIEW");
+
         db.update("INSERT INTO registers(id,tenant_id,branch_id) VALUES(910910011,91001,91001),(910910012,91001,91001)");
         db.update("""
             INSERT INTO employee_register_assignments(tenant_id,branch_id,username,register_id,active,assigned_by)

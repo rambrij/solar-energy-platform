@@ -25,6 +25,7 @@ class StockReceivingServiceAuthorizationBoundaryTest {
     private record Fixture(
         StockReceiptRepository receipts,
         InventoryService stock,
+        WarehouseInventoryService warehouseInventory,
         ProductSerialTrackingPolicy trackingPolicy,
         InventoryReceiptSerialAssetRepository serialAssets,
         JdbcTemplate jdbc,
@@ -68,6 +69,17 @@ class StockReceivingServiceAuthorizationBoundaryTest {
         verifyNoCollaboratorInteractions(fixture);
     }
 
+    @Test
+    void receiveAtWarehouseRejectsCustomerActorsAndForgedTenantBranchOrActorBeforeAnyCollaboratorAccess() {
+        assertWarehouseReceiveDenied(
+            new AuthorizationContext.Context(
+                "customer", null, null, null, Set.of("CUSTOMER", "INVENTORY_RECEIVE"), false, true, false),
+            1L, 2L, "customer");
+        assertWarehouseReceiveDenied(vendor(), 9L, 2L, "actor");
+        assertWarehouseReceiveDenied(vendor(), 1L, 9L, "actor");
+        assertWarehouseReceiveDenied(vendor(), 1L, 2L, "different-actor");
+    }
+
     private static AuthorizationContext.Context vendor() {
         return new AuthorizationContext.Context(
             "actor", 1L, 2L, "1:actor",
@@ -83,6 +95,15 @@ class StockReceivingServiceAuthorizationBoundaryTest {
             tenant, branch, requestedActor, "receipt-key-01",
             new StockReceivingService.Input(7L, 1, "Delivery")));
 
+        verifyNoCollaboratorInteractions(fixture);
+    }
+
+    private static void assertWarehouseReceiveDenied(
+            AuthorizationContext.Context actor, long tenant, long branch, String requestedActor) {
+        Fixture fixture = fixture(actor);
+        assertDenied(() -> fixture.service().receiveAtWarehouse(
+            tenant, branch, 3L, requestedActor, "warehouse-key-01",
+            new StockReceivingService.Input(7L, 1, "Delivery")));
         verifyNoCollaboratorInteractions(fixture);
     }
 
@@ -107,19 +128,20 @@ class StockReceivingServiceAuthorizationBoundaryTest {
         ProductSerialTrackingPolicy trackingPolicy = mock(ProductSerialTrackingPolicy.class);
         InventoryReceiptSerialAssetRepository serialAssets = mock(InventoryReceiptSerialAssetRepository.class);
         JdbcTemplate jdbc = mock(JdbcTemplate.class);
+        WarehouseInventoryService warehouseInventory = mock(WarehouseInventoryService.class);
         AuthorizationContext authorization = mock(AuthorizationContext.class);
         when(authorization.current()).thenReturn(actor);
 
         StockReceivingService service = new StockReceivingService(
-            receipts, stock, Clock.systemUTC(), trackingPolicy, serialAssets, jdbc);
+            receipts, stock, Clock.systemUTC(), trackingPolicy, serialAssets, jdbc, warehouseInventory);
         ReflectionTestUtils.setField(service, "authorization", authorization);
 
-        return new Fixture(receipts, stock, trackingPolicy, serialAssets, jdbc, service);
+        return new Fixture(receipts, stock, warehouseInventory, trackingPolicy, serialAssets, jdbc, service);
     }
 
     private static void verifyNoCollaboratorInteractions(Fixture fixture) {
         verifyNoInteractions(
-            fixture.receipts(), fixture.stock(), fixture.trackingPolicy(),
-            fixture.serialAssets(), fixture.jdbc());
+            fixture.receipts(), fixture.stock(), fixture.warehouseInventory(),
+            fixture.trackingPolicy(), fixture.serialAssets(), fixture.jdbc());
     }
 }

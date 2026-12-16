@@ -7421,6 +7421,22 @@ class RuntimeAuthorizationPersistedRoleTest {
         String orderTenantBId = orderTenantB.path("id").asText();
         String orderBranchBNumber = orderBranchB.path("poNumber").asText();
 
+        long branchAViewOnlyCancelAuditBefore = db.queryForObject(
+            "SELECT COUNT(*) FROM purchase_order_audit_events WHERE tenant_id=91001 AND purchase_order_id=?",
+            Long.class,orderAId);
+        mvc.perform(post("/api/v1/vendor/purchase-orders/" + orderAId + "/cancel")
+                .with(csrf()).header("Authorization","Bearer " + viewOnlyA)
+                .contentType(APPLICATION_JSON).content(json.writeValueAsString(Map.of(
+                    "expectedVersion",orderA.path("version").asLong(),
+                    "reason","PURCHASE_ORDER_VIEW does not permit cancellation"))))
+            .andExpect(status().isForbidden());
+        assertThat(db.queryForObject(
+            "SELECT status FROM purchase_orders WHERE tenant_id=91001 AND branch_id=91001 AND id=?",
+            String.class,orderAId)).isEqualTo("DRAFT");
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM purchase_order_audit_events WHERE tenant_id=91001 AND purchase_order_id=?",
+            Long.class,orderAId)).isEqualTo(branchAViewOnlyCancelAuditBefore);
+
         // Cancellation is a branch-bound operation and a terminal PO state must
         // prevent any later inventory receipt, even for an actor with both grants.
         JsonNode branchBCancelDraft = createProcurementOrder(managerBranchB,supplierA,929701L,

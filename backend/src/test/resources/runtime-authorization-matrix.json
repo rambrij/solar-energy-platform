@@ -2482,7 +2482,7 @@
     },
     {
       "id": "GAP01-PROC-PO-CANCEL-FOREIGN-BRANCH-DENY",
-      "actor": "PROCUREMENT_OTHER_BRANCH",
+      "actor": "PROCUREMENT_INVENTORY_MANAGER",
       "endpoint": "POST /api/v1/vendor/purchase-orders/{id}/cancel",
       "permission": "PURCHASE_ORDER_CANCEL",
       "scope": "TENANT_91001_BRANCH_91001_ACTOR_SELECTS_BRANCH_91003_DRAFT_PO",
@@ -2509,6 +2509,16 @@
       "expected": 409,
       "test": "RuntimeAuthorizationPersistedRoleTest#persistedSupplierAndPurchaseOrderSelectorsRespectTenantBranchAndRoleOperations",
       "sideEffect": "The CANCELLED PO and audit remain unchanged; no inventory receipt, PO allocation or branch stock movement is created."
+    },
+    {
+      "id": "GAP01-PROC-PO-VIEW-ONLY-CANCEL-DENY",
+      "actor": "PROCUREMENT_VIEW_ONLY",
+      "endpoint": "POST /api/v1/vendor/purchase-orders/{id}/cancel",
+      "permission": "PURCHASE_ORDER_CANCEL",
+      "scope": "TENANT_91001_BRANCH_91001_VIEW_ONLY_ACTOR_OWNS_DRAFT_PO",
+      "expected": 403,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedSupplierAndPurchaseOrderSelectorsRespectTenantBranchAndRoleOperations",
+      "sideEffect": "The Branch A PO remains DRAFT and its purchase-order audit count remains unchanged."
     }
   ],
   "notApplicableResources": [

@@ -5645,32 +5645,11 @@
         "supplier-update"
       ]
     },
-    "PurchaseOrderManagement.tsx:34": {
-      "fn": "vendorApi",
-      "argument": "'/purchase-orders?q='+encodeURIComponent(nextQuery)+'&status='+encodeURIComponent(nextStatus)+'&page='+nextPage+'&size=20",
-      "actions": [
-        "purchase-order-list"
-      ]
-    },
     "PurchaseOrderManagement.tsx:45": {
       "fn": "vendorApi",
       "argument": "'/purchase-orders/'+encodeURIComponent(id)",
       "actions": [
         "purchase-order-detail"
-      ]
-    },
-    "PurchaseOrderManagement.tsx:52": {
-      "fn": "vendorApi",
-      "argument": "'/suppliers/'+encodeURIComponent(id)+'/products'",
-      "actions": [
-        "purchase-order-supplier-products"
-      ]
-    },
-    "PurchaseOrderManagement.tsx:65": {
-      "fn": "vendorApi",
-      "argument": "'/suppliers/'+encodeURIComponent(value.supplierId)+'/products'",
-      "actions": [
-        "purchase-order-supplier-products"
       ]
     },
     "PurchaseOrderManagement.tsx:79": {
@@ -5691,14 +5670,6 @@
         "purchase-order-approve",
         "purchase-order-order",
         "purchase-order-cancel"
-      ]
-    },
-    "PurchaseOrderManagement.tsx:100": {
-      "fn": "vendorApi",
-      "argument": "'/purchase-orders/'+encodeURIComponent(command.orderId)+'/receipts'",
-      "methodArgument": "'POST'",
-      "actions": [
-        "purchase-order-receive"
       ]
     }
   },

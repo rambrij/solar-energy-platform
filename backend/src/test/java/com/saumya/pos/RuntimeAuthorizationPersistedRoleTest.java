@@ -2754,6 +2754,64 @@ class RuntimeAuthorizationPersistedRoleTest {
         assertThat(history.toString()).contains(refundA, returnA, orderA)
             .doesNotContain(refundB, returnB, orderB, "BRANCH-B-SECRET", "990.00");
 
+        JsonNode branchBHistory = json.readTree(mvc.perform(get("/api/v1/vendor/pos/refunds/history")
+                .param("from", queryDay.toString()).param("to", queryDay.toString())
+                .param("returnId", returnB)
+                .header("Authorization", "Bearer " + branchBToken)
+                .header("X-Tenant-ID", "91002").header("X-Branch-ID", "91001"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(branchBHistory.path("branchId").asLong()).isEqualTo(91003L);
+        assertThat(branchBHistory.path("totalElements").asLong()).isEqualTo(1L);
+        assertThat(branchBHistory.toString()).contains(refundB, returnB, orderB, "990.00")
+            .doesNotContain(refundA, returnA, orderA, "Branch A refund selector product");
+
+        JsonNode branchAHistoryForeignReturn = json.readTree(mvc.perform(get("/api/v1/vendor/pos/refunds/history")
+                .param("from", queryDay.toString()).param("to", queryDay.toString())
+                .param("returnId", returnB)
+                .header("Authorization", "Bearer " + token)
+                .header("X-Tenant-ID", "91002").header("X-Branch-ID", "91003"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(branchAHistoryForeignReturn.path("branchId").asLong()).isEqualTo(91001L);
+        assertThat(branchAHistoryForeignReturn.path("totalElements").asLong()).isZero();
+        assertThat(branchAHistoryForeignReturn.toString()).doesNotContain(refundB, returnB, orderB, "990.00");
+
+        JsonNode branchAReturnQueue = json.readTree(mvc.perform(get("/api/v1/vendor/pos/returns/queue")
+                .param("state", "ALL").param("from", queryDay.toString()).param("to", queryDay.toString())
+                .param("reference", returnA)
+                .header("Authorization", "Bearer " + token)
+                .header("X-Tenant-ID", "91002").header("X-Branch-ID", "91003"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(branchAReturnQueue.path("branchId").asLong()).isEqualTo(91001L);
+        assertThat(branchAReturnQueue.path("totalElements").asLong()).isEqualTo(1L);
+        assertThat(branchAReturnQueue.path("items")).hasSize(1);
+        assertThat(branchAReturnQueue.path("items").get(0).path("id").asText()).isEqualTo(returnA);
+        assertThat(branchAReturnQueue.toString()).doesNotContain(returnB, orderB);
+
+        JsonNode branchBReturnQueue = json.readTree(mvc.perform(get("/api/v1/vendor/pos/returns/queue")
+                .param("state", "ALL").param("from", queryDay.toString()).param("to", queryDay.toString())
+                .param("reference", returnB)
+                .header("Authorization", "Bearer " + branchBToken)
+                .header("X-Tenant-ID", "91002").header("X-Branch-ID", "91001"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(branchBReturnQueue.path("branchId").asLong()).isEqualTo(91003L);
+        assertThat(branchBReturnQueue.path("totalElements").asLong()).isEqualTo(1L);
+        assertThat(branchBReturnQueue.path("items")).hasSize(1);
+        assertThat(branchBReturnQueue.path("items").get(0).path("id").asText()).isEqualTo(returnB);
+        assertThat(branchBReturnQueue.toString()).doesNotContain(returnA, orderA);
+
+        JsonNode branchAQueueForeignSelector = json.readTree(mvc.perform(get("/api/v1/vendor/pos/returns/queue")
+                .param("state", "ALL").param("from", queryDay.toString()).param("to", queryDay.toString())
+                .param("reference", returnB)
+                .header("Authorization", "Bearer " + token))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(branchAQueueForeignSelector.path("totalElements").asLong()).isZero();
+        JsonNode branchBQueueForeignSelector = json.readTree(mvc.perform(get("/api/v1/vendor/pos/returns/queue")
+                .param("state", "ALL").param("from", queryDay.toString()).param("to", queryDay.toString())
+                .param("reference", returnA)
+                .header("Authorization", "Bearer " + branchBToken))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(branchBQueueForeignSelector.path("totalElements").asLong()).isZero();
+
         JsonNode branchReport = json.readTree(mvc.perform(get("/api/v1/vendor/pos/reports/cash-refunds")
                 .param("from", queryDay.toString()).param("to", queryDay.toString())
                 .header("Authorization", "Bearer " + token))

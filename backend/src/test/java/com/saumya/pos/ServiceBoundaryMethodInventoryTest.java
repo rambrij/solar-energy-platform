@@ -1390,6 +1390,12 @@ class ServiceBoundaryMethodInventoryTest {
             source, "eligibilityRequiresReturnViewAndCreatePermissionsIndependentlyBeforeScopeOrSaleRead");
         String createDenial = referencedTestBody(
             source, "createRequiresReturnViewAndCreatePermissionsIndependentlyBeforeAnyWrite");
+        String reviewDenial = referencedTestBody(
+            source, "reviewRequiresReturnViewAndApprovePermissionsIndependentlyBeforeResourceRead");
+        String inspectDenial = referencedTestBody(
+            source, "inspectRequiresReturnViewAndInspectPermissionsIndependentlyBeforeInventoryWrite");
+        String getDenial = referencedTestBody(
+            source, "getRequiresPosAndReturnViewPermissionsIndependentlyBeforeResourceRead");
         int permissionsWithoutStart = source.indexOf("private static Set<String> withoutPermission(");
         int fixtureStart = source.indexOf("private static BoundaryFixture fixture(", permissionsWithoutStart);
         assertThat(permissionsWithoutStart).isGreaterThanOrEqualTo(0);
@@ -1408,6 +1414,15 @@ class ServiceBoundaryMethodInventoryTest {
         assertThat(createDenial).contains(
             "fixture.service().create(", "withoutPermission(missing)",
             "fixture.verifyNoCollaboratorInteractions()");
+        assertThat(reviewDenial).contains(
+            "fixture.service().review(", "withoutPermission(grants, missing)",
+            "POS_RETURN_APPROVE", "fixture.verifyNoCollaboratorInteractions()");
+        assertThat(inspectDenial).contains(
+            "fixture.service().inspect(", "withoutPermission(grants, missing)",
+            "POS_RETURN_INSPECT", "fixture.verifyNoCollaboratorInteractions()");
+        assertThat(getDenial).contains(
+            "fixture.service().get(", "withoutPermission(grants, missing)",
+            "POS_VIEW", "POS_RETURN_VIEW", "fixture.verifyNoCollaboratorInteractions()");
         assertThat(noCollaboratorAccess).contains(
             "verifyNoInteractions(cases, items, events, sales, stock, catalogue, jdbc, rules)");
 
@@ -1438,6 +1453,18 @@ class ServiceBoundaryMethodInventoryTest {
                 assertThat(cells[4]).contains(
                     "ReturnServiceAuthorizationBoundaryTest#createRequiresReturnViewAndCreatePermissionsIndependentlyBeforeAnyWrite",
                     "ServiceBoundaryMethodInventoryTest#returnServiceMethodEvidencePairsAllPublicMethodsWithDenialBeforeSideEffects");
+            }
+            if (methodKey.equals("ReturnService#review")) {
+                assertThat(cells[4]).contains(
+                    "ReturnServiceAuthorizationBoundaryTest#reviewRequiresReturnViewAndApprovePermissionsIndependentlyBeforeResourceRead");
+            }
+            if (methodKey.equals("ReturnService#inspect")) {
+                assertThat(cells[4]).contains(
+                    "ReturnServiceAuthorizationBoundaryTest#inspectRequiresReturnViewAndInspectPermissionsIndependentlyBeforeInventoryWrite");
+            }
+            if (methodKey.equals("ReturnService#get")) {
+                assertThat(cells[4]).contains(
+                    "ReturnServiceAuthorizationBoundaryTest#getRequiresPosAndReturnViewPermissionsIndependentlyBeforeResourceRead");
             }
             assertThat(invocationOrReference(denial, methodName))
                 .as("%s must be directly invoked by its linked 403/no-side-effect test", methodKey)

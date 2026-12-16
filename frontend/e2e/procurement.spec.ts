@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
-import { demo, signIn } from './helpers';
+import { apiAs, demo, signIn } from './helpers';
 import { openWorkspaceLink } from './pos-fixtures';
 
 test('supplier-to-purchase-order journey uses maker-checker and the existing stock receiving flow', async ({ browser }) => {
@@ -14,7 +14,7 @@ test('supplier-to-purchase-order journey uses maker-checker and the existing sto
 
   try {
     const adminPage = await adminContext.newPage();
-    await signIn(adminPage, demo.vendorAdmin.username, demo.vendorAdmin.password);
+    const adminToken = await signIn(adminPage, demo.vendorAdmin.username, demo.vendorAdmin.password);
     await adminPage.goto('/vendor/pos');
 
     // The UI supplies the authenticated session. Select one already-owned catalogue item
@@ -27,10 +27,7 @@ test('supplier-to-purchase-order journey uses maker-checker and the existing sto
     await adminPage.getByRole('button', { name: 'Create supplier' }).click();
     await expect(adminPage.getByRole('status')).toContainText('Supplier created.');
 
-    const productsResponse = await adminPage.evaluate(async () => {
-      const response = await fetch('/api/v1/vendor/products?page=0&size=100', { credentials: 'same-origin' });
-      return { status: response.status, body: await response.json() };
-    });
+    const productsResponse = await apiAs(adminPage, adminToken, '/api/v1/vendor/products?page=0&size=100');
     expect(productsResponse.status).toBe(200);
     const product = productsResponse.body.items.find((item: { published?: boolean }) => item.published !== false);
     expect(product, 'the tenant has at least one catalogue product for supplier mapping').toBeTruthy();

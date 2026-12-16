@@ -1483,7 +1483,7 @@ The gate is linked from the 13 GAP-01 crosswalk rows, both component inventory s
 
 ### Repository inventory and implementation coverage
 
-The current tree contains 1,065 tracked blobs: 432 backend production Java files, 247 backend Java test files, 210 frontend TypeScript/TSX files, 91 frontend unit/component test files, 11 Playwright specs, one CI workflow, and nine Flyway SQL migrations (V1–V9). The existing modular monolith already contains substantial Release A foundation and identity/RBAC/tenant enforcement; Release B selected-storefront, catalog, customer identity/CRM and solar-package journeys; Release C cart/checkout/orders, POS, payments abstraction, receipts/returns and shared inventory; and Release D SaaS subscription lifecycle, fulfilment, shipment, installation, warranty, service, reporting and audit. Existing implementations were reused; this review did not find evidence supporting a replacement architecture or duplicate service layer.
+The current tree contains 1,065 tracked blobs: 432 backend production Java files, 247 backend Java test files, 210 frontend TypeScript/TSX files, 91 frontend unit/component test files, 11 Playwright specs, one CI workflow, and ten Flyway SQL migrations (V1–V10). The existing modular monolith already contains substantial Release A foundation and identity/RBAC/tenant enforcement; Release B selected-storefront, catalog, customer identity/CRM and solar-package journeys; Release C cart/checkout/orders, POS, payments abstraction, receipts/returns and shared inventory; and Release D SaaS subscription lifecycle, fulfilment, shipment, installation, warranty, service, reporting and audit. Existing implementations were reused; this review did not find evidence supporting a replacement architecture or duplicate service layer.
 
 ### Current evidence and acceptance status
 
@@ -1557,17 +1557,21 @@ No local clone/build is claimed: the container could not resolve github.com. The
 
 ## Supplier and purchase-order management — feature branch
 
-**Scope:** `feature/commercial-mvp-pos-implementation`; `develop` remains unchanged.
+**Scope:** `feature/commercial-mvp-pos-implementation`; `develop` remains unchanged. The canonical role matrix already authorizes supplier master maintenance by Vendor Admin/Inventory Manager, PO preparation/submission/receipt by Inventory Manager, and independent PO approval/ordering/cancellation by Operations Manager; no new role family is required.
 
 | Acceptance area | Implementation state | Evidence / remaining verification |
 |---|---|---|
-| Supplier master, search/status/pagination, controlled edits and SKU mapping | Implemented | V10 schema; ProcurementService; SupplierManagement.tsx; H2 lifecycle and frontend tests |
-| Tenant/branch-scoped supplier, PO, product and warehouse selectors | Implemented | Authenticated AuthorizationContext; tenant/branch-qualified SQL; composite FKs; H2 isolation test |
-| Persisted permissions and standard role grants | Implemented | Canonical policy registry, StandardRoleTemplates, V10 permission/role inserts and frontend action registry |
-| PO lifecycle, maker-checker, optimistic version and cancellation boundary | Implemented | Version-checked transitions; creator/submitter self-approval denial; cancellation only before Ordered; H2 lifecycle test |
-| Receipt-only inventory mutation, partial receipt, replay and over-receipt rejection | Implemented | Existing StockReceivingService and WarehouseInventoryService adapter; immutable PO receipt allocations; H2 lifecycle test |
-| Serial-tracked receipts | Reuses existing policy | Existing ProductSerialTrackingPolicy and serial-asset receipt model remain authoritative; baseline has no distinct batch/lot subsystem |
-| Frontend permissions, forms, lifecycle actions and responsive tables | Implemented | SupplierManagement.tsx, PurchaseOrderManagement.tsx and ProcurementManagement.test.tsx |
-| H2 + MySQL 8.4 backend, frontend tests/build and authorization registry | Pending CI verification | Must pass before acceptance-complete; Browser E2E remains opt-in |
+| Supplier master, search/status/pagination, controlled edits and SKU mapping | Implemented | V10 schema; ProcurementController/ProcurementService; SupplierManagement.tsx; H2 lifecycle and frontend tests |
+| Tenant/branch-scoped supplier, PO, product and warehouse selectors | Implemented; exact-head CI pending | AuthorizationContext-derived identity; static tenant/branch-qualified SQL; V10 composite FKs; H2 selector/isolation tests; P202 MySQL composite-key assertions |
+| Persisted permissions and standard role grants | Implemented; exact-head CI pending | Approved SRS/HLD permission IDs; StandardRoleTemplates; V10 Vendor Admin grants; local/demo role snapshot parity; runtime endpoint matrix and direct service/controller denial tests |
+| PO lifecycle, maker-checker, optimistic version and cancellation boundary | Implemented on H2; MySQL service lifecycle remains open | Version-checked transitions; creator/submitter self-approval denial; cancellation only before Ordered; ProcurementServiceLifecycleTest |
+| Receipt-only inventory mutation, partial receipt, replay and over-receipt rejection | Implemented on H2; concurrency test pending execution | Existing StockReceivingService and WarehouseInventoryService adapter; immutable PO receipt allocations; partial/final receipt, idempotency and over-receipt tests; new two-transaction same-version receipt race test |
+| Serial-tracked receipts | Existing policy reused; PO-specific serial acceptance remains to verify | Existing ProductSerialTrackingPolicy and serial-asset receipt model remain authoritative; PO serial-number integration coverage is not yet complete |
+| Batch/lot-tracked receipts | Not implemented — explicit blocker | The inspected baseline has no distinct batch/lot aggregate or validation service. Do not add a parallel batch model; obtain approved scope clarification or implement against an approved shared inventory batch domain. |
+| Frontend permissions, forms, lifecycle actions and responsive tables | Implemented; exact-head CI pending | SupplierManagement.tsx, PurchaseOrderManagement.tsx and ProcurementManagement.test.tsx; hidden-until-action forms and registry-backed permissions |
+| MySQL 8.4 procurement verification | Partial | P202MysqlPersistenceIntegrationTest checks V10 migration, tenant-owned tables, tenant-leading indexes, unique idempotency keys and supplier/PO composite foreign keys. A full MySQL service-level PO lifecycle, receipt, direct-denial and concurrent-receipt suite is still required. |
+| H2 + frontend tests/build + authorization registry | Exact-head CI pending | H2 lifecycle/authorization/concurrency tests; 579 frontend tests; production build and registry gate must pass on the final commit. Browser E2E remains opt-in and has not been run for this feature. |
 
-No supplier settlement, payouts, accounting entries, tax automation, supplier portal or live supplier integration is included. PO intent operations do not alter stock. Resolve all test and CI failures before reporting completion.
+Acceptance remains **OPEN / NOT COMPLETE** until exact-head H2 and MySQL 8.4 suites, frontend tests/build and authorization-registry validation pass, and the MySQL service-level lifecycle/receipt coverage and approved serial/batch scope are resolved. PO intent operations do not alter stock; only an accepted, authorized receipt delegates to the existing receiving service.
+
+No supplier settlement, payouts, accounting entries, tax automation, supplier portal or live supplier integration is included.

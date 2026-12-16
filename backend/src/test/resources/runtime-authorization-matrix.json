@@ -2699,6 +2699,86 @@
       "expected": 404,
       "test": "RuntimeAuthorizationPersistedRoleTest#persistedCashRefundSelectorsAndHistoryStayInsideAssignedBranch",
       "sideEffect": "Foreign branch copy is not audited; REFUND_COPY event count remains unchanged."
+    },
+    {
+      "id": "GAP01-REFUND-HISTORY-BRANCH-A-OWN-RETURN",
+      "actor": "VIEW_ONLY",
+      "endpoint": "GET /api/v1/vendor/pos/refunds/history?returnId={returnA}",
+      "permission": "POS_VIEW+POS_REFUND_VIEW",
+      "scope": "PERSISTED_TENANT_91001_BRANCH_91001_ASSIGNED_REGISTER_OWN_RETURN",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCashRefundSelectorsAndHistoryStayInsideAssignedBranch",
+      "assertion": "Branch A history returns only its own return/refund when filtered by return ID despite forged tenant/branch headers."
+    },
+    {
+      "id": "GAP01-REFUND-HISTORY-BRANCH-A-FOREIGN-RETURN-EMPTY",
+      "actor": "VIEW_ONLY",
+      "endpoint": "GET /api/v1/vendor/pos/refunds/history?returnId={returnB}",
+      "permission": "POS_VIEW+POS_REFUND_VIEW",
+      "scope": "PERSISTED_TENANT_91001_BRANCH_91001_FOREIGN_BRANCH_91003_RETURN_SELECTOR",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCashRefundSelectorsAndHistoryStayInsideAssignedBranch",
+      "assertion": "Branch A history is empty for the Branch B return ID and discloses no refund, order or amount."
+    },
+    {
+      "id": "GAP01-REFUND-HISTORY-BRANCH-B-OWN-RETURN",
+      "actor": "SAME_TENANT_OTHER_BRANCH",
+      "endpoint": "GET /api/v1/vendor/pos/refunds/history?returnId={returnB}",
+      "permission": "POS_VIEW+POS_REFUND_VIEW",
+      "scope": "PERSISTED_TENANT_91001_BRANCH_91003_ASSIGNED_REGISTER_OWN_RETURN",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCashRefundSelectorsAndHistoryStayInsideAssignedBranch",
+      "assertion": "Branch B history returns only its own return/refund when filtered by return ID despite forged tenant/branch headers."
+    },
+    {
+      "id": "GAP01-REFUND-HISTORY-BRANCH-B-FOREIGN-RETURN-EMPTY",
+      "actor": "SAME_TENANT_OTHER_BRANCH",
+      "endpoint": "GET /api/v1/vendor/pos/refunds/history?returnId={returnA}",
+      "permission": "POS_VIEW+POS_REFUND_VIEW",
+      "scope": "PERSISTED_TENANT_91001_BRANCH_91003_FOREIGN_BRANCH_91001_RETURN_SELECTOR",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCashRefundSelectorsAndHistoryStayInsideAssignedBranch",
+      "assertion": "Branch B history is empty for the Branch A return ID and discloses no refund, order or amount."
+    },
+    {
+      "id": "GAP01-RETURN-QUEUE-BRANCH-A-OWN-RETURN",
+      "actor": "VIEW_ONLY",
+      "endpoint": "GET /api/v1/vendor/pos/returns/queue?state=ALL&reference={returnA}",
+      "permission": "POS_VIEW+POS_RETURN_VIEW",
+      "scope": "PERSISTED_TENANT_91001_BRANCH_91001_ASSIGNED_REGISTER_OWN_RETURN",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCashRefundSelectorsAndHistoryStayInsideAssignedBranch",
+      "assertion": "Branch A return queue resolves only the Branch A return ID despite forged tenant/branch headers."
+    },
+    {
+      "id": "GAP01-RETURN-QUEUE-BRANCH-A-FOREIGN-RETURN-EMPTY",
+      "actor": "VIEW_ONLY",
+      "endpoint": "GET /api/v1/vendor/pos/returns/queue?state=ALL&reference={returnB}",
+      "permission": "POS_VIEW+POS_RETURN_VIEW",
+      "scope": "PERSISTED_TENANT_91001_BRANCH_91001_FOREIGN_BRANCH_91003_RETURN_SELECTOR",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCashRefundSelectorsAndHistoryStayInsideAssignedBranch",
+      "assertion": "Branch A return queue returns zero rows for the Branch B return selector."
+    },
+    {
+      "id": "GAP01-RETURN-QUEUE-BRANCH-B-OWN-RETURN",
+      "actor": "SAME_TENANT_OTHER_BRANCH",
+      "endpoint": "GET /api/v1/vendor/pos/returns/queue?state=ALL&reference={returnB}",
+      "permission": "POS_VIEW+POS_RETURN_VIEW",
+      "scope": "PERSISTED_TENANT_91001_BRANCH_91003_ASSIGNED_REGISTER_OWN_RETURN",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCashRefundSelectorsAndHistoryStayInsideAssignedBranch",
+      "assertion": "Branch B return queue resolves only the Branch B return ID despite forged tenant/branch headers."
+    },
+    {
+      "id": "GAP01-RETURN-QUEUE-BRANCH-B-FOREIGN-RETURN-EMPTY",
+      "actor": "SAME_TENANT_OTHER_BRANCH",
+      "endpoint": "GET /api/v1/vendor/pos/returns/queue?state=ALL&reference={returnA}",
+      "permission": "POS_VIEW+POS_RETURN_VIEW",
+      "scope": "PERSISTED_TENANT_91001_BRANCH_91003_FOREIGN_BRANCH_91001_RETURN_SELECTOR",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCashRefundSelectorsAndHistoryStayInsideAssignedBranch",
+      "assertion": "Branch B return queue returns zero rows for the Branch A return selector."
     }
   ],
   "notApplicableResources": [

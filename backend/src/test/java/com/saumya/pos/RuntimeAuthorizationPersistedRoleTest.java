@@ -2814,8 +2814,10 @@ class RuntimeAuthorizationPersistedRoleTest {
                 .header("X-Tenant-ID", "91002").header("X-Branch-ID", "91001"))
             .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
         assertThat(branchBRefunds).hasSize(1);
-        assertThat(branchBRefunds.toString()).contains(refundB, returnB, orderB, "990.00")
+        assertThat(branchBRefunds.toString()).contains(refundB, returnB, orderB, "BRANCH-B-SECRET refund selector product")
             .doesNotContain(refundA, returnA, orderA, "Branch A refund selector product");
+        assertThat(branchBRefunds.path(0).path("amount").decimalValue())
+            .isEqualByComparingTo("990.00");
 
         mvc.perform(get("/api/v1/vendor/pos/refunds/" + refundB)
                 .header("Authorization", "Bearer " + branchBToken)
@@ -7485,7 +7487,7 @@ class RuntimeAuthorizationPersistedRoleTest {
         String review = json.writeValueAsString(Map.of(
             "decision", "APPROVED",
             "reason", "Persisted view-only approval denial"));
-        mvc.perform(post("/api/v1/vendor/pos/returns/runtime-view-only-review")
+        mvc.perform(post("/api/v1/vendor/pos/returns/runtime-view-only-review/review")
                 .with(csrf())
                 .header("Authorization", "Bearer " + token)
                 .header("X-Tenant-ID", "91002").header("X-Branch-ID", "91002")

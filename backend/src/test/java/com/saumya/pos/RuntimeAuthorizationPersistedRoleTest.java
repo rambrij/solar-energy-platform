@@ -7421,6 +7421,72 @@ class RuntimeAuthorizationPersistedRoleTest {
         String orderTenantBId = orderTenantB.path("id").asText();
         String orderBranchBNumber = orderBranchB.path("poNumber").asText();
 
+        // Cancellation is a branch-bound operation and a terminal PO state must
+        // prevent any later inventory receipt, even for an actor with both grants.
+        JsonNode branchBCancelDraft = createProcurementOrder(managerBranchB,supplierA,929701L,
+            "Tenant A Branch B purchase-order cancellation lifecycle");
+        String branchBCancelDraftId = branchBCancelDraft.path("id").asText();
+        long branchBCancelAuditBefore = db.queryForObject(
+            "SELECT COUNT(*) FROM purchase_order_audit_events WHERE tenant_id=91001 AND purchase_order_id=?",
+            Long.class,branchBCancelDraftId);
+        mvc.perform(post("/api/v1/vendor/purchase-orders/" + branchBCancelDraftId + "/cancel")
+                .with(csrf()).header("Authorization","Bearer " + managerA)
+                .contentType(APPLICATION_JSON).content(json.writeValueAsString(Map.of(
+                    "expectedVersion",branchBCancelDraft.path("version").asLong(),
+                    "reason","Branch A employee cannot cancel Branch B purchase order"))))
+            .andExpect(status().isNotFound());
+        assertThat(db.queryForObject(
+            "SELECT status FROM purchase_orders WHERE tenant_id=91001 AND branch_id=91003 AND id=?",
+            String.class,branchBCancelDraftId)).isEqualTo("DRAFT");
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM purchase_order_audit_events WHERE tenant_id=91001 AND purchase_order_id=?",
+            Long.class,branchBCancelDraftId)).isEqualTo(branchBCancelAuditBefore);
+
+        long branchBReceiptsBeforeCancel = db.queryForObject(
+            "SELECT COUNT(*) FROM inventory_receipts WHERE tenant_id=91001 AND branch_id=91003",Long.class);
+        long branchBAllocationsBeforeCancel = db.queryForObject(
+            "SELECT COUNT(*) FROM purchase_order_receipt_allocations WHERE tenant_id=91001 AND branch_id=91003",
+            Long.class);
+        Integer branchBStockBeforeCancel = db.queryForObject(
+            "SELECT COALESCE(MAX(quantity),0) FROM inventory WHERE tenant_id=91001 AND branch_id=91003 AND product_id=929701",
+            Integer.class);
+        JsonNode branchBCancelled = json.readTree(mvc.perform(
+                post("/api/v1/vendor/purchase-orders/" + branchBCancelDraftId + "/cancel")
+                    .with(csrf()).header("Authorization","Bearer " + managerBranchB)
+                    .contentType(APPLICATION_JSON).content(json.writeValueAsString(Map.of(
+                        "expectedVersion",branchBCancelDraft.path("version").asLong(),
+                        "reason","Cancel unneeded Branch B draft before supplier order"))))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(branchBCancelled.path("status").asText()).isEqualTo("CANCELLED");
+        long branchBCancelAuditAfter = db.queryForObject(
+            "SELECT COUNT(*) FROM purchase_order_audit_events WHERE tenant_id=91001 AND purchase_order_id=?",
+            Long.class,branchBCancelDraftId);
+        assertThat(branchBCancelAuditAfter).isEqualTo(branchBCancelAuditBefore + 1);
+
+        mvc.perform(post("/api/v1/vendor/purchase-orders/" + branchBCancelDraftId + "/receipts")
+                .with(csrf()).header("Authorization","Bearer " + managerBranchB)
+                .header("Idempotency-Key","gap01-procurement-cancelled-receive-001")
+                .contentType(APPLICATION_JSON).content(json.writeValueAsString(Map.of(
+                    "expectedVersion",branchBCancelled.path("version").asLong(),
+                    "lineId",branchBCancelDraft.path("lines").get(0).path("id").asLong(),
+                    "quantity",1,"reason","Cancelled purchase order must not receive inventory"))))
+            .andExpect(status().isConflict());
+        assertThat(db.queryForObject(
+            "SELECT status FROM purchase_orders WHERE tenant_id=91001 AND branch_id=91003 AND id=?",
+            String.class,branchBCancelDraftId)).isEqualTo("CANCELLED");
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM purchase_order_audit_events WHERE tenant_id=91001 AND purchase_order_id=?",
+            Long.class,branchBCancelDraftId)).isEqualTo(branchBCancelAuditAfter);
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM inventory_receipts WHERE tenant_id=91001 AND branch_id=91003",Long.class))
+            .isEqualTo(branchBReceiptsBeforeCancel);
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM purchase_order_receipt_allocations WHERE tenant_id=91001 AND branch_id=91003",
+            Long.class)).isEqualTo(branchBAllocationsBeforeCancel);
+        assertThat(db.queryForObject(
+            "SELECT COALESCE(MAX(quantity),0) FROM inventory WHERE tenant_id=91001 AND branch_id=91003 AND product_id=929701",
+            Integer.class)).isEqualTo(branchBStockBeforeCancel);
+
         // Supplier masters are tenant-owned rather than branch-owned: both active
         // branches in Tenant A can read the same supplier and its SKU map.
         JsonNode suppliersA = json.readTree(mvc.perform(get("/api/v1/vendor/suppliers")

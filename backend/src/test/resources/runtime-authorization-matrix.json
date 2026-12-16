@@ -2479,6 +2479,36 @@
       "expected": 200,
       "test": "RuntimeAuthorizationPersistedRoleTest#persistedSupplierAndPurchaseOrderSelectorsRespectTenantBranchAndRoleOperations",
       "assertion": "The remaining two units are credited only to Branch B; receipt and allocation counts increase once, line receivedQuantity becomes three and the PO enters CLOSED."
+    },
+    {
+      "id": "GAP01-PROC-PO-CANCEL-FOREIGN-BRANCH-DENY",
+      "actor": "PROCUREMENT_OTHER_BRANCH",
+      "endpoint": "POST /api/v1/vendor/purchase-orders/{id}/cancel",
+      "permission": "PURCHASE_ORDER_CANCEL",
+      "scope": "TENANT_91001_BRANCH_91001_ACTOR_SELECTS_BRANCH_91003_DRAFT_PO",
+      "expected": 404,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedSupplierAndPurchaseOrderSelectorsRespectTenantBranchAndRoleOperations",
+      "sideEffect": "Branch B PO remains DRAFT and its purchase-order audit count remains unchanged."
+    },
+    {
+      "id": "GAP01-PROC-PO-BRANCH-B-CANCEL-DRAFT",
+      "actor": "PROCUREMENT_INVENTORY_MANAGER",
+      "endpoint": "POST /api/v1/vendor/purchase-orders/{id}/cancel",
+      "permission": "PURCHASE_ORDER_CANCEL",
+      "scope": "TENANT_91001_BRANCH_91003_OWN_DRAFT_PO",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedSupplierAndPurchaseOrderSelectorsRespectTenantBranchAndRoleOperations",
+      "assertion": "The assigned Branch B Inventory Manager cancels its own DRAFT PO; status becomes CANCELLED and exactly one audit event is appended."
+    },
+    {
+      "id": "GAP01-PROC-PO-CANCELLED-RECEIVE-DENY",
+      "actor": "PROCUREMENT_INVENTORY_MANAGER",
+      "endpoint": "POST /api/v1/vendor/purchase-orders/{id}/receipts",
+      "permission": "PURCHASE_ORDER_RECEIVE+INVENTORY_RECEIVE",
+      "scope": "TENANT_91001_BRANCH_91003_CANCELLED_PO",
+      "expected": 409,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedSupplierAndPurchaseOrderSelectorsRespectTenantBranchAndRoleOperations",
+      "sideEffect": "The CANCELLED PO and audit remain unchanged; no inventory receipt, PO allocation or branch stock movement is created."
     }
   ],
   "notApplicableResources": [

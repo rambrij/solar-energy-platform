@@ -1568,3 +1568,11 @@ These numbers verify the checked-in suite at this exact SHA; they do not close t
 - A Branch A Inventory Manager with both `PURCHASE_ORDER_RECEIVE` and `INVENTORY_RECEIVE` receives a non-disclosing 404 when attempting to receive the Branch B PO; stock, receipt and allocation rows remain unchanged.
 - The Branch B Inventory Manager receives one unit through the real `StockReceivingService` → `InventoryService.receive` path. The test asserts the exact tenant/branch inventory quantity, immutable inventory-receipt and purchase-order allocation counts, exact-key idempotent replay, over-receipt rejection before stock mutation, final receipt and `CLOSED` lifecycle state. Branch A stock is asserted unchanged throughout.
 - This adds persisted positive/negative evidence for operation permissions, maker-checker separation, branch-qualified resource selectors, receipt dual-grant enforcement, inventory posting and lifecycle state. No production code, role grants, API, schema, migration or business rule changed. GAP-01 remains **IN PROGRESS — NOT ACCEPTANCE-COMPLETE**.
+
+
+### 10.140 Persisted procurement cancellation branch and terminal lifecycle evidence — 2026-12-16
+
+- Extended `RuntimeAuthorizationPersistedRoleTest#persistedSupplierAndPurchaseOrderSelectorsRespectTenantBranchAndRoleOperations` with a separate Branch B DRAFT purchase order to exercise cancellation without disturbing the receipt lifecycle fixture.
+- A persisted Branch A Inventory Manager with `PURCHASE_ORDER_CANCEL` receives a non-disclosing 404 for the Branch B PO; status remains `DRAFT` and its audit count is unchanged. The assigned Branch B Inventory Manager cancels its own DRAFT PO successfully and exactly one audit event is recorded.
+- The same actor retains both receipt grants, but a receipt against the now-`CANCELLED` PO returns 409. The test asserts no receipt/allocation row, inventory quantity or audit state changes.
+- Added three exact runtime authorization scenarios and linked the selector and lifecycle coverage into `GAP-01_AUTHORIZATION_MATRIX.md`. No production authorization, permission grants, routes, schema, migration, API contract or PO business lifecycle rule changed. This is a bounded INV-SVC-007 persisted operation/scope increment; GAP-01 remains **IN PROGRESS — NOT ACCEPTANCE-COMPLETE**.

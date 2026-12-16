@@ -48,6 +48,7 @@ it('keeps the supplier create form hidden until an authorized user selects Add S
  fireEvent.click(screen.getByRole('button',{name:'Add Supplier'}));
  expect(screen.getByRole('form',{name:'Add supplier'})).toBeTruthy();
  expect(screen.getByLabelText('Supplier name')).toBeTruthy();
+ expect(document.activeElement).toBe(screen.getByLabelText('Supplier name'));
 });
 
 it('does not expose supplier mutation controls to a read-only supplier user',async()=>{
@@ -67,6 +68,7 @@ it('keeps the purchase-order form hidden until Create Purchase Order is selected
  fireEvent.click(screen.getByRole('button',{name:'Create Purchase Order'}));
  expect(screen.getByRole('form',{name:'Create purchase order'})).toBeTruthy();
  expect(screen.getByLabelText('Supplier')).toBeTruthy();
+ expect(document.activeElement).toBe(screen.getByLabelText('Supplier'));
  expect(screen.getByText('Create Draft')).toBeTruthy();
 });
 
@@ -82,4 +84,31 @@ it('hides the approval action from the purchase-order maker even when the approv
  fireEvent.click(screen.getByRole('button',{name:'View details'}));
  await screen.findByRole('heading',{name:/PO-000000000001/});
  expect(screen.queryByRole('button',{name:'Approve'})).toBeNull();
+});
+
+
+it('shows receipt controls only with both persisted permissions and focuses the receipt form',async()=>{
+ const ordered={...po,status:'ORDERED',version:3};
+ vi.mocked(vendorApi).mockImplementation(async(path:string)=>{
+  if(path.startsWith('/purchase-orders?'))return {items:[ordered],page:0,size:20,totalElements:1,totalPages:1};
+  if(path==='/purchase-orders/po-1')return ordered;
+  return [];
+ });
+ session(['PURCHASE_ORDER_VIEW','PURCHASE_ORDER_RECEIVE']);
+ const first=render(<PurchaseOrderManagement/>);
+ await screen.findByRole('button',{name:'View details'});
+ fireEvent.click(screen.getByRole('button',{name:'View details'}));
+ await screen.findByRole('heading',{name:/PO-000000000001/});
+ expect(screen.getByRole('table',{name:'Purchase order line items'}).parentElement?.classList.contains('table-scroll')).toBe(true);
+ expect(screen.queryByRole('button',{name:'Receive Items'})).toBeNull();
+ first.unmount();
+
+ session(['PURCHASE_ORDER_VIEW','PURCHASE_ORDER_RECEIVE','INVENTORY_RECEIVE']);
+ render(<PurchaseOrderManagement/>);
+ await screen.findByRole('button',{name:'View details'});
+ fireEvent.click(screen.getByRole('button',{name:'View details'}));
+ await screen.findByRole('heading',{name:/PO-000000000001/});
+ fireEvent.click(screen.getByRole('button',{name:'Receive Items'}));
+ expect(screen.getByRole('region',{name:'Receive purchase order items'})).toBeTruthy();
+ expect(document.activeElement).toBe(screen.getByLabelText('Purchase-order line'));
 });

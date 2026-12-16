@@ -7412,6 +7412,63 @@ class RuntimeAuthorizationPersistedRoleTest {
     }
 
     @Test
+    void persistedViewOnlyRoleCannotReviewOrInspectReturnsWithoutOperationGrants() throws Exception {
+        long roleId = db.queryForObject(
+            "SELECT id FROM vendor_roles WHERE tenant_id=91001 AND role_key='runtime-matrix-viewer'",
+            Long.class);
+        assertThat(db.queryForObject("""
+            SELECT COUNT(*) FROM vendor_role_permissions
+            WHERE tenant_id=91001 AND role_id=? AND permission='POS_VIEW'
+            """, Integer.class, roleId)).isEqualTo(1);
+        assertThat(db.queryForObject("""
+            SELECT COUNT(*) FROM vendor_role_permissions
+            WHERE tenant_id=91001 AND role_id=? AND permission='POS_RETURN_VIEW'
+            """, Integer.class, roleId)).isEqualTo(1);
+        for (String permission : List.of("POS_RETURN_APPROVE", "POS_RETURN_INSPECT")) {
+            assertThat(db.queryForObject("""
+                SELECT COUNT(*) FROM vendor_role_permissions
+                WHERE tenant_id=91001 AND role_id=? AND permission=?
+                """, Integer.class, roleId, permission)).isZero();
+        }
+
+        String token = bearerToken();
+        long returnRowsBefore = db.queryForObject(
+            "SELECT COUNT(*) FROM pos_returns WHERE tenant_id=91001", Long.class);
+        long eventRowsBefore = db.queryForObject(
+            "SELECT COUNT(*) FROM pos_return_events WHERE tenant_id=91001", Long.class);
+
+        String review = json.writeValueAsString(Map.of(
+            "decision", "APPROVED",
+            "reason", "Persisted view-only approval denial"));
+        mvc.perform(post("/api/v1/vendor/pos/returns/runtime-view-only-review")
+                .with(csrf())
+                .header("Authorization", "Bearer " + token)
+                .header("X-Tenant-ID", "91002").header("X-Branch-ID", "91002")
+                .contentType(APPLICATION_JSON).content(review))
+            .andExpect(status().isForbidden());
+
+        String inspect = json.writeValueAsString(Map.of(
+            "items", List.of(Map.of(
+                "productId", 1,
+                "condition", "SELLABLE",
+                "disposition", "RESTOCK",
+                "note", "Persisted view-only inspection denial"))));
+        mvc.perform(post("/api/v1/vendor/pos/returns/runtime-view-only-inspect/inspect")
+                .with(csrf())
+                .header("Authorization", "Bearer " + token)
+                .header("X-Tenant-ID", "91002").header("X-Branch-ID", "91002")
+                .contentType(APPLICATION_JSON).content(inspect))
+            .andExpect(status().isForbidden());
+
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM pos_returns WHERE tenant_id=91001", Long.class))
+            .isEqualTo(returnRowsBefore);
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM pos_return_events WHERE tenant_id=91001", Long.class))
+            .isEqualTo(eventRowsBefore);
+    }
+
+    @Test
     @org.springframework.transaction.annotation.Transactional
     void persistedSupplierAndPurchaseOrderSelectorsRespectTenantBranchAndRoleOperations() throws Exception {
         db.update("INSERT INTO tenants(id,name,slug,legal_name,lifecycle_status) VALUES(91002,'Procurement Tenant B','runtime-procurement-b','Procurement Tenant B','ACTIVE')");

@@ -2808,6 +2808,51 @@ class RuntimeAuthorizationPersistedRoleTest {
             SELECT COUNT(*) FROM pos_return_events
             WHERE tenant_id=91001 AND return_id=? AND action='REFUND_COPY'
             """, Integer.class, returnB)).isZero();
+
+        JsonNode branchBRefunds = json.readTree(mvc.perform(get("/api/v1/vendor/pos/refunds")
+                .header("Authorization", "Bearer " + branchBToken)
+                .header("X-Tenant-ID", "91002").header("X-Branch-ID", "91001"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(branchBRefunds).hasSize(1);
+        assertThat(branchBRefunds.toString()).contains(refundB, returnB, orderB, "990.00")
+            .doesNotContain(refundA, returnA, orderA, "Branch A refund selector product");
+
+        mvc.perform(get("/api/v1/vendor/pos/refunds/" + refundB)
+                .header("Authorization", "Bearer " + branchBToken)
+                .header("X-Tenant-ID", "91002").header("X-Branch-ID", "91001"))
+            .andExpect(status().isOk());
+        mvc.perform(get("/api/v1/vendor/pos/refunds/" + refundA)
+                .header("Authorization", "Bearer " + branchBToken)
+                .header("X-Tenant-ID", "91002").header("X-Branch-ID", "91001"))
+            .andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/vendor/pos/refunds/return/" + returnB)
+                .header("Authorization", "Bearer " + branchBToken)
+                .header("X-Tenant-ID", "91002").header("X-Branch-ID", "91001"))
+            .andExpect(status().isOk());
+        mvc.perform(get("/api/v1/vendor/pos/refunds/return/" + returnA)
+                .header("Authorization", "Bearer " + branchBToken)
+                .header("X-Tenant-ID", "91002").header("X-Branch-ID", "91001"))
+            .andExpect(status().isNotFound());
+
+        JsonNode branchBCopy = json.readTree(mvc.perform(post("/api/v1/vendor/pos/refunds/" + refundB + "/copy")
+                .with(csrf()).header("Authorization", "Bearer " + branchBToken)
+                .header("X-Tenant-ID", "91002").header("X-Branch-ID", "91001"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(branchBCopy.path("id").asText()).isEqualTo(refundB);
+        assertThat(branchBCopy.path("copy").asBoolean()).isTrue();
+        mvc.perform(post("/api/v1/vendor/pos/refunds/" + refundA + "/copy")
+                .with(csrf()).header("Authorization", "Bearer " + branchBToken)
+                .header("X-Tenant-ID", "91002").header("X-Branch-ID", "91001"))
+            .andExpect(status().isNotFound());
+        assertThat(db.queryForObject("""
+            SELECT COUNT(*) FROM pos_return_events
+            WHERE tenant_id=91001 AND return_id=? AND action='REFUND_COPY'
+            """, Integer.class, returnA)).isEqualTo(1);
+        assertThat(db.queryForObject("""
+            SELECT COUNT(*) FROM pos_return_events
+            WHERE tenant_id=91001 AND return_id=? AND action='REFUND_COPY'
+            """, Integer.class, returnB)).isEqualTo(1);
+
         int returnRowsBeforeCustomerReads = db.queryForObject(
             "SELECT COUNT(*) FROM pos_returns WHERE tenant_id=91001 AND id IN (?,?)",
             Integer.class, returnA, returnB);

@@ -3,8 +3,6 @@
 ALTER TABLE inventory_receipts
   ADD COLUMN location_type VARCHAR(16) NOT NULL DEFAULT 'BRANCH',
   ADD COLUMN warehouse_id BIGINT NULL,
-  ADD KEY ix_inventory_receipts_warehouse (tenant_id,branch_id,warehouse_id,created_at,id),
-  ADD UNIQUE KEY uk_inventory_receipts_reference_product (tenant_id,branch_id,id,product_id),
   ADD CONSTRAINT fk_inventory_receipts_warehouse
     FOREIGN KEY (tenant_id,branch_id,warehouse_id)
     REFERENCES warehouses (tenant_id,branch_id,id),
@@ -12,6 +10,11 @@ ALTER TABLE inventory_receipts
     (location_type='BRANCH' AND warehouse_id IS NULL)
     OR (location_type='WAREHOUSE' AND warehouse_id IS NOT NULL)
   );
+
+CREATE INDEX ix_inventory_receipts_warehouse
+  ON inventory_receipts (tenant_id,branch_id,warehouse_id,created_at,id);
+CREATE UNIQUE INDEX uk_inventory_receipts_reference_product
+  ON inventory_receipts (tenant_id,branch_id,id,product_id);
 
 CREATE TABLE suppliers (
   id VARCHAR(36) NOT NULL,

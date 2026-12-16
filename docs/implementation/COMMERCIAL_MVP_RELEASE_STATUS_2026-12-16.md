@@ -35,10 +35,10 @@ No duplicate commercial domain, platform-owned customer purchase inventory/order
 
 | Release / area | Existing implementation observed | Delivery disposition |
 |---|---|---|
-| **A — Foundation** | Spring Security/JWT actor contexts, persisted vendor membership and permissions, tenant ownership constraints, Flyway baseline and versioned POS migrations, audit and shared-domain API. | **PARTIAL** — broad implementation exists. GAP-01 method-level and persisted actor/resource cross-product evidence remains OPEN; current candidate CI evidence is pending. |
-| **B — Vendor marketplace and customer identity** | Platform-selected active seller, public seller/catalog server checks, global customer identity and portal, tenant-private customer relationships/CRM, vendor-owned products and solar packages. | **PARTIAL** — implementation is present; exact-candidate backend/frontend verification remains pending. Seller selection is not client-controlled. |
-| **C — Commercial transactions and POS** | One-vendor cart and checkout, vendor-owned orders/payments, connected-mode walk-in POS, register/cashier sessions, SKU/barcode search, price/tax snapshots, draft reservations, idempotency, cash/external-tender state controls, receipts, POS returns/refunds and shared stock concurrency. | **PARTIAL** — feature coverage is substantial. E2E-dependent POS acceptance is PENDING / NOT EXECUTED. Tax/credit-note issuance, paid-sale reversal policy and provider production support remain approval-gated. Split-tender refunds are BLOCKED. |
-| **D — SaaS billing and operations** | Separate platform subscription billing records, plan/entitlement and grace/suspension lifecycle, inventory/fulfilment, shipment, installation, warranty/service, reporting, notifications and audit modules. | **PARTIAL** — implementation exists, but complete Release D acceptance and exact-candidate regression evidence are not certified; operational production SLO/DR and repository governance remain open. |
+| **A — Foundation** | Spring Security/JWT actor contexts, persisted vendor membership and permissions, tenant ownership constraints, Flyway baseline and versioned POS migrations, audit and shared-domain API. | **PARTIAL** — exact-head H2/MySQL 8.4 and frontend CI passed on `563ff0712a99ad776176b035c434e2f3cce17109`; GAP-01 method-level and persisted actor/resource cross-product evidence remains OPEN. |
+| **B — Vendor marketplace and customer identity** | Platform-selected active seller, public seller/catalog server checks, global customer identity and portal, tenant-private customer relationships/CRM, vendor-owned products and solar packages. | **PARTIAL** — implementation is present and exact-head backend/frontend CI passed on `563ff0712a99ad776176b035c434e2f3cce17109`; wider Release B acceptance remains governed by the documented evidence and approval gates. Seller selection is not client-controlled. |
+| **C — Commercial transactions and POS** | One-vendor cart and checkout, vendor-owned orders/payments, connected-mode walk-in POS, register/cashier sessions, SKU/barcode search, price/tax snapshots, draft reservations, idempotency, cash/external-tender state controls, receipts, POS returns/refunds and shared stock concurrency. | **PARTIAL** — exact-head backend H2/MySQL 8.4 and frontend CI passed; Browser E2E remains PENDING / NOT EXECUTED. Tax/credit-note issuance, paid-sale reversal policy and provider production support remain approval-gated. Split-tender refunds are BLOCKED. |
+| **D — SaaS billing and operations** | Separate platform subscription billing records, plan/entitlement and grace/suspension lifecycle, inventory/fulfilment, shipment, installation, warranty/service, reporting, notifications and audit modules. | **PARTIAL** — exact-head H2/MySQL 8.4 and frontend regression lanes passed, but complete Release D acceptance is not certified; operational production SLO/DR and repository governance remain open. |
 
 This assessment is not a claim that every public service method, selector or lifecycle combination has been manually audited. The documented authorization inventories define the remaining proof required.
 
@@ -57,7 +57,7 @@ if: ${{ vars.RUN_BROWSER_E2E == 'true' }}
 - Existing Playwright specs, configuration, dependencies, disposable MySQL 8.4 Compose stack, browser installation, reports, artifacts and teardown steps remain in the repository and workflow.
 - Re-enable by setting the repository Actions variable `RUN_BROWSER_E2E` to the string `true`. When unset or any other value, GitHub Actions skips this job.
 - A skipped job is not a pass. POS/browser-dependent acceptance remains unverified until the job runs and passes on the exact candidate SHA.
-- Prior run evidence on commit `f514f14577ef58276f879f421eaee32026573c52` (run [#49552957904](https://github.com/rambrij/solar-energy-platform/actions/runs/49552957904)) is historical evidence for that different commit only; it does not verify this branch.
+- Latest exact-head CI run [#49813078776](https://github.com/rambrij/solar-energy-platform/actions/runs/49813078776) passed on `563ff0712a99ad776176b035c434e2f3cce17109`: H2 1,485 tests (15 skips), MySQL 8.4 1,485 tests (no skips), frontend 92 test files plus production build, MySQL backup/restore verification and P0-06/P0-07 runtime evidence. Browser E2E was skipped and remains **PENDING / NOT EXECUTED**.
 
 ## 5. GAP and approval register
 
@@ -91,20 +91,21 @@ These are recorded as approval or operational gates, not COMPLETE features.
 
 ## 7. Tests and exact-head evidence
 
-**Exact candidate:** `23a1daa9e9f35a37ab3fd5e5a55996b1e58289ba`  
-**GitHub Actions:** [run #49639342358](https://github.com/rambrij/solar-energy-platform/actions/runs/49639342358) — **PASS** for frontend, backend H2 and backend MySQL 8.4.
+**Exact candidate:** `563ff0712a99ad776176b035c434e2f3cce17109`  
+**GitHub Actions:** [run #49813078776](https://github.com/rambrij/solar-energy-platform/actions/runs/49813078776) — **PASS** for backend H2, backend MySQL 8.4 and frontend.
 
-- Backend H2: 1,472 tests, 0 failures, 0 errors, 13 skipped.
-- Backend MySQL 8.4: 1,472 tests, 0 failures, 0 errors, 0 skipped.
-- Frontend: 91 test files and 575 tests passed; `npm run build` passed.
-- Dedicated P0-06 Platform Support persisted grant/revoke acceptance: PASS on H2 and MySQL 8.4. Grant and revoke audit assertions, expiry/scope behavior and idempotent revoke are covered by the dedicated acceptance fixture.
-- MySQL 8.4 backup/restore: PASS; 132 tables restored into a separate disposable schema.
-- Runtime authorization report (both database lanes): 216/216 declared actor scenarios; 265 anonymous-route checks; 264 missing-permission checks; 144 persisted-actor endpoint checks passed. No protected route was reported without persisted-actor authorization evidence.
-- Browser E2E: **PENDING / NOT EXECUTED**. The workflow correctly skipped Playwright because the repository Actions variable `RUN_BROWSER_E2E` was not set to `true`. A skipped job is not a pass.
-- The H2 suite has 13 skipped tests; the MySQL suite has none. Database-specific migration tests intentionally skipped by their H2 guards remain separately exercised on MySQL 8.4.
-- Local test execution is not claimed. The evidence above is from the hosted GitHub Actions run and applies only to the exact candidate SHA stated above.
+- Backend H2: 1,485 tests, 0 failures, 0 errors, 15 skipped.
+- Backend MySQL 8.4: 1,485 tests, 0 failures, 0 errors, 0 skipped.
+- Procurement suite on MySQL: authorization boundary 3/3, lifecycle 5/5, MySQL integration 2/2.
+- Frontend: 92 test files passed; `ProcurementManagement.test.tsx` passed all 5 tests; `npm run build` passed.
+- P0-06 Platform Support grant/revoke acceptance passed on H2 and MySQL 8.4. MySQL 8.4 backup/restore verification also passed.
+- Runtime authorization report: 220/220 actor scenarios, 282 anonymous-route checks, 281 missing-permission HTTP checks, 146 persisted-actor endpoint checks and 18/18 P0-07 actor-context cases passed; zero protected routes were reported without persisted-actor authorization evidence.
+- Browser E2E: **PENDING / NOT EXECUTED**. Playwright was skipped because `RUN_BROWSER_E2E` was not set to `true`. A skipped job is not a pass.
+- The H2 suite's 15 skips include database-specific cases guarded for MySQL; the MySQL suite ran without skips.
+- Evidence above is from hosted GitHub Actions and applies only to the exact candidate SHA stated above. The run verifies the automated backend/frontend lanes, not every release acceptance gate.
 
-This green CI run resolves the previously failing inventory boundary assertion and verifies the current application/backend/frontend lanes. It does **not** complete GAP-01's exhaustive direct-service and persisted selector cross-product, Browser E2E acceptance, manual accessibility review, production load/DR, legal/tax/provider approvals or business-policy decisions.
+This green CI run verifies the latest branch-head regression lanes, including the procurement UI and MySQL warehouse-receipt integration coverage. It does **not** complete GAP-01's exhaustive direct-service and persisted selector cross-product, Browser E2E acceptance, manual accessibility review, production load/DR, legal/tax/provider approvals or business-policy decisions.
+
 ## 8. Decision and scope record
 
 - Preserve the Platform Super Admin-selected single active online vendor. Every unselected vendor remains POS-only.
@@ -152,3 +153,11 @@ This green CI run resolves the previously failing inventory boundary assertion a
 - GAP-01 remains IN PROGRESS; Browser E2E remains **PENDING / NOT EXECUTED**.
 
 - The immediately preceding candidate run #49643399824 exposed a documentation-only selector row-number regression; the existing row 54/55 contract was restored before the green #49644293574 run. No production permissions or policy were changed.
+
+
+## 9.5 Supplier and purchase-order management verification — 2026-12-16
+
+- The supplier and purchase-order workflows reuse the existing tenant-owned supplier/product catalogue, persisted permission model, maker-checker lifecycle, audit trail and stock-receiving services. No new permission family, migration, API contract or parallel stock ledger was introduced in this increment.
+- The warehouse-receipt MySQL acceptance test invokes the actual `StockReceivingService` and `WarehouseInventoryService`. It asserts no stock movement during PO intent transitions; a partial receipt posts the warehouse balance; idempotent replay does not double-post; over-receipt is rejected; and the final receipt closes the PO. A JDBC-backed test adapter behind `StockReceiptRepository` supplies the `inventory_receipts` persistence for this test, so the evidence is not overstated as production-repository coverage.
+- The procurement UI now moves initial keyboard focus into the supplier form, purchase-order form and receipt line selector when those forms open. Tests confirm that receipt controls require both `PURCHASE_ORDER_RECEIVE` and `INVENTORY_RECEIVE`; this does not replace the remaining manual keyboard and screen-reader review.
+- Exact-head CI passed in run [#49813078776](https://github.com/rambrij/solar-energy-platform/actions/runs/49813078776) on `563ff0712a99ad776176b035c434e2f3cce17109`. Browser E2E remains **PENDING / NOT EXECUTED** and GAP-01 remains **OPEN**.

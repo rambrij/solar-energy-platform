@@ -1,5 +1,23 @@
 # Implementation validation history
 
+
+## Latest exact-head CI validation — 2026-12-16
+
+Run [#49813078776](https://github.com/rambrij/solar-energy-platform/actions/runs/49813078776) completed successfully for exact branch-head commit `563ff0712a99ad776176b035c434e2f3cce17109` on `feature/commercial-mvp-pos-implementation`.
+
+| Job / gate | Result |
+|---|---|
+| Backend H2 | **PASS** — 1,485 tests, 0 failures, 0 errors, 15 skipped; `BUILD SUCCESS`. The two MySQL-only cases in `ProcurementServiceMysqlIntegrationTest` are intentionally skipped under H2. |
+| Backend MySQL 8.4 | **PASS** — 1,485 tests, 0 failures, 0 errors, 0 skipped; `BUILD SUCCESS`. Procurement authorization boundary: 3/3; lifecycle: 5/5; MySQL integration: 2/2. |
+| Frontend | **PASS** — 92 test files passed; `ProcurementManagement.test.tsx` passed all 5 tests; `npm run build` succeeded. |
+| MySQL 8.4 backup / restore | **PASS** — workflow verification step succeeded. |
+| P0-06 / P0-07 runtime authorization evidence | **PASS** — H2 and MySQL lanes completed; runtime report recorded 220/220 actor scenarios, 282 anonymous-route checks, 281 missing-permission HTTP checks, 146 persisted-actor endpoint checks, 18/18 P0-07 actor-context cases and 0 protected routes without persisted-actor authorization evidence. |
+| Browser E2E (Playwright / MySQL 8.4) | **SKIPPED** — explicit opt-in remains disabled; this is not a pass. |
+
+The MySQL procurement integration suite includes the warehouse-receipt case that uses the actual `StockReceivingService` and `WarehouseInventoryService` for inventory posting, with a JDBC-backed test adapter for receipt persistence. The frontend procurement tests verify initial focus on supplier/PO/receipt controls and the combined persisted receipt-permission requirement.
+
+**Acceptance qualification:** this exact-head CI pass does not close GAP-01 / P0-02 (the exhaustive persisted actor, role, tenant, branch, assigned-resource, selector, operation and lifecycle cross-product plus the remaining direct-denial/trusted-caller review). Browser E2E remains **PENDING / NOT EXECUTED**; manual keyboard/screen-reader review, legal/tax/provider approvals, production load/recovery/availability evidence and repository branch-protection administration remain separate release gates. No source-of-truth requirements, API contracts, permission grants or migrations were changed by this test/UI-focus increment.
+
 ## Latest completed full-pipeline validation — 2026-12-14
 
 Run [49223279392](https://github.com/rambrij/solar-energy-platform/actions/runs/49223279392) completed successfully on exact code/test commit `eb48ff14eee59fd3d430c78f709c6c68663bb26f`.
@@ -35,12 +53,12 @@ Run [46300249738](https://github.com/rambrij/solar-energy-platform/actions/runs/
 
 The report generator also recorded 52/52 P0-06 actor scenarios passing, 256/256 missing-permission HTTP checks passing, 142/142 persisted actor endpoint checks passing and zero protected routes without persisted actor authorization evidence.
 
-The branch head has since advanced through documentation corrections and a one-line cleanup removing an unnecessary `?? '/vendor'` fallback after `vendorWorkspacePath` was made total. Recheck the latest GitHub Actions run for the current branch head before describing that head as CI-verified; the run recorded above is the latest completed full-pipeline result at the earlier snapshot.
+At that historical point, run [46300249738](https://github.com/rambrij/solar-energy-platform/actions/runs/46300249738) was the latest full-pipeline validation for the earlier snapshot. The exact current branch-head CI result is recorded at the top of this document.
 
 ---
 
 
-This document is a validation history, not a live status dashboard. The early 297-backend / 266-frontend counts below are historical baseline measurements and are not current suite totals. The latest completed full-pipeline run recorded here is run [46300249738](https://github.com/rambrij/solar-energy-platform/actions/runs/46300249738) on snapshot commit `d852831afee1070fa5d2d8a99224ac769f9f2572`. The subsequent branch-head documentation and redundant-fallback cleanup commits are still awaiting their own CI run; do not treat this older run as a pass for the current branch head.
+This document is a validation history, not a live status dashboard. The early 297-backend / 266-frontend counts below are historical baseline measurements and are not current suite totals. Run [46300249738](https://github.com/rambrij/solar-energy-platform/actions/runs/46300249738) on `d852831afee1070fa5d2d8a99224ac769f9f2572` is historical evidence for that earlier snapshot; the latest exact-head CI result is recorded at the top of this document. Do not attribute the older run's results to the current branch head.
 
 | Command executed from repository root | Actual result |
 | --- | --- |

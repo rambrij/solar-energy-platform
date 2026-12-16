@@ -1,11 +1,14 @@
 -- Supplier and purchase-order domain. Purchase orders are procurement intent only;
 -- existing stock balances change solely through an accepted inventory receipt.
 ALTER TABLE inventory_receipts
-  ADD COLUMN location_type VARCHAR(16) NOT NULL DEFAULT 'BRANCH',
-  ADD COLUMN warehouse_id BIGINT NULL,
+  ADD COLUMN location_type VARCHAR(16) NOT NULL DEFAULT 'BRANCH';
+ALTER TABLE inventory_receipts
+  ADD COLUMN warehouse_id BIGINT NULL;
+ALTER TABLE inventory_receipts
   ADD CONSTRAINT fk_inventory_receipts_warehouse
     FOREIGN KEY (tenant_id,branch_id,warehouse_id)
-    REFERENCES warehouses (tenant_id,branch_id,id),
+    REFERENCES warehouses (tenant_id,branch_id,id);
+ALTER TABLE inventory_receipts
   ADD CONSTRAINT chk_inventory_receipt_location CHECK (
     (location_type='BRANCH' AND warehouse_id IS NULL)
     OR (location_type='WAREHOUSE' AND warehouse_id IS NOT NULL)

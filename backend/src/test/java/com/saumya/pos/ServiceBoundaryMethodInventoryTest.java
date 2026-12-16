@@ -7436,4 +7436,70 @@ class ServiceBoundaryMethodInventoryTest {
     }
 
 
+
+    @Test
+    void returnAuditAndRefundReportMethodsProveEachPermissionIndependently() throws Exception {
+        Path inventory = locateInventory();
+        Path repositoryRoot = inventory.getParent().getParent().getParent();
+        Path testRoot = repositoryRoot.resolve("backend/src/test/java");
+        Path matrix = inventory.getParent().resolve("GAP-01_AUTHORIZATION_MATRIX.md");
+        Path auditFile = testRoot.resolve("com/saumya/pos/ReturnAuditServiceTest.java");
+        Path reportFile = testRoot.resolve("com/saumya/pos/RefundReportServiceTest.java");
+        assertThat(auditFile).isRegularFile();
+        assertThat(reportFile).isRegularFile();
+        assertThat(matrix).isRegularFile();
+
+        String auditSource = Files.readString(auditFile);
+        String reportSource = Files.readString(reportFile);
+        String auditDenial = referencedTestBody(auditSource,
+            "eachRequiredReturnAuditPermissionIsIndependentlyMandatoryBeforeCaseOrEventRead");
+        String reportDenial = referencedTestBody(reportSource,
+            "eachRequiredRefundReportPermissionIsIndependentlyMandatoryBeforeAggregateReads");
+
+        assertThat(auditDenial).contains(
+            "List.of(\"POS_VIEW\",\"POS_RETURN_VIEW\",\"POS_RETURN_AUDIT_VIEW\")",
+            "service.history(", "missingPermissions=Set.of(missing)",
+            "e.getStatusCode().value()).isEqualTo(403)",
+            "caseReads).isZero()", "eventReads).isZero()", "assignedScopeChecks).isZero()");
+        assertThat(reportDenial).contains(
+            "List.of(\"POS_VIEW\",\"POS_REPORT_VIEW\",\"POS_REFUND_VIEW\")",
+            "service.report(", "missingPermissions=Set.of(missing)",
+            "e.getStatusCode().value()).isEqualTo(403)",
+            "reads).isZero()", "assignedScopeChecks).isZero()");
+
+        List<String> rows = Files.readAllLines(matrix);
+        int start = rows.indexOf("## 5. Method-level evidence crosswalk");
+        int end = rows.indexOf("## 6. INV-SVC-008 method-level acceptance rules");
+        assertThat(start).isGreaterThanOrEqualTo(0);
+        assertThat(end).isGreaterThan(start);
+        String tick = String.valueOf((char) 96);
+        String auditRow = rows.subList(start, end).stream()
+            .filter(line -> line.startsWith("| " + tick + "ReturnAuditService#history" + tick))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing ReturnAuditService#history row"));
+        String reportRow = rows.subList(start, end).stream()
+            .filter(line -> line.startsWith("| " + tick + "RefundReportService#report" + tick))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing RefundReportService#report row"));
+        assertThat(auditRow).contains(
+            "ReturnAuditServiceTest#eachRequiredReturnAuditPermissionIsIndependentlyMandatoryBeforeCaseOrEventRead");
+        assertThat(reportRow).contains(
+            "RefundReportServiceTest#eachRequiredRefundReportPermissionIsIndependentlyMandatoryBeforeAggregateReads");
+
+        List<String> inventoryLines = Files.readAllLines(inventory);
+        String auditComponent = inventoryLines.stream()
+            .filter(line -> line.startsWith("| ReturnAuditService |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing ReturnAuditService inventory row"));
+        String reportComponent = inventoryLines.stream()
+            .filter(line -> line.startsWith("| RefundReportService |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing RefundReportService inventory row"));
+        assertThat(auditComponent).contains(
+            "ReturnAuditServiceTest#eachRequiredReturnAuditPermissionIsIndependentlyMandatoryBeforeCaseOrEventRead");
+        assertThat(reportComponent).contains(
+            "RefundReportServiceTest#eachRequiredRefundReportPermissionIsIndependentlyMandatoryBeforeAggregateReads");
+        assertThat(rows).anyMatch(line -> line.startsWith("| " + tick + "EVID-080" + tick)
+            && line.contains("ReturnAuditServiceTest#eachRequiredReturnAuditPermissionIsIndependentlyMandatoryBeforeCaseOrEventRead"));
+        assertThat(rows).anyMatch(line -> line.startsWith("| " + tick + "EVID-079" + tick)
+            && line.contains("RefundReportServiceTest#eachRequiredRefundReportPermissionIsIndependentlyMandatoryBeforeAggregateReads"));
+    }
+
+
 }

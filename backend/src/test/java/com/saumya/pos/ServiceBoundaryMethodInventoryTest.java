@@ -1390,7 +1390,11 @@ class ServiceBoundaryMethodInventoryTest {
             source, "eligibilityRequiresReturnViewAndCreatePermissionsIndependentlyBeforeScopeOrSaleRead");
         String createDenial = referencedTestBody(
             source, "createRequiresReturnViewAndCreatePermissionsIndependentlyBeforeAnyWrite");
-        String permissionsWithout = referencedTestBody(source, "withoutPermission");
+        int permissionsWithoutStart = source.indexOf("private static Set<String> withoutPermission(");
+        int fixtureStart = source.indexOf("private static BoundaryFixture fixture(", permissionsWithoutStart);
+        assertThat(permissionsWithoutStart).isGreaterThanOrEqualTo(0);
+        assertThat(fixtureStart).isGreaterThan(permissionsWithoutStart);
+        String permissionsWithout = source.substring(permissionsWithoutStart, fixtureStart);
         String noCollaboratorAccess = referencedTestBody(source, "verifyNoCollaboratorInteractions");
         assertThat(denial)
             .contains("assertDenied(",

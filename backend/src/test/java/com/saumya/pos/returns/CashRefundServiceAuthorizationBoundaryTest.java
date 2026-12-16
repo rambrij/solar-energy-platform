@@ -119,7 +119,7 @@ class CashRefundServiceAuthorizationBoundaryTest {
             var boundary = fixture(withoutPermission(viewGrants, missing));
             assertDenied(() -> boundary.service().get("refund-1"));
             assertDenied(() -> boundary.service().byReturn("return-1"));
-            assertDenied(boundary.service()::list);
+            assertDenied(() -> boundary.service().list());
             assertDenied(() -> boundary.service().copy("refund-1"));
             verifyNoCollaborators(boundary);
         }

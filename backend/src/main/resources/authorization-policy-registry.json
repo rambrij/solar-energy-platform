@@ -1,5 +1,5 @@
 {
-  "version": 4,
+  "version": 5,
   "description": "Canonical assignable permission catalogue and endpoint inventory. Warehouse and transfer operations implement the existing SRS INVENTORY_TRANSFER permission; the same JSON resource drives backend registries, Flyway catalogue constraints, frontend checks and traceability tests.",
   "vendorPermissions": [
     "CATALOG_PROMOTION_MANAGE",
@@ -56,6 +56,14 @@
     "PRODUCT_CREATE",
     "PRODUCT_UPDATE",
     "PRODUCT_VIEW",
+    "PURCHASE_ORDER_APPROVE",
+    "PURCHASE_ORDER_CANCEL",
+    "PURCHASE_ORDER_CREATE",
+    "PURCHASE_ORDER_ORDER",
+    "PURCHASE_ORDER_RECEIVE",
+    "PURCHASE_ORDER_SUBMIT",
+    "PURCHASE_ORDER_UPDATE",
+    "PURCHASE_ORDER_VIEW",
     "RETURN_APPROVE",
     "RETURN_VIEW",
     "ROLE_ASSIGN",
@@ -69,6 +77,8 @@
     "SERVICE_VIEW",
     "SHIPMENT_UPDATE",
     "SHIPMENT_VIEW",
+    "SUPPLIER_MANAGE",
+    "SUPPLIER_VIEW",
     "TENANT_PROFILE_UPDATE",
     "TENANT_PROFILE_VIEW",
     "USER_CREATE",
@@ -373,6 +383,24 @@
       "allOf": [
         "CUSTOMER"
       ]
+    },
+    "supplier-management": {
+      "anyOf": [
+        "SUPPLIER_MANAGE",
+        "SUPPLIER_VIEW"
+      ]
+    },
+    "purchase-order-management": {
+      "anyOf": [
+        "PURCHASE_ORDER_VIEW",
+        "PURCHASE_ORDER_CREATE",
+        "PURCHASE_ORDER_UPDATE",
+        "PURCHASE_ORDER_SUBMIT",
+        "PURCHASE_ORDER_APPROVE",
+        "PURCHASE_ORDER_ORDER",
+        "PURCHASE_ORDER_RECEIVE",
+        "PURCHASE_ORDER_CANCEL"
+      ]
     }
   },
   "controllerPolicies": {
@@ -442,7 +470,8 @@
     "WarehouseInventoryController": "VENDOR_INVENTORY_TRANSFER_AND_VIEW",
     "OnlineOrderController": "Customer-owned delivered paid online orders; authenticated tenant-scoped vendor review and return-window configuration; no refunds or inventory mutations",
     "ServiceSlaEscalationController": "VENDOR_TENANT_SERVICE_SLA_ESCALATION_POLICY_AND_ACKNOWLEDGEMENT_SCOPE",
-    "VendorCustomerPurchaseHistoryController": "VENDOR_CUSTOMER_PURCHASE_HISTORY_SCOPE; existing consented relationship under active tenant; CUSTOMER_RELATION_VIEW and POS_REPORT_VIEW"
+    "VendorCustomerPurchaseHistoryController": "VENDOR_CUSTOMER_PURCHASE_HISTORY_SCOPE; existing consented relationship under active tenant; CUSTOMER_RELATION_VIEW and POS_REPORT_VIEW",
+    "ProcurementController": "VENDOR_TENANT_SUPPLIER_AND_PURCHASE_ORDER_SCOPE; server-derived tenant/branch/actor; persisted operation permissions; independent approval; receipt delegated to inventory receiving"
   },
   "customerPermissions": [
     "CUSTOMER"
@@ -1169,6 +1198,106 @@
       "test": "ProductAdminControllerAuthorizationTest; PosTest#p006EveryApplicableLiveEndpointExecutesWithMatchingPersistedActor"
     },
     {
+      "permission": "PURCHASE_ORDER_APPROVE",
+      "status": "IMPLEMENTED",
+      "actor": "VENDOR",
+      "endpoint": "POST /api/v1/vendor/purchase-orders/{id}/approve",
+      "service": "ProcurementService",
+      "scope": "Authenticated tenant/branch; SUBMITTED to APPROVED only; approver must differ from creator and submitter; version lock; immutable audit.",
+      "ui": "Vendor Workspace > Approve (maker-checker)",
+      "test": "ProcurementServiceAuthorizationBoundaryTest; ProcurementServiceLifecycleTest"
+    },
+    {
+      "permission": "PURCHASE_ORDER_CANCEL",
+      "status": "IMPLEMENTED",
+      "actor": "VENDOR",
+      "endpoint": "POST /api/v1/vendor/purchase-orders/{id}/cancel",
+      "service": "ProcurementService",
+      "scope": "Authenticated tenant/branch; DRAFT/SUBMITTED/APPROVED only (before ORDERED); required reason, version lock and immutable audit.",
+      "ui": "Vendor Workspace > Cancel",
+      "test": "ProcurementServiceAuthorizationBoundaryTest; ProcurementServiceLifecycleTest"
+    },
+    {
+      "permission": "PURCHASE_ORDER_CREATE",
+      "status": "IMPLEMENTED",
+      "actor": "VENDOR",
+      "endpoint": "POST /api/v1/vendor/purchase-orders",
+      "service": "ProcurementService",
+      "scope": "Authenticated membership tenant and branch; active supplier, mapped same-tenant products and active same-branch warehouse; no inventory mutation.",
+      "ui": "Vendor Workspace > Create Purchase Order",
+      "test": "ProcurementServiceAuthorizationBoundaryTest; ProcurementServiceLifecycleTest"
+    },
+    {
+      "permission": "PURCHASE_ORDER_ORDER",
+      "status": "IMPLEMENTED",
+      "actor": "VENDOR",
+      "endpoint": "POST /api/v1/vendor/purchase-orders/{id}/order",
+      "service": "ProcurementService",
+      "scope": "Authenticated tenant/branch; APPROVED to ORDERED only; immutable audit; no supplier portal or external integration.",
+      "ui": "Vendor Workspace > Mark Ordered",
+      "test": "ProcurementServiceAuthorizationBoundaryTest; ProcurementServiceLifecycleTest"
+    },
+    {
+      "permission": "PURCHASE_ORDER_RECEIVE",
+      "status": "IMPLEMENTED",
+      "actor": "VENDOR",
+      "endpoint": "POST /api/v1/vendor/purchase-orders/{id}/receipts",
+      "service": "ProcurementService",
+      "scope": "Authenticated tenant/branch plus INVENTORY_RECEIVE; ORDERED/PARTIALLY_RECEIVED only; PO/line row locks, idempotency hash, exact outstanding quantity; delegated existing StockReceivingService receipt.",
+      "ui": "Vendor Workspace > Receive Items",
+      "test": "ProcurementServiceAuthorizationBoundaryTest; ProcurementServiceLifecycleTest; StockReceivingServiceTest; WarehouseInventoryServiceLifecycleTest"
+    },
+    {
+      "permission": "PURCHASE_ORDER_SUBMIT",
+      "status": "IMPLEMENTED",
+      "actor": "VENDOR",
+      "endpoint": "POST /api/v1/vendor/purchase-orders/{id}/submit",
+      "service": "ProcurementService",
+      "scope": "Authenticated tenant/branch; DRAFT to SUBMITTED only; version lock; submitter identity snapshotted; no stock change.",
+      "ui": "Vendor Workspace > Submit",
+      "test": "ProcurementServiceAuthorizationBoundaryTest; ProcurementServiceLifecycleTest"
+    },
+    {
+      "permission": "PURCHASE_ORDER_UPDATE",
+      "status": "IMPLEMENTED",
+      "actor": "VENDOR",
+      "endpoint": "PUT /api/v1/vendor/purchase-orders/{id}",
+      "service": "ProcurementService",
+      "scope": "Authenticated tenant/branch; DRAFT only; version-checked update; same-tenant supplier and product mapping; immutable before/after audit.",
+      "ui": "Vendor Workspace > Edit Draft Purchase Order",
+      "test": "ProcurementServiceAuthorizationBoundaryTest; ProcurementServiceLifecycleTest"
+    },
+    {
+      "permission": "PURCHASE_ORDER_VIEW",
+      "status": "IMPLEMENTED",
+      "actor": "VENDOR",
+      "endpoint": "GET /api/v1/vendor/purchase-orders; GET /api/v1/vendor/purchase-orders/{id}",
+      "service": "ProcurementService",
+      "scope": "Authenticated membership tenant and assigned branch; every PO selector is constrained by tenant_id and branch_id.",
+      "ui": "Vendor Workspace > Purchase Orders list/detail and audit history",
+      "test": "ProcurementServiceAuthorizationBoundaryTest; ProcurementServiceLifecycleTest; PosTest#p006EveryApplicableLiveEndpointExecutesWithMatchingPersistedActor"
+    },
+    {
+      "permission": "RETURN_APPROVE",
+      "status": "IMPLEMENTED",
+      "actor": "VENDOR",
+      "endpoint": "POST /api/v1/vendor/online-returns/{id}/decision; PUT /api/v1/vendor/online-returns/policy",
+      "service": "OnlineReturnService",
+      "scope": "Tenant-qualified lock, optimistic version and append-only event; no payment or stock mutation",
+      "ui": "Vendor workspace > Online Returns",
+      "test": "OnlineReturnControllerAuthorizationTest"
+    },
+    {
+      "permission": "RETURN_VIEW",
+      "status": "IMPLEMENTED",
+      "actor": "VENDOR",
+      "endpoint": "GET /api/v1/vendor/online-returns; GET /api/v1/vendor/online-returns/policy",
+      "service": "OnlineReturnService",
+      "scope": "Authenticated tenant only; private review reason excluded from customer response",
+      "ui": "Vendor workspace > Online Returns",
+      "test": "OnlineReturnControllerAuthorizationTest"
+    },
+    {
       "permission": "ROLE_ASSIGN",
       "status": "IMPLEMENTED",
       "actor": "VENDOR",
@@ -1279,6 +1408,26 @@
       "test": "ShipmentServiceAuthorizationBoundaryTest; ShipmentControllerAuthorizationTest"
     },
     {
+      "permission": "SUPPLIER_MANAGE",
+      "status": "IMPLEMENTED",
+      "actor": "VENDOR",
+      "endpoint": "POST /api/v1/vendor/suppliers; PUT /api/v1/vendor/suppliers/{id}; PATCH /api/v1/vendor/suppliers/{id}/status; POST /api/v1/vendor/suppliers/{id}/products",
+      "service": "ProcurementService",
+      "scope": "Authenticated membership tenant and actor; optimistic supplier version; product mapping must resolve to the same tenant; immutable supplier audit.",
+      "ui": "Vendor Workspace > Add/Edit Supplier and SKU mapping",
+      "test": "ProcurementServiceAuthorizationBoundaryTest; ProcurementServiceLifecycleTest; PosTest#p006EveryApplicableLiveEndpointExecutesWithMatchingPersistedActor"
+    },
+    {
+      "permission": "SUPPLIER_VIEW",
+      "status": "IMPLEMENTED",
+      "actor": "VENDOR",
+      "endpoint": "GET /api/v1/vendor/suppliers; GET /api/v1/vendor/suppliers/{id}; GET /api/v1/vendor/suppliers/{id}/products; GET /api/v1/vendor/suppliers/{id}/audit",
+      "service": "ProcurementService",
+      "scope": "Authenticated membership tenant; supplier and supplier-product reads are tenant-qualified; internal notes and tax identifiers are restricted to the vendor supplier permission.",
+      "ui": "Vendor Workspace > Suppliers directory and detail",
+      "test": "ProcurementServiceAuthorizationBoundaryTest; ProcurementServiceLifecycleTest; PosTest#everyProtectedControllerRouteRejectsAnonymousHttpRequests"
+    },
+    {
       "permission": "TENANT_PROFILE_UPDATE",
       "status": "IMPLEMENTED",
       "actor": "VENDOR",
@@ -1337,26 +1486,6 @@
       "scope": "One tenant; employee branch and register assignments remain additional controls",
       "ui": "Vendor workspace > Access administration > employee lifecycle",
       "test": "VendorRoleControllerAuthorizationTest; VendorRoleServiceAuthorizationBoundaryTest; PosTest#p006EveryApplicableLiveEndpointExecutesWithMatchingPersistedActor"
-    },
-    {
-      "permission": "RETURN_VIEW",
-      "status": "IMPLEMENTED",
-      "actor": "VENDOR",
-      "endpoint": "GET /api/v1/vendor/online-returns; GET /api/v1/vendor/online-returns/policy",
-      "service": "OnlineReturnService",
-      "scope": "Authenticated tenant only; private review reason excluded from customer response",
-      "ui": "Vendor workspace > Online Returns",
-      "test": "OnlineReturnControllerAuthorizationTest"
-    },
-    {
-      "permission": "RETURN_APPROVE",
-      "status": "IMPLEMENTED",
-      "actor": "VENDOR",
-      "endpoint": "POST /api/v1/vendor/online-returns/{id}/decision; PUT /api/v1/vendor/online-returns/policy",
-      "service": "OnlineReturnService",
-      "scope": "Tenant-qualified lock, optimistic version and append-only event; no payment or stock mutation",
-      "ui": "Vendor workspace > Online Returns",
-      "test": "OnlineReturnControllerAuthorizationTest"
     }
   ],
   "frontendPlatformPages": {
@@ -1410,8 +1539,12 @@
   "approvedPermissionRefinements": [
     {
       "id": "POS_SESSION_OPEN_MULTIPLE",
-      "parentSrsPermissions": ["POS_SESSION_OPEN"],
-      "sourceSections": ["SRS/HLD POS-020"],
+      "parentSrsPermissions": [
+        "POS_SESSION_OPEN"
+      ],
+      "sourceSections": [
+        "SRS/HLD POS-020"
+      ],
       "rationale": "Separately authorize multiple active registers for the same cashier."
     },
     {

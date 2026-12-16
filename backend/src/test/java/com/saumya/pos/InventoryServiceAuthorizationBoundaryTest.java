@@ -148,21 +148,21 @@ class InventoryServiceAuthorizationBoundaryTest {
             balances, reservations, dispositions, issues, events,
             authorization, customers, orders, approvedReturns);
 
-        unavailable(() -> service.reserve(92001L, 92002L, 92003L, 1,
-            "foreign-online-order", Instant.parse("2026-12-09T00:00:00Z")));
-        unavailable(() -> service.release(92001L, "foreign-online-order"));
-        unavailable(() -> service.consume(92001L, "foreign-online-order"));
+        assertThatThrownBy(() -> service.reserve(92001L, 92002L, 92003L, 1,
+                "foreign-online-order", Instant.parse("2026-12-09T00:00:00Z")))
+            .isInstanceOfSatisfying(ResponseStatusException.class,
+                error -> assertThat(error.getStatusCode().value()).isEqualTo(404));
+        assertThatThrownBy(() -> service.release(92001L, "foreign-online-order"))
+            .isInstanceOfSatisfying(ResponseStatusException.class,
+                error -> assertThat(error.getStatusCode().value()).isEqualTo(404));
+        assertThatThrownBy(() -> service.consume(92001L, "foreign-online-order"))
+            .isInstanceOfSatisfying(ResponseStatusException.class,
+                error -> assertThat(error.getStatusCode().value()).isEqualTo(404));
 
         verify(customers, times(3)).resolve("buyer");
         verify(orders, times(3)).findByTenantIdAndId(92001L, "foreign-online-order");
         verifyNoInteractions(
             balances, reservations, dispositions, issues, events, approvedReturns);
-    }
-
-    private static void unavailable(org.assertj.core.api.ThrowableAssert.ThrowingCallable operation) {
-        assertThatThrownBy(operation)
-            .isInstanceOfSatisfying(ResponseStatusException.class,
-                error -> org.assertj.core.api.Assertions.assertThat(error.getStatusCode().value()).isEqualTo(404));
     }
 
     private static void denied(org.assertj.core.api.ThrowableAssert.ThrowingCallable operation) {

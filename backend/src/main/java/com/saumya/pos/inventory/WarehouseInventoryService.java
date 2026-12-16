@@ -616,6 +616,26 @@ public class WarehouseInventoryService {
             quantity,context.tenantId(),branch,product);
         events.publishEvent(new StockAvailabilityChanged(context.tenantId(),branch,product,rows.getFirst()[0]-rows.getFirst()[1]+quantity));
     }
+    /**
+     * Inventory-owned inbound warehouse credit. Only StockReceivingService calls this
+     * after it has validated an idempotent receipt command and serial-tracking requirements.
+     */
+    int receiveInbound(long tenant,long branch,long warehouse,long product,int quantity) {
+        var context=actor("INVENTORY_RECEIVE");
+        context.requireTenant(tenant);
+        context.requireBranch(branch);
+        if(quantity<1||quantity>1000000||product<1)
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                "Valid warehouse receipt quantity and product are required");
+        lockTenant(context);
+        requireWarehouse(context,warehouse,branch,true);
+        creditWarehouse(context,warehouse,product,quantity);
+        return jdbc.queryForObject("""
+            SELECT on_hand-reserved-damaged FROM warehouse_inventory
+            WHERE tenant_id=? AND warehouse_id=? AND product_id=?
+            """,Integer.class,tenant,warehouse,product);
+    }
+
     private void creditWarehouse(AuthorizationContext.Context context,long warehouse,long product,int quantity) {
         lockActiveWarehouse(context,warehouse);
         var rows=jdbc.query("SELECT on_hand FROM warehouse_inventory WHERE tenant_id=? AND warehouse_id=? AND product_id=? FOR UPDATE",

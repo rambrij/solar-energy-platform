@@ -136,7 +136,7 @@ class ProcurementServiceMysqlIntegrationTest {
                     new ProcurementController.PurchaseOrderTransitionRequest(
                         submitted.version(), "Maker cannot approve own purchase order"))))
                 .isInstanceOfSatisfying(ResponseStatusException.class,
-                    error -> assertThat(error.getStatusCode().value()).isEqualTo(409));
+                    error -> assertThat(error.getStatusCode().value()).isEqualTo(403));
 
             assertThatThrownBy(() -> inTransaction(transactionManager, () ->
                 service.setSupplierStatus(supplier.id(),

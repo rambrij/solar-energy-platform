@@ -1,12 +1,10 @@
 -- Supplier and purchase-order domain. Purchase orders are procurement intent only;
 -- existing stock balances change solely through an accepted inventory receipt.
 ALTER TABLE inventory_receipts
-  DROP FOREIGN KEY fk_inventory_receipts_pos_stock_location;
-
-ALTER TABLE inventory_receipts
   ADD COLUMN location_type VARCHAR(16) NOT NULL DEFAULT 'BRANCH',
   ADD COLUMN warehouse_id BIGINT NULL,
   ADD KEY ix_inventory_receipts_warehouse (tenant_id,branch_id,warehouse_id,created_at,id),
+  ADD UNIQUE KEY uk_inventory_receipts_reference_product (tenant_id,branch_id,id,product_id),
   ADD CONSTRAINT fk_inventory_receipts_warehouse
     FOREIGN KEY (tenant_id,branch_id,warehouse_id)
     REFERENCES warehouses (tenant_id,branch_id,id),
@@ -157,7 +155,7 @@ CREATE TABLE purchase_orders (
   CONSTRAINT chk_purchase_orders_status CHECK (
     status IN ('DRAFT','SUBMITTED','APPROVED','ORDERED','PARTIALLY_RECEIVED','CLOSED','CANCELLED')
   ),
-  CONSTRAINT chk_purchase_orders_currency CHECK (currency REGEXP '^[A-Z]{3}$'),
+  CONSTRAINT chk_purchase_orders_currency CHECK (CHAR_LENGTH(currency)=3 AND currency=UPPER(currency)),
   CONSTRAINT chk_purchase_orders_cancellation CHECK (
     (status='CANCELLED' AND cancelled_by IS NOT NULL AND cancellation_reason IS NOT NULL)
     OR (status<>'CANCELLED' AND cancelled_by IS NULL AND cancellation_reason IS NULL)

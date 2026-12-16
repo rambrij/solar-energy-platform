@@ -58,6 +58,16 @@ class StockReceivingServiceAuthorizationBoundaryTest {
             "actor", 1L, 2L, "1:actor", Set.of("POS_VIEW"), false, false, true), 1L, 2L);
     }
 
+    @Test
+    void receiveAtWarehouseRejectsMissingInventoryPermissionBeforeAnyCollaboratorAccess() {
+        var actor=new AuthorizationContext.Context("actor",1L,2L,"1:actor",
+            Set.of("INVENTORY_VIEW"),false,false,true);
+        Fixture fixture=fixture(actor);
+        assertDenied(()->fixture.service().receiveAtWarehouse(1L,2L,3L,"actor","warehouse-key-01",
+            new StockReceivingService.Input(7L,1,"Delivery")));
+        verifyNoCollaboratorInteractions(fixture);
+    }
+
     private static AuthorizationContext.Context vendor() {
         return new AuthorizationContext.Context(
             "actor", 1L, 2L, "1:actor",

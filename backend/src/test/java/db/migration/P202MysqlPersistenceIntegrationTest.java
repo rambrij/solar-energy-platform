@@ -518,11 +518,44 @@ class P202MysqlPersistenceIntegrationTest {
                     .as("V9 post-baseline POS document and credit-note tenant keys")
                     .hasSize(7);
 
+            // V10 adds tenant-qualified supplier, purchase-order, and warehouse-receipt relationships.
+            // These are asserted separately from the unchanged V1 DML evidence manifest.
+            Set<String> expectedPostV10CompositeTenantEdges = Set.of(
+                    "purchase_orders|fk_purchase_orders_supplier|tenant_id,supplier_id|suppliers|tenant_id,id",
+                    "purchase_orders|fk_purchase_orders_ordered_by|tenant_id,ordered_by|employees|tenant_id,username",
+                    "supplier_products|fk_supplier_products_updated_by|tenant_id,updated_by|employees|tenant_id,username",
+                    "purchase_order_receipt_allocations|fk_po_receipt_allocations_actor|tenant_id,received_by|employees|tenant_id,username",
+                    "suppliers|fk_suppliers_updated_by|tenant_id,updated_by|employees|tenant_id,username",
+                    "supplier_products|fk_supplier_products_created_by|tenant_id,created_by|employees|tenant_id,username",
+                    "purchase_order_items|fk_purchase_order_items_product|tenant_id,product_id|products|tenant_id,id",
+                    "purchase_order_items|fk_purchase_order_items_order|tenant_id,purchase_order_id|purchase_orders|tenant_id,id",
+                    "purchase_order_audit_events|fk_purchase_order_audit_order|tenant_id,purchase_order_id|purchase_orders|tenant_id,id",
+                    "suppliers|fk_suppliers_created_by|tenant_id,created_by|employees|tenant_id,username",
+                    "purchase_order_receipt_allocations|fk_po_receipt_allocations_item|tenant_id,purchase_order_id,purchase_order_item_id,product_id|purchase_order_items|tenant_id,purchase_order_id,id,product_id",
+                    "purchase_order_receipt_allocations|fk_po_receipt_allocations_inventory_receipt|tenant_id,branch_id,inventory_receipt_id,product_id|inventory_receipts|tenant_id,branch_id,id,product_id",
+                    "inventory_receipts|fk_inventory_receipts_warehouse|tenant_id,branch_id,warehouse_id|warehouses|tenant_id,branch_id,id",
+                    "purchase_orders|fk_purchase_orders_submitted_by|tenant_id,submitted_by|employees|tenant_id,username",
+                    "purchase_orders|fk_purchase_orders_warehouse|tenant_id,branch_id,warehouse_id|warehouses|tenant_id,branch_id,id",
+                    "supplier_audit_events|fk_supplier_audit_supplier|tenant_id,supplier_id|suppliers|tenant_id,id",
+                    "purchase_order_audit_events|fk_purchase_order_audit_actor|tenant_id,actor_username|employees|tenant_id,username",
+                    "purchase_orders|fk_purchase_orders_cancelled_by|tenant_id,cancelled_by|employees|tenant_id,username",
+                    "supplier_products|fk_supplier_products_product|tenant_id,product_id|products|tenant_id,id",
+                    "supplier_products|fk_supplier_products_supplier|tenant_id,supplier_id|suppliers|tenant_id,id",
+                    "supplier_audit_events|fk_supplier_audit_actor|tenant_id,actor_username|employees|tenant_id,username",
+                    "purchase_orders|fk_purchase_orders_created_by|tenant_id,created_by|employees|tenant_id,username",
+                    "purchase_orders|fk_purchase_orders_branch|tenant_id,branch_id|branches|tenant_id,id",
+                    "purchase_order_receipt_allocations|fk_po_receipt_allocations_order|tenant_id,branch_id,purchase_order_id|purchase_orders|tenant_id,branch_id,id",
+                    "purchase_orders|fk_purchase_orders_approved_by|tenant_id,approved_by|employees|tenant_id,username");
+            assertThat(expectedPostV10CompositeTenantEdges)
+                    .as("V10 supplier, purchase-order and receipt tenant keys")
+                    .hasSize(25);
+
             Set<String> expectedFullMigrationCompositeTenantEdges = new HashSet<>(expectedCompositeTenantEdges);
             assertThat(expectedFullMigrationCompositeTenantEdges.addAll(expectedPostV1CompositeTenantEdges)).isTrue();
+            assertThat(expectedFullMigrationCompositeTenantEdges.addAll(expectedPostV10CompositeTenantEdges)).isTrue();
             assertThat(expectedFullMigrationCompositeTenantEdges)
-                    .as("V1 plus V9 full migration composite-FK inventory")
-                    .hasSize(232);
+                    .as("V1 plus V9 and V10 full migration composite-FK inventory")
+                    .hasSize(257);
 
             Set<String> discoveredCompositeTenantEdges = new HashSet<>(db.queryForList("""
                     SELECT CONCAT(k.table_name,'|',k.constraint_name,'|',
@@ -549,7 +582,7 @@ class P202MysqlPersistenceIntegrationTest {
                        AND SUM(k.referenced_column_name='tenant_id')>0
                     """, String.class, schema));
             assertThat(discoveredCompositeTenantEdges)
-                    .as("all 225 V1 and seven V9 tenant-owned composite FK definitions and their ordered columns")
+                    .as("all 225 V1, seven V9 and twenty-five V10 tenant-owned composite FK definitions and their ordered columns")
                     .containsExactlyInAnyOrderElementsOf(expectedFullMigrationCompositeTenantEdges);
 
             assertForeignKey(db, schema, "pos_document_records", "tenant_id,branch_id,order_id",

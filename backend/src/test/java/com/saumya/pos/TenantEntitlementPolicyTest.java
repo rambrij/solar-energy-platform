@@ -99,6 +99,28 @@ class TenantEntitlementPolicyTest {
         assertThatThrownBy(()->policy(db).requireFeature(10,"ORDERS",true))
             .isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
     }
+    @Test void procurementPermissionsShareInventoryEntitlementAndRemainReadOnlyWhenSuspended(){
+        JdbcTemplate db=mock(JdbcTemplate.class);
+        List<String> procurement=List.of(
+            "SUPPLIER_VIEW","SUPPLIER_MANAGE",
+            "PURCHASE_ORDER_VIEW","PURCHASE_ORDER_CREATE","PURCHASE_ORDER_UPDATE",
+            "PURCHASE_ORDER_SUBMIT","PURCHASE_ORDER_APPROVE","PURCHASE_ORDER_ORDER",
+            "PURCHASE_ORDER_RECEIVE","PURCHASE_ORDER_CANCEL",
+            "INVENTORY_VIEW","INVENTORY_RECEIVE");
+        rows(db,subscription("ACTIVE",LocalDate.parse("2026-12-01"),null,
+            "{\"features\":{\"INVENTORY\":true}}"));
+        assertThat(policy(db).permissions(10,procurement)).containsExactlyElementsOf(procurement);
+
+        rows(db,subscription("SUSPENDED",LocalDate.parse("2026-11-01"),null,
+            "{\"features\":{\"INVENTORY\":true}}"));
+        assertThat(policy(db).permissions(10,procurement))
+            .containsExactly("SUPPLIER_VIEW","PURCHASE_ORDER_VIEW","INVENTORY_VIEW");
+
+        rows(db,subscription("ACTIVE",LocalDate.parse("2026-12-01"),null,
+            "{\"features\":{\"INVENTORY\":false}}"));
+        assertThat(policy(db).permissions(10,procurement)).isEmpty();
+    }
+
     @Test void expiredPeriodBlocksWritesEvenWhenStatusSaysActive(){
         JdbcTemplate db=mock(JdbcTemplate.class);
         rows(db,subscription("ACTIVE",LocalDate.parse("2026-11-15"),null,"{\"features\":{\"POS\":true}}"));

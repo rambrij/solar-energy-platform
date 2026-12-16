@@ -18,6 +18,7 @@ public class TenantEntitlementPolicy {
     private static final Set<String> READ_ONLY=Set.of("POS_VIEW","POS_RECEIPT_VIEW","PRODUCT_VIEW","PRICE_VIEW","INVENTORY_VIEW",
         "ORDER_VIEW","INVOICE_VIEW","VENDOR_PAYMENT_VIEW","REPORT_VIEW","REPORT_EXPORT","VENDOR_AUDIT_VIEW",
         "ROLE_VIEW","USER_VIEW","TENANT_PROFILE_VIEW","CUSTOMER_RELATION_VIEW","CRM_NOTE_VIEW",
+        "SUPPLIER_VIEW","PURCHASE_ORDER_VIEW",
         "LEAD_VIEW","QUOTATION_VIEW","RETURN_VIEW","SHIPMENT_VIEW","SERVICE_VIEW","INSTALLATION_VIEW",
         "CART_SUPPORT_VIEW","POS_REPORT_VIEW","POS_CASHIER_REPORT_VIEW","POS_REFUND_VIEW","POS_RETURN_VIEW","POS_TENDER_VIEW");
     public TenantEntitlementPolicy(JdbcTemplate db,ObjectMapper json,Clock clock){
@@ -115,7 +116,7 @@ public class TenantEntitlementPolicy {
     private String feature(String permission){
         if(permission.startsWith("POS_"))return "POS";
         if(permission.startsWith("PRODUCT_")||permission.startsWith("CATALOG_")||permission.startsWith("PRICE_"))return "CATALOG";
-        if(permission.startsWith("INVENTORY_"))return "INVENTORY";
+        if(permission.startsWith("INVENTORY_")||permission.startsWith("SUPPLIER_")||permission.startsWith("PURCHASE_ORDER_"))return "INVENTORY";
         if(permission.startsWith("USER_")||permission.startsWith("ROLE_")||permission.startsWith("TENANT_PROFILE_"))return "ADMINISTRATION";
         if(permission.startsWith("CRM_")||permission.startsWith("CRM_NOTE_")||permission.startsWith("CUSTOMER_RELATION_"))return "CRM";
         if(permission.startsWith("LEAD_"))return "LEADS";

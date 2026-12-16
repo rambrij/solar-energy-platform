@@ -1509,12 +1509,13 @@ class ServiceBoundaryMethodInventoryTest {
         assertThat(permissionDenial).contains("assertDenied(", noCollaboratorAccess);
         assertThat(registerDenial).contains("assertDenied(", noCollaboratorAccess);
         assertThat(independentWritePermissions).contains(
-            "withoutPermission(required, missing)", "POS_REFUND_VIEW",
+            "withoutPermission(required, missing)", "POS_VIEW", "POS_REFUND_VIEW",
             "POS_REFUND_APPROVE", "POS_REFUND_CASH_RECORD",
             "assertDenied(", "verifyNoCollaborators(boundary)");
         assertThat(independentReadPermissions).contains(
-            "withoutPermission(viewGrants, missing)", "POS_REFUND_PRINT",
-            "boundary.service().get(", "boundary.service().byReturn(",
+            "withoutPermission(viewGrants, missing)",
+            "withoutPermission(copyGrants, \"POS_REFUND_PRINT\")",
+            "POS_REFUND_PRINT", "boundary.service().get(", "boundary.service().byReturn(",
             "boundary.service().list(", "boundary.service().copy(",
             "assertDenied(", "verifyNoCollaborators(boundary)");
         assertThat(referencedTestBody(source, "verifyNoCollaborators"))

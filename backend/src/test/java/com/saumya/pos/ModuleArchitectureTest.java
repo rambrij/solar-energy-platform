@@ -22,7 +22,7 @@ import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.sli
 class ModuleArchitectureTest {
     static final String[] MODULES = {
         "cart", "catalog", "checkout", "customer", "documents", "identity",
-        "integration", "installation", "inventory", "marketplace", "membership", "platform", "reporting",
+        "integration", "installation", "inventory", "marketplace", "membership", "platform", "procurement", "reporting",
         "retail", "returns", "security", "service", "shared", "subscription", "tenant", "warranty"
     };
 
@@ -104,6 +104,7 @@ class ModuleArchitectureTest {
                 "com.saumya.pos.catalog.LocalDemoSolarCatalogSeed",
                 "com.saumya.pos.inventory.WarehouseInventoryService",
                 "com.saumya.pos.inventory.StockReceivingService",
+                "com.saumya.pos.procurement.ProcurementService",
                 "com.saumya.pos.returns.OnlineOrderService"
             );
         Map<String, String> jdbcSqlSources = Map.ofEntries(
@@ -128,6 +129,7 @@ class ModuleArchitectureTest {
             Map.entry("com.saumya.pos.catalog.LocalDemoSolarCatalogSeed", "backend/src/main/resources/db/local-seed/local_demo_solar_catalog.sql"),
             Map.entry("com.saumya.pos.inventory.WarehouseInventoryService", "backend/src/main/java/com/saumya/pos/inventory/WarehouseInventoryService.java"),
             Map.entry("com.saumya.pos.inventory.StockReceivingService", "backend/src/main/java/com/saumya/pos/inventory/StockReceivingService.java"),
+            Map.entry("com.saumya.pos.procurement.ProcurementService", "backend/src/main/java/com/saumya/pos/procurement/ProcurementService.java"),
             Map.entry("com.saumya.pos.returns.OnlineOrderService", "backend/src/main/java/com/saumya/pos/returns/OnlineOrderService.java")
         );
         assertThat(jdbcConsumers).as("every direct JDBC consumer has a query-level review")

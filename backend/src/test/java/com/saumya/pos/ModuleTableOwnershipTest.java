@@ -65,7 +65,14 @@ class ModuleTableOwnershipTest {
         Map.entry("inventory_serial_asset_positions", "inventory"),
         Map.entry("inventory_transfer_serial_assets", "inventory"),
         Map.entry("inventory_serial_asset_movements", "inventory"),
-        Map.entry("installation_jobs", "installation")
+        Map.entry("installation_jobs", "installation"),
+        Map.entry("suppliers", "procurement"),
+        Map.entry("supplier_products", "procurement"),
+        Map.entry("supplier_audit_events", "procurement"),
+        Map.entry("purchase_orders", "procurement"),
+        Map.entry("purchase_order_items", "procurement"),
+        Map.entry("purchase_order_audit_events", "procurement"),
+        Map.entry("purchase_order_receipt_allocations", "procurement")
     );
 
     private static final Set<String> SQL_KEYWORDS = Set.of(
@@ -143,6 +150,8 @@ class ModuleTableOwnershipTest {
         "marketplace.MarketplaceEnquiryService|vendor_role_permissions",
         "inventory.WarehouseInventoryService|tenants",
         "inventory.WarehouseInventoryService|pos_stock_locations",
+        "procurement.ProcurementService|branches",
+        "procurement.ProcurementService|warehouses",
         "inventory.InventoryApprovedReturnRepository|pos_returns",
         "returns.OnlineOrderService|order_items",
         "returns.OnlineOrderService|shipment_events",

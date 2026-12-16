@@ -4,6 +4,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.saumya.pos.catalog.CatalogService;
 import com.saumya.pos.inventory.StockReceivingService;
+import com.saumya.pos.retail.PosService;
 import com.saumya.pos.inventory.StockReceivingService.Input;
 import com.saumya.pos.security.AuthorizationContext;
 import java.math.BigDecimal;
@@ -34,13 +35,14 @@ class ProcurementService {
     private final AuthorizationContext authorization;
     private final CatalogService catalog;
     private final StockReceivingService receiving;
+    private final PosService pos;
     private final ObjectMapper json;
     private final Clock clock;
 
     ProcurementService(JdbcTemplate jdbc,AuthorizationContext authorization,CatalogService catalog,
-            StockReceivingService receiving,ObjectMapper json,Clock clock) {
+            StockReceivingService receiving,PosService pos,ObjectMapper json,Clock clock) {
         this.jdbc=jdbc;this.authorization=authorization;this.catalog=catalog;
-        this.receiving=receiving;this.json=json;this.clock=clock;
+        this.receiving=receiving;this.pos=pos;this.json=json;this.clock=clock;
     }
 
     private AuthorizationContext.Context guard(String... permissions) {
@@ -623,6 +625,11 @@ class ProcurementService {
             accepted=receiving.receiveAtWarehouse(actor.tenantId(),actor.branchId(),warehouseNumber.longValue(),
                 actor.username(),stockKey,input);
         }else{
+            if(pos==null)throw new ResponseStatusException(CONFLICT,"Branch stock receipt integration is unavailable");
+            var scope=pos.scope();
+            if(scope.tenant()!=actor.tenantId()||scope.branch()!=actor.branchId()||!scope.cashier().equals(actor.username()))
+                throw new ResponseStatusException(FORBIDDEN,"Assigned branch stock scope does not match the authenticated procurement actor");
+            pos.lockInventoryOutlet(scope);
             accepted=receiving.receive(actor.tenantId(),actor.branchId(),actor.username(),stockKey,input);
         }
         Timestamp at=now();

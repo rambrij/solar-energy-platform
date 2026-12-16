@@ -2837,9 +2837,6 @@ class RuntimeAuthorizationPersistedRoleTest {
                 .header("Authorization", "Bearer " + token)
                 .header("X-Tenant-ID", "91002").header("X-Branch-ID", "91003"))
             .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
-                .param("from", queryDay.toString()).param("to", queryDay.toString())
-                .header("Authorization", "Bearer " + token))
-            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
         assertThat(branchReport.path("branchId").asLong()).isEqualTo(91001L);
         assertThat(branchReport.path("totals").path("refunds").asLong()).isEqualTo(1L);
         assertThat(branchReport.path("totals").path("units").asLong()).isEqualTo(1L);

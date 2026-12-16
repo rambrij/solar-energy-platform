@@ -2779,6 +2779,66 @@
       "expected": 200,
       "test": "RuntimeAuthorizationPersistedRoleTest#persistedCashRefundSelectorsAndHistoryStayInsideAssignedBranch",
       "assertion": "Branch B return queue returns zero rows for the Branch A return selector."
+    },
+    {
+      "id": "GAP01-RETURN-AUDIT-BRANCH-A-OWN-RETURN",
+      "actor": "VIEW_ONLY",
+      "endpoint": "GET /api/v1/vendor/pos/returns/{returnA}/events",
+      "permission": "POS_VIEW+POS_RETURN_VIEW+POS_RETURN_AUDIT_VIEW",
+      "scope": "PERSISTED_TENANT_91001_BRANCH_91001_OWN_RETURN_AUDIT",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCashRefundSelectorsAndHistoryStayInsideAssignedBranch",
+      "assertion": "Branch A audit selector resolves only the Branch A return despite forged tenant and branch headers."
+    },
+    {
+      "id": "GAP01-RETURN-AUDIT-BRANCH-A-FOREIGN-RETURN-404",
+      "actor": "VIEW_ONLY",
+      "endpoint": "GET /api/v1/vendor/pos/returns/{returnB}/events",
+      "permission": "POS_VIEW+POS_RETURN_VIEW+POS_RETURN_AUDIT_VIEW",
+      "scope": "PERSISTED_TENANT_91001_BRANCH_91001_FOREIGN_BRANCH_91003_RETURN_AUDIT",
+      "expected": 404,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCashRefundSelectorsAndHistoryStayInsideAssignedBranch",
+      "denial": "Branch A cashier receives non-disclosing 404 for the Branch B return audit selector."
+    },
+    {
+      "id": "GAP01-RETURN-AUDIT-BRANCH-B-OWN-RETURN",
+      "actor": "SAME_TENANT_OTHER_BRANCH",
+      "endpoint": "GET /api/v1/vendor/pos/returns/{returnB}/events",
+      "permission": "POS_VIEW+POS_RETURN_VIEW+POS_RETURN_AUDIT_VIEW",
+      "scope": "PERSISTED_TENANT_91001_BRANCH_91003_OWN_RETURN_AUDIT",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCashRefundSelectorsAndHistoryStayInsideAssignedBranch",
+      "assertion": "Branch B audit selector resolves only the Branch B return despite forged tenant and branch headers."
+    },
+    {
+      "id": "GAP01-RETURN-AUDIT-BRANCH-B-FOREIGN-RETURN-404",
+      "actor": "SAME_TENANT_OTHER_BRANCH",
+      "endpoint": "GET /api/v1/vendor/pos/returns/{returnA}/events",
+      "permission": "POS_VIEW+POS_RETURN_VIEW+POS_RETURN_AUDIT_VIEW",
+      "scope": "PERSISTED_TENANT_91001_BRANCH_91003_FOREIGN_BRANCH_91001_RETURN_AUDIT",
+      "expected": 404,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCashRefundSelectorsAndHistoryStayInsideAssignedBranch",
+      "denial": "Branch B cashier receives non-disclosing 404 for the Branch A return audit selector."
+    },
+    {
+      "id": "GAP01-REFUND-REPORT-BRANCH-A-OWN",
+      "actor": "VIEW_ONLY",
+      "endpoint": "GET /api/v1/vendor/pos/reports/cash-refunds",
+      "permission": "POS_VIEW+POS_REPORT_VIEW+POS_REFUND_VIEW",
+      "scope": "PERSISTED_TENANT_91001_BRANCH_91001_REFUND_REPORT",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCashRefundSelectorsAndHistoryStayInsideAssignedBranch",
+      "assertion": "Branch A report contains only Branch A refunds and totals despite forged tenant/branch headers."
+    },
+    {
+      "id": "GAP01-REFUND-REPORT-BRANCH-B-OWN",
+      "actor": "SAME_TENANT_OTHER_BRANCH",
+      "endpoint": "GET /api/v1/vendor/pos/reports/cash-refunds",
+      "permission": "POS_VIEW+POS_REPORT_VIEW+POS_REFUND_VIEW",
+      "scope": "PERSISTED_TENANT_91001_BRANCH_91003_REFUND_REPORT",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCashRefundSelectorsAndHistoryStayInsideAssignedBranch",
+      "assertion": "Branch B report contains only Branch B refunds and totals despite forged tenant/branch headers."
     }
   ],
   "notApplicableResources": [

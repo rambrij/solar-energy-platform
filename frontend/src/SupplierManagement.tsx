@@ -73,11 +73,15 @@ export default function SupplierManagement(){
    await vendorApi('/suppliers/'+encodeURIComponent(detail.supplier.id)+'/products','POST',{
     productId:Number(mappingProduct),supplierSku:supplierSku.trim()||null,preferred,active:mappingActive,reason:'Supplier product mapping maintained by vendor'
    });
-   setNotice('Supplier SKU mapping saved.');setSupplierSku('');setMappingProduct('');setPreferred(false);
+   setNotice('Supplier SKU mapping saved.');setSupplierSku('');setMappingProduct('');setPreferred(false);setMappingActive(true);
    const mapped=await vendorApi('/suppliers/'+encodeURIComponent(detail.supplier.id)+'/products');
    setDetail({...detail,products:mapped});
   }catch(e){setError(e instanceof ApiError?e.message:'Supplier SKU mapping could not be saved.');}
   finally{setBusy(false);}
+ }
+ function editMapping(mapping:ProductMapping){
+  setMappingProduct(String(mapping.productId));setSupplierSku(mapping.supplierSku??'');
+  setPreferred(mapping.preferred);setMappingActive(mapping.active);
  }
  if(!canView&&!canManage)return <section aria-label="Supplier management"><h2>Suppliers</h2><p>SUPPLIER_VIEW or SUPPLIER_MANAGE permission is required.</p></section>;
  return <section aria-label="Supplier management" aria-busy={busy}>

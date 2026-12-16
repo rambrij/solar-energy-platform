@@ -197,14 +197,14 @@ class ProcurementService {
             WHERE tenant_id=? AND (? IS NULL OR status=?) AND
               (? IS NULL OR LOWER(name) LIKE ? OR LOWER(COALESCE(contact_name,'')) LIKE ?
                 OR LOWER(COALESCE(email,'')) LIKE ? OR LOWER(COALESCE(phone,'')) LIKE ?)
-            """,Long.class,actor.tenantId(),status,status,pattern,pattern,pattern,pattern);
+            """,Long.class,actor.tenantId(),status,status,pattern,pattern,pattern,pattern,pattern);
         List<Map<String,Object>> rows=jdbc.queryForList("""
             SELECT * FROM suppliers
             WHERE tenant_id=? AND (? IS NULL OR status=?) AND
               (? IS NULL OR LOWER(name) LIKE ? OR LOWER(COALESCE(contact_name,'')) LIKE ?
                 OR LOWER(COALESCE(email,'')) LIKE ? OR LOWER(COALESCE(phone,'')) LIKE ?)
             ORDER BY name,id LIMIT ? OFFSET ?
-            """,actor.tenantId(),status,status,pattern,pattern,pattern,pattern,s,p*s);
+            """,actor.tenantId(),status,status,pattern,pattern,pattern,pattern,pattern,s,p*s);
         return new SupplierPage(rows.stream().map(row->supplierViewForActor(row,actor)).toList(),p,s,total==null?0:total,
             total==null?0:(int)Math.ceil((double)total/s));
     }
@@ -430,7 +430,7 @@ class ProcurementService {
             return type;
         }
         if(!"WAREHOUSE".equals(type)||warehouseId==null||warehouseId<1)
-            throw new ResponseStatusException(BAD_REQUEST,"Select a valid branch or warehouse destination");
+            throw new ResponseStatusException(BAD_REQUEST,"Choose a valid branch or warehouse destination");
         List<Long> visible=jdbc.query("""
             SELECT id FROM warehouses WHERE tenant_id=? AND branch_id=? AND id=? AND active=TRUE FOR UPDATE
             """,(rs,n)->rs.getLong(1),actor.tenantId(),actor.branchId(),warehouseId);

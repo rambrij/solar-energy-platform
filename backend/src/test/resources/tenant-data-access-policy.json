@@ -388,9 +388,10 @@
         "warehouse",
         "warehouseRow",
         "warehouseStock",
-        "warehouses"
+        "warehouses",
+        "receiveInbound"
       ],
-      "authority": "Every public entry point resolves AuthorizationContext.current(), requires vendor membership and the operation-specific INVENTORY_VIEW or INVENTORY_TRANSFER grant before SQL. The tenant and active source/destination branch come only from the authenticated AuthorizationContext; helper tenant parameters are passed only from that context.",
+      "authority": "Every public entry point resolves AuthorizationContext.current(), requires vendor membership and the operation-specific INVENTORY_VIEW or INVENTORY_TRANSFER grant before SQL. The tenant and active source/destination branch come only from the authenticated AuthorizationContext; helper tenant parameters are passed only from that context. The package-private receiveInbound adapter independently checks INVENTORY_RECEIVE and authenticated tenant/branch before SQL, and is invoked only by StockReceivingService.receiveAtWarehouse after receipt authorization and same-branch warehouse validation.",
       "evidence": [
         "authorization.current()",
         "context.requireVendorMembership()",
@@ -400,13 +401,20 @@
         "SELECT id FROM tenants WHERE id=? FOR UPDATE",
         "SELECT id FROM branches WHERE tenant_id=? AND id=? FOR UPDATE",
         "SELECT quantity,reserved FROM inventory WHERE tenant_id=? AND branch_id=? AND product_id=? FOR UPDATE",
-        "SELECT id FROM warehouses WHERE tenant_id=? AND id=? AND active=TRUE FOR UPDATE"
+        "SELECT id FROM warehouses WHERE tenant_id=? AND id=? AND active=TRUE FOR UPDATE",
+        "context.requireTenant(tenant)",
+        "context.requireBranch(branch)",
+        "receiveInbound(long tenant,long branch,long warehouse,long product,int quantity)",
+        "WHERE tenant_id=? AND warehouse_id=? AND product_id=?"
       ],
       "trustedTenantParameters": {
         "serialNumbersForTransfer": [
           "tenant"
         ],
         "serialNumbersForReceipt": [
+          "tenant"
+        ],
+        "receiveInbound": [
           "tenant"
         ]
       }
@@ -1377,6 +1385,12 @@
           "expression": "scope.tenant()",
           "argumentIndex": 0,
           "expectedCallCount": 1
+        },
+        {
+          "caller": "com.saumya.pos.procurement.ProcurementService#receivePurchaseOrder",
+          "expression": "actor.tenantId()",
+          "argumentIndex": 0,
+          "expectedCallCount": 1
         }
       ]
     },
@@ -2305,6 +2319,18 @@
         {
           "caller": "com.saumya.pos.procurement.ProcurementService#receivePurchaseOrder",
           "expression": "actor.tenantId()",
+          "argumentIndex": 0,
+          "expectedCallCount": 1
+        }
+      ]
+    },
+    {
+      "callee": "com.saumya.pos.inventory.WarehouseInventoryService#receiveInbound",
+      "parameter": "tenant",
+      "callers": [
+        {
+          "caller": "com.saumya.pos.inventory.StockReceivingService#receiveAtWarehouse",
+          "expression": "tenant",
           "argumentIndex": 0,
           "expectedCallCount": 1
         }

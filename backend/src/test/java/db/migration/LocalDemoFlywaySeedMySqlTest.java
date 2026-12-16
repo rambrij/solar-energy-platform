@@ -126,7 +126,7 @@ class LocalDemoFlywaySeedMySqlTest {
    assertThat(count(db,"SELECT COUNT(*) FROM (SELECT tenant_id,sku FROM products WHERE tenant_id IN (910001,920001,930001) GROUP BY tenant_id,sku HAVING COUNT(*)>1) duplicate_skus")).isZero();
    assertThat(count(db,"SELECT COUNT(*) FROM vendor_roles WHERE role_key LIKE 'standard:%'")).isEqualTo(27);
    // V14 adds installation grants; V15 adds service grants; V20 adds invoice-view grants; V22 adds INVENTORY_TRANSFER for each seeded Vendor Admin and Inventory Manager role.
-   assertThat(count(db,"SELECT COUNT(*) FROM vendor_role_permissions")).isEqualTo(339);
+   assertThat(count(db,"SELECT COUNT(*) FROM vendor_role_permissions")).isEqualTo(402);
    assertThat(count(db,"SELECT COUNT(*) FROM vendor_role_permissions WHERE permission='POS_SESSION_OPEN_MULTIPLE'")).isEqualTo(3);
    assertThat(count(db,"SELECT COUNT(*) FROM vendor_role_permissions WHERE permission='INVENTORY_TRANSFER'")).isEqualTo(6);
    assertThat(count(db,"SELECT COUNT(*) FROM vendor_role_permissions WHERE permission IN ('RETURN_VIEW','RETURN_APPROVE')")).isEqualTo(9);

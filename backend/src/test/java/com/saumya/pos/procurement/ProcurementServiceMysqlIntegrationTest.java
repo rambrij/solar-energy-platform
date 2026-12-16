@@ -232,6 +232,13 @@ class ProcurementServiceMysqlIntegrationTest {
                 SELECT COUNT(*) FROM purchase_order_receipt_allocations
                 WHERE tenant_id=? AND purchase_order_id=?
                 """, Integer.class, TENANT, ordered.id())).isEqualTo(2);
+            List<String> orderAuditSnapshots = jdbc.queryForList("""
+                SELECT after_state FROM purchase_order_audit_events
+                WHERE tenant_id=? AND purchase_order_id=?
+                """, String.class, TENANT, ordered.id());
+            assertThat(orderAuditSnapshots).isNotEmpty();
+            assertThat(orderAuditSnapshots)
+                .allSatisfy(snapshot -> assertThat(snapshot).doesNotContain("eventType"));
             assertThat(jdbc.queryForObject("""
                 SELECT COUNT(*) FROM inventory_ledger WHERE tenant_id=?
                 """, Integer.class, TENANT)).isZero();

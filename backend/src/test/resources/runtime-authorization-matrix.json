@@ -2559,6 +2559,146 @@
       "expected": 403,
       "test": "RuntimeAuthorizationPersistedRoleTest#persistedViewOnlyRoleCannotReviewOrInspectReturnsWithoutOperationGrants",
       "sideEffect": "pos_returns and pos_return_events remain unchanged; method-security denial occurs before the return service is invoked."
+    },
+    {
+      "id": "GAP01-CASH-REFUND-BRANCH-A-LIST-OWN-ONLY",
+      "actor": "VIEW_ONLY",
+      "endpoint": "GET /api/v1/vendor/pos/refunds",
+      "permission": "POS_VIEW+POS_REFUND_VIEW",
+      "scope": "PERSISTED_TENANT_91001_BRANCH_91001_ASSIGNED_REGISTER",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCashRefundSelectorsAndHistoryStayInsideAssignedBranch",
+      "assertion": "Refund list contains only refundA/returnA/orderA; refundB/returnB/orderB is not returned despite forged tenant/branch headers."
+    },
+    {
+      "id": "GAP01-CASH-REFUND-BRANCH-A-DETAIL-OWN",
+      "actor": "VIEW_ONLY",
+      "endpoint": "GET /api/v1/vendor/pos/refunds/{id}",
+      "permission": "POS_VIEW+POS_REFUND_VIEW",
+      "scope": "PERSISTED_TENANT_91001_BRANCH_91001_OWN_REFUND",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCashRefundSelectorsAndHistoryStayInsideAssignedBranch",
+      "assertion": "The persisted actor reads only its own refundA/returnA/orderA refund ID."
+    },
+    {
+      "id": "GAP01-CASH-REFUND-BRANCH-A-DETAIL-FOREIGN-BRANCH-404",
+      "actor": "VIEW_ONLY",
+      "endpoint": "GET /api/v1/vendor/pos/refunds/{id}",
+      "permission": "POS_VIEW+POS_REFUND_VIEW",
+      "scope": "PERSISTED_TENANT_91001_BRANCH_91001_FOREIGN_BRANCH_91003_REFUND_ID",
+      "expected": 404,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCashRefundSelectorsAndHistoryStayInsideAssignedBranch",
+      "denial": "The actor receives non-disclosing 404 for the other branch's refund ID."
+    },
+    {
+      "id": "GAP01-CASH-REFUND-BRANCH-A-BY-RETURN-OWN",
+      "actor": "VIEW_ONLY",
+      "endpoint": "GET /api/v1/vendor/pos/refunds/return/{returnId}",
+      "permission": "POS_VIEW+POS_REFUND_VIEW",
+      "scope": "PERSISTED_TENANT_91001_BRANCH_91001_OWN_RETURN_REFUND_SELECTOR",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCashRefundSelectorsAndHistoryStayInsideAssignedBranch",
+      "assertion": "The actor resolves its own refundA/returnA/orderA refund by return ID."
+    },
+    {
+      "id": "GAP01-CASH-REFUND-BRANCH-A-BY-RETURN-FOREIGN-404",
+      "actor": "VIEW_ONLY",
+      "endpoint": "GET /api/v1/vendor/pos/refunds/return/{returnId}",
+      "permission": "POS_VIEW+POS_REFUND_VIEW",
+      "scope": "PERSISTED_TENANT_91001_BRANCH_91001_FOREIGN_BRANCH_91003_RETURN_REFUND_SELECTOR",
+      "expected": 404,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCashRefundSelectorsAndHistoryStayInsideAssignedBranch",
+      "denial": "The actor receives non-disclosing 404 for the peer branch's return ID."
+    },
+    {
+      "id": "GAP01-CASH-REFUND-BRANCH-A-COPY-OWN",
+      "actor": "VIEW_ONLY",
+      "endpoint": "POST /api/v1/vendor/pos/refunds/{id}/copy",
+      "permission": "POS_VIEW+POS_REFUND_VIEW+POS_REFUND_PRINT",
+      "scope": "PERSISTED_TENANT_91001_BRANCH_91001_OWN_REFUND_COPY",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCashRefundSelectorsAndHistoryStayInsideAssignedBranch",
+      "sideEffect": "Exactly one REFUND_COPY event is recorded for the actor's own refundA/returnA/orderA return."
+    },
+    {
+      "id": "GAP01-CASH-REFUND-BRANCH-A-COPY-FOREIGN-404-NO-AUDIT",
+      "actor": "VIEW_ONLY",
+      "endpoint": "POST /api/v1/vendor/pos/refunds/{id}/copy",
+      "permission": "POS_VIEW+POS_REFUND_VIEW+POS_REFUND_PRINT",
+      "scope": "PERSISTED_TENANT_91001_BRANCH_91001_FOREIGN_BRANCH_91003_REFUND_COPY",
+      "expected": 404,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCashRefundSelectorsAndHistoryStayInsideAssignedBranch",
+      "sideEffect": "Foreign branch copy is not audited; REFUND_COPY event count remains unchanged."
+    },
+    {
+      "id": "GAP01-CASH-REFUND-BRANCH-B-LIST-OWN-ONLY",
+      "actor": "SAME_TENANT_OTHER_BRANCH",
+      "endpoint": "GET /api/v1/vendor/pos/refunds",
+      "permission": "POS_VIEW+POS_REFUND_VIEW",
+      "scope": "PERSISTED_TENANT_91001_BRANCH_91003_ASSIGNED_REGISTER",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCashRefundSelectorsAndHistoryStayInsideAssignedBranch",
+      "assertion": "Refund list contains only refundB/returnB/orderB; refundA/returnA/orderA is not returned despite forged tenant/branch headers."
+    },
+    {
+      "id": "GAP01-CASH-REFUND-BRANCH-B-DETAIL-OWN",
+      "actor": "SAME_TENANT_OTHER_BRANCH",
+      "endpoint": "GET /api/v1/vendor/pos/refunds/{id}",
+      "permission": "POS_VIEW+POS_REFUND_VIEW",
+      "scope": "PERSISTED_TENANT_91001_BRANCH_91003_OWN_REFUND",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCashRefundSelectorsAndHistoryStayInsideAssignedBranch",
+      "assertion": "The persisted actor reads only its own refundB/returnB/orderB refund ID."
+    },
+    {
+      "id": "GAP01-CASH-REFUND-BRANCH-B-DETAIL-FOREIGN-BRANCH-404",
+      "actor": "SAME_TENANT_OTHER_BRANCH",
+      "endpoint": "GET /api/v1/vendor/pos/refunds/{id}",
+      "permission": "POS_VIEW+POS_REFUND_VIEW",
+      "scope": "PERSISTED_TENANT_91001_BRANCH_91003_FOREIGN_BRANCH_91001_REFUND_ID",
+      "expected": 404,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCashRefundSelectorsAndHistoryStayInsideAssignedBranch",
+      "denial": "The actor receives non-disclosing 404 for the other branch's refund ID."
+    },
+    {
+      "id": "GAP01-CASH-REFUND-BRANCH-B-BY-RETURN-OWN",
+      "actor": "SAME_TENANT_OTHER_BRANCH",
+      "endpoint": "GET /api/v1/vendor/pos/refunds/return/{returnId}",
+      "permission": "POS_VIEW+POS_REFUND_VIEW",
+      "scope": "PERSISTED_TENANT_91001_BRANCH_91003_OWN_RETURN_REFUND_SELECTOR",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCashRefundSelectorsAndHistoryStayInsideAssignedBranch",
+      "assertion": "The actor resolves its own refundB/returnB/orderB refund by return ID."
+    },
+    {
+      "id": "GAP01-CASH-REFUND-BRANCH-B-BY-RETURN-FOREIGN-404",
+      "actor": "SAME_TENANT_OTHER_BRANCH",
+      "endpoint": "GET /api/v1/vendor/pos/refunds/return/{returnId}",
+      "permission": "POS_VIEW+POS_REFUND_VIEW",
+      "scope": "PERSISTED_TENANT_91001_BRANCH_91003_FOREIGN_BRANCH_91001_RETURN_REFUND_SELECTOR",
+      "expected": 404,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCashRefundSelectorsAndHistoryStayInsideAssignedBranch",
+      "denial": "The actor receives non-disclosing 404 for the peer branch's return ID."
+    },
+    {
+      "id": "GAP01-CASH-REFUND-BRANCH-B-COPY-OWN",
+      "actor": "SAME_TENANT_OTHER_BRANCH",
+      "endpoint": "POST /api/v1/vendor/pos/refunds/{id}/copy",
+      "permission": "POS_VIEW+POS_REFUND_VIEW+POS_REFUND_PRINT",
+      "scope": "PERSISTED_TENANT_91001_BRANCH_91003_OWN_REFUND_COPY",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCashRefundSelectorsAndHistoryStayInsideAssignedBranch",
+      "sideEffect": "Exactly one REFUND_COPY event is recorded for the actor's own refundB/returnB/orderB return."
+    },
+    {
+      "id": "GAP01-CASH-REFUND-BRANCH-B-COPY-FOREIGN-404-NO-AUDIT",
+      "actor": "SAME_TENANT_OTHER_BRANCH",
+      "endpoint": "POST /api/v1/vendor/pos/refunds/{id}/copy",
+      "permission": "POS_VIEW+POS_REFUND_VIEW+POS_REFUND_PRINT",
+      "scope": "PERSISTED_TENANT_91001_BRANCH_91003_FOREIGN_BRANCH_91001_REFUND_COPY",
+      "expected": 404,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCashRefundSelectorsAndHistoryStayInsideAssignedBranch",
+      "sideEffect": "Foreign branch copy is not audited; REFUND_COPY event count remains unchanged."
     }
   ],
   "notApplicableResources": [

@@ -2259,6 +2259,146 @@
       "expected": 403,
       "test": "RuntimeAuthorizationPersistedRoleTest#persistedRoleIsBoundToSameTenantBranchAndAssignedRegisterResources",
       "sideEffect": "A same-role peer without an active register assignment cannot use the branch-level catalogue even though the role has POS_VIEW and POS_SESSION_OPEN_MULTIPLE."
+    },
+    {
+      "id": "GAP01-PROC-SUPPLIER-TENANT-LIST",
+      "actor": "PROCUREMENT_VIEW_ONLY",
+      "endpoint": "GET /api/v1/vendor/suppliers",
+      "permission": "SUPPLIER_VIEW",
+      "scope": "TENANT_91001_SUPPLIER_DIRECTORY_ONLY",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedSupplierAndPurchaseOrderSelectorsRespectTenantBranchAndRoleOperations",
+      "assertion": "The persisted view-only role sees Tenant A suppliers only; Tenant B suppliers and names are absent from the result."
+    },
+    {
+      "id": "GAP01-PROC-SUPPLIER-FOREIGN-TENANT-ID",
+      "actor": "PROCUREMENT_VIEW_ONLY",
+      "endpoint": "GET /api/v1/vendor/suppliers/{id}",
+      "permission": "SUPPLIER_VIEW",
+      "scope": "FOREIGN_TENANT_SUPPLIER_ID_91002",
+      "expected": 404,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedSupplierAndPurchaseOrderSelectorsRespectTenantBranchAndRoleOperations",
+      "assertion": "A Tenant A member cannot resolve a Tenant B supplier by identifier."
+    },
+    {
+      "id": "GAP01-PROC-SUPPLIER-CROSS-BRANCH",
+      "actor": "PROCUREMENT_OTHER_BRANCH",
+      "endpoint": "GET /api/v1/vendor/suppliers/{id}/products",
+      "permission": "SUPPLIER_VIEW+PRODUCT_VIEW",
+      "scope": "TENANT_91001_SUPPLIER_MASTER_IS_TENANT_WIDE",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedSupplierAndPurchaseOrderSelectorsRespectTenantBranchAndRoleOperations",
+      "assertion": "Branch B of Tenant A can read the same tenant-owned supplier and mapped SKU; supplier masters are not branch-owned."
+    },
+    {
+      "id": "GAP01-PROC-SUPPLIER-OTHER-TENANT",
+      "actor": "PROCUREMENT_OTHER_TENANT",
+      "endpoint": "GET /api/v1/vendor/suppliers/{id}",
+      "permission": "SUPPLIER_VIEW",
+      "scope": "TENANT_91002_ACTOR_SELECTS_TENANT_91001_SUPPLIER",
+      "expected": 404,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedSupplierAndPurchaseOrderSelectorsRespectTenantBranchAndRoleOperations",
+      "assertion": "A Tenant B Inventory Manager cannot resolve a Tenant A supplier."
+    },
+    {
+      "id": "GAP01-PROC-PO-BRANCH-A-LIST",
+      "actor": "PROCUREMENT_VIEW_ONLY",
+      "endpoint": "GET /api/v1/vendor/purchase-orders",
+      "permission": "PURCHASE_ORDER_VIEW",
+      "scope": "TENANT_91001_BRANCH_91001_ONLY",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedSupplierAndPurchaseOrderSelectorsRespectTenantBranchAndRoleOperations",
+      "assertion": "Branch A sees its own PO but no same-tenant Branch B or Tenant B PO identifiers."
+    },
+    {
+      "id": "GAP01-PROC-PO-BRANCH-B-SEARCH-COUNT",
+      "actor": "PROCUREMENT_VIEW_ONLY",
+      "endpoint": "GET /api/v1/vendor/purchase-orders?q={foreignBranchPoNumber}",
+      "permission": "PURCHASE_ORDER_VIEW",
+      "scope": "TENANT_91001_BRANCH_91003_SEARCH_AND_COUNT",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedSupplierAndPurchaseOrderSelectorsRespectTenantBranchAndRoleOperations",
+      "assertion": "A Branch A search for a Branch B PO returns totalElements zero and no foreign PO identifiers."
+    },
+    {
+      "id": "GAP01-PROC-PO-FOREIGN-BRANCH-ID",
+      "actor": "PROCUREMENT_VIEW_ONLY",
+      "endpoint": "GET /api/v1/vendor/purchase-orders/{id}",
+      "permission": "PURCHASE_ORDER_VIEW",
+      "scope": "TENANT_91001_FOREIGN_BRANCH_91003_PO_ID",
+      "expected": 404,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedSupplierAndPurchaseOrderSelectorsRespectTenantBranchAndRoleOperations",
+      "assertion": "A Tenant A Branch A member receives a non-disclosing 404 for a Branch B purchase order."
+    },
+    {
+      "id": "GAP01-PROC-PO-FOREIGN-TENANT-ID",
+      "actor": "PROCUREMENT_VIEW_ONLY",
+      "endpoint": "GET /api/v1/vendor/purchase-orders/{id}",
+      "permission": "PURCHASE_ORDER_VIEW",
+      "scope": "FOREIGN_TENANT_91002_PO_ID",
+      "expected": 404,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedSupplierAndPurchaseOrderSelectorsRespectTenantBranchAndRoleOperations",
+      "assertion": "A Tenant A actor receives a non-disclosing 404 for a Tenant B purchase order."
+    },
+    {
+      "id": "GAP01-PROC-PO-INVENTORY-MANAGER-SELF-APPROVE",
+      "actor": "PROCUREMENT_INVENTORY_MANAGER",
+      "endpoint": "POST /api/v1/vendor/purchase-orders/{id}/approve",
+      "permission": "PURCHASE_ORDER_APPROVE",
+      "scope": "MAKER_SUBMITTED_OWN_PURCHASE_ORDER",
+      "expected": 403,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedSupplierAndPurchaseOrderSelectorsRespectTenantBranchAndRoleOperations",
+      "sideEffect": "PO remains SUBMITTED; no approval audit row is appended."
+    },
+    {
+      "id": "GAP01-PROC-PO-OPERATIONS-APPROVE",
+      "actor": "PROCUREMENT_OPERATIONS_MANAGER",
+      "endpoint": "POST /api/v1/vendor/purchase-orders/{id}/approve",
+      "permission": "PURCHASE_ORDER_APPROVE",
+      "scope": "INDEPENDENT_CHECKER_TENANT_91001_BRANCH_91001",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedSupplierAndPurchaseOrderSelectorsRespectTenantBranchAndRoleOperations",
+      "assertion": "An independent persisted Operations Manager approves the submitted purchase order."
+    },
+    {
+      "id": "GAP01-PROC-PO-OPERATIONS-ORDER",
+      "actor": "PROCUREMENT_OPERATIONS_MANAGER",
+      "endpoint": "POST /api/v1/vendor/purchase-orders/{id}/order",
+      "permission": "PURCHASE_ORDER_ORDER",
+      "scope": "APPROVED_TENANT_91001_BRANCH_91001_PO",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedSupplierAndPurchaseOrderSelectorsRespectTenantBranchAndRoleOperations",
+      "assertion": "The independent Operations Manager marks the approved PO ordered."
+    },
+    {
+      "id": "GAP01-PROC-PO-OPERATIONS-CREATE-DENY",
+      "actor": "PROCUREMENT_OPERATIONS_MANAGER",
+      "endpoint": "POST /api/v1/vendor/purchase-orders",
+      "permission": "PURCHASE_ORDER_CREATE",
+      "scope": "OPERATIONS_ROLE_WITHOUT_CREATE_UPDATE_SUBMIT_RECEIVE",
+      "expected": 403,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedSupplierAndPurchaseOrderSelectorsRespectTenantBranchAndRoleOperations",
+      "sideEffect": "purchase_orders row count remains unchanged."
+    },
+    {
+      "id": "GAP01-PROC-PO-OPERATIONS-RECEIVE-DENY",
+      "actor": "PROCUREMENT_OPERATIONS_MANAGER",
+      "endpoint": "POST /api/v1/vendor/purchase-orders/{id}/receipts",
+      "permission": "PURCHASE_ORDER_RECEIVE+INVENTORY_RECEIVE",
+      "scope": "OPERATIONS_ROLE_WITHOUT_EITHER_RECEIPT_GRANT",
+      "expected": 403,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedSupplierAndPurchaseOrderSelectorsRespectTenantBranchAndRoleOperations",
+      "sideEffect": "inventory_receipts and purchase_order_receipt_allocations row counts, and PO status, remain unchanged."
+    },
+    {
+      "id": "GAP01-PROC-SUPPLIER-VIEW-MUTATION-DENY",
+      "actor": "PROCUREMENT_VIEW_ONLY",
+      "endpoint": "POST /api/v1/vendor/suppliers",
+      "permission": "SUPPLIER_MANAGE",
+      "scope": "VIEW_ONLY_TENANT_91001",
+      "expected": 403,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedSupplierAndPurchaseOrderSelectorsRespectTenantBranchAndRoleOperations",
+      "sideEffect": "suppliers and supplier_audit_events row counts remain unchanged."
     }
   ],
   "notApplicableResources": [
@@ -4141,103 +4281,103 @@
       "actor": "VENDOR",
       "scope": "AUTHENTICATED_TENANT; TENANT_QUALIFIED_SUPPLIER_AND_PRODUCT",
       "assignment": "PERSISTED_SUPPLIER_VIEW_OR_MANAGE_PERMISSION; SENSITIVE_TAX_AND_NOTE_FIELDS_REQUIRE_SUPPLIER_MANAGE",
-      "runtimeTest": "ProcurementControllerAuthorizationBoundaryTest; ProcurementServiceAuthorizationBoundaryTest; ProcurementServiceLifecycleTest; RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest#persistedActiveNoPermissionActorGetsRuntimeDenialForEveryProtectedHttpEndpoint; RuntimeAuthorizationPersistedRoleTest#persistedSupplierAndPurchaseOrderSelectorsRespectTenantBranchAndRoleOperations"
+      "runtimeTest": "ProcurementControllerAuthorizationBoundaryTest; ProcurementServiceAuthorizationBoundaryTest; ProcurementServiceLifecycleTest; RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest#persistedActiveNoPermissionActorGetsRuntimeDenialForEveryProtectedHttpEndpoint; RuntimeAuthorizationPersistedRoleTest#persistedSupplierAndPurchaseOrderSelectorsRespectTenantBranchAndRoleOperations; ProcurementServiceAuthorizationBoundaryTest#everySupplierAndPurchaseOrderServiceOperationRejectsMissingPersistedGrantBeforeAnyDataPlaneAccess; ProcurementServiceAuthorizationBoundaryTest#supplierAndPurchaseOrderCommandsRequireEveryPersistedPermissionBeforeDataPlaneAccess"
     },
     "ProcurementController#createSupplier": {
       "actor": "VENDOR",
       "scope": "AUTHENTICATED_TENANT; TENANT_QUALIFIED_SUPPLIER_AND_PRODUCT",
       "assignment": "PERSISTED_SUPPLIER_VIEW_OR_MANAGE_PERMISSION; SENSITIVE_TAX_AND_NOTE_FIELDS_REQUIRE_SUPPLIER_MANAGE",
-      "runtimeTest": "ProcurementControllerAuthorizationBoundaryTest; ProcurementServiceAuthorizationBoundaryTest; ProcurementServiceLifecycleTest; RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest#persistedActiveNoPermissionActorGetsRuntimeDenialForEveryProtectedHttpEndpoint; RuntimeAuthorizationPersistedRoleTest#persistedSupplierAndPurchaseOrderSelectorsRespectTenantBranchAndRoleOperations"
+      "runtimeTest": "ProcurementControllerAuthorizationBoundaryTest; ProcurementServiceAuthorizationBoundaryTest; ProcurementServiceLifecycleTest; RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest#persistedActiveNoPermissionActorGetsRuntimeDenialForEveryProtectedHttpEndpoint; RuntimeAuthorizationPersistedRoleTest#persistedSupplierAndPurchaseOrderSelectorsRespectTenantBranchAndRoleOperations; ProcurementServiceAuthorizationBoundaryTest#everySupplierAndPurchaseOrderServiceOperationRejectsMissingPersistedGrantBeforeAnyDataPlaneAccess; ProcurementServiceAuthorizationBoundaryTest#supplierAndPurchaseOrderCommandsRequireEveryPersistedPermissionBeforeDataPlaneAccess"
     },
     "ProcurementController#supplier": {
       "actor": "VENDOR",
       "scope": "AUTHENTICATED_TENANT; TENANT_QUALIFIED_SUPPLIER_AND_PRODUCT",
       "assignment": "PERSISTED_SUPPLIER_VIEW_OR_MANAGE_PERMISSION; SENSITIVE_TAX_AND_NOTE_FIELDS_REQUIRE_SUPPLIER_MANAGE",
-      "runtimeTest": "ProcurementControllerAuthorizationBoundaryTest; ProcurementServiceAuthorizationBoundaryTest; ProcurementServiceLifecycleTest; RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest#persistedActiveNoPermissionActorGetsRuntimeDenialForEveryProtectedHttpEndpoint; RuntimeAuthorizationPersistedRoleTest#persistedSupplierAndPurchaseOrderSelectorsRespectTenantBranchAndRoleOperations"
+      "runtimeTest": "ProcurementControllerAuthorizationBoundaryTest; ProcurementServiceAuthorizationBoundaryTest; ProcurementServiceLifecycleTest; RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest#persistedActiveNoPermissionActorGetsRuntimeDenialForEveryProtectedHttpEndpoint; RuntimeAuthorizationPersistedRoleTest#persistedSupplierAndPurchaseOrderSelectorsRespectTenantBranchAndRoleOperations; ProcurementServiceAuthorizationBoundaryTest#everySupplierAndPurchaseOrderServiceOperationRejectsMissingPersistedGrantBeforeAnyDataPlaneAccess; ProcurementServiceAuthorizationBoundaryTest#supplierAndPurchaseOrderCommandsRequireEveryPersistedPermissionBeforeDataPlaneAccess"
     },
     "ProcurementController#updateSupplier": {
       "actor": "VENDOR",
       "scope": "AUTHENTICATED_TENANT; TENANT_QUALIFIED_SUPPLIER_AND_PRODUCT",
       "assignment": "PERSISTED_SUPPLIER_VIEW_OR_MANAGE_PERMISSION; SENSITIVE_TAX_AND_NOTE_FIELDS_REQUIRE_SUPPLIER_MANAGE",
-      "runtimeTest": "ProcurementControllerAuthorizationBoundaryTest; ProcurementServiceAuthorizationBoundaryTest; ProcurementServiceLifecycleTest; RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest#persistedActiveNoPermissionActorGetsRuntimeDenialForEveryProtectedHttpEndpoint"
+      "runtimeTest": "ProcurementControllerAuthorizationBoundaryTest; ProcurementServiceAuthorizationBoundaryTest; ProcurementServiceLifecycleTest; RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest#persistedActiveNoPermissionActorGetsRuntimeDenialForEveryProtectedHttpEndpoint; ProcurementServiceAuthorizationBoundaryTest#everySupplierAndPurchaseOrderServiceOperationRejectsMissingPersistedGrantBeforeAnyDataPlaneAccess; ProcurementServiceAuthorizationBoundaryTest#supplierAndPurchaseOrderCommandsRequireEveryPersistedPermissionBeforeDataPlaneAccess"
     },
     "ProcurementController#supplierStatus": {
       "actor": "VENDOR",
       "scope": "AUTHENTICATED_TENANT; TENANT_QUALIFIED_SUPPLIER_AND_PRODUCT",
       "assignment": "PERSISTED_SUPPLIER_VIEW_OR_MANAGE_PERMISSION; SENSITIVE_TAX_AND_NOTE_FIELDS_REQUIRE_SUPPLIER_MANAGE",
-      "runtimeTest": "ProcurementControllerAuthorizationBoundaryTest; ProcurementServiceAuthorizationBoundaryTest; ProcurementServiceLifecycleTest; RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest#persistedActiveNoPermissionActorGetsRuntimeDenialForEveryProtectedHttpEndpoint"
+      "runtimeTest": "ProcurementControllerAuthorizationBoundaryTest; ProcurementServiceAuthorizationBoundaryTest; ProcurementServiceLifecycleTest; RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest#persistedActiveNoPermissionActorGetsRuntimeDenialForEveryProtectedHttpEndpoint; ProcurementServiceAuthorizationBoundaryTest#everySupplierAndPurchaseOrderServiceOperationRejectsMissingPersistedGrantBeforeAnyDataPlaneAccess; ProcurementServiceAuthorizationBoundaryTest#supplierAndPurchaseOrderCommandsRequireEveryPersistedPermissionBeforeDataPlaneAccess"
     },
     "ProcurementController#supplierProducts": {
       "actor": "VENDOR",
       "scope": "AUTHENTICATED_TENANT; TENANT_QUALIFIED_SUPPLIER_AND_PRODUCT",
       "assignment": "PERSISTED_SUPPLIER_VIEW_OR_MANAGE_PERMISSION; SENSITIVE_TAX_AND_NOTE_FIELDS_REQUIRE_SUPPLIER_MANAGE",
-      "runtimeTest": "ProcurementControllerAuthorizationBoundaryTest; ProcurementServiceAuthorizationBoundaryTest; ProcurementServiceLifecycleTest; RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest#persistedActiveNoPermissionActorGetsRuntimeDenialForEveryProtectedHttpEndpoint; RuntimeAuthorizationPersistedRoleTest#persistedSupplierAndPurchaseOrderSelectorsRespectTenantBranchAndRoleOperations"
+      "runtimeTest": "ProcurementControllerAuthorizationBoundaryTest; ProcurementServiceAuthorizationBoundaryTest; ProcurementServiceLifecycleTest; RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest#persistedActiveNoPermissionActorGetsRuntimeDenialForEveryProtectedHttpEndpoint; RuntimeAuthorizationPersistedRoleTest#persistedSupplierAndPurchaseOrderSelectorsRespectTenantBranchAndRoleOperations; ProcurementServiceAuthorizationBoundaryTest#everySupplierAndPurchaseOrderServiceOperationRejectsMissingPersistedGrantBeforeAnyDataPlaneAccess; ProcurementServiceAuthorizationBoundaryTest#supplierAndPurchaseOrderCommandsRequireEveryPersistedPermissionBeforeDataPlaneAccess"
     },
     "ProcurementController#mapSupplierProduct": {
       "actor": "VENDOR",
       "scope": "AUTHENTICATED_TENANT; TENANT_QUALIFIED_SUPPLIER_AND_PRODUCT",
       "assignment": "PERSISTED_SUPPLIER_VIEW_OR_MANAGE_PERMISSION; SENSITIVE_TAX_AND_NOTE_FIELDS_REQUIRE_SUPPLIER_MANAGE",
-      "runtimeTest": "ProcurementControllerAuthorizationBoundaryTest; ProcurementServiceAuthorizationBoundaryTest; ProcurementServiceLifecycleTest; RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest#persistedActiveNoPermissionActorGetsRuntimeDenialForEveryProtectedHttpEndpoint"
+      "runtimeTest": "ProcurementControllerAuthorizationBoundaryTest; ProcurementServiceAuthorizationBoundaryTest; ProcurementServiceLifecycleTest; RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest#persistedActiveNoPermissionActorGetsRuntimeDenialForEveryProtectedHttpEndpoint; ProcurementServiceAuthorizationBoundaryTest#everySupplierAndPurchaseOrderServiceOperationRejectsMissingPersistedGrantBeforeAnyDataPlaneAccess; ProcurementServiceAuthorizationBoundaryTest#supplierAndPurchaseOrderCommandsRequireEveryPersistedPermissionBeforeDataPlaneAccess"
     },
     "ProcurementController#supplierAudit": {
       "actor": "VENDOR",
       "scope": "AUTHENTICATED_TENANT; TENANT_QUALIFIED_SUPPLIER_AND_PRODUCT",
       "assignment": "PERSISTED_SUPPLIER_VIEW_OR_MANAGE_PERMISSION; SENSITIVE_TAX_AND_NOTE_FIELDS_REQUIRE_SUPPLIER_MANAGE",
-      "runtimeTest": "ProcurementControllerAuthorizationBoundaryTest; ProcurementServiceAuthorizationBoundaryTest; ProcurementServiceLifecycleTest; RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest#persistedActiveNoPermissionActorGetsRuntimeDenialForEveryProtectedHttpEndpoint; RuntimeAuthorizationPersistedRoleTest#persistedSupplierAndPurchaseOrderSelectorsRespectTenantBranchAndRoleOperations"
+      "runtimeTest": "ProcurementControllerAuthorizationBoundaryTest; ProcurementServiceAuthorizationBoundaryTest; ProcurementServiceLifecycleTest; RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest#persistedActiveNoPermissionActorGetsRuntimeDenialForEveryProtectedHttpEndpoint; RuntimeAuthorizationPersistedRoleTest#persistedSupplierAndPurchaseOrderSelectorsRespectTenantBranchAndRoleOperations; ProcurementServiceAuthorizationBoundaryTest#everySupplierAndPurchaseOrderServiceOperationRejectsMissingPersistedGrantBeforeAnyDataPlaneAccess; ProcurementServiceAuthorizationBoundaryTest#supplierAndPurchaseOrderCommandsRequireEveryPersistedPermissionBeforeDataPlaneAccess"
     },
     "ProcurementController#purchaseOrders": {
       "actor": "VENDOR",
       "scope": "AUTHENTICATED_TENANT_AND_ACTIVE_BRANCH; TENANT_QUALIFIED_SUPPLIER_PRODUCT_WAREHOUSE_PURCHASE_ORDER_AND_RECEIPT",
       "assignment": "PERSISTED_PURCHASE_ORDER_OPERATION_PERMISSION; MAKER_CHECKER_APPROVAL; RECEIPT_REQUIRES_INVENTORY_RECEIVE",
-      "runtimeTest": "ProcurementControllerAuthorizationBoundaryTest; ProcurementServiceAuthorizationBoundaryTest; ProcurementServiceLifecycleTest; RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest#persistedActiveNoPermissionActorGetsRuntimeDenialForEveryProtectedHttpEndpoint; RuntimeAuthorizationPersistedRoleTest#persistedSupplierAndPurchaseOrderSelectorsRespectTenantBranchAndRoleOperations"
+      "runtimeTest": "ProcurementControllerAuthorizationBoundaryTest; ProcurementServiceAuthorizationBoundaryTest; ProcurementServiceLifecycleTest; RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest#persistedActiveNoPermissionActorGetsRuntimeDenialForEveryProtectedHttpEndpoint; RuntimeAuthorizationPersistedRoleTest#persistedSupplierAndPurchaseOrderSelectorsRespectTenantBranchAndRoleOperations; ProcurementServiceAuthorizationBoundaryTest#everySupplierAndPurchaseOrderServiceOperationRejectsMissingPersistedGrantBeforeAnyDataPlaneAccess; ProcurementServiceAuthorizationBoundaryTest#supplierAndPurchaseOrderCommandsRequireEveryPersistedPermissionBeforeDataPlaneAccess"
     },
     "ProcurementController#createPurchaseOrder": {
       "actor": "VENDOR",
       "scope": "AUTHENTICATED_TENANT_AND_ACTIVE_BRANCH; TENANT_QUALIFIED_SUPPLIER_PRODUCT_WAREHOUSE_PURCHASE_ORDER_AND_RECEIPT",
       "assignment": "PERSISTED_PURCHASE_ORDER_OPERATION_PERMISSION; MAKER_CHECKER_APPROVAL; RECEIPT_REQUIRES_INVENTORY_RECEIVE",
-      "runtimeTest": "ProcurementControllerAuthorizationBoundaryTest; ProcurementServiceAuthorizationBoundaryTest; ProcurementServiceLifecycleTest; RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest#persistedActiveNoPermissionActorGetsRuntimeDenialForEveryProtectedHttpEndpoint; RuntimeAuthorizationPersistedRoleTest#persistedSupplierAndPurchaseOrderSelectorsRespectTenantBranchAndRoleOperations"
+      "runtimeTest": "ProcurementControllerAuthorizationBoundaryTest; ProcurementServiceAuthorizationBoundaryTest; ProcurementServiceLifecycleTest; RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest#persistedActiveNoPermissionActorGetsRuntimeDenialForEveryProtectedHttpEndpoint; RuntimeAuthorizationPersistedRoleTest#persistedSupplierAndPurchaseOrderSelectorsRespectTenantBranchAndRoleOperations; ProcurementServiceAuthorizationBoundaryTest#everySupplierAndPurchaseOrderServiceOperationRejectsMissingPersistedGrantBeforeAnyDataPlaneAccess; ProcurementServiceAuthorizationBoundaryTest#supplierAndPurchaseOrderCommandsRequireEveryPersistedPermissionBeforeDataPlaneAccess"
     },
     "ProcurementController#purchaseOrder": {
       "actor": "VENDOR",
       "scope": "AUTHENTICATED_TENANT_AND_ACTIVE_BRANCH; TENANT_QUALIFIED_SUPPLIER_PRODUCT_WAREHOUSE_PURCHASE_ORDER_AND_RECEIPT",
       "assignment": "PERSISTED_PURCHASE_ORDER_OPERATION_PERMISSION; MAKER_CHECKER_APPROVAL; RECEIPT_REQUIRES_INVENTORY_RECEIVE",
-      "runtimeTest": "ProcurementControllerAuthorizationBoundaryTest; ProcurementServiceAuthorizationBoundaryTest; ProcurementServiceLifecycleTest; RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest#persistedActiveNoPermissionActorGetsRuntimeDenialForEveryProtectedHttpEndpoint; RuntimeAuthorizationPersistedRoleTest#persistedSupplierAndPurchaseOrderSelectorsRespectTenantBranchAndRoleOperations"
+      "runtimeTest": "ProcurementControllerAuthorizationBoundaryTest; ProcurementServiceAuthorizationBoundaryTest; ProcurementServiceLifecycleTest; RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest#persistedActiveNoPermissionActorGetsRuntimeDenialForEveryProtectedHttpEndpoint; RuntimeAuthorizationPersistedRoleTest#persistedSupplierAndPurchaseOrderSelectorsRespectTenantBranchAndRoleOperations; ProcurementServiceAuthorizationBoundaryTest#everySupplierAndPurchaseOrderServiceOperationRejectsMissingPersistedGrantBeforeAnyDataPlaneAccess; ProcurementServiceAuthorizationBoundaryTest#supplierAndPurchaseOrderCommandsRequireEveryPersistedPermissionBeforeDataPlaneAccess"
     },
     "ProcurementController#updatePurchaseOrder": {
       "actor": "VENDOR",
       "scope": "AUTHENTICATED_TENANT_AND_ACTIVE_BRANCH; TENANT_QUALIFIED_SUPPLIER_PRODUCT_WAREHOUSE_PURCHASE_ORDER_AND_RECEIPT",
       "assignment": "PERSISTED_PURCHASE_ORDER_OPERATION_PERMISSION; MAKER_CHECKER_APPROVAL; RECEIPT_REQUIRES_INVENTORY_RECEIVE",
-      "runtimeTest": "ProcurementControllerAuthorizationBoundaryTest; ProcurementServiceAuthorizationBoundaryTest; ProcurementServiceLifecycleTest; RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest#persistedActiveNoPermissionActorGetsRuntimeDenialForEveryProtectedHttpEndpoint"
+      "runtimeTest": "ProcurementControllerAuthorizationBoundaryTest; ProcurementServiceAuthorizationBoundaryTest; ProcurementServiceLifecycleTest; RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest#persistedActiveNoPermissionActorGetsRuntimeDenialForEveryProtectedHttpEndpoint; ProcurementServiceAuthorizationBoundaryTest#everySupplierAndPurchaseOrderServiceOperationRejectsMissingPersistedGrantBeforeAnyDataPlaneAccess; ProcurementServiceAuthorizationBoundaryTest#supplierAndPurchaseOrderCommandsRequireEveryPersistedPermissionBeforeDataPlaneAccess"
     },
     "ProcurementController#submitPurchaseOrder": {
       "actor": "VENDOR",
       "scope": "AUTHENTICATED_TENANT_AND_ACTIVE_BRANCH; TENANT_QUALIFIED_SUPPLIER_PRODUCT_WAREHOUSE_PURCHASE_ORDER_AND_RECEIPT",
       "assignment": "PERSISTED_PURCHASE_ORDER_OPERATION_PERMISSION; MAKER_CHECKER_APPROVAL; RECEIPT_REQUIRES_INVENTORY_RECEIVE",
-      "runtimeTest": "ProcurementControllerAuthorizationBoundaryTest; ProcurementServiceAuthorizationBoundaryTest; ProcurementServiceLifecycleTest; RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest#persistedActiveNoPermissionActorGetsRuntimeDenialForEveryProtectedHttpEndpoint; RuntimeAuthorizationPersistedRoleTest#persistedSupplierAndPurchaseOrderSelectorsRespectTenantBranchAndRoleOperations"
+      "runtimeTest": "ProcurementControllerAuthorizationBoundaryTest; ProcurementServiceAuthorizationBoundaryTest; ProcurementServiceLifecycleTest; RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest#persistedActiveNoPermissionActorGetsRuntimeDenialForEveryProtectedHttpEndpoint; RuntimeAuthorizationPersistedRoleTest#persistedSupplierAndPurchaseOrderSelectorsRespectTenantBranchAndRoleOperations; ProcurementServiceAuthorizationBoundaryTest#everySupplierAndPurchaseOrderServiceOperationRejectsMissingPersistedGrantBeforeAnyDataPlaneAccess; ProcurementServiceAuthorizationBoundaryTest#supplierAndPurchaseOrderCommandsRequireEveryPersistedPermissionBeforeDataPlaneAccess"
     },
     "ProcurementController#approvePurchaseOrder": {
       "actor": "VENDOR",
       "scope": "AUTHENTICATED_TENANT_AND_ACTIVE_BRANCH; TENANT_QUALIFIED_SUPPLIER_PRODUCT_WAREHOUSE_PURCHASE_ORDER_AND_RECEIPT",
       "assignment": "PERSISTED_PURCHASE_ORDER_OPERATION_PERMISSION; MAKER_CHECKER_APPROVAL; RECEIPT_REQUIRES_INVENTORY_RECEIVE",
-      "runtimeTest": "ProcurementControllerAuthorizationBoundaryTest; ProcurementServiceAuthorizationBoundaryTest; ProcurementServiceLifecycleTest; RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest#persistedActiveNoPermissionActorGetsRuntimeDenialForEveryProtectedHttpEndpoint; RuntimeAuthorizationPersistedRoleTest#persistedSupplierAndPurchaseOrderSelectorsRespectTenantBranchAndRoleOperations"
+      "runtimeTest": "ProcurementControllerAuthorizationBoundaryTest; ProcurementServiceAuthorizationBoundaryTest; ProcurementServiceLifecycleTest; RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest#persistedActiveNoPermissionActorGetsRuntimeDenialForEveryProtectedHttpEndpoint; RuntimeAuthorizationPersistedRoleTest#persistedSupplierAndPurchaseOrderSelectorsRespectTenantBranchAndRoleOperations; ProcurementServiceAuthorizationBoundaryTest#everySupplierAndPurchaseOrderServiceOperationRejectsMissingPersistedGrantBeforeAnyDataPlaneAccess; ProcurementServiceAuthorizationBoundaryTest#supplierAndPurchaseOrderCommandsRequireEveryPersistedPermissionBeforeDataPlaneAccess"
     },
     "ProcurementController#markOrdered": {
       "actor": "VENDOR",
       "scope": "AUTHENTICATED_TENANT_AND_ACTIVE_BRANCH; TENANT_QUALIFIED_SUPPLIER_PRODUCT_WAREHOUSE_PURCHASE_ORDER_AND_RECEIPT",
       "assignment": "PERSISTED_PURCHASE_ORDER_OPERATION_PERMISSION; MAKER_CHECKER_APPROVAL; RECEIPT_REQUIRES_INVENTORY_RECEIVE",
-      "runtimeTest": "ProcurementControllerAuthorizationBoundaryTest; ProcurementServiceAuthorizationBoundaryTest; ProcurementServiceLifecycleTest; RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest#persistedActiveNoPermissionActorGetsRuntimeDenialForEveryProtectedHttpEndpoint; RuntimeAuthorizationPersistedRoleTest#persistedSupplierAndPurchaseOrderSelectorsRespectTenantBranchAndRoleOperations"
+      "runtimeTest": "ProcurementControllerAuthorizationBoundaryTest; ProcurementServiceAuthorizationBoundaryTest; ProcurementServiceLifecycleTest; RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest#persistedActiveNoPermissionActorGetsRuntimeDenialForEveryProtectedHttpEndpoint; RuntimeAuthorizationPersistedRoleTest#persistedSupplierAndPurchaseOrderSelectorsRespectTenantBranchAndRoleOperations; ProcurementServiceAuthorizationBoundaryTest#everySupplierAndPurchaseOrderServiceOperationRejectsMissingPersistedGrantBeforeAnyDataPlaneAccess; ProcurementServiceAuthorizationBoundaryTest#supplierAndPurchaseOrderCommandsRequireEveryPersistedPermissionBeforeDataPlaneAccess"
     },
     "ProcurementController#cancelPurchaseOrder": {
       "actor": "VENDOR",
       "scope": "AUTHENTICATED_TENANT_AND_ACTIVE_BRANCH; TENANT_QUALIFIED_SUPPLIER_PRODUCT_WAREHOUSE_PURCHASE_ORDER_AND_RECEIPT",
       "assignment": "PERSISTED_PURCHASE_ORDER_OPERATION_PERMISSION; MAKER_CHECKER_APPROVAL; RECEIPT_REQUIRES_INVENTORY_RECEIVE",
-      "runtimeTest": "ProcurementControllerAuthorizationBoundaryTest; ProcurementServiceAuthorizationBoundaryTest; ProcurementServiceLifecycleTest; RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest#persistedActiveNoPermissionActorGetsRuntimeDenialForEveryProtectedHttpEndpoint"
+      "runtimeTest": "ProcurementControllerAuthorizationBoundaryTest; ProcurementServiceAuthorizationBoundaryTest; ProcurementServiceLifecycleTest; RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest#persistedActiveNoPermissionActorGetsRuntimeDenialForEveryProtectedHttpEndpoint; ProcurementServiceAuthorizationBoundaryTest#everySupplierAndPurchaseOrderServiceOperationRejectsMissingPersistedGrantBeforeAnyDataPlaneAccess; ProcurementServiceAuthorizationBoundaryTest#supplierAndPurchaseOrderCommandsRequireEveryPersistedPermissionBeforeDataPlaneAccess"
     },
     "ProcurementController#receivePurchaseOrder": {
       "actor": "VENDOR",
       "scope": "AUTHENTICATED_TENANT_AND_ACTIVE_BRANCH; TENANT_QUALIFIED_SUPPLIER_PRODUCT_WAREHOUSE_PURCHASE_ORDER_AND_RECEIPT",
       "assignment": "PERSISTED_PURCHASE_ORDER_OPERATION_PERMISSION; MAKER_CHECKER_APPROVAL; RECEIPT_REQUIRES_INVENTORY_RECEIVE",
-      "runtimeTest": "ProcurementControllerAuthorizationBoundaryTest; ProcurementServiceAuthorizationBoundaryTest; ProcurementServiceLifecycleTest; RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest#persistedActiveNoPermissionActorGetsRuntimeDenialForEveryProtectedHttpEndpoint; RuntimeAuthorizationPersistedRoleTest#persistedSupplierAndPurchaseOrderSelectorsRespectTenantBranchAndRoleOperations"
+      "runtimeTest": "ProcurementControllerAuthorizationBoundaryTest; ProcurementServiceAuthorizationBoundaryTest; ProcurementServiceLifecycleTest; RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest#persistedActiveNoPermissionActorGetsRuntimeDenialForEveryProtectedHttpEndpoint; RuntimeAuthorizationPersistedRoleTest#persistedSupplierAndPurchaseOrderSelectorsRespectTenantBranchAndRoleOperations; ProcurementServiceAuthorizationBoundaryTest#everySupplierAndPurchaseOrderServiceOperationRejectsMissingPersistedGrantBeforeAnyDataPlaneAccess; ProcurementServiceAuthorizationBoundaryTest#supplierAndPurchaseOrderCommandsRequireEveryPersistedPermissionBeforeDataPlaneAccess"
     }
   },
   "operationPolicyKey": "ControllerSimpleName#JavaMethodName"

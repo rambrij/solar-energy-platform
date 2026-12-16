@@ -62,6 +62,97 @@ class ProcurementServiceAuthorizationBoundaryTest {
         verifyNoInteractions(fixture.jdbc(),fixture.catalog(),fixture.receiving(),fixture.pos());
     }
 
+    @Test
+    void everySupplierAndPurchaseOrderServiceOperationRejectsMissingPersistedGrantBeforeAnyDataPlaneAccess() {
+        Fixture fixture=fixture(new AuthorizationContext.Context(
+            "maker",7L,12L,"7:maker",Set.of(),false,false,true));
+        ProcurementService service=fixture.service();
+
+        // Supplier operations (view, manage, product-map and audit) must all guard
+        // before querying supplier/product rows, appending audit or touching stock.
+        assertDenied(()->service.suppliers(null,null,0,20));
+        assertDenied(()->service.supplier("supplier-id"));
+        assertDenied(()->service.createSupplier(null));
+        assertDenied(()->service.updateSupplier("supplier-id",null));
+        assertDenied(()->service.setSupplierStatus("supplier-id",null));
+        assertDenied(()->service.supplierProducts("supplier-id"));
+        assertDenied(()->service.mapSupplierProduct("supplier-id",null));
+        assertDenied(()->service.supplierAuditHistory("supplier-id"));
+
+        // Purchase-order reads and every lifecycle command must apply their
+        // persisted operation grant before looking up an order or stock resource.
+        assertDenied(()->service.purchaseOrders(null,null,0,20));
+        assertDenied(()->service.purchaseOrder("po-id"));
+        assertDenied(()->service.createPurchaseOrder(null));
+        assertDenied(()->service.updatePurchaseOrder("po-id",null));
+        assertDenied(()->service.submitPurchaseOrder("po-id",null));
+        assertDenied(()->service.approvePurchaseOrder("po-id",null));
+        assertDenied(()->service.markPurchaseOrderOrdered("po-id",null));
+        assertDenied(()->service.cancelPurchaseOrder("po-id",null));
+        var receipt=new ProcurementController.PurchaseOrderReceiptRequest(
+            0,101,1,"Valid receipt command shape",java.util.List.of());
+        assertDenied(()->service.receivePurchaseOrder("po-id","receipt-key-001",receipt));
+
+        verifyNoInteractions(fixture.jdbc(),fixture.catalog(),fixture.receiving(),fixture.pos());
+    }
+
+    @Test
+    void supplierAndPurchaseOrderCommandsRequireEveryPersistedPermissionBeforeDataPlaneAccess() {
+        Fixture supplierProducts=fixture(new AuthorizationContext.Context(
+            "reader",7L,12L,"7:reader",Set.of("SUPPLIER_VIEW"),false,false,true));
+        assertDeniedBeforeCollaborators(supplierProducts,
+            ()->supplierProducts.service().supplierProducts("supplier-id"));
+
+        Fixture supplierMapping=fixture(new AuthorizationContext.Context(
+            "manager",7L,12L,"7:manager",Set.of("SUPPLIER_MANAGE"),false,false,true));
+        assertDeniedBeforeCollaborators(supplierMapping,
+            ()->supplierMapping.service().mapSupplierProduct("supplier-id",null));
+
+        Fixture createWithoutProductView=fixture(new AuthorizationContext.Context(
+            "maker",7L,12L,"7:maker",Set.of("PURCHASE_ORDER_CREATE","SUPPLIER_VIEW"),
+            false,false,true));
+        assertDeniedBeforeCollaborators(createWithoutProductView,
+            ()->createWithoutProductView.service().createPurchaseOrder(null));
+
+        Fixture createWithoutSupplierView=fixture(new AuthorizationContext.Context(
+            "maker",7L,12L,"7:maker",Set.of("PURCHASE_ORDER_CREATE","PRODUCT_VIEW"),
+            false,false,true));
+        assertDeniedBeforeCollaborators(createWithoutSupplierView,
+            ()->createWithoutSupplierView.service().createPurchaseOrder(null));
+
+        Fixture updateWithoutProductView=fixture(new AuthorizationContext.Context(
+            "maker",7L,12L,"7:maker",Set.of("PURCHASE_ORDER_UPDATE","SUPPLIER_VIEW"),
+            false,false,true));
+        assertDeniedBeforeCollaborators(updateWithoutProductView,
+            ()->updateWithoutProductView.service().updatePurchaseOrder("po-id",null));
+
+        Fixture updateWithoutSupplierView=fixture(new AuthorizationContext.Context(
+            "maker",7L,12L,"7:maker",Set.of("PURCHASE_ORDER_UPDATE","PRODUCT_VIEW"),
+            false,false,true));
+        assertDeniedBeforeCollaborators(updateWithoutSupplierView,
+            ()->updateWithoutSupplierView.service().updatePurchaseOrder("po-id",null));
+
+        var receipt=new ProcurementController.PurchaseOrderReceiptRequest(
+            0,101,1,"Valid receipt command shape",java.util.List.of());
+        Fixture receiveWithoutProcurementPermission=fixture(new AuthorizationContext.Context(
+            "receiver",7L,12L,"7:receiver",Set.of("INVENTORY_RECEIVE"),false,false,true));
+        assertDeniedBeforeCollaborators(receiveWithoutProcurementPermission,
+            ()->receiveWithoutProcurementPermission.service()
+                .receivePurchaseOrder("po-id","receipt-key-001",receipt));
+
+        Fixture receiveWithoutInventoryPermission=fixture(new AuthorizationContext.Context(
+            "receiver",7L,12L,"7:receiver",Set.of("PURCHASE_ORDER_RECEIVE"),false,false,true));
+        assertDeniedBeforeCollaborators(receiveWithoutInventoryPermission,
+            ()->receiveWithoutInventoryPermission.service()
+                .receivePurchaseOrder("po-id","receipt-key-001",receipt));
+    }
+
+    private static void assertDeniedBeforeCollaborators(Fixture fixture,
+            org.assertj.core.api.ThrowableAssert.ThrowingCallable call) {
+        assertDenied(call);
+        verifyNoInteractions(fixture.jdbc(),fixture.catalog(),fixture.receiving(),fixture.pos());
+    }
+
     private static void assertDenied(org.assertj.core.api.ThrowableAssert.ThrowingCallable call) {
         assertThatThrownBy(call).isInstanceOfSatisfying(ResponseStatusException.class,
             error->org.assertj.core.api.Assertions.assertThat(error.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN));

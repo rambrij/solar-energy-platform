@@ -354,8 +354,8 @@ class ProcurementService {
             jdbc.update("""
                 INSERT INTO supplier_products(tenant_id,supplier_id,product_id,supplier_sku,preferred,
                   active,created_by,updated_by,created_at,updated_at)
-                VALUES(?,?,?,?,?,TRUE,?,?,?,?)
-                """,actor.tenantId(),supplierId,request.productId(),supplierSku,request.preferred(),
+                VALUES(?,?,?,?,?,?,?,?,?,?)
+                """,actor.tenantId(),supplierId,request.productId(),supplierSku,request.preferred(),request.active(),
                 actor.username(),actor.username(),now(),now());
         }else{
             jdbc.update("""

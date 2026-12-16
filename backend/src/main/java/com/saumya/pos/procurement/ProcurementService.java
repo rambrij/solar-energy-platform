@@ -170,7 +170,7 @@ class ProcurementService {
         var actor=guard("SUPPLIER_VIEW");
         var row=supplierRow(actor,id,false);
         var view=supplierView(row);
-        return new SupplierDetailView(view,supplierProducts(actor,id),supplierAudit(actor,id));
+        return new SupplierDetailView(view,actor.hasPermission("PRODUCT_VIEW")?supplierProducts(actor,id):List.of(),supplierAudit(actor,id));
     }
 
     private record NormalizedSupplier(String name,String contactName,String email,String phone,
@@ -323,7 +323,7 @@ class ProcurementService {
             jdbc.update("""
                 INSERT INTO supplier_products(tenant_id,supplier_id,product_id,supplier_sku,preferred,
                   active,created_by,updated_by,created_at,updated_at)
-                VALUES(?,?,?,?,?,TRUE,?,?,?,?,?)
+                VALUES(?,?,?,?,?,?,TRUE,?,?,?,?)
                 """,actor.tenantId(),supplierId,request.productId(),supplierSku,request.preferred(),
                 actor.username(),actor.username(),now(),now());
         }else{

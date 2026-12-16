@@ -7368,6 +7368,11 @@ class RuntimeAuthorizationPersistedRoleTest {
         db.update("INSERT INTO tenants(id,name,slug,legal_name,lifecycle_status) VALUES(91002,'Procurement Tenant B','runtime-procurement-b','Procurement Tenant B','ACTIVE')");
         db.update("INSERT INTO branches(id,tenant_id,name) VALUES(91003,91001,'Procurement Branch B'),(91002,91002,'Procurement Tenant B Branch')");
         db.update("UPDATE branches SET currency='INR' WHERE (tenant_id=91001 AND id IN (91001,91003)) OR (tenant_id=91002 AND id=91002)");
+        db.update("""
+            INSERT INTO pos_stock_locations(tenant_id,branch_id,stock_location_id,location_code,display_name,active)
+            VALUES(91001,91001,91001,'POS_DEFAULT','Procurement Branch A stock location',TRUE),
+                  (91001,91003,91003,'POS_DEFAULT','Procurement Branch B stock location',TRUE)
+            """);
 
         Set<String> inventoryManagerGrants = Set.of(
             "SUPPLIER_VIEW", "SUPPLIER_MANAGE", "PRODUCT_VIEW",
@@ -7387,6 +7392,9 @@ class RuntimeAuthorizationPersistedRoleTest {
         String operationsA = procurementActor(91001L,91001L,
             "runtime.procurement.operations.a@example.test","RuntimeProcurementOpsA!2026",
             "runtime-procurement-operations-a",operationsManagerGrants);
+        String operationsBranchB = procurementActor(91001L,91003L,
+            "runtime.procurement.operations.branchb@example.test","RuntimeProcurementOpsBranchB!2026",
+            "runtime-procurement-operations-branchb",operationsManagerGrants);
         String managerTenantB = procurementActor(91002L,91002L,
             "runtime.procurement.manager.tenantb@example.test","RuntimeProcurementTenantB!2026",
             "runtime-procurement-inventory-tenantb",inventoryManagerGrants);
@@ -7575,6 +7583,170 @@ class RuntimeAuthorizationPersistedRoleTest {
             .isEqualTo(suppliersBeforeDeniedCreate);
         assertThat(db.queryForObject("SELECT COUNT(*) FROM supplier_audit_events WHERE tenant_id=91001",Long.class))
             .isEqualTo(supplierAuditBeforeDeniedCreate);
+
+        // Positive persisted-role lifecycle: Branch B's Inventory Manager creates
+        // and submits its PO, but cannot approve it. A separate persisted
+        // Operations Manager in the same tenant+branch approves and orders it.
+        long branchBAuditBeforeSubmit = db.queryForObject(
+            "SELECT COUNT(*) FROM purchase_order_audit_events WHERE tenant_id=91001 AND purchase_order_id=?",
+            Long.class,orderBranchBId);
+        JsonNode branchBSubmitted = json.readTree(mvc.perform(
+                post("/api/v1/vendor/purchase-orders/" + orderBranchBId + "/submit")
+                    .with(csrf()).header("Authorization","Bearer " + managerBranchB)
+                    .contentType(APPLICATION_JSON).content(json.writeValueAsString(Map.of(
+                        "expectedVersion",orderBranchB.path("version").asLong(),
+                        "reason","Branch B Inventory Manager submits assigned-branch PO"))))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        long branchBAuditAfterSubmit = db.queryForObject(
+            "SELECT COUNT(*) FROM purchase_order_audit_events WHERE tenant_id=91001 AND purchase_order_id=?",
+            Long.class,orderBranchBId);
+        assertThat(branchBAuditAfterSubmit).isEqualTo(branchBAuditBeforeSubmit + 1);
+        mvc.perform(post("/api/v1/vendor/purchase-orders/" + orderBranchBId + "/approve")
+                .with(csrf()).header("Authorization","Bearer " + managerBranchB)
+                .contentType(APPLICATION_JSON).content(json.writeValueAsString(Map.of(
+                    "expectedVersion",branchBSubmitted.path("version").asLong(),
+                    "reason","Branch B maker cannot approve own purchase order"))))
+            .andExpect(status().isForbidden());
+        assertThat(db.queryForObject(
+            "SELECT status FROM purchase_orders WHERE tenant_id=91001 AND branch_id=91003 AND id=?",
+            String.class,orderBranchBId)).isEqualTo("SUBMITTED");
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM purchase_order_audit_events WHERE tenant_id=91001 AND purchase_order_id=?",
+            Long.class,orderBranchBId)).isEqualTo(branchBAuditAfterSubmit);
+
+        JsonNode branchBApproved = json.readTree(mvc.perform(
+                post("/api/v1/vendor/purchase-orders/" + orderBranchBId + "/approve")
+                    .with(csrf()).header("Authorization","Bearer " + operationsBranchB)
+                    .contentType(APPLICATION_JSON).content(json.writeValueAsString(Map.of(
+                        "expectedVersion",branchBSubmitted.path("version").asLong(),
+                        "reason","Independent Branch B Operations Manager approval"))))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        JsonNode branchBOrdered = json.readTree(mvc.perform(
+                post("/api/v1/vendor/purchase-orders/" + orderBranchBId + "/order")
+                    .with(csrf()).header("Authorization","Bearer " + operationsBranchB)
+                    .contentType(APPLICATION_JSON).content(json.writeValueAsString(Map.of(
+                        "expectedVersion",branchBApproved.path("version").asLong(),
+                        "reason","Independent Branch B Operations Manager orders PO"))))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+
+        long branchBReceiptCountBefore = db.queryForObject(
+            "SELECT COUNT(*) FROM inventory_receipts WHERE tenant_id=91001 AND branch_id=91003",Long.class);
+        long branchBAllocationCountBefore = db.queryForObject(
+            "SELECT COUNT(*) FROM purchase_order_receipt_allocations WHERE tenant_id=91001 AND branch_id=91003",
+            Long.class);
+        Integer branchAStockBefore = db.queryForObject(
+            "SELECT COALESCE(MAX(quantity),0) FROM inventory WHERE tenant_id=91001 AND branch_id=91001 AND product_id=929701",
+            Integer.class);
+        Integer branchBStockBefore = db.queryForObject(
+            "SELECT COALESCE(MAX(quantity),0) FROM inventory WHERE tenant_id=91001 AND branch_id=91003 AND product_id=929701",
+            Integer.class);
+        long branchBLineId = orderBranchB.path("lines").get(0).path("id").asLong();
+
+        // A different-branch Inventory Manager has both receipt grants, but
+        // cannot use them to receive another branch's ordered PO or move stock.
+        mvc.perform(post("/api/v1/vendor/purchase-orders/" + orderBranchBId + "/receipts")
+                .with(csrf()).header("Authorization","Bearer " + managerA)
+                .header("Idempotency-Key","gap01-procurement-foreign-branch-001")
+                .contentType(APPLICATION_JSON).content(json.writeValueAsString(Map.of(
+                    "expectedVersion",branchBOrdered.path("version").asLong(),
+                    "lineId",branchBLineId,"quantity",1,
+                    "reason","Foreign branch actor cannot receive Branch B PO"))))
+            .andExpect(status().isNotFound());
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM inventory_receipts WHERE tenant_id=91001 AND branch_id=91003",Long.class))
+            .isEqualTo(branchBReceiptCountBefore);
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM purchase_order_receipt_allocations WHERE tenant_id=91001 AND branch_id=91003",
+            Long.class)).isEqualTo(branchBAllocationCountBefore);
+
+        String partialReceiptKey="gap01-procurement-branchb-partial-001";
+        String partialReceiptBody=json.writeValueAsString(Map.of(
+            "expectedVersion",branchBOrdered.path("version").asLong(),
+            "lineId",branchBLineId,"quantity",1,
+            "reason","Branch B Inventory Manager receives one ordered unit"));
+        JsonNode branchBPartial = json.readTree(mvc.perform(
+                post("/api/v1/vendor/purchase-orders/" + orderBranchBId + "/receipts")
+                    .with(csrf()).header("Authorization","Bearer " + managerBranchB)
+                    .header("Idempotency-Key",partialReceiptKey)
+                    .contentType(APPLICATION_JSON).content(partialReceiptBody))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(branchBPartial.path("status").asText()).isEqualTo("PARTIALLY_RECEIVED");
+        assertThat(branchBPartial.path("lines").get(0).path("receivedQuantity").asInt()).isEqualTo(1);
+        assertThat(db.queryForObject(
+            "SELECT quantity FROM inventory WHERE tenant_id=91001 AND branch_id=91003 AND product_id=929701",
+            Integer.class)).isEqualTo(1);
+        assertThat(db.queryForObject(
+            "SELECT COALESCE(MAX(quantity),0) FROM inventory WHERE tenant_id=91001 AND branch_id=91001 AND product_id=929701",
+            Integer.class)).isEqualTo(branchAStockBefore);
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM inventory_receipts WHERE tenant_id=91001 AND branch_id=91003",Long.class))
+            .isEqualTo(branchBReceiptCountBefore + 1);
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM purchase_order_receipt_allocations WHERE tenant_id=91001 AND branch_id=91003",
+            Long.class)).isEqualTo(branchBAllocationCountBefore + 1);
+
+        // The exact same persisted command key/body is replay-safe: no second
+        // inventory receipt, allocation, quantity change or PO version change.
+        JsonNode replayedReceipt = json.readTree(mvc.perform(
+                post("/api/v1/vendor/purchase-orders/" + orderBranchBId + "/receipts")
+                    .with(csrf()).header("Authorization","Bearer " + managerBranchB)
+                    .header("Idempotency-Key",partialReceiptKey)
+                    .contentType(APPLICATION_JSON).content(partialReceiptBody))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(replayedReceipt.path("version").asLong()).isEqualTo(branchBPartial.path("version").asLong());
+        assertThat(db.queryForObject(
+            "SELECT quantity FROM inventory WHERE tenant_id=91001 AND branch_id=91003 AND product_id=929701",
+            Integer.class)).isEqualTo(1);
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM inventory_receipts WHERE tenant_id=91001 AND branch_id=91003",Long.class))
+            .isEqualTo(branchBReceiptCountBefore + 1);
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM purchase_order_receipt_allocations WHERE tenant_id=91001 AND branch_id=91003",
+            Long.class)).isEqualTo(branchBAllocationCountBefore + 1);
+
+        // A request beyond the two outstanding units is rejected before stock
+        // receiving and leaves the accepted partial state untouched.
+        mvc.perform(post("/api/v1/vendor/purchase-orders/" + orderBranchBId + "/receipts")
+                .with(csrf()).header("Authorization","Bearer " + managerBranchB)
+                .header("Idempotency-Key","gap01-procurement-branchb-overreceipt-001")
+                .contentType(APPLICATION_JSON).content(json.writeValueAsString(Map.of(
+                    "expectedVersion",branchBPartial.path("version").asLong(),
+                    "lineId",branchBLineId,"quantity",3,
+                    "reason","Over-receipt must not increase branch stock"))))
+            .andExpect(status().isConflict());
+        assertThat(db.queryForObject(
+            "SELECT quantity FROM inventory WHERE tenant_id=91001 AND branch_id=91003 AND product_id=929701",
+            Integer.class)).isEqualTo(1);
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM inventory_receipts WHERE tenant_id=91001 AND branch_id=91003",Long.class))
+            .isEqualTo(branchBReceiptCountBefore + 1);
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM purchase_order_receipt_allocations WHERE tenant_id=91001 AND branch_id=91003",
+            Long.class)).isEqualTo(branchBAllocationCountBefore + 1);
+
+        JsonNode branchBClosed = json.readTree(mvc.perform(
+                post("/api/v1/vendor/purchase-orders/" + orderBranchBId + "/receipts")
+                    .with(csrf()).header("Authorization","Bearer " + managerBranchB)
+                    .header("Idempotency-Key","gap01-procurement-branchb-final-001")
+                    .contentType(APPLICATION_JSON).content(json.writeValueAsString(Map.of(
+                        "expectedVersion",branchBPartial.path("version").asLong(),
+                        "lineId",branchBLineId,"quantity",2,
+                        "reason","Branch B Inventory Manager receives remaining ordered units"))))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(branchBClosed.path("status").asText()).isEqualTo("CLOSED");
+        assertThat(branchBClosed.path("lines").get(0).path("receivedQuantity").asInt()).isEqualTo(3);
+        assertThat(db.queryForObject(
+            "SELECT quantity FROM inventory WHERE tenant_id=91001 AND branch_id=91003 AND product_id=929701",
+            Integer.class)).isEqualTo(3);
+        assertThat(db.queryForObject(
+            "SELECT COALESCE(MAX(quantity),0) FROM inventory WHERE tenant_id=91001 AND branch_id=91001 AND product_id=929701",
+            Integer.class)).isEqualTo(branchAStockBefore);
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM inventory_receipts WHERE tenant_id=91001 AND branch_id=91003",Long.class))
+            .isEqualTo(branchBReceiptCountBefore + 2);
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM purchase_order_receipt_allocations WHERE tenant_id=91001 AND branch_id=91003",
+            Long.class)).isEqualTo(branchBAllocationCountBefore + 2);
     }
 
     private String procurementActor(long tenantId,long branchId,String username,String password,

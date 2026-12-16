@@ -38,7 +38,7 @@ The backend already maintains a route-level policy matrix at `backend/src/test/r
 | Matrix element | Current count | Meaning |
 |---|---:|---|
 | `actorProfiles` | 55 | Named persisted or negative actor profiles, including Platform, Vendor, Customer, assigned-resource peers, wrong tenant/customer, view-only and no-permission actors |
-| `runtimeScenarios` | 234 | Declared endpoint/actor/resource outcomes with expected status and source test references |
+| `runtimeScenarios` | 242 | Declared endpoint/actor/resource outcomes with expected status and source test references |
 | `operationPolicies` | 287 | One entry per live controller operation (`ControllerSimpleName#JavaMethodName`) with actor, scope, assignment and runtime-test metadata |
 | `actorContextAcceptance` | 18 | Explicit Customer/Vendor/Platform context separation, token-family and actor-marker acceptance cases |
 

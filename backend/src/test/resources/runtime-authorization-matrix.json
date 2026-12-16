@@ -2399,6 +2399,86 @@
       "expected": 403,
       "test": "RuntimeAuthorizationPersistedRoleTest#persistedSupplierAndPurchaseOrderSelectorsRespectTenantBranchAndRoleOperations",
       "sideEffect": "suppliers and supplier_audit_events row counts remain unchanged."
+    },
+    {
+      "id": "GAP01-PROC-PO-BRANCH-B-MAKER-APPROVE-DENY",
+      "actor": "PROCUREMENT_INVENTORY_MANAGER",
+      "endpoint": "POST /api/v1/vendor/purchase-orders/{id}/approve",
+      "permission": "PURCHASE_ORDER_APPROVE",
+      "scope": "SAME_TENANT_BRANCH_91003_INVENTORY_MANAGER_IS_ORDER_MAKER",
+      "expected": 403,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedSupplierAndPurchaseOrderSelectorsRespectTenantBranchAndRoleOperations",
+      "sideEffect": "Branch B PO remains SUBMITTED and its audit count remains unchanged."
+    },
+    {
+      "id": "GAP01-PROC-PO-BRANCH-B-INDEPENDENT-APPROVE",
+      "actor": "PROCUREMENT_OPERATIONS_MANAGER",
+      "endpoint": "POST /api/v1/vendor/purchase-orders/{id}/approve",
+      "permission": "PURCHASE_ORDER_APPROVE",
+      "scope": "SAME_TENANT_BRANCH_91003_INDEPENDENT_OPERATIONS_MANAGER",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedSupplierAndPurchaseOrderSelectorsRespectTenantBranchAndRoleOperations",
+      "assertion": "A separate persisted Operations Manager in the PO's branch successfully approves the Inventory Manager's submitted order."
+    },
+    {
+      "id": "GAP01-PROC-PO-BRANCH-B-MARK-ORDERED",
+      "actor": "PROCUREMENT_OPERATIONS_MANAGER",
+      "endpoint": "POST /api/v1/vendor/purchase-orders/{id}/order",
+      "permission": "PURCHASE_ORDER_ORDER",
+      "scope": "TENANT_91001_BRANCH_91003_APPROVED_PO",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedSupplierAndPurchaseOrderSelectorsRespectTenantBranchAndRoleOperations",
+      "assertion": "The independent Operations Manager moves only the Branch B order to ORDERED."
+    },
+    {
+      "id": "GAP01-PROC-PO-RECEIVE-FOREIGN-BRANCH-DENY",
+      "actor": "PROCUREMENT_INVENTORY_MANAGER",
+      "endpoint": "POST /api/v1/vendor/purchase-orders/{id}/receipts",
+      "permission": "PURCHASE_ORDER_RECEIVE+INVENTORY_RECEIVE",
+      "scope": "TENANT_91001_BRANCH_91001_ACTOR_SELECTS_BRANCH_91003_ORDER",
+      "expected": 404,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedSupplierAndPurchaseOrderSelectorsRespectTenantBranchAndRoleOperations",
+      "sideEffect": "Branch B inventory, inventory_receipts, receipt allocations and the ORDERED PO remain unchanged."
+    },
+    {
+      "id": "GAP01-PROC-PO-BRANCH-B-RECEIVE-PARTIAL",
+      "actor": "PROCUREMENT_INVENTORY_MANAGER",
+      "endpoint": "POST /api/v1/vendor/purchase-orders/{id}/receipts",
+      "permission": "PURCHASE_ORDER_RECEIVE+INVENTORY_RECEIVE",
+      "scope": "TENANT_91001_BRANCH_91003_ASSIGNED_MEMBERSHIP_AND_ORDERED_PO",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedSupplierAndPurchaseOrderSelectorsRespectTenantBranchAndRoleOperations",
+      "assertion": "The Branch B Inventory Manager posts one unit through StockReceivingService and InventoryService; exactly Branch B inventory and one receipt/allocation increase, while Branch A stock is unchanged."
+    },
+    {
+      "id": "GAP01-PROC-PO-BRANCH-B-RECEIVE-REPLAY",
+      "actor": "PROCUREMENT_INVENTORY_MANAGER",
+      "endpoint": "POST /api/v1/vendor/purchase-orders/{id}/receipts",
+      "permission": "PURCHASE_ORDER_RECEIVE+INVENTORY_RECEIVE",
+      "scope": "TENANT_91001_BRANCH_91003_SAME_IDEMPOTENCY_KEY_AND_COMMAND",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedSupplierAndPurchaseOrderSelectorsRespectTenantBranchAndRoleOperations",
+      "assertion": "Replaying the exact receipt command returns the existing PO view without a second inventory credit, inventory receipt or allocation."
+    },
+    {
+      "id": "GAP01-PROC-PO-BRANCH-B-RECEIVE-OVERRECEIPT",
+      "actor": "PROCUREMENT_INVENTORY_MANAGER",
+      "endpoint": "POST /api/v1/vendor/purchase-orders/{id}/receipts",
+      "permission": "PURCHASE_ORDER_RECEIVE+INVENTORY_RECEIVE",
+      "scope": "TENANT_91001_BRANCH_91003_REQUEST_EXCEEDS_TWO_OUTSTANDING_UNITS",
+      "expected": 409,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedSupplierAndPurchaseOrderSelectorsRespectTenantBranchAndRoleOperations",
+      "sideEffect": "Branch B inventory remains at one; inventory receipt/allocation counts and the PARTIALLY_RECEIVED PO state do not change."
+    },
+    {
+      "id": "GAP01-PROC-PO-BRANCH-B-RECEIVE-CLOSE",
+      "actor": "PROCUREMENT_INVENTORY_MANAGER",
+      "endpoint": "POST /api/v1/vendor/purchase-orders/{id}/receipts",
+      "permission": "PURCHASE_ORDER_RECEIVE+INVENTORY_RECEIVE",
+      "scope": "TENANT_91001_BRANCH_91003_REMAINING_TWO_UNITS",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedSupplierAndPurchaseOrderSelectorsRespectTenantBranchAndRoleOperations",
+      "assertion": "The remaining two units are credited only to Branch B; receipt and allocation counts increase once, line receivedQuantity becomes three and the PO enters CLOSED."
     }
   ],
   "notApplicableResources": [

@@ -124,7 +124,8 @@ class CashRefundServiceAuthorizationBoundaryTest {
             verifyNoCollaborators(boundary);
         }
 
-        var withoutPrint = fixture(viewGrants);
+        Set<String> copyGrants = Set.of("POS_VIEW", "POS_REFUND_VIEW", "POS_REFUND_PRINT");
+        var withoutPrint = fixture(withoutPermission(copyGrants, "POS_REFUND_PRINT"));
         assertDenied(() -> withoutPrint.service().copy("refund-1"));
         verifyNoCollaborators(withoutPrint);
     }

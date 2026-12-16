@@ -129,6 +129,29 @@ class ProcurementServiceLifecycleTest {
     }
 
     @Test
+    void readOnlySupplierUsersCannotSeeTaxIdentifiersOrInternalNotesInDirectoryDetailOrAudit() {
+        var request=new ProcurementController.SupplierWriteRequest(
+            "Private Solar Supply", "Private Contact", "private@example.test", "1234567890",
+            "Private Road", null, "Pune", "Maharashtra", "411001", "IN",
+            "GSTIN", "27ABCDE1234F1Z5", "30 days", "Buyer-only negotiation note",
+            null, "Create supplier with protected fields");
+        var created=service.createSupplier(request);
+        actor.set(vendor("reader",Set.of("SUPPLIER_VIEW")));
+
+        var page=service.suppliers(null,"ACTIVE",0,20);
+        var directoryRecord=page.items().stream().filter(item->item.id().equals(created.id())).findFirst().orElseThrow();
+        var detail=service.supplier(created.id());
+
+        assertThat(directoryRecord.taxIdentifierValue()).isNull();
+        assertThat(directoryRecord.internalNotes()).isNull();
+        assertThat(detail.supplier().taxIdentifierType()).isNull();
+        assertThat(detail.supplier().taxIdentifierValue()).isNull();
+        assertThat(detail.supplier().internalNotes()).isNull();
+        assertThat(detail.auditHistory()).isNotEmpty();
+        assertThat(detail.auditHistory().toString()).doesNotContain("27ABCDE1234F1Z5","Buyer-only negotiation note");
+    }
+
+    @Test
     void purchaseOrderCanBeCancelledBeforeItIsOrderedButNotAfterOrdering() {
         var supplier=service.createSupplier(supplierRequest("Solar Supply"));
         service.mapSupplierProduct(supplier.id(),new ProcurementController.SupplierProductRequest(

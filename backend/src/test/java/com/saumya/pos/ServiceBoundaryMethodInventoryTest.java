@@ -1499,11 +1499,26 @@ class ServiceBoundaryMethodInventoryTest {
             source, "everyPublicRefundEntryPointDeniesMissingPermissionBeforePersistenceOrAudit");
         String registerDenial = referencedTestBody(
             source, "assignedRegisterDenialStopsAllRefundReadAndCopyMethodsBeforePersistenceOrAudit");
+        String independentWritePermissions = referencedTestBody(
+            source, "quoteAndPayRequireEveryRefundPermissionIndependentlyBeforePersistence");
+        String independentReadPermissions = referencedTestBody(
+            source, "refundReadsRequireViewAndCopiesRequirePrintIndependentlyBeforeAnyReadOrAudit");
         String denialHelper = referencedTestBody(source, "assertDenied");
         String noCollaboratorAccess =
             "verifyNoInteractions(refunds, amounts, returns, returnedItems, events, sales, allocation, rules)";
         assertThat(permissionDenial).contains("assertDenied(", noCollaboratorAccess);
         assertThat(registerDenial).contains("assertDenied(", noCollaboratorAccess);
+        assertThat(independentWritePermissions).contains(
+            "withoutPermission(required, missing)", "POS_REFUND_VIEW",
+            "POS_REFUND_APPROVE", "POS_REFUND_CASH_RECORD",
+            "assertDenied(", "verifyNoCollaborators(boundary)");
+        assertThat(independentReadPermissions).contains(
+            "withoutPermission(viewGrants, missing)", "POS_REFUND_PRINT",
+            "boundary.service().get(", "boundary.service().byReturn(",
+            "boundary.service().list(", "boundary.service().copy(",
+            "assertDenied(", "verifyNoCollaborators(boundary)");
+        assertThat(referencedTestBody(source, "verifyNoCollaborators"))
+            .contains("verifyNoInteractions(");
         assertThat(denialHelper).contains("assertThatThrownBy(operation)", "HttpStatus.FORBIDDEN");
 
         List<String> rows = Files.readAllLines(matrix);
@@ -1527,7 +1542,19 @@ class ServiceBoundaryMethodInventoryTest {
             assertThat(invocationOrReference(permissionDenial, methodName))
                 .as("%s must be invoked by its linked permission-denial test", methodKey)
                 .isTrue();
+            if (Set.of("quote", "pay").contains(methodName)) {
+                assertThat(cells[4]).contains(
+                    "CashRefundServiceAuthorizationBoundaryTest#quoteAndPayRequireEveryRefundPermissionIndependentlyBeforePersistence");
+                assertThat(invocationOrReference(independentWritePermissions, methodName))
+                    .as("%s must have independent missing-grant probes", methodKey)
+                    .isTrue();
+            }
             if (Set.of("get", "byReturn", "list", "copy").contains(methodName)) {
+                assertThat(cells[4]).contains(
+                    "CashRefundServiceAuthorizationBoundaryTest#refundReadsRequireViewAndCopiesRequirePrintIndependentlyBeforeAnyReadOrAudit");
+                assertThat(invocationOrReference(independentReadPermissions, methodName))
+                    .as("%s must have independent view/print missing-grant probes", methodKey)
+                    .isTrue();
                 assertThat(cells[4])
                     .contains("CashRefundServiceAuthorizationBoundaryTest#assignedRegisterDenialStopsAllRefundReadAndCopyMethodsBeforePersistenceOrAudit");
                 assertThat(invocationOrReference(registerDenial, methodName))

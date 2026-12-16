@@ -7370,4 +7370,70 @@ class ServiceBoundaryMethodInventoryTest {
             "ServiceBoundaryMethodInventoryTest#posTerminalPaymentVerifierRemainsBehindAuthorizedPaymentReconciliation");
         assertThat(cells[5]).contains("TRUSTED INTERNAL PORT");
     }
+
+    @Test
+    void refundHistoryAndReturnQueueMethodsProveEachPermissionIndependently() throws Exception {
+        Path inventory = locateInventory();
+        Path repositoryRoot = inventory.getParent().getParent().getParent();
+        Path testRoot = repositoryRoot.resolve("backend/src/test/java");
+        Path matrix = inventory.getParent().resolve("GAP-01_AUTHORIZATION_MATRIX.md");
+        Path refundFile = testRoot.resolve("com/saumya/pos/RefundHistoryServiceTest.java");
+        Path queueFile = testRoot.resolve("com/saumya/pos/ReturnQueueServiceTest.java");
+        assertThat(refundFile).isRegularFile();
+        assertThat(queueFile).isRegularFile();
+        assertThat(matrix).isRegularFile();
+
+        String refundSource = Files.readString(refundFile);
+        String queueSource = Files.readString(queueFile);
+        String refundDenial = referencedTestBody(refundSource,
+            "eachRequiredRefundHistoryPermissionIsIndependentlyMandatoryBeforeRepositoryRead");
+        String queueDenial = referencedTestBody(queueSource,
+            "eachRequiredReturnQueuePermissionIsIndependentlyMandatoryBeforeRepositoryRead");
+
+        assertThat(refundDenial).contains(
+            "List.of(\"POS_VIEW\",\"POS_REFUND_VIEW\")",
+            "service.history(", "missingPermissions=Set.of(missing)",
+            "e.getStatusCode().value()).isEqualTo(403)",
+            "reads).isZero()", "assignedScopeChecks).isZero()");
+        assertThat(queueDenial).contains(
+            "List.of(\"POS_VIEW\",\"POS_RETURN_VIEW\")",
+            "service.queue(", "missingPermissions=Set.of(missing)",
+            "e.getStatusCode().value()).isEqualTo(403)",
+            "reads).isZero()", "assignedScopeChecks).isZero()");
+
+        List<String> rows = Files.readAllLines(matrix);
+        int start = rows.indexOf("## 5. Method-level evidence crosswalk");
+        int end = rows.indexOf("## 6. INV-SVC-008 method-level acceptance rules");
+        assertThat(start).isGreaterThanOrEqualTo(0);
+        assertThat(end).isGreaterThan(start);
+        String tick = String.valueOf((char) 96);
+        String refundRow = rows.subList(start, end).stream()
+            .filter(line -> line.startsWith("| " + tick + "RefundHistoryService#history" + tick))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing RefundHistoryService#history row"));
+        String queueRow = rows.subList(start, end).stream()
+            .filter(line -> line.startsWith("| " + tick + "ReturnQueueService#queue" + tick))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing ReturnQueueService#queue row"));
+        assertThat(refundRow).contains(
+            "RefundHistoryServiceTest#eachRequiredRefundHistoryPermissionIsIndependentlyMandatoryBeforeRepositoryRead");
+        assertThat(queueRow).contains(
+            "ReturnQueueServiceTest#eachRequiredReturnQueuePermissionIsIndependentlyMandatoryBeforeRepositoryRead");
+
+        List<String> inventoryLines = Files.readAllLines(inventory);
+        String refundComponent = inventoryLines.stream()
+            .filter(line -> line.startsWith("| RefundHistoryService |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing RefundHistoryService inventory row"));
+        String queueComponent = inventoryLines.stream()
+            .filter(line -> line.startsWith("| ReturnQueueService |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing ReturnQueueService inventory row"));
+        assertThat(refundComponent).contains(
+            "RefundHistoryServiceTest#eachRequiredRefundHistoryPermissionIsIndependentlyMandatoryBeforeRepositoryRead");
+        assertThat(queueComponent).contains(
+            "ReturnQueueServiceTest#eachRequiredReturnQueuePermissionIsIndependentlyMandatoryBeforeRepositoryRead");
+        assertThat(rows).anyMatch(line -> line.startsWith("| " + tick + "EVID-078" + tick)
+            && line.contains("RefundHistoryServiceTest#eachRequiredRefundHistoryPermissionIsIndependentlyMandatoryBeforeRepositoryRead"));
+        assertThat(rows).anyMatch(line -> line.startsWith("| " + tick + "EVID-081" + tick)
+            && line.contains("ReturnQueueServiceTest#eachRequiredReturnQueuePermissionIsIndependentlyMandatoryBeforeRepositoryRead"));
+    }
+
+
 }

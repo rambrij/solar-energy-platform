@@ -5645,36 +5645,6 @@
         "supplier-update"
       ]
     },
-    "SupplierManagement.tsx:55": {
-      "fn": "vendorApi",
-      "argument": "'/suppliers/'+encodeURIComponent(value.id)+'/status'",
-      "methodArgument": "'PATCH'",
-      "actions": [
-        "supplier-status"
-      ]
-    },
-    "SupplierManagement.tsx:64": {
-      "fn": "vendorApi",
-      "argument": "'/suppliers/'+encodeURIComponent(value.id)+'/products'",
-      "actions": [
-        "supplier-products"
-      ]
-    },
-    "SupplierManagement.tsx:73": {
-      "fn": "vendorApi",
-      "argument": "'/suppliers/'+encodeURIComponent(detail.supplier.id)+'/products'",
-      "methodArgument": "'POST'",
-      "actions": [
-        "supplier-product-map"
-      ]
-    },
-    "SupplierManagement.tsx:77": {
-      "fn": "vendorApi",
-      "argument": "'/suppliers/'+encodeURIComponent(detail.supplier.id)+'/products'",
-      "actions": [
-        "supplier-products"
-      ]
-    },
     "PurchaseOrderManagement.tsx:34": {
       "fn": "vendorApi",
       "argument": "'/purchase-orders?q='+encodeURIComponent(nextQuery)+'&status='+encodeURIComponent(nextStatus)+'&page='+nextPage+'&size=20",

@@ -13,14 +13,14 @@ export default function SupplierManagement(){
  const {account}=useSession();
  const canView=!!account?.permissions.includes('SUPPLIER_VIEW');
  const canManage=!!account?.permissions.includes('SUPPLIER_MANAGE');
- const canMap=canManage&&!!account?.permissions.includes('PRODUCT_VIEW');
+ const canMap=canView&&canManage&&!!account?.permissions.includes('PRODUCT_VIEW');
  const [page,setPage]=useState<Page>(),[pageIndex,setPageIndex]=useState(0);
  const [query,setQuery]=useState(''),[appliedQuery,setAppliedQuery]=useState('');
  const [status,setStatus]=useState('ACTIVE'),[appliedStatus,setAppliedStatus]=useState('ACTIVE');
  const [detail,setDetail]=useState<Detail>(),[products,setProducts]=useState<Product[]>([]);
  const [showForm,setShowForm]=useState(false),[editing,setEditing]=useState<Supplier>();
  const [form,setForm]=useState(emptyForm),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
- const [showMapping,setShowMapping]=useState(false),[mappingProduct,setMappingProduct]=useState(''),[supplierSku,setSupplierSku]=useState(''),[preferred,setPreferred]=useState(false);
+ const [showMapping,setShowMapping]=useState(false),[mappingProduct,setMappingProduct]=useState(''),[supplierSku,setSupplierSku]=useState(''),[preferred,setPreferred]=useState(false),[mappingActive,setMappingActive]=useState(true);
  async function load(nextPage=0,nextQuery=appliedQuery,nextStatus=appliedStatus){
   if(!canView)return;
   setBusy(true);setError('');
@@ -71,7 +71,7 @@ export default function SupplierManagement(){
   setBusy(true);setError('');setNotice('');
   try{
    await vendorApi('/suppliers/'+encodeURIComponent(detail.supplier.id)+'/products','POST',{
-    productId:Number(mappingProduct),supplierSku:supplierSku.trim()||null,preferred,active:true,reason:'Supplier product mapping maintained by vendor'
+    productId:Number(mappingProduct),supplierSku:supplierSku.trim()||null,preferred,active:mappingActive,reason:'Supplier product mapping maintained by vendor'
    });
    setNotice('Supplier SKU mapping saved.');setSupplierSku('');setMappingProduct('');setPreferred(false);
    const mapped=await vendorApi('/suppliers/'+encodeURIComponent(detail.supplier.id)+'/products');
@@ -117,6 +117,6 @@ export default function SupplierManagement(){
    {page&&page.totalPages>1&&<nav aria-label="Supplier pages" className="pagination-controls"><button type="button" disabled={busy||pageIndex===0} onClick={()=>void load(pageIndex-1)}>Previous</button><span>Page {pageIndex+1} of {page.totalPages}</span><button type="button" disabled={busy||pageIndex+1>=page.totalPages} onClick={()=>void load(pageIndex+1)}>Next</button></nav>}
   </>}
   {detail&&!showForm&&<section aria-label="Supplier details"><h3>{detail.supplier.name}</h3><p>{detail.supplier.email||'No email'} · {detail.supplier.phone||'No phone'} · {detail.supplier.status}</p><p>{[detail.supplier.addressLine1,detail.supplier.addressLine2,detail.supplier.city,detail.supplier.region,detail.supplier.postalCode,detail.supplier.countryCode].filter(Boolean).join(', ')||'No address recorded'}</p><p>Tax identifier: {detail.supplier.taxIdentifierType||'None'} {detail.supplier.taxIdentifierValue||''}</p><p>Payment terms: {detail.supplier.paymentTerms||'Not specified'}</p>{detail.supplier.internalNotes&&<p>Internal notes: {detail.supplier.internalNotes}</p>}<h4>Product mappings</h4>{detail.products.length?detail.products.map(item=><p key={item.productId}>{item.productName} ({item.sku}) · Supplier SKU {item.supplierSku||'—'} · {item.preferred?'Preferred':'Alternate'} · {item.active?'Active':'Inactive'}</p>):<p>No product mappings or PRODUCT_VIEW access.</p>}<h4>Audit history</h4>{detail.auditHistory.length?detail.auditHistory.map((item,index)=><p key={item.eventType+'-'+index}>{item.eventType} by {item.actor} · {item.reason} · {new Date(item.occurredAt).toLocaleString()}</p>):<p>No supplier audit events.</p>}<button type="button" className="secondary" onClick={()=>setDetail(undefined)}>Close details</button></section>}
-  {showMapping&&detail&&<section aria-label="Supplier product mapping"><h3>Product SKU mappings — {detail.supplier.name}</h3>{canMap&&<form onSubmit={mapProduct}><label>Tenant product<select required value={mappingProduct} onChange={e=>setMappingProduct(e.target.value)}><option value="">Choose product</option>{products.map(item=><option key={item.id} value={item.id}>{item.name} ({item.sku})</option>)}</select></label><label>Supplier SKU<input maxLength={100} value={supplierSku} onChange={e=>setSupplierSku(e.target.value)}/></label><label><input type="checkbox" checked={preferred} onChange={e=>setPreferred(e.target.checked)}/> Preferred supplier for this product</label><button disabled={busy||!mappingProduct}>Save product mapping</button></form>}<button type="button" className="secondary" onClick={()=>setShowMapping(false)}>Close mappings</button></section>}
+  {showMapping&&detail&&<section aria-label="Supplier product mapping"><h3>Product SKU mappings — {detail.supplier.name}</h3>{canMap&&<form onSubmit={mapProduct}><label>Tenant product<select required value={mappingProduct} onChange={e=>setMappingProduct(e.target.value)}><option value="">Choose product</option>{products.map(item=><option key={item.id} value={item.id}>{item.name} ({item.sku})</option>)}</select></label><label>Supplier SKU<input maxLength={100} value={supplierSku} onChange={e=>setSupplierSku(e.target.value)}/></label><label><input type="checkbox" checked={preferred} onChange={e=>setPreferred(e.target.checked)}/> Preferred supplier for this product</label><label><input type="checkbox" checked={mappingActive} onChange={e=>setMappingActive(e.target.checked)}/> Mapping active</label><button disabled={busy||!mappingProduct}>Save product mapping</button></form>}{detail.products.length>0&&<div className="table-scroll"><table><caption>Current supplier product mappings</caption><thead><tr><th>Product</th><th>Supplier SKU</th><th>Preferred</th><th>Active</th><th>Action</th></tr></thead><tbody>{detail.products.map(item=><tr key={item.productId}><th scope="row">{item.productName} ({item.sku})</th><td>{item.supplierSku||'—'}</td><td>{item.preferred?'Yes':'No'}</td><td>{item.active?'Yes':'No'}</td><td><button type="button" onClick={()=>editMapping(item)}>Edit mapping</button></td></tr>)}</tbody></table></div>}<button type="button" className="secondary" onClick={()=>setShowMapping(false)}>Close mappings</button></section>}
  </section>;
 }

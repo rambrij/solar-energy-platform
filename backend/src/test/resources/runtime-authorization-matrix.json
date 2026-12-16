@@ -2539,6 +2539,26 @@
       "expected": 403,
       "test": "RuntimeAuthorizationPersistedRoleTest#persistedViewOnlyRoleCannotUsePosReturnEligibilityOrCreateWithoutReturnCreateGrant",
       "sideEffect": "The view-only actor cannot create a POS return; pos_returns and pos_return_events remain unchanged."
+    },
+    {
+      "id": "GAP01-POS-RETURN-REVIEW-MISSING-APPROVE-GRANT",
+      "actor": "VIEW_ONLY",
+      "endpoint": "POST /api/v1/vendor/pos/returns/{id}/review",
+      "permission": "POS_VIEW+POS_RETURN_VIEW+POS_RETURN_APPROVE",
+      "scope": "PERSISTED_TENANT_91001_BRANCH_91001_VIEW_ONLY_ROLE_MISSING_POS_RETURN_APPROVE",
+      "expected": 403,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedViewOnlyRoleCannotReviewOrInspectReturnsWithoutOperationGrants",
+      "sideEffect": "pos_returns and pos_return_events remain unchanged; method-security denial occurs before the return service is invoked."
+    },
+    {
+      "id": "GAP01-POS-RETURN-INSPECT-MISSING-INSPECT-GRANT",
+      "actor": "VIEW_ONLY",
+      "endpoint": "POST /api/v1/vendor/pos/returns/{id}/inspect",
+      "permission": "POS_VIEW+POS_RETURN_VIEW+POS_RETURN_INSPECT",
+      "scope": "PERSISTED_TENANT_91001_BRANCH_91001_VIEW_ONLY_ROLE_MISSING_POS_RETURN_INSPECT",
+      "expected": 403,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedViewOnlyRoleCannotReviewOrInspectReturnsWithoutOperationGrants",
+      "sideEffect": "pos_returns and pos_return_events remain unchanged; method-security denial occurs before the return service is invoked."
     }
   ],
   "notApplicableResources": [
@@ -2692,27 +2712,6 @@
       "expected": 200,
       "test": "AuthenticationActorContextTest#vendorToCustomerSwitchRemovesTenantAndMembershipScopeAndRotatesFamily",
       "assertion": "New Customer context and new refresh family; Vendor tenant/membership scope and grants are absent; old Vendor family revoked"
-    }
-,
-    {
-      "id": "GAP01-POS-RETURN-REVIEW-MISSING-APPROVE-GRANT",
-      "actor": "VIEW_ONLY",
-      "endpoint": "POST /api/v1/vendor/pos/returns/{id}/review",
-      "permission": "POS_VIEW+POS_RETURN_VIEW+POS_RETURN_APPROVE",
-      "scope": "PERSISTED_TENANT_91001_BRANCH_91001_VIEW_ONLY_ROLE_MISSING_POS_RETURN_APPROVE",
-      "expected": 403,
-      "test": "RuntimeAuthorizationPersistedRoleTest#persistedViewOnlyRoleCannotReviewOrInspectReturnsWithoutOperationGrants",
-      "sideEffect": "pos_returns and pos_return_events remain unchanged; method-security denial occurs before the return service is invoked."
-    },
-    {
-      "id": "GAP01-POS-RETURN-INSPECT-MISSING-INSPECT-GRANT",
-      "actor": "VIEW_ONLY",
-      "endpoint": "POST /api/v1/vendor/pos/returns/{id}/inspect",
-      "permission": "POS_VIEW+POS_RETURN_VIEW+POS_RETURN_INSPECT",
-      "scope": "PERSISTED_TENANT_91001_BRANCH_91001_VIEW_ONLY_ROLE_MISSING_POS_RETURN_INSPECT",
-      "expected": 403,
-      "test": "RuntimeAuthorizationPersistedRoleTest#persistedViewOnlyRoleCannotReviewOrInspectReturnsWithoutOperationGrants",
-      "sideEffect": "pos_returns and pos_return_events remain unchanged; method-security denial occurs before the return service is invoked."
     }
   ],
   "operationPolicies": {

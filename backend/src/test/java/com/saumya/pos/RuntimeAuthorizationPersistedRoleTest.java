@@ -2812,7 +2812,31 @@ class RuntimeAuthorizationPersistedRoleTest {
             .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
         assertThat(branchBQueueForeignSelector.path("totalElements").asLong()).isZero();
 
+        JsonNode branchAReturnAudit = json.readTree(mvc.perform(get("/api/v1/vendor/pos/returns/" + returnA + "/events")
+                .header("Authorization", "Bearer " + token)
+                .header("X-Tenant-ID", "91002").header("X-Branch-ID", "91003"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(branchAReturnAudit.path("returnId").asText()).isEqualTo(returnA);
+        mvc.perform(get("/api/v1/vendor/pos/returns/" + returnB + "/events")
+                .header("Authorization", "Bearer " + token)
+                .header("X-Tenant-ID", "91002").header("X-Branch-ID", "91003"))
+            .andExpect(status().isNotFound());
+
+        JsonNode branchBReturnAudit = json.readTree(mvc.perform(get("/api/v1/vendor/pos/returns/" + returnB + "/events")
+                .header("Authorization", "Bearer " + branchBToken)
+                .header("X-Tenant-ID", "91002").header("X-Branch-ID", "91001"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(branchBReturnAudit.path("returnId").asText()).isEqualTo(returnB);
+        mvc.perform(get("/api/v1/vendor/pos/returns/" + returnA + "/events")
+                .header("Authorization", "Bearer " + branchBToken)
+                .header("X-Tenant-ID", "91002").header("X-Branch-ID", "91001"))
+            .andExpect(status().isNotFound());
+
         JsonNode branchReport = json.readTree(mvc.perform(get("/api/v1/vendor/pos/reports/cash-refunds")
+                .param("from", queryDay.toString()).param("to", queryDay.toString())
+                .header("Authorization", "Bearer " + token)
+                .header("X-Tenant-ID", "91002").header("X-Branch-ID", "91003"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
                 .param("from", queryDay.toString()).param("to", queryDay.toString())
                 .header("Authorization", "Bearer " + token))
             .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
@@ -2823,6 +2847,19 @@ class RuntimeAuthorizationPersistedRoleTest {
         assertThat(branchReport.path("totals").path("beforeTax").decimalValue()).isEqualByComparingTo("100.00");
         assertThat(branchReport.path("totals").path("tax").decimalValue()).isEqualByComparingTo("10.00");
         assertThat(branchReport.toString()).doesNotContain("990.0", cashierB);
+
+        JsonNode branchBReport = json.readTree(mvc.perform(get("/api/v1/vendor/pos/reports/cash-refunds")
+                .param("from", queryDay.toString()).param("to", queryDay.toString())
+                .header("Authorization", "Bearer " + branchBToken)
+                .header("X-Tenant-ID", "91002").header("X-Branch-ID", "91001"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(branchBReport.path("branchId").asLong()).isEqualTo(91003L);
+        assertThat(branchBReport.path("totals").path("refunds").asLong()).isEqualTo(1L);
+        assertThat(branchBReport.path("totals").path("units").asLong()).isEqualTo(1L);
+        assertThat(branchBReport.path("totals").path("cash").decimalValue()).isEqualByComparingTo("990.00");
+        assertThat(branchBReport.path("totals").path("beforeTax").decimalValue()).isEqualByComparingTo("900.00");
+        assertThat(branchBReport.path("totals").path("tax").decimalValue()).isEqualByComparingTo("90.00");
+        assertThat(branchBReport.toString()).doesNotContain(refundA, returnA, orderA, "110.00", USER);
 
         String exportRequest = json.writeValueAsString(Map.of(
             "from", queryDay.toString(),

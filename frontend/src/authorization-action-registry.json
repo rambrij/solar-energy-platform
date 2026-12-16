@@ -42,7 +42,9 @@
         "vendor-invoices",
         "vendor-reports",
         "warehouse-transfers",
-        "vendor-online-returns"
+        "vendor-online-returns",
+        "supplier-management",
+        "purchase-order-management"
       ]
     },
     {
@@ -210,6 +212,14 @@
       "label": "Finance",
       "items": [
         "vendor-invoices"
+      ]
+    },
+    {
+      "id": "procurement",
+      "label": "Procurement",
+      "items": [
+        "supplier-management",
+        "purchase-order-management"
       ]
     }
   ],
@@ -468,6 +478,16 @@
       "id": "customer-online-returns",
       "path": "/customer/returns",
       "group": "Purchases"
+    },
+    {
+      "id": "supplier-management",
+      "path": "/vendor/pos/suppliers",
+      "group": "Procurement"
+    },
+    {
+      "id": "purchase-order-management",
+      "path": "/vendor/pos/purchase-orders",
+      "group": "Procurement"
     }
   ],
   "tabs": [
@@ -4157,6 +4177,254 @@
       ],
       "actor": "VENDOR",
       "backendOperation": "GET /api/v1/vendor/customers/{customerId}/purchase-history"
+    },
+    {
+      "id": "supplier-list",
+      "component": "SupplierManagement.tsx",
+      "trigger": "load",
+      "method": "GET",
+      "endpoint": "/api/v1/vendor/suppliers",
+      "permissions": [
+        "SUPPLIER_VIEW"
+      ],
+      "actor": "VENDOR",
+      "backendOperation": "GET /api/v1/vendor/suppliers"
+    },
+    {
+      "id": "supplier-detail",
+      "component": "SupplierManagement.tsx",
+      "trigger": "button",
+      "method": "GET",
+      "endpoint": "/api/v1/vendor/suppliers/{id}",
+      "permissions": [
+        "SUPPLIER_VIEW"
+      ],
+      "actor": "VENDOR",
+      "backendOperation": "GET /api/v1/vendor/suppliers/{id}"
+    },
+    {
+      "id": "supplier-create",
+      "component": "SupplierManagement.tsx",
+      "trigger": "submit",
+      "method": "POST",
+      "endpoint": "/api/v1/vendor/suppliers",
+      "permissions": [
+        "SUPPLIER_MANAGE"
+      ],
+      "actor": "VENDOR",
+      "backendOperation": "POST /api/v1/vendor/suppliers"
+    },
+    {
+      "id": "supplier-update",
+      "component": "SupplierManagement.tsx",
+      "trigger": "submit",
+      "method": "PUT",
+      "endpoint": "/api/v1/vendor/suppliers/{id}",
+      "permissions": [
+        "SUPPLIER_MANAGE"
+      ],
+      "actor": "VENDOR",
+      "backendOperation": "PUT /api/v1/vendor/suppliers/{id}"
+    },
+    {
+      "id": "supplier-status",
+      "component": "SupplierManagement.tsx",
+      "trigger": "button",
+      "method": "PATCH",
+      "endpoint": "/api/v1/vendor/suppliers/{id}/status",
+      "permissions": [
+        "SUPPLIER_MANAGE"
+      ],
+      "actor": "VENDOR",
+      "backendOperation": "PATCH /api/v1/vendor/suppliers/{id}/status"
+    },
+    {
+      "id": "supplier-product-catalogue",
+      "component": "SupplierManagement.tsx",
+      "trigger": "load",
+      "method": "GET",
+      "endpoint": "/api/v1/vendor/products",
+      "permissions": [
+        "PRODUCT_VIEW"
+      ],
+      "actor": "VENDOR",
+      "backendOperation": "GET /api/v1/vendor/products"
+    },
+    {
+      "id": "supplier-products",
+      "component": "SupplierManagement.tsx",
+      "trigger": "button",
+      "method": "GET",
+      "endpoint": "/api/v1/vendor/suppliers/{id}/products",
+      "permissions": [
+        "SUPPLIER_VIEW",
+        "PRODUCT_VIEW"
+      ],
+      "actor": "VENDOR",
+      "backendOperation": "GET /api/v1/vendor/suppliers/{id}/products"
+    },
+    {
+      "id": "supplier-product-map",
+      "component": "SupplierManagement.tsx",
+      "trigger": "submit",
+      "method": "POST",
+      "endpoint": "/api/v1/vendor/suppliers/{id}/products",
+      "permissions": [
+        "SUPPLIER_MANAGE",
+        "PRODUCT_VIEW"
+      ],
+      "actor": "VENDOR",
+      "backendOperation": "POST /api/v1/vendor/suppliers/{id}/products"
+    },
+    {
+      "id": "purchase-order-list",
+      "component": "PurchaseOrderManagement.tsx",
+      "trigger": "load",
+      "method": "GET",
+      "endpoint": "/api/v1/vendor/purchase-orders",
+      "permissions": [
+        "PURCHASE_ORDER_VIEW"
+      ],
+      "actor": "VENDOR",
+      "backendOperation": "GET /api/v1/vendor/purchase-orders"
+    },
+    {
+      "id": "purchase-order-suppliers",
+      "component": "PurchaseOrderManagement.tsx",
+      "trigger": "load",
+      "method": "GET",
+      "endpoint": "/api/v1/vendor/suppliers",
+      "permissions": [
+        "SUPPLIER_VIEW"
+      ],
+      "actor": "VENDOR",
+      "backendOperation": "GET /api/v1/vendor/suppliers"
+    },
+    {
+      "id": "purchase-order-warehouses",
+      "component": "PurchaseOrderManagement.tsx",
+      "trigger": "load",
+      "method": "GET",
+      "endpoint": "/api/v1/vendor/inventory/warehouses",
+      "permissions": [
+        "INVENTORY_VIEW"
+      ],
+      "actor": "VENDOR",
+      "backendOperation": "GET /api/v1/vendor/inventory/warehouses"
+    },
+    {
+      "id": "purchase-order-detail",
+      "component": "PurchaseOrderManagement.tsx",
+      "trigger": "button",
+      "method": "GET",
+      "endpoint": "/api/v1/vendor/purchase-orders/{id}",
+      "permissions": [
+        "PURCHASE_ORDER_VIEW"
+      ],
+      "actor": "VENDOR",
+      "backendOperation": "GET /api/v1/vendor/purchase-orders/{id}"
+    },
+    {
+      "id": "purchase-order-supplier-products",
+      "component": "PurchaseOrderManagement.tsx",
+      "trigger": "change",
+      "method": "GET",
+      "endpoint": "/api/v1/vendor/suppliers/{id}/products",
+      "permissions": [
+        "SUPPLIER_VIEW",
+        "PRODUCT_VIEW"
+      ],
+      "actor": "VENDOR",
+      "backendOperation": "GET /api/v1/vendor/suppliers/{id}/products"
+    },
+    {
+      "id": "purchase-order-create",
+      "component": "PurchaseOrderManagement.tsx",
+      "trigger": "submit",
+      "method": "POST",
+      "endpoint": "/api/v1/vendor/purchase-orders",
+      "permissions": [
+        "PURCHASE_ORDER_CREATE",
+        "SUPPLIER_VIEW",
+        "PRODUCT_VIEW"
+      ],
+      "actor": "VENDOR",
+      "backendOperation": "POST /api/v1/vendor/purchase-orders"
+    },
+    {
+      "id": "purchase-order-update",
+      "component": "PurchaseOrderManagement.tsx",
+      "trigger": "submit",
+      "method": "PUT",
+      "endpoint": "/api/v1/vendor/purchase-orders/{id}",
+      "permissions": [
+        "PURCHASE_ORDER_UPDATE",
+        "SUPPLIER_VIEW",
+        "PRODUCT_VIEW"
+      ],
+      "actor": "VENDOR",
+      "backendOperation": "PUT /api/v1/vendor/purchase-orders/{id}"
+    },
+    {
+      "id": "purchase-order-submit",
+      "component": "PurchaseOrderManagement.tsx",
+      "trigger": "button",
+      "method": "POST",
+      "endpoint": "/api/v1/vendor/purchase-orders/{id}/submit",
+      "permissions": [
+        "PURCHASE_ORDER_SUBMIT"
+      ],
+      "actor": "VENDOR",
+      "backendOperation": "POST /api/v1/vendor/purchase-orders/{id}/submit"
+    },
+    {
+      "id": "purchase-order-approve",
+      "component": "PurchaseOrderManagement.tsx",
+      "trigger": "button",
+      "method": "POST",
+      "endpoint": "/api/v1/vendor/purchase-orders/{id}/approve",
+      "permissions": [
+        "PURCHASE_ORDER_APPROVE"
+      ],
+      "actor": "VENDOR",
+      "backendOperation": "POST /api/v1/vendor/purchase-orders/{id}/approve"
+    },
+    {
+      "id": "purchase-order-order",
+      "component": "PurchaseOrderManagement.tsx",
+      "trigger": "button",
+      "method": "POST",
+      "endpoint": "/api/v1/vendor/purchase-orders/{id}/order",
+      "permissions": [
+        "PURCHASE_ORDER_ORDER"
+      ],
+      "actor": "VENDOR",
+      "backendOperation": "POST /api/v1/vendor/purchase-orders/{id}/order"
+    },
+    {
+      "id": "purchase-order-cancel",
+      "component": "PurchaseOrderManagement.tsx",
+      "trigger": "button",
+      "method": "POST",
+      "endpoint": "/api/v1/vendor/purchase-orders/{id}/cancel",
+      "permissions": [
+        "PURCHASE_ORDER_CANCEL"
+      ],
+      "actor": "VENDOR",
+      "backendOperation": "POST /api/v1/vendor/purchase-orders/{id}/cancel"
+    },
+    {
+      "id": "purchase-order-receive",
+      "component": "PurchaseOrderManagement.tsx",
+      "trigger": "submit",
+      "method": "POST",
+      "endpoint": "/api/v1/vendor/purchase-orders/{id}/receipts",
+      "permissions": [
+        "PURCHASE_ORDER_RECEIVE",
+        "INVENTORY_RECEIVE"
+      ],
+      "actor": "VENDOR",
+      "backendOperation": "POST /api/v1/vendor/purchase-orders/{id}/receipts"
     }
   ],
   "buttons": [
@@ -5041,6 +5309,90 @@
       "component": "VendorWarranties.tsx",
       "trigger": "submit",
       "backendOperation": "POST /api/v1/vendor/warranties"
+    },
+    {
+      "id": "supplier-detail",
+      "component": "SupplierManagement.tsx",
+      "trigger": "button",
+      "backendOperation": "GET /api/v1/vendor/suppliers/{id}"
+    },
+    {
+      "id": "supplier-create",
+      "component": "SupplierManagement.tsx",
+      "trigger": "submit",
+      "backendOperation": "POST /api/v1/vendor/suppliers"
+    },
+    {
+      "id": "supplier-update",
+      "component": "SupplierManagement.tsx",
+      "trigger": "submit",
+      "backendOperation": "PUT /api/v1/vendor/suppliers/{id}"
+    },
+    {
+      "id": "supplier-status",
+      "component": "SupplierManagement.tsx",
+      "trigger": "button",
+      "backendOperation": "PATCH /api/v1/vendor/suppliers/{id}/status"
+    },
+    {
+      "id": "supplier-products",
+      "component": "SupplierManagement.tsx",
+      "trigger": "button",
+      "backendOperation": "GET /api/v1/vendor/suppliers/{id}/products"
+    },
+    {
+      "id": "supplier-product-map",
+      "component": "SupplierManagement.tsx",
+      "trigger": "submit",
+      "backendOperation": "POST /api/v1/vendor/suppliers/{id}/products"
+    },
+    {
+      "id": "purchase-order-detail",
+      "component": "PurchaseOrderManagement.tsx",
+      "trigger": "button",
+      "backendOperation": "GET /api/v1/vendor/purchase-orders/{id}"
+    },
+    {
+      "id": "purchase-order-create",
+      "component": "PurchaseOrderManagement.tsx",
+      "trigger": "submit",
+      "backendOperation": "POST /api/v1/vendor/purchase-orders"
+    },
+    {
+      "id": "purchase-order-update",
+      "component": "PurchaseOrderManagement.tsx",
+      "trigger": "submit",
+      "backendOperation": "PUT /api/v1/vendor/purchase-orders/{id}"
+    },
+    {
+      "id": "purchase-order-submit",
+      "component": "PurchaseOrderManagement.tsx",
+      "trigger": "button",
+      "backendOperation": "POST /api/v1/vendor/purchase-orders/{id}/submit"
+    },
+    {
+      "id": "purchase-order-approve",
+      "component": "PurchaseOrderManagement.tsx",
+      "trigger": "button",
+      "backendOperation": "POST /api/v1/vendor/purchase-orders/{id}/approve"
+    },
+    {
+      "id": "purchase-order-order",
+      "component": "PurchaseOrderManagement.tsx",
+      "trigger": "button",
+      "backendOperation": "POST /api/v1/vendor/purchase-orders/{id}/order"
+    },
+    {
+      "id": "purchase-order-cancel",
+      "component": "PurchaseOrderManagement.tsx",
+      "trigger": "button",
+      "backendOperation": "POST /api/v1/vendor/purchase-orders/{id}/cancel"
+    },
+    {
+      "id": "purchase-order-receive",
+      "component": "PurchaseOrderManagement.tsx",
+      "trigger": "submit",
+      "backendOperation": "POST /api/v1/vendor/purchase-orders/{id}/receipts"
     }
   ],
   "dynamicRouteParameters": {
@@ -5268,6 +5620,115 @@
       "argument": "path",
       "actions": [
         "vendor-crm-note-list"
+      ]
+    },
+    "SupplierManagement.tsx:28": {
+      "fn": "vendorApi",
+      "argument": "'/suppliers?q='+encodeURIComponent(nextQuery)+'&status='+encodeURIComponent(nextStatus)+'&page='+nextPage+'&size=20",
+      "actions": [
+        "supplier-list"
+      ]
+    },
+    "SupplierManagement.tsx:36": {
+      "fn": "vendorApi",
+      "argument": "'/suppliers/'+encodeURIComponent(id)",
+      "actions": [
+        "supplier-detail"
+      ]
+    },
+    "SupplierManagement.tsx:47": {
+      "fn": "vendorApi",
+      "argument": "editing?'/suppliers/'+encodeURIComponent(editing.id):'/suppliers'",
+      "methodArgument": "editing?'PUT':'POST'",
+      "actions": [
+        "supplier-create",
+        "supplier-update"
+      ]
+    },
+    "SupplierManagement.tsx:55": {
+      "fn": "vendorApi",
+      "argument": "'/suppliers/'+encodeURIComponent(value.id)+'/status'",
+      "methodArgument": "'PATCH'",
+      "actions": [
+        "supplier-status"
+      ]
+    },
+    "SupplierManagement.tsx:64": {
+      "fn": "vendorApi",
+      "argument": "'/suppliers/'+encodeURIComponent(value.id)+'/products'",
+      "actions": [
+        "supplier-products"
+      ]
+    },
+    "SupplierManagement.tsx:73": {
+      "fn": "vendorApi",
+      "argument": "'/suppliers/'+encodeURIComponent(detail.supplier.id)+'/products'",
+      "methodArgument": "'POST'",
+      "actions": [
+        "supplier-product-map"
+      ]
+    },
+    "SupplierManagement.tsx:77": {
+      "fn": "vendorApi",
+      "argument": "'/suppliers/'+encodeURIComponent(detail.supplier.id)+'/products'",
+      "actions": [
+        "supplier-products"
+      ]
+    },
+    "PurchaseOrderManagement.tsx:34": {
+      "fn": "vendorApi",
+      "argument": "'/purchase-orders?q='+encodeURIComponent(nextQuery)+'&status='+encodeURIComponent(nextStatus)+'&page='+nextPage+'&size=20",
+      "actions": [
+        "purchase-order-list"
+      ]
+    },
+    "PurchaseOrderManagement.tsx:45": {
+      "fn": "vendorApi",
+      "argument": "'/purchase-orders/'+encodeURIComponent(id)",
+      "actions": [
+        "purchase-order-detail"
+      ]
+    },
+    "PurchaseOrderManagement.tsx:52": {
+      "fn": "vendorApi",
+      "argument": "'/suppliers/'+encodeURIComponent(id)+'/products'",
+      "actions": [
+        "purchase-order-supplier-products"
+      ]
+    },
+    "PurchaseOrderManagement.tsx:65": {
+      "fn": "vendorApi",
+      "argument": "'/suppliers/'+encodeURIComponent(value.supplierId)+'/products'",
+      "actions": [
+        "purchase-order-supplier-products"
+      ]
+    },
+    "PurchaseOrderManagement.tsx:79": {
+      "fn": "vendorApi",
+      "argument": "editing?'/purchase-orders/'+encodeURIComponent(editing.id):'/purchase-orders'",
+      "methodArgument": "editing?'PUT':'POST'",
+      "actions": [
+        "purchase-order-create",
+        "purchase-order-update"
+      ]
+    },
+    "PurchaseOrderManagement.tsx:88": {
+      "fn": "vendorApi",
+      "argument": "'/purchase-orders/'+encodeURIComponent(order.id)+'/'+action",
+      "methodArgument": "'POST'",
+      "actions": [
+        "purchase-order-submit",
+        "purchase-order-approve",
+        "purchase-order-order",
+        "purchase-order-cancel"
+      ]
+    },
+    "PurchaseOrderManagement.tsx:100": {
+      "fn": "vendorApi",
+      "argument": "'/purchase-orders/'+encodeURIComponent(command.orderId)+'/receipts'",
+      "methodArgument": "'POST'",
+      "actions": [
+        "purchase-order-receive"
       ]
     }
   },

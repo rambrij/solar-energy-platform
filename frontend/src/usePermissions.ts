@@ -74,6 +74,8 @@ export const NAVIGATION_PERMISSIONS:Record<string,PermissionRequirement>={
  'solar-package-management':{anyOf:['PRODUCT_VIEW','PRODUCT_CREATE','PRODUCT_UPDATE']},
  'stock-receiving':{anyOf:['INVENTORY_VIEW','INVENTORY_RECEIVE']},
  'warehouse-transfers':{anyOf:['INVENTORY_VIEW','INVENTORY_TRANSFER']},
+ 'supplier-management':{anyOf:['SUPPLIER_VIEW','SUPPLIER_MANAGE']},
+ 'purchase-order-management':{anyOf:['PURCHASE_ORDER_VIEW','PURCHASE_ORDER_CREATE','PURCHASE_ORDER_UPDATE','PURCHASE_ORDER_SUBMIT','PURCHASE_ORDER_APPROVE','PURCHASE_ORDER_ORDER','PURCHASE_ORDER_RECEIVE','PURCHASE_ORDER_CANCEL']},
  'register':{allOf:['POS_VIEW']},
  'shift-history':{allOf:['POS_VIEW']},
  'shift-reviews':{anyOf:['POS_SHIFT_VARIANCE_APPROVE']},

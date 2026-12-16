@@ -61,7 +61,8 @@ export default function PurchaseOrderManagement(){
   setEditing(value);setSupplierId(value.supplierId);setDestinationType(value.destinationType);setWarehouseId(value.warehouseId?String(value.warehouseId):'');
   setExpectedDeliveryDate(value.expectedDeliveryDate??'');setNotes(value.notes??'');setReason('');
   setLines(value.lines.map(x=>({productId:String(x.productId),quantity:String(x.orderedQuantity),unitPrice:String(x.unitPrice),notes:x.notes??''})));
-  setSelected(undefined);setShowCreate(true);void chooseSupplier(value.supplierId);
+  setSelected(undefined);setShowCreate(true);setMappings([]);
+  void vendorApi('/suppliers/'+encodeURIComponent(value.supplierId)+'/products').then((items:Mapping[])=>setMappings(items.filter(x=>x.active))).catch(()=>setError('Active supplier product mappings are unavailable.'));
  }
  async function saveOrder(event:FormEvent){
   event.preventDefault();if(!canCreate&&!editing)return;

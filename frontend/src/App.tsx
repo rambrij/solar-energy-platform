@@ -31,6 +31,8 @@ import ProductManager from './ProductManager';
 import SolarPackageManager from './SolarPackageManager';
 import StockReceiving from './StockReceiving';
 import WarehouseTransfers from './WarehouseTransfers';
+import SupplierManagement from './SupplierManagement';
+import PurchaseOrderManagement from './PurchaseOrderManagement';
 import VendorAccessAdmin from './VendorAccessAdmin';
 import VendorCustomerCrm from './VendorCustomerCrm';
 import VendorLeadInbox from './VendorLeadInbox';
@@ -211,6 +213,9 @@ export default function App() {
     {account?.permissions.some(permission=>['PRODUCT_VIEW','PRODUCT_CREATE','PRODUCT_UPDATE'].includes(permission))&&<RouteOutlet id="solar-package-management" mode="pos"><SolarPackageManager/></RouteOutlet>}
     {account?.permissions.some(permission=>['INVENTORY_RECEIVE','INVENTORY_VIEW'].includes(permission))&&<RouteOutlet id="stock-receiving" mode="pos"><StockReceiving key={`${account.username}:${account.tenantId}:${account.branchId}`} onChanged={()=>setCatalogueRevision(value=>value+1)}/></RouteOutlet>}
     {account?.permissions.some(permission=>['INVENTORY_TRANSFER','INVENTORY_VIEW'].includes(permission))&&<RouteOutlet id="warehouse-transfers" mode="pos"><WarehouseTransfers key={`${account.username}:${account.tenantId}:${account.branchId}`}/></RouteOutlet>}
+
+    {account?.permissions.some(permission=>['SUPPLIER_VIEW','SUPPLIER_MANAGE'].includes(permission))&&<RouteOutlet id="supplier-management" mode="pos"><SupplierManagement/></RouteOutlet>}
+    {account?.permissions.some(permission=>['PURCHASE_ORDER_VIEW','PURCHASE_ORDER_CREATE','PURCHASE_ORDER_UPDATE','PURCHASE_ORDER_SUBMIT','PURCHASE_ORDER_APPROVE','PURCHASE_ORDER_ORDER','PURCHASE_ORDER_RECEIVE','PURCHASE_ORDER_CANCEL'].includes(permission))&&<RouteOutlet id="purchase-order-management" mode="pos"><PurchaseOrderManagement/></RouteOutlet>}
     <RouteOutlet id="store-settings" mode="pos"><StoreSettings/></RouteOutlet>
     <RouteOutlet id="shift-reviews" mode="pos"><ShiftReviews/></RouteOutlet>
     <RouteOutlet id="role-management" mode="pos"><VendorAccessAdmin mode="roles"/></RouteOutlet>

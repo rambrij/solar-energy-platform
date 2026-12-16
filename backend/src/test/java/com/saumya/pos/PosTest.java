@@ -4799,6 +4799,7 @@ class PosTest {
   if(name.contains("sku"))return "P006-MATRIX-SKU";
   if(name.contains("barcode"))return "P006MATRIX0001";
   if(name.contains("phone"))return "9876543210";
+  if(name.contains("countrycode"))return "IN";
   if(name.contains("reason")||name.contains("purpose"))return "P0-06 runtime actor matrix";
   if(name.contains("description"))return "P0-06 authorization matrix probe";
   if(name.contains("entitlements"))return "{\"features\":{\"POS\":true}}";

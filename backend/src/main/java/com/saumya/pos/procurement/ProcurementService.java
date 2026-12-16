@@ -126,6 +126,34 @@ class ProcurementService {
         if(rows.isEmpty())throw new ResponseStatusException(NOT_FOUND,"Supplier unavailable");
         return rows.getFirst();
     }
+    /**
+     * Read-only supplier users may see business contact data, but tax identifiers
+     * and internal notes are limited to users with the supplier-management grant.
+     */
+    private SupplierView supplierViewForActor(Map<String,Object> row,AuthorizationContext.Context actor) {
+        SupplierView view=supplierView(row);
+        if(actor.hasPermission("SUPPLIER_MANAGE"))return view;
+        return new SupplierView(view.id(),view.name(),view.contactName(),view.email(),view.phone(),
+            view.addressLine1(),view.addressLine2(),view.city(),view.region(),view.postalCode(),
+            view.countryCode(),null,null,view.paymentTerms(),null,view.status(),view.version(),
+            view.createdAt(),view.updatedAt());
+    }
+
+    private String protectSupplierAuditSnapshot(String state,AuthorizationContext.Context actor) {
+        if(state==null||actor.hasPermission("SUPPLIER_MANAGE"))return state;
+        try {
+            var root=json.readTree(state);
+            if(root instanceof com.fasterxml.jackson.databind.node.ObjectNode object) {
+                object.putNull("taxIdentifierType");
+                object.putNull("taxIdentifierValue");
+                object.putNull("internalNotes");
+            }
+            return json.writeValueAsString(root);
+        } catch(Exception error) {
+            throw new IllegalStateException("Unable to redact supplier audit snapshot",error);
+        }
+    }
+
     private SupplierView supplierView(Map<String,Object> row) {
         return new SupplierView(text(row,"id"),text(row,"name"),text(row,"contact_name"),text(row,"email"),
             text(row,"phone"),text(row,"address_line1"),text(row,"address_line2"),text(row,"city"),
@@ -149,7 +177,8 @@ class ProcurementService {
             FROM supplier_audit_events WHERE tenant_id=? AND supplier_id=?
             ORDER BY occurred_at DESC,id DESC LIMIT 100
             """,(rs,n)->new ProcurementAuditView(rs.getString(1),rs.getString(2),rs.getString(3),
-                rs.getString(4),rs.getString(5),rs.getTimestamp(6).toInstant()),actor.tenantId(),supplierId);
+                protectSupplierAuditSnapshot(rs.getString(4),actor),protectSupplierAuditSnapshot(rs.getString(5),actor),
+                rs.getTimestamp(6).toInstant()),actor.tenantId(),supplierId);
     }
 
     SupplierPage suppliers(String query,String requestedStatus,int page,int size) {
@@ -164,14 +193,14 @@ class ProcurementService {
             pattern,pattern,pattern,pattern);
         List<Map<String,Object>> rows=jdbc.queryForList("SELECT *"+where
             +" ORDER BY name,id LIMIT ? OFFSET ?",actor.tenantId(),status,status,pattern,pattern,pattern,pattern,s,p*s);
-        return new SupplierPage(rows.stream().map(this::supplierView).toList(),p,s,total==null?0:total,
+        return new SupplierPage(rows.stream().map(row->supplierViewForActor(row,actor)).toList(),p,s,total==null?0:total,
             total==null?0:(int)Math.ceil((double)total/s));
     }
 
     SupplierDetailView supplier(String id) {
         var actor=guard("SUPPLIER_VIEW");
         var row=supplierRow(actor,id,false);
-        var view=supplierView(row);
+        var view=supplierViewForActor(row,actor);
         return new SupplierDetailView(view,actor.hasPermission("PRODUCT_VIEW")?supplierProducts(id):List.of(),supplierAudit(actor,id));
     }
 

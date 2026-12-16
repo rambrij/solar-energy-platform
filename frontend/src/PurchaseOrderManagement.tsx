@@ -112,7 +112,7 @@ export default function PurchaseOrderManagement(){
   {canCreate&&!showCreate&&<button type="button" disabled={busy} onClick={startCreate}>Create Purchase Order</button>}
   {showCreate&&<form onSubmit={saveOrder} aria-label={editing?'Edit draft purchase order':'Create purchase order'}>
    <h3>{editing?'Edit draft purchase order':'Create purchase order'}</h3>
-   <label>Supplier<select required value={supplierId} onChange={e=>void chooseSupplier(e.target.value)}><option value="">Choose active supplier</option>{suppliers.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
+   <label>Supplier<select autoFocus required value={supplierId} onChange={e=>void chooseSupplier(e.target.value)}><option value="">Choose active supplier</option>{suppliers.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
    <label>Stock destination<select value={destinationType} onChange={e=>setDestinationType(e.target.value as 'BRANCH'|'WAREHOUSE')}><option value="BRANCH">Assigned branch</option><option value="WAREHOUSE" disabled={!warehouses.some(x=>x.active)}>Warehouse</option></select></label>
    {destinationType==='WAREHOUSE'&&<label>Warehouse<select required value={warehouseId} onChange={e=>setWarehouseId(e.target.value)}><option value="">Choose warehouse</option>{warehouses.filter(x=>x.active).map(w=><option key={w.id} value={w.id}>{w.code} — {w.name}</option>)}</select></label>}
    <label>Expected delivery date<input type="date" value={expectedDeliveryDate} onChange={e=>setExpectedDeliveryDate(e.target.value)}/></label>

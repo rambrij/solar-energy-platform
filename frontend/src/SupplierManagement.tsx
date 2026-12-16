@@ -38,7 +38,12 @@ export default function SupplierManagement(){
   finally{setBusy(false);}
  }
  function beginCreate(){setEditing(undefined);setForm({...emptyForm});setDetail(undefined);setShowForm(true);}
- function beginEdit(value:Supplier){setEditing(value);setForm({...emptyForm,...value,reason:''});setDetail(undefined);setShowForm(true);}
+ function beginEdit(value:Supplier){setEditing(value);setForm({
+  ...emptyForm,name:value.name,contactName:value.contactName??'',email:value.email??'',phone:value.phone??'',
+  addressLine1:value.addressLine1??'',addressLine2:value.addressLine2??'',city:value.city??'',region:value.region??'',
+  postalCode:value.postalCode??'',countryCode:value.countryCode??'',taxIdentifierType:value.taxIdentifierType??'',
+  taxIdentifierValue:value.taxIdentifierValue??'',paymentTerms:value.paymentTerms??'',internalNotes:value.internalNotes??'',reason:''
+ });setDetail(undefined);setShowForm(true);}
  async function saveSupplier(event:FormEvent){
   event.preventDefault();if(!canManage)return;
   setBusy(true);setError('');setNotice('');

@@ -2519,6 +2519,26 @@
       "expected": 403,
       "test": "RuntimeAuthorizationPersistedRoleTest#persistedSupplierAndPurchaseOrderSelectorsRespectTenantBranchAndRoleOperations",
       "sideEffect": "The Branch A PO remains DRAFT and its purchase-order audit count remains unchanged."
+    },
+    {
+      "id": "GAP01-POS-RETURN-ELIGIBILITY-MISSING-CREATE-GRANT",
+      "actor": "VIEW_ONLY",
+      "endpoint": "GET /api/v1/vendor/pos/returns/sale/{orderId}",
+      "permission": "POS_VIEW+POS_RETURN_VIEW+POS_RETURN_CREATE",
+      "scope": "PERSISTED_TENANT_91001_BRANCH_91001_VIEW_ONLY_ROLE_HAS_RETURN_VIEW_WITHOUT_RETURN_CREATE",
+      "expected": 403,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedViewOnlyRoleCannotUsePosReturnEligibilityOrCreateWithoutReturnCreateGrant",
+      "sideEffect": "The view-only actor cannot use the sale-eligibility selector; no return or return-event row is created."
+    },
+    {
+      "id": "GAP01-POS-RETURN-CREATE-MISSING-CREATE-GRANT",
+      "actor": "VIEW_ONLY",
+      "endpoint": "POST /api/v1/vendor/pos/returns",
+      "permission": "POS_VIEW+POS_RETURN_VIEW+POS_RETURN_CREATE",
+      "scope": "PERSISTED_TENANT_91001_BRANCH_91001_VIEW_ONLY_ROLE_HAS_RETURN_VIEW_WITHOUT_RETURN_CREATE",
+      "expected": 403,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedViewOnlyRoleCannotUsePosReturnEligibilityOrCreateWithoutReturnCreateGrant",
+      "sideEffect": "The view-only actor cannot create a POS return; pos_returns and pos_return_events remain unchanged."
     }
   ],
   "notApplicableResources": [

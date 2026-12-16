@@ -7364,6 +7364,55 @@ class RuntimeAuthorizationPersistedRoleTest {
 
     @Test
     @org.springframework.transaction.annotation.Transactional
+    void persistedViewOnlyRoleCannotUsePosReturnEligibilityOrCreateWithoutReturnCreateGrant() throws Exception {
+        long roleId = db.queryForObject(
+            "SELECT id FROM vendor_roles WHERE tenant_id=91001 AND role_key='runtime-matrix-viewer'",
+            Long.class);
+        assertThat(db.queryForObject("""
+            SELECT COUNT(*) FROM vendor_role_permissions
+            WHERE tenant_id=91001 AND role_id=? AND permission='POS_RETURN_VIEW'
+            """, Integer.class, roleId)).isEqualTo(1);
+        assertThat(db.queryForObject("""
+            SELECT COUNT(*) FROM vendor_role_permissions
+            WHERE tenant_id=91001 AND role_id=? AND permission='POS_RETURN_CREATE'
+            """, Integer.class, roleId)).isZero();
+
+        String token = bearerToken();
+        String route = "/api/v1/vendor/pos/returns";
+        long returnRowsBefore = db.queryForObject(
+            "SELECT COUNT(*) FROM pos_returns WHERE tenant_id=91001", Long.class);
+        long eventRowsBefore = db.queryForObject(
+            "SELECT COUNT(*) FROM pos_return_events WHERE tenant_id=91001", Long.class);
+
+        mvc.perform(get(route + "/sale/runtime-view-only-return-eligibility")
+                .header("Authorization", "Bearer " + token)
+                .header("X-Tenant-ID", "91002").header("X-Branch-ID", "91002"))
+            .andExpect(status().isForbidden());
+
+        String body = json.writeValueAsString(Map.of(
+            "orderId", "runtime-view-only-return-order",
+            "sessionId", "runtime-view-only-return-session",
+            "items", List.of(Map.of("productId", 1, "quantity", 1)),
+            "reason", "Persisted view-only return create denial",
+            "proof", "ORIGINAL_RECEIPT",
+            "proofNote", "Original receipt checked"));
+        mvc.perform(post(route).with(csrf())
+                .header("Authorization", "Bearer " + token)
+                .header("X-Tenant-ID", "91002").header("X-Branch-ID", "91002")
+                .header("Idempotency-Key", "gap01-return-view-only-create-01")
+                .contentType(APPLICATION_JSON).content(body))
+            .andExpect(status().isForbidden());
+
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM pos_returns WHERE tenant_id=91001", Long.class))
+            .isEqualTo(returnRowsBefore);
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM pos_return_events WHERE tenant_id=91001", Long.class))
+            .isEqualTo(eventRowsBefore);
+    }
+
+    @Test
+    @org.springframework.transaction.annotation.Transactional
     void persistedSupplierAndPurchaseOrderSelectorsRespectTenantBranchAndRoleOperations() throws Exception {
         db.update("INSERT INTO tenants(id,name,slug,legal_name,lifecycle_status) VALUES(91002,'Procurement Tenant B','runtime-procurement-b','Procurement Tenant B','ACTIVE')");
         db.update("INSERT INTO branches(id,tenant_id,name) VALUES(91003,91001,'Procurement Branch B'),(91002,91002,'Procurement Tenant B Branch')");

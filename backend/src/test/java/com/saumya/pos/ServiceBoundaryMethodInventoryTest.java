@@ -1386,11 +1386,26 @@ class ServiceBoundaryMethodInventoryTest {
         String denial = referencedTestBody(
             source, "everyPublicReturnEntryPointDeniesBeforeRepositoryAndInventoryAccess");
         String denialHelper = referencedTestBody(source, "assertDenied");
+        String eligibilityDenial = referencedTestBody(
+            source, "eligibilityRequiresReturnViewAndCreatePermissionsIndependentlyBeforeScopeOrSaleRead");
+        String createDenial = referencedTestBody(
+            source, "createRequiresReturnViewAndCreatePermissionsIndependentlyBeforeAnyWrite");
+        String permissionsWithout = referencedTestBody(source, "withoutPermission");
+        String noCollaboratorAccess = referencedTestBody(source, "verifyNoCollaboratorInteractions");
         assertThat(denial)
             .contains("assertDenied(",
                 "verifyNoInteractions(cases, items, events, sales, stock)");
         assertThat(denialHelper)
             .contains("assertThatThrownBy(operation)", "HttpStatus.FORBIDDEN");
+        assertThat(permissionsWithout).contains("POS_RETURN_VIEW", "POS_RETURN_CREATE");
+        assertThat(eligibilityDenial).contains(
+            "fixture.service().eligibility(", "withoutPermission(missing)",
+            "fixture.verifyNoCollaboratorInteractions()");
+        assertThat(createDenial).contains(
+            "fixture.service().create(", "withoutPermission(missing)",
+            "fixture.verifyNoCollaboratorInteractions()");
+        assertThat(noCollaboratorAccess).contains(
+            "verifyNoInteractions(cases, items, events, sales, stock, catalogue, jdbc, rules)");
 
         List<String> rows = Files.readAllLines(matrix);
         int start = rows.indexOf("## 5. Method-level evidence crosswalk");
@@ -1410,6 +1425,16 @@ class ServiceBoundaryMethodInventoryTest {
             assertThat(classification).startsWith("DIRECT");
             assertThat(cells[4])
                 .contains("ReturnServiceAuthorizationBoundaryTest#everyPublicReturnEntryPointDeniesBeforeRepositoryAndInventoryAccess");
+            if (methodKey.equals("ReturnService#eligibility")) {
+                assertThat(cells[4]).contains(
+                    "ReturnServiceAuthorizationBoundaryTest#eligibilityRequiresReturnViewAndCreatePermissionsIndependentlyBeforeScopeOrSaleRead",
+                    "ServiceBoundaryMethodInventoryTest#returnServiceMethodEvidencePairsAllPublicMethodsWithDenialBeforeSideEffects");
+            }
+            if (methodKey.equals("ReturnService#create")) {
+                assertThat(cells[4]).contains(
+                    "ReturnServiceAuthorizationBoundaryTest#createRequiresReturnViewAndCreatePermissionsIndependentlyBeforeAnyWrite",
+                    "ServiceBoundaryMethodInventoryTest#returnServiceMethodEvidencePairsAllPublicMethodsWithDenialBeforeSideEffects");
+            }
             assertThat(invocationOrReference(denial, methodName))
                 .as("%s must be directly invoked by its linked 403/no-side-effect test", methodKey)
                 .isTrue();

@@ -1,6 +1,7 @@
 package com.saumya.pos.returns;
 
 import com.saumya.pos.checkout.ReturnSaleAccess;
+import com.saumya.pos.catalog.CatalogService;
 import com.saumya.pos.inventory.InventoryService;
 import com.saumya.pos.retail.PosService;
 import com.saumya.pos.security.AuthorizationContext;
@@ -8,6 +9,8 @@ import com.saumya.pos.returns.internal.ReturnRepository;
 import com.saumya.pos.returns.internal.ReturnItemRepository;
 import com.saumya.pos.returns.internal.ReturnEventRepository;
 import java.time.Clock;
+import java.util.HashSet;
+import org.springframework.jdbc.core.JdbcTemplate;
 import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
@@ -50,6 +53,59 @@ class ReturnServiceAuthorizationBoundaryTest {
         assertDenied(() -> service.get("return-1"));
 
         verifyNoInteractions(cases, items, events, sales, stock);
+    }
+
+    @Test
+    void eligibilityRequiresReturnViewAndCreatePermissionsIndependentlyBeforeScopeOrSaleRead() {
+        for (String missing : List.of("POS_RETURN_VIEW", "POS_RETURN_CREATE")) {
+            var fixture = fixture(withoutPermission(missing));
+            assertDenied(() -> fixture.service().eligibility("order-1"));
+            fixture.verifyNoCollaboratorInteractions();
+        }
+    }
+
+    @Test
+    void createRequiresReturnViewAndCreatePermissionsIndependentlyBeforeAnyWrite() {
+        var request = new ReturnService.Create("order-1", "session-1",
+            List.of(new ReturnService.Item(1L, 1)), "Reason",
+            "ORIGINAL_RECEIPT", "Receipt checked");
+        for (String missing : List.of("POS_RETURN_VIEW", "POS_RETURN_CREATE")) {
+            var fixture = fixture(withoutPermission(missing));
+            assertDenied(() -> fixture.service().create("client-key-123", request));
+            fixture.verifyNoCollaboratorInteractions();
+        }
+    }
+
+    private record BoundaryFixture(ReturnService service, ReturnRepository cases,
+            ReturnItemRepository items, ReturnEventRepository events, ReturnSaleAccess sales,
+            InventoryService stock, CatalogService catalogue, JdbcTemplate jdbc, ReturnRules rules) {
+        void verifyNoCollaboratorInteractions() {
+            verifyNoInteractions(cases, items, events, sales, stock, catalogue, jdbc, rules);
+        }
+    }
+
+    private static Set<String> withoutPermission(String missing) {
+        var permissions = new HashSet<>(Set.of(
+            "POS_VIEW", "POS_RETURN_VIEW", "POS_RETURN_CREATE"));
+        permissions.remove(missing);
+        return Set.copyOf(permissions);
+    }
+
+    private static BoundaryFixture fixture(Set<String> permissions) {
+        var auth = mock(AuthorizationContext.class);
+        when(auth.current()).thenReturn(new AuthorizationContext.Context(
+            "cashier", 7L, 12L, "7:cashier", permissions, false, false, true));
+        var cases = mock(ReturnRepository.class);
+        var items = mock(ReturnItemRepository.class);
+        var events = mock(ReturnEventRepository.class);
+        var sales = mock(ReturnSaleAccess.class);
+        var stock = mock(InventoryService.class);
+        var catalogue = mock(CatalogService.class);
+        var jdbc = mock(JdbcTemplate.class);
+        var rules = mock(ReturnRules.class);
+        var service = new ReturnService(cases, items, events, sales,
+            new PosService(jdbc, catalogue, auth), stock, rules, Clock.systemUTC());
+        return new BoundaryFixture(service, cases, items, events, sales, stock, catalogue, jdbc, rules);
     }
 
     private static void assertDenied(org.assertj.core.api.ThrowableAssert.ThrowingCallable operation) {

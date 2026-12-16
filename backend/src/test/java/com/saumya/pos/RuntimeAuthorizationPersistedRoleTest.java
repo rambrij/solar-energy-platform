@@ -2730,7 +2730,8 @@ class RuntimeAuthorizationPersistedRoleTest {
         assertThat(listed.size()).isEqualTo(1);
         assertThat(listed.path(0).path("amount").decimalValue()).isEqualByComparingTo("110.00");
         assertThat(listed.toString()).contains(refundA, returnA, orderA)
-            .doesNotContain(refundB, returnB, orderB, "BRANCH-B-SECRET", "990.00");
+            .doesNotContain(refundB, returnB, orderB, "BRANCH-B-SECRET");
+        assertThat(listed.path(0).path("amount").decimalValue()).isEqualByComparingTo("110.00");
 
         mvc.perform(get("/api/v1/vendor/pos/refunds/" + refundA)
                 .header("Authorization", "Bearer " + token))
@@ -2752,7 +2753,10 @@ class RuntimeAuthorizationPersistedRoleTest {
         assertThat(history.path("branchId").asLong()).isEqualTo(91001L);
         assertThat(history.path("totalElements").asLong()).isEqualTo(1L);
         assertThat(history.toString()).contains(refundA, returnA, orderA)
-            .doesNotContain(refundB, returnB, orderB, "BRANCH-B-SECRET", "990.00");
+            .doesNotContain(refundB, returnB, orderB, "BRANCH-B-SECRET");
+        assertThat(history.path("items")).hasSize(1);
+        assertThat(history.path("items").get(0).path("amount").decimalValue())
+            .isEqualByComparingTo("110.00");
 
         JsonNode branchBHistory = json.readTree(mvc.perform(get("/api/v1/vendor/pos/refunds/history")
                 .param("from", queryDay.toString()).param("to", queryDay.toString())
@@ -2762,8 +2766,11 @@ class RuntimeAuthorizationPersistedRoleTest {
             .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
         assertThat(branchBHistory.path("branchId").asLong()).isEqualTo(91003L);
         assertThat(branchBHistory.path("totalElements").asLong()).isEqualTo(1L);
-        assertThat(branchBHistory.toString()).contains(refundB, returnB, orderB, "990.00")
+        assertThat(branchBHistory.toString()).contains(refundB, returnB, orderB)
             .doesNotContain(refundA, returnA, orderA, "Branch A refund selector product");
+        assertThat(branchBHistory.path("items")).hasSize(1);
+        assertThat(branchBHistory.path("items").get(0).path("amount").decimalValue())
+            .isEqualByComparingTo("990.00");
 
         JsonNode branchAHistoryForeignReturn = json.readTree(mvc.perform(get("/api/v1/vendor/pos/refunds/history")
                 .param("from", queryDay.toString()).param("to", queryDay.toString())
@@ -2773,7 +2780,8 @@ class RuntimeAuthorizationPersistedRoleTest {
             .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
         assertThat(branchAHistoryForeignReturn.path("branchId").asLong()).isEqualTo(91001L);
         assertThat(branchAHistoryForeignReturn.path("totalElements").asLong()).isZero();
-        assertThat(branchAHistoryForeignReturn.toString()).doesNotContain(refundB, returnB, orderB, "990.00");
+        assertThat(branchAHistoryForeignReturn.toString()).doesNotContain(refundB, returnB, orderB);
+        assertThat(branchAHistoryForeignReturn.path("items")).isEmpty();
 
         JsonNode branchAReturnQueue = json.readTree(mvc.perform(get("/api/v1/vendor/pos/returns/queue")
                 .param("state", "ALL").param("from", queryDay.toString()).param("to", queryDay.toString())

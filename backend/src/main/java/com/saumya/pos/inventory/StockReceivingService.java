@@ -28,17 +28,23 @@ public class StockReceivingService {
  }
  private final StockReceiptRepository receipts;private final InventoryService stock;private final Clock clock;
  private final ProductSerialTrackingPolicy trackingPolicy;private final InventoryReceiptSerialAssetRepository serialAssets;
- private final JdbcTemplate jdbc;
+ private final JdbcTemplate jdbc;private final WarehouseInventoryService warehouseInventory;
  @Autowired public StockReceivingService(StockReceiptRepository receipts,InventoryService stock,Clock clock,
+     ProductSerialTrackingPolicy trackingPolicy,InventoryReceiptSerialAssetRepository serialAssets,JdbcTemplate jdbc,
+     WarehouseInventoryService warehouseInventory){
+  this.receipts=receipts;this.stock=stock;this.clock=clock;this.trackingPolicy=trackingPolicy;
+  this.serialAssets=serialAssets;this.jdbc=jdbc;this.warehouseInventory=warehouseInventory;
+ }
+ public StockReceivingService(StockReceiptRepository receipts,InventoryService stock,Clock clock,
      ProductSerialTrackingPolicy trackingPolicy,InventoryReceiptSerialAssetRepository serialAssets,JdbcTemplate jdbc){
-  this.receipts=receipts;this.stock=stock;this.clock=clock;this.trackingPolicy=trackingPolicy;this.serialAssets=serialAssets;this.jdbc=jdbc;
+  this(receipts,stock,clock,trackingPolicy,serialAssets,jdbc,null);
  }
  public StockReceivingService(StockReceiptRepository receipts,InventoryService stock,Clock clock,
      ProductSerialTrackingPolicy trackingPolicy,InventoryReceiptSerialAssetRepository serialAssets){
-  this(receipts,stock,clock,trackingPolicy,serialAssets,null);
+  this(receipts,stock,clock,trackingPolicy,serialAssets,null,null);
  }
  public StockReceivingService(StockReceiptRepository receipts,InventoryService stock,Clock clock){
-  this(receipts,stock,clock,null,null,null);
+  this(receipts,stock,clock,null,null,null,null);
  }
  public record Input(@Positive long productId,@Min(1) @Max(1000000) int quantity,
      @NotBlank @Size(max=250) String reason,@Size(max=100) List<@NotBlank @Size(max=120) String> serialNumbers){
@@ -71,7 +77,7 @@ public class StockReceivingService {
   guard(tenant,branch,actor,"INVENTORY_RECEIVE");
   List<String> serialNumbers=normalize(input.serialNumbers());
   var previous=receipts.findByTenantAndBranchAndKey(tenant,branch,key);
-  if(previous.isPresent()){var row=previous.get();if(row.product()!=input.productId()||row.quantity()!=input.quantity()||!row.actor().equals(actor)||!row.reason().equals(input.reason().strip())||!serials(tenant,branch,row).equals(serialNumbers))throw new DomainProblem("IDEMPOTENCY_KEY_CONFLICT","Stock receiving key already identifies a different command");return view(tenant,branch,row);}
+  if(previous.isPresent()){var row=previous.get();if(row.product()!=input.productId()||row.quantity()!=input.quantity()||!row.actor().equals(actor)||!row.reason().equals(input.reason().strip())||!serials(tenant,branch,row).equals(serialNumbers)||!"BRANCH".equals(row.locationType())||row.warehouseId()!=null)throw new DomainProblem("IDEMPOTENCY_KEY_CONFLICT","Stock receiving key already identifies a different command");return view(tenant,branch,row);}
   boolean tracked=trackingPolicy!=null&&trackingPolicy.serialTrackingRequired(tenant,branch,actor,input.productId());
   if(!tracked&&!serialNumbers.isEmpty())throw new ResponseStatusException(BAD_REQUEST,"Serial numbers are not enabled for this product");
   if(tracked&&(input.quantity()>100||serialNumbers.size()!=input.quantity()))throw new ResponseStatusException(BAD_REQUEST,"A serial-tracked receipt requires one serial per received unit (maximum 100)");
@@ -102,7 +108,64 @@ public class StockReceivingService {
   }
   return view(tenant,branch,saved);
  }
- @Transactional(readOnly=true) @PreAuthorize("hasAuthority('INVENTORY_VIEW')")
+  /**
+  * Accepts a warehouse receipt using the same immutable receipt and serial-asset records
+  * as branch receiving. The inventory-owned warehouse adapter performs the stock credit.
+  */
+ @Transactional(propagation=Propagation.MANDATORY) @PreAuthorize("hasAuthority('INVENTORY_RECEIVE')")
+ public View receiveAtWarehouse(long tenant,long branch,long warehouse,String actor,String key,Input input){
+  if(input==null||input.productId()<1||input.quantity()<1||input.quantity()>1000000
+      ||input.reason()==null||input.reason().isBlank()||input.reason().length()>250
+      ||key==null||!key.matches("[A-Za-z0-9_-]{8,80}"))
+   throw new ResponseStatusException(BAD_REQUEST,"Valid warehouse, product, quantity, reason and idempotency key required");
+  guard(tenant,branch,actor,"INVENTORY_RECEIVE");
+  if(warehouseInventory==null||trackingPolicy==null||serialAssets==null||jdbc==null)
+   throw new ResponseStatusException(CONFLICT,"Warehouse receiving integration is unavailable");
+  List<String> serialNumbers=normalize(input.serialNumbers());
+  var previous=receipts.findByTenantAndBranchAndKey(tenant,branch,key);
+  if(previous.isPresent()){
+   var row=previous.get();
+   if(row.product()!=input.productId()||row.quantity()!=input.quantity()||!row.actor().equals(actor)
+      ||!row.reason().equals(input.reason().strip())||!serials(tenant,branch,row).equals(serialNumbers)
+      ||!"WAREHOUSE".equals(row.locationType())||!java.util.Objects.equals(row.warehouseId(),warehouse))
+    throw new DomainProblem("IDEMPOTENCY_KEY_CONFLICT","Stock receiving key already identifies a different warehouse receipt");
+   return view(tenant,branch,row);
+  }
+  boolean tracked=trackingPolicy.serialTrackingRequired(tenant,branch,actor,input.productId());
+  if(!tracked&&!serialNumbers.isEmpty())
+   throw new ResponseStatusException(BAD_REQUEST,"Serial numbers are not enabled for this product");
+  if(tracked&&(input.quantity()>100||serialNumbers.size()!=input.quantity()))
+   throw new ResponseStatusException(BAD_REQUEST,"A serial-tracked receipt requires one serial per received unit (maximum 100)");
+  int available=warehouseInventory.receiveInbound(tenant,branch,warehouse,input.productId(),input.quantity());
+  var saved=receipts.saveAndFlush(new StockReceipt(tenant,branch,input.productId(),input.quantity(),actor,
+      input.reason().strip(),key,available,clock.instant(),"WAREHOUSE",warehouse));
+  if(!serialNumbers.isEmpty()){
+   try{
+    var stored=serialAssets.saveAllAndFlush(serialNumbers.stream().map(serial->new InventoryReceiptSerialAsset(
+        tenant,branch,saved.id(),input.productId(),serial,actor,clock.instant())).toList());
+    for(var asset:stored){
+     jdbc.update("""
+       INSERT INTO inventory_serial_asset_positions(tenant_id,serial_asset_id,product_id,location_type,
+         branch_id,warehouse_id,status,reserved_transfer_id,in_transit_transfer_id,version,updated_at)
+       VALUES(?,?,?,'WAREHOUSE',?,?,'AVAILABLE',NULL,NULL,0,?)
+       """,tenant,asset.id(),input.productId(),branch,warehouse,java.sql.Timestamp.from(clock.instant()));
+     jdbc.update("""
+       INSERT INTO inventory_serial_asset_movements(id,tenant_id,serial_asset_id,product_id,transfer_id,
+         from_location_type,from_branch_id,from_warehouse_id,to_location_type,to_branch_id,to_warehouse_id,
+         movement_type,movement_key,actor_username,detail,occurred_at)
+       VALUES(?,?,?,?,NULL,NULL,NULL,NULL,'WAREHOUSE',?,?,'RECEIVED',?,?,?,?)
+       """,java.util.UUID.randomUUID().toString(),tenant,asset.id(),input.productId(),branch,warehouse,
+       "RECEIPT:"+saved.id()+":"+asset.id(),actor,
+       "Initial warehouse location established from accepted purchase order receipt",
+       java.sql.Timestamp.from(clock.instant()));
+    }
+   }catch(DataIntegrityViolationException duplicate){
+    throw new ResponseStatusException(CONFLICT,"A serial number is already registered for this vendor",duplicate);
+   }
+  }
+  return view(tenant,branch,saved);
+ }
+@Transactional(readOnly=true) @PreAuthorize("hasAuthority('INVENTORY_VIEW')")
  public Page list(long tenant,long branch,int page,int size,Long productId){
   if(authorization==null)throw new ResponseStatusException(UNAUTHORIZED,"Authorization context unavailable");
   var context=authorization.current();

@@ -95,7 +95,7 @@ export default function SupplierManagement(){
   {canManage&&!showForm&&<button type="button" disabled={busy} onClick={beginCreate}>Add Supplier</button>}
   {canManage&&showForm&&<form onSubmit={saveSupplier} aria-label={editing?'Edit supplier':'Add supplier'}>
    <h3>{editing?'Edit supplier':'Add supplier'}</h3>
-   <label>Supplier name<input required maxLength={180} value={form.name} onChange={e=>setForm({...form,name:e.target.value})}/></label>
+   <label>Supplier name<input autoFocus required maxLength={180} value={form.name} onChange={e=>setForm({...form,name:e.target.value})}/></label>
    <label>Contact person<input maxLength={120} value={form.contactName} onChange={e=>setForm({...form,contactName:e.target.value})}/></label>
    <label>Email<input type="email" maxLength={254} value={form.email} onChange={e=>setForm({...form,email:e.target.value})}/></label>
    <label>Phone<input maxLength={40} value={form.phone} onChange={e=>setForm({...form,phone:e.target.value})}/></label>

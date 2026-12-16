@@ -76,6 +76,39 @@ class ReturnServiceAuthorizationBoundaryTest {
         }
     }
 
+    @Test
+    void reviewRequiresReturnViewAndApprovePermissionsIndependentlyBeforeResourceRead() {
+        var request = new ReturnService.Review("APPROVED", "Independent review");
+        var grants = Set.of("POS_VIEW", "POS_RETURN_VIEW", "POS_RETURN_APPROVE");
+        for (String missing : List.of("POS_RETURN_VIEW", "POS_RETURN_APPROVE")) {
+            var fixture = fixture(withoutPermission(grants, missing));
+            assertDenied(() -> fixture.service().review("return-1", request));
+            fixture.verifyNoCollaboratorInteractions();
+        }
+    }
+
+    @Test
+    void inspectRequiresReturnViewAndInspectPermissionsIndependentlyBeforeInventoryWrite() {
+        var request = new ReturnService.Inspect(List.of(
+            new ReturnService.Inspection(1L, "SELLABLE", "RESTOCK", "Condition checked")));
+        var grants = Set.of("POS_VIEW", "POS_RETURN_VIEW", "POS_RETURN_INSPECT");
+        for (String missing : List.of("POS_RETURN_VIEW", "POS_RETURN_INSPECT")) {
+            var fixture = fixture(withoutPermission(grants, missing));
+            assertDenied(() -> fixture.service().inspect("return-1", request));
+            fixture.verifyNoCollaboratorInteractions();
+        }
+    }
+
+    @Test
+    void getRequiresPosAndReturnViewPermissionsIndependentlyBeforeResourceRead() {
+        var grants = Set.of("POS_VIEW", "POS_RETURN_VIEW");
+        for (String missing : List.of("POS_VIEW", "POS_RETURN_VIEW")) {
+            var fixture = fixture(withoutPermission(grants, missing));
+            assertDenied(() -> fixture.service().get("return-1"));
+            fixture.verifyNoCollaboratorInteractions();
+        }
+    }
+
     private record BoundaryFixture(ReturnService service, ReturnRepository cases,
             ReturnItemRepository items, ReturnEventRepository events, ReturnSaleAccess sales,
             InventoryService stock, CatalogService catalogue, JdbcTemplate jdbc, ReturnRules rules) {
@@ -85,8 +118,12 @@ class ReturnServiceAuthorizationBoundaryTest {
     }
 
     private static Set<String> withoutPermission(String missing) {
-        var permissions = new HashSet<>(Set.of(
-            "POS_VIEW", "POS_RETURN_VIEW", "POS_RETURN_CREATE"));
+        return withoutPermission(
+            Set.of("POS_VIEW", "POS_RETURN_VIEW", "POS_RETURN_CREATE"), missing);
+    }
+
+    private static Set<String> withoutPermission(Set<String> grants, String missing) {
+        var permissions = new HashSet<>(grants);
         permissions.remove(missing);
         return Set.copyOf(permissions);
     }

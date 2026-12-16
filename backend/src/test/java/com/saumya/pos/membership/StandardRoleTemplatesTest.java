@@ -53,7 +53,8 @@ class StandardRoleTemplatesTest {
         assertThat(deferred.keySet()).containsExactlyInAnyOrder(
             "CONTENT_MANAGER");
         assertThat(StandardRoleTemplates.ALL.stream().filter(t -> t.key().equals("OPERATIONS_MANAGER")).findFirst().orElseThrow().permissions())
-            .containsExactlyInAnyOrder("SHIPMENT_VIEW", "SHIPMENT_UPDATE", "INSTALLATION_VIEW", "INSTALLATION_ASSIGN", "INSTALLATION_UPDATE", "INSTALLATION_COMMISSION");
+            .containsExactlyInAnyOrder("SUPPLIER_VIEW", "PURCHASE_ORDER_VIEW", "PURCHASE_ORDER_APPROVE", "PURCHASE_ORDER_ORDER", "PURCHASE_ORDER_CANCEL",
+                "SHIPMENT_VIEW", "SHIPMENT_UPDATE", "INSTALLATION_VIEW", "INSTALLATION_ASSIGN", "INSTALLATION_UPDATE", "INSTALLATION_COMMISSION");
         assertThat(StandardRoleTemplates.ALL.stream().filter(t -> t.key().equals("SALES_EXECUTIVE")).findFirst().orElseThrow().permissions())
             .containsExactlyInAnyOrder("LEAD_VIEW", "LEAD_UPDATE");
         assertThat(deferred.values()).allMatch(reason -> reason != null && !reason.isBlank());

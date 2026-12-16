@@ -321,9 +321,10 @@
     {
       "source": "com.saumya.pos.inventory.StockReceivingService",
       "methods": [
-        "receive"
+        "receive",
+        "receiveAtWarehouse"
       ],
-      "authority": "Both entry points validate caller-supplied tenant and branch identifiers against AuthorizationContext.current() after requiring vendor membership; receive additionally validates actor identity and INVENTORY_RECEIVE before repository, inventory or serial-position writes; list requires INVENTORY_VIEW before tenant/branch-scoped receipt reads. Direct JDBC statements are limited to inserting tenant-owned serial positions and immutable movement rows for serials persisted by the same tenant/branch receipt transaction.",
+      "authority": "Both stock receipt entry points validate caller-supplied tenant and branch identifiers against AuthorizationContext.current() after requiring vendor membership; each validates actor identity and INVENTORY_RECEIVE before repository, inventory or serial-position writes; list requires INVENTORY_VIEW before tenant/branch-scoped receipt reads. Warehouse receipt additionally validates the warehouse through the inventory-owned same-branch adapter. Direct JDBC statements are limited to inserting tenant-owned serial positions and immutable movement rows for serials persisted by the same tenant/branch receipt transaction.",
       "evidence": [
         "authorization.current()",
         "context.requireVendorMembership()",
@@ -341,6 +342,9 @@
           "tenant"
         ],
         "list": [
+          "tenant"
+        ],
+        "receiveAtWarehouse": [
           "tenant"
         ]
       }
@@ -930,6 +934,48 @@
         "customerPaidOnlineOrderReferences(username)",
         "order.tenantId()",
         "order.orderId()"
+      ],
+      "trustedTenantParameters": {}
+    },
+    {
+      "source": "com.saumya.pos.procurement.ProcurementService",
+      "methods": [
+        "supplierRow",
+        "supplierAudit",
+        "suppliers",
+        "createSupplier",
+        "updateSupplier",
+        "setSupplierStatus",
+        "supplierProducts",
+        "mapSupplierProduct",
+        "normalizeLines",
+        "validateDestination",
+        "branchCurrency",
+        "insertLines",
+        "createPurchaseOrder",
+        "updatePurchaseOrder",
+        "lockOrder",
+        "poAudit",
+        "submitPurchaseOrder",
+        "approvePurchaseOrder",
+        "markPurchaseOrderOrdered",
+        "cancelPurchaseOrder",
+        "receivePurchaseOrder",
+        "purchaseOrders",
+        "loadOrder"
+      ],
+      "authority": "Every interactive supplier and purchase-order entry point calls guard before its first JDBC, catalogue, receiving or retail collaborator access. guard resolves AuthorizationContext.current(), requires vendor membership and non-null authenticated tenant/branch scope, then checks the persisted operation permissions. Every direct SQL statement binds actor.tenantId(); purchase-order reads and mutations additionally bind actor.branchId(). Product lookups, warehouse selection and accepted receipt delegation use these same server-derived scopes; request-supplied tenant, branch or actor identifiers are not accepted.",
+      "evidence": [
+        "authorization.current()",
+        "actor.requireVendorMembership()",
+        "actor.tenantId()==null||actor.branchId()==null",
+        "actor.requirePermission(permission)",
+        "var actor=guard(",
+        "WHERE tenant_id=?",
+        "WHERE po.tenant_id=? AND po.branch_id=?",
+        "catalog.product(actor.tenantId(),line.productId())",
+        "receiving.receiveAtWarehouse(actor.tenantId(),actor.branchId(),warehouseNumber.longValue(),",
+        "receiving.receive(actor.tenantId(),actor.branchId(),actor.username(),stockKey,input)"
       ],
       "trustedTenantParameters": {}
     }
@@ -2251,6 +2297,18 @@
           "expectedCallCount": 1
         }
       ]
+    },
+    {
+      "callee": "com.saumya.pos.inventory.StockReceivingService#receiveAtWarehouse",
+      "parameter": "tenant",
+      "callers": [
+        {
+          "caller": "com.saumya.pos.procurement.ProcurementService#receivePurchaseOrder",
+          "expression": "actor.tenantId()",
+          "argumentIndex": 0,
+          "expectedCallCount": 1
+        }
+      ]
     }
   ],
   "trustedServiceTenantParameters": {
@@ -2903,11 +2961,11 @@
       "calls": [
         {
           "call": "receipts.saveAndFlush",
-          "expectedCallCount": 1
+          "expectedCallCount": 2
         },
         {
           "call": "serialAssets.saveAllAndFlush",
-          "expectedCallCount": 1
+          "expectedCallCount": 2
         }
       ]
     },

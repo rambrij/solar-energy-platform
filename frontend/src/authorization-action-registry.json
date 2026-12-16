@@ -5624,7 +5624,7 @@
     },
     "SupplierManagement.tsx:28": {
       "fn": "vendorApi",
-      "argument": "'/suppliers?q='+encodeURIComponent(nextQuery)+'&status='+encodeURIComponent(nextStatus)+'&page='+nextPage+'&size=20",
+      "argument": "endpoint",
       "actions": [
         "supplier-list"
       ]

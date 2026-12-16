@@ -110,7 +110,7 @@ class ProcurementService {
         return value==null?null:String.valueOf(value);
     }
     private String snapshot(Object value) {
-        try { return json.writeValueAsString(value); }
+        try { return json.copy().findAndRegisterModules().writeValueAsString(value); }
         catch(JsonProcessingException error) { throw new IllegalStateException("Unable to serialize immutable audit snapshot",error); }
     }
     private String sha256(String value) {
@@ -121,8 +121,14 @@ class ProcurementService {
     }
 
     private Map<String,Object> supplierRow(AuthorizationContext.Context actor,String id,boolean lock) {
-        String query="SELECT * FROM suppliers WHERE tenant_id=? AND id=?"+(lock?" FOR UPDATE":"");
-        List<Map<String,Object>> rows=jdbc.queryForList(query,actor.tenantId(),required(id,36,"Supplier ID"));
+        String supplierId=required(id,36,"Supplier ID");
+        List<Map<String,Object>> rows=lock
+            ?jdbc.queryForList("""
+                SELECT * FROM suppliers WHERE tenant_id=? AND id=? FOR UPDATE
+                """,actor.tenantId(),supplierId)
+            :jdbc.queryForList("""
+                SELECT * FROM suppliers WHERE tenant_id=? AND id=?
+                """,actor.tenantId(),supplierId);
         if(rows.isEmpty())throw new ResponseStatusException(NOT_FOUND,"Supplier unavailable");
         return rows.getFirst();
     }
@@ -186,13 +192,19 @@ class ProcurementService {
         int p=page(page,"Page"),s=size(size);
         String q=search(query),status=statusFilter(requestedStatus,Set.of("ACTIVE","INACTIVE"));
         String pattern=q==null?null:"%"+q.toLowerCase(Locale.ROOT)+"%";
-        String where=" FROM suppliers WHERE tenant_id=? AND (? IS NULL OR status=?) AND "
-            +"(? IS NULL OR LOWER(name) LIKE ? OR LOWER(COALESCE(contact_name,'')) LIKE ? "
-            +"OR LOWER(COALESCE(email,'')) LIKE ? OR LOWER(COALESCE(phone,'')) LIKE ?)";
-        Long total=jdbc.queryForObject("SELECT COUNT(*)"+where,Long.class,actor.tenantId(),status,status,
-            pattern,pattern,pattern,pattern);
-        List<Map<String,Object>> rows=jdbc.queryForList("SELECT *"+where
-            +" ORDER BY name,id LIMIT ? OFFSET ?",actor.tenantId(),status,status,pattern,pattern,pattern,pattern,s,p*s);
+        Long total=jdbc.queryForObject("""
+            SELECT COUNT(*) FROM suppliers
+            WHERE tenant_id=? AND (? IS NULL OR status=?) AND
+              (? IS NULL OR LOWER(name) LIKE ? OR LOWER(COALESCE(contact_name,'')) LIKE ?
+                OR LOWER(COALESCE(email,'')) LIKE ? OR LOWER(COALESCE(phone,'')) LIKE ?)
+            """,Long.class,actor.tenantId(),status,status,pattern,pattern,pattern,pattern);
+        List<Map<String,Object>> rows=jdbc.queryForList("""
+            SELECT * FROM suppliers
+            WHERE tenant_id=? AND (? IS NULL OR status=?) AND
+              (? IS NULL OR LOWER(name) LIKE ? OR LOWER(COALESCE(contact_name,'')) LIKE ?
+                OR LOWER(COALESCE(email,'')) LIKE ? OR LOWER(COALESCE(phone,'')) LIKE ?)
+            ORDER BY name,id LIMIT ? OFFSET ?
+            """,actor.tenantId(),status,status,pattern,pattern,pattern,pattern,s,p*s);
         return new SupplierPage(rows.stream().map(row->supplierViewForActor(row,actor)).toList(),p,s,total==null?0:total,
             total==null?0:(int)Math.ceil((double)total/s));
     }
@@ -698,15 +710,19 @@ class ProcurementService {
         int p=page(page,"Page"),s=size(size);
         String q=search(query),status=statusFilter(requestedStatus,PO_STATUSES);
         String pattern=q==null?null:"%"+q.toLowerCase(Locale.ROOT)+"%";
-        String where=" FROM purchase_orders po JOIN suppliers s ON s.tenant_id=po.tenant_id AND s.id=po.supplier_id "
-            +"WHERE po.tenant_id=? AND po.branch_id=? AND (? IS NULL OR po.status=?) "
-            +"AND (? IS NULL OR LOWER(po.po_number) LIKE ? OR LOWER(s.name) LIKE ?)";
-        Long total=jdbc.queryForObject("SELECT COUNT(*)"+where,Long.class,actor.tenantId(),actor.branchId(),
-            status,status,pattern,pattern,pattern);
+        Long total=jdbc.queryForObject("""
+            SELECT COUNT(*) FROM purchase_orders po
+            JOIN suppliers s ON s.tenant_id=po.tenant_id AND s.id=po.supplier_id
+            WHERE po.tenant_id=? AND po.branch_id=? AND (? IS NULL OR po.status=?)
+              AND (? IS NULL OR LOWER(po.po_number) LIKE ? OR LOWER(s.name) LIKE ?)
+            """,Long.class,actor.tenantId(),actor.branchId(),status,status,pattern,pattern,pattern);
         List<String> ids=jdbc.query("""
-            SELECT po.id
-            """+where+" ORDER BY po.created_at DESC,po.id DESC LIMIT ? OFFSET ?",
-            (rs,n)->rs.getString(1),actor.tenantId(),actor.branchId(),status,status,pattern,pattern,pattern,s,p*s);
+            SELECT po.id FROM purchase_orders po
+            JOIN suppliers s ON s.tenant_id=po.tenant_id AND s.id=po.supplier_id
+            WHERE po.tenant_id=? AND po.branch_id=? AND (? IS NULL OR po.status=?)
+              AND (? IS NULL OR LOWER(po.po_number) LIKE ? OR LOWER(s.name) LIKE ?)
+            ORDER BY po.created_at DESC,po.id DESC LIMIT ? OFFSET ?
+            """,(rs,n)->rs.getString(1),actor.tenantId(),actor.branchId(),status,status,pattern,pattern,pattern,s,p*s);
         List<PurchaseOrderView> items=ids.stream().map(value->loadOrder(actor,value,false)).toList();
         return new PurchaseOrderPage(items,p,s,total==null?0:total,total==null?0:(int)Math.ceil((double)total/s));
     }

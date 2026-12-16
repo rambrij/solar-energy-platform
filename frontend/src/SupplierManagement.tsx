@@ -25,7 +25,7 @@ export default function SupplierManagement(){
   if(!canView)return;
   setBusy(true);setError('');
   try{
-   const response=await vendorApi('/suppliers?q='+encodeURIComponent(nextQuery)+'&status='+encodeURIComponent(nextStatus)+'&page='+nextPage+'&size=20');
+   const endpoint='/suppliers?q='+encodeURIComponent(nextQuery)+'&status='+encodeURIComponent(nextStatus)+'&page='+nextPage+'&size=20'; const response=await vendorApi(endpoint);
    setPage(response);setPageIndex(nextPage);setAppliedQuery(nextQuery);setAppliedStatus(nextStatus);
   }catch(e){setError(e instanceof ApiError?e.message:'Supplier directory is unavailable. Check permissions and retry.');}
   finally{setBusy(false);}

@@ -20,7 +20,7 @@ class PermissionCatalogueContractTest {
     }
 
     @Test void canonicalAssignableCataloguesDriveBothRuntimeRegistriesAndTemplates() {
-        assertThat(PermissionCatalogue.version()).isEqualTo(4);
+        assertThat(PermissionCatalogue.version()).isEqualTo(5);
         assertThat(VendorPermissionRegistry.all()).containsExactlyInAnyOrderElementsOf(PermissionCatalogue.vendorPermissions());
         assertThat(PlatformPermissionRegistry.all()).containsExactlyInAnyOrderElementsOf(PermissionCatalogue.platformPermissions());
         assertThat(StandardRoleTemplates.implemented()).containsExactlyInAnyOrderElementsOf(PermissionCatalogue.vendorPermissions());

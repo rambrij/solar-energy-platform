@@ -1025,7 +1025,7 @@ class ServiceBoundaryMethodInventoryTest {
         List<String> stockRows = matrixLines.subList(start, end).stream()
             .filter(line -> line.startsWith("| `StockReceivingService#"))
             .toList();
-        assertThat(stockRows).hasSize(2);
+        assertThat(stockRows).hasSize(3);
         assertThat(stockRows.stream().anyMatch(line ->
             line.startsWith("| `StockReceivingService#receive`") &&
             line.contains("StockReceivingServiceAuthorizationBoundaryTest#receiveRejectsCustomerActorsAndForgedTenantBranchOrActorBeforeAnyCollaboratorAccess")))
@@ -1033,6 +1033,10 @@ class ServiceBoundaryMethodInventoryTest {
         assertThat(stockRows.stream().anyMatch(line ->
             line.startsWith("| `StockReceivingService#list`") &&
             line.contains("StockReceivingServiceAuthorizationBoundaryTest#listRejectsCustomerActorsAndForgedTenantOrBranchBeforeRepositoryRead")))
+            .isTrue();
+        assertThat(stockRows.stream().anyMatch(line ->
+            line.startsWith("| `StockReceivingService#receiveAtWarehouse`") &&
+            line.contains("StockReceivingServiceAuthorizationBoundaryTest#receiveAtWarehouseRejectsMissingInventoryPermissionBeforeAnyCollaboratorAccess")))
             .isTrue();
 
         String persistedAnchor = "RuntimeAuthorizationPersistedRoleTest#persistedStockReceiptListSelectorsStayInsideAuthenticatedTenantBranchAndProductScope";
@@ -1043,7 +1047,8 @@ class ServiceBoundaryMethodInventoryTest {
             "totalElements","status().isForbidden()","inventory_receipts");
         String evidenceSet = matrixLines.stream()
             .filter(line -> line.startsWith("| `EVID-061` |")).findFirst().orElseThrow();
-        assertThat(evidenceSet).contains(persistedAnchor);
+        assertThat(evidenceSet).contains(persistedAnchor,
+            "StockReceivingServiceAuthorizationBoundaryTest#receiveAtWarehouseRejectsMissingInventoryPermissionBeforeAnyCollaboratorAccess");
         String stockListRow = stockRows.stream()
             .filter(line -> line.startsWith("| `StockReceivingService#list`")).findFirst().orElseThrow();
         assertThat(stockListRow).contains(persistedAnchor);

@@ -4371,6 +4371,42 @@ class RuntimeAuthorizationPersistedRoleTest {
                         }
                     }
 
+                    // Bean Validation runs before method security. Keep procurement DTOs valid
+                    // so malformed supplier/PO commands cannot mask the expected authorization denial.
+                    if (controllerType.getSimpleName().equals("ProcurementController")) {
+                        String handlerName = handler.getMethod().getName();
+                        if (handlerName.equals("createSupplier") || handlerName.equals("updateSupplier")) {
+                            request.contentType(APPLICATION_JSON).content("""
+                                {"name":"Runtime Supplier","expectedVersion":0,"reason":"Runtime authorization probe"}
+                                """);
+                        } else if (handlerName.equals("supplierStatus")) {
+                            request.contentType(APPLICATION_JSON).content("""
+                                {"expectedVersion":0,"active":false,"reason":"Runtime authorization probe"}
+                                """);
+                        } else if (handlerName.equals("mapSupplierProduct")) {
+                            request.contentType(APPLICATION_JSON).content("""
+                                {"productId":1,"supplierSku":"RUNTIME-SUP-1","preferred":false,"active":true,"reason":"Runtime authorization probe"}
+                                """);
+                        } else if (handlerName.equals("createPurchaseOrder") || handlerName.equals("updatePurchaseOrder")) {
+                            request.contentType(APPLICATION_JSON).content("""
+                                {"supplierId":"00000000-0000-0000-0000-000000000001","destinationType":"BRANCH",
+                                 "lines":[{"productId":1,"quantity":1,"unitPrice":10.00}],
+                                 "expectedVersion":0,"reason":"Runtime authorization probe"}
+                                """);
+                        } else if (handlerName.equals("submitPurchaseOrder") || handlerName.equals("approvePurchaseOrder")
+                            || handlerName.equals("markOrdered") || handlerName.equals("cancelPurchaseOrder")) {
+                            request.contentType(APPLICATION_JSON).content("""
+                                {"expectedVersion":0,"reason":"Runtime authorization probe"}
+                                """);
+                        } else if (handlerName.equals("receivePurchaseOrder")) {
+                            request.header("Idempotency-Key", "runtime-po-receipt-01")
+                                .contentType(APPLICATION_JSON).content("""
+                                    {"expectedVersion":0,"lineId":1,"quantity":1,
+                                     "reason":"Runtime authorization probe","serialNumbers":[]}
+                                    """);
+                        }
+                    }
+
                     // Bean Validation runs before method security. Keep this probe valid
                     // so a malformed datasheet URL cannot mask the expected authorization denial.
                     if (controllerType.getSimpleName().equals("SolarPackageController")

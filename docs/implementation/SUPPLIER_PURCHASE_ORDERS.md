@@ -4,7 +4,7 @@
 
 This Vendor Workspace feature adds a tenant-owned supplier directory and purchase-order lifecycle to the existing modular monolith. It reuses the catalogue, authenticated vendor membership, persisted employee permission system, POS branch lock, warehouse inventory, stock-receiving service, receipt records and serial-asset tracking. It does not create a parallel inventory ledger, supplier payout flow, accounting posting, tax engine, external supplier portal or live supplier integration.
 
-The authoritative SRS/HLD did not previously define supplier/PO entities. The feature-specific acceptance criteria are tracked here and in the implementation gap analysis. The canonical SRS/HLD permission catalogue changes only to add the approved supplier and PO permissions.
+The authoritative SRS/HLD already declares the supplier and purchase-order permission family. It does not define the complete supplier/PO persistence model and lifecycle described here; the feature-specific acceptance criteria and implementation evidence are tracked in this document and the canonical role/permission acceptance matrix. No permission family beyond the already approved SRS/HLD catalogue is introduced.
 
 ## Data model and tenant ownership
 
@@ -32,7 +32,7 @@ Tenant-prefixed composite foreign keys and indexes constrain supplier, product, 
 
 Branch receipt acquires the existing POS inventory-outlet lock and invokes the existing branch receiving service. Warehouse receipt invokes the Inventory-owned adapter on `WarehouseInventoryService` through `StockReceivingService.receiveAtWarehouse`, updating the existing warehouse balance and existing receipt/serial-position model. Receipt acceptance, serial records, PO allocation, line quantity and PO state share one transaction. Identical command-key/hash replays return the accepted state without a duplicate movement; mismatched key reuse and over-receipt are rejected.
 
-The inspected baseline has serial-number tracking but no distinct batch/lot aggregate or validation subsystem. This feature does not create a parallel batch model; current product tracking validation remains delegated to the existing serial policy and receiving service.
+The inspected baseline has serial-number tracking but no distinct batch/lot aggregate or validation subsystem. This feature does not create a parallel batch model; existing serial validation remains delegated to the serial policy and receiving service. Batch/lot-tracked procurement remains an explicit acceptance blocker until an authoritative batch domain service exists or the approved requirements clarify that no batch-tracked SKUs are in scope.
 
 ## Persisted permissions and standard role grants
 
@@ -64,4 +64,4 @@ See `POS_API.md` under “Supplier and purchase-order management”. Supplier se
 
 ## Verification status
 
-Implemented on `feature/commercial-mvp-pos-implementation`. Full H2 and MySQL 8.4 suites, TypeScript build, frontend tests and authorization registry validation remain subject to feature-branch CI. Do not mark acceptance-complete until all required suites pass. Browser E2E remains opt-in.
+Implemented incrementally on `feature/commercial-mvp-pos-implementation`. The branch contains the domain model, APIs, Vendor Workspace screens, migration V10, and H2 lifecycle/authorization tests. Acceptance remains open until the full H2 and MySQL 8.4 suites, frontend tests/build, and authorization registry validation pass on the final commit. Batch/lot tracking is not represented in the inspected baseline and remains explicitly open. Browser E2E remains opt-in.

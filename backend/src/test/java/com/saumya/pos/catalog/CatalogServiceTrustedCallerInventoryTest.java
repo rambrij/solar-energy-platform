@@ -72,7 +72,8 @@ class CatalogServiceTrustedCallerInventoryTest {
             "com/saumya/pos/catalog/PosCatalogService.java");
         assertTypedCatalogCallSites("product",
             "com/saumya/pos/cart/CartService.java",
-            "com/saumya/pos/marketplace/StockReceivingController.java");
+            "com/saumya/pos/marketplace/StockReceivingController.java",
+            "com/saumya/pos/procurement/ProcurementService.java");
         assertTypedCatalogCallSites("allowsOnline",
             "com/saumya/pos/cart/CartService.java");
     }

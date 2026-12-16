@@ -172,7 +172,7 @@ class ProcurementService {
         var actor=guard("SUPPLIER_VIEW");
         var row=supplierRow(actor,id,false);
         var view=supplierView(row);
-        return new SupplierDetailView(view,actor.hasPermission("PRODUCT_VIEW")?supplierProducts(actor,id):List.of(),supplierAudit(actor,id));
+        return new SupplierDetailView(view,actor.hasPermission("PRODUCT_VIEW")?supplierProducts(id):List.of(),supplierAudit(actor,id));
     }
 
     private record NormalizedSupplier(String name,String contactName,String email,String phone,

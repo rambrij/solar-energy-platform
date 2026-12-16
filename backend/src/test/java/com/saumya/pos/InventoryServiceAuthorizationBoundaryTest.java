@@ -115,6 +115,56 @@ class InventoryServiceAuthorizationBoundaryTest {
             customers, orders, approvedReturns);
     }
 
+    @Test
+    void customerReserveReleaseAndConsumeRejectForeignOrderOwnerBeforeStockAccess() {
+        org.springframework.security.core.context.SecurityContextHolder.clearContext();
+        var authorization = mock(AuthorizationContext.class);
+        when(authorization.current()).thenReturn(new AuthorizationContext.Context(
+            "buyer", null, null, null, Set.of("CUSTOMER"), false, true, false));
+
+        var balances = mock(InventoryRepository.class);
+        var reservations = mock(ReservationRepository.class);
+        var dispositions = mock(ReturnDispositionRepository.class);
+        var issues = mock(InventoryIssueRepository.class);
+        var events = mock(ApplicationEventPublisher.class);
+        var customers = mock(CustomerAccess.class);
+        var orders = mock(InventoryOrderRepository.class);
+        var approvedReturns = mock(InventoryApprovedReturnRepository.class);
+        when(customers.resolve("buyer")).thenReturn(101L);
+
+        var foreignOrder = mock(InventoryOrder.class);
+        when(foreignOrder.tenantId()).thenReturn(92001L);
+        when(foreignOrder.branchId()).thenReturn(92002L);
+        when(foreignOrder.stockBranchId()).thenReturn(92002L);
+        when(foreignOrder.cashier()).thenReturn("another-cashier");
+        when(foreignOrder.sessionId()).thenReturn("foreign-customer-session");
+        when(foreignOrder.customerId()).thenReturn(202L);
+        when(foreignOrder.channel()).thenReturn("ONLINE");
+        when(foreignOrder.status()).thenReturn("DRAFT");
+        when(orders.findByTenantIdAndId(92001L, "foreign-online-order"))
+            .thenReturn(java.util.Optional.of(foreignOrder));
+
+        var service = new InventoryService(
+            balances, reservations, dispositions, issues, events,
+            authorization, customers, orders, approvedReturns);
+
+        unavailable(() -> service.reserve(92001L, 92002L, 92003L, 1,
+            "foreign-online-order", Instant.parse("2026-12-09T00:00:00Z")));
+        unavailable(() -> service.release(92001L, "foreign-online-order"));
+        unavailable(() -> service.consume(92001L, "foreign-online-order"));
+
+        verify(customers, times(3)).resolve("buyer");
+        verify(orders, times(3)).findByTenantIdAndId(92001L, "foreign-online-order");
+        verifyNoInteractions(
+            balances, reservations, dispositions, issues, events, approvedReturns);
+    }
+
+    private static void unavailable(org.assertj.core.api.ThrowableAssert.ThrowingCallable operation) {
+        assertThatThrownBy(operation)
+            .isInstanceOfSatisfying(ResponseStatusException.class,
+                error -> org.assertj.core.api.Assertions.assertThat(error.getStatusCode().value()).isEqualTo(404));
+    }
+
     private static void denied(org.assertj.core.api.ThrowableAssert.ThrowingCallable operation) {
         assertThatThrownBy(operation)
             .isInstanceOfSatisfying(ResponseStatusException.class,

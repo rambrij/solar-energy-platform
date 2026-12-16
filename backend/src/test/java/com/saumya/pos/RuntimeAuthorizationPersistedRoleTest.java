@@ -7361,4 +7361,282 @@ class RuntimeAuthorizationPersistedRoleTest {
             .andExpect(status().isNotFound());
     }
 
+
+    @Test
+    @org.springframework.transaction.annotation.Transactional
+    void persistedSupplierAndPurchaseOrderSelectorsRespectTenantBranchAndRoleOperations() throws Exception {
+        db.update("INSERT INTO tenants(id,name,slug,legal_name,lifecycle_status) VALUES(91002,'Procurement Tenant B','runtime-procurement-b','Procurement Tenant B','ACTIVE')");
+        db.update("INSERT INTO branches(id,tenant_id,name) VALUES(91003,91001,'Procurement Branch B'),(91002,91002,'Procurement Tenant B Branch')");
+        db.update("UPDATE branches SET currency='INR' WHERE (tenant_id=91001 AND id IN (91001,91003)) OR (tenant_id=91002 AND id=91002)");
+
+        Set<String> inventoryManagerGrants = Set.of(
+            "SUPPLIER_VIEW", "SUPPLIER_MANAGE", "PRODUCT_VIEW",
+            "PURCHASE_ORDER_VIEW", "PURCHASE_ORDER_CREATE", "PURCHASE_ORDER_UPDATE",
+            "PURCHASE_ORDER_SUBMIT", "PURCHASE_ORDER_RECEIVE", "PURCHASE_ORDER_CANCEL",
+            "INVENTORY_RECEIVE");
+        Set<String> operationsManagerGrants = Set.of(
+            "SUPPLIER_VIEW", "PURCHASE_ORDER_VIEW", "PURCHASE_ORDER_APPROVE",
+            "PURCHASE_ORDER_ORDER", "PURCHASE_ORDER_CANCEL");
+
+        String managerA = procurementActor(91001L,91001L,
+            "runtime.procurement.manager.a@example.test","RuntimeProcurementA!2026",
+            "runtime-procurement-inventory-a",inventoryManagerGrants);
+        String managerBranchB = procurementActor(91001L,91003L,
+            "runtime.procurement.manager.branchb@example.test","RuntimeProcurementBranchB!2026",
+            "runtime-procurement-inventory-branchb",inventoryManagerGrants);
+        String operationsA = procurementActor(91001L,91001L,
+            "runtime.procurement.operations.a@example.test","RuntimeProcurementOpsA!2026",
+            "runtime-procurement-operations-a",operationsManagerGrants);
+        String managerTenantB = procurementActor(91002L,91002L,
+            "runtime.procurement.manager.tenantb@example.test","RuntimeProcurementTenantB!2026",
+            "runtime-procurement-inventory-tenantb",inventoryManagerGrants);
+        String viewOnlyA = bearerToken();
+
+        db.update("""
+            INSERT INTO products(id,tenant_id,sku,name,price,tax_rate,published,version)
+            VALUES(929701,91001,'RUNTIME-PROC-A-ITEM','Tenant A procurement panel',100.00,0.00,TRUE,0),
+                  (929702,91002,'RUNTIME-PROC-B-ITEM','Tenant B secret procurement panel',200.00,0.00,TRUE,0)
+            """);
+
+        String supplierA = createProcurementSupplier(managerA,"Tenant A Procurement Supplier",
+            "27ABCDE1234F1Z5","Tenant A confidential supplier note");
+        String supplierB = createProcurementSupplier(managerTenantB,"Tenant B Secret Supplier",
+            "29ABCDE1234F1Z5","Tenant B confidential supplier note");
+        mapProcurementProduct(managerA,supplierA,929701L,"SUP-A-PROC-929701");
+        mapProcurementProduct(managerTenantB,supplierB,929702L,"SUP-B-PROC-929702");
+
+        JsonNode orderA = createProcurementOrder(managerA,supplierA,929701L,"Tenant A branch-A PO");
+        JsonNode orderBranchB = createProcurementOrder(managerBranchB,supplierA,929701L,"Tenant A branch-B PO");
+        JsonNode orderTenantB = createProcurementOrder(managerTenantB,supplierB,929702L,"Tenant B PO");
+        String orderAId = orderA.path("id").asText();
+        String orderBranchBId = orderBranchB.path("id").asText();
+        String orderTenantBId = orderTenantB.path("id").asText();
+        String orderBranchBNumber = orderBranchB.path("poNumber").asText();
+
+        // Supplier masters are tenant-owned rather than branch-owned: both active
+        // branches in Tenant A can read the same supplier and its SKU map.
+        JsonNode suppliersA = json.readTree(mvc.perform(get("/api/v1/vendor/suppliers")
+                .param("page","0").param("size","100")
+                .header("Authorization","Bearer " + viewOnlyA))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(suppliersA.path("items").findValuesAsText("id"))
+            .contains(supplierA).doesNotContain(supplierB);
+        JsonNode foreignSupplierSearch = json.readTree(mvc.perform(get("/api/v1/vendor/suppliers")
+                .param("q","Tenant B Secret Supplier")
+                .header("Authorization","Bearer " + viewOnlyA))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(foreignSupplierSearch.path("totalElements").asLong()).isZero();
+        assertThat(foreignSupplierSearch.path("items").toString()).doesNotContain(supplierB,"Tenant B Secret Supplier");
+
+        JsonNode supplierDetailA = json.readTree(mvc.perform(get("/api/v1/vendor/suppliers/" + supplierA)
+                .header("Authorization","Bearer " + viewOnlyA))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(supplierDetailA.toString()).doesNotContain("27ABCDE1234F1Z5","Tenant A confidential supplier note");
+        mvc.perform(get("/api/v1/vendor/suppliers/" + supplierB)
+                .header("Authorization","Bearer " + viewOnlyA))
+            .andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/vendor/suppliers/" + supplierA + "/products")
+                .header("Authorization","Bearer " + viewOnlyA))
+            .andExpect(status().isOk());
+        mvc.perform(get("/api/v1/vendor/suppliers/" + supplierB + "/audit")
+                .header("Authorization","Bearer " + viewOnlyA))
+            .andExpect(status().isNotFound());
+
+        // Same-tenant supplier and product mappings remain available from either
+        // branch, but purchase orders are tenant + active-branch owned.
+        mvc.perform(get("/api/v1/vendor/suppliers/" + supplierA)
+                .header("Authorization","Bearer " + managerBranchB))
+            .andExpect(status().isOk());
+        mvc.perform(get("/api/v1/vendor/suppliers/" + supplierA + "/products")
+                .header("Authorization","Bearer " + managerBranchB))
+            .andExpect(status().isOk());
+
+        JsonNode branchAOrders = json.readTree(mvc.perform(get("/api/v1/vendor/purchase-orders")
+                .param("page","0").param("size","100")
+                .header("Authorization","Bearer " + viewOnlyA))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(branchAOrders.path("items").findValuesAsText("id"))
+            .contains(orderAId).doesNotContain(orderBranchBId,orderTenantBId);
+        JsonNode foreignBranchSearch = json.readTree(mvc.perform(get("/api/v1/vendor/purchase-orders")
+                .param("q",orderBranchBNumber)
+                .header("Authorization","Bearer " + viewOnlyA))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(foreignBranchSearch.path("totalElements").asLong()).isZero();
+        assertThat(foreignBranchSearch.path("items").toString()).doesNotContain(orderBranchBId,orderTenantBId);
+        mvc.perform(get("/api/v1/vendor/purchase-orders/" + orderBranchBId)
+                .header("Authorization","Bearer " + viewOnlyA))
+            .andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/vendor/purchase-orders/" + orderTenantBId)
+                .header("Authorization","Bearer " + viewOnlyA))
+            .andExpect(status().isNotFound());
+
+        JsonNode branchBOrders = json.readTree(mvc.perform(get("/api/v1/vendor/purchase-orders")
+                .param("page","0").param("size","100")
+                .header("Authorization","Bearer " + managerBranchB))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(branchBOrders.path("items").findValuesAsText("id"))
+            .contains(orderBranchBId).doesNotContain(orderAId,orderTenantBId);
+        mvc.perform(get("/api/v1/vendor/purchase-orders/" + orderAId)
+                .header("Authorization","Bearer " + managerBranchB))
+            .andExpect(status().isNotFound());
+
+        JsonNode tenantBOrders = json.readTree(mvc.perform(get("/api/v1/vendor/purchase-orders")
+                .param("page","0").param("size","100")
+                .header("Authorization","Bearer " + managerTenantB))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(tenantBOrders.path("items").findValuesAsText("id"))
+            .contains(orderTenantBId).doesNotContain(orderAId,orderBranchBId);
+        mvc.perform(get("/api/v1/vendor/purchase-orders/" + orderAId)
+                .header("Authorization","Bearer " + managerTenantB))
+            .andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/vendor/suppliers/" + supplierA)
+                .header("Authorization","Bearer " + managerTenantB))
+            .andExpect(status().isNotFound());
+
+        // Persisted Inventory Manager and Operations Manager grants are deliberately
+        // separate. The maker can prepare/submit but cannot approve; the independent
+        // Operations Manager can approve/order but cannot create or receive inventory.
+        long poAuditBeforeMakerApproval = db.queryForObject(
+            "SELECT COUNT(*) FROM purchase_order_audit_events WHERE tenant_id=91001 AND purchase_order_id=?",
+            Long.class,orderAId);
+        JsonNode submitted = json.readTree(mvc.perform(post("/api/v1/vendor/purchase-orders/" + orderAId + "/submit")
+                .with(csrf()).header("Authorization","Bearer " + managerA)
+                .contentType(APPLICATION_JSON).content(json.writeValueAsString(Map.of(
+                    "expectedVersion",orderA.path("version").asLong(),"reason","Submit persisted procurement maker order"))))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        mvc.perform(post("/api/v1/vendor/purchase-orders/" + orderAId + "/approve")
+                .with(csrf()).header("Authorization","Bearer " + managerA)
+                .contentType(APPLICATION_JSON).content(json.writeValueAsString(Map.of(
+                    "expectedVersion",submitted.path("version").asLong(),"reason","Maker cannot approve procurement order"))))
+            .andExpect(status().isForbidden());
+        assertThat(db.queryForObject(
+            "SELECT status FROM purchase_orders WHERE tenant_id=91001 AND branch_id=91001 AND id=?",
+            String.class,orderAId)).isEqualTo("SUBMITTED");
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM purchase_order_audit_events WHERE tenant_id=91001 AND purchase_order_id=?",
+            Long.class,orderAId)).isEqualTo(poAuditBeforeMakerApproval + 1);
+
+        long purchaseOrdersBeforeOpsCreate = db.queryForObject(
+            "SELECT COUNT(*) FROM purchase_orders WHERE tenant_id=91001",Long.class);
+        mvc.perform(post("/api/v1/vendor/purchase-orders")
+                .with(csrf()).header("Authorization","Bearer " + operationsA)
+                .contentType(APPLICATION_JSON).content(json.writeValueAsString(Map.of(
+                    "supplierId",supplierA,"destinationType","BRANCH",
+                    "lines",List.of(Map.of("productId",929701L,"quantity",1,"unitPrice",new BigDecimal("100.00"))),
+                    "reason","Operations Manager cannot prepare procurement order"))))
+            .andExpect(status().isForbidden());
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM purchase_orders WHERE tenant_id=91001",Long.class))
+            .isEqualTo(purchaseOrdersBeforeOpsCreate);
+
+        JsonNode approved = json.readTree(mvc.perform(post("/api/v1/vendor/purchase-orders/" + orderAId + "/approve")
+                .with(csrf()).header("Authorization","Bearer " + operationsA)
+                .contentType(APPLICATION_JSON).content(json.writeValueAsString(Map.of(
+                    "expectedVersion",submitted.path("version").asLong(),"reason","Independent persisted Operations Manager approval"))))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        JsonNode ordered = json.readTree(mvc.perform(post("/api/v1/vendor/purchase-orders/" + orderAId + "/order")
+                .with(csrf()).header("Authorization","Bearer " + operationsA)
+                .contentType(APPLICATION_JSON).content(json.writeValueAsString(Map.of(
+                    "expectedVersion",approved.path("version").asLong(),"reason","Independent persisted Operations Manager orders supplier"))))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+
+        long receiptsBeforeDeniedReceive = db.queryForObject(
+            "SELECT COUNT(*) FROM inventory_receipts WHERE tenant_id=91001",Long.class);
+        long allocationsBeforeDeniedReceive = db.queryForObject(
+            "SELECT COUNT(*) FROM purchase_order_receipt_allocations WHERE tenant_id=91001",Long.class);
+        long lineId = orderA.path("lines").get(0).path("id").asLong();
+        mvc.perform(post("/api/v1/vendor/purchase-orders/" + orderAId + "/receipts")
+                .with(csrf()).header("Authorization","Bearer " + operationsA)
+                .header("Idempotency-Key","gap01-procurement-receive-01")
+                .contentType(APPLICATION_JSON).content(json.writeValueAsString(Map.of(
+                    "expectedVersion",ordered.path("version").asLong(),"lineId",lineId,
+                    "quantity",1,"reason","Operations Manager cannot post inventory receipt"))))
+            .andExpect(status().isForbidden());
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM inventory_receipts WHERE tenant_id=91001",Long.class))
+            .isEqualTo(receiptsBeforeDeniedReceive);
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM purchase_order_receipt_allocations WHERE tenant_id=91001",Long.class))
+            .isEqualTo(allocationsBeforeDeniedReceive);
+        assertThat(db.queryForObject(
+            "SELECT status FROM purchase_orders WHERE tenant_id=91001 AND branch_id=91001 AND id=?",
+            String.class,orderAId)).isEqualTo("ORDERED");
+
+        long suppliersBeforeDeniedCreate = db.queryForObject(
+            "SELECT COUNT(*) FROM suppliers WHERE tenant_id=91001",Long.class);
+        long supplierAuditBeforeDeniedCreate = db.queryForObject(
+            "SELECT COUNT(*) FROM supplier_audit_events WHERE tenant_id=91001",Long.class);
+        mvc.perform(post("/api/v1/vendor/suppliers").with(csrf())
+                .header("Authorization","Bearer " + viewOnlyA)
+                .contentType(APPLICATION_JSON).content("""
+                    {"name":"Denied view-only supplier","reason":"VIEW cannot manage supplier"}
+                    """))
+            .andExpect(status().isForbidden());
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM suppliers WHERE tenant_id=91001",Long.class))
+            .isEqualTo(suppliersBeforeDeniedCreate);
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM supplier_audit_events WHERE tenant_id=91001",Long.class))
+            .isEqualTo(supplierAuditBeforeDeniedCreate);
+    }
+
+    private String procurementActor(long tenantId,long branchId,String username,String password,
+            String roleKey,Set<String> permissions) throws Exception {
+        long userId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM users",Long.class);
+        db.update("INSERT INTO users(id,username,password_hash,enabled) VALUES(?,?,?,TRUE)",
+            userId,username,passwords.encode(password));
+        db.update("INSERT INTO employees(username,tenant_id,branch_id,enabled) VALUES(?,?,?,TRUE)",
+            username,tenantId,branchId);
+        new com.saumya.pos.isolation.TenantIsolationFixture(db,passwords).seedEntitlements(tenantId,username);
+        db.update("""
+            INSERT INTO vendor_roles(tenant_id,role_key,display_name,active,created_by,updated_by)
+            VALUES(?,?,?,TRUE,?,?)
+            """,tenantId,roleKey,"Runtime procurement "+roleKey,username,username);
+        long roleId = db.queryForObject("SELECT id FROM vendor_roles WHERE tenant_id=? AND role_key=?",
+            Long.class,tenantId,roleKey);
+        for(String permission:permissions){
+            db.update("INSERT INTO vendor_role_permissions(tenant_id,role_id,permission,created_by) VALUES(?,?,?,?)",
+                tenantId,roleId,permission,username);
+        }
+        db.update("""
+            INSERT INTO employee_role_assignments(tenant_id,branch_id,username,role_id,active,assigned_by)
+            VALUES(?,?,?,?,TRUE,?)
+            """,tenantId,branchId,username,roleId,username);
+        return bearerToken(username,password);
+    }
+
+    private String createProcurementSupplier(String token,String name,String taxIdentifier,String internalNotes)
+            throws Exception {
+        String body=json.writeValueAsString(Map.of(
+            "name",name,"taxIdentifierType","GSTIN","taxIdentifierValue",taxIdentifier,
+            "paymentTerms","30 days","internalNotes",internalNotes,
+            "reason","Persisted procurement selector acceptance"));
+        String response=mvc.perform(post("/api/v1/vendor/suppliers").with(csrf())
+                .header("Authorization","Bearer " + token)
+                .contentType(APPLICATION_JSON).content(body))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        return json.readTree(response).path("id").asText();
+    }
+
+    private void mapProcurementProduct(String token,String supplierId,long productId,String supplierSku)
+            throws Exception {
+        mvc.perform(post("/api/v1/vendor/suppliers/" + supplierId + "/products").with(csrf())
+                .header("Authorization","Bearer " + token)
+                .contentType(APPLICATION_JSON).content(json.writeValueAsString(Map.of(
+                    "productId",productId,"supplierSku",supplierSku,
+                    "preferred",true,"active",true,"reason","Map persisted tenant-owned supplier SKU"))))
+            .andExpect(status().isOk());
+    }
+
+    private JsonNode createProcurementOrder(String token,String supplierId,long productId,String reason)
+            throws Exception {
+        String body=json.writeValueAsString(Map.of(
+            "supplierId",supplierId,"destinationType","BRANCH",
+            "lines",List.of(Map.of("productId",productId,"quantity",3,
+                "unitPrice",new BigDecimal("100.00"),"notes",reason)),
+            "reason",reason));
+        String response=mvc.perform(post("/api/v1/vendor/purchase-orders").with(csrf())
+                .header("Authorization","Bearer " + token)
+                .contentType(APPLICATION_JSON).content(body))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        return json.readTree(response);
+    }
+
 }

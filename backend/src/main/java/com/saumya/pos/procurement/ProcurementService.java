@@ -532,13 +532,28 @@ class ProcurementService {
         if(number(row,"version")!=version)
             throw new ResponseStatusException(CONFLICT,"Purchase order changed; reload before continuing");
     }
+    /**
+     * Audit payloads must describe purchase-order state, not contain the audit
+     * timeline itself. Embedding the timeline recursively copied every previous
+     * snapshot into each new event and eventually exceeded MySQL TEXT capacity.
+     */
+    private PurchaseOrderView poViewWithoutAuditHistory(PurchaseOrderView view) {
+        return new PurchaseOrderView(view.id(),view.poNumber(),view.status(),view.supplierId(),
+            view.supplierName(),view.branchId(),view.destinationType(),view.warehouseId(),
+            view.currency(),view.expectedDeliveryDate(),view.notes(),view.createdBy(),view.submittedBy(),
+            view.approvedBy(),view.orderedBy(),view.version(),view.orderedQuantity(),view.receivedQuantity(),
+            view.outstandingQuantity(),view.createdAt(),view.updatedAt(),view.lines(),List.of());
+    }
+    private Object poAuditState(Object value) {
+        return value instanceof PurchaseOrderView view ? poViewWithoutAuditHistory(view) : value;
+    }
     private void poAudit(AuthorizationContext.Context actor,String id,String type,String reason,Object before,Object after) {
         jdbc.update("""
             INSERT INTO purchase_order_audit_events(id,tenant_id,purchase_order_id,actor_username,event_type,
               reason,before_state,after_state,occurred_at)
             VALUES(?,?,?,?,?,?,?,?,?)
             """,UUID.randomUUID().toString(),actor.tenantId(),id,actor.username(),type,reason,
-            before==null?null:snapshot(before),snapshot(after),now());
+            before==null?null:snapshot(poAuditState(before)),snapshot(poAuditState(after)),now());
     }
     private Object poViewSnapshot(Map<String,Object> row) {
         Map<String,Object> safe=new LinkedHashMap<>();

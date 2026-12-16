@@ -11,10 +11,17 @@ import java.time.Clock;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import org.h2.jdbcx.JdbcDataSource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.server.ResponseStatusException;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
@@ -22,6 +29,7 @@ import static org.mockito.Mockito.*;
 
 /** H2 lifecycle contract: procurement never posts stock until a receipt is accepted. */
 class ProcurementServiceLifecycleTest {
+    private JdbcDataSource source;
     private JdbcTemplate jdbc;
     private CatalogService catalog;
     private StockReceivingService receiving;
@@ -37,7 +45,7 @@ class ProcurementServiceLifecycleTest {
 
     @BeforeEach
     void setUp() {
-        JdbcDataSource source=new JdbcDataSource();
+        source=new JdbcDataSource();
         source.setURL("jdbc:h2:mem:procurement_"+System.nanoTime()+";MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1");
         jdbc=new JdbcTemplate(source);
         schema();
@@ -175,6 +183,75 @@ class ProcurementServiceLifecycleTest {
             .isInstanceOfSatisfying(ResponseStatusException.class,
                 error->assertThat(error.getStatusCode().value()).isEqualTo(409));
         verifyNoInteractions(receiving);
+    }
+
+    @Test
+    void concurrentReceiptAttemptsWithTheSameVersionCannotBothAcceptStock() throws Exception {
+        var supplier=service.createSupplier(supplierRequest("Concurrent Supply"));
+        service.mapSupplierProduct(supplier.id(),new ProcurementController.SupplierProductRequest(
+            101,"SUP-RACE-101",true,true,"Map concurrent supplier SKU"));
+        var line=new ProcurementController.PurchaseOrderLineRequest(101,5,new BigDecimal("10.00"),"Race panels");
+        var created=service.createPurchaseOrder(orderRequest(supplier.id(),line));
+        var submitted=service.submitPurchaseOrder(created.id(),new ProcurementController.PurchaseOrderTransitionRequest(
+            created.version(),"Submit concurrent receipt test"));
+        actor.set(vendor("checker",actor.get().permissions()));
+        var approved=service.approvePurchaseOrder(created.id(),new ProcurementController.PurchaseOrderTransitionRequest(
+            submitted.version(),"Approve concurrent receipt test"));
+        var ordered=service.markPurchaseOrderOrdered(created.id(),new ProcurementController.PurchaseOrderTransitionRequest(
+            approved.version(),"Order concurrent receipt test"));
+
+        CountDownLatch ready=new CountDownLatch(2);
+        CountDownLatch start=new CountDownLatch(1);
+        ExecutorService workers=Executors.newFixedThreadPool(2);
+        try {
+            var transactionManager=new DataSourceTransactionManager(source);
+            java.util.concurrent.Callable<Object> firstAttempt=()->{
+                ready.countDown();
+                if(!start.await(5,TimeUnit.SECONDS))throw new IllegalStateException("Concurrent receipt start gate timed out");
+                try {
+                    return new TransactionTemplate(transactionManager).execute(status -> (Object)service.receivePurchaseOrder(
+                        created.id(),"receipt-race-001",new ProcurementController.PurchaseOrderReceiptRequest(
+                            ordered.version(),ordered.lines().getFirst().id(),3,"First concurrent receipt",List.of())));
+                } catch(ResponseStatusException denied) {
+                    return denied;
+                }
+            };
+            java.util.concurrent.Callable<Object> secondAttempt=()->{
+                ready.countDown();
+                if(!start.await(5,TimeUnit.SECONDS))throw new IllegalStateException("Concurrent receipt start gate timed out");
+                try {
+                    return new TransactionTemplate(transactionManager).execute(status -> (Object)service.receivePurchaseOrder(
+                        created.id(),"receipt-race-002",new ProcurementController.PurchaseOrderReceiptRequest(
+                            ordered.version(),ordered.lines().getFirst().id(),3,"Second concurrent receipt",List.of())));
+                } catch(ResponseStatusException denied) {
+                    return denied;
+                }
+            };
+            Future<Object> first=workers.submit(firstAttempt);
+            Future<Object> second=workers.submit(secondAttempt);
+            assertThat(ready.await(5,TimeUnit.SECONDS)).isTrue();
+            start.countDown();
+            Object firstResult=first.get(15,TimeUnit.SECONDS);
+            Object secondResult=second.get(15,TimeUnit.SECONDS);
+            List<Object> outcomes=List.of(firstResult,secondResult);
+            List<ResponseStatusException> rejected=outcomes.stream()
+                .filter(ResponseStatusException.class::isInstance)
+                .map(ResponseStatusException.class::cast).toList();
+            assertThat(rejected).hasSize(1);
+            assertThat(rejected.getFirst().getStatusCode().value()).isEqualTo(409);
+            assertThat(outcomes.stream().filter(value->!(value instanceof ResponseStatusException))).hasSize(1);
+
+            var finalOrder=service.purchaseOrder(created.id());
+            assertThat(finalOrder.status()).isEqualTo("PARTIALLY_RECEIVED");
+            assertThat(finalOrder.receivedQuantity()).isEqualTo(3);
+            assertThat(finalOrder.outstandingQuantity()).isEqualTo(2);
+            assertThat(finalOrder.version()).isEqualTo(ordered.version()+1);
+            assertThat(receiptSequence.get()).isEqualTo(1);
+            verify(receiving,times(1)).receive(eq(7L),eq(12L),eq("checker"),anyString(),any());
+        } finally {
+            start.countDown();
+            workers.shutdownNow();
+        }
     }
 
     @Test

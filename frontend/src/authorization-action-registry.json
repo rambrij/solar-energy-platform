@@ -5636,15 +5636,6 @@
         "supplier-detail"
       ]
     },
-    "SupplierManagement.tsx:47": {
-      "fn": "vendorApi",
-      "argument": "editing?'/suppliers/'+encodeURIComponent(editing.id):'/suppliers'",
-      "methodArgument": "editing?'PUT':'POST'",
-      "actions": [
-        "supplier-create",
-        "supplier-update"
-      ]
-    },
     "PurchaseOrderManagement.tsx:45": {
       "fn": "vendorApi",
       "argument": "'/purchase-orders/'+encodeURIComponent(id)",
@@ -5670,6 +5661,45 @@
         "purchase-order-approve",
         "purchase-order-order",
         "purchase-order-cancel"
+      ]
+    },
+    "SupplierManagement.tsx:52": {
+      "fn": "vendorApi",
+      "argument": "editing?'/suppliers/'+encodeURIComponent(editing.id):'/suppliers'",
+      "methodArgument": "editing?'PUT':'POST'",
+      "actions": [
+        "supplier-create",
+        "supplier-update"
+      ]
+    },
+    "SupplierManagement.tsx:60": {
+      "fn": "vendorApi",
+      "argument": "'/suppliers/'+encodeURIComponent(value.id)+'/status'",
+      "methodArgument": "'PATCH'",
+      "actions": [
+        "supplier-status"
+      ]
+    },
+    "SupplierManagement.tsx:69": {
+      "fn": "vendorApi",
+      "argument": "'/suppliers/'+encodeURIComponent(value.id)+'/products'",
+      "actions": [
+        "supplier-products"
+      ]
+    },
+    "SupplierManagement.tsx:78": {
+      "fn": "vendorApi",
+      "argument": "'/suppliers/'+encodeURIComponent(detail.supplier.id)+'/products'",
+      "methodArgument": "'POST'",
+      "actions": [
+        "supplier-product-map"
+      ]
+    },
+    "SupplierManagement.tsx:82": {
+      "fn": "vendorApi",
+      "argument": "'/suppliers/'+encodeURIComponent(detail.supplier.id)+'/products'",
+      "actions": [
+        "supplier-products"
       ]
     }
   },

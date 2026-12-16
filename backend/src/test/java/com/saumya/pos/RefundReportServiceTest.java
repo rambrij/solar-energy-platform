@@ -10,7 +10,7 @@ import org.junit.jupiter.api.*;
 import org.springframework.web.server.ResponseStatusException;
 import static org.assertj.core.api.Assertions.*;
 class RefundReportServiceTest {
- final LocalDate today=LocalDate.of(2026,11,13);int reads;int assignedScopeChecks;Object[] arguments;boolean denied;boolean denyPermission;boolean denyRegisterAssignment;
+ final LocalDate today=LocalDate.of(2026,11,13);int reads;int assignedScopeChecks;Object[] arguments;boolean denied;boolean denyPermission;boolean denyRegisterAssignment;Set<String> missingPermissions=Set.of();
  List<RefundHeaderAggregate> headers=List.of();List<RefundLineAggregate> lines=List.of();RefundReportService service;
     
     @BeforeEach
@@ -30,7 +30,7 @@ class RefundReportServiceTest {
                 return new Scope(7, 9, "user");
             }
             @Override public void authorize(Scope scope,String actor,String... permissions){
-                if(denyPermission)throw new ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN);
+                if(denyPermission||Arrays.stream(permissions).anyMatch(missingPermissions::contains))throw new ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN);
                 assertThat(scope.cashier()).isEqualTo(actor);
                 assertThat(permissions).containsExactly("POS_VIEW","POS_REPORT_VIEW","POS_REFUND_VIEW");
             }
@@ -56,6 +56,15 @@ class RefundReportServiceTest {
  @Test void invalidRangesNeverReadPersistence(){for(LocalDate to:List.of(LocalDate.MIN,LocalDate.MAX,today.minusDays(1)))assertThatThrownBy(()->service.report(today,to)).isInstanceOf(ResponseStatusException.class);assertThatThrownBy(()->service.report(today.minusDays(366),today)).isInstanceOf(ResponseStatusException.class);assertThat(reads).isZero();assertThat(assignedScopeChecks).isZero();}
  @Test void membershipFailureStopsQueries(){denied=true;assertThatThrownBy(()->service.report(today,today)).isInstanceOf(ResponseStatusException.class);assertThat(reads).isZero();assertThat(assignedScopeChecks).isZero();}
  @Test void maximumInclusiveRangePreservesAllZeroDays(){var report=service.report(today.minusDays(365),today);assertThat(report.days()).hasSize(366);assertThat(report.cashiers()).isEmpty();}
+ @Test void eachRequiredRefundReportPermissionIsIndependentlyMandatoryBeforeAggregateReads(){
+  for(String missing:List.of("POS_VIEW","POS_REPORT_VIEW","POS_REFUND_VIEW")){
+   missingPermissions=Set.of(missing);
+   assertThatThrownBy(()->service.report(null,null))
+    .isInstanceOfSatisfying(ResponseStatusException.class,e->assertThat(e.getStatusCode().value()).isEqualTo(403));
+   assertThat(reads).isZero();
+   assertThat(assignedScopeChecks).isZero();
+  }
+ }
  @Test void missingRefundReportPermissionDeniesBeforeAggregateReads(){denyPermission=true;assertThatThrownBy(()->service.report(null,null)).isInstanceOfSatisfying(ResponseStatusException.class,e->assertThat(e.getStatusCode().value()).isEqualTo(403));assertThat(reads).isZero();assertThat(assignedScopeChecks).isZero();}
 
  @Test void missingAssignedRegisterStopsBeforeRefundAggregateReads(){denyRegisterAssignment=true;assertThatThrownBy(()->service.report(today,today)).isInstanceOfSatisfying(ResponseStatusException.class,e->assertThat(e.getStatusCode().value()).isEqualTo(403));assertThat(assignedScopeChecks).isEqualTo(1);assertThat(reads).isZero();}

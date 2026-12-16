@@ -22,6 +22,48 @@ import static org.mockito.Mockito.when;
 
 class CashRefundServiceAuthorizationBoundaryTest {
 
+    private record BoundaryFixture(
+        CashRefundService service,
+        CashRefundRepository refunds,
+        CashRefundItemRepository amounts,
+        ReturnRepository returns,
+        ReturnItemRepository returnedItems,
+        ReturnEventRepository events,
+        ReturnSaleAccess sales,
+        RefundAllocation allocation,
+        ReturnRules rules
+    ) {}
+
+    private static BoundaryFixture fixture(Set<String> permissions) {
+        var auth = mock(AuthorizationContext.class);
+        when(auth.current()).thenReturn(new AuthorizationContext.Context(
+            "cashier", 7L, 12L, "7:cashier", permissions, false, false, true));
+        var refunds = mock(CashRefundRepository.class);
+        var amounts = mock(CashRefundItemRepository.class);
+        var returns = mock(ReturnRepository.class);
+        var returnedItems = mock(ReturnItemRepository.class);
+        var events = mock(ReturnEventRepository.class);
+        var sales = mock(ReturnSaleAccess.class);
+        var allocation = mock(RefundAllocation.class);
+        var rules = mock(ReturnRules.class);
+        var service = new CashRefundService(refunds, amounts, returns, returnedItems, events,
+            sales, new PosService(null, null, auth), allocation, rules, Clock.systemUTC());
+        return new BoundaryFixture(service, refunds, amounts, returns, returnedItems,
+            events, sales, allocation, rules);
+    }
+
+    private static Set<String> withoutPermission(Set<String> grants, String missing) {
+        var permissions = new java.util.HashSet<>(grants);
+        permissions.remove(missing);
+        return Set.copyOf(permissions);
+    }
+
+    private static void verifyNoCollaborators(BoundaryFixture fixture) {
+        verifyNoInteractions(fixture.refunds(), fixture.amounts(), fixture.returns(),
+            fixture.returnedItems(), fixture.events(), fixture.sales(),
+            fixture.allocation(), fixture.rules());
+    }
+
     @Test
     void everyPublicRefundEntryPointDeniesMissingPermissionBeforePersistenceOrAudit() {
         var auth = mock(AuthorizationContext.class);
@@ -52,6 +94,39 @@ class CashRefundServiceAuthorizationBoundaryTest {
         assertDenied(() -> service.copy("refund-1"));
 
         verifyNoInteractions(refunds, amounts, returns, returnedItems, events, sales, allocation, rules);
+    }
+
+    @Test
+    void quoteAndPayRequireEveryRefundPermissionIndependentlyBeforePersistence() {
+        Set<String> required = Set.of(
+            "POS_VIEW", "POS_REFUND_VIEW", "POS_REFUND_APPROVE", "POS_REFUND_CASH_RECORD");
+        var pay = new CashRefundService.Pay(
+            "return-1", "session-1", "Verified cash refund",
+            "a".repeat(64), "CASH_HANDED_TO_BUYER");
+
+        for (String missing : required) {
+            var boundary = fixture(withoutPermission(required, missing));
+            assertDenied(() -> boundary.service().quote("return-1", "session-1", false));
+            assertDenied(() -> boundary.service().pay("client-key-123", pay));
+            verifyNoCollaborators(boundary);
+        }
+    }
+
+    @Test
+    void refundReadsRequireViewAndCopiesRequirePrintIndependentlyBeforeAnyReadOrAudit() {
+        Set<String> viewGrants = Set.of("POS_VIEW", "POS_REFUND_VIEW");
+        for (String missing : viewGrants) {
+            var boundary = fixture(withoutPermission(viewGrants, missing));
+            assertDenied(() -> boundary.service().get("refund-1"));
+            assertDenied(() -> boundary.service().byReturn("return-1"));
+            assertDenied(boundary.service()::list);
+            assertDenied(() -> boundary.service().copy("refund-1"));
+            verifyNoCollaborators(boundary);
+        }
+
+        var withoutPrint = fixture(viewGrants);
+        assertDenied(() -> withoutPrint.service().copy("refund-1"));
+        verifyNoCollaborators(withoutPrint);
     }
 
     @Test

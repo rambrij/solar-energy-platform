@@ -414,7 +414,7 @@ Every public method maps to one component policy ID (`SVC-nnn`) and evidence set
 | `SVC-058` | `PlatformMfaService` | 4 | `EVID-058` |
 | `SVC-059` | `InventoryService` | 13 | `EVID-059` |
 | `SVC-060` | `CatalogProductSerialTrackingPolicy` | 1 | `EVID-060` |
-| `SVC-061` | `StockReceivingService` | 2 | `EVID-061` |
+| `SVC-061` | `StockReceivingService` | 3 | `EVID-061` |
 | `SVC-062` | `WarehouseInventoryService` | 13 | `EVID-062` |
 | `SVC-063` | `MembershipService` | 5 | `EVID-063` |
 | `SVC-064` | `ShipmentService` | 9 | `EVID-064` |
@@ -445,6 +445,8 @@ Every public method maps to one component policy ID (`SVC-nnn`) and evidence set
 | `SVC-089` | `ReservationCleanup` | 1 | `EVID-089` |
 | `SVC-090` | `PlatformIdentityQueryService` | 1 | `EVID-090` |
 | `SVC-091` | `PosTerminalPaymentVerifier` | 1 | `EVID-091` |
+
+| `SVC-092` | `ProcurementService` | 0 | `EVID-092` |
 
 | Evidence set | Exact checked-in test method anchors |
 |---|---|
@@ -958,6 +960,8 @@ This table contains one row for each of the 412 public method entries in §9, in
 | `ReservationCleanup#sweep` | `SVC-089` | `EVID-089` | `ReservationCleanupTest#compatibilitySweepDelegatesOnlyToTheTrustedDraftExpiryJob`; `DraftExpiryTrustedCallerInventoryTest#workerRemainsTheOnlyScheduledComponentWithTwoReviewedPublicEntryPoints`; `DraftExpiryTrustedCallerInventoryTest#dueRowSelectionBatchEntryAndCheckoutElevationRemainExclusiveToWorker` | `TRUSTED COMPATIBILITY FACADE — delegates only to DraftExpiryJob.scheduledCleanup and installs no authority; worker remains sole owner of expiry context` |
 | `PlatformIdentityQueryService#list` | `SVC-090` | `EVID-090` | `PlatformIdentityQueryServiceAuthorizationBoundaryTest#vendorActorCannotEnumeratePlatformIdentitiesEvenWithForgedPlatformGrant`; `PlatformIdentityQueryServiceAuthorizationBoundaryTest#platformActorNeedsIdentityManagementPermissionBeforeRepositoryReads` | `DIRECT DENIAL — requires isolated platform actor plus PLATFORM_IDENTITY_MANAGE before user/grant repository reads; vendor actor rejected even with forged platform grant` |
 | `PosTerminalPaymentVerifier#verify` | `SVC-091` | `EVID-091` | `PosTerminalPaymentVerifierTest#matchingProviderStatusMustBindMerchantOrderAttemptAmountCurrencyReferenceAndEvidence`; `PosTerminalPaymentVerifierTest#mismatchedProviderStatusIsRejectedWithoutReturningConfirmation`; `PosTerminalPaymentVerifierTest#nonTerminalOrResolvedAttemptIsRejectedBeforeProviderLookup`; `PosTerminalPaymentVerifierTest#missingProviderAndMissingReferenceFailClosed`; `ServiceBoundaryMethodInventoryTest#posTerminalPaymentVerifierRemainsBehindAuthorizedPaymentReconciliation` | `TRUSTED INTERNAL PORT — the only caller is PaymentCheckoutService.reconcileProvider after POS_VIEW and POS_TENDER_EXTERNAL_RECORD, tenant/branch/cashier/register order scope, and unresolved-attempt checks; verifier rejects a missing original reference before gateway lookup, then validates authenticated provider status metadata/evidence and never changes payment state` |
+| `StockReceivingService#receiveAtWarehouse` | `SVC-061` | `EVID-061` | `StockReceivingServiceAuthorizationBoundaryTest#receiveAtWarehouseRejectsMissingInventoryPermissionBeforeAnyCollaboratorAccess` | `DIRECT DENIAL — missing INVENTORY_RECEIVE is rejected before warehouse inventory, receipt, serial or JDBC collaborators.` |
+
 ## 6. INV-SVC-008 method-level acceptance rules
 
 A public method is accepted only after its evidence set demonstrates one of these source-backed outcomes:

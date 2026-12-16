@@ -1554,3 +1554,20 @@ No local clone/build is claimed: the container could not resolve github.com. The
 - The same cashier's two assignment-qualified OPEN sessions retain access to the live paged POS catalogue with membership-derived branch quantity; a same-role peer without an active register assignment remains denied.
 - Added two actor profiles and four runtime authorization scenarios, plus service-boundary and POS acceptance traceability links. Production code, permissions, route definitions, schema and financial policies are unchanged.
 - This is one bounded INV-SVC-007 slice only. GAP-01 remains **OPEN / NOT ACCEPTANCE-COMPLETE**; INV-SVC-008 remaining method proof, Browser E2E, manual accessibility and external approval gates remain open.
+
+## Supplier and purchase-order management — feature branch
+
+**Scope:** `feature/commercial-mvp-pos-implementation`; `develop` remains unchanged.
+
+| Acceptance area | Implementation state | Evidence / remaining verification |
+|---|---|---|
+| Supplier master, search/status/pagination, controlled edits and SKU mapping | Implemented | V10 schema; ProcurementService; SupplierManagement.tsx; H2 lifecycle and frontend tests |
+| Tenant/branch-scoped supplier, PO, product and warehouse selectors | Implemented | Authenticated AuthorizationContext; tenant/branch-qualified SQL; composite FKs; H2 isolation test |
+| Persisted permissions and standard role grants | Implemented | Canonical policy registry, StandardRoleTemplates, V10 permission/role inserts and frontend action registry |
+| PO lifecycle, maker-checker, optimistic version and cancellation boundary | Implemented | Version-checked transitions; creator/submitter self-approval denial; cancellation only before Ordered; H2 lifecycle test |
+| Receipt-only inventory mutation, partial receipt, replay and over-receipt rejection | Implemented | Existing StockReceivingService and WarehouseInventoryService adapter; immutable PO receipt allocations; H2 lifecycle test |
+| Serial-tracked receipts | Reuses existing policy | Existing ProductSerialTrackingPolicy and serial-asset receipt model remain authoritative; baseline has no distinct batch/lot subsystem |
+| Frontend permissions, forms, lifecycle actions and responsive tables | Implemented | SupplierManagement.tsx, PurchaseOrderManagement.tsx and ProcurementManagement.test.tsx |
+| H2 + MySQL 8.4 backend, frontend tests/build and authorization registry | Pending CI verification | Must pass before acceptance-complete; Browser E2E remains opt-in |
+
+No supplier settlement, payouts, accounting entries, tax automation, supplier portal or live supplier integration is included. PO intent operations do not alter stock. Resolve all test and CI failures before reporting completion.

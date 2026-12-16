@@ -87,6 +87,8 @@ Platform role identifiers are `PLATFORM_SUPER_ADMIN` and `PLATFORM_SUPPORT`. The
 | POS void/discount override/refund | Approve when granted | Approve when granted | — | — | Execute only when explicitly granted | Approve/execute finance refund when granted | Approve when granted | — | — | — |
 | POS cash movements/shift close | A/Approve | R (reports) | — | — | M (own shift) | R/M (reconcile) | R (oversight) | — | — | — |
 | Inventory receive/adjust/reserve | A | R | — | M | POS sale decrements via shared service; no manual adjustments | R | M (assigned stock/fulfilment) | — | — | — |
+| Supplier directory and product SKU mapping | A | — | — | M | — | — | R | — | — | — |
+| Purchase-order preparation, approval, ordering and receipt | A (maker/checker enforced) | — | — | M (prepare/submit/receive; no approval) | — | — | Approve/order/cancel (not maker) | — | — | — |
 | Shipment/installation | A | R | R (status only) | R (stock handoff) | — | R (financial context) | M | R (service handoff) | Assigned | — |
 | Warranty/service request | A | R | R (assigned customer context) | — | — | R (billing context) | R | M | M (assigned jobs) | — |
 | Vendor invoices/payment reconciliation | A | R (summary only) | — | — | No finance ledger access | M | R (operational cost/context) | R (service cost context) | — | — |
@@ -180,3 +182,5 @@ A vendor custom role cannot grant platform permissions or permissions the Vendor
 - [SRS and HLD — Version 2.0](../saumya-solar-production-ready-srs-hld.md)
 - [User Roles, Responsibilities and Journeys](./USER_ROLES_AND_JOURNEYS.md)
 - [Feature Lifecycles and State Transitions](./FEATURE_LIFECYCLES.md)
+
+- **Supplier / procurement roles:** Vendor Admin and Inventory Manager maintain suppliers and product SKU mappings. Inventory Manager prepares, submits and receives purchase orders; Operations Manager performs independent approval and ordering. Vendor Admin receives the same permissions but cannot approve a purchase order they created or submitted.

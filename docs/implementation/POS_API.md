@@ -72,3 +72,28 @@ All non-zero discrepancies require a cashier reason and a different authorized s
 The UI sends a UUID `requestId` on close and retains the same count/reason/request across reloads after uncertain responses. IDs are scoped to the session; an identical request returns current status, while changed payloads conflict. A previously returned count's request ID cannot submit a new count; it retrieves current status without changing the session. Legacy callers can omit requestId but should adopt it for recovery across correction cycles.
 
 Supervisor decisions require `requestId` and a nonblank reason (max 250 characters). Tenant/branch come from active server-side membership; self-approval is forbidden, including username case variants. Matching repeated decisions return the original record without a second audit or mutation. Stale IDs, conflicting decisions and other reviewers' decision retries return 409. Competing decisions serialize on the session lock. The immutable review ledger retains the original count and both reasons even after a correction is requested. Returned counts clear current count fields so the cashier must recount; the supervisor's return reason remains visible until a new count is submitted. A new count has a new request ID. Closed sessions cannot be altered through these routes.
+
+
+## Supplier and purchase-order management
+
+All endpoints are scoped from authenticated vendor membership. No endpoint accepts tenant, actor or branch identity from request fields.
+
+| Method | Path | Permission |
+|---|---|---|
+| GET | `/api/v1/vendor/suppliers` | `SUPPLIER_VIEW` |
+| POST | `/api/v1/vendor/suppliers` | `SUPPLIER_MANAGE` |
+| GET | `/api/v1/vendor/suppliers/{id}` | `SUPPLIER_VIEW` |
+| PUT | `/api/v1/vendor/suppliers/{id}` | `SUPPLIER_MANAGE` |
+| PATCH | `/api/v1/vendor/suppliers/{id}/status` | `SUPPLIER_MANAGE` |
+| GET / POST | `/api/v1/vendor/suppliers/{id}/products` | `SUPPLIER_VIEW + PRODUCT_VIEW` / `SUPPLIER_MANAGE + PRODUCT_VIEW` |
+| GET | `/api/v1/vendor/suppliers/{id}/audit` | `SUPPLIER_VIEW` |
+| GET | `/api/v1/vendor/purchase-orders` | `PURCHASE_ORDER_VIEW` |
+| POST | `/api/v1/vendor/purchase-orders` | `PURCHASE_ORDER_CREATE + SUPPLIER_VIEW + PRODUCT_VIEW` |
+| GET / PUT | `/api/v1/vendor/purchase-orders/{id}` | `PURCHASE_ORDER_VIEW` / `PURCHASE_ORDER_UPDATE + SUPPLIER_VIEW + PRODUCT_VIEW` |
+| POST | `/api/v1/vendor/purchase-orders/{id}/submit` | `PURCHASE_ORDER_SUBMIT` |
+| POST | `/api/v1/vendor/purchase-orders/{id}/approve` | `PURCHASE_ORDER_APPROVE` |
+| POST | `/api/v1/vendor/purchase-orders/{id}/order` | `PURCHASE_ORDER_ORDER` |
+| POST | `/api/v1/vendor/purchase-orders/{id}/cancel` | `PURCHASE_ORDER_CANCEL` |
+| POST | `/api/v1/vendor/purchase-orders/{id}/receipts` | `PURCHASE_ORDER_RECEIVE + INVENTORY_RECEIVE`; requires `Idempotency-Key` |
+
+Every write requires an audit reason. Supplier and PO edits use versions; PO transitions use locked reads and version-checked updates. Cancellation is permitted only before the PO is marked Ordered. Receipts validate outstanding quantities and delegate accepted stock to existing inventory receiving.

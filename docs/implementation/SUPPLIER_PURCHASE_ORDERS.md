@@ -1,0 +1,67 @@
+# Supplier and Purchase Order Management
+
+## Scope and architecture
+
+This Vendor Workspace feature adds a tenant-owned supplier directory and purchase-order lifecycle to the existing modular monolith. It reuses the catalogue, authenticated vendor membership, persisted employee permission system, POS branch lock, warehouse inventory, stock-receiving service, receipt records and serial-asset tracking. It does not create a parallel inventory ledger, supplier payout flow, accounting posting, tax engine, external supplier portal or live supplier integration.
+
+The authoritative SRS/HLD did not previously define supplier/PO entities. The feature-specific acceptance criteria are tracked here and in the implementation gap analysis. The canonical SRS/HLD permission catalogue changes only to add the approved supplier and PO permissions.
+
+## Data model and tenant ownership
+
+- `suppliers`: tenant-owned master data, contact/address, approved tax identifier type/value pair, payment terms, internal notes, active/inactive state, optimistic version and actor metadata.
+- `supplier_products`: tenant-qualified supplier-to-existing-product map, supplier SKU, preferred and active flags.
+- `supplier_audit_events`: append-only supplier create/update/status/mapping history.
+- `purchase_orders`: tenant + branch-owned procurement intent; references a tenant-owned supplier and optional active same-branch warehouse; records lifecycle actors/times, version and cancellation reason.
+- `purchase_order_items`: tenant-owned product snapshots, unit price, ordered quantity, received quantity and outstanding quantity.
+- `purchase_order_audit_events`: append-only lifecycle and receipt history.
+- `purchase_order_receipt_allocations`: immutable receipt-to-PO-line allocation with idempotency command hash/key and reference to the existing inventory receipt.
+
+Tenant-prefixed composite foreign keys and indexes constrain supplier, product, employee, branch, warehouse, PO and receipt relationships. Actor, tenant and branch identity are never accepted from client-supplied identity fields.
+
+## Lifecycle and business rules
+
+`DRAFT → SUBMITTED → APPROVED → ORDERED → PARTIALLY_RECEIVED → CLOSED`.
+
+- Only Draft purchase orders may be edited; edits require an expected version and active supplier/product mapping.
+- Submit is allowed only from Draft. Approve is allowed only from Submitted and rejects the creator and submitter. Mark Ordered is allowed only from Approved.
+- Cancellation is allowed only from Draft, Submitted or Approved, before ordering, with a recorded reason.
+- Receiving is allowed only from Ordered or Partially Received. A line quantity cannot exceed its locked outstanding quantity. The PO becomes Closed only when every line is fully received.
+- PO create, edit, submit, approve, order and cancel do not mutate stock. Only an accepted receipt calls the current inventory receiving service.
+
+## Receiving behavior
+
+Branch receipt acquires the existing POS inventory-outlet lock and invokes the existing branch receiving service. Warehouse receipt invokes the Inventory-owned adapter on `WarehouseInventoryService` through `StockReceivingService.receiveAtWarehouse`, updating the existing warehouse balance and existing receipt/serial-position model. Receipt acceptance, serial records, PO allocation, line quantity and PO state share one transaction. Identical command-key/hash replays return the accepted state without a duplicate movement; mismatched key reuse and over-receipt are rejected.
+
+The inspected baseline has serial-number tracking but no distinct batch/lot aggregate or validation subsystem. This feature does not create a parallel batch model; current product tracking validation remains delegated to the existing serial policy and receiving service.
+
+## Persisted permissions and standard role grants
+
+| Role | Supplier permissions | Purchase-order permissions |
+|---|---|---|
+| Vendor Admin | View, manage | View, create, update, submit, approve, order, receive, cancel; cannot self-approve |
+| Inventory Manager | View, manage | View, create, update, submit, receive, cancel; cannot approve |
+| Operations Manager | View | View, approve, order, cancel |
+| Other standard roles | No new grants | No new grants |
+
+Each controller action has persisted `@PreAuthorize` checks. ProcurementService repeats vendor-membership, tenant, branch, actor and operation-permission checks before collaborator or SQL access. Frontend navigation/action visibility is not an authorization boundary.
+
+## API surface
+
+See `POS_API.md` under “Supplier and purchase-order management”. Supplier search is status-filterable and paginated; PO search is lifecycle-filterable and paginated. Detail views expose ordered, received and outstanding quantities plus audit history.
+
+## Acceptance traceability
+
+| Acceptance area | Implementation evidence |
+|---|---|
+| Supplier directory, status, tenant scope and SKU mapping | V10 migration; ProcurementController; ProcurementService; SupplierManagement.tsx |
+| Persisted supplier permissions and standard role grants | backend authorization policy registry; StandardRoleTemplates; V10 permission/role inserts; frontend authorization action registry |
+| PO create/edit/submit/approve/order/cancel and maker-checker | ProcurementServiceLifecycleTest; ProcurementServiceAuthorizationBoundaryTest |
+| Optimistic locking and immutable audit | version columns, locked reads, version predicates and append-only audit tables/triggers |
+| Partial receipts, replay and over-receipt rejection | ProcurementServiceLifecycleTest; receipt allocation unique keys and command hash |
+| Branch/warehouse integration and serial tracking | StockReceivingService; WarehouseInventoryService; existing ProductSerialTrackingPolicy |
+| No stock movement for PO intent transitions | ProcurementServiceLifecycleTest verifies the receipt collaborator is untouched until receive |
+| Accessible forms and permission-gated controls | ProcurementManagement.test.tsx; hidden-until-requested forms, semantic tables, labels, status messages and responsive overflow containers |
+
+## Verification status
+
+Implemented on `feature/commercial-mvp-pos-implementation`. Full H2 and MySQL 8.4 suites, TypeScript build, frontend tests and authorization registry validation remain subject to feature-branch CI. Do not mark acceptance-complete until all required suites pass. Browser E2E remains opt-in.

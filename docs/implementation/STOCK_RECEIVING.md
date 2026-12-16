@@ -29,3 +29,10 @@ The append-only `inventory_receipt_serial_assets` table ties each serial to its 
 ## Serial-aware warehouse transfers (V28)
 
 Serial-tracked transfers reserve exact inbound serials at the source location when the draft is created. Approval remains maker/checker; dispatch moves reserved serial identities into transit in the same transaction as the aggregate stock debit. The destination must submit one exact serial per received unit. Idempotent partial receipts move only the serials named on that receipt. A final receipt that closes a shortage marks unresolved serials as DISCREPANCY instead of silently returning them to available stock. Cancelling an undispatched transfer releases its reservations. Quantity-only transfers for products without serial tracking remain unchanged.
+
+
+## Purchase-order warehouse receipts
+
+Purchase orders may target the authenticated branch or an active warehouse belonging to the same tenant and branch. Branch receipts continue to acquire the existing POS inventory-outlet lock and use the existing branch receiving path. Warehouse receipts are accepted through `StockReceivingService.receiveAtWarehouse`, which delegates balance credit to the Inventory-owned `WarehouseInventoryService` and writes receipt and serial positions into the existing inventory receipt model.
+
+The purchase-order receipt allocation is written in the same transaction as the accepted inventory receipt. The tenant/PO-scoped command key is bound to a canonical command hash; an identical replay returns persisted PO state without a second stock movement, while mismatched reuse is rejected. Outstanding quantities are checked while the PO and line are locked. Over-receipts are rejected. PO creation, submission, approval and ordering never write inventory balances.

@@ -88,12 +88,12 @@ class ServiceBoundaryMethodInventoryTest {
             .hasSizeGreaterThan(40);
         assertThat(inventory)
             .as("the inventory must reconcile all 91 managed component entries, including internal-only entries")
-            .hasSize(91);
+            .hasSize(92);
         int documentedPublicMethodCount = inventory.values().stream()
             .mapToInt(entry -> entry.methods().size()).sum();
         assertThat(documentedPublicMethodCount)
             .as("overloaded public methods must be counted independently")
-            .isEqualTo(412);
+            .isEqualTo(413);
     }
 
     private static List<String> publicMethods(Class<?> type) {
@@ -250,7 +250,7 @@ class ServiceBoundaryMethodInventoryTest {
             }
         }
         assertThat(inventory).as("all managed components, including zero-public-method components")
-            .hasSize(91);
+            .hasSize(92);
         assertThat(actualComponents)
             .as("§4 must reconcile every SVC/EVID component row with §9")
             .containsExactlyInAnyOrderEntriesOf(expectedComponents);
@@ -276,13 +276,13 @@ class ServiceBoundaryMethodInventoryTest {
                 .isNull();
         }
 
-        assertThat(expectedMethodCount).isEqualTo(412);
+        assertThat(expectedMethodCount).isEqualTo(413);
         assertThat(expectedMethods)
             .as("§9 must contain exactly 412 public method entries")
-            .hasSize(412);
+            .hasSize(413);
         assertThat(actualMethods)
             .as("§5 must map all 412 methods to the correct SVC/EVID pair")
-            .hasSize(412)
+            .hasSize(413)
             .containsExactlyInAnyOrderEntriesOf(expectedMethods);
     }
 
@@ -312,7 +312,7 @@ class ServiceBoundaryMethodInventoryTest {
 
         assertThat(rowCount)
             .as("every public method crosswalk row must declare a coverage interpretation")
-            .isEqualTo(412);
+            .isEqualTo(413);
         assertThat(unverifiedCount)
             .as("every public method must have method-specific or source-backed accepted evidence; unverified shared references cannot be counted")
             .isZero();

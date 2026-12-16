@@ -446,7 +446,7 @@ Every public method maps to one component policy ID (`SVC-nnn`) and evidence set
 | `SVC-090` | `PlatformIdentityQueryService` | 1 | `EVID-090` |
 | `SVC-091` | `PosTerminalPaymentVerifier` | 1 | `EVID-091` |
 
-| `SVC-092` | `ProcurementService` | 0 | `EVID-092` ; `ProcurementServiceAuthorizationBoundaryTest#everySupplierAndPurchaseOrderServiceOperationRejectsMissingPersistedGrantBeforeAnyDataPlaneAccess`; `ProcurementServiceAuthorizationBoundaryTest#supplierAndPurchaseOrderCommandsRequireEveryPersistedPermissionBeforeDataPlaneAccess` |
+| `SVC-092` | `ProcurementService` | 0 | `EVID-092` |
 
 | Evidence set | Exact checked-in test method anchors |
 |---|---|
@@ -541,7 +541,7 @@ Every public method maps to one component policy ID (`SVC-nnn`) and evidence set
 | `EVID-089` | `ReservationCleanupTest#compatibilitySweepDelegatesOnlyToTheTrustedDraftExpiryJob`; `DraftExpiryTrustedCallerInventoryTest#workerRemainsTheOnlyScheduledComponentWithTwoReviewedPublicEntryPoints`; `DraftExpiryTrustedCallerInventoryTest#dueRowSelectionBatchEntryAndCheckoutElevationRemainExclusiveToWorker` |
 | `EVID-090` | `PlatformIdentityQueryServiceAuthorizationBoundaryTest#vendorActorCannotEnumeratePlatformIdentitiesEvenWithForgedPlatformGrant`; `PlatformIdentityQueryServiceAuthorizationBoundaryTest#platformActorNeedsIdentityManagementPermissionBeforeRepositoryReads` |
 | `EVID-091` | `PosTerminalPaymentVerifierTest#matchingProviderStatusMustBindMerchantOrderAttemptAmountCurrencyReferenceAndEvidence`; `PosTerminalPaymentVerifierTest#mismatchedProviderStatusIsRejectedWithoutReturningConfirmation`; `PosTerminalPaymentVerifierTest#nonTerminalOrResolvedAttemptIsRejectedBeforeProviderLookup`; `PosTerminalPaymentVerifierTest#missingProviderAndMissingReferenceFailClosed`; `ServiceBoundaryMethodInventoryTest#posTerminalPaymentVerifierRemainsBehindAuthorizedPaymentReconciliation` |
-| `EVID-092` | `ProcurementServiceAuthorizationBoundaryTest#supplierMutationRejectsMissingPersistedPermissionBeforeAnyCollaboratorAccess`; `ProcurementServiceAuthorizationBoundaryTest#customerActorWithForgedSupplierAndPurchaseOrderPermissionsIsRejectedBeforePersistence`; `ProcurementServiceAuthorizationBoundaryTest#receiptRequiresBothProcurementAndInventoryPermissionsBeforePurchaseOrderOrStockLookup`; `ProcurementServiceLifecycleTest#purchaseOrderLifecycleSupportsMakerCheckerPartialReceiptsReplayAndFinalClosure` |
+| `EVID-092` | `ProcurementServiceAuthorizationBoundaryTest#supplierMutationRejectsMissingPersistedPermissionBeforeAnyCollaboratorAccess`; `ProcurementServiceAuthorizationBoundaryTest#customerActorWithForgedSupplierAndPurchaseOrderPermissionsIsRejectedBeforePersistence`; `ProcurementServiceAuthorizationBoundaryTest#receiptRequiresBothProcurementAndInventoryPermissionsBeforePurchaseOrderOrStockLookup`; `ProcurementServiceAuthorizationBoundaryTest#everySupplierAndPurchaseOrderServiceOperationRejectsMissingPersistedGrantBeforeAnyDataPlaneAccess`; `ProcurementServiceAuthorizationBoundaryTest#supplierAndPurchaseOrderCommandsRequireEveryPersistedPermissionBeforeDataPlaneAccess`; `ProcurementServiceLifecycleTest#purchaseOrderLifecycleSupportsMakerCheckerPartialReceiptsReplayAndFinalClosure` |
 
 ## 5. Method-level evidence crosswalk
 

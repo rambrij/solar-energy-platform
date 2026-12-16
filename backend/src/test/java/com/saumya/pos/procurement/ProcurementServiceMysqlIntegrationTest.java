@@ -3,6 +3,15 @@ package com.saumya.pos.procurement;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.saumya.pos.catalog.CatalogService;
 import com.saumya.pos.inventory.StockReceivingService;
+import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.context.ApplicationEventPublisher;
+import java.util.Optional;
+import com.saumya.pos.inventory.internal.StockReceiptRepository;
+import com.saumya.pos.inventory.internal.StockReceipt;
+import com.saumya.pos.inventory.internal.InventoryReceiptSerialAssetRepository;
+import com.saumya.pos.inventory.WarehouseInventoryService;
+import com.saumya.pos.inventory.ProductSerialTrackingPolicy;
+import com.saumya.pos.inventory.InventoryService;
 import com.saumya.pos.retail.PosService;
 import com.saumya.pos.security.AuthorizationContext;
 import java.math.BigDecimal;
@@ -252,6 +261,195 @@ class ProcurementServiceMysqlIntegrationTest {
                         supplier.version(), false, "Supplier can be deactivated after all orders close")));
             assertThat(inactive.status()).isEqualTo("INACTIVE");
         });
+    }
+
+
+    @Test
+    void mysqlWarehousePurchaseOrderReceiptUsesRealInventoryReceivingAndPostsStockOnlyOnce() throws Exception {
+        withSchema((url, user, password, schema) -> {
+            Flyway.configure()
+                .dataSource(url, user, password)
+                .locations("classpath:db/migration")
+                .schemas(schema)
+                .defaultSchema(schema)
+                .createSchemas(false)
+                .cleanDisabled(true)
+                .load()
+                .migrate();
+
+            DataSource dataSource = new DriverManagerDataSource(url, user, password);
+            JdbcTemplate jdbc = new JdbcTemplate(dataSource);
+            seedTenant(jdbc);
+            long warehouseId = seedWarehouse(jdbc);
+            PlatformTransactionManager transactionManager = new DataSourceTransactionManager(dataSource);
+
+            AtomicReference<AuthorizationContext.Context> current = new AtomicReference<>(makerContext());
+            AuthorizationContext authorization = mock(AuthorizationContext.class);
+            when(authorization.current()).thenAnswer(invocation -> current.get());
+
+            CatalogService catalog = mock(CatalogService.class);
+            when(catalog.product(eq(TENANT), eq(PRODUCT))).thenReturn(new CatalogService.ProductInfo(
+                PRODUCT, "MYSQL-PO-WAREHOUSE-PANEL", null, "MySQL Warehouse Procurement Panel",
+                new BigDecimal("100.00"), BigDecimal.ZERO, true, true));
+
+            StockReceiptRepository receipts = mock(StockReceiptRepository.class);
+            when(receipts.findByTenantAndBranchAndKey(anyLong(), anyLong(), anyString()))
+                .thenReturn(Optional.empty());
+            when(receipts.saveAndFlush(any(StockReceipt.class))).thenAnswer(invocation -> {
+                StockReceipt receipt = invocation.getArgument(0);
+                jdbc.update("""
+                    INSERT INTO inventory_receipts(
+                        id,tenant_id,branch_id,product_id,quantity,actor,reason,command_key,
+                        available_after,created_at,location_type,warehouse_id
+                    ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)
+                    """, receipt.id(), receipt.tenant(), receipt.branch(), receipt.product(),
+                    receipt.quantity(), receipt.actor(), receipt.reason(), receipt.key(),
+                    receipt.available(), Timestamp.from(receipt.created()), receipt.locationType(),
+                    receipt.warehouseId());
+                return receipt;
+            });
+
+            ProductSerialTrackingPolicy trackingPolicy = mock(ProductSerialTrackingPolicy.class);
+            when(trackingPolicy.serialTrackingRequired(TENANT, BRANCH, MAKER, PRODUCT)).thenReturn(false);
+            InventoryReceiptSerialAssetRepository serialAssets = mock(InventoryReceiptSerialAssetRepository.class);
+            when(serialAssets.findByTenantAndBranchAndReceiptIdOrderByIdAsc(anyLong(), anyLong(), anyString()))
+                .thenReturn(List.of());
+
+            WarehouseInventoryService warehouseInventory = new WarehouseInventoryService(
+                jdbc, authorization, Clock.systemUTC(), mock(ApplicationEventPublisher.class));
+            StockReceivingService receiving = new StockReceivingService(
+                receipts, mock(InventoryService.class), Clock.systemUTC(),
+                trackingPolicy, serialAssets, jdbc, warehouseInventory);
+            ReflectionTestUtils.setField(receiving, "authorization", authorization);
+
+            ProcurementService service = new ProcurementService(
+                jdbc, authorization, catalog, receiving, mock(PosService.class),
+                new ObjectMapper(), Clock.systemUTC());
+
+            SupplierView supplier = inTransaction(transactionManager, () ->
+                service.createSupplier(supplierRequest()));
+            inTransaction(transactionManager, () -> service.mapSupplierProduct(supplier.id(),
+                new ProcurementController.SupplierProductRequest(
+                    PRODUCT, "SUP-MYSQL-WH-PANEL", true, true, "Map warehouse supplier SKU")));
+
+            var line = new ProcurementController.PurchaseOrderLineRequest(
+                PRODUCT, 5, new BigDecimal("100.00"), "Warehouse solar panels");
+            var orderRequest = new ProcurementController.PurchaseOrderWriteRequest(
+                supplier.id(), "WAREHOUSE", warehouseId, null, "Warehouse receipt integration",
+                List.of(line), null, "Create warehouse-directed purchase order");
+            PurchaseOrderView created = inTransaction(transactionManager, () ->
+                service.createPurchaseOrder(orderRequest));
+
+            assertThat(created.status()).isEqualTo("DRAFT");
+            assertThat(jdbc.queryForObject("""
+                SELECT COUNT(*) FROM warehouse_inventory
+                WHERE tenant_id=? AND warehouse_id=? AND product_id=?
+                """, Integer.class, TENANT, warehouseId, PRODUCT)).isZero();
+            assertThat(jdbc.queryForObject(
+                "SELECT COUNT(*) FROM inventory_receipts WHERE tenant_id=?", Integer.class, TENANT)).isZero();
+
+            PurchaseOrderView submitted = inTransaction(transactionManager, () ->
+                service.submitPurchaseOrder(created.id(),
+                    new ProcurementController.PurchaseOrderTransitionRequest(
+                        created.version(), "Submit for independent warehouse procurement approval")));
+            assertThatThrownBy(() -> inTransaction(transactionManager, () ->
+                service.approvePurchaseOrder(created.id(),
+                    new ProcurementController.PurchaseOrderTransitionRequest(
+                        submitted.version(), "Maker self-approval is prohibited"))))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                    error -> assertThat(error.getStatusCode().value()).isEqualTo(403));
+
+            current.set(checkerContext());
+            PurchaseOrderView approved = inTransaction(transactionManager, () ->
+                service.approvePurchaseOrder(created.id(),
+                    new ProcurementController.PurchaseOrderTransitionRequest(
+                        submitted.version(), "Independent warehouse purchase approval")));
+            PurchaseOrderView ordered = inTransaction(transactionManager, () ->
+                service.markPurchaseOrderOrdered(created.id(),
+                    new ProcurementController.PurchaseOrderTransitionRequest(
+                        approved.version(), "Supplier order issued")));
+
+            assertThat(ordered.status()).isEqualTo("ORDERED");
+            assertThat(jdbc.queryForObject("""
+                SELECT COUNT(*) FROM warehouse_inventory
+                WHERE tenant_id=? AND warehouse_id=? AND product_id=?
+                """, Integer.class, TENANT, warehouseId, PRODUCT)).isZero();
+            assertThat(jdbc.queryForObject(
+                "SELECT COUNT(*) FROM inventory_receipts WHERE tenant_id=?", Integer.class, TENANT)).isZero();
+
+            current.set(makerContext());
+            long lineId = ordered.lines().getFirst().id();
+            PurchaseOrderView partial = inTransaction(transactionManager, () ->
+                service.receivePurchaseOrder(ordered.id(), "mysql-wh-receipt-001",
+                    new ProcurementController.PurchaseOrderReceiptRequest(
+                        ordered.version(), lineId, 2, "First warehouse delivery accepted", List.of())));
+            assertThat(partial.status()).isEqualTo("PARTIALLY_RECEIVED");
+            assertThat(partial.receivedQuantity()).isEqualTo(2);
+            assertThat(partial.outstandingQuantity()).isEqualTo(3);
+            assertThat(jdbc.queryForObject("""
+                SELECT on_hand FROM warehouse_inventory
+                WHERE tenant_id=? AND warehouse_id=? AND product_id=?
+                """, Integer.class, TENANT, warehouseId, PRODUCT)).isEqualTo(2);
+            assertThat(jdbc.queryForObject("""
+                SELECT COUNT(*) FROM inventory_receipts
+                WHERE tenant_id=? AND branch_id=? AND location_type='WAREHOUSE' AND warehouse_id=?
+                """, Integer.class, TENANT, BRANCH, warehouseId)).isEqualTo(1);
+
+            PurchaseOrderView replay = inTransaction(transactionManager, () ->
+                service.receivePurchaseOrder(ordered.id(), "mysql-wh-receipt-001",
+                    new ProcurementController.PurchaseOrderReceiptRequest(
+                        ordered.version(), lineId, 2, "First warehouse delivery accepted", List.of())));
+            assertThat(replay.receivedQuantity()).isEqualTo(2);
+            assertThat(jdbc.queryForObject("""
+                SELECT on_hand FROM warehouse_inventory
+                WHERE tenant_id=? AND warehouse_id=? AND product_id=?
+                """, Integer.class, TENANT, warehouseId, PRODUCT)).isEqualTo(2);
+            assertThat(jdbc.queryForObject(
+                "SELECT COUNT(*) FROM inventory_receipts WHERE tenant_id=?", Integer.class, TENANT)).isEqualTo(1);
+
+            assertThatThrownBy(() -> inTransaction(transactionManager, () ->
+                service.receivePurchaseOrder(ordered.id(), "mysql-wh-over-receipt-01",
+                    new ProcurementController.PurchaseOrderReceiptRequest(
+                        partial.version(), lineId, 4, "Reject warehouse over-receipt", List.of()))))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                    error -> assertThat(error.getStatusCode().value()).isEqualTo(409));
+            assertThat(jdbc.queryForObject("""
+                SELECT on_hand FROM warehouse_inventory
+                WHERE tenant_id=? AND warehouse_id=? AND product_id=?
+                """, Integer.class, TENANT, warehouseId, PRODUCT)).isEqualTo(2);
+
+            PurchaseOrderView closed = inTransaction(transactionManager, () ->
+                service.receivePurchaseOrder(ordered.id(), "mysql-wh-receipt-002",
+                    new ProcurementController.PurchaseOrderReceiptRequest(
+                        partial.version(), lineId, 3, "Final warehouse delivery accepted", List.of())));
+            assertThat(closed.status()).isEqualTo("CLOSED");
+            assertThat(closed.receivedQuantity()).isEqualTo(5);
+            assertThat(closed.outstandingQuantity()).isZero();
+            assertThat(jdbc.queryForObject("""
+                SELECT on_hand FROM warehouse_inventory
+                WHERE tenant_id=? AND warehouse_id=? AND product_id=?
+                """, Integer.class, TENANT, warehouseId, PRODUCT)).isEqualTo(5);
+            assertThat(jdbc.queryForObject("""
+                SELECT COUNT(*) FROM inventory_receipts
+                WHERE tenant_id=? AND branch_id=? AND location_type='WAREHOUSE' AND warehouse_id=?
+                """, Integer.class, TENANT, BRANCH, warehouseId)).isEqualTo(2);
+            assertThat(jdbc.queryForObject("""
+                SELECT COUNT(*) FROM purchase_order_receipt_allocations
+                WHERE tenant_id=? AND purchase_order_id=?
+                """, Integer.class, TENANT, closed.id())).isEqualTo(2);
+            verify(receipts, times(2)).saveAndFlush(any(StockReceipt.class));
+        });
+    }
+
+    private static long seedWarehouse(JdbcTemplate jdbc) {
+        jdbc.update("""
+            INSERT INTO warehouses(tenant_id,branch_id,code,name,active,created_by,updated_by,
+                created_at,updated_at,version)
+            VALUES(?,?,?,'Main Procurement Warehouse',TRUE,?,?,CURRENT_TIMESTAMP(6),CURRENT_TIMESTAMP(6),0)
+            """, TENANT, BRANCH, "PROCUREMENT-MAIN", MAKER, MAKER);
+        return jdbc.queryForObject("""
+            SELECT id FROM warehouses WHERE tenant_id=? AND branch_id=? AND code=?
+            """, Long.class, TENANT, BRANCH, "PROCUREMENT-MAIN");
     }
 
     private Callable<Object> receiptAttempt(PlatformTransactionManager manager,

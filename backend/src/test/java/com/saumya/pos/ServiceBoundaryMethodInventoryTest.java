@@ -1305,6 +1305,37 @@ class ServiceBoundaryMethodInventoryTest {
             "VendorRoleService#resendEmployeeInvitation",
             "VendorRoleService#effectivePermissions");
 
+        Path provisioningFile = testRoot.resolve(
+            "com/saumya/pos/membership/VendorRoleServiceProvisioningTest.java");
+        assertThat(provisioningFile).isRegularFile();
+        String provisioning = Files.readString(provisioningFile);
+        String createEmployeeGrants = referencedTestBody(provisioning,
+            "createEmployeeRequiresUserCreateAndRoleAssignIndependentlyBeforeLookupOrInvitation");
+        String reactivateEmployeeGrants = referencedTestBody(provisioning,
+            "reactivateEmployeeRequiresUserUpdateAndRoleAssignIndependentlyBeforeTenantOrEmployeeReads");
+        assertThat(createEmployeeGrants).contains(
+            "service.createEmployee(", "java.util.Set.of(\"ROLE_ASSIGN\")",
+            "java.util.Set.of(\"USER_CREATE\")", "getStatusCode().value()).isEqualTo(403)",
+            "verifyNoInteractions(db,invitations,memberships)");
+        assertThat(reactivateEmployeeGrants).contains(
+            "service.reactivateEmployee(", "java.util.Set.of(\"ROLE_ASSIGN\")",
+            "java.util.Set.of(\"USER_UPDATE\")", "getStatusCode().value()).isEqualTo(403)",
+            "verifyNoInteractions(db,invitations,memberships)");
+
+        String createAnchor = "VendorRoleServiceProvisioningTest#createEmployeeRequiresUserCreateAndRoleAssignIndependentlyBeforeLookupOrInvitation";
+        String reactivateAnchor = "VendorRoleServiceProvisioningTest#reactivateEmployeeRequiresUserUpdateAndRoleAssignIndependentlyBeforeTenantOrEmployeeReads";
+        String methodGateAnchor = "ServiceBoundaryMethodInventoryTest#vendorRoleServiceMethodEvidencePairsIdentityDenialAndNoSideEffects";
+        for (String methodName : List.of("createEmployee", "reactivateEmployee")) {
+            String methodRow = rows.stream()
+                .filter(line -> line.startsWith("| `VendorRoleService#" + methodName + "` |"))
+                .findFirst().orElseThrow(() -> new AssertionError("Missing VendorRoleService#" + methodName));
+            assertThat(methodRow).contains(createAnchor, reactivateAnchor, methodGateAnchor, "INDEPENDENT GRANT PAIR");
+        }
+        String evidenceRow = rows.stream()
+            .filter(line -> line.startsWith("| `EVID-065` |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing EVID-065"));
+        assertThat(evidenceRow).contains(createAnchor, reactivateAnchor, methodGateAnchor);
+
         String denialHelper = referencedTestBody(source, "denied");
         assertThat(denialHelper)
             .contains("assertThatThrownBy(call)",

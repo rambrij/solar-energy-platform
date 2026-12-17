@@ -262,5 +262,48 @@ class VendorRoleServiceProvisioningTest {
         verify(db,never()).update(contains("UPDATE employee_role_assignments"),any(Object[].class));
         verify(db,never()).update(contains("INSERT INTO employee_role_assignments"),any(Object[].class));
     }
+    @Test void createEmployeeRequiresUserCreateAndRoleAssignIndependentlyBeforeLookupOrInvitation(){
+        var db=mock(JdbcTemplate.class);
+        var auth=mock(AuthorizationContext.class);
+        var invitations=mock(IdentityInvitationPort.class);
+        var memberships=mock(MembershipService.class);
+        var roleAssignOnly=new AuthorizationContext.Context("admin@vendor.test",7L,12L,"7:admin@vendor.test",
+            java.util.Set.of("ROLE_ASSIGN"),false,false,true);
+        var userCreateOnly=new AuthorizationContext.Context("admin@vendor.test",7L,12L,"7:admin@vendor.test",
+            java.util.Set.of("USER_CREATE"),false,false,true);
+        when(auth.current()).thenReturn(roleAssignOnly,userCreateOnly);
+        var service=new VendorRoleService(db,auth,invitations,memberships);
+
+        assertThatThrownBy(()->service.createEmployee("staff@vendor.test",12L,41L,"missing USER_CREATE"))
+            .isInstanceOfSatisfying(ResponseStatusException.class,error->
+                assertThat(error.getStatusCode().value()).isEqualTo(403));
+        assertThatThrownBy(()->service.createEmployee("staff@vendor.test",12L,41L,"missing ROLE_ASSIGN"))
+            .isInstanceOfSatisfying(ResponseStatusException.class,error->
+                assertThat(error.getStatusCode().value()).isEqualTo(403));
+
+        verifyNoInteractions(db,invitations,memberships);
+    }
+
+    @Test void reactivateEmployeeRequiresUserUpdateAndRoleAssignIndependentlyBeforeTenantOrEmployeeReads(){
+        var db=mock(JdbcTemplate.class);
+        var auth=mock(AuthorizationContext.class);
+        var invitations=mock(IdentityInvitationPort.class);
+        var memberships=mock(MembershipService.class);
+        var roleAssignOnly=new AuthorizationContext.Context("admin@vendor.test",7L,12L,"7:admin@vendor.test",
+            java.util.Set.of("ROLE_ASSIGN"),false,false,true);
+        var userUpdateOnly=new AuthorizationContext.Context("admin@vendor.test",7L,12L,"7:admin@vendor.test",
+            java.util.Set.of("USER_UPDATE"),false,false,true);
+        when(auth.current()).thenReturn(roleAssignOnly,userUpdateOnly);
+        var service=new VendorRoleService(db,auth,invitations,memberships);
+
+        assertThatThrownBy(()->service.reactivateEmployee("staff@vendor.test",List.of(41L),"missing USER_UPDATE"))
+            .isInstanceOfSatisfying(ResponseStatusException.class,error->
+                assertThat(error.getStatusCode().value()).isEqualTo(403));
+        assertThatThrownBy(()->service.reactivateEmployee("staff@vendor.test",List.of(41L),"missing ROLE_ASSIGN"))
+            .isInstanceOfSatisfying(ResponseStatusException.class,error->
+                assertThat(error.getStatusCode().value()).isEqualTo(403));
+
+        verifyNoInteractions(db,invitations,memberships);
+    }
 
 }

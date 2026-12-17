@@ -69,6 +69,60 @@ class VendorSiteSurveyServiceAuthorizationBoundaryTest {
         verifyNoMoreInteractions(surveys);
     }
 
+
+    @Test
+    void createRequiresLeadUpdateEvenWhenLeadAssignIsGrantedBeforeAnyLeadOrSurveyRead() {
+        var authorization=mock(AuthorizationContext.class);
+        when(authorization.current()).thenReturn(new AuthorizationContext.Context(
+            "manager@vendor.test",71L,5L,"71:manager@vendor.test",
+            Set.of("LEAD_VIEW","LEAD_ASSIGN"),false,false,true));
+        var surveys=mock(SiteSurveyRepository.class);
+        var enquiries=mock(MarketplaceEnquiryRepository.class);
+        var audit=mock(VendorAccessAuditService.class);
+        var request=new VendorSiteSurveyService.Create("Factory roof",
+            Instant.parse("2026-12-01T10:00:00Z"),"METAL",BigDecimal.valueOf(250),
+            BigDecimal.valueOf(5),"Access via east gate","Missing LEAD_UPDATE grant");
+
+        assertThatThrownBy(()->service(authorization,surveys,enquiries,audit).create(44L,request))
+            .isInstanceOfSatisfying(ResponseStatusException.class,
+                e->assertThat(e.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN));
+
+        verify(authorization).current();
+        verifyNoInteractions(surveys,enquiries,audit);
+    }
+
+    @Test
+    void employeeWithLeadUpdateCanScheduleOwnAssignedLeadWithoutLeadAssign() {
+        var authorization=mock(AuthorizationContext.class);
+        when(authorization.current()).thenReturn(new AuthorizationContext.Context(
+            "sales@vendor.test",71L,5L,"71:sales@vendor.test",
+            Set.of("LEAD_UPDATE"),false,false,true));
+        var surveys=mock(SiteSurveyRepository.class);
+        var enquiries=mock(MarketplaceEnquiryRepository.class);
+        var lead=mock(MarketplaceEnquiry.class);
+        when(lead.assignedTo()).thenReturn("sales@vendor.test");
+        when(lead.status()).thenReturn("QUALIFIED");
+        when(enquiries.findByTenantIdAndIdForUpdate(71L,44L)).thenReturn(Optional.of(lead));
+        when(surveys.saveAndFlush(any())).thenAnswer(call->{
+            var saved=(com.saumya.pos.marketplace.internal.SiteSurvey)call.getArgument(0);
+            org.springframework.test.util.ReflectionTestUtils.setField(saved,"id",10L);
+            return saved;
+        });
+        var audit=mock(VendorAccessAuditService.class);
+        var request=new VendorSiteSurveyService.Create("Own assigned site",
+            Instant.parse("2026-12-01T10:00:00Z"),"METAL",BigDecimal.valueOf(250),
+            BigDecimal.valueOf(5),"Access via east gate","Own assigned lead survey");
+
+        var view=service(authorization,surveys,enquiries,audit).create(44L,request);
+
+        assertThat(view.enquiryId()).isEqualTo(44L);
+        assertThat(view.status()).isEqualTo("SCHEDULED");
+        assertThat(view.assignedTo()).isEqualTo("sales@vendor.test");
+        verify(enquiries).findByTenantIdAndIdForUpdate(71L,44L);
+        verify(surveys).saveAndFlush(any());
+        verify(audit).recordSiteSurveyMutation(10L,"SITE_SURVEY_CREATED","Own assigned lead survey");
+    }
+
     @Test void employeeCannotScheduleSurveyAgainstAnotherEmployeesLead() {
         var authorization=mock(AuthorizationContext.class);
         when(authorization.current()).thenReturn(new AuthorizationContext.Context(

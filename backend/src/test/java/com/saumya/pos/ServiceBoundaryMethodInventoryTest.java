@@ -3834,6 +3834,8 @@ class ServiceBoundaryMethodInventoryTest {
             "create",List.of(
                 "employeeCannotScheduleSurveyAgainstAnotherEmployeesLead",
                 "managerCanScheduleSurveyOnlyForLeadInItsAuthenticatedTenant",
+                "createRequiresLeadUpdateEvenWhenLeadAssignIsGrantedBeforeAnyLeadOrSurveyRead",
+                "employeeWithLeadUpdateCanScheduleOwnAssignedLeadWithoutLeadAssign",
                 "createAndUpdateRequireLeadUpdateBeforeAnyRepositoryOrAuditAccess"),
             "update",List.of(
                 "employeeCannotUpdateAnotherEmployeesSurvey",
@@ -3842,7 +3844,7 @@ class ServiceBoundaryMethodInventoryTest {
             "list",List.of("persistedLeadAndSiteSurveyAssignmentRestrictSameRolePeersOnSelectors"));
         Map<String,String> classifications = Map.of(
             "list","DIRECT DENIAL + ASSIGNMENT FILTER",
-            "create","DIRECT DENIAL + LEAD OWNERSHIP",
+            "create","DIRECT DENIAL + CONDITIONAL LEAD OWNERSHIP",
             "update","DIRECT DENIAL + ASSIGNMENT FILTER");
 
         String customerListDenial = referencedTestBody(
@@ -3867,6 +3869,17 @@ class ServiceBoundaryMethodInventoryTest {
             serviceTests,"managerCanScheduleSurveyOnlyForLeadInItsAuthenticatedTenant");
         assertThat(managerCreate).contains(
             ".create(44L,request)","LEAD_ASSIGN","recordSiteSurveyMutation(9L,\"SITE_SURVEY_CREATED\"");
+        String missingCreateGrantWithAssignment = referencedTestBody(
+            serviceTests,"createRequiresLeadUpdateEvenWhenLeadAssignIsGrantedBeforeAnyLeadOrSurveyRead");
+        assertThat(missingCreateGrantWithAssignment).contains(
+            "LEAD_VIEW","LEAD_ASSIGN",".create(44L,request)",
+            "HttpStatus.FORBIDDEN","verifyNoInteractions(surveys,enquiries,audit)");
+        String ownLeadCreate = referencedTestBody(
+            serviceTests,"employeeWithLeadUpdateCanScheduleOwnAssignedLeadWithoutLeadAssign");
+        assertThat(ownLeadCreate).contains(
+            "Set.of(\"LEAD_UPDATE\")","assignedTo()).thenReturn(\"sales@vendor.test\")",
+            ".create(44L,request)","recordSiteSurveyMutation(10L,\"SITE_SURVEY_CREATED\"");
+        assertThat(ownLeadCreate).doesNotContain("LEAD_ASSIGN");
         String employeeUpdate = referencedTestBody(
             serviceTests,"employeeCannotUpdateAnotherEmployeesSurvey");
         assertThat(employeeUpdate).contains(
@@ -3899,6 +3912,9 @@ class ServiceBoundaryMethodInventoryTest {
         assertThat(createBody).contains(membershipGuard,leadUpdateGuard,
             "findByTenantIdAndIdForUpdate(actor.tenantId(),enquiryId)",
             "requireLeadScope(actor,lead)");
+        int leadScopeGuard = implementation.indexOf(
+            "if(!actor.hasPermission(\"LEAD_ASSIGN\")&&!Objects.equals(lead.assignedTo(),actor.username()))");
+        assertThat(leadScopeGuard).isGreaterThanOrEqualTo(0);
         assertThat(createBody.indexOf(leadUpdateGuard)).isLessThan(
             createBody.indexOf("enquiries.findByTenantIdAndIdForUpdate"));
         assertThat(updateBody).contains(membershipGuard,leadUpdateGuard,

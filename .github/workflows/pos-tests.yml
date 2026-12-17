@@ -117,7 +117,7 @@ jobs:
   browser-e2e:
     # Temporarily opt-in. Set repository Actions variable RUN_BROWSER_E2E=true
     # to re-enable the retained Playwright / MySQL 8.4 job and its evidence uploads.
-    if: ${{ vars.RUN_BROWSER_E2E == 'true' || (github.event_name == 'push' && github.ref_name == 'feature/commercial-mvp-pos-implementation' && contains(github.event.head_commit.message, '[pos-027-browser]')) }}
+    if: ${{ vars.RUN_BROWSER_E2E == 'true' }}
     name: Browser E2E (Playwright / MySQL 8.4)
     needs: [backend, frontend]
     runs-on: ubuntu-24.04
@@ -300,7 +300,7 @@ jobs:
           exit 1
       - name: Run browser authorization journeys
         working-directory: frontend
-        run: npm run test:e2e ${{ (github.event_name == 'push' && github.ref_name == 'feature/commercial-mvp-pos-implementation' && contains(github.event.head_commit.message, '[pos-027-browser]')) && '-- e2e/pos-connectivity.spec.ts' || '' }}
+        run: npm run test:e2e
       - name: Capture application logs
         if: always()
         run: docker compose -p solar-e2e logs --no-color

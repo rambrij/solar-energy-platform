@@ -3,6 +3,7 @@ package com.saumya.pos.catalog;
 import com.saumya.pos.catalog.internal.ProductRepository;
 import com.saumya.pos.catalog.internal.PromotionAuditRepository;
 import com.saumya.pos.security.AuthorizationContext;
+import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
@@ -25,6 +26,26 @@ class PromotionHistoryServiceAuthorizationBoundaryTest {
 
         verify(authorization).current();
         verifyNoInteractions(products, audit);
+    }
+
+
+    @Test
+    void everyRequiredPromotionHistoryPermissionIsIndependentlyMandatoryBeforeProductOrAuditQueries() {
+        List<String> requiredPermissions = List.of(
+            "POS_VIEW", "CATALOG_PROMOTION_MANAGE", "POS_DISCOUNT_APPROVE");
+        for (String missingPermission : requiredPermissions) {
+            var grants = new java.util.HashSet<>(requiredPermissions);
+            grants.remove(missingPermission);
+            var audit = mock(PromotionAuditRepository.class);
+            var products = mock(ProductRepository.class);
+            var authorization = authorization(Set.copyOf(grants));
+            var service = service(audit, products, authorization);
+
+            assertForbidden(() -> service.history(7L, 101L, 0, 20));
+
+            verify(authorization).current();
+            verifyNoInteractions(products, audit);
+        }
     }
 
     @Test

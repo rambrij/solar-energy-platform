@@ -8094,23 +8094,27 @@ class RuntimeAuthorizationPersistedRoleTest {
         // branches in Tenant A can read the same supplier and its SKU map.
         JsonNode suppliersA = json.readTree(mvc.perform(get("/api/v1/vendor/suppliers")
                 .param("page","0").param("size","100")
-                .header("Authorization","Bearer " + viewOnlyA))
+                .header("Authorization","Bearer " + viewOnlyA)
+                .header("X-Tenant-ID","91002").header("X-Branch-ID","91003"))
             .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
         assertThat(suppliersA.path("items").findValuesAsText("id"))
             .contains(supplierA).doesNotContain(supplierB);
         JsonNode foreignSupplierSearch = json.readTree(mvc.perform(get("/api/v1/vendor/suppliers")
                 .param("q","Tenant B Secret Supplier")
-                .header("Authorization","Bearer " + viewOnlyA))
+                .header("Authorization","Bearer " + viewOnlyA)
+                .header("X-Tenant-ID","91002").header("X-Branch-ID","91003"))
             .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
         assertThat(foreignSupplierSearch.path("totalElements").asLong()).isZero();
         assertThat(foreignSupplierSearch.path("items").toString()).doesNotContain(supplierB,"Tenant B Secret Supplier");
 
         JsonNode supplierDetailA = json.readTree(mvc.perform(get("/api/v1/vendor/suppliers/" + supplierA)
-                .header("Authorization","Bearer " + viewOnlyA))
+                .header("Authorization","Bearer " + viewOnlyA)
+                .header("X-Tenant-ID","91002").header("X-Branch-ID","91003"))
             .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
         assertThat(supplierDetailA.toString()).doesNotContain("27ABCDE1234F1Z5","Tenant A confidential supplier note");
         mvc.perform(get("/api/v1/vendor/suppliers/" + supplierB)
-                .header("Authorization","Bearer " + viewOnlyA))
+                .header("Authorization","Bearer " + viewOnlyA)
+                .header("X-Tenant-ID","91002").header("X-Branch-ID","91002"))
             .andExpect(status().isNotFound());
         mvc.perform(get("/api/v1/vendor/suppliers/" + supplierA + "/products")
                 .header("Authorization","Bearer " + viewOnlyA))
@@ -8125,49 +8129,59 @@ class RuntimeAuthorizationPersistedRoleTest {
                 .header("Authorization","Bearer " + managerBranchB))
             .andExpect(status().isOk());
         mvc.perform(get("/api/v1/vendor/suppliers/" + supplierA + "/products")
-                .header("Authorization","Bearer " + managerBranchB))
+                .header("Authorization","Bearer " + managerBranchB)
+                .header("X-Tenant-ID","91002").header("X-Branch-ID","91002"))
             .andExpect(status().isOk());
 
         JsonNode branchAOrders = json.readTree(mvc.perform(get("/api/v1/vendor/purchase-orders")
                 .param("page","0").param("size","100")
-                .header("Authorization","Bearer " + viewOnlyA))
+                .header("Authorization","Bearer " + viewOnlyA)
+                .header("X-Tenant-ID","91002").header("X-Branch-ID","91002"))
             .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
         assertThat(branchAOrders.path("items").findValuesAsText("id"))
             .contains(orderAId).doesNotContain(orderBranchBId,orderTenantBId);
         JsonNode foreignBranchSearch = json.readTree(mvc.perform(get("/api/v1/vendor/purchase-orders")
                 .param("q",orderBranchBNumber)
-                .header("Authorization","Bearer " + viewOnlyA))
+                .header("Authorization","Bearer " + viewOnlyA)
+                .header("X-Tenant-ID","91001").header("X-Branch-ID","91003"))
             .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
         assertThat(foreignBranchSearch.path("totalElements").asLong()).isZero();
         assertThat(foreignBranchSearch.path("items").toString()).doesNotContain(orderBranchBId,orderTenantBId);
         mvc.perform(get("/api/v1/vendor/purchase-orders/" + orderBranchBId)
-                .header("Authorization","Bearer " + viewOnlyA))
+                .header("Authorization","Bearer " + viewOnlyA)
+                .header("X-Tenant-ID","91001").header("X-Branch-ID","91003"))
             .andExpect(status().isNotFound());
         mvc.perform(get("/api/v1/vendor/purchase-orders/" + orderTenantBId)
-                .header("Authorization","Bearer " + viewOnlyA))
+                .header("Authorization","Bearer " + viewOnlyA)
+                .header("X-Tenant-ID","91002").header("X-Branch-ID","91002"))
             .andExpect(status().isNotFound());
 
         JsonNode branchBOrders = json.readTree(mvc.perform(get("/api/v1/vendor/purchase-orders")
                 .param("page","0").param("size","100")
-                .header("Authorization","Bearer " + managerBranchB))
+                .header("Authorization","Bearer " + managerBranchB)
+                .header("X-Tenant-ID","91001").header("X-Branch-ID","91001"))
             .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
         assertThat(branchBOrders.path("items").findValuesAsText("id"))
             .contains(orderBranchBId).doesNotContain(orderAId,orderTenantBId);
         mvc.perform(get("/api/v1/vendor/purchase-orders/" + orderAId)
-                .header("Authorization","Bearer " + managerBranchB))
+                .header("Authorization","Bearer " + managerBranchB)
+                .header("X-Tenant-ID","91001").header("X-Branch-ID","91001"))
             .andExpect(status().isNotFound());
 
         JsonNode tenantBOrders = json.readTree(mvc.perform(get("/api/v1/vendor/purchase-orders")
                 .param("page","0").param("size","100")
-                .header("Authorization","Bearer " + managerTenantB))
+                .header("Authorization","Bearer " + managerTenantB)
+                .header("X-Tenant-ID","91001").header("X-Branch-ID","91001"))
             .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
         assertThat(tenantBOrders.path("items").findValuesAsText("id"))
             .contains(orderTenantBId).doesNotContain(orderAId,orderBranchBId);
         mvc.perform(get("/api/v1/vendor/purchase-orders/" + orderAId)
-                .header("Authorization","Bearer " + managerTenantB))
+                .header("Authorization","Bearer " + managerTenantB)
+                .header("X-Tenant-ID","91001").header("X-Branch-ID","91001"))
             .andExpect(status().isNotFound());
         mvc.perform(get("/api/v1/vendor/suppliers/" + supplierA)
-                .header("Authorization","Bearer " + managerTenantB))
+                .header("Authorization","Bearer " + managerTenantB)
+                .header("X-Tenant-ID","91001").header("X-Branch-ID","91001"))
             .andExpect(status().isNotFound());
 
         // Persisted Inventory Manager and Operations Manager grants are deliberately

@@ -1381,6 +1381,17 @@ class ServiceBoundaryMethodInventoryTest {
             .findFirst().orElseThrow(() -> new AssertionError("Missing EVID-065"));
         assertThat(evidenceWithBranchTransfer).contains(branchTransferAnchor);
 
+        String employeeBranchSelectorAnchor =
+            "RuntimeAuthorizationPersistedRoleTest#persistedEmployeeBranchDirectoryHonoursAlternativeGrantsAndTenantScope";
+        String employeeBranchMethodRow = rows.stream()
+            .filter(line -> line.startsWith("| `VendorRoleService#employeeBranches` |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing VendorRoleService#employeeBranches"));
+        assertThat(employeeBranchMethodRow).contains(employeeBranchSelectorAnchor,
+            "PERSISTED ALTERNATIVE-GRANT SELECTOR");
+        String evidenceWithEmployeeBranchSelector = rows.stream()
+            .filter(line -> line.startsWith("| `EVID-065` |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing EVID-065"));
+        assertThat(evidenceWithEmployeeBranchSelector).contains(employeeBranchSelectorAnchor);
 
         String roleAdministrationGrants = referencedTestBody(provisioning,
             "roleAdministrationMethodsRequireTheirSpecificGrantsBeforeAnyRoleOrTenantRead");
@@ -1423,6 +1434,13 @@ class ServiceBoundaryMethodInventoryTest {
             "eq(7L)",
             "verifyNoMoreInteractions(db)",
             "verifyNoInteractions(invitations, memberships)");
+
+        String employeeBranchSelector = referencedTestBody(persistedRuntime,
+            "persistedEmployeeBranchDirectoryHonoursAlternativeGrantsAndTenantScope");
+        assertThat(employeeBranchSelector).contains(
+            "USER_VIEW", "USER_CREATE", "USER_UPDATE", "ROLE_VIEW",
+            "/api/v1/vendor/employees/branches", "X-Tenant-ID", "X-Branch-ID",
+            "status().isForbidden()", "status().isOk()", "91001L", "91003L", "91002");
 
         String employeeReadGrants = referencedTestBody(provisioning,
             "employeeReadAndInvitationMethodsRequireTheirSpecificGrantsBeforeAnyEmployeeOrAuditRead");

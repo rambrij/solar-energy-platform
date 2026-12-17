@@ -8695,4 +8695,71 @@ class RuntimeAuthorizationPersistedRoleTest {
             """,Long.class,USER)).isEqualTo(registerRevokeAuditBefore+1);
     }
 
+
+    @Test
+    @org.springframework.transaction.annotation.Transactional
+    void persistedEmployeeBranchDirectoryHonoursAlternativeGrantsAndTenantScope() throws Exception {
+        db.update("INSERT INTO tenants(id,name,slug,legal_name,lifecycle_status) VALUES(91002,'Runtime Foreign Vendor','runtime-foreign-branch-directory','Runtime Foreign Vendor','ACTIVE')");
+        db.update("INSERT INTO branches(id,tenant_id,name) VALUES(91003,91001,'Runtime Matrix Additional Branch'),(91002,91002,'Runtime Foreign Tenant Branch')");
+
+        String password = "BranchDirectoryMatrix!2026";
+        Map<String,String> actorPermissions = new LinkedHashMap<>();
+        actorPermissions.put("USER_VIEW", "runtime.branch.directory.view@example.test");
+        actorPermissions.put("USER_CREATE", "runtime.branch.directory.create@example.test");
+        actorPermissions.put("USER_UPDATE", "runtime.branch.directory.update@example.test");
+        actorPermissions.put("ROLE_VIEW", "runtime.branch.directory.roleonly@example.test");
+
+        for (Map.Entry<String,String> actorPermission : actorPermissions.entrySet()) {
+            String permission = actorPermission.getKey();
+            String username = actorPermission.getValue();
+            long userId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM users", Long.class);
+            db.update("INSERT INTO users(id,username,password_hash,enabled) VALUES(?,?,?,TRUE)",
+                userId, username, passwords.encode(password));
+            db.update("INSERT INTO employees(username,tenant_id,branch_id,enabled) VALUES(?,91001,91001,TRUE)",
+                username);
+
+            String roleKey = "runtime-branch-directory-" + permission.toLowerCase(java.util.Locale.ROOT);
+            db.update("""
+                INSERT INTO vendor_roles(tenant_id,role_key,display_name,active,created_by,updated_by)
+                VALUES(91001,?,?,TRUE,?,?)
+                """, roleKey, "Branch Directory " + permission, USER, USER);
+            long roleId = db.queryForObject(
+                "SELECT id FROM vendor_roles WHERE tenant_id=91001 AND role_key=?",
+                Long.class, roleKey);
+            db.update("""
+                INSERT INTO vendor_role_permissions(tenant_id,role_id,permission,created_by)
+                VALUES(91001,?,?,?)
+                """, roleId, permission, USER);
+            db.update("""
+                INSERT INTO employee_role_assignments(tenant_id,branch_id,username,role_id,active,assigned_by)
+                VALUES(91001,91001,?,?,TRUE,?)
+                """, username, roleId, USER);
+        }
+        entityManager.clear();
+
+        for (String permission : List.of("USER_VIEW", "USER_CREATE", "USER_UPDATE")) {
+            String username = actorPermissions.get(permission);
+            String token = bearerToken(username, password);
+            JsonNode branches = json.readTree(mvc.perform(get("/api/v1/vendor/employees/branches")
+                    .header("Authorization", "Bearer " + token)
+                    .header("X-Tenant-ID", "91002")
+                    .header("X-Branch-ID", "91002"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+
+            assertThat(branches.isArray()).isTrue();
+            List<Long> branchIds = new ArrayList<>();
+            for (JsonNode branch : branches) branchIds.add(branch.path("id").asLong());
+            assertThat(branchIds).containsExactlyInAnyOrder(91001L, 91003L);
+            assertThat(branches.toString()).contains("Runtime Matrix Vendor", "Runtime Matrix Additional Branch")
+                .doesNotContain("Runtime Foreign Tenant Branch");
+        }
+
+        String roleOnlyToken = bearerToken(actorPermissions.get("ROLE_VIEW"), password);
+        mvc.perform(get("/api/v1/vendor/employees/branches")
+                .header("Authorization", "Bearer " + roleOnlyToken)
+                .header("X-Tenant-ID", "91002")
+                .header("X-Branch-ID", "91002"))
+            .andExpect(status().isForbidden());
+    }
+
 }

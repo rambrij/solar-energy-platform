@@ -81,7 +81,11 @@
     "PROCUREMENT_WITHOUT_PO_RECEIVE": "Persisted Tenant 91001 Branch 91001 inventory-manager role with every normal Inventory Manager grant except PURCHASE_ORDER_RECEIVE; INVENTORY_RECEIVE remains granted, so purchase-order receipt must still deny.",
     "PROCUREMENT_WITHOUT_INVENTORY_RECEIVE": "Persisted Tenant 91001 Branch 91001 inventory-manager role with every normal Inventory Manager grant except INVENTORY_RECEIVE; PURCHASE_ORDER_RECEIVE remains granted, so purchase-order receipt must still deny.",
     "BRANCH_TRANSFER_MANAGER": "Persisted tenant 91001 Branch 91001 vendor employee with USER_UPDATE only; may change a same-tenant employee branch but cannot use unrelated inventory or POS operations.",
-    "BRANCH_TRANSFER_TARGET": "Persisted tenant 91001 employee with INVENTORY_VIEW and a live bearer issued before branch transfer; the same bearer must follow the persisted employee branch and lose old-branch resources after transfer."
+    "BRANCH_TRANSFER_TARGET": "Persisted tenant 91001 employee with INVENTORY_VIEW and a live bearer issued before branch transfer; the same bearer must follow the persisted employee branch and lose old-branch resources after transfer.",
+    "EMPLOYEE_BRANCH_DIRECTORY_USER_VIEW": "Persisted Tenant 91001 employee with exactly USER_VIEW; the branch directory selector returns all and only tenant 91001 branches.",
+    "EMPLOYEE_BRANCH_DIRECTORY_USER_CREATE": "Persisted Tenant 91001 employee with exactly USER_CREATE; the branch directory selector returns all and only tenant 91001 branches.",
+    "EMPLOYEE_BRANCH_DIRECTORY_USER_UPDATE": "Persisted Tenant 91001 employee with exactly USER_UPDATE; the branch directory selector returns all and only tenant 91001 branches.",
+    "EMPLOYEE_BRANCH_DIRECTORY_ROLE_VIEW_ONLY": "Persisted Tenant 91001 employee with ROLE_VIEW only; role administration authority must not authorize the employee branch directory."
   },
   "runtimeScenarios": [
     {
@@ -2988,13 +2992,116 @@
       "test": "RuntimeAuthorizationPersistedRoleTest#persistedVendorEmployeeBranchTransferRebindsSameBearerAndInvalidatesOldBranchResources",
       "assertion": "The same employee bearer lists only Branch 91003 warehouses after transfer; old Branch 91001 warehouse data is absent and forged scope headers are ignored."
     },
-    {"id":"GAP01-REFUND-EXPORT-BRANCH-A-REGISTER-REVOKED-DENIED","actor":"VIEW_ONLY","endpoint":"POST /api/v1/vendor/pos/reports/cash-refunds/export","permission":"POS_VIEW+POS_REPORT_VIEW+POS_REPORT_EXPORT+POS_REFUND_VIEW","scope":"PERSISTED_TENANT_91001_BRANCH_91001_BEARER_AFTER_EMPLOYEE_REGISTER_ASSIGNMENT_REMOVAL","expected":403,"test":"RuntimeAuthorizationPersistedRoleTest#persistedCashRefundSelectorsAndHistoryStayInsideAssignedBranch","assertion":"Removing Branch A's only assigned register denies the already-issued Branch A bearer before refund report/export/audit work; forged branch and tenant headers do not redirect scope."},
-    {"id":"GAP01-REFUND-EXPORT-BRANCH-B-SAME-ROLE-REMAINS-AUTHORIZED","actor":"SAME_TENANT_OTHER_BRANCH","endpoint":"POST /api/v1/vendor/pos/reports/cash-refunds/export","permission":"POS_VIEW+POS_REPORT_VIEW+POS_REPORT_EXPORT+POS_REFUND_VIEW","scope":"PERSISTED_TENANT_91001_BRANCH_91003_SAME_ROLE_PEER_WHILE_BRANCH_A_REGISTER_ASSIGNMENT_REMOVED","expected":200,"test":"RuntimeAuthorizationPersistedRoleTest#persistedCashRefundSelectorsAndHistoryStayInsideAssignedBranch","assertion":"Branch B peer with the same persisted role remains authorized and exports only Branch B refund rows; the export audit records Branch 91003 only."},
-    {"id":"GAP01-REFUND-EXPORT-BRANCH-A-REGISTER-RESTORED","actor":"VIEW_ONLY","endpoint":"POST /api/v1/vendor/pos/reports/cash-refunds/export","permission":"POS_VIEW+POS_REPORT_VIEW+POS_REPORT_EXPORT+POS_REFUND_VIEW","scope":"PERSISTED_TENANT_91001_BRANCH_91001_SAME_BEARER_AFTER_REGISTER_ASSIGNMENT_RESTORED","expected":200,"test":"RuntimeAuthorizationPersistedRoleTest#persistedCashRefundSelectorsAndHistoryStayInsideAssignedBranch","assertion":"Restoring Branch A's register assignment restores the same already-issued bearer and its branch-only refund export."},
-    {"id":"GAP01-REFUND-EXPORT-BRANCH-A-MISSING-REFUND-VIEW-DENIED","actor":"VIEW_ONLY","endpoint":"POST /api/v1/vendor/pos/reports/cash-refunds/export","permission":"POS_VIEW+POS_REPORT_VIEW+POS_REPORT_EXPORT+POS_REFUND_VIEW","scope":"PERSISTED_BRANCH_A_SHARED_ROLE_WITH_POS_REFUND_VIEW_REMOVED","expected":403,"test":"RuntimeAuthorizationPersistedRoleTest#persistedCashRefundSelectorsAndHistoryStayInsideAssignedBranch","assertion":"Removing POS_REFUND_VIEW from the persisted shared role denies Branch A's bearer before any cash-refund export audit is added."},
-    {"id":"GAP01-REFUND-EXPORT-BRANCH-B-MISSING-REFUND-VIEW-DENIED","actor":"SAME_TENANT_OTHER_BRANCH","endpoint":"POST /api/v1/vendor/pos/reports/cash-refunds/export","permission":"POS_VIEW+POS_REPORT_VIEW+POS_REPORT_EXPORT+POS_REFUND_VIEW","scope":"PERSISTED_BRANCH_B_SAME_ROLE_WITH_POS_REFUND_VIEW_REMOVED","expected":403,"test":"RuntimeAuthorizationPersistedRoleTest#persistedCashRefundSelectorsAndHistoryStayInsideAssignedBranch","assertion":"The same missing POS_REFUND_VIEW grant also denies Branch B's same-role bearer; no export audit is created."},
-    {"id":"GAP01-REFUND-EXPORT-BRANCH-A-REFUND-VIEW-RESTORED","actor":"VIEW_ONLY","endpoint":"POST /api/v1/vendor/pos/reports/cash-refunds/export","permission":"POS_VIEW+POS_REPORT_VIEW+POS_REPORT_EXPORT+POS_REFUND_VIEW","scope":"PERSISTED_BRANCH_A_SHARED_ROLE_AFTER_POS_REFUND_VIEW_RESTORED","expected":200,"test":"RuntimeAuthorizationPersistedRoleTest#persistedCashRefundSelectorsAndHistoryStayInsideAssignedBranch","assertion":"Restoring POS_REFUND_VIEW reauthorizes the same Branch A bearer; its CSV and export audit remain branch 91001 only."},
-    {"id":"GAP01-REFUND-EXPORT-BRANCH-B-REFUND-VIEW-RESTORED","actor":"SAME_TENANT_OTHER_BRANCH","endpoint":"POST /api/v1/vendor/pos/reports/cash-refunds/export","permission":"POS_VIEW+POS_REPORT_VIEW+POS_REPORT_EXPORT+POS_REFUND_VIEW","scope":"PERSISTED_BRANCH_B_SAME_ROLE_AFTER_POS_REFUND_VIEW_RESTORED","expected":200,"test":"RuntimeAuthorizationPersistedRoleTest#persistedCashRefundSelectorsAndHistoryStayInsideAssignedBranch","assertion":"Restoring POS_REFUND_VIEW reauthorizes the same Branch B bearer; its CSV and export audit remain branch 91003 only."}
+    {
+      "id": "GAP01-REFUND-EXPORT-BRANCH-A-REGISTER-REVOKED-DENIED",
+      "actor": "VIEW_ONLY",
+      "endpoint": "POST /api/v1/vendor/pos/reports/cash-refunds/export",
+      "permission": "POS_VIEW+POS_REPORT_VIEW+POS_REPORT_EXPORT+POS_REFUND_VIEW",
+      "scope": "PERSISTED_TENANT_91001_BRANCH_91001_BEARER_AFTER_EMPLOYEE_REGISTER_ASSIGNMENT_REMOVAL",
+      "expected": 403,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCashRefundSelectorsAndHistoryStayInsideAssignedBranch",
+      "assertion": "Removing Branch A's only assigned register denies the already-issued Branch A bearer before refund report/export/audit work; forged branch and tenant headers do not redirect scope."
+    },
+    {
+      "id": "GAP01-REFUND-EXPORT-BRANCH-B-SAME-ROLE-REMAINS-AUTHORIZED",
+      "actor": "SAME_TENANT_OTHER_BRANCH",
+      "endpoint": "POST /api/v1/vendor/pos/reports/cash-refunds/export",
+      "permission": "POS_VIEW+POS_REPORT_VIEW+POS_REPORT_EXPORT+POS_REFUND_VIEW",
+      "scope": "PERSISTED_TENANT_91001_BRANCH_91003_SAME_ROLE_PEER_WHILE_BRANCH_A_REGISTER_ASSIGNMENT_REMOVED",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCashRefundSelectorsAndHistoryStayInsideAssignedBranch",
+      "assertion": "Branch B peer with the same persisted role remains authorized and exports only Branch B refund rows; the export audit records Branch 91003 only."
+    },
+    {
+      "id": "GAP01-REFUND-EXPORT-BRANCH-A-REGISTER-RESTORED",
+      "actor": "VIEW_ONLY",
+      "endpoint": "POST /api/v1/vendor/pos/reports/cash-refunds/export",
+      "permission": "POS_VIEW+POS_REPORT_VIEW+POS_REPORT_EXPORT+POS_REFUND_VIEW",
+      "scope": "PERSISTED_TENANT_91001_BRANCH_91001_SAME_BEARER_AFTER_REGISTER_ASSIGNMENT_RESTORED",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCashRefundSelectorsAndHistoryStayInsideAssignedBranch",
+      "assertion": "Restoring Branch A's register assignment restores the same already-issued bearer and its branch-only refund export."
+    },
+    {
+      "id": "GAP01-REFUND-EXPORT-BRANCH-A-MISSING-REFUND-VIEW-DENIED",
+      "actor": "VIEW_ONLY",
+      "endpoint": "POST /api/v1/vendor/pos/reports/cash-refunds/export",
+      "permission": "POS_VIEW+POS_REPORT_VIEW+POS_REPORT_EXPORT+POS_REFUND_VIEW",
+      "scope": "PERSISTED_BRANCH_A_SHARED_ROLE_WITH_POS_REFUND_VIEW_REMOVED",
+      "expected": 403,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCashRefundSelectorsAndHistoryStayInsideAssignedBranch",
+      "assertion": "Removing POS_REFUND_VIEW from the persisted shared role denies Branch A's bearer before any cash-refund export audit is added."
+    },
+    {
+      "id": "GAP01-REFUND-EXPORT-BRANCH-B-MISSING-REFUND-VIEW-DENIED",
+      "actor": "SAME_TENANT_OTHER_BRANCH",
+      "endpoint": "POST /api/v1/vendor/pos/reports/cash-refunds/export",
+      "permission": "POS_VIEW+POS_REPORT_VIEW+POS_REPORT_EXPORT+POS_REFUND_VIEW",
+      "scope": "PERSISTED_BRANCH_B_SAME_ROLE_WITH_POS_REFUND_VIEW_REMOVED",
+      "expected": 403,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCashRefundSelectorsAndHistoryStayInsideAssignedBranch",
+      "assertion": "The same missing POS_REFUND_VIEW grant also denies Branch B's same-role bearer; no export audit is created."
+    },
+    {
+      "id": "GAP01-REFUND-EXPORT-BRANCH-A-REFUND-VIEW-RESTORED",
+      "actor": "VIEW_ONLY",
+      "endpoint": "POST /api/v1/vendor/pos/reports/cash-refunds/export",
+      "permission": "POS_VIEW+POS_REPORT_VIEW+POS_REPORT_EXPORT+POS_REFUND_VIEW",
+      "scope": "PERSISTED_BRANCH_A_SHARED_ROLE_AFTER_POS_REFUND_VIEW_RESTORED",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCashRefundSelectorsAndHistoryStayInsideAssignedBranch",
+      "assertion": "Restoring POS_REFUND_VIEW reauthorizes the same Branch A bearer; its CSV and export audit remain branch 91001 only."
+    },
+    {
+      "id": "GAP01-REFUND-EXPORT-BRANCH-B-REFUND-VIEW-RESTORED",
+      "actor": "SAME_TENANT_OTHER_BRANCH",
+      "endpoint": "POST /api/v1/vendor/pos/reports/cash-refunds/export",
+      "permission": "POS_VIEW+POS_REPORT_VIEW+POS_REPORT_EXPORT+POS_REFUND_VIEW",
+      "scope": "PERSISTED_BRANCH_B_SAME_ROLE_AFTER_POS_REFUND_VIEW_RESTORED",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedCashRefundSelectorsAndHistoryStayInsideAssignedBranch",
+      "assertion": "Restoring POS_REFUND_VIEW reauthorizes the same Branch B bearer; its CSV and export audit remain branch 91003 only."
+    },
+    {
+      "id": "GAP01-EMPLOYEE-BRANCH-DIRECTORY-USER-VIEW",
+      "actor": "EMPLOYEE_BRANCH_DIRECTORY_USER_VIEW",
+      "endpoint": "GET /api/v1/vendor/employees/branches",
+      "permission": "USER_VIEW",
+      "scope": "TENANT_91001_ALL_BRANCH_DIRECTORY_CHOICES_WITH_FORGED_TENANT_91002_AND_BRANCH_91002_HEADERS",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedEmployeeBranchDirectoryHonoursAlternativeGrantsAndTenantScope",
+      "assertion": "A persisted employee with only USER_VIEW receives Tenant 91001 branches 91001 and 91003; Tenant 91002 branch 91002 is absent and forged tenant/branch headers do not switch scope."
+    },
+    {
+      "id": "GAP01-EMPLOYEE-BRANCH-DIRECTORY-USER-CREATE",
+      "actor": "EMPLOYEE_BRANCH_DIRECTORY_USER_CREATE",
+      "endpoint": "GET /api/v1/vendor/employees/branches",
+      "permission": "USER_CREATE",
+      "scope": "TENANT_91001_ALL_BRANCH_DIRECTORY_CHOICES_WITH_FORGED_TENANT_91002_AND_BRANCH_91002_HEADERS",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedEmployeeBranchDirectoryHonoursAlternativeGrantsAndTenantScope",
+      "assertion": "A persisted employee with only USER_CREATE receives Tenant 91001 branches 91001 and 91003; Tenant 91002 branch 91002 is absent despite forged scope headers."
+    },
+    {
+      "id": "GAP01-EMPLOYEE-BRANCH-DIRECTORY-USER-UPDATE",
+      "actor": "EMPLOYEE_BRANCH_DIRECTORY_USER_UPDATE",
+      "endpoint": "GET /api/v1/vendor/employees/branches",
+      "permission": "USER_UPDATE",
+      "scope": "TENANT_91001_ALL_BRANCH_DIRECTORY_CHOICES_WITH_FORGED_TENANT_91002_AND_BRANCH_91002_HEADERS",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedEmployeeBranchDirectoryHonoursAlternativeGrantsAndTenantScope",
+      "assertion": "A persisted employee with only USER_UPDATE receives Tenant 91001 branches 91001 and 91003; Tenant 91002 branch 91002 is absent despite forged scope headers."
+    },
+    {
+      "id": "GAP01-EMPLOYEE-BRANCH-DIRECTORY-ROLE-VIEW-DENIED",
+      "actor": "EMPLOYEE_BRANCH_DIRECTORY_ROLE_VIEW_ONLY",
+      "endpoint": "GET /api/v1/vendor/employees/branches",
+      "permission": "USER_VIEW+USER_CREATE+USER_UPDATE",
+      "scope": "TENANT_91001_ROLE_VIEW_ONLY_ACTOR_WITH_FORGED_TENANT_91002_AND_BRANCH_91002_HEADERS",
+      "expected": 403,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedEmployeeBranchDirectoryHonoursAlternativeGrantsAndTenantScope",
+      "assertion": "A persisted employee with only ROLE_VIEW is denied before the employee branch directory is returned; unrelated role authority does not substitute for an employee administration grant."
+    }
   ],
   "notApplicableResources": [
     {

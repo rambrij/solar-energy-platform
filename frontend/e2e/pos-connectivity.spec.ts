@@ -5,7 +5,7 @@ import { createStockedProduct, openOrResume, openWorkspaceLink } from './pos-fix
 
 const pos = '/api/v1/vendor/pos';
 
-test('POS-011 blocks offline checkout claims and recovers one committed cash sale', async ({ page }) => {
+test('POS-011 and POS-026 recover the original paid receipt after lost or mismatched responses', async ({ page }) => {
   const admin = await signIn(page, demo.vendorAdmin.username, demo.vendorAdmin.password);
   const employees = await apiAs(page, admin, '/api/v1/vendor/employees');
   expect(employees.status).toBe(200);
@@ -82,4 +82,21 @@ test('POS-011 blocks offline checkout claims and recovers one committed cash sal
   expect(stock.body).toMatchObject({ id: product.id, quantity: 3 });
   await openWorkspaceLink(page, 'Current Bill');
   await expect(retry).toHaveCount(0);
+
+  await page.goto('/vendor/pos/sales-history');
+  await page.getByLabel('Order reference or receipt').fill(String(committed!.receipt_number));
+  await page.getByRole('button', { name: /Load order history|Apply history filters/ }).click();
+  const openReceipt = page.getByRole('button', { name: 'Open receipt ' + committed!.receipt_number, exact: true });
+  const receiptPath = pos + '/receipts/' + committed!.id;
+  await page.route('**' + receiptPath, route => route.fulfill({
+    status: 200, json: { ...savedReceipt.body, receipt_number: committed!.receipt_number + 1 },
+  }), { times: 1 });
+  await openReceipt.click();
+  await expect(page.getByRole('alert')).toContainText('did not match this paid sale');
+  await expect(receipt).toHaveCount(0);
+  await openReceipt.click();
+  await expect(receipt.getByRole('heading', { name: 'Receipt ' + savedReceipt.body.branch_id + '/' + committed!.receipt_number })).toBeVisible();
+  await expect(receipt.getByText(committed!.id, { exact: true })).toBeVisible();
+  await expect(receipt.getByRole('region', { name: 'Confirmed sale tenders' })).toContainText('CASH');
+  expect(sent).toHaveLength(4);
 });

@@ -3,7 +3,7 @@ import { useSession } from './session';
 import { api, ApiError } from './api';
 import { marketplaceApi, MarketplaceError } from './marketplaceApi';
 import type {Draft} from './draftTypes';
-import type {Receipt} from './types';
+import {hasIssuedPosReceipt,type Receipt} from './types';
 import CashTender from './CashTender';
 import type {SaleDiscounts} from './BillingBasket';
 import {assessCash} from './cashTenderMath';
@@ -51,6 +51,20 @@ export default function ReservedDrafts({ mode, session, cartId, cartLoading = fa
   function request(path: string, body?: unknown, key?: string) {
     return mode === 'pos' ? api(`/drafts${path}`, body, key) : marketplaceApi(`/api/v1/customer/checkout/drafts${path}`, body === undefined ? 'GET' : 'POST', body, key);
   }
+  function requireDraftReceipt(value: Receipt | undefined, orderId: string | undefined): Receipt {
+    if (!hasIssuedPosReceipt(value) || value.id !== orderId || value.branch_id !== account?.branchId)
+      throw new Error('The response did not confirm the reserved sale receipt.');
+    return value;
+  }
+  async function recoverReceipt(orderId: string, finalized: boolean) {
+    setError('');
+    try {
+      const value = await api(`/receipts/${encodeURIComponent(orderId)}`);
+      onReceipt?.(requireDraftReceipt(value, orderId), finalized);
+    } catch {
+      setError('Receipt unavailable. Retry receipt recovery without collecting another payment.');
+    }
+  }
   async function reload() {
     const version = ++generation.current;
     try {
@@ -75,7 +89,9 @@ export default function ReservedDrafts({ mode, session, cartId, cartLoading = fa
       const suffix = attempt.action === 'create' ? '' : `/${attempt.id}/${attempt.action === 'cash' ? 'finalize-cash' : 'cancel'}`;
       const body=attempt.needsDeliveryAddress ? {...attempt.body as {expectedCartId:string},deliveryAddress:deliveryAddress.trim()} : attempt.body;
       const value = await request(suffix, body, attempt.key);
-      if (attempt.action === 'cash') { setRecovered(previous=>previous&&previous.id===attempt.id?{...previous,status:'PAID',expired:false,message:'Cash sale completed. Do not collect cash again.'}:previous);setDrafts(rows => rows.map(row => row.id === attempt.id ? { ...row, status: 'PAID', expired:false, message:'Cash sale completed. Do not collect cash again.' } : row)); onReceipt?.(value,true); setCashByDraft(values=>{const next={...values};delete next[attempt.id!];return next;}); }
+      if (attempt.action === 'cash') {
+        const receipt = requireDraftReceipt(value, attempt.id);
+        setRecovered(previous=>previous&&previous.id===attempt.id?{...previous,status:'PAID',expired:false,message:'Cash sale completed. Do not collect cash again.'}:previous);setDrafts(rows => rows.map(row => row.id === attempt.id ? { ...row, status: 'PAID', expired:false, message:'Cash sale completed. Do not collect cash again.' } : row)); onReceipt?.(receipt,true); setCashByDraft(values=>{const next={...values};delete next[attempt.id!];return next;}); }
       else {setRecovered(previous=>previous&&previous.id===value.id?value:previous);setDrafts(rows => [value, ...rows.filter(row => row.id !== value.id)]);}
       sessionStorage.removeItem(storageKey); setPending(undefined);
       if (mode === 'pos' && attempt.action === 'create') onDraftCreated?.();
@@ -158,9 +174,9 @@ export default function ReservedDrafts({ mode, session, cartId, cartLoading = fa
         {mode==='pos'&&!draft.exchangeReturnId&&canCashTender&&<CashTender amountDue={draft.total} cash={cashByDraft[draft.id]??''} onCash={value=>setCashByDraft(values=>({...values,[draft.id]:value}))} eligible={canTenderReservation(draft,session,now)} locked={busy||disabled||statusFailed||!!pending||!canTenderReservation(draft,session,now)} label="Cash received for reserved sale"/>}
         {mode==='pos'&&canCancel&&<button disabled={busy || disabled || statusFailed || !!pending || !(reasonByDraft[draft.id]??'').trim()} onClick={() => void run({ action: 'cancel', id: draft.id, body: { reason: (reasonByDraft[draft.id]??'').trim() } })}>Cancel draft {draft.id}</button>}
         {mode === 'pos' && !draft.exchangeReturnId && canCashTender && <button disabled={busy || disabled || statusFailed || !!pending || !canTenderReservation(draft,session,now)||assessCash(cashByDraft[draft.id]??'',draft.total).status!=='ready'} onClick={() => void run({ action: 'cash', id: draft.id, body: { cashReceived: cashByDraft[draft.id]??'' } })}>Complete reserved cash sale</button>}
-        {mode==='pos'?(draft.exchangeReturnId?<p>Exchange hold for return {draft.exchangeReturnId}. Ordinary sale payments are disabled.</p>:canExternalTender||canCashTender?<SplitTenderCheckout orderId={draft.id} reservationExpired={draft.expired||Date.parse(draft.expiresAt)<=now} disabled={busy||disabled||statusFailed||!!pending||!Number.isFinite(Date.parse(draft.expiresAt))||draft.sessionId!==session} onBusyChange={setPaymentBusy} onComplete={()=>{void (async()=>{onStockChange?.();onPaymentComplete?.();await reload();try{onReceipt?.(await api(`/receipts/${draft.id}`),true);}catch{setError('Payment confirmed. Recover the receipt; do not take another payment.');}})();}}/>:<p role="status">No cash or external tender permission is assigned for this reserved sale.</p>):<PaymentCheckout key={draft.id} orderId={draft.id} disabled={busy||disabled||statusFailed||!!pending||draft.expired||Date.parse(draft.expiresAt)<=now} onBusyChange={setPaymentBusy} onComplete={()=>{setConfirmed({...draft,status:'PAID'});navigateTo(customerReservationPath(draft.id),'replace');onStockChange?.();onPaymentComplete?.();}}/>}
+        {mode==='pos'?(draft.exchangeReturnId?<p>Exchange hold for return {draft.exchangeReturnId}. Ordinary sale payments are disabled.</p>:canExternalTender||canCashTender?<SplitTenderCheckout orderId={draft.id} reservationExpired={draft.expired||Date.parse(draft.expiresAt)<=now} disabled={busy||disabled||statusFailed||!!pending||!Number.isFinite(Date.parse(draft.expiresAt))||draft.sessionId!==session} onBusyChange={setPaymentBusy} onComplete={()=>{void (async()=>{onStockChange?.();onPaymentComplete?.();await reload();await recoverReceipt(draft.id,true);})();}}/>:<p role="status">No cash or external tender permission is assigned for this reserved sale.</p>):<PaymentCheckout key={draft.id} orderId={draft.id} disabled={busy||disabled||statusFailed||!!pending||draft.expired||Date.parse(draft.expiresAt)<=now} onBusyChange={setPaymentBusy} onComplete={()=>{setConfirmed({...draft,status:'PAID'});navigateTo(customerReservationPath(draft.id),'replace');onStockChange?.();onPaymentComplete?.();}}/>}
       </fieldset>}
-      {mode === 'pos' && canViewReceipt && draft.status === 'PAID' && <button disabled={busy||disabled} onClick={async () => { try { onReceipt?.(await api(`/receipts/${draft.id}`),false); } catch { setError('Receipt unavailable. Check receipt-view permission and retry.'); } }}>Recover sale receipt</button>}
+      {mode === 'pos' && canViewReceipt && draft.status === 'PAID' && <button disabled={busy||disabled} onClick={() => void recoverReceipt(draft.id,false)}>Recover sale receipt</button>}
     </section>)}
     </div>
   </section>;

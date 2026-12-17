@@ -40,12 +40,28 @@ it('loads customer snapshot details and never offers a POS receipt action', asyn
   fireEvent.click(screen.getByText('Close order details')); expect(screen.queryByLabelText('Order details')).toBeNull();
 });
 it('recovers an existing paid receipt without creating a financial command', async () => {
-  const receipt = { id: order.id, items: [], invoices: [] };
+  const receipt = { id: order.id, branch_id: 10, receipt_number: 4, items: [], invoices: [] };
   vi.mocked(api).mockImplementation(async path => path.startsWith('/receipts/') ? receipt : page);
   const onReceipt = vi.fn(); render(<OrderHistory mode="pos" onReceipt={onReceipt}/>);
   fireEvent.click(screen.getByText('Load order history')); fireEvent.click(await screen.findByText('Open receipt 4'));
   await waitFor(() => expect(onReceipt).toHaveBeenCalledWith(receipt));
   expect(api).toHaveBeenCalledWith(`/receipts/${order.id}`);
+});
+it.each([
+  { id: 'different-sale' }, { branch_id: 11 }, { receipt_number: 5 }, { invoices: null },
+])('rejects an invalid receipt response and allows a GET retry (%j)', async changed => {
+  const expected = { id: order.id, branch_id: 10, receipt_number: 4, items: [], invoices: [] };
+  vi.mocked(api).mockResolvedValueOnce(page).mockResolvedValueOnce({ ...expected, ...changed }).mockResolvedValueOnce(expected);
+  const onReceipt = vi.fn();
+  render(<OrderHistory mode="pos" onReceipt={onReceipt}/>);
+  fireEvent.click(screen.getByText('Load order history'));
+  const open = await screen.findByText('Open receipt 4');
+  fireEvent.click(open);
+  await screen.findByText(/did not match this paid sale/);
+  expect(onReceipt).not.toHaveBeenCalled();
+  fireEvent.click(open);
+  await waitFor(() => expect(onReceipt).toHaveBeenCalledExactlyOnceWith(expected));
+  expect(vi.mocked(api).mock.calls.slice(1)).toEqual([[`/receipts/${order.id}`], [`/receipts/${order.id}`]]);
 });
 it('rejects reversed dates locally and preserves the loaded page after a failed filter', async () => {
   vi.mocked(api).mockResolvedValueOnce(page).mockRejectedValueOnce(new Error('Denied'));

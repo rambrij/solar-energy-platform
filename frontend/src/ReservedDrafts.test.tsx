@@ -50,15 +50,25 @@ it('explains the configured buyer requirements and keeps the rejected form avail
   expect(sessionStorage.getItem('pos-reserved-attempt-v1:s1')).toBeNull();
 });
 it('finalizes cash into a receipt and keeps receipt recovery separate from a new sale', async () => {
-  let paid = false; const receipt = { id: 'd1', total: 110, cash_received: 120, change_given: 10 };
+  let paid = false;
+  let responses = 0;
+  const receipt = { id: 'd1', branch_id: 10, receipt_number: 2, items: [], invoices: [], total: 110, cash_received: 120, change_given: 10 };
   vi.mocked(api).mockImplementation(async path => {
-    if (path.endsWith('/finalize-cash')) { paid = true; return receipt; }
+    if (path.endsWith('/finalize-cash')) {
+      paid = true;
+      return ++responses === 1 ? { ...receipt, id: 'another-sale' } : receipt;
+    }
     if (path.startsWith('/receipts/')) return receipt;
     return [{ ...draft, status: paid ? 'PAID' : 'DRAFT' }];
   });
   const onReceipt = vi.fn(); render(<ReservedDrafts mode="pos" session="s1" onReceipt={onReceipt} />);
   await screen.findByText('Vendor A · DRAFT'); fireEvent.change(screen.getByLabelText('Cash received for reserved sale'), { target: { value: '120' } });
-  fireEvent.click(screen.getByText('Complete reserved cash sale')); await screen.findByText('Recover sale receipt');
+  fireEvent.click(screen.getByText('Complete reserved cash sale'));
+  fireEvent.click(await screen.findByText('Retry same draft operation'));
+  await screen.findByText('Recover sale receipt');
+  const attempts = vi.mocked(api).mock.calls.filter(([path]) => path.endsWith('/finalize-cash'));
+  expect(attempts).toHaveLength(2);
+  expect(attempts[0]).toEqual(attempts[1]);
   expect(onReceipt).toHaveBeenCalledWith(receipt, true);
   fireEvent.click(screen.getByText('Recover sale receipt')); await waitFor(() => expect(onReceipt).toHaveBeenLastCalledWith(receipt, false));
 });
@@ -73,7 +83,7 @@ it('requires a cancellation reason and reloads released stock state', async () =
 it('retains an uncertain cash finalization and retries the same order and received amount', async () => {
   const attempt = { action: 'cash', id: 'd1', body: { cashReceived: '120' } };
   sessionStorage.setItem('pos-reserved-attempt-v1:s1', JSON.stringify(attempt));
-  const receipt = { id: 'd1' };vi.mocked(api).mockImplementation(async (path, body) => body ? receipt : [{ ...draft, status: 'PAID' }]);
+  const receipt = { id: 'd1', branch_id: 10, receipt_number: 2, items: [], invoices: [] };vi.mocked(api).mockImplementation(async (path, body) => body ? receipt : [{ ...draft, status: 'PAID' }]);
   const onReceipt = vi.fn();render(<ReservedDrafts mode="pos" session="s1" disabled onReceipt={onReceipt} />);
   fireEvent.click(screen.getByText('Retry same draft operation'));await waitFor(() => expect(onReceipt).toHaveBeenCalledWith(receipt, true));
   expect(api).toHaveBeenCalledWith('/drafts/d1/finalize-cash', { cashReceived: '120' }, undefined);

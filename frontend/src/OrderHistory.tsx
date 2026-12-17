@@ -3,7 +3,7 @@ import {useSession} from './session';
 import { useEffect, useRef, useState } from 'react';
 import { api } from './api';
 import { marketplaceApi } from './marketplaceApi';
-import type { Receipt } from './types';
+import { hasIssuedPosReceipt, type Receipt } from './types';
 import OnlineReceipt from './OnlineReceipt';
 
 type Order = { id: string; vendorName: string; channel: string; status: string; paymentState: string; createdAt: string; expiresAt: string | null; total: number; receiptNumber: number | null; taxInvoice: boolean };
@@ -87,11 +87,22 @@ export default function OrderHistory({ mode, onReceipt, onReturn }: { mode: 'pos
     catch { if (current === version.current) setError('Order unavailable for your account. Reload history and try again.'); }
     finally { if (current === version.current) setBusy(false); }
   }
-  async function receipt(id: string) {
+  async function receipt(order: Order) {
     const current = ++version.current; setBusy(true); setError('');
-    try { const value: Receipt = await api(`/receipts/${encodeURIComponent(id)}`); if (current === version.current) onReceipt?.(value); }
-    catch { if (current === version.current) setError('Receipt unavailable. Receipt-view permission is required for a paid sale in your branch.'); }
-    finally { if (current === version.current) setBusy(false); }
+    try {
+      const value: Receipt = await api(`/receipts/${encodeURIComponent(order.id)}`);
+      if (current !== version.current) return;
+      if (!hasIssuedPosReceipt(value) || value.id !== order.id || value.receipt_number !== order.receiptNumber ||
+          value.branch_id !== account?.branchId) {
+        setError('The receipt response did not match this paid sale. Retry opening the receipt.');
+        return;
+      }
+      onReceipt?.(value);
+    } catch {
+      if (current === version.current) setError('Receipt unavailable. Receipt-view permission is required for a paid sale in your branch.');
+    } finally {
+      if (current === version.current) setBusy(false);
+    }
   }
   const isPos = mode === 'pos';
   const OrderHeading = isPos ? 'h3' : 'h2';
@@ -110,7 +121,7 @@ export default function OrderHistory({ mode, onReceipt, onReturn }: { mode: 'pos
     </form>
     {error && <p role="alert">{error}</p>}
     {page && <><p role="status">{page.totalElements} matching orders · Newest first</p>
-      {!page.items.length ? <div className="empty-state"><OrderHeading>No orders found</OrderHeading><p>Try another status, reference or date range. Cart items appear here only after reserving a draft.</p></div> : <ul className="order-list">{page.items.map(order => <li key={order.id} className="order-card"><div><span className={`badge status-${order.status.toLowerCase()}`}>{order.status}</span><OrderHeading>{order.vendorName}</OrderHeading><p className="order-reference">{order.id}</p><p>{date(order.createdAt)}{order.receiptNumber !== null ? ` · Receipt ${order.receiptNumber}` : ''}</p><p>Payment: {order.paymentState}</p></div><div className="order-actions"><strong>{money(order.total)}</strong><button className="secondary" disabled={busy} onClick={() => void inspect(order.id)}>View order {order.id}</button>{mode === 'pos' && canStartReturn && order.status === 'PAID' && onReturn && <button className="secondary" disabled={busy} onClick={()=>onReturn(order.id)}>Start return {order.receiptNumber}</button>}{mode === 'pos' && canOpenPosReceipt && order.status === 'PAID' && onReceipt && <button disabled={busy} onClick={() => void receipt(order.id)}>Open receipt {order.receiptNumber}</button>}{mode === 'online' && order.status === 'PAID' && <button className="secondary" disabled={busy} onClick={() => setOnlineReceipt({orderId:order.id,channel:order.channel})}>Open receipt</button>}</div></li>)}</ul>}
+      {!page.items.length ? <div className="empty-state"><OrderHeading>No orders found</OrderHeading><p>Try another status, reference or date range. Cart items appear here only after reserving a draft.</p></div> : <ul className="order-list">{page.items.map(order => <li key={order.id} className="order-card"><div><span className={`badge status-${order.status.toLowerCase()}`}>{order.status}</span><OrderHeading>{order.vendorName}</OrderHeading><p className="order-reference">{order.id}</p><p>{date(order.createdAt)}{order.receiptNumber !== null ? ` · Receipt ${order.receiptNumber}` : ''}</p><p>Payment: {order.paymentState}</p></div><div className="order-actions"><strong>{money(order.total)}</strong><button className="secondary" disabled={busy} onClick={() => void inspect(order.id)}>View order {order.id}</button>{mode === 'pos' && canStartReturn && order.status === 'PAID' && onReturn && <button className="secondary" disabled={busy} onClick={()=>onReturn(order.id)}>Start return {order.receiptNumber}</button>}{mode === 'pos' && canOpenPosReceipt && order.status === 'PAID' && onReceipt && <button disabled={busy} onClick={() => void receipt(order)}>Open receipt {order.receiptNumber}</button>}{mode === 'online' && order.status === 'PAID' && <button className="secondary" disabled={busy} onClick={() => setOnlineReceipt({orderId:order.id,channel:order.channel})}>Open receipt</button>}</div></li>)}</ul>}
       <nav className="pagination" aria-label="Order history pages"><button className="secondary" disabled={busy || page.page === 0} onClick={() => void load(page.page - 1, applied)}>Previous orders</button><span>Page {page.page + 1} of {Math.max(1, page.totalPages)}</span><button className="secondary" disabled={busy || page.page + 1 >= page.totalPages} onClick={() => void load(page.page + 1, applied)}>Next orders</button></nav>
     </>}
     {detail && <section className="order-detail" aria-label="Order details"><div className="section-heading"><OrderHeading>Order details</OrderHeading><button className="secondary" onClick={() => setDetail(undefined)}>Close order details</button></div><p className="order-reference">{detail.order.id}</p><p>{detail.order.status} · {detail.order.channel === 'ONLINE' ? 'Online' : 'Walk-in'} · Total {money(detail.order.total)}</p><p>Payment state: {detail.order.paymentState}</p>

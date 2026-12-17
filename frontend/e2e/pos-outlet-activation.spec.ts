@@ -18,7 +18,7 @@ async function activate(page: Page, token: string, username: string) {
   return signIn(page, username, password);
 }
 
-test('POS-007 activates a new outlet with its first till and an assigned cashier', async ({ page, browser }) => {
+test('POS-007 and POS-026 activate an outlet and issue its first numbered receipts', async ({ page, browser }) => {
   test.setTimeout(150_000);
   const platform = await signIn(page, demo.platformAdmin.username, demo.platformAdmin.password);
   const suffix = randomUUID().slice(0, 8);
@@ -122,10 +122,38 @@ test('POS-007 activates a new outlet with its first till and an assigned cashier
     await cashierPage.getByRole('button', { name: 'Complete cash sale' }).click();
     const saleResponse = await sold;
     expect(saleResponse.status(), await saleResponse.text()).toBe(200);
-    expect(await saleResponse.json()).toMatchObject({ branch_id: branch, total: 10 });
+    const firstReceipt = await saleResponse.json();
+    expect(firstReceipt).toMatchObject({ branch_id: branch, receipt_number: 1, total: 10, tax_invoice: false, invoices: [],
+      tenders: [{ method: 'CASH', appliedAmount: 10, collectedBy: cashierUsername }] });
+    await expect(cashierPage.getByRole('heading', { name: 'Receipt ' + branch + '/1' })).toBeVisible();
     const scan = await apiAs(cashierPage, cashier, pos + '/catalogue/scan?code=' + product.sku);
     expect(scan.status).toBe(200);
     expect(scan.body.quantity).toBe(3);
+
+    const sale = {
+      sessionId: session, items: [{ productId: product.id, quantity: 1 }], cashReceived: '10',
+    };
+    const invoiceKey = randomUUID();
+    const [invoiced, regular] = await Promise.all([
+      apiAs(cashierPage, cashier, pos + '/sales', 'POST', { ...sale, invoiceRequested: true }, invoiceKey),
+      apiAs(cashierPage, cashier, pos + '/sales', 'POST', { ...sale, invoiceRequested: false }, randomUUID()),
+    ]);
+    expect(invoiced.status, JSON.stringify(invoiced.body)).toBe(200);
+    expect(regular.status, JSON.stringify(regular.body)).toBe(200);
+    expect([invoiced.body.receipt_number, regular.body.receipt_number].sort((a, b) => a - b)).toEqual([2, 3]);
+    expect(invoiced.body).toMatchObject({ branch_id: branch, tax_invoice: true,
+      invoices: [{ invoice_number: 'INV-' + branch + '-' + invoiced.body.receipt_number, total: 10 }] });
+    expect(regular.body).toMatchObject({ branch_id: branch, tax_invoice: false, invoices: [] });
+    expect(new Set([firstReceipt.id, invoiced.body.id, regular.body.id]).size).toBe(3);
+    const retry = await apiAs(cashierPage, cashier, pos + '/sales', 'POST', { ...sale, invoiceRequested: true }, invoiceKey);
+    expect(retry.status).toBe(200);
+    expect(retry.body).toEqual(invoiced.body);
+    const recovered = await apiAs(cashierPage, cashier, pos + '/receipts/' + invoiced.body.id);
+    expect(recovered.status).toBe(200);
+    expect(recovered.body).toEqual(invoiced.body);
+    const next = await apiAs(cashierPage, cashier, pos + '/sales', 'POST', { ...sale, invoiceRequested: false }, randomUUID());
+    expect(next.status, JSON.stringify(next.body)).toBe(200);
+    expect(next.body).toMatchObject({ branch_id: branch, receipt_number: 4, invoices: [] });
 
     const revoked = await apiAs(adminPage, admin, assignment, 'PUT', { registerIds: [], reason });
     expect(revoked.status).toBe(200);

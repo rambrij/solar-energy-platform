@@ -14,7 +14,7 @@ import RefundInsights from './RefundInsights';
 import CashierSalesInsights from './CashierSalesInsights';
 import VendorInvoiceRegister from './VendorInvoiceRegister';
 import VendorTenantReports from './VendorTenantReports';
-import type { Receipt } from './types';
+import { hasIssuedPosReceipt, type Receipt } from './types';
 import SaleReceipt from './SaleReceipt';
 import ReceiptPdfCopy from './ReceiptPdfCopy';
 import BillingBasket,{billEstimate,type SaleDiscounts} from './BillingBasket';
@@ -165,8 +165,7 @@ export default function App() {
     setPending(attempt);setBusy(true);setError('');
     try {
       const confirmed: Receipt = await api('/sales',attempt.body,attempt.key);
-      if (!confirmed?.id || !Number.isSafeInteger(confirmed.receipt_number) || confirmed.receipt_number < 1 ||
-          !Array.isArray(confirmed.items) || !Array.isArray(confirmed.invoices)) {
+      if (!hasIssuedPosReceipt(confirmed) || confirmed.branch_id !== account?.branchId) {
         throw new Error('The server did not confirm the sale receipt.');
       }
       sessionStorage.removeItem('pos-attempt-v1');setPending(undefined);

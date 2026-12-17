@@ -68,6 +68,7 @@ class RuntimeAuthorizationPersistedRoleTest {
     @Autowired JdbcTemplate db;
     @Autowired PasswordEncoder passwords;
     @Autowired ObjectMapper json;
+    @Autowired jakarta.persistence.EntityManager entityManager;
     @Autowired ApplicationContext applicationContext;
     @Autowired @org.springframework.beans.factory.annotation.Qualifier("requestMappingHandlerMapping") RequestMappingHandlerMapping requestMappings;
     @Autowired AuthenticationService identities;
@@ -8493,6 +8494,11 @@ class RuntimeAuthorizationPersistedRoleTest {
                 .contentType(APPLICATION_JSON)
                 .content(json.writeValueAsString(Map.of("branchId",91003,"reason","Approved employee branch transfer"))))
             .andExpect(status().isOk());
+
+        // updateBranch writes employees.branch_id with JDBC. The test wraps several
+        // MockMvc requests in one outer transaction, so clear the cached JPA
+        // EmployeeMembership before validating a later request with the same bearer.
+        entityManager.clear();
 
         // The original bearer now resolves only Branch B. Forged scope headers cannot restore Branch A.
         JsonNode afterTransfer=json.readTree(mvc.perform(get("/api/v1/vendor/inventory/warehouses")

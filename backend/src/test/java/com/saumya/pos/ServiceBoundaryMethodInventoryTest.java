@@ -7823,12 +7823,12 @@ class ServiceBoundaryMethodInventoryTest {
             "verifyNoInteractions");
         assertThat(ownerMismatch).contains(
             "service().lock(100L)",
-            "customers().resolve(\"buyer-b\")",
-            "customers().lock(anyLong())");
+            "f.customers()).resolve(\"buyer-b\")",
+            "never()).lock(anyLong())");
         assertThat(positiveOwner).contains(
             "service().resolve(\"buyer-a\")",
             "service().lock(100L)",
-            "customers().lock(100L)");
+            "customers()).lock(100L)");
         assertThat(missingContext).contains(
             "new CustomerAccess(customers, (AuthorizationContext) null)",
             "service.resolve(\"buyer-a\")",

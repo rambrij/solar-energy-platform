@@ -7608,4 +7608,72 @@ class ServiceBoundaryMethodInventoryTest {
             gateAnchor);
     }
 
+
+    @Test
+    void checkoutReceiptReprintRequiresEachOperationGrantBeforeReadsAndAudit() throws Exception {
+        Path inventory = locateInventory();
+        Path repositoryRoot = inventory.getParent().getParent().getParent();
+        Path testRoot = repositoryRoot.resolve("backend/src/test/java");
+        Path boundaryFile = testRoot.resolve(
+            "com/saumya/pos/checkout/CheckoutReceiptServiceAuthorizationBoundaryTest.java");
+        Path serviceFile = repositoryRoot.resolve(
+            "backend/src/main/java/com/saumya/pos/checkout/CheckoutReceiptService.java");
+        Path matrix = inventory.getParent().resolve("GAP-01_AUTHORIZATION_MATRIX.md");
+        assertThat(boundaryFile).isRegularFile();
+        assertThat(serviceFile).isRegularFile();
+        assertThat(matrix).isRegularFile();
+
+        String boundary = Files.readString(boundaryFile);
+        String independent = referencedTestBody(boundary,
+            "reprintRequiresEachReceiptGrantIndependentlyBeforeAnyReceiptReadOrAuditWrite");
+        assertThat(independent).contains(
+            "java.util.List.of(",
+            "\"POS_RECEIPT_VIEW\", \"POS_RECEIPT_REPRINT\"",
+            "effectiveGrants.remove(missingPermission)",
+            "fixture.service().reprint(SCOPE, \"receipt-001\")",
+            "verifyNoReceiptCollaboratorInteractions(fixture)",
+            "requireAssignedRegisterScope",
+            "draftAudit");
+
+        String implementation = Files.readString(serviceFile);
+        int method = implementation.indexOf("public Map<String,Object> reprint(");
+        int authorize = implementation.indexOf(
+            "retail.authorize(current,current.cashier(),\"POS_RECEIPT_VIEW\",\"POS_RECEIPT_REPRINT\")", method);
+        int register = implementation.indexOf(
+            "retail.requireAssignedRegisterScope(current,\"POS_RECEIPT_REPRINT\")", method);
+        int receiptRead = implementation.indexOf("var receipt=receipt(current,id)", method);
+        int auditWrite = implementation.indexOf(
+            "retail.draftAudit(current,\"RECEIPT_REPRINT\",id)", method);
+        assertThat(method).isGreaterThanOrEqualTo(0);
+        assertThat(authorize).isGreaterThan(method);
+        assertThat(register).isGreaterThan(authorize);
+        assertThat(receiptRead).isGreaterThan(register);
+        assertThat(auditWrite).isGreaterThan(receiptRead);
+        assertThat(implementation).contains(
+            "@PreAuthorize(\"hasAuthority('POS_RECEIPT_VIEW') and hasAuthority('POS_RECEIPT_REPRINT')\")");
+
+        List<String> matrixRows = Files.readAllLines(matrix);
+        int start = matrixRows.indexOf("## 5. Method-level evidence crosswalk");
+        int end = matrixRows.indexOf("## 6. INV-SVC-008 method-level acceptance rules");
+        assertThat(start).isGreaterThanOrEqualTo(0);
+        assertThat(end).isGreaterThan(start);
+        String tick = String.valueOf((char) 96);
+        String methodRow = matrixRows.subList(start, end).stream()
+            .filter(line -> line.startsWith("| " + tick + "CheckoutReceiptService#reprint" + tick))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing CheckoutReceiptService#reprint row"));
+        String grantTest =
+            "CheckoutReceiptServiceAuthorizationBoundaryTest#reprintRequiresEachReceiptGrantIndependentlyBeforeAnyReceiptReadOrAuditWrite";
+        String gateAnchor =
+            "ServiceBoundaryMethodInventoryTest#checkoutReceiptReprintRequiresEachOperationGrantBeforeReadsAndAudit";
+        assertThat(methodRow).contains(grantTest, gateAnchor, "INDEPENDENT GRANT");
+        String evidenceRow = matrixRows.stream()
+            .filter(line -> line.startsWith("| " + tick + "EVID-022" + tick))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing EVID-022 evidence row"));
+        assertThat(evidenceRow).contains(grantTest, gateAnchor);
+        String inventoryRow = Files.readAllLines(inventory).stream()
+            .filter(line -> line.startsWith("| CheckoutReceiptService |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing CheckoutReceiptService inventory row"));
+        assertThat(inventoryRow).contains(grantTest, gateAnchor);
+    }
+
 }

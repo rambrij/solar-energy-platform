@@ -74,6 +74,36 @@ class CheckoutReceiptServiceAuthorizationBoundaryTest {
         verify(fixture.retail(), never()).draftAudit(any(), any(), any());
     }
 
+
+    @Test
+    void reprintRequiresEachReceiptGrantIndependentlyBeforeAnyReceiptReadOrAuditWrite() {
+        for (String missingPermission : java.util.List.of(
+                "POS_RECEIPT_VIEW", "POS_RECEIPT_REPRINT")) {
+            var fixture = fixture();
+            var effectiveGrants = new java.util.HashSet<>(java.util.List.of(
+                "POS_RECEIPT_VIEW", "POS_RECEIPT_REPRINT"));
+            effectiveGrants.remove(missingPermission);
+            doAnswer(invocation -> {
+                String[] requestedPermissions = invocation.getArgument(2);
+                for (String requestedPermission : requestedPermissions) {
+                    if (!effectiveGrants.contains(requestedPermission)) {
+                        throw forbidden();
+                    }
+                }
+                return null;
+            }).when(fixture.retail()).authorize(
+                eq(SCOPE), eq(ACTOR), any(String[].class));
+
+            assertForbidden(() -> fixture.service().reprint(SCOPE, "receipt-001"));
+
+            verify(fixture.retail()).authorize(
+                SCOPE, ACTOR, "POS_RECEIPT_VIEW", "POS_RECEIPT_REPRINT");
+            verifyNoReceiptCollaboratorInteractions(fixture);
+            verify(fixture.retail(), never()).requireAssignedRegisterScope(any(), any());
+            verify(fixture.retail(), never()).draftAudit(any(), any(), any());
+        }
+    }
+
     private static Fixture fixture() {
         var orders = mock(DraftRepository.class);
         var lines = mock(DraftLineRepository.class);

@@ -75,7 +75,9 @@
     "PROCUREMENT_OPERATIONS_MANAGER": "Persisted tenant employee with supplier view and purchase-order view/approve/order/cancel, but without create/update/submit/receive or INVENTORY_RECEIVE.",
     "PROCUREMENT_VIEW_ONLY": "Persisted tenant employee with SUPPLIER_VIEW, PRODUCT_VIEW and PURCHASE_ORDER_VIEW only; supplier tax identifiers/internal notes are redacted and mutations must fail.",
     "PROCUREMENT_OTHER_BRANCH": "Persisted Inventory Manager in a second branch of the same tenant; suppliers remain tenant-wide while purchase orders remain bound to the authenticated branch.",
-    "PROCUREMENT_OTHER_TENANT": "Persisted Inventory Manager in a second tenant; supplier, product and purchase-order selectors must never expose Tenant A resources."
+    "PROCUREMENT_OTHER_TENANT": "Persisted Inventory Manager in a second tenant; supplier, product and purchase-order selectors must never expose Tenant A resources.",
+    "SAME_ROLE_BRANCH_A_VIEW_REGISTER_ASSIGNED": "Persisted Tenant 91001 Branch 91001 employee assigned to the shared branch-viewer role with exactly INVENTORY_VIEW and POS_VIEW, plus active register 910910014 and an OPEN session. Removing this employee's register assignment denies POS catalogue access until it is restored.",
+    "SAME_ROLE_BRANCH_B_VIEW_REGISTER_ASSIGNED": "Persisted Tenant 91001 Branch 91003 employee assigned to the same role ID as the Branch A viewer with exactly INVENTORY_VIEW and POS_VIEW, plus active register 910910015 and an OPEN session. Its POS catalogue remains branch-scoped when Branch A's register assignment is revoked."
   },
   "runtimeScenarios": [
     {
@@ -2891,6 +2893,36 @@
       "expected": 200,
       "test": "RuntimeAuthorizationPersistedRoleTest#persistedRoleIsBoundToSameTenantBranchAndAssignedRegisterResources",
       "assertion": "Restoring Branch A's assignment restores the same bearer; its receipt selector again returns only the Branch A receipt and never the Branch B receipt."
+    },
+    {
+      "id": "GAP01-POS-CATALOGUE-BRANCH-A-REGISTER-REVOKED-DENIED",
+      "actor": "SAME_ROLE_BRANCH_A_VIEW_REGISTER_ASSIGNED",
+      "endpoint": "GET /api/v1/vendor/pos/catalogue?q=RUNTIME-BRANCH-RECEIPT",
+      "permission": "POS_VIEW",
+      "scope": "TENANT_91001_BRANCH_91001_SHARED_ROLE_ID_REGISTER_910910014_ASSIGNMENT_REVOKED",
+      "expected": 403,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedRoleIsBoundToSameTenantBranchAndAssignedRegisterResources",
+      "assertion": "The same Branch A bearer loses live POS catalogue access when only its employee_register_assignments row is removed; its POS_VIEW role grant and Branch B peer assignment remain unchanged."
+    },
+    {
+      "id": "GAP01-POS-CATALOGUE-BRANCH-B-REGISTER-REMAINS-AUTHORIZED",
+      "actor": "SAME_ROLE_BRANCH_B_VIEW_REGISTER_ASSIGNED",
+      "endpoint": "GET /api/v1/vendor/pos/catalogue?q=RUNTIME-BRANCH-RECEIPT",
+      "permission": "POS_VIEW",
+      "scope": "TENANT_91001_BRANCH_91003_SHARED_ROLE_ID_REGISTER_910910015_ACTIVE",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedRoleIsBoundToSameTenantBranchAndAssignedRegisterResources",
+      "assertion": "While Branch A's register assignment is revoked, the same-role Branch B bearer remains authorized and receives only the Branch B catalogue quantity (2), despite forged tenant/branch headers."
+    },
+    {
+      "id": "GAP01-POS-CATALOGUE-BRANCH-A-REGISTER-RESTORED",
+      "actor": "SAME_ROLE_BRANCH_A_VIEW_REGISTER_ASSIGNED",
+      "endpoint": "GET /api/v1/vendor/pos/catalogue?q=RUNTIME-BRANCH-RECEIPT",
+      "permission": "POS_VIEW",
+      "scope": "TENANT_91001_BRANCH_91001_SHARED_ROLE_ID_REGISTER_910910014_ASSIGNMENT_RESTORED",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedRoleIsBoundToSameTenantBranchAndAssignedRegisterResources",
+      "assertion": "Restoring Branch A's register assignment restores the original bearer and only its Branch A catalogue quantity (7); the shared role permission set remains exactly INVENTORY_VIEW and POS_VIEW."
     }
   ],
   "notApplicableResources": [

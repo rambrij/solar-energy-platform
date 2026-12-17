@@ -134,7 +134,7 @@ class RuntimeAuthorizationPersistedRoleTest {
         db.update("DELETE FROM vendor_payment_attempts WHERE tenant_id=91001 AND order_id IN ('runtime-pos-tender-branch-a','runtime-pos-tender-branch-b')");
         db.update("DELETE FROM orders WHERE id IN ('runtime-pos-tender-branch-a','runtime-pos-tender-branch-b','runtime-assigned-pos-draft','runtime-unassigned-pos-draft')");
         db.update("DELETE FROM pos_sessions WHERE tenant_id=91001 AND branch_id=91001 AND register_id=910910016");
-        db.update("DELETE FROM pos_sessions WHERE id IN ('runtime-assigned-session','runtime-unassigned-session','runtime-branch-b-payment-session','runtime-pos-shift-review-session')");
+        db.update("DELETE FROM pos_sessions WHERE id IN ('runtime-assigned-session','runtime-unassigned-session','runtime-branch-b-payment-session','runtime-pos-shift-review-session','runtime-branch-a-register-lifecycle','runtime-branch-b-register-lifecycle')");
         db.update("DELETE FROM employee_register_assignments WHERE tenant_id=91001 AND register_id IN (910910011,910910012,910910013,910910016)");
         db.update("DELETE FROM registers WHERE id IN (910910011,910910012,910910013,910910016)");
         db.update("DELETE FROM pos_stock_locations WHERE tenant_id=91001 AND branch_id=91001");
@@ -375,6 +375,79 @@ class RuntimeAuthorizationPersistedRoleTest {
             INSERT INTO catalog_stock(tenant_id,branch_id,product_id,available)
             VALUES(91001,91001,?,7),(91001,91003,?,2)
             """, receiptProductId, receiptProductId);
+
+        // Both employees share exactly one role ID and two VIEW grants, but
+        // must independently hold a register assignment in their own branch.
+        db.update("INSERT INTO registers(id,tenant_id,branch_id) VALUES(910910014,91001,91001),(910910015,91001,91003)");
+        db.update("""
+            INSERT INTO employee_register_assignments(
+                tenant_id,branch_id,username,register_id,active,assigned_by
+            )
+            VALUES(91001,91001,?,910910014,TRUE,?),
+                  (91001,91003,?,910910015,TRUE,?)
+            """, sameRoleBranchAUser, USER, branchUser, USER);
+        db.update("""
+            INSERT INTO pos_sessions(id,tenant_id,branch_id,cashier,register_id,state,opening_float)
+            VALUES('runtime-branch-a-register-lifecycle',91001,91001,?,910910014,'OPEN',0.00),
+                  ('runtime-branch-b-register-lifecycle',91001,91003,?,910910015,'OPEN',0.00)
+            """, sameRoleBranchAUser, branchUser);
+
+        String branchRegisterCatalogue = "/api/v1/vendor/pos/catalogue";
+        JsonNode branchACatalogueWithRegister = json.readTree(mvc.perform(
+                get(branchRegisterCatalogue).param("q","RUNTIME-BRANCH-RECEIPT")
+                    .header("Authorization","Bearer " + sameRoleBranchAToken)
+                    .header("X-Tenant-ID","91002").header("X-Branch-ID","91003"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(branchACatalogueWithRegister.path("items")).hasSize(1);
+        assertThat(branchACatalogueWithRegister.path("items").get(0).path("quantity").asLong()).isEqualTo(7L);
+        JsonNode branchBCatalogueWithRegister = json.readTree(mvc.perform(
+                get(branchRegisterCatalogue).param("q","RUNTIME-BRANCH-RECEIPT")
+                    .header("Authorization","Bearer " + secondBranchToken)
+                    .header("X-Tenant-ID","91002").header("X-Branch-ID","91001"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(branchBCatalogueWithRegister.path("items")).hasSize(1);
+        assertThat(branchBCatalogueWithRegister.path("items").get(0).path("quantity").asLong()).isEqualTo(2L);
+
+        int revokedBranchARegister = db.update("""
+            DELETE FROM employee_register_assignments
+            WHERE tenant_id=91001 AND branch_id=91001 AND username=?
+              AND register_id=910910014 AND active=TRUE
+            """, sameRoleBranchAUser);
+        assertThat(revokedBranchARegister).isEqualTo(1);
+        try {
+            mvc.perform(get(branchRegisterCatalogue).param("q","RUNTIME-BRANCH-RECEIPT")
+                    .header("Authorization","Bearer " + sameRoleBranchAToken)
+                    .header("X-Tenant-ID","91002").header("X-Branch-ID","91003"))
+                .andExpect(status().isForbidden());
+
+            JsonNode branchBCatalogueWhileBranchARegisterRevoked = json.readTree(mvc.perform(
+                    get(branchRegisterCatalogue).param("q","RUNTIME-BRANCH-RECEIPT")
+                        .header("Authorization","Bearer " + secondBranchToken)
+                        .header("X-Tenant-ID","91002").header("X-Branch-ID","91001"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+            assertThat(branchBCatalogueWhileBranchARegisterRevoked.path("items")).hasSize(1);
+            assertThat(branchBCatalogueWhileBranchARegisterRevoked.path("items").get(0).path("quantity").asLong())
+                .isEqualTo(2L);
+        } finally {
+            int restoredBranchARegister = db.update("""
+                INSERT INTO employee_register_assignments(
+                    tenant_id,branch_id,username,register_id,active,assigned_by
+                ) VALUES(91001,91001,?,910910014,TRUE,?)
+                """, sameRoleBranchAUser, USER);
+            assertThat(restoredBranchARegister).isEqualTo(1);
+        }
+
+        JsonNode branchACatalogueAfterRegisterRestore = json.readTree(mvc.perform(
+                get(branchRegisterCatalogue).param("q","RUNTIME-BRANCH-RECEIPT")
+                    .header("Authorization","Bearer " + sameRoleBranchAToken)
+                    .header("X-Tenant-ID","91002").header("X-Branch-ID","91003"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(branchACatalogueAfterRegisterRestore.path("items")).hasSize(1);
+        assertThat(branchACatalogueAfterRegisterRestore.path("items").get(0).path("quantity").asLong()).isEqualTo(7L);
+        assertThat(db.queryForList(
+            "SELECT permission FROM vendor_role_permissions WHERE tenant_id=91001 AND role_id=? ORDER BY permission",
+            String.class, branchRoleId)).containsExactly("INVENTORY_VIEW", "POS_VIEW");
+
         db.update("""
             INSERT INTO inventory_receipts(id,tenant_id,branch_id,product_id,quantity,actor,reason,
                 command_key,available_after,created_at)

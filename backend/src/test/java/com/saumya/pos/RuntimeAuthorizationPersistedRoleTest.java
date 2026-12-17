@@ -8384,5 +8384,147 @@ class RuntimeAuthorizationPersistedRoleTest {
             .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         return json.readTree(response);
     }
+    @Test
+    @org.springframework.transaction.annotation.Transactional
+    void persistedVendorEmployeeBranchTransferRebindsSameBearerAndInvalidatesOldBranchResources() throws Exception {
+        db.update("INSERT INTO branches(id,tenant_id,name) VALUES(91003,91001,'Runtime Employee Transfer Branch B')");
+        String suffix=UUID.randomUUID().toString().replace("-","").substring(0,10).toUpperCase(java.util.Locale.ROOT);
+        String branchACode="MOVE-A-"+suffix;
+        String branchBCode="MOVE-B-"+suffix;
+        db.update("""
+            INSERT INTO warehouses(tenant_id,branch_id,code,name,active,created_by,updated_by,created_at,updated_at,version)
+            VALUES(91001,91001,?,?,TRUE,?,?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,0)
+            """,branchACode,"Branch A warehouse",USER,USER);
+        db.update("""
+            INSERT INTO warehouses(tenant_id,branch_id,code,name,active,created_by,updated_by,created_at,updated_at,version)
+            VALUES(91001,91003,?,?,TRUE,?,?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,0)
+            """,branchBCode,"Branch B warehouse",USER,USER);
+        long branchAWarehouseId=db.queryForObject(
+            "SELECT id FROM warehouses WHERE tenant_id=91001 AND branch_id=91001 AND code=?",Long.class,branchACode);
+        long branchBWarehouseId=db.queryForObject(
+            "SELECT id FROM warehouses WHERE tenant_id=91001 AND branch_id=91003 AND code=?",Long.class,branchBCode);
+
+        // The existing employee has a persisted INVENTORY_VIEW role in Branch A.
+        // Keep this bearer issued before the reassignment to prove live membership resolution.
+        String employeeToken=bearerToken();
+        long employeeRoleId=db.queryForObject(
+            "SELECT role_id FROM employee_role_assignments WHERE tenant_id=91001 AND username=? AND active=TRUE",
+            Long.class,USER);
+        assertThat(db.queryForList(
+            "SELECT permission FROM vendor_role_permissions WHERE tenant_id=91001 AND role_id=?",String.class,employeeRoleId))
+            .contains("INVENTORY_VIEW");
+
+        // A persisted same-tenant manager has USER_UPDATE but not employee data-plane grants.
+        String manager="runtime.branchmove.manager."+suffix.toLowerCase(java.util.Locale.ROOT)+"@example.test";
+        String managerPassword="RuntimeBranchMove!2026";
+        long managerId=db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM users",Long.class);
+        db.update("INSERT INTO users(id,username,password_hash,enabled) VALUES(?,?,?,TRUE)",
+            managerId,manager,passwords.encode(managerPassword));
+        db.update("INSERT INTO employees(username,tenant_id,branch_id,enabled) VALUES(?,91001,91001,TRUE)",manager);
+        String managerRoleKey="runtime-branch-move-"+suffix.toLowerCase(java.util.Locale.ROOT);
+        db.update("""
+            INSERT INTO vendor_roles(tenant_id,role_key,display_name,active,created_by,updated_by)
+            VALUES(91001,?,'Branch Transfer Manager',TRUE,?,?)
+            """,managerRoleKey,USER,USER);
+        long managerRoleId=db.queryForObject(
+            "SELECT id FROM vendor_roles WHERE tenant_id=91001 AND role_key=?",Long.class,managerRoleKey);
+        db.update("INSERT INTO vendor_role_permissions(tenant_id,role_id,permission,created_by) VALUES(91001,?,'USER_UPDATE',?)",
+            managerRoleId,USER);
+        db.update("""
+            INSERT INTO employee_role_assignments(tenant_id,branch_id,username,role_id,active,assigned_by)
+            VALUES(91001,91001,?,?,TRUE,?)
+            """,manager,managerRoleId,USER);
+        String managerToken=bearerToken(manager,managerPassword);
+
+        // A register assignment follows branch ownership and must be revoked on transfer.
+        db.update("INSERT INTO registers(id,tenant_id,branch_id) VALUES(910910017,91001,91001)");
+        db.update("""
+            INSERT INTO employee_register_assignments(tenant_id,branch_id,username,register_id,active,assigned_by)
+            VALUES(91001,91001,?,910910017,TRUE,?)
+            """,USER,manager);
+
+        long branchAuditBefore=db.queryForObject("""
+            SELECT COUNT(*) FROM vendor_access_audit_events
+            WHERE tenant_id=91001 AND subject_username=? AND action='EMPLOYEE_BRANCH_CHANGED'
+            """,Long.class,USER);
+        long roleRevokeAuditBefore=db.queryForObject("""
+            SELECT COUNT(*) FROM vendor_access_audit_events
+            WHERE tenant_id=91001 AND subject_username=? AND action='ROLE_ASSIGNMENT_REVOKED_ON_BRANCH_CHANGE'
+            """,Long.class,USER);
+        long registerRevokeAuditBefore=db.queryForObject("""
+            SELECT COUNT(*) FROM vendor_access_audit_events
+            WHERE tenant_id=91001 AND subject_username=? AND action='REGISTER_ASSIGNMENT_REVOKED_ON_BRANCH_CHANGE'
+            """,Long.class,USER);
+
+        // The target's view-only role cannot move its own membership.
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch(
+                "/api/v1/vendor/employees/"+USER+"/branch").with(csrf())
+                .header("Authorization","Bearer "+employeeToken)
+                .contentType(APPLICATION_JSON)
+                .content(json.writeValueAsString(Map.of("branchId",91003,"reason","View-only actor cannot change branch"))))
+            .andExpect(status().isForbidden());
+        assertThat(db.queryForObject(
+            "SELECT branch_id FROM employees WHERE tenant_id=91001 AND username=?",Long.class,USER)).isEqualTo(91001L);
+        assertThat(db.queryForObject("""
+            SELECT COUNT(*) FROM vendor_access_audit_events
+            WHERE tenant_id=91001 AND subject_username=? AND action='EMPLOYEE_BRANCH_CHANGED'
+            """,Long.class,USER)).isEqualTo(branchAuditBefore);
+
+        JsonNode beforeTransfer=json.readTree(mvc.perform(get("/api/v1/vendor/inventory/warehouses")
+                .header("Authorization","Bearer "+employeeToken)
+                .header("X-Tenant-ID","91002").header("X-Branch-ID","91003"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(beforeTransfer.toString()).contains(branchACode).doesNotContain(branchBCode);
+        mvc.perform(get("/api/v1/vendor/inventory/warehouses/"+branchBWarehouseId+"/stock")
+                .header("Authorization","Bearer "+employeeToken))
+            .andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/vendor/inventory/warehouses/"+branchAWarehouseId+"/stock")
+                .header("Authorization","Bearer "+employeeToken))
+            .andExpect(status().isOk());
+
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch(
+                "/api/v1/vendor/employees/"+USER+"/branch").with(csrf())
+                .header("Authorization","Bearer "+managerToken)
+                .contentType(APPLICATION_JSON)
+                .content(json.writeValueAsString(Map.of("branchId",91003,"reason","Approved employee branch transfer"))))
+            .andExpect(status().isOk());
+
+        // The original bearer now resolves only Branch B. Forged scope headers cannot restore Branch A.
+        JsonNode afterTransfer=json.readTree(mvc.perform(get("/api/v1/vendor/inventory/warehouses")
+                .header("Authorization","Bearer "+employeeToken)
+                .header("X-Tenant-ID","91002").header("X-Branch-ID","91001"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(afterTransfer.toString()).contains(branchBCode).doesNotContain(branchACode);
+        mvc.perform(get("/api/v1/vendor/inventory/warehouses/"+branchAWarehouseId+"/stock")
+                .header("Authorization","Bearer "+employeeToken))
+            .andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/vendor/inventory/warehouses/"+branchBWarehouseId+"/stock")
+                .header("Authorization","Bearer "+employeeToken))
+            .andExpect(status().isOk());
+
+        assertThat(db.queryForObject(
+            "SELECT branch_id FROM employees WHERE tenant_id=91001 AND username=?",Long.class,USER)).isEqualTo(91003L);
+        assertThat(db.queryForObject("""
+            SELECT branch_id FROM employee_role_assignments
+            WHERE tenant_id=91001 AND username=? AND role_id=? AND active=TRUE
+            """,Long.class,USER,employeeRoleId)).isEqualTo(91003L);
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM employee_register_assignments WHERE tenant_id=91001 AND username=?",
+            Long.class,USER)).isZero();
+        assertThat(db.queryForList(
+            "SELECT permission FROM vendor_role_permissions WHERE tenant_id=91001 AND role_id=?",String.class,employeeRoleId))
+            .contains("INVENTORY_VIEW");
+        assertThat(db.queryForObject("""
+            SELECT COUNT(*) FROM vendor_access_audit_events
+            WHERE tenant_id=91001 AND subject_username=? AND action='EMPLOYEE_BRANCH_CHANGED'
+            """,Long.class,USER)).isEqualTo(branchAuditBefore+1);
+        assertThat(db.queryForObject("""
+            SELECT COUNT(*) FROM vendor_access_audit_events
+            WHERE tenant_id=91001 AND subject_username=? AND action='ROLE_ASSIGNMENT_REVOKED_ON_BRANCH_CHANGE'
+            """,Long.class,USER)).isEqualTo(roleRevokeAuditBefore+1);
+        assertThat(db.queryForObject("""
+            SELECT COUNT(*) FROM vendor_access_audit_events
+            WHERE tenant_id=91001 AND subject_username=? AND action='REGISTER_ASSIGNMENT_REVOKED_ON_BRANCH_CHANGE'
+            """,Long.class,USER)).isEqualTo(registerRevokeAuditBefore+1);
+    }
 
 }

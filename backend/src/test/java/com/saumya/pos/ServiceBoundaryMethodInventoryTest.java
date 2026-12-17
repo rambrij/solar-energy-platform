@@ -1336,6 +1336,29 @@ class ServiceBoundaryMethodInventoryTest {
             .findFirst().orElseThrow(() -> new AssertionError("Missing EVID-065"));
         assertThat(evidenceRow).contains(createAnchor, reactivateAnchor, methodGateAnchor);
 
+        Path persistedRuntimeFile = testRoot.resolve(
+            "com/saumya/pos/RuntimeAuthorizationPersistedRoleTest.java");
+        assertThat(persistedRuntimeFile).isRegularFile();
+        String persistedRuntime = Files.readString(persistedRuntimeFile);
+        String branchTransfer = referencedTestBody(persistedRuntime,
+            "persistedVendorEmployeeBranchTransferRebindsSameBearerAndInvalidatesOldBranchResources");
+        assertThat(branchTransfer).contains(
+            "MockMvcRequestBuilders.patch(", "/api/v1/vendor/employees/",
+            "View-only actor cannot change branch", "Approved employee branch transfer",
+            "status().isForbidden()", "status().isOk()",
+            "/api/v1/vendor/inventory/warehouses", "X-Tenant-ID", "X-Branch-ID",
+            "ROLE_ASSIGNMENT_REVOKED_ON_BRANCH_CHANGE",
+            "REGISTER_ASSIGNMENT_REVOKED_ON_BRANCH_CHANGE");
+        String branchTransferAnchor = "RuntimeAuthorizationPersistedRoleTest#persistedVendorEmployeeBranchTransferRebindsSameBearerAndInvalidatesOldBranchResources";
+        String updateBranchRow = rows.stream()
+            .filter(line -> line.startsWith("| `VendorRoleService#updateBranch` |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing VendorRoleService#updateBranch"));
+        assertThat(updateBranchRow).contains(branchTransferAnchor, "PERSISTED BRANCH TRANSFER");
+        String evidenceWithBranchTransfer = rows.stream()
+            .filter(line -> line.startsWith("| `EVID-065` |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing EVID-065"));
+        assertThat(evidenceWithBranchTransfer).contains(branchTransferAnchor);
+
         String denialHelper = referencedTestBody(source, "denied");
         assertThat(denialHelper)
             .contains("assertThatThrownBy(call)",

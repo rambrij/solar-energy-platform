@@ -79,7 +79,9 @@
     "SAME_ROLE_BRANCH_A_VIEW_REGISTER_ASSIGNED": "Persisted Tenant 91001 Branch 91001 employee assigned to the shared branch-viewer role with exactly INVENTORY_VIEW and POS_VIEW, plus active register 910910014 and an OPEN session. Removing this employee's register assignment denies POS catalogue access until it is restored.",
     "SAME_ROLE_BRANCH_B_VIEW_REGISTER_ASSIGNED": "Persisted Tenant 91001 Branch 91003 employee assigned to the same role ID as the Branch A viewer with exactly INVENTORY_VIEW and POS_VIEW, plus active register 910910015 and an OPEN session. Its POS catalogue remains branch-scoped when Branch A's register assignment is revoked.",
     "PROCUREMENT_WITHOUT_PO_RECEIVE": "Persisted Tenant 91001 Branch 91001 inventory-manager role with every normal Inventory Manager grant except PURCHASE_ORDER_RECEIVE; INVENTORY_RECEIVE remains granted, so purchase-order receipt must still deny.",
-    "PROCUREMENT_WITHOUT_INVENTORY_RECEIVE": "Persisted Tenant 91001 Branch 91001 inventory-manager role with every normal Inventory Manager grant except INVENTORY_RECEIVE; PURCHASE_ORDER_RECEIVE remains granted, so purchase-order receipt must still deny."
+    "PROCUREMENT_WITHOUT_INVENTORY_RECEIVE": "Persisted Tenant 91001 Branch 91001 inventory-manager role with every normal Inventory Manager grant except INVENTORY_RECEIVE; PURCHASE_ORDER_RECEIVE remains granted, so purchase-order receipt must still deny.",
+    "BRANCH_TRANSFER_MANAGER": "Persisted tenant 91001 Branch 91001 vendor employee with USER_UPDATE only; may change a same-tenant employee branch but cannot use unrelated inventory or POS operations.",
+    "BRANCH_TRANSFER_TARGET": "Persisted tenant 91001 employee with INVENTORY_VIEW and a live bearer issued before branch transfer; the same bearer must follow the persisted employee branch and lose old-branch resources after transfer."
   },
   "runtimeScenarios": [
     {
@@ -2945,6 +2947,46 @@
       "expected": 403,
       "test": "RuntimeAuthorizationPersistedRoleTest#persistedSupplierAndPurchaseOrderSelectorsRespectTenantBranchAndRoleOperations",
       "assertion": "The persisted actor has every Inventory Manager grant except INVENTORY_RECEIVE; PURCHASE_ORDER_RECEIVE remains present. Receipt is denied despite forged tenant/branch headers and no inventory receipt, allocation, purchase-order audit, version or stock change occurs."
+    },
+    {
+      "id": "GAP01-EMPLOYEE-BRANCH-TRANSFER-VIEW-ONLY-DENIED",
+      "actor": "BRANCH_TRANSFER_TARGET",
+      "endpoint": "PATCH /api/v1/vendor/employees/{username}/branch",
+      "permission": "USER_UPDATE",
+      "scope": "TENANT_91001_BRANCH_91001_VIEW_ONLY_EMPLOYEE",
+      "expected": 403,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedVendorEmployeeBranchTransferRebindsSameBearerAndInvalidatesOldBranchResources",
+      "assertion": "The inventory-view-only target cannot move its own branch; employee branch and branch-change audit remain unchanged."
+    },
+    {
+      "id": "GAP01-EMPLOYEE-BRANCH-TRANSFER-USER-UPDATE-SUCCESS",
+      "actor": "BRANCH_TRANSFER_MANAGER",
+      "endpoint": "PATCH /api/v1/vendor/employees/{username}/branch",
+      "permission": "USER_UPDATE",
+      "scope": "TENANT_91001_BRANCH_91001_MANAGER_MOVES_EMPLOYEE_TO_BRANCH_91003",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedVendorEmployeeBranchTransferRebindsSameBearerAndInvalidatesOldBranchResources",
+      "assertion": "The persisted same-tenant manager moves the employee to Branch 91003; the same issued bearer resolves the updated branch and the role assignment is rebound to it."
+    },
+    {
+      "id": "GAP01-EMPLOYEE-BRANCH-TRANSFER-OLD-BRANCH-RESOURCE-HIDDEN",
+      "actor": "BRANCH_TRANSFER_TARGET",
+      "endpoint": "GET /api/v1/vendor/inventory/warehouses/{branchAId}/stock",
+      "permission": "INVENTORY_VIEW",
+      "scope": "TENANT_91001_BRANCH_91003_AFTER_TRANSFER_SELECTS_BRANCH_91001_WAREHOUSE",
+      "expected": 404,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedVendorEmployeeBranchTransferRebindsSameBearerAndInvalidatesOldBranchResources",
+      "assertion": "The same employee bearer receives a non-disclosing 404 for the previous Branch 91001 warehouse after moving to Branch 91003, despite forged headers."
+    },
+    {
+      "id": "GAP01-EMPLOYEE-BRANCH-TRANSFER-NEW-BRANCH-RESOURCE-ONLY",
+      "actor": "BRANCH_TRANSFER_TARGET",
+      "endpoint": "GET /api/v1/vendor/inventory/warehouses",
+      "permission": "INVENTORY_VIEW",
+      "scope": "TENANT_91001_BRANCH_91003_AFTER_TRANSFER_FORGED_TENANT_AND_BRANCH_HEADERS",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedVendorEmployeeBranchTransferRebindsSameBearerAndInvalidatesOldBranchResources",
+      "assertion": "The same employee bearer lists only Branch 91003 warehouses after transfer; old Branch 91001 warehouse data is absent and forged scope headers are ignored."
     }
   ],
   "notApplicableResources": [

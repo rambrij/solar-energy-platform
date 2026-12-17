@@ -8033,4 +8033,138 @@ class ServiceBoundaryMethodInventoryTest {
         assertThat(inventoryRow).contains(missingContextAnchor,missingProfileAnchor,gateAnchor);
     }
 
+
+    @Test
+    void reportExportMethodsPairIndependentGrantsWithPersistedBranchEvidence() throws Exception {
+        Path inventory = locateInventory();
+        Path repositoryRoot = inventory.getParent().getParent().getParent();
+        Path testRoot = repositoryRoot.resolve("backend/src/test/java");
+        Path boundaryFile = testRoot.resolve(
+            "com/saumya/pos/reporting/ReportExportServiceAuthorizationBoundaryTest.java");
+        Path persistedFile = testRoot.resolve("com/saumya/pos/RuntimeAuthorizationPersistedRoleTest.java");
+        Path serviceFile = repositoryRoot.resolve(
+            "backend/src/main/java/com/saumya/pos/reporting/ReportExportService.java");
+        Path controllerFile = repositoryRoot.resolve(
+            "backend/src/main/java/com/saumya/pos/reporting/ReportExportController.java");
+        Path matrix = inventory.getParent().resolve("GAP-01_AUTHORIZATION_MATRIX.md");
+        assertThat(boundaryFile).isRegularFile();
+        assertThat(persistedFile).isRegularFile();
+        assertThat(serviceFile).isRegularFile();
+        assertThat(controllerFile).isRegularFile();
+        assertThat(matrix).isRegularFile();
+
+        String boundary = Files.readString(boundaryFile);
+        String salesDenial = referencedTestBody(boundary,
+            "everySalesExportGrantIsRequiredBeforeReportOrAuditAccess");
+        String refundDenial = referencedTestBody(boundary,
+            "everyCashRefundExportGrantIsRequiredBeforeRefundReportOrAuditAccess");
+        String actorDenial = referencedTestBody(boundary,
+            "customerActorWithForgedExportGrantsCannotInvokeEitherExport");
+        String cashierDenial = referencedTestBody(boundary,
+            "anotherVendorIdentityCannotSubstituteTheRequestedCashier");
+        assertThat(salesDenial).contains(
+            "SALES_GRANTS", "grants.remove(missing)",
+            "f.service().sales(",
+            "verifyNoInteractions(f.sales(), f.refunds(), f.audits())");
+        assertThat(refundDenial).contains(
+            "REFUND_GRANTS", "grants.remove(missing)",
+            "f.service().refunds(",
+            "verifyNoInteractions(f.sales(), f.refunds(), f.audits())");
+        assertThat(actorDenial).contains(
+            "false, true, false",
+            "f.service().sales(", "f.service().refunds(",
+            "verifyNoInteractions(f.sales(), f.refunds(), f.audits())");
+        assertThat(cashierDenial).contains(
+            "actual-cashier@example.test", "forged@example.test",
+            "f.service().sales(", "f.service().refunds(",
+            "verifyNoInteractions(f.sales(), f.refunds(), f.audits())");
+        assertThat(boundary).contains(
+            "Set.of(\"POS_VIEW\", \"POS_REPORT_VIEW\", \"POS_REPORT_EXPORT\")",
+            "\"POS_REFUND_VIEW\"",
+            "assertThat(error.getStatusCode().value()).isEqualTo(403)");
+
+        String implementation = Files.readString(serviceFile);
+        int salesMethod = implementation.indexOf("public Export sales(");
+        int salesReason = implementation.indexOf("String reason = reason(requestedReason)", salesMethod);
+        int salesScope = implementation.indexOf("var s = retail.scope()", salesMethod);
+        int salesAuthorize = implementation.indexOf(
+            "retail.authorize(s,username,\"POS_VIEW\",\"POS_REPORT_VIEW\",\"POS_REPORT_EXPORT\")",
+            salesMethod);
+        int salesReport = implementation.indexOf("sales.report(username, from, to, channel)", salesMethod);
+        int salesBranchScope = implementation.indexOf("scope(s, r.branchId())", salesMethod);
+        int salesSave = implementation.indexOf("return save(s, \"SALES\"", salesMethod);
+        assertThat(salesMethod).isGreaterThanOrEqualTo(0);
+        assertThat(salesReason).isGreaterThan(salesMethod);
+        assertThat(salesScope).isGreaterThan(salesReason);
+        assertThat(salesAuthorize).isGreaterThan(salesScope);
+        assertThat(salesReport).isGreaterThan(salesAuthorize);
+        assertThat(salesBranchScope).isGreaterThan(salesReport);
+        assertThat(salesSave).isGreaterThan(salesBranchScope);
+
+        int refundMethod = implementation.indexOf("public Export refunds(");
+        int refundReason = implementation.indexOf("String reason = reason(requestedReason)", refundMethod);
+        int refundScope = implementation.indexOf("var s = retail.scope()", refundMethod);
+        int refundAuthorize = implementation.indexOf(
+            "retail.authorize(s,username,\"POS_VIEW\",\"POS_REPORT_VIEW\",\"POS_REPORT_EXPORT\",\"POS_REFUND_VIEW\")",
+            refundMethod);
+        int refundReport = implementation.indexOf("refunds.report(from, to)", refundMethod);
+        int refundBranchScope = implementation.indexOf("scope(s, r.branchId())", refundMethod);
+        int refundSave = implementation.indexOf("return save(s,\"CASH_REFUNDS\"", refundMethod);
+        assertThat(refundMethod).isGreaterThanOrEqualTo(0);
+        assertThat(refundReason).isGreaterThan(refundMethod);
+        assertThat(refundScope).isGreaterThan(refundReason);
+        assertThat(refundAuthorize).isGreaterThan(refundScope);
+        assertThat(refundReport).isGreaterThan(refundAuthorize);
+        assertThat(refundBranchScope).isGreaterThan(refundReport);
+        assertThat(refundSave).isGreaterThan(refundBranchScope);
+
+        int saveMethod = implementation.indexOf("private Export save(");
+        int auditWrite = implementation.indexOf("audits.saveAndFlush", saveMethod);
+        assertThat(saveMethod).isGreaterThan(refundSave);
+        assertThat(auditWrite).isGreaterThan(saveMethod);
+        assertThat(controller).contains(
+            "@PostMapping(\"/sales/export\") @PreAuthorize(\"hasAuthority('POS_VIEW') and hasAuthority('POS_REPORT_VIEW') and hasAuthority('POS_REPORT_EXPORT')\")",
+            "@PostMapping(\"/cash-refunds/export\") @PreAuthorize(\"hasAuthority('POS_VIEW') and hasAuthority('POS_REPORT_VIEW') and hasAuthority('POS_REPORT_EXPORT') and hasAuthority('POS_REFUND_VIEW')\")");
+
+        String persistedSource = Files.readString(persistedFile);
+        String persistedBranch = referencedTestBody(persistedSource,
+            "persistedSalesExportContainsOnlyTheAuthenticatedBranchAndWritesScopedAudit");
+        assertThat(persistedBranch).contains(
+            "post(\"/api/v1/vendor/pos/reports/sales/export\")",
+            "X-Tenant-ID", "X-Branch-ID",
+            "response.getHeader(\"X-Export-Reference\")",
+            "doesNotContain(\"975.00\", \"91003\", orderB)",
+            "FROM report_export_audit",
+            "branch_id=91001 AND actor=?",
+            "branch_id=91003");
+
+        List<String> matrixLines = Files.readAllLines(matrix);
+        int start = matrixLines.indexOf("## 5. Method-level evidence crosswalk");
+        int end = matrixLines.indexOf("## 6. INV-SVC-008 method-level acceptance rules");
+        assertThat(start).isGreaterThanOrEqualTo(0);
+        assertThat(end).isGreaterThan(start);
+        String persistedAnchor =
+            "RuntimeAuthorizationPersistedRoleTest#persistedSalesExportContainsOnlyTheAuthenticatedBranchAndWritesScopedAudit";
+        for (String methodName : List.of("sales", "refunds")) {
+            String key = "ReportExportService#" + methodName;
+            String row = matrixLines.subList(start, end).stream()
+                .filter(line -> line.startsWith("| " + String.valueOf((char)96) + key))
+                .findFirst().orElseThrow(() -> new AssertionError("Missing " + key + " crosswalk row"));
+            assertThat(row).contains(
+                "ReportExportServiceAuthorizationBoundaryTest#everySalesExportGrantIsRequiredBeforeReportOrAuditAccess",
+                "ReportExportServiceAuthorizationBoundaryTest#everyCashRefundExportGrantIsRequiredBeforeRefundReportOrAuditAccess",
+                "ReportExportServiceAuthorizationBoundaryTest#customerActorWithForgedExportGrantsCannotInvokeEitherExport",
+                "ReportExportServiceAuthorizationBoundaryTest#anotherVendorIdentityCannotSubstituteTheRequestedCashier",
+                persistedAnchor, gate);
+        }
+        String evidenceRow = matrixLines.stream()
+            .filter(line -> line.startsWith("| " + String.valueOf((char)96) + "EVID-070" + String.valueOf((char)96) + " |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing EVID-070 row"));
+        assertThat(evidenceRow).contains(gate, persistedAnchor);
+        String inventoryRow = Files.readAllLines(inventory).stream()
+            .filter(line -> line.startsWith("| ReportExportService |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing ReportExportService inventory row"));
+        assertThat(inventoryRow).contains(gate, persistedAnchor);
+    }
+
 }

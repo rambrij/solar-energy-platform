@@ -1124,6 +1124,8 @@ class ServiceBoundaryMethodInventoryTest {
         assertThat(matrix).isRegularFile();
 
         String source = Files.readString(testFile);
+
+
         List<String> rows = Files.readAllLines(matrix);
         int start = rows.indexOf("## 5. Method-level evidence crosswalk");
         int end = rows.indexOf("## 6. INV-SVC-008 method-level acceptance rules");
@@ -5650,7 +5652,26 @@ class ServiceBoundaryMethodInventoryTest {
         assertThat(productionRoot).isDirectory();
 
         String source = Files.readString(testFile);
-
+        Path operationGrantFile = testRoot.resolve(
+            "com/saumya/pos/checkout/CashierAndSalesReportServiceAuthorizationBoundaryTest.java");
+        assertThat(operationGrantFile).isRegularFile();
+        String operationGrantSource = Files.readString(operationGrantFile);
+        String salesIndependentGrantBody = referencedTestBody(operationGrantSource,
+            "salesReportRequiresEachOperationGrantIndependentlyBeforeAggregateReads");
+        String cashierIndependentGrantBody = referencedTestBody(operationGrantSource,
+            "cashierReportRequiresEachOperationGrantIndependentlyBeforeAggregateReads");
+        assertThat(salesIndependentGrantBody).contains(
+            "List.of(\"POS_VIEW\", \"POS_REPORT_VIEW\")",
+            "availablePermissions.remove(missingPermission)",
+            "service.report(ACTOR, null, null, \"ALL\")",
+            "verifyNoInteractions(reports)",
+            "assignmentChecks[0]");
+        assertThat(cashierIndependentGrantBody).contains(
+            "List.of(\"POS_VIEW\", \"POS_REPORT_VIEW\", \"POS_CASHIER_REPORT_VIEW\")",
+            "availablePermissions.remove(missingPermission)",
+            "service.report(ACTOR, null, null, 0, 20)",
+            "verifyNoInteractions(reports)",
+            "assignmentChecks[0]");
         String persistedSource = Files.readString(testRoot.resolve(
             "com/saumya/pos/RuntimeAuthorizationPersistedRoleTest.java"));
         String persistedReportSelectors = referencedTestBody(persistedSource,
@@ -5734,6 +5755,12 @@ class ServiceBoundaryMethodInventoryTest {
                 assertThat(cells[4]).contains(persistedSelectorName);
                 assertThat(cells[5]).contains("PERSISTED BRANCH/REGISTER SELECTOR");
             }
+            if (methodKey.equals("CashierSalesService#report")) {
+                assertThat(cells[4]).contains("CashierAndSalesReportServiceAuthorizationBoundaryTest#cashierReportRequiresEachOperationGrantIndependentlyBeforeAggregateReads");
+            }
+            if (methodKey.equals("SalesReportService#report")) {
+                assertThat(cells[4]).contains("CashierAndSalesReportServiceAuthorizationBoundaryTest#salesReportRequiresEachOperationGrantIndependentlyBeforeAggregateReads");
+            }
             assertThat(cells[5].trim())
                 .as("%s is a direct service denial, not a shared-reference substitute", methodKey)
                 .startsWith(tick + "DIRECT");
@@ -5782,9 +5809,13 @@ class ServiceBoundaryMethodInventoryTest {
                 .filter(line -> line.startsWith("| " + tick + evidenceId + tick + " |"))
                 .findFirst().orElseThrow(() -> new AssertionError("Missing " + evidenceId));
             assertThat(evidenceRow).contains(gateRef, "ReadOnlyServiceAuthorizationBoundaryTest#");
-            if (component.equals("CashierSalesService") || component.equals("SalesReportService")) {
-                assertThat(componentRow).contains(persistedSelectorName);
-                assertThat(evidenceRow).contains(persistedSelectorName);
+            if (component.equals("CashierSalesService")) {
+                assertThat(componentRow).contains(persistedSelectorName, "CashierAndSalesReportServiceAuthorizationBoundaryTest#cashierReportRequiresEachOperationGrantIndependentlyBeforeAggregateReads");
+                assertThat(evidenceRow).contains(persistedSelectorName, "CashierAndSalesReportServiceAuthorizationBoundaryTest#cashierReportRequiresEachOperationGrantIndependentlyBeforeAggregateReads");
+            }
+            if (component.equals("SalesReportService")) {
+                assertThat(componentRow).contains(persistedSelectorName, "CashierAndSalesReportServiceAuthorizationBoundaryTest#salesReportRequiresEachOperationGrantIndependentlyBeforeAggregateReads");
+                assertThat(evidenceRow).contains(persistedSelectorName, "CashierAndSalesReportServiceAuthorizationBoundaryTest#salesReportRequiresEachOperationGrantIndependentlyBeforeAggregateReads");
             }
         }
 
@@ -5809,7 +5840,13 @@ class ServiceBoundaryMethodInventoryTest {
         assertThat(salesAssignmentGuard).isGreaterThanOrEqualTo(0);
         assertThat(salesAssignmentGuard).isLessThan(salesReportService.indexOf("reports.orders("));
         assertThat(cashierReportService).contains("reports.headers(scope.tenant(), scope.branch()");
-        assertThat(salesReportService).contains("reports.orders(scope.tenant(),scope.branch(),channel");
+        assertThat(salesReportService).contains(
+            "@PreAuthorize(\"hasAuthority('POS_VIEW') and hasAuthority('POS_REPORT_VIEW')\")",
+            "retail.authorize(scope,username,\"POS_VIEW\",\"POS_REPORT_VIEW\")",
+            "reports.orders(scope.tenant(),scope.branch(),channel");
+        assertThat(cashierReportService).contains(
+            "@PreAuthorize(\"hasAuthority('POS_VIEW') and hasAuthority('POS_REPORT_VIEW') and hasAuthority('POS_CASHIER_REPORT_VIEW')\")",
+            "retail.authorize(scope,username,\"POS_VIEW\",\"POS_REPORT_VIEW\",\"POS_CASHIER_REPORT_VIEW\")");
         assertThat(cashierReportRepository).contains("o.tenantId=:tenant", "o.branchId=:branch");
         assertThat(salesReportRepository).contains("o.tenantId=:tenant", "o.branchId=:branch");
 

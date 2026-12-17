@@ -8437,6 +8437,11 @@ class RuntimeAuthorizationPersistedRoleTest {
         String managerToken=bearerToken(manager,managerPassword);
 
         // A register assignment follows branch ownership and must be revoked on transfer.
+        db.update("""
+            INSERT INTO pos_stock_locations(tenant_id,branch_id,stock_location_id,location_code,display_name,active)
+            VALUES(91001,91001,91001,'POS_DEFAULT','Branch transfer Branch A POS',TRUE),
+                  (91001,91003,91003,'POS_DEFAULT','Branch transfer Branch B POS',TRUE)
+            """);
         db.update("INSERT INTO registers(id,tenant_id,branch_id) VALUES(910910017,91001,91001)");
         db.update("""
             INSERT INTO employee_register_assignments(tenant_id,branch_id,username,register_id,active,assigned_by)

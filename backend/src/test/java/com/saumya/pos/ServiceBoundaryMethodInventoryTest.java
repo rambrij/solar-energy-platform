@@ -1347,7 +1347,7 @@ class ServiceBoundaryMethodInventoryTest {
             "View-only actor cannot change branch", "Approved employee branch transfer",
             "status().isForbidden()", "status().isOk()",
             "/api/v1/vendor/inventory/warehouses", "X-Tenant-ID", "X-Branch-ID",
-            "ROLE_ASSIGNMENT_REVOKED_ON_BRANCH_CHANGE",
+            "INSERT INTO pos_stock_locations", "REGISTER_ASSIGNMENT_REVOKED_ON_BRANCH_CHANGE",
             "REGISTER_ASSIGNMENT_REVOKED_ON_BRANCH_CHANGE");
         String branchTransferAnchor = "RuntimeAuthorizationPersistedRoleTest#persistedVendorEmployeeBranchTransferRebindsSameBearerAndInvalidatesOldBranchResources";
         String updateBranchRow = rows.stream()

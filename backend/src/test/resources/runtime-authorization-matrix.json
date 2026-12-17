@@ -2861,6 +2861,36 @@
       "test": "RuntimeAuthorizationPersistedRoleTest#persistedRoleIsBoundToSameTenantBranchAndAssignedRegisterResources",
       "assertion": "The Branch B employee with the same persisted view-only role cannot receive stock despite forged branch/tenant headers.",
       "sideEffect": "inventory_receipts row count remains unchanged; no stock receive is committed."
+    },
+    {
+      "id": "GAP01-STOCK-RECEIPT-BRANCH-A-ROLE-REVOKED-DENIED",
+      "actor": "VIEW_ONLY",
+      "endpoint": "GET /api/v1/vendor/inventory/receipts?productId={id}",
+      "permission": "INVENTORY_VIEW",
+      "scope": "TENANT_91001_BRANCH_91001_SHARED_ROLE_ID_EMPLOYEE_ASSIGNMENT_REVOKED",
+      "expected": 403,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedRoleIsBoundToSameTenantBranchAndAssignedRegisterResources",
+      "assertion": "The same Branch A bearer loses receipt-list access when only its persisted role assignment is removed; no other employee assignment or the shared role grants are changed."
+    },
+    {
+      "id": "GAP01-STOCK-RECEIPT-BRANCH-B-ROLE-REMAINS-AUTHORIZED",
+      "actor": "SAME_TENANT_OTHER_BRANCH",
+      "endpoint": "GET /api/v1/vendor/inventory/receipts?productId={id}",
+      "permission": "INVENTORY_VIEW",
+      "scope": "TENANT_91001_BRANCH_91003_SHARED_ROLE_ID_BRANCH_ASSIGNMENT_REMAINS_ACTIVE",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedRoleIsBoundToSameTenantBranchAndAssignedRegisterResources",
+      "assertion": "While Branch A's role assignment is revoked, the Branch B peer sharing the same role ID remains authorized and receives only its own receipt despite forged tenant/branch headers."
+    },
+    {
+      "id": "GAP01-STOCK-RECEIPT-BRANCH-A-ROLE-RESTORED",
+      "actor": "VIEW_ONLY",
+      "endpoint": "GET /api/v1/vendor/inventory/receipts?productId={id}",
+      "permission": "INVENTORY_VIEW",
+      "scope": "TENANT_91001_BRANCH_91001_SHARED_ROLE_ID_EMPLOYEE_ASSIGNMENT_RESTORED",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedRoleIsBoundToSameTenantBranchAndAssignedRegisterResources",
+      "assertion": "Restoring Branch A's assignment restores the same bearer; its receipt selector again returns only the Branch A receipt and never the Branch B receipt."
     }
   ],
   "notApplicableResources": [

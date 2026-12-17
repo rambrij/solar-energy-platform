@@ -7531,4 +7531,80 @@ class ServiceBoundaryMethodInventoryTest {
     }
 
 
+
+    @Test
+    void promotionHistoryMethodPairsIndependentGrantsWithActorDenialAndNoReads() throws Exception {
+        Path inventory = locateInventory();
+        Path repositoryRoot = inventory.getParent().getParent().getParent();
+        Path testRoot = repositoryRoot.resolve("backend/src/test/java");
+        Path boundaryFile = testRoot.resolve(
+            "com/saumya/pos/catalog/PromotionHistoryServiceAuthorizationBoundaryTest.java");
+        Path serviceFile = repositoryRoot.resolve(
+            "backend/src/main/java/com/saumya/pos/catalog/PromotionHistoryService.java");
+        Path matrix = inventory.getParent().resolve("GAP-01_AUTHORIZATION_MATRIX.md");
+        assertThat(boundaryFile).isRegularFile();
+        assertThat(serviceFile).isRegularFile();
+        assertThat(matrix).isRegularFile();
+
+        String boundary = Files.readString(boundaryFile);
+        String independent = referencedTestBody(boundary,
+            "everyRequiredPromotionHistoryPermissionIsIndependentlyMandatoryBeforeProductOrAuditQueries");
+        String customer = referencedTestBody(boundary,
+            "customerActorWithForgedPromotionReadGrantsIsDeniedBeforeProductOrAuditQueries");
+        assertThat(independent).contains(
+            "List.of(\"POS_VIEW\", \"CATALOG_PROMOTION_MANAGE\", \"POS_DISCOUNT_APPROVE\")",
+            "grants.remove(missingPermission)",
+            "service.history(7L, 101L, 0, 20)",
+            "verifyNoInteractions(products, audit)");
+        assertThat(customer).contains(
+            "customer@example.test",
+            "POS_VIEW", "CATALOG_PROMOTION_MANAGE", "POS_DISCOUNT_APPROVE",
+            "service.history(7L, 101L, 0, 20)",
+            "verifyNoInteractions(products, audit)");
+
+        String implementation = Files.readString(serviceFile);
+        int method = implementation.indexOf("public History history(");
+        int guard = implementation.indexOf("context.requirePermissions(", method);
+        int productRead = implementation.indexOf("products.findByTenantIdAndId(tenant,product)", method);
+        int auditRead = implementation.indexOf("audit.history(tenant,product,PageRequest.of(tenant,product", method);
+        if (auditRead < 0) auditRead = implementation.indexOf("audit.history(tenant,product,PageRequest.of(page,size))", method);
+        assertThat(method).isGreaterThanOrEqualTo(0);
+        assertThat(guard).isGreaterThan(method);
+        assertThat(productRead).isGreaterThan(guard);
+        assertThat(auditRead).isGreaterThan(productRead);
+        assertThat(implementation).contains(
+            "@PreAuthorize(\"hasAuthority('POS_VIEW') and hasAuthority('CATALOG_PROMOTION_MANAGE') and hasAuthority('POS_DISCOUNT_APPROVE')\")");
+
+        List<String> matrixRows = Files.readAllLines(matrix);
+        int start = matrixRows.indexOf("## 5. Method-level evidence crosswalk");
+        int end = matrixRows.indexOf("## 6. INV-SVC-008 method-level acceptance rules");
+        assertThat(start).isGreaterThanOrEqualTo(0);
+        assertThat(end).isGreaterThan(start);
+        String tick = String.valueOf((char) 96);
+        String methodRow = matrixRows.subList(start, end).stream()
+            .filter(line -> line.startsWith("| " + tick + "PromotionHistoryService#history" + tick))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing PromotionHistoryService#history row"));
+        String gateAnchor = "ServiceBoundaryMethodInventoryTest#promotionHistoryMethodPairsIndependentGrantsWithActorDenialAndNoReads";
+        assertThat(methodRow).contains(
+            "PromotionHistoryServiceAuthorizationBoundaryTest#everyRequiredPromotionHistoryPermissionIsIndependentlyMandatoryBeforeProductOrAuditQueries",
+            "PromotionHistoryServiceAuthorizationBoundaryTest#customerActorWithForgedPromotionReadGrantsIsDeniedBeforeProductOrAuditQueries",
+            gateAnchor,
+            "INDEPENDENT GRANT");
+        String evidenceRow = matrixRows.stream()
+            .filter(line -> line.startsWith("| " + tick + "EVID-019" + tick))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing EVID-019 evidence row"));
+        assertThat(evidenceRow).contains(
+            "PromotionHistoryServiceAuthorizationBoundaryTest#everyRequiredPromotionHistoryPermissionIsIndependentlyMandatoryBeforeProductOrAuditQueries",
+            "PromotionHistoryServiceAuthorizationBoundaryTest#customerActorWithForgedPromotionReadGrantsIsDeniedBeforeProductOrAuditQueries",
+            gateAnchor);
+
+        String inventoryRow = Files.readAllLines(inventory).stream()
+            .filter(line -> line.startsWith("| PromotionHistoryService |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing PromotionHistoryService inventory row"));
+        assertThat(inventoryRow).contains(
+            "PromotionHistoryServiceAuthorizationBoundaryTest#everyRequiredPromotionHistoryPermissionIsIndependentlyMandatoryBeforeProductOrAuditQueries",
+            "PromotionHistoryServiceAuthorizationBoundaryTest#customerActorWithForgedPromotionReadGrantsIsDeniedBeforeProductOrAuditQueries",
+            gateAnchor);
+    }
+
 }

@@ -404,6 +404,57 @@ class RuntimeAuthorizationPersistedRoleTest {
         assertThat(branchBReceipts.toString()).contains("Branch B confidential receipt")
             .doesNotContain("runtime-stock-receipt-branch-a", "Branch A inventory receipt");
 
+        // Assignment lifecycle is independent of the shared role definition:
+        // revoke only Branch A's assignment, keep Branch B's same-role peer active,
+        // then restore Branch A and re-use the original bearer.
+        int revokedBranchARoleAssignment = db.update("""
+            DELETE FROM employee_role_assignments
+            WHERE tenant_id=91001 AND branch_id=91001 AND username=?
+              AND role_id=? AND active=TRUE
+            """, sameRoleBranchAUser, branchRoleId);
+        assertThat(revokedBranchARoleAssignment).isEqualTo(1);
+        try {
+            mvc.perform(get("/api/v1/vendor/inventory/receipts")
+                    .param("productId", Long.toString(receiptProductId))
+                    .header("Authorization", "Bearer " + sameRoleBranchAToken)
+                    .header("X-Tenant-ID", "91002").header("X-Branch-ID", "91003"))
+                .andExpect(status().isForbidden());
+
+            JsonNode branchBWhileBranchARoleRevoked = json.readTree(mvc.perform(
+                    get("/api/v1/vendor/inventory/receipts")
+                        .param("productId", Long.toString(receiptProductId))
+                        .header("Authorization", "Bearer " + secondBranchToken)
+                        .header("X-Tenant-ID", "91002").header("X-Branch-ID", "91001"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+            assertThat(branchBWhileBranchARoleRevoked.path("items")).hasSize(1);
+            assertThat(branchBWhileBranchARoleRevoked.path("items").get(0).path("id").asText())
+                .isEqualTo("runtime-stock-receipt-branch-b");
+            assertThat(branchBWhileBranchARoleRevoked.toString())
+                .doesNotContain("runtime-stock-receipt-branch-a", "Branch A inventory receipt");
+        } finally {
+            int restoredBranchARoleAssignment = db.update("""
+                INSERT INTO employee_role_assignments(
+                    tenant_id,branch_id,username,role_id,active,assigned_by
+                ) VALUES(91001,91001,?,?,TRUE,?)
+                """, sameRoleBranchAUser, branchRoleId, USER);
+            assertThat(restoredBranchARoleAssignment).isEqualTo(1);
+        }
+
+        JsonNode branchAReceiptsAfterRoleRestore = json.readTree(mvc.perform(
+                get("/api/v1/vendor/inventory/receipts")
+                    .param("productId", Long.toString(receiptProductId))
+                    .header("Authorization", "Bearer " + sameRoleBranchAToken)
+                    .header("X-Tenant-ID", "91002").header("X-Branch-ID", "91003"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(branchAReceiptsAfterRoleRestore.path("items")).hasSize(1);
+        assertThat(branchAReceiptsAfterRoleRestore.path("items").get(0).path("id").asText())
+            .isEqualTo("runtime-stock-receipt-branch-a");
+        assertThat(branchAReceiptsAfterRoleRestore.toString()).contains("Branch A inventory receipt")
+            .doesNotContain("runtime-stock-receipt-branch-b", "Branch B confidential receipt");
+        assertThat(db.queryForList(
+            "SELECT permission FROM vendor_role_permissions WHERE tenant_id=91001 AND role_id=? ORDER BY permission",
+            String.class, branchRoleId)).containsExactly("INVENTORY_VIEW", "POS_VIEW");
+
         long stockReceiptsBeforeDeniedMutation = db.queryForObject(
             "SELECT COUNT(*) FROM inventory_receipts WHERE tenant_id=91001", Long.class);
         String viewOnlyReceiptCommand = json.writeValueAsString(Map.of(

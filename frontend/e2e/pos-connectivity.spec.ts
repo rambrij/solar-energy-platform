@@ -5,7 +5,7 @@ import { createStockedProduct, openOrResume, openWorkspaceLink } from './pos-fix
 
 const pos = '/api/v1/vendor/pos';
 
-test('POS-011 and POS-026 recover the original paid receipt after lost or mismatched responses', async ({ page }) => {
+test('POS-011, POS-026 and POS-027 recover and reprint the original receipt and tax invoice', async ({ page }) => {
   const admin = await signIn(page, demo.vendorAdmin.username, demo.vendorAdmin.password);
   const employees = await apiAs(page, admin, '/api/v1/vendor/employees');
   expect(employees.status).toBe(200);
@@ -30,6 +30,7 @@ test('POS-011 and POS-026 recover the original paid receipt after lost or mismat
   await scanner.press('Enter');
   await expect(page.getByText('Added ' + product.name, { exact: true })).toBeVisible();
   await openWorkspaceLink(page, 'Current Bill');
+  await page.getByLabel('Request tax invoice').check();
   await page.getByLabel('Cash received', { exact: true }).fill('12');
 
   const sent: { key: string | undefined; body: unknown }[] = [];
@@ -98,5 +99,20 @@ test('POS-011 and POS-026 recover the original paid receipt after lost or mismat
   await expect(receipt.getByRole('heading', { name: 'Receipt ' + savedReceipt.body.branch_id + '/' + committed!.receipt_number })).toBeVisible();
   await expect(receipt.getByText(committed!.id, { exact: true })).toBeVisible();
   await expect(receipt.getByRole('region', { name: 'Confirmed sale tenders' })).toContainText('CASH');
+  const invoice = savedReceipt.body.invoices[0];
+  expect(invoice.invoice_number).toBeTruthy();
+  expect(invoice.issued_at).toBeTruthy();
+  const printCopy = receipt.getByRole('button', { name: 'Reprint copy', exact: true });
+  const reprint = page.waitForResponse(response =>
+    response.url().endsWith(receiptPath + '/reprint') && response.request().method() === 'POST');
+  await printCopy.click();
+  const copied = await reprint;
+  expect(copied.status(), await copied.text()).toBe(200);
+  expect(await copied.json()).toEqual({ ...savedReceipt.body, copy: true });
+  await expect(receipt.getByRole('heading', { name: 'COPY · Receipt ' + savedReceipt.body.branch_id + '/' + committed!.receipt_number })).toBeVisible();
+  const invoiceCopy = receipt.getByRole('region', { name: 'Linked tax invoices' });
+  await expect(invoiceCopy.getByText('COPY · Tax invoice ' + invoice.invoice_number, { exact: false })).toBeVisible();
+  await expect(invoiceCopy.locator('time')).toHaveAttribute('datetime', new Date(invoice.issued_at).toISOString());
+  expect((await apiAs(page, admin, receiptPath)).body).toEqual(savedReceipt.body);
   expect(sent).toHaveLength(4);
 });

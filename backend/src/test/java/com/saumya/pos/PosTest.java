@@ -1231,8 +1231,18 @@ class PosTest {
   update("UPDATE tenants SET name='Renamed' WHERE id=1");
   assertThat(db.queryForObject("SELECT seller_name FROM vendor_invoices",String.class)).isEqualTo("Vendor A");
   assertThat(((List<?>)receipt.get("invoices"))).hasSize(1);
-  as("alice", () -> checkout.cashSale(a.cashier(),"invoice-1",sale(1,"110")));
+  String id=(String)receipt.get("id");
+  for(int copyIndex=0;copyIndex<2;copyIndex++){
+   var copy=receiptReader.reprint(a,id);
+   assertThat(copy.get("copy")).isEqualTo(true);
+   assertThat(copy.get("receipt_number")).isEqualTo(receipt.get("receipt_number"));
+   assertThat(copy.get("issued_at")).isEqualTo(receipt.get("issued_at"));
+   assertThat(copy.get("invoices")).isEqualTo(receipt.get("invoices"));
+  }
+  assertThat(db.queryForObject("SELECT COUNT(*) FROM pos_audit WHERE tenant_id=1 AND resource_id=? AND actor='alice' AND action='RECEIPT_REPRINT'",Integer.class,id)).isEqualTo(2);
+  assertThat(db.queryForObject("SELECT COUNT(*) FROM orders",Integer.class)).isEqualTo(1);
   assertThat(db.queryForObject("SELECT COUNT(*) FROM vendor_invoices",Integer.class)).isEqualTo(1);
+  assertThat(db.queryForObject("SELECT receipt_sequence FROM branches WHERE id=1",Long.class)).isEqualTo(1);
  }
  @Test void concurrentSalesCannotOversell() throws Exception {
   try(var pool=Executors.newFixedThreadPool(2)) {

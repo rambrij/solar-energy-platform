@@ -164,11 +164,13 @@ it('does not add a partial barcode match and blocks invalid bill quantities', as
  expect((screen.getByText('Complete cash sale') as HTMLButtonElement).disabled).toBe(true); expect((screen.getByText('Reserve walk-in sale without payment') as HTMLButtonElement).disabled).toBe(true);
 });
 it('prints only after an audited copy response and keeps the saved receipt identity', async () => {
- retailMock(); const receipt = { id: 'order-1', branch_id: 1, receipt_number: 1, total: 99, cash_received: 100, change_given: 1, tax_invoice: false, items: [{ name: 'Panel', quantity: 1, price: 90, tax: 9, tax_rate: 10, total: 99, discount: 10 }], invoices: [] };
+ retailMock(); const receipt = { id: 'order-1', branch_id: 1, receipt_number: 1, total: 99, cash_received: 100, change_given: 1, tax_invoice: false, items: [{ name: 'Panel', quantity: 1, price: 90, tax: 9, tax_rate: 10, total: 99, discount: 10 }], invoices: [{ invoice_number: 'INV-1-1', seller_name: 'Seller', outlet_name: 'Outlet', issued_at: '2026-11-01T00:00:00Z' }] };
  const original = vi.mocked(api).getMockImplementation()!;
- mockBackend(async (path, body, key) => path === '/sales' ? receipt : path === '/receipts/order-1/reprint' ? { ...receipt, copy: true } : original(path, body, key));
+ let wrongInvoice = true;
+ mockBackend(async (path, body, key) => path === '/sales' ? receipt : path === '/receipts/order-1/reprint' ? { ...receipt, copy: true, invoices: wrongInvoice ? [{ ...receipt.invoices[0], invoice_number: 'INV-1-2' }] : receipt.invoices } : original(path, body, key));
  const print = vi.spyOn(window, 'print').mockImplementation(() => {}); render(<App/>); fireEvent.click(await screen.findByText('Add Panel'));visitPos('/vendor/pos/current-sale');await screen.findByLabelText('Cash received'); fireEvent.change(screen.getByLabelText('Cash received'), { target: { value: '100' } }); fireEvent.click(screen.getByText('Complete cash sale'));
- fireEvent.click(await screen.findByText('Print receipt copy')); await waitFor(() => expect(print).toHaveBeenCalledOnce()); expect(api).toHaveBeenCalledWith('/receipts/order-1/reprint', {}); expect(screen.getByText('COPY · Receipt 1/1')).toBeTruthy();
+ fireEvent.click(await screen.findByText('Print receipt copy')); await screen.findByText(/Reprint response did not match/); expect(print).not.toHaveBeenCalled();
+ wrongInvoice = false; fireEvent.click(screen.getByText('Print receipt copy')); await waitFor(() => expect(print).toHaveBeenCalledOnce()); expect(api).toHaveBeenCalledWith('/receipts/order-1/reprint', {}); expect(screen.getByText('COPY · Receipt 1/1')).toBeTruthy();
 });
 
 it('can finalize an owned reservation after its hold reduces free catalogue stock to zero', async () => {

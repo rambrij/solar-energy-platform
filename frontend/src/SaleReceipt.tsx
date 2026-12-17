@@ -19,6 +19,15 @@ export default function SaleReceipt({receipt,error,children}:{receipt:Receipt;er
    <div><dt>Return credit</dt><dd>{money(receipt.exchange_credit??0)}</dd></div>
    <div><dt>{difference>0?'Mock collection':difference<0?'Mock refund':'Price difference'}</dt><dd>{money(Math.abs(difference))}</dd></div>
   </dl>:<dl className="receipt-tender"><div className="receipt-total"><dt>Total paid</dt><dd>{money(receipt.total)}</dd></div><div><dt>Cash received</dt><dd>{money(receipt.cash_received)}</dd></div><div><dt>Change given</dt><dd>{money(receipt.change_given)}</dd></div></dl>}
- {receipt.invoices.length>0?<section className="receipt-invoices" aria-label="Linked tax invoices"><h3>Linked tax invoice</h3>{receipt.invoices.map(invoice=><p key={invoice.invoice_number}>Tax invoice {invoice.invoice_number} · {invoice.seller_name} · {invoice.outlet_name}</p>)}</section>:<p className="receipt-note">No tax invoice is linked to this receipt. Tax-invoice requirements remain governed by approved vendor configuration.</p>}
+ {receipt.invoices.length>0?<section className="receipt-invoices" aria-label="Linked tax invoices">
+   <h3>{receipt.copy?'Linked tax invoice copy':'Linked tax invoice'}</h3>
+   {receipt.invoices.map(invoice=>{
+     const issuedAt=invoice.issued_at==null?null:new Date(invoice.issued_at);
+     return <div key={invoice.invoice_number}>
+       <p>{receipt.copy?'COPY · ':''}Tax invoice {invoice.invoice_number} · {invoice.seller_name} · {invoice.outlet_name}</p>
+       {issuedAt&&!Number.isNaN(issuedAt.getTime())&&<p>Invoice issued <time dateTime={issuedAt.toISOString()}>{issuedAt.toLocaleString()}</time></p>}
+     </div>;
+   })}
+ </section>:<p className="receipt-note">No tax invoice is linked to this receipt. Tax-invoice requirements remain governed by approved vendor configuration.</p>}
  {(!seller||!outlet)&&<p className="receipt-note">Historical seller/outlet identity is incomplete. Current vendor names are not substituted into old receipts.</p>}<p className="receipt-note">Amounts are saved sale facts. Promotion discounts are already included in unit prices and totals. A copy retains the original receipt identity; generating or opening print does not prove physical printing.</p><div className="receipt-actions">{children}</div></section>;
 }

@@ -153,6 +153,28 @@ export default function App() {
     setProducts(previous=>[...previous.filter(item=>item.id!==product.id),product]);
     setCart(previous=>({...previous,[product.id]:Math.min(maximum,(previous[product.id]??0)+1)}));return true;
   }
+  async function reprintReceipt(original: Receipt, print: boolean) {
+    setBusy(true);
+    try {
+      const copy = await api(`/receipts/${encodeURIComponent(original.id)}/reprint`, {});
+      if (!hasIssuedPosReceipt(copy) || copy.copy !== true || copy.id !== original.id ||
+          copy.branch_id !== original.branch_id || copy.receipt_number !== original.receipt_number ||
+          copy.issued_at !== original.issued_at || copy.invoices.length !== original.invoices.length ||
+          copy.invoices.some((invoice, index) => {
+            const saved = original.invoices[index];
+            return !invoice || invoice.invoice_number !== saved.invoice_number || invoice.issued_at !== saved.issued_at;
+          })) {
+        throw new Error('Reprint response did not match the original receipt and invoice. Retry the copy.');
+      }
+      displayReceipt(copy);
+      setReceiptError('');
+      if (print) setPrintRequested(true);
+    } catch (error) {
+      setReceiptError((error as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
   useEffect(()=>{if(printRequested&&receipt?.copy){printDocument('sale');setPrintRequested(false);}},[printRequested,receipt]);
   function displayReceipt(value:Receipt){setReceipt(value);setReceiptError('');navigateWorkspace('pos','sale-receipt');}
   async function checkout() {
@@ -193,7 +215,7 @@ export default function App() {
       </div></RouteOutlet>{sessionState!=='OPEN'&&<button disabled={refundPending||busy||!!pending||movementPending||closePending||reservedBlocked} onClick={()=>{sessionStorage.removeItem('pos-session-v1');setSession('');setError('');}}>Choose another session</button>}
     </>}
     </>}
-    {receipt && <RouteOutlet id="sale-receipt" mode="pos"><SaleReceipt receipt={receipt} error={receiptError}>{canReprintReceipt&&<button disabled={busy} onClick={async()=>{setBusy(true);try{displayReceipt(await api(`/receipts/${receipt.id}/reprint`,{}));setReceiptError('');}catch(e){setReceiptError((e as Error).message);}finally{setBusy(false);}}}>Reprint copy</button>}{account?.permissions.includes('POS_RETURN_CREATE') && <button className="secondary" disabled={busy} onClick={()=>startReturn(receipt.id)}>Start a stock return</button>}{canReprintReceipt&&<button className="print-receipt" disabled={busy} onClick={async()=>{setBusy(true);try{displayReceipt(await api(`/receipts/${receipt.id}/reprint`,{}));setReceiptError('');setPrintRequested(true);}catch(e){setReceiptError((e as Error).message);}finally{setBusy(false);}}}>Print receipt copy</button>}<ReceiptPdfCopy orderId={receipt.id} disabled={busy}/></SaleReceipt></RouteOutlet>}
+    {receipt && <RouteOutlet id="sale-receipt" mode="pos"><SaleReceipt receipt={receipt} error={receiptError}>{canReprintReceipt&&<button disabled={busy} onClick={()=>void reprintReceipt(receipt,false)}>Reprint copy</button>}{account?.permissions.includes('POS_RETURN_CREATE') && <button className="secondary" disabled={busy} onClick={()=>startReturn(receipt.id)}>Start a stock return</button>}{canReprintReceipt&&<button className="print-receipt" disabled={busy} onClick={()=>void reprintReceipt(receipt,true)}>Print receipt copy</button>}<ReceiptPdfCopy orderId={receipt.id} disabled={busy}/></SaleReceipt></RouteOutlet>}
     <RouteOutlet id="order-history" mode="pos"><OrderHistory mode="pos" onReturn={has('POS_RETURN_CREATE')?startReturn:undefined} onReceipt={has('POS_RECEIPT_VIEW')?value=>{displayReceipt(value);navigateWorkspace('pos','sale-receipt');}:undefined}/></RouteOutlet>
     <RouteOutlet id="pos-returns" mode="pos"><PosReturns session={session} sessionState={sessionState} disabled={refundPending||busy||!!pending||movementPending||closePending} initialOrderId={returnOrderId} refundedReturnId={refundReceipt?.returnId} recordedRefundStatus={refundReceipt?.status} onStockChange={()=>{setCatalogueRevision(value=>value+1);}}/></RouteOutlet>
     <RouteOutlet id="cash-refunds" mode="pos"><>

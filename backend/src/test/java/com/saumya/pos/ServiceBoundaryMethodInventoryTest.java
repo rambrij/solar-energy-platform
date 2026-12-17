@@ -7733,7 +7733,6 @@ class ServiceBoundaryMethodInventoryTest {
         assertThat(matrix).isRegularFile();
 
         String boundary = Files.readString(boundaryFile);
-        String controller = Files.readString(controllerFile);
         String independent = referencedTestBody(boundary,
             "everyRequiredPromotionHistoryPermissionIsIndependentlyMandatoryBeforeProductOrAuditQueries");
         String customer = referencedTestBody(boundary,
@@ -8057,6 +8056,7 @@ class ServiceBoundaryMethodInventoryTest {
         assertThat(matrix).isRegularFile();
 
         String boundary = Files.readString(boundaryFile);
+        String controller = Files.readString(controllerFile);
         String salesDenial = referencedTestBody(boundary,
             "everySalesExportGrantIsRequiredBeforeReportOrAuditAccess");
         String refundDenial = referencedTestBody(boundary,

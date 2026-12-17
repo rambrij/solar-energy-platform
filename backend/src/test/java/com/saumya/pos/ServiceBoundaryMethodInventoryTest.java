@@ -8141,13 +8141,27 @@ class ServiceBoundaryMethodInventoryTest {
             "branch_id=91001 AND actor=?",
             "branch_id=91003");
 
+        String persistedRefundBranch = referencedTestBody(persistedSource,
+            "persistedCashRefundSelectorsAndHistoryStayInsideAssignedBranch");
+        assertThat(persistedRefundBranch).contains(
+            "DELETE FROM employee_register_assignments",
+            "removedBranchARegisterAssignment",
+            "branchBWhileBranchARegisterRevoked",
+            "permission='POS_REFUND_VIEW'",
+            "branchBExportResponse",
+            "branchBExportId",
+            "report_export_audit",
+            "andExpect(status().isForbidden())");
+
         List<String> matrixLines = Files.readAllLines(matrix);
         int start = matrixLines.indexOf("## 5. Method-level evidence crosswalk");
         int end = matrixLines.indexOf("## 6. INV-SVC-008 method-level acceptance rules");
         assertThat(start).isGreaterThanOrEqualTo(0);
         assertThat(end).isGreaterThan(start);
-        String persistedAnchor =
+        String persistedSalesAnchor =
             "RuntimeAuthorizationPersistedRoleTest#persistedSalesExportContainsOnlyTheAuthenticatedBranchAndWritesScopedAudit";
+        String persistedRefundAnchor =
+            "RuntimeAuthorizationPersistedRoleTest#persistedCashRefundSelectorsAndHistoryStayInsideAssignedBranch";
         for (String methodName : List.of("sales", "refunds")) {
             String key = "ReportExportService#" + methodName;
             String row = matrixLines.subList(start, end).stream()
@@ -8158,16 +8172,21 @@ class ServiceBoundaryMethodInventoryTest {
                 "ReportExportServiceAuthorizationBoundaryTest#everyCashRefundExportGrantIsRequiredBeforeRefundReportOrAuditAccess",
                 "ReportExportServiceAuthorizationBoundaryTest#customerActorWithForgedExportGrantsCannotInvokeEitherExport",
                 "ReportExportServiceAuthorizationBoundaryTest#anotherVendorIdentityCannotSubstituteTheRequestedCashier",
-                persistedAnchor, gate);
+                gate);
+            if ("sales".equals(methodName)) {
+                assertThat(row).contains(persistedSalesAnchor);
+            } else {
+                assertThat(row).contains(persistedRefundAnchor);
+            }
         }
         String evidenceRow = matrixLines.stream()
             .filter(line -> line.startsWith("| " + String.valueOf((char)96) + "EVID-070" + String.valueOf((char)96) + " |"))
             .findFirst().orElseThrow(() -> new AssertionError("Missing EVID-070 row"));
-        assertThat(evidenceRow).contains(gate, persistedAnchor);
+        assertThat(evidenceRow).contains(gate, persistedSalesAnchor, persistedRefundAnchor);
         String inventoryRow = Files.readAllLines(inventory).stream()
             .filter(line -> line.startsWith("| ReportExportService |"))
             .findFirst().orElseThrow(() -> new AssertionError("Missing ReportExportService inventory row"));
-        assertThat(inventoryRow).contains(gate, persistedAnchor);
+        assertThat(inventoryRow).contains(gate, persistedSalesAnchor, persistedRefundAnchor);
     }
 
 }

@@ -3043,11 +3043,93 @@ class RuntimeAuthorizationPersistedRoleTest {
         assertThat(branchBReport.path("totals").path("tax").decimalValue()).isEqualByComparingTo("90.00");
         assertThat(branchBReport.toString()).doesNotContain(refundA, returnA, orderA, "110.00", USER);
 
+
         String exportRequest = json.writeValueAsString(Map.of(
             "from", queryDay.toString(),
             "to", queryDay.toString(),
             "reason", "Persisted branch-scoped cash-refund export regression"
         ));
+        Integer refundExportAuditRowsBeforeLifecycle = db.queryForObject("""
+            SELECT COUNT(*) FROM report_export_audit
+            WHERE tenant_id=91001 AND report_kind='CASH_REFUNDS' AND actor IN (?,?)
+            """, Integer.class, USER, cashierB);
+
+        // Removing only Branch A's register assignment must deny the same
+        // already-issued bearer while a same-role Branch B peer remains scoped.
+        int removedBranchARegisterAssignment = db.update("""
+            DELETE FROM employee_register_assignments
+            WHERE tenant_id=91001 AND branch_id=91001 AND username=? AND register_id=914101
+            """, USER);
+        assertThat(removedBranchARegisterAssignment).isEqualTo(1);
+        mvc.perform(post("/api/v1/vendor/pos/reports/cash-refunds/export").with(csrf())
+                .header("Authorization", "Bearer " + token)
+                .header("X-Tenant-ID", "91002").header("X-Branch-ID", "91003")
+                .contentType(APPLICATION_JSON).content(exportRequest))
+            .andExpect(status().isForbidden());
+
+        var branchBWhileBranchARegisterRevoked = mvc.perform(
+                post("/api/v1/vendor/pos/reports/cash-refunds/export").with(csrf())
+                    .header("Authorization", "Bearer " + branchBToken)
+                    .header("X-Tenant-ID", "91002").header("X-Branch-ID", "91001")
+                    .contentType(APPLICATION_JSON).content(exportRequest))
+            .andExpect(status().isOk()).andReturn().getResponse();
+        String branchBWhileBranchARegisterRevokedId =
+            branchBWhileBranchARegisterRevoked.getHeader("X-Export-Reference");
+        String branchBWhileBranchARegisterRevokedCsv =
+            branchBWhileBranchARegisterRevoked.getContentAsString();
+        assertThat(branchBWhileBranchARegisterRevokedId).isNotBlank();
+        assertThat(branchBWhileBranchARegisterRevoked.getHeader("X-Export-Row-Count")).isEqualTo("3");
+        assertThat(branchBWhileBranchARegisterRevokedCsv)
+            .contains("990.00", "91003", "CASH_ONLY")
+            .doesNotContain("110.00", "91001", orderA, USER);
+        assertThat(db.queryForObject("""
+            SELECT COUNT(*) FROM report_export_audit
+            WHERE id=? AND tenant_id=91001 AND branch_id=91003 AND actor=?
+              AND report_kind='CASH_REFUNDS' AND channel='CASH_ONLY' AND row_count=3
+            """, Integer.class, branchBWhileBranchARegisterRevokedId, cashierB)).isEqualTo(1);
+        assertThat(db.queryForObject("""
+            SELECT COUNT(*) FROM report_export_audit
+            WHERE id=? AND tenant_id=91001 AND branch_id=91001
+            """, Integer.class, branchBWhileBranchARegisterRevokedId)).isZero();
+        assertThat(db.queryForObject("""
+            SELECT COUNT(*) FROM report_export_audit
+            WHERE tenant_id=91001 AND report_kind='CASH_REFUNDS' AND actor IN (?,?)
+            """, Integer.class, USER, cashierB))
+            .isEqualTo(refundExportAuditRowsBeforeLifecycle + 1);
+
+        // Restore only Branch A's assignment before testing the operation grant.
+        db.update("""
+            INSERT INTO employee_register_assignments
+                (tenant_id,branch_id,username,register_id,active,assigned_by)
+            VALUES(91001,91001,?,914101,TRUE,?)
+            """, USER, USER);
+
+        int removedRefundViewGrant = db.update("""
+            DELETE FROM vendor_role_permissions
+            WHERE tenant_id=91001 AND role_id=? AND permission='POS_REFUND_VIEW'
+            """, roleId);
+        assertThat(removedRefundViewGrant).isEqualTo(1);
+        mvc.perform(post("/api/v1/vendor/pos/reports/cash-refunds/export").with(csrf())
+                .header("Authorization", "Bearer " + token)
+                .header("X-Tenant-ID", "91002").header("X-Branch-ID", "91003")
+                .contentType(APPLICATION_JSON).content(exportRequest))
+            .andExpect(status().isForbidden());
+        mvc.perform(post("/api/v1/vendor/pos/reports/cash-refunds/export").with(csrf())
+                .header("Authorization", "Bearer " + branchBToken)
+                .header("X-Tenant-ID", "91002").header("X-Branch-ID", "91001")
+                .contentType(APPLICATION_JSON).content(exportRequest))
+            .andExpect(status().isForbidden());
+        assertThat(db.queryForObject("""
+            SELECT COUNT(*) FROM report_export_audit
+            WHERE tenant_id=91001 AND report_kind='CASH_REFUNDS' AND actor IN (?,?)
+            """, Integer.class, USER, cashierB))
+            .isEqualTo(refundExportAuditRowsBeforeLifecycle + 1);
+
+        db.update("""
+            INSERT INTO vendor_role_permissions(tenant_id,role_id,permission,created_by)
+            VALUES(91001,?,'POS_REFUND_VIEW',?)
+            """, roleId, USER);
+
         var exportResponse = mvc.perform(post("/api/v1/vendor/pos/reports/cash-refunds/export").with(csrf())
                 .header("Authorization", "Bearer " + token)
                 .contentType(APPLICATION_JSON).content(exportRequest))
@@ -3068,6 +3150,29 @@ class RuntimeAuthorizationPersistedRoleTest {
             SELECT COUNT(*) FROM report_export_audit
             WHERE id=? AND tenant_id=91001 AND branch_id=91003
             """, Integer.class, exportId)).isZero();
+
+
+        var branchBExportResponse = mvc.perform(
+                post("/api/v1/vendor/pos/reports/cash-refunds/export").with(csrf())
+                    .header("Authorization", "Bearer " + branchBToken)
+                    .header("X-Tenant-ID", "91002").header("X-Branch-ID", "91001")
+                    .contentType(APPLICATION_JSON).content(exportRequest))
+            .andExpect(status().isOk()).andReturn().getResponse();
+        String branchBExportId = branchBExportResponse.getHeader("X-Export-Reference");
+        String branchBCsv = branchBExportResponse.getContentAsString();
+        assertThat(branchBExportId).isNotBlank().isNotEqualTo(exportId);
+        assertThat(branchBExportResponse.getHeader("X-Export-Row-Count")).isEqualTo("3");
+        assertThat(branchBCsv).contains("990.00", "91003", "CASH_ONLY")
+            .doesNotContain("110.00", "91001", orderA, USER);
+        assertThat(db.queryForObject("""
+            SELECT COUNT(*) FROM report_export_audit
+            WHERE id=? AND tenant_id=91001 AND branch_id=91003 AND actor=?
+              AND report_kind='CASH_REFUNDS' AND channel='CASH_ONLY' AND row_count=3
+            """, Integer.class, branchBExportId, cashierB)).isEqualTo(1);
+        assertThat(db.queryForObject("""
+            SELECT COUNT(*) FROM report_export_audit
+            WHERE id=? AND tenant_id=91001 AND branch_id=91001
+            """, Integer.class, branchBExportId)).isZero();
 
         JsonNode copied = json.readTree(mvc.perform(post("/api/v1/vendor/pos/refunds/" + refundA + "/copy")
                 .with(csrf()).header("Authorization", "Bearer " + token))

@@ -1440,7 +1440,14 @@ class ServiceBoundaryMethodInventoryTest {
         assertThat(employeeBranchSelector).contains(
             "USER_VIEW", "USER_CREATE", "USER_UPDATE", "ROLE_VIEW",
             "/api/v1/vendor/employees/branches", "X-Tenant-ID", "X-Branch-ID",
-            "status().isForbidden()", "status().isOk()", "91001L", "91003L", "91002");
+            "status().isForbidden()", "status().isOk()", "91001L", "91003L", "91002",
+            "/api/v1/vendor/employees", "runtime.directory.samebranch@example.test",
+            "runtime.directory.foreign@example.test", "doesNotContain(foreignTenantEmployee)");
+        String employeeListMethodRow = rows.stream()
+            .filter(line -> line.startsWith("| `VendorRoleService#employees` |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing VendorRoleService#employees"));
+        assertThat(employeeListMethodRow).contains(employeeBranchSelectorAnchor,
+            "PERSISTED USER_VIEW-ONLY TENANT-BOUND EMPLOYEE LIST SELECTOR");
 
         String employeeReadGrants = referencedTestBody(provisioning,
             "employeeReadAndInvitationMethodsRequireTheirSpecificGrantsBeforeAnyEmployeeOrAuditRead");

@@ -3141,6 +3141,46 @@
       "expected": 404,
       "test": "RuntimeAuthorizationPersistedRoleTest#persistedSupplierAndPurchaseOrderSelectorsRespectTenantBranchAndRoleOperations",
       "assertion": "Tenant B cannot resolve a Tenant A purchase order even when forged headers select Tenant A Branch A."
+    },
+    {
+      "id": "GAP01-EMPLOYEE-LIST-USER-VIEW-TENANT-SCOPE",
+      "actor": "EMPLOYEE_BRANCH_DIRECTORY_USER_VIEW",
+      "endpoint": "GET /api/v1/vendor/employees",
+      "permission": "USER_VIEW",
+      "scope": "TENANT_91001_EMPLOYEE_ROSTER_INCLUDES_BRANCH_91003_AND_EXCLUDES_TENANT_91002_WITH_FORGED_HEADERS",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedEmployeeBranchDirectoryHonoursAlternativeGrantsAndTenantScope",
+      "assertion": "The persisted USER_VIEW-only employee sees Tenant 91001 roster members across branches 91001 and 91003; the Tenant 91002 employee is absent despite forged tenant and branch headers."
+    },
+    {
+      "id": "GAP01-EMPLOYEE-LIST-USER-CREATE-DENIED",
+      "actor": "EMPLOYEE_BRANCH_DIRECTORY_USER_CREATE",
+      "endpoint": "GET /api/v1/vendor/employees",
+      "permission": "USER_VIEW",
+      "scope": "TENANT_91001_USER_CREATE_ONLY_WITH_FORGED_TENANT_91002_AND_BRANCH_91002_HEADERS",
+      "expected": 403,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedEmployeeBranchDirectoryHonoursAlternativeGrantsAndTenantScope",
+      "assertion": "USER_CREATE alone does not authorize the employee roster; endpoint returns 403 before exposing tenant employees."
+    },
+    {
+      "id": "GAP01-EMPLOYEE-LIST-USER-UPDATE-DENIED",
+      "actor": "EMPLOYEE_BRANCH_DIRECTORY_USER_UPDATE",
+      "endpoint": "GET /api/v1/vendor/employees",
+      "permission": "USER_VIEW",
+      "scope": "TENANT_91001_USER_UPDATE_ONLY_WITH_FORGED_TENANT_91002_AND_BRANCH_91002_HEADERS",
+      "expected": 403,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedEmployeeBranchDirectoryHonoursAlternativeGrantsAndTenantScope",
+      "assertion": "USER_UPDATE alone does not authorize the employee roster; endpoint returns 403 before exposing tenant employees."
+    },
+    {
+      "id": "GAP01-EMPLOYEE-LIST-ROLE-VIEW-DENIED",
+      "actor": "EMPLOYEE_BRANCH_DIRECTORY_ROLE_VIEW_ONLY",
+      "endpoint": "GET /api/v1/vendor/employees",
+      "permission": "USER_VIEW",
+      "scope": "TENANT_91001_ROLE_VIEW_ONLY_WITH_FORGED_TENANT_91002_AND_BRANCH_91002_HEADERS",
+      "expected": 403,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedEmployeeBranchDirectoryHonoursAlternativeGrantsAndTenantScope",
+      "assertion": "ROLE_VIEW alone does not authorize the employee roster; endpoint returns 403 before exposing tenant employees."
     }
   ],
   "notApplicableResources": [

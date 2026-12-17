@@ -8774,6 +8774,41 @@ class RuntimeAuthorizationPersistedRoleTest {
                 .header("X-Tenant-ID", "91002")
                 .header("X-Branch-ID", "91002"))
             .andExpect(status().isForbidden());
+
+        String sameTenantBranchEmployee = "runtime.directory.samebranch@example.test";
+        String foreignTenantEmployee = "runtime.directory.foreign@example.test";
+        for (String username : List.of(sameTenantBranchEmployee, foreignTenantEmployee)) {
+            long userId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM users", Long.class);
+            db.update("INSERT INTO users(id,username,password_hash,enabled) VALUES(?,?,?,TRUE)",
+                userId, username, passwords.encode(password));
+        }
+        db.update("INSERT INTO employees(username,tenant_id,branch_id,enabled) VALUES(?,91001,91003,TRUE)",
+            sameTenantBranchEmployee);
+        db.update("INSERT INTO employees(username,tenant_id,branch_id,enabled) VALUES(?,91002,91002,TRUE)",
+            foreignTenantEmployee);
+        entityManager.clear();
+
+        String viewToken = bearerToken(actorPermissions.get("USER_VIEW"), password);
+        JsonNode employeeRoster = json.readTree(mvc.perform(get("/api/v1/vendor/employees")
+                .header("Authorization", "Bearer " + viewToken)
+                .header("X-Tenant-ID", "91002")
+                .header("X-Branch-ID", "91002"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(employeeRoster.isArray()).isTrue();
+        List<String> rosterUsernames = new ArrayList<>();
+        for (JsonNode employee : employeeRoster) rosterUsernames.add(employee.path("username").asText());
+        assertThat(rosterUsernames).contains(
+            actorPermissions.get("USER_VIEW"), sameTenantBranchEmployee)
+            .doesNotContain(foreignTenantEmployee);
+
+        for (String permission : List.of("USER_CREATE", "USER_UPDATE", "ROLE_VIEW")) {
+            String token = bearerToken(actorPermissions.get(permission), password);
+            mvc.perform(get("/api/v1/vendor/employees")
+                    .header("Authorization", "Bearer " + token)
+                    .header("X-Tenant-ID", "91002")
+                    .header("X-Branch-ID", "91002"))
+                .andExpect(status().isForbidden());
+        }
     }
 
 }

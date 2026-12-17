@@ -4191,7 +4191,9 @@ class RuntimeAuthorizationPersistedRoleTest {
         String peer = "runtime.same.role.peer." +
             UUID.randomUUID().toString().replace("-", "") + "@example.test";
         String peerPassword = "RuntimeSameRolePeer!2026";
-        long peerId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM users", Long.class);
+
+        try {
+            long peerId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM users", Long.class);
         db.update("INSERT INTO users(id,username,password_hash,enabled) VALUES(?,?,?,TRUE)",
             peerId, peer, passwords.encode(peerPassword));
         db.update("INSERT INTO employees(username,tenant_id,branch_id,enabled) VALUES(?,91001,?,TRUE)",
@@ -4206,7 +4208,6 @@ class RuntimeAuthorizationPersistedRoleTest {
             String.class, roleId);
         assertThat(rolePermissionsBefore).contains("ROLE_VIEW");
 
-        try {
             mvc.perform(get("/api/v1/vendor/roles").header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk());
             mvc.perform(get("/api/v1/vendor/roles").header("Authorization", "Bearer " + peerToken))

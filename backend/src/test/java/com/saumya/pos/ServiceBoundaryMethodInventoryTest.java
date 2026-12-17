@@ -3027,9 +3027,12 @@ class ServiceBoundaryMethodInventoryTest {
                 .findFirst().orElseThrow(() -> new AssertionError("Missing PaymentCheckoutService#" + method));
             assertThat(row).contains(
                 "PaymentCheckoutServiceTest#posTenderMutationsRejectMissingOperationGrantBeforeOrderLookup",
-                "PaymentCheckoutServiceTest#tenderRequiresEveryPermissionIndependentlyBeforeOrderLookup",
                 "ServiceBoundaryMethodInventoryTest#paymentCheckoutTenderMethodsRequireOperationGrantBeforeOrderAndTenderReads",
                 "DIRECT");
+            if (method.equals("tender")) {
+                assertThat(row).contains(
+                    "PaymentCheckoutServiceTest#tenderRequiresEveryPermissionIndependentlyBeforeOrderLookup");
+            }
         }
         String statusRow = matrixLines.stream()
             .filter(line -> line.startsWith("| `PaymentCheckoutService#tenderStatus`")).findFirst()

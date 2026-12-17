@@ -143,10 +143,20 @@ class RuntimeAuthorizationPersistedRoleTest {
         db.update("DELETE FROM warehouse_inventory WHERE tenant_id=91001 AND warehouse_id IN (SELECT id FROM warehouses WHERE tenant_id=91001 AND branch_id=91001 AND code='BRANCH-01')");
         db.update("DELETE FROM warehouses WHERE tenant_id=91001 AND branch_id=91001 AND code='BRANCH-01'");
         db.update("DELETE FROM pos_stock_locations WHERE tenant_id=91001 AND branch_id=91003");
-        db.update("DELETE FROM identity_refresh_tokens WHERE username='runtime.branch.viewer@example.test'");
-        db.update("DELETE FROM employee_role_assignments WHERE username='runtime.branch.viewer@example.test'");
-        db.update("DELETE FROM employees WHERE username='runtime.branch.viewer@example.test'");
-        db.update("DELETE FROM users WHERE username='runtime.branch.viewer@example.test'");
+        // Both employees share the fixture-owned branch-viewer role. Remove every
+        // assignment referencing that role before deleting the parent role so the
+        // @BeforeEach rebuild remains repeatable under both H2 and MySQL foreign keys.
+        String[] branchViewerUsers = {
+            "runtime.branch.viewer@example.test",
+            "runtime.primary.branch.viewer@example.test"
+        };
+        for (String username : branchViewerUsers) {
+            db.update("DELETE FROM identity_refresh_tokens WHERE username=?", username);
+            db.update("DELETE FROM employee_register_assignments WHERE username=?", username);
+            db.update("DELETE FROM employee_role_assignments WHERE username=?", username);
+        }
+        db.update("DELETE FROM employees WHERE username IN (?,?)", (Object[]) branchViewerUsers);
+        db.update("DELETE FROM users WHERE username IN (?,?)", (Object[]) branchViewerUsers);
         db.update("DELETE FROM vendor_role_permissions WHERE role_id IN (SELECT id FROM vendor_roles WHERE tenant_id=91001 AND role_key='runtime-branch-viewer')");
         db.update("DELETE FROM vendor_roles WHERE tenant_id=91001 AND role_key='runtime-branch-viewer'");
         db.update("DELETE FROM vendor_role_permissions WHERE role_id IN (SELECT id FROM vendor_roles WHERE tenant_id=91001 AND role_key='runtime-transfer-branch-viewer')");

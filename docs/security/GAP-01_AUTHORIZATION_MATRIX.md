@@ -3,7 +3,7 @@
 **Branch:** `feature/commercial-mvp-pos-implementation`  
 **Status:** **IN PROGRESS — NOT ACCEPTANCE-COMPLETE**  
 **Inventory baseline:** 92 managed component rows; 413 public method entries.
-**Service evidence sets:** The 92 `EVID-nnn` rows contain 586 distinct `Test#method` references across 121 checked-in test classes; all were source-resolved. The additional acceptance-test links in §2.8 are separate. Link resolution is traceability, not proof of independent behavioral coverage for each method.
+**Service evidence sets:** The 92 `EVID-nnn` rows contain 585 distinct `Test#method` references across 121 checked-in test classes; all were source-resolved. The additional acceptance-test links in §2.8 are separate. Link resolution is traceability, not proof of independent behavioral coverage for each method.
 
 This crosswalk supports GAP-01 / INV-SVC-007 / INV-SVC-008. The existing `docs/ROLE_PERMISSION_AND_ACCEPTANCE_MATRIX.md` remains authoritative for role grants and acceptance semantics; `docs/security/SERVICE_BOUNDARY_AUTHORIZATION_INVENTORY.md` §9 remains authoritative for each service detailed guard/caller policy. This file binds every inventoried public method to its component policy and test evidence set. It does not add or broaden permissions.
 

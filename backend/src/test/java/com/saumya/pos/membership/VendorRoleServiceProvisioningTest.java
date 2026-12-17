@@ -306,4 +306,33 @@ class VendorRoleServiceProvisioningTest {
         verifyNoInteractions(db,invitations,memberships);
     }
 
+
+    @Test void employeeAndAssignmentMutationsRequireTheirSpecificGrantBeforeAnyTenantOrResourceRead(){
+        var db=mock(JdbcTemplate.class);
+        var auth=mock(AuthorizationContext.class);
+        var invitations=mock(IdentityInvitationPort.class);
+        var memberships=mock(MembershipService.class);
+        var userUpdateOnly=new AuthorizationContext.Context("admin@vendor.test",7L,12L,"7:admin@vendor.test",
+            java.util.Set.of("USER_UPDATE"),false,false,true);
+        var roleAssignOnly=new AuthorizationContext.Context("admin@vendor.test",7L,12L,"7:admin@vendor.test",
+            java.util.Set.of("ROLE_ASSIGN"),false,false,true);
+        when(auth.current()).thenReturn(userUpdateOnly,userUpdateOnly,roleAssignOnly,userUpdateOnly);
+        var service=new VendorRoleService(db,auth,invitations,memberships);
+
+        assertThatThrownBy(()->service.assignRoles("staff@vendor.test",List.of(41L),"missing ROLE_ASSIGN"))
+            .isInstanceOfSatisfying(ResponseStatusException.class,error->
+                assertThat(error.getStatusCode().value()).isEqualTo(403));
+        assertThatThrownBy(()->service.assignRegisters("staff@vendor.test",List.of(51L),"missing ROLE_ASSIGN"))
+            .isInstanceOfSatisfying(ResponseStatusException.class,error->
+                assertThat(error.getStatusCode().value()).isEqualTo(403));
+        assertThatThrownBy(()->service.updateBranch("staff@vendor.test",13L,"missing USER_UPDATE"))
+            .isInstanceOfSatisfying(ResponseStatusException.class,error->
+                assertThat(error.getStatusCode().value()).isEqualTo(403));
+        assertThatThrownBy(()->service.disableEmployee("staff@vendor.test","missing USER_DISABLE"))
+            .isInstanceOfSatisfying(ResponseStatusException.class,error->
+                assertThat(error.getStatusCode().value()).isEqualTo(403));
+
+        verifyNoInteractions(db,invitations,memberships);
+    }
+
 }

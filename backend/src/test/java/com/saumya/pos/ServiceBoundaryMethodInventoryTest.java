@@ -1322,6 +1322,21 @@ class ServiceBoundaryMethodInventoryTest {
             "java.util.Set.of(\"USER_UPDATE\")", "getStatusCode().value()).isEqualTo(403)",
             "verifyNoInteractions(db,invitations,memberships)");
 
+        String mutationGrantEvidence = referencedTestBody(provisioning,
+            "employeeAndAssignmentMutationsRequireTheirSpecificGrantBeforeAnyTenantOrResourceRead");
+        assertThat(mutationGrantEvidence).contains(
+            "service.assignRoles(", "service.assignRegisters(", "service.updateBranch(", "service.disableEmployee(",
+            "java.util.Set.of(\"USER_UPDATE\")", "java.util.Set.of(\"ROLE_ASSIGN\")",
+            "missing ROLE_ASSIGN", "missing USER_UPDATE", "missing USER_DISABLE",
+            "getStatusCode().value()).isEqualTo(403)", "verifyNoInteractions(db,invitations,memberships)");
+        String mutationGrantAnchor = "VendorRoleServiceProvisioningTest#employeeAndAssignmentMutationsRequireTheirSpecificGrantBeforeAnyTenantOrResourceRead";
+        for (String methodName : List.of("assignRoles", "assignRegisters", "updateBranch", "disableEmployee")) {
+            String methodRow = rows.stream()
+                .filter(line -> line.startsWith("| `VendorRoleService#" + methodName + "` |"))
+                .findFirst().orElseThrow(() -> new AssertionError("Missing VendorRoleService#" + methodName));
+            assertThat(methodRow).contains(mutationGrantAnchor, "INDEPENDENT METHOD GRANT DENIAL");
+        }
+
         String createAnchor = "VendorRoleServiceProvisioningTest#createEmployeeRequiresUserCreateAndRoleAssignIndependentlyBeforeLookupOrInvitation";
         String reactivateAnchor = "VendorRoleServiceProvisioningTest#reactivateEmployeeRequiresUserUpdateAndRoleAssignIndependentlyBeforeTenantOrEmployeeReads";
         String methodGateAnchor = "ServiceBoundaryMethodInventoryTest#vendorRoleServiceMethodEvidencePairsIdentityDenialAndNoSideEffects";
@@ -1335,6 +1350,8 @@ class ServiceBoundaryMethodInventoryTest {
             .filter(line -> line.startsWith("| `EVID-065` |"))
             .findFirst().orElseThrow(() -> new AssertionError("Missing EVID-065"));
         assertThat(evidenceRow).contains(createAnchor, reactivateAnchor, methodGateAnchor);
+        assertThat(evidenceRow).contains(mutationGrantAnchor,
+            "RuntimeAuthorizationPersistedRoleTest#persistedVendorEmployeeBranchTransferRebindsSameBearerAndInvalidatesOldBranchResources");
 
         Path persistedRuntimeFile = testRoot.resolve(
             "com/saumya/pos/RuntimeAuthorizationPersistedRoleTest.java");

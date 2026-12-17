@@ -121,7 +121,7 @@ class RuntimeAuthorizationPersistedRoleTest {
         db.update("DELETE FROM vendor_role_permissions WHERE role_id IN (SELECT id FROM vendor_roles WHERE tenant_id=91001 AND role_key='runtime-transfer-destination-viewer')");
         db.update("DELETE FROM vendor_roles WHERE tenant_id=91001 AND role_key='runtime-transfer-destination-viewer'");
         db.update("DELETE FROM branches WHERE tenant_id=91001 AND id=91004");
-        db.update("DELETE FROM pos_sessions WHERE id IN ('runtime-pos-catalogue-tenant-a','runtime-pos-catalogue-tenant-b')");
+        db.update("DELETE FROM pos_sessions WHERE id IN ('runtime-pos-catalogue-tenant-a','runtime-pos-catalogue-tenant-b','runtime-branch-a-register-lifecycle','runtime-branch-b-register-lifecycle')");
         db.update("DELETE FROM employee_register_assignments WHERE tenant_id IN (91001,91002) AND register_id IN (910910014,910910015)");
         db.update("DELETE FROM registers WHERE id IN (910910014,910910015)");
         db.update("DELETE FROM catalog_stock WHERE tenant_id=91001 AND product_id=919122");
@@ -134,7 +134,7 @@ class RuntimeAuthorizationPersistedRoleTest {
         db.update("DELETE FROM vendor_payment_attempts WHERE tenant_id=91001 AND order_id IN ('runtime-pos-tender-branch-a','runtime-pos-tender-branch-b')");
         db.update("DELETE FROM orders WHERE id IN ('runtime-pos-tender-branch-a','runtime-pos-tender-branch-b','runtime-assigned-pos-draft','runtime-unassigned-pos-draft')");
         db.update("DELETE FROM pos_sessions WHERE tenant_id=91001 AND branch_id=91001 AND register_id=910910016");
-        db.update("DELETE FROM pos_sessions WHERE id IN ('runtime-assigned-session','runtime-unassigned-session','runtime-branch-b-payment-session','runtime-pos-shift-review-session','runtime-branch-a-register-lifecycle','runtime-branch-b-register-lifecycle')");
+        db.update("DELETE FROM pos_sessions WHERE id IN ('runtime-assigned-session','runtime-unassigned-session','runtime-branch-b-payment-session','runtime-pos-shift-review-session')");
         db.update("DELETE FROM employee_register_assignments WHERE tenant_id=91001 AND register_id IN (910910011,910910012,910910013,910910016)");
         db.update("DELETE FROM registers WHERE id IN (910910011,910910012,910910013,910910016)");
         db.update("DELETE FROM pos_stock_locations WHERE tenant_id=91001 AND branch_id=91001");

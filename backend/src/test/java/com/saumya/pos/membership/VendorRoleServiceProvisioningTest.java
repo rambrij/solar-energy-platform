@@ -29,6 +29,33 @@ class VendorRoleServiceProvisioningTest {
         verifyNoMoreInteractions(db);
     }
 
+    @Test
+    void employeeBranchDirectoryAcceptsEachAlternativeEmployeeAdminGrantAndStaysTenantScoped() {
+        for (String permission : List.of("USER_VIEW", "USER_CREATE", "USER_UPDATE")) {
+            var db = mock(JdbcTemplate.class);
+            var auth = mock(AuthorizationContext.class);
+            var invitations = mock(IdentityInvitationPort.class);
+            var memberships = mock(MembershipService.class);
+            var actor = new AuthorizationContext.Context(
+                "admin@vendor.test", 7L, 12L, "7:admin@vendor.test",
+                java.util.Set.of(permission), false, false, true);
+            when(auth.current()).thenReturn(actor);
+            when(db.queryForList(startsWith("SELECT id,name FROM branches"), eq(7L)))
+                .thenReturn(List.of(
+                    Map.of("id", 12L, "name", "Main branch"),
+                    Map.of("id", 13L, "name", "North branch")));
+            var service = new VendorRoleService(db, auth, invitations, memberships);
+
+            assertThat(service.employeeBranches()).containsExactly(
+                new VendorRoleService.EmployeeBranch(12L, "Main branch"),
+                new VendorRoleService.EmployeeBranch(13L, "North branch"));
+
+            verify(db).queryForList(startsWith("SELECT id,name FROM branches"), eq(7L));
+            verifyNoMoreInteractions(db);
+            verifyNoInteractions(invitations, memberships);
+        }
+    }
+
     @Test void employeeBranchDirectoryRejectsActorsWithoutEmployeeAdministrationPermission(){
         var db=mock(JdbcTemplate.class);
         var auth=mock(AuthorizationContext.class);

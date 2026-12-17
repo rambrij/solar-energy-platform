@@ -1352,6 +1352,7 @@ class ServiceBoundaryMethodInventoryTest {
             .filter(line -> line.startsWith("| `EVID-065` |"))
             .findFirst().orElseThrow(() -> new AssertionError("Missing EVID-065"));
         assertThat(evidenceRow).contains(createAnchor, reactivateAnchor, methodGateAnchor);
+        assertThat(evidenceRow).contains(employeeBranchPositiveGrantAnchor);
         assertThat(evidenceRow).contains(mutationGrantAnchor,
             "RuntimeAuthorizationPersistedRoleTest#persistedVendorEmployeeBranchTransferRebindsSameBearerAndInvalidatesOldBranchResources");
 
@@ -1402,6 +1403,17 @@ class ServiceBoundaryMethodInventoryTest {
         assertThat(employeeBranchGrant).contains(
             "service::employeeBranches", "java.util.Set.of(\"ROLE_VIEW\")",
             "HttpStatus.FORBIDDEN", "verifyNoInteractions(db,invitations,memberships)");
+        String employeeBranchPositiveGrant = referencedTestBody(provisioning,
+            "employeeBranchDirectoryAcceptsEachAlternativeEmployeeAdminGrantAndStaysTenantScoped");
+        assertThat(employeeBranchPositiveGrant).contains(
+            "List.of(\"USER_VIEW\", \"USER_CREATE\", \"USER_UPDATE\")",
+            "java.util.Set.of(permission)",
+            "service.employeeBranches()",
+            "SELECT id,name FROM branches WHERE tenant_id=?",
+            "eq(7L)",
+            "verifyNoMoreInteractions(db)",
+            "verifyNoInteractions(invitations, memberships)");
+
         String employeeReadGrants = referencedTestBody(provisioning,
             "employeeReadAndInvitationMethodsRequireTheirSpecificGrantsBeforeAnyEmployeeOrAuditRead");
         assertThat(employeeReadGrants).contains(
@@ -1412,6 +1424,8 @@ class ServiceBoundaryMethodInventoryTest {
             "getStatusCode().value()).isEqualTo(403)", "verifyNoInteractions(db,invitations,memberships)");
         String employeeBranchAnchor =
             "VendorRoleServiceProvisioningTest#employeeBranchDirectoryRejectsActorsWithoutEmployeeAdministrationPermission";
+        String employeeBranchPositiveGrantAnchor =
+            "VendorRoleServiceProvisioningTest#employeeBranchDirectoryAcceptsEachAlternativeEmployeeAdminGrantAndStaysTenantScoped";
         String employeeReadAnchor =
             "VendorRoleServiceProvisioningTest#employeeReadAndInvitationMethodsRequireTheirSpecificGrantsBeforeAnyEmployeeOrAuditRead";
         String[] employeeGrantMethods = {
@@ -1423,7 +1437,8 @@ class ServiceBoundaryMethodInventoryTest {
                 .filter(line -> line.startsWith("| `VendorRoleService#" + methodName + "` |"))
                 .findFirst().orElseThrow(() -> new AssertionError("Missing VendorRoleService#" + methodName));
             if (methodName.equals("employeeBranches")) {
-                assertThat(methodRow).contains(employeeBranchAnchor, "ALTERNATIVE EMPLOYEE ADMIN GRANT DENIAL");
+                assertThat(methodRow).contains(employeeBranchAnchor, employeeBranchPositiveGrantAnchor,
+                    "ALTERNATIVE EMPLOYEE ADMIN GRANT");
             } else {
                 assertThat(methodRow).contains(employeeReadAnchor, "INDEPENDENT METHOD GRANT DENIAL");
             }

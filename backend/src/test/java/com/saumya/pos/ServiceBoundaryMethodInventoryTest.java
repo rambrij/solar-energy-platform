@@ -1352,6 +1352,8 @@ class ServiceBoundaryMethodInventoryTest {
             .filter(line -> line.startsWith("| `EVID-065` |"))
             .findFirst().orElseThrow(() -> new AssertionError("Missing EVID-065"));
         assertThat(evidenceRow).contains(createAnchor, reactivateAnchor, methodGateAnchor);
+        String employeeBranchPositiveGrantAnchor =
+            "VendorRoleServiceProvisioningTest#employeeBranchDirectoryAcceptsEachAlternativeEmployeeAdminGrantAndStaysTenantScoped";
         assertThat(evidenceRow).contains(employeeBranchPositiveGrantAnchor);
         assertThat(evidenceRow).contains(mutationGrantAnchor,
             "RuntimeAuthorizationPersistedRoleTest#persistedVendorEmployeeBranchTransferRebindsSameBearerAndInvalidatesOldBranchResources");
@@ -1424,8 +1426,6 @@ class ServiceBoundaryMethodInventoryTest {
             "getStatusCode().value()).isEqualTo(403)", "verifyNoInteractions(db,invitations,memberships)");
         String employeeBranchAnchor =
             "VendorRoleServiceProvisioningTest#employeeBranchDirectoryRejectsActorsWithoutEmployeeAdministrationPermission";
-        String employeeBranchPositiveGrantAnchor =
-            "VendorRoleServiceProvisioningTest#employeeBranchDirectoryAcceptsEachAlternativeEmployeeAdminGrantAndStaysTenantScoped";
         String employeeReadAnchor =
             "VendorRoleServiceProvisioningTest#employeeReadAndInvitationMethodsRequireTheirSpecificGrantsBeforeAnyEmployeeOrAuditRead";
         String[] employeeGrantMethods = {

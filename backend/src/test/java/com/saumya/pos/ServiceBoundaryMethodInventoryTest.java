@@ -8025,7 +8025,7 @@ class ServiceBoundaryMethodInventoryTest {
             .isFalse();
         for (String operation : operations) {
             var declaration = java.util.regex.Pattern.compile(
-                "(?m)^\\s{4}(?!private\\s|public\\s|protected\\s)[^\\n;{}]*\\b"
+                "(?m)^ {4}(?!(?:private|public|protected)\\s)[A-Za-z_$][\\w.$<>?,\\[\\] ]*\\s+"
                     + java.util.regex.Pattern.quote(operation) + "\\s*\\(").matcher(implementation);
             assertThat(declaration.find())
                 .as("package-private ProcurementService operation %s remains inventoried", operation)

@@ -237,6 +237,58 @@ class PaymentCheckoutServiceTest {
     }
 
 
+
+    @Test
+    void tenderRequiresEveryPermissionIndependentlyBeforeOrderLookup() {
+        class PermissionAwarePosService extends PosService {
+            private final Set<String> effectiveGrants;
+
+            PermissionAwarePosService(Set<String> effectiveGrants) {
+                super(null,null,null);
+                this.effectiveGrants=Set.copyOf(effectiveGrants);
+            }
+
+            @Override public Scope scope() {
+                return new Scope(7,9,"cashier");
+            }
+
+            @Override public void authorize(Scope scope,String actor,String... requiredPermissions) {
+                assertThat(actor).isEqualTo("cashier");
+                for (String requiredPermission : requiredPermissions) {
+                    if (!effectiveGrants.contains(requiredPermission)) {
+                        throw new org.springframework.web.server.ResponseStatusException(
+                            org.springframework.http.HttpStatus.FORBIDDEN,
+                            "Missing required permission: " + requiredPermission);
+                    }
+                }
+            }
+        }
+
+        Map<String,PaymentCheckoutService.TenderRequest> tenderRequests=Map.of(
+            "POS_TENDER_EXTERNAL_RECORD",
+            new PaymentCheckoutService.TenderRequest("UPI",BigDecimal.TEN,null),
+            "POS_TENDER_CASH_RECORD",
+            new PaymentCheckoutService.TenderRequest("CASH",BigDecimal.TEN,BigDecimal.TEN));
+        for (var entry : tenderRequests.entrySet()) {
+            List<String> requiredPermissions=List.of(
+                "POS_VIEW","POS_SALE_CREATE",entry.getKey());
+            for (String missingPermission : requiredPermissions) {
+                var effectiveGrants=new java.util.HashSet<>(requiredPermissions);
+                effectiveGrants.remove(missingPermission);
+                var orders=mock(DraftRepository.class);
+                var attempts=mock(PaymentAttemptRepository.class);
+                var service=new PaymentCheckoutService(
+                    orders,null,attempts,policy(),null,null,null,
+                    new PermissionAwarePosService(effectiveGrants),Clock.systemUTC());
+
+                assertDenied(() -> service.tender(
+                    "cashier","independent-grant-order","grant-key-1234",entry.getValue()));
+
+                verifyNoInteractions(orders,attempts);
+            }
+        }
+    }
+
  @Test
  void paymentReviewQueueLoadsEachOrderWithTheAttemptTenantAndNeverUsesGlobalIdLookup() {
   var paymentAttempts=mock(PaymentAttemptRepository.class);

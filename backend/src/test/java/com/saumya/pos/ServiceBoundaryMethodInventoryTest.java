@@ -2949,6 +2949,8 @@ class ServiceBoundaryMethodInventoryTest {
         String service = Files.readString(serviceFile);
         String unitTest = referencedTestBody(Files.readString(unitFile),
             "posTenderMutationsRejectMissingOperationGrantBeforeOrderLookup");
+        String independentGrantTest = referencedTestBody(Files.readString(unitFile),
+            "tenderRequiresEveryPermissionIndependentlyBeforeOrderLookup");
         assertThat(unitTest).contains(
             "tenderService.tender(",
             "cashTenderService.tender(",
@@ -2959,6 +2961,12 @@ class ServiceBoundaryMethodInventoryTest {
             "POS_TENDER_CASH_RECORD",
             "assertDenied(",
             "verifyNoInteractions(");
+        assertThat(independentGrantTest).contains(
+            "POS_VIEW","POS_SALE_CREATE","POS_TENDER_EXTERNAL_RECORD","POS_TENDER_CASH_RECORD",
+            "requiredPermissions=List.of(","effectiveGrants.remove(missingPermission)",
+            "service.tender(","assertDenied(","verifyNoInteractions(orders,attempts)");
+        assertThat(independentGrantTest).contains(
+            "entry.getKey()","entry.getValue()","for (String missingPermission : requiredPermissions)");
 
         int tenderStart = service.indexOf("public TenderSummary tender(");
         int finalizeStart = service.indexOf("public TenderSummary finalizeTenders(", tenderStart);
@@ -3019,6 +3027,7 @@ class ServiceBoundaryMethodInventoryTest {
                 .findFirst().orElseThrow(() -> new AssertionError("Missing PaymentCheckoutService#" + method));
             assertThat(row).contains(
                 "PaymentCheckoutServiceTest#posTenderMutationsRejectMissingOperationGrantBeforeOrderLookup",
+                "PaymentCheckoutServiceTest#tenderRequiresEveryPermissionIndependentlyBeforeOrderLookup",
                 "ServiceBoundaryMethodInventoryTest#paymentCheckoutTenderMethodsRequireOperationGrantBeforeOrderAndTenderReads",
                 "DIRECT");
         }
@@ -3033,6 +3042,7 @@ class ServiceBoundaryMethodInventoryTest {
         String inventoryText = Files.readString(inventory);
         assertThat(inventoryText).contains(
             "PaymentCheckoutServiceTest#posTenderMutationsRejectMissingOperationGrantBeforeOrderLookup",
+            "PaymentCheckoutServiceTest#tenderRequiresEveryPermissionIndependentlyBeforeOrderLookup",
             "RuntimeAuthorizationPersistedRoleTest#persistedRoleIsBoundToSameTenantBranchAndAssignedRegisterResources",
             "ServiceBoundaryMethodInventoryTest#paymentCheckoutTenderMethodsRequireOperationGrantBeforeOrderAndTenderReads",
             "### 10.86");

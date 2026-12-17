@@ -7552,7 +7552,8 @@ class ServiceBoundaryMethodInventoryTest {
         String customer = referencedTestBody(boundary,
             "customerActorWithForgedPromotionReadGrantsIsDeniedBeforeProductOrAuditQueries");
         assertThat(independent).contains(
-            "List.of(\"POS_VIEW\", \"CATALOG_PROMOTION_MANAGE\", \"POS_DISCOUNT_APPROVE\")",
+            "List<String> requiredPermissions = List.of(",
+            "\"POS_VIEW\", \"CATALOG_PROMOTION_MANAGE\", \"POS_DISCOUNT_APPROVE\"",
             "grants.remove(missingPermission)",
             "service.history(7L, 101L, 0, 20)",
             "verifyNoInteractions(products, audit)");

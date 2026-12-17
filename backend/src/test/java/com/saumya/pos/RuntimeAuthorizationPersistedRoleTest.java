@@ -8750,7 +8750,7 @@ class RuntimeAuthorizationPersistedRoleTest {
             List<Long> branchIds = new ArrayList<>();
             for (JsonNode branch : branches) branchIds.add(branch.path("id").asLong());
             assertThat(branchIds).containsExactlyInAnyOrder(91001L, 91003L);
-            assertThat(branches.toString()).contains("Runtime Matrix Vendor", "Runtime Matrix Additional Branch")
+            assertThat(branches.toString()).contains("Runtime Matrix Branch", "Runtime Matrix Additional Branch")
                 .doesNotContain("Runtime Foreign Tenant Branch");
         }
 

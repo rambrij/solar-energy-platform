@@ -93,6 +93,7 @@ class ReturnControllerAuthorizationTest {
         when(returnService.eligibility(any())).thenReturn(
             new ReturnService.Eligibility(
                 "order-456",
+                17L,
                 Instant.now().minusSeconds(86400),
                 30,
                 Instant.now().plusSeconds(86400 * 29),

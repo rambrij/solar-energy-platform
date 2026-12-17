@@ -34,7 +34,7 @@ public class ReturnSaleAccess {
    throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Missing required return operation permission");
  }
  public record Line(long productId,String name,int quantity){}
- public record Sale(String id,Instant paidAt,int windowDays,List<Line> items){}
+ public record Sale(String id,long receiptNumber,Instant paidAt,int windowDays,List<Line> items){}
  public record CashLine(long productId,String name,int quantity,BigDecimal price,BigDecimal tax){}
  public record CashSale(String id,long receiptNumber,BigDecimal total,boolean taxInvoice,boolean refundsEnabled,List<CashLine> items,String method,String originalAttempt){}
  @Transactional(propagation=Propagation.MANDATORY) public CashSale cashSale(long tenant,long branch,String id,boolean simulated,String returnId){
@@ -68,6 +68,6 @@ public class ReturnSaleAccess {
  private Sale sale(long tenant,long branch,DraftOrder order,boolean locked){
   if(!"IN_STORE".equals(order.channel())||!Objects.equals(order.branch(),branch)||!"PAID".equals(order.status()))throw missing();
   var policy=(locked?policies.lock(tenant,branch):policies.find(tenant,branch)).orElseThrow(this::missing);int days=policy.days();
-  return new Sale(order.id(),order.changed()==null?order.created():order.changed(),days,(locked?items.lockedLines(tenant,order.id()):items.lines(tenant,order.id())).stream().map(i->new Line(i.product(),i.name(),i.quantity())).toList());
+  return new Sale(order.id(),order.receiptNumber(),order.changed()==null?order.created():order.changed(),days,(locked?items.lockedLines(tenant,order.id()):items.lines(tenant,order.id())).stream().map(i->new Line(i.product(),i.name(),i.quantity())).toList());
  }
 }

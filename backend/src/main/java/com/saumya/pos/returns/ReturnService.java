@@ -31,7 +31,7 @@ public class ReturnService {
  public record Line(long productId,String name,int quantity,String condition,String disposition,String note){}
  public record View(String id,String orderId,String state,String requester,String reason,String proof,String proofNote,Instant createdAt,String reviewedBy,String reviewReason,String inspectedBy,String refundStatus,List<Line> items){}
  public record AvailableLine(long productId,String name,int sold,int remaining){}
- public record Eligibility(String orderId,Instant paidAt,int windowDays,Instant eligibleUntil,boolean eligible,String message,List<AvailableLine> items){}
+ public record Eligibility(String orderId,long receiptNumber,Instant paidAt,int windowDays,Instant eligibleUntil,boolean eligible,String message,List<AvailableLine> items){}
  private void conflict(String reason){throw new ResponseStatusException(CONFLICT,reason);}
  private void bad(String reason){throw new ResponseStatusException(BAD_REQUEST,reason);}
  private ResponseStatusException missing(){return new ResponseStatusException(NOT_FOUND,"Return unavailable");}
@@ -51,8 +51,16 @@ public class ReturnService {
         retail.requireAssignedRegisterScope(scope,"POS_RETURN_CREATE");
         var sale = sales.read(scope.tenant(), scope.branch(), order);
         var used = used(scope.tenant(), order);
-        boolean eligible = rules.eligible(sale.paidAt(), sale.windowDays(), clock.instant());
-        return new Eligibility(order, sale.paidAt(), sale.windowDays(), sale.windowDays() > 0 ? sale.paidAt().plus(Duration.ofDays(sale.windowDays())) : null, eligible, eligible ? "Receipt/item proof and independent review are required. No refund will be initiated." : "Returns are disabled or this sale is outside the configured window.", sale.items().stream().map(i -> new AvailableLine(i.productId(), i.name(), i.quantity(), Math.max(0, i.quantity() - used.getOrDefault(i.productId(), 0L).intValue()))).toList());
+        var available = sale.items().stream().map(i -> new AvailableLine(i.productId(), i.name(),
+            i.quantity(), Math.max(0, i.quantity() - used.getOrDefault(i.productId(), 0L).intValue()))).toList();
+        boolean inWindow = rules.eligible(sale.paidAt(), sale.windowDays(), clock.instant());
+        boolean eligible = inWindow && available.stream().anyMatch(line -> line.remaining() > 0);
+        String message = !inWindow ? "Returns are disabled or this sale is outside the configured window."
+            : eligible ? "Receipt/item proof and independent review are required. No refund will be initiated."
+            : "All sold quantities are already claimed by returns.";
+        return new Eligibility(sale.id(), sale.receiptNumber(), sale.paidAt(), sale.windowDays(),
+            sale.windowDays() > 0 ? sale.paidAt().plus(Duration.ofDays(sale.windowDays())) : null,
+            eligible, message, available);
     }
  
  private View replay(PosService.Scope scope, ReturnCase prior, String fingerprint) {

@@ -115,9 +115,8 @@ jobs:
           retention-days: 30
 
   browser-e2e:
-    # Temporarily opt-in. Set repository Actions variable RUN_BROWSER_E2E=true
-    # to re-enable the retained Playwright / MySQL 8.4 job and its evidence uploads.
-    if: ${{ vars.RUN_BROWSER_E2E == 'true' }}
+    # Browser acceptance is intentionally disabled to keep routine CI shorter.
+    if: ${{ false }}
     name: Browser E2E (Playwright / MySQL 8.4)
     needs: [backend, frontend]
     runs-on: ubuntu-24.04

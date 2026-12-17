@@ -2507,7 +2507,9 @@ class PosTest {
  }
  @Test void rejectedIntakeReleasesTheOriginalQuantityBalanceWithoutIssuingStock(){
   enableReturns();supervisor("manager");var receipt=as("alice", () -> checkout.cashSale(a.cashier(),"return-sale3",sale(1,"120")));String order=(String)receipt.get("id");var request=as("alice", () -> returns.create("return-case3",returnRequest(order,1)));
-  assertThat(as("alice", () -> returns.eligibility(order)).items().getFirst().remaining()).isZero();as("manager", () -> returns.review(request.id(),new com.saumya.pos.returns.ReturnService.Review("REJECTED","Proof did not match the original goods")));
+  var unavailable=as("alice", () -> returns.eligibility(order));
+  assertThat(unavailable.receiptNumber()).isEqualTo(((Number)receipt.get("receipt_number")).longValue());
+  assertThat(unavailable.eligible()).isFalse();assertThat(unavailable.items().getFirst().remaining()).isZero();as("manager", () -> returns.review(request.id(),new com.saumya.pos.returns.ReturnService.Review("REJECTED","Proof did not match the original goods")));
   assertThat(as("alice", () -> returns.eligibility(order)).items().getFirst().remaining()).isEqualTo(1);as("alice", () -> returns.create("return-new3",returnRequest(order,1)));assertThat(db.queryForObject("SELECT quantity FROM inventory WHERE tenant_id=1",Integer.class)).isZero();
  }
  @Test void inspectionRollsBackAllStockAndDispositionRowsIfAnyRestockFails(){

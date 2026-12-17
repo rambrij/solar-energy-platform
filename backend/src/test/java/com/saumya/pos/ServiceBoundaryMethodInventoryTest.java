@@ -1407,11 +1407,19 @@ class ServiceBoundaryMethodInventoryTest {
             "HttpStatus.FORBIDDEN", "verifyNoInteractions(db,invitations,memberships)");
         String employeeBranchPositiveGrant = referencedTestBody(provisioning,
             "employeeBranchDirectoryAcceptsEachAlternativeEmployeeAdminGrantAndStaysTenantScoped");
+        Path vendorRoleServiceFile = repositoryRoot.resolve(
+            "backend/src/main/java/com/saumya/pos/membership/VendorRoleService.java");
+        assertThat(vendorRoleServiceFile).isRegularFile();
+        String vendorRoleServiceSource = Files.readString(vendorRoleServiceFile);
+        assertThat(vendorRoleServiceSource).contains(
+            "c.hasAnyPermission(\"USER_VIEW\",\"USER_CREATE\",\"USER_UPDATE\")",
+            "SELECT id,name FROM branches WHERE tenant_id=? ORDER BY name,id");
+
         assertThat(employeeBranchPositiveGrant).contains(
             "List.of(\"USER_VIEW\", \"USER_CREATE\", \"USER_UPDATE\")",
             "java.util.Set.of(permission)",
             "service.employeeBranches()",
-            "SELECT id,name FROM branches WHERE tenant_id=?",
+            "startsWith(\"SELECT id,name FROM branches\")",
             "eq(7L)",
             "verifyNoMoreInteractions(db)",
             "verifyNoInteractions(invitations, memberships)");

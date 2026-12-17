@@ -84,10 +84,19 @@ class CheckoutReceiptServiceAuthorizationBoundaryTest {
                 "POS_RECEIPT_VIEW", "POS_RECEIPT_REPRINT"));
             effectiveGrants.remove(missingPermission);
             doAnswer(invocation -> {
-                String[] requestedPermissions = invocation.getArgument(2);
-                for (String requestedPermission : requestedPermissions) {
-                    if (!effectiveGrants.contains(requestedPermission)) {
+                Object[] arguments = invocation.getArguments();
+                for (int argumentIndex = 2; argumentIndex < arguments.length; argumentIndex++) {
+                    Object argument = arguments[argumentIndex];
+                    if (argument instanceof String requestedPermission
+                            && !effectiveGrants.contains(requestedPermission)) {
                         throw forbidden();
+                    }
+                    if (argument instanceof String[] requestedPermissions) {
+                        for (String requestedPermission : requestedPermissions) {
+                            if (!effectiveGrants.contains(requestedPermission)) {
+                                throw forbidden();
+                            }
+                        }
                     }
                 }
                 return null;

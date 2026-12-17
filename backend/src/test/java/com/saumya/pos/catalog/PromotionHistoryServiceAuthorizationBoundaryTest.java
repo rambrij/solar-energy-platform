@@ -41,6 +41,24 @@ class PromotionHistoryServiceAuthorizationBoundaryTest {
         verifyNoInteractions(products, audit);
     }
 
+
+    @Test
+    void customerActorWithForgedPromotionReadGrantsIsDeniedBeforeProductOrAuditQueries() {
+        var audit = mock(PromotionAuditRepository.class);
+        var products = mock(ProductRepository.class);
+        var authorization = mock(AuthorizationContext.class);
+        when(authorization.current()).thenReturn(new AuthorizationContext.Context(
+            "customer@example.test", null, null, null,
+            Set.of("POS_VIEW", "CATALOG_PROMOTION_MANAGE", "POS_DISCOUNT_APPROVE"),
+            false, true, false));
+        var service = service(audit, products, authorization);
+
+        assertForbidden(() -> service.history(7L, 101L, 0, 20));
+
+        verify(authorization).current();
+        verifyNoInteractions(products, audit);
+    }
+
     private static PromotionHistoryService service(
         PromotionAuditRepository audit, ProductRepository products, AuthorizationContext authorization) {
         var service = new PromotionHistoryService(audit, products);

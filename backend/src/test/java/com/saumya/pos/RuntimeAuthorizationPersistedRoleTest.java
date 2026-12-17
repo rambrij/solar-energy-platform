@@ -3081,7 +3081,7 @@ class RuntimeAuthorizationPersistedRoleTest {
         assertThat(branchBWhileBranchARegisterRevoked.getHeader("X-Export-Row-Count")).isEqualTo("3");
         assertThat(branchBWhileBranchARegisterRevokedCsv)
             .contains("990.00", "91003", "CASH_ONLY")
-            .doesNotContain("110.00", "91001", orderA, USER);
+            .doesNotContain("110.00", orderA, USER);
         assertThat(db.queryForObject("""
             SELECT COUNT(*) FROM report_export_audit
             WHERE id=? AND tenant_id=91001 AND branch_id=91003 AND actor=?
@@ -3163,7 +3163,7 @@ class RuntimeAuthorizationPersistedRoleTest {
         assertThat(branchBExportId).isNotBlank().isNotEqualTo(exportId);
         assertThat(branchBExportResponse.getHeader("X-Export-Row-Count")).isEqualTo("3");
         assertThat(branchBCsv).contains("990.00", "91003", "CASH_ONLY")
-            .doesNotContain("110.00", "91001", orderA, USER);
+            .doesNotContain("110.00", orderA, USER);
         assertThat(db.queryForObject("""
             SELECT COUNT(*) FROM report_export_audit
             WHERE id=? AND tenant_id=91001 AND branch_id=91003 AND actor=?

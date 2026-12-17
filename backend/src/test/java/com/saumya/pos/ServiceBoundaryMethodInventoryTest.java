@@ -1394,6 +1394,56 @@ class ServiceBoundaryMethodInventoryTest {
             assertThat(methodRow).contains(roleAdministrationGrantAnchor, "INDEPENDENT METHOD GRANT DENIAL");
         }
 
+
+        String employeeBranchGrant = referencedTestBody(provisioning,
+            "employeeBranchDirectoryRejectsActorsWithoutEmployeeAdministrationPermission");
+        assertThat(employeeBranchGrant).contains(
+            "service::employeeBranches", "java.util.Set.of(\"ROLE_VIEW\")",
+            "HttpStatus.FORBIDDEN", "verifyNoInteractions(db,invitations,memberships)");
+        String employeeReadGrants = referencedTestBody(provisioning,
+            "employeeReadAndInvitationMethodsRequireTheirSpecificGrantsBeforeAnyEmployeeOrAuditRead");
+        assertThat(employeeReadGrants).contains(
+            "service.employees()", "service.employeeAccessHistory(", "service.invitationStatus(",
+            "service.effectivePermissions(", "service.roleAccessHistory(", "service.resendEmployeeInvitation(",
+            "java.util.Set.of(\"USER_UPDATE\")", "java.util.Set.of(\"USER_CREATE\")",
+            "java.util.Set.of(\"ROLE_ASSIGN\")", "missing USER_CREATE", "missing ROLE_ASSIGN",
+            "getStatusCode().value()).isEqualTo(403)", "verifyNoInteractions(db,invitations,memberships)");
+        String employeeBranchAnchor =
+            "VendorRoleServiceProvisioningTest#employeeBranchDirectoryRejectsActorsWithoutEmployeeAdministrationPermission";
+        String employeeReadAnchor =
+            "VendorRoleServiceProvisioningTest#employeeReadAndInvitationMethodsRequireTheirSpecificGrantsBeforeAnyEmployeeOrAuditRead";
+        String[] employeeGrantMethods = {
+            "employeeBranches", "employees", "employeeAccessHistory", "roleAccessHistory",
+            "invitationStatus", "resendEmployeeInvitation", "effectivePermissions"
+        };
+        for (String methodName : employeeGrantMethods) {
+            String methodRow = rows.stream()
+                .filter(line -> line.startsWith("| `VendorRoleService#" + methodName + "` |"))
+                .findFirst().orElseThrow(() -> new AssertionError("Missing VendorRoleService#" + methodName));
+            if (methodName.equals("employeeBranches")) {
+                assertThat(methodRow).contains(employeeBranchAnchor, "ALTERNATIVE EMPLOYEE ADMIN GRANT DENIAL");
+            } else {
+                assertThat(methodRow).contains(employeeReadAnchor, "INDEPENDENT METHOD GRANT DENIAL");
+            }
+        }
+
+        String roleAssignmentPeer = referencedTestBody(persistedRuntime,
+            "removingPersistedRoleAssignmentImmediatelyRemovesEffectivePermission");
+        assertThat(roleAssignmentPeer).contains(
+            "bearerToken(peer, peerPassword)", "same-tenant, same-branch peer",
+            "/api/v1/vendor/roles", "status().isForbidden()", "status().isOk()",
+            "employee_role_assignments", "rolePermissionsBefore", "finally");
+        String rolesPeerRow = rows.stream()
+            .filter(line -> line.startsWith("| `VendorRoleService#roles` |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing VendorRoleService#roles"));
+        String peerAssignmentAnchor =
+            "RuntimeAuthorizationPersistedRoleTest#removingPersistedRoleAssignmentImmediatelyRemovesEffectivePermission";
+        assertThat(rolesPeerRow).contains(peerAssignmentAnchor, "PERSISTED SAME-ROLE PEER CONTINUITY");
+        String evidenceWithPeerAssignment = rows.stream()
+            .filter(line -> line.startsWith("| `EVID-065` |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing EVID-065"));
+        assertThat(evidenceWithPeerAssignment).contains(peerAssignmentAnchor);
+
         String denialHelper = referencedTestBody(source, "denied");
         assertThat(denialHelper)
             .contains("assertThatThrownBy(call)",

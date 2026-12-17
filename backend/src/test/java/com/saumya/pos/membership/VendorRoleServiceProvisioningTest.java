@@ -32,14 +32,16 @@ class VendorRoleServiceProvisioningTest {
     @Test void employeeBranchDirectoryRejectsActorsWithoutEmployeeAdministrationPermission(){
         var db=mock(JdbcTemplate.class);
         var auth=mock(AuthorizationContext.class);
+        var invitations=mock(IdentityInvitationPort.class);
+        var memberships=mock(MembershipService.class);
         var actor=new AuthorizationContext.Context("admin@vendor.test",7L,12L,"7:admin@vendor.test",
             java.util.Set.of("ROLE_VIEW"),false,false,true);
         when(auth.current()).thenReturn(actor);
-        var service=new VendorRoleService(db,auth,mock(IdentityInvitationPort.class),mock(MembershipService.class));
+        var service=new VendorRoleService(db,auth,invitations,memberships);
         assertThatThrownBy(service::employeeBranches)
             .isInstanceOf(ResponseStatusException.class)
             .hasFieldOrPropertyWithValue("status",org.springframework.http.HttpStatus.FORBIDDEN);
-        verifyNoInteractions(db);
+        verifyNoInteractions(db,invitations,memberships);
     }
 
     @Test void vendorCreatedEmployeeGetsExplicitRoleAssignmentBeforeInvitationCompletes(){
@@ -369,6 +371,47 @@ class VendorRoleServiceProvisioningTest {
             .isInstanceOfSatisfying(ResponseStatusException.class,error->
                 assertThat(error.getStatusCode().value()).isEqualTo(403));
         assertThatThrownBy(()->service.deactivate(41L,"missing ROLE_UPDATE"))
+            .isInstanceOfSatisfying(ResponseStatusException.class,error->
+                assertThat(error.getStatusCode().value()).isEqualTo(403));
+
+        verifyNoInteractions(db,invitations,memberships);
+    }
+
+
+    @Test void employeeReadAndInvitationMethodsRequireTheirSpecificGrantsBeforeAnyEmployeeOrAuditRead(){
+        var db=mock(JdbcTemplate.class);
+        var auth=mock(AuthorizationContext.class);
+        var invitations=mock(IdentityInvitationPort.class);
+        var memberships=mock(MembershipService.class);
+        var userUpdateOnly=new AuthorizationContext.Context("admin@vendor.test",7L,12L,"7:admin@vendor.test",
+            java.util.Set.of("USER_UPDATE"),false,false,true);
+        var userCreateOnly=new AuthorizationContext.Context("admin@vendor.test",7L,12L,"7:admin@vendor.test",
+            java.util.Set.of("USER_CREATE"),false,false,true);
+        var roleAssignOnly=new AuthorizationContext.Context("admin@vendor.test",7L,12L,"7:admin@vendor.test",
+            java.util.Set.of("ROLE_ASSIGN"),false,false,true);
+        when(auth.current()).thenReturn(userUpdateOnly,userCreateOnly,roleAssignOnly,userCreateOnly,
+            userCreateOnly,roleAssignOnly,userCreateOnly);
+        var service=new VendorRoleService(db,auth,invitations,memberships);
+
+        assertThatThrownBy(()->service.employees())
+            .isInstanceOfSatisfying(ResponseStatusException.class,error->
+                assertThat(error.getStatusCode().value()).isEqualTo(403));
+        assertThatThrownBy(()->service.employeeAccessHistory("staff@vendor.test"))
+            .isInstanceOfSatisfying(ResponseStatusException.class,error->
+                assertThat(error.getStatusCode().value()).isEqualTo(403));
+        assertThatThrownBy(()->service.invitationStatus("staff@vendor.test"))
+            .isInstanceOfSatisfying(ResponseStatusException.class,error->
+                assertThat(error.getStatusCode().value()).isEqualTo(403));
+        assertThatThrownBy(()->service.effectivePermissions("staff@vendor.test"))
+            .isInstanceOfSatisfying(ResponseStatusException.class,error->
+                assertThat(error.getStatusCode().value()).isEqualTo(403));
+        assertThatThrownBy(()->service.roleAccessHistory(41L))
+            .isInstanceOfSatisfying(ResponseStatusException.class,error->
+                assertThat(error.getStatusCode().value()).isEqualTo(403));
+        assertThatThrownBy(()->service.resendEmployeeInvitation("staff@vendor.test","missing USER_CREATE"))
+            .isInstanceOfSatisfying(ResponseStatusException.class,error->
+                assertThat(error.getStatusCode().value()).isEqualTo(403));
+        assertThatThrownBy(()->service.resendEmployeeInvitation("staff@vendor.test","missing ROLE_ASSIGN"))
             .isInstanceOfSatisfying(ResponseStatusException.class,error->
                 assertThat(error.getStatusCode().value()).isEqualTo(403));
 

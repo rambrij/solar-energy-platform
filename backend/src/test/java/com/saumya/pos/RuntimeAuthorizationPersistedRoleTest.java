@@ -4179,33 +4179,84 @@ class RuntimeAuthorizationPersistedRoleTest {
     @Test
     void removingPersistedRoleAssignmentImmediatelyRemovesEffectivePermission() throws Exception {
         String token = bearerToken();
-        mvc.perform(get("/api/v1/vendor/roles").header("Authorization", "Bearer " + token))
-            .andExpect(status().isOk());
-
         Long roleId = db.queryForObject(
             "SELECT role_id FROM employee_role_assignments WHERE tenant_id=91001 AND username=?",
             Long.class, USER);
-        int removed = db.update(
-            "DELETE FROM employee_role_assignments WHERE tenant_id=91001 AND username=?", USER);
-        assertThat(removed).isEqualTo(1);
+        Long branchId = db.queryForObject(
+            "SELECT branch_id FROM employees WHERE tenant_id=91001 AND username=?",
+            Long.class, USER);
+        assertThat(branchId).isEqualTo(91001L);
+
+        // A same-tenant, same-branch peer uses the identical persisted role and grants.
+        String peer = "runtime.same.role.peer." +
+            UUID.randomUUID().toString().replace("-", "") + "@example.test";
+        String peerPassword = "RuntimeSameRolePeer!2026";
+        long peerId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM users", Long.class);
+        db.update("INSERT INTO users(id,username,password_hash,enabled) VALUES(?,?,?,TRUE)",
+            peerId, peer, passwords.encode(peerPassword));
+        db.update("INSERT INTO employees(username,tenant_id,branch_id,enabled) VALUES(?,91001,?,TRUE)",
+            peer, branchId);
+        db.update("""
+            INSERT INTO employee_role_assignments(tenant_id,branch_id,username,role_id,active,assigned_by)
+            VALUES(?,?,?,?,TRUE,?)
+            """, 91001L, branchId, peer, roleId, USER);
+        String peerToken = bearerToken(peer, peerPassword);
+        List<String> rolePermissionsBefore = db.queryForList(
+            "SELECT permission FROM vendor_role_permissions WHERE tenant_id=91001 AND role_id=? ORDER BY permission",
+            String.class, roleId);
+        assertThat(rolePermissionsBefore).contains("ROLE_VIEW");
 
         try {
             mvc.perform(get("/api/v1/vendor/roles").header("Authorization", "Bearer " + token))
-                .andExpect(status().isForbidden());
-            assertThat(db.queryForObject(
-                "SELECT COUNT(*) FROM employee_role_assignments WHERE tenant_id=91001 AND username=?",
-                Integer.class, USER)).isZero();
-        } finally {
-            int restored = db.update("""
-                INSERT INTO employee_role_assignments(
-                    tenant_id, branch_id, username, role_id, active, assigned_by
-                ) VALUES(91001, 91001, ?, ?, TRUE, ?)
-                """, USER, roleId, USER);
-            assertThat(restored).isEqualTo(1);
-        }
+                .andExpect(status().isOk());
+            mvc.perform(get("/api/v1/vendor/roles").header("Authorization", "Bearer " + peerToken))
+                .andExpect(status().isOk());
 
-        mvc.perform(get("/api/v1/vendor/roles").header("Authorization", "Bearer " + token))
-            .andExpect(status().isOk());
+            int removed = db.update(
+                "DELETE FROM employee_role_assignments WHERE tenant_id=91001 AND username=? AND role_id=?",
+                USER, roleId);
+            try {
+                assertThat(removed).isEqualTo(1);
+                mvc.perform(get("/api/v1/vendor/roles").header("Authorization", "Bearer " + token))
+                    .andExpect(status().isForbidden());
+                mvc.perform(get("/api/v1/vendor/roles").header("Authorization", "Bearer " + peerToken))
+                    .andExpect(status().isOk());
+                assertThat(db.queryForObject(
+                    "SELECT COUNT(*) FROM employee_role_assignments WHERE tenant_id=91001 AND username=? AND role_id=? AND active=TRUE",
+                    Integer.class, USER, roleId)).isZero();
+                assertThat(db.queryForObject(
+                    "SELECT COUNT(*) FROM employee_role_assignments WHERE tenant_id=91001 AND username=? AND role_id=? AND active=TRUE",
+                    Integer.class, peer, roleId)).isEqualTo(1);
+                assertThat(db.queryForList(
+                    "SELECT permission FROM vendor_role_permissions WHERE tenant_id=91001 AND role_id=? ORDER BY permission",
+                    String.class, roleId)).containsExactlyElementsOf(rolePermissionsBefore);
+            } finally {
+                if (db.queryForObject(
+                    "SELECT COUNT(*) FROM employee_role_assignments WHERE tenant_id=91001 AND username=? AND role_id=?",
+                    Integer.class, USER, roleId) == 0) {
+                    int restored = db.update("""
+                        INSERT INTO employee_role_assignments(
+                            tenant_id, branch_id, username, role_id, active, assigned_by
+                        ) VALUES(?, ?, ?, ?, TRUE, ?)
+                        """, 91001L, branchId, USER, roleId, USER);
+                    assertThat(restored).isEqualTo(1);
+                }
+            }
+
+            mvc.perform(get("/api/v1/vendor/roles").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk());
+            mvc.perform(get("/api/v1/vendor/roles").header("Authorization", "Bearer " + peerToken))
+                .andExpect(status().isOk());
+            assertThat(db.queryForList(
+                "SELECT permission FROM vendor_role_permissions WHERE tenant_id=91001 AND role_id=? ORDER BY permission",
+                String.class, roleId)).containsExactlyElementsOf(rolePermissionsBefore);
+        } finally {
+            db.update("DELETE FROM identity_refresh_tokens WHERE username=?", peer);
+            db.update("DELETE FROM employee_register_assignments WHERE tenant_id=91001 AND username=?", peer);
+            db.update("DELETE FROM employee_role_assignments WHERE tenant_id=91001 AND username=?", peer);
+            db.update("DELETE FROM employees WHERE tenant_id=91001 AND username=?", peer);
+            db.update("DELETE FROM users WHERE username=?", peer);
+        }
     }
 
     @Test

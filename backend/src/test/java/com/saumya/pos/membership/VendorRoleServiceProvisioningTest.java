@@ -335,4 +335,44 @@ class VendorRoleServiceProvisioningTest {
         verifyNoInteractions(db,invitations,memberships);
     }
 
+
+    @Test void roleAdministrationMethodsRequireTheirSpecificGrantsBeforeAnyRoleOrTenantRead(){
+        var db=mock(JdbcTemplate.class);
+        var auth=mock(AuthorizationContext.class);
+        var invitations=mock(IdentityInvitationPort.class);
+        var memberships=mock(MembershipService.class);
+        var roleCreateOnly=new AuthorizationContext.Context("admin@vendor.test",7L,12L,"7:admin@vendor.test",
+            java.util.Set.of("ROLE_CREATE"),false,false,true);
+        var roleViewOnly=new AuthorizationContext.Context("admin@vendor.test",7L,12L,"7:admin@vendor.test",
+            java.util.Set.of("ROLE_VIEW"),false,false,true);
+        var userViewOnly=new AuthorizationContext.Context("admin@vendor.test",7L,12L,"7:admin@vendor.test",
+            java.util.Set.of("USER_VIEW"),false,false,true);
+        when(auth.current()).thenReturn(roleCreateOnly,roleCreateOnly,userViewOnly,roleViewOnly,roleViewOnly,roleCreateOnly,roleCreateOnly);
+        var service=new VendorRoleService(db,auth,invitations,memberships);
+
+        assertThatThrownBy(()->service.roles())
+            .isInstanceOfSatisfying(ResponseStatusException.class,error->
+                assertThat(error.getStatusCode().value()).isEqualTo(403));
+        assertThatThrownBy(()->service.role(41L))
+            .isInstanceOfSatisfying(ResponseStatusException.class,error->
+                assertThat(error.getStatusCode().value()).isEqualTo(403));
+        assertThatThrownBy(()->service.delegablePermissions())
+            .isInstanceOfSatisfying(ResponseStatusException.class,error->
+                assertThat(error.getStatusCode().value()).isEqualTo(403));
+        assertThatThrownBy(()->service.create("cashier","Cashier",List.of("POS_VIEW"),"missing ROLE_CREATE"))
+            .isInstanceOfSatisfying(ResponseStatusException.class,error->
+                assertThat(error.getStatusCode().value()).isEqualTo(403));
+        assertThatThrownBy(()->service.applyTemplate("cashier",1,"cashier","Cashier",List.of("POS_VIEW"),"missing ROLE_CREATE"))
+            .isInstanceOfSatisfying(ResponseStatusException.class,error->
+                assertThat(error.getStatusCode().value()).isEqualTo(403));
+        assertThatThrownBy(()->service.update(41L,0L,"Cashier",List.of("POS_VIEW"),"missing ROLE_UPDATE"))
+            .isInstanceOfSatisfying(ResponseStatusException.class,error->
+                assertThat(error.getStatusCode().value()).isEqualTo(403));
+        assertThatThrownBy(()->service.deactivate(41L,"missing ROLE_UPDATE"))
+            .isInstanceOfSatisfying(ResponseStatusException.class,error->
+                assertThat(error.getStatusCode().value()).isEqualTo(403));
+
+        verifyNoInteractions(db,invitations,memberships);
+    }
+
 }

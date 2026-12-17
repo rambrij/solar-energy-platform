@@ -1376,6 +1376,24 @@ class ServiceBoundaryMethodInventoryTest {
             .findFirst().orElseThrow(() -> new AssertionError("Missing EVID-065"));
         assertThat(evidenceWithBranchTransfer).contains(branchTransferAnchor);
 
+
+        String roleAdministrationGrants = referencedTestBody(provisioning,
+            "roleAdministrationMethodsRequireTheirSpecificGrantsBeforeAnyRoleOrTenantRead");
+        assertThat(roleAdministrationGrants).contains(
+            "service.roles()", "service.role(41L)", "service.delegablePermissions()",
+            "service.create(", "service.applyTemplate(", "service.update(", "service.deactivate(",
+            "java.util.Set.of(\"ROLE_CREATE\")", "java.util.Set.of(\"ROLE_VIEW\")",
+            "java.util.Set.of(\"USER_VIEW\")", "missing ROLE_CREATE", "missing ROLE_UPDATE",
+            "getStatusCode().value()).isEqualTo(403)", "verifyNoInteractions(db,invitations,memberships)");
+        String roleAdministrationGrantAnchor = "VendorRoleServiceProvisioningTest#roleAdministrationMethodsRequireTheirSpecificGrantsBeforeAnyRoleOrTenantRead";
+        for (String methodName : List.of("roles", "role", "delegablePermissions", "create",
+                "applyTemplate", "update", "deactivate")) {
+            String methodRow = rows.stream()
+                .filter(line -> line.startsWith("| `VendorRoleService#" + methodName + "` |"))
+                .findFirst().orElseThrow(() -> new AssertionError("Missing VendorRoleService#" + methodName));
+            assertThat(methodRow).contains(roleAdministrationGrantAnchor, "INDEPENDENT METHOD GRANT DENIAL");
+        }
+
         String denialHelper = referencedTestBody(source, "denied");
         assertThat(denialHelper)
             .contains("assertThatThrownBy(call)",

@@ -84,6 +84,31 @@ class CustomerAccessAuthorizationBoundaryTest {
         verifyNoMoreInteractions(f.customers());
     }
 
+
+    @Test
+    void missingAuthorizationContextRejectsResolveAndLockBeforeCustomerRepositoryAccess() {
+        var customers = mock(CustomerRepository.class);
+        var service = new CustomerAccess(customers, (AuthorizationContext) null);
+
+        forbidden(() -> service.resolve("buyer-a"));
+        forbidden(() -> service.lock(100L));
+
+        verifyNoInteractions(customers);
+    }
+
+    @Test
+    void customerWithoutPersistedProfileCannotResolveOrLockBeforeProfileLock() {
+        var f = fixture(new AuthorizationContext.Context(
+            "buyer-a", null, null, null, Set.of("CUSTOMER"), false, true, false));
+        when(f.customers().resolve("buyer-a")).thenReturn(Optional.empty());
+
+        forbidden(() -> f.service().resolve("buyer-a"));
+        forbidden(() -> f.service().lock(100L));
+
+        verify(f.customers(), times(2)).resolve("buyer-a");
+        verify(f.customers(), never()).lock(anyLong());
+    }
+
     private static void forbidden(org.assertj.core.api.ThrowableAssert.ThrowingCallable call) {
         assertThatThrownBy(call)
             .isInstanceOfSatisfying(ResponseStatusException.class, error ->

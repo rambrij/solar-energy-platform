@@ -7779,4 +7779,119 @@ class ServiceBoundaryMethodInventoryTest {
         assertThat(inventoryRow).contains(persistedTest);
     }
 
+
+    @Test
+    void customerAccessResolveAndLockPairActorIdentityAndPersistedOwnerGuards() throws Exception {
+        Path inventory = locateInventory();
+        Path repositoryRoot = inventory.getParent().getParent().getParent();
+        Path testRoot = repositoryRoot.resolve("backend/src/test/java");
+        Path boundaryFile = testRoot.resolve(
+            "com/saumya/pos/CustomerAccessAuthorizationBoundaryTest.java");
+        Path serviceFile = repositoryRoot.resolve(
+            "backend/src/main/java/com/saumya/pos/identity/CustomerAccess.java");
+        Path matrix = inventory.getParent().resolve("GAP-01_AUTHORIZATION_MATRIX.md");
+        assertThat(boundaryFile).isRegularFile();
+        assertThat(serviceFile).isRegularFile();
+        assertThat(matrix).isRegularFile();
+
+        String boundary = Files.readString(boundaryFile);
+        String vendorPlatform = referencedTestBody(boundary,
+            "vendorAndPlatformActorsCannotUseCustomerIdentityResolver");
+        String dualActor = referencedTestBody(boundary,
+            "dualCustomerAndVendorContextCannotCrossActorBoundary");
+        String usernameMismatch = referencedTestBody(boundary,
+            "customerCannotResolveAnotherUsername");
+        String ownerMismatch = referencedTestBody(boundary,
+            "customerCannotLockAnotherCustomersProfile");
+        String positiveOwner = referencedTestBody(boundary,
+            "customerCanResolveAndLockOnlyTheirOwnProfile");
+        String missingContext = referencedTestBody(boundary,
+            "missingAuthorizationContextRejectsResolveAndLockBeforeCustomerRepositoryAccess");
+        String missingProfile = referencedTestBody(boundary,
+            "customerWithoutPersistedProfileCannotResolveOrLockBeforeProfileLock");
+
+        assertThat(vendorPlatform).contains(
+            "service().resolve(\"buyer\")",
+            "service().lock(100L)",
+            "verifyNoInteractions");
+        assertThat(dualActor).contains(
+            "service().resolve(\"dual-actor\")",
+            "service().lock(100L)",
+            "verifyNoInteractions");
+        assertThat(usernameMismatch).contains(
+            "service().resolve(\"buyer-b\")",
+            "verifyNoInteractions");
+        assertThat(ownerMismatch).contains(
+            "service().lock(100L)",
+            "customers().resolve(\"buyer-b\")",
+            "customers().lock(anyLong())");
+        assertThat(positiveOwner).contains(
+            "service().resolve(\"buyer-a\")",
+            "service().lock(100L)",
+            "customers().lock(100L)");
+        assertThat(missingContext).contains(
+            "new CustomerAccess(customers, (AuthorizationContext) null)",
+            "service.resolve(\"buyer-a\")",
+            "service.lock(100L)",
+            "verifyNoInteractions(customers)");
+        assertThat(missingProfile).contains(
+            "customers().resolve(\"buyer-a\")",
+            "Optional.empty()",
+            "service().resolve(\"buyer-a\")",
+            "service().lock(100L)",
+            "verify(f.customers(), never()).lock(anyLong())");
+
+        String implementation = Files.readString(serviceFile);
+        int resolveMethod = implementation.indexOf("public long resolve(String username)");
+        int resolveActorGuard = implementation.indexOf("requireCustomer(username)", resolveMethod);
+        int resolveLookup = implementation.indexOf("customers.resolve(username)", resolveMethod);
+        int lockMethod = implementation.indexOf("public void lock(long id)");
+        int lockActorGuard = implementation.indexOf("authorization.current()", lockMethod);
+        int lockOwnerLookup = implementation.indexOf("customers.resolve(actor.username())", lockMethod);
+        int ownerComparison = implementation.indexOf("if(owner!=id)", lockMethod);
+        int rowLock = implementation.indexOf("customers.lock(id)", lockMethod);
+        assertThat(resolveMethod).isGreaterThanOrEqualTo(0);
+        assertThat(resolveActorGuard).isGreaterThan(resolveMethod);
+        assertThat(resolveLookup).isGreaterThan(resolveActorGuard);
+        assertThat(lockMethod).isGreaterThan(resolveLookup);
+        assertThat(lockActorGuard).isGreaterThan(lockMethod);
+        assertThat(lockOwnerLookup).isGreaterThan(lockActorGuard);
+        assertThat(ownerComparison).isGreaterThan(lockOwnerLookup);
+        assertThat(rowLock).isGreaterThan(ownerComparison);
+        assertThat(implementation).contains(
+            "@Transactional(readOnly=true)",
+            "@Transactional(propagation=Propagation.MANDATORY)",
+            "if(!actor.isCustomer()||actor.isVendorEmployee()||actor.isPlatformUser()",
+            "!Objects.equals(actor.username(),username)");
+
+        List<String> matrixRows = Files.readAllLines(matrix);
+        int start = matrixRows.indexOf("## 5. Method-level evidence crosswalk");
+        int end = matrixRows.indexOf("## 6. INV-SVC-008 method-level acceptance rules");
+        assertThat(start).isGreaterThanOrEqualTo(0);
+        assertThat(end).isGreaterThan(start);
+        String tick = String.valueOf((char)96);
+        String gateAnchor =
+            "ServiceBoundaryMethodInventoryTest#customerAccessResolveAndLockPairActorIdentityAndPersistedOwnerGuards";
+        String missingContextAnchor =
+            "CustomerAccessAuthorizationBoundaryTest#missingAuthorizationContextRejectsResolveAndLockBeforeCustomerRepositoryAccess";
+        String missingProfileAnchor =
+            "CustomerAccessAuthorizationBoundaryTest#customerWithoutPersistedProfileCannotResolveOrLockBeforeProfileLock";
+        for (String methodName : List.of("resolve","lock")) {
+            String key = "CustomerAccess#" + methodName;
+            String methodRow = matrixRows.subList(start,end).stream()
+                .filter(line -> line.startsWith("| " + tick + key + tick))
+                .findFirst().orElseThrow(() -> new AssertionError("Missing " + key + " crosswalk row"));
+            assertThat(methodRow).contains(missingContextAnchor,missingProfileAnchor,gateAnchor,
+                "DIRECT DENIAL + PERSISTED CUSTOMER IDENTITY");
+        }
+        String evidenceRow = matrixRows.stream()
+            .filter(line -> line.startsWith("| " + tick + "EVID-025" + tick))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing EVID-025 evidence row"));
+        assertThat(evidenceRow).contains(missingContextAnchor,missingProfileAnchor,gateAnchor);
+        String inventoryRow = Files.readAllLines(inventory).stream()
+            .filter(line -> line.startsWith("| CustomerAccess |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing CustomerAccess inventory row"));
+        assertThat(inventoryRow).contains(missingContextAnchor,missingProfileAnchor,gateAnchor);
+    }
+
 }

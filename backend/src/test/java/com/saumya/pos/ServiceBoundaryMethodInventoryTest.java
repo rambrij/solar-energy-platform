@@ -7733,6 +7733,7 @@ class ServiceBoundaryMethodInventoryTest {
         assertThat(matrix).isRegularFile();
 
         String boundary = Files.readString(boundaryFile);
+        String controller = Files.readString(controllerFile);
         String independent = referencedTestBody(boundary,
             "everyRequiredPromotionHistoryPermissionIsIndependentlyMandatoryBeforeProductOrAuditQueries");
         String customer = referencedTestBody(boundary,
@@ -8036,6 +8037,8 @@ class ServiceBoundaryMethodInventoryTest {
 
     @Test
     void reportExportMethodsPairIndependentGrantsWithPersistedBranchEvidence() throws Exception {
+        String gate = "ServiceBoundaryMethodInventoryTest#reportExportMethodsPairIndependentGrantsWithPersistedBranchEvidence";
+
         Path inventory = locateInventory();
         Path repositoryRoot = inventory.getParent().getParent().getParent();
         Path testRoot = repositoryRoot.resolve("backend/src/test/java");

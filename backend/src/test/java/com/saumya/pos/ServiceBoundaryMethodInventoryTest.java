@@ -7998,6 +7998,92 @@ class ServiceBoundaryMethodInventoryTest {
 
 
     @Test
+    void procurementServicePackageMethodsPairExactDenialAndPermissionConjunctionEvidence() throws Exception {
+        Path inventory = locateInventory();
+        Path repositoryRoot = inventory.getParent().getParent().getParent();
+        Path testRoot = repositoryRoot.resolve("backend/src/test/java");
+        Path boundaryFile = testRoot.resolve(
+            "com/saumya/pos/procurement/ProcurementServiceAuthorizationBoundaryTest.java");
+        Path serviceFile = repositoryRoot.resolve(
+            "backend/src/main/java/com/saumya/pos/procurement/ProcurementService.java");
+        Path matrix = inventory.getParent().resolve("GAP-01_AUTHORIZATION_MATRIX.md");
+        assertThat(boundaryFile).isRegularFile();
+        assertThat(serviceFile).isRegularFile();
+        assertThat(matrix).isRegularFile();
+
+        List<String> operations = List.of(
+            "suppliers", "supplier", "createSupplier", "updateSupplier", "setSupplierStatus",
+            "supplierProducts", "mapSupplierProduct", "supplierAuditHistory",
+            "purchaseOrders", "purchaseOrder", "createPurchaseOrder", "updatePurchaseOrder",
+            "submitPurchaseOrder", "approvePurchaseOrder", "markPurchaseOrderOrdered",
+            "cancelPurchaseOrder", "receivePurchaseOrder");
+        String implementation = Files.readString(serviceFile);
+        assertThat(implementation).contains("@Service", "class ProcurementService");
+        assertThat(java.util.regex.Pattern.compile("(?m)^\\s{4}public\\s+")
+            .matcher(implementation).find())
+            .as("ProcurementService remains package-private; its operations are not public API")
+            .isFalse();
+        for (String operation : operations) {
+            var declaration = java.util.regex.Pattern.compile(
+                "(?m)^\\s{4}(?!private\\s|public\\s|protected\\s)[^\\n;{}]*\\b"
+                    + java.util.regex.Pattern.quote(operation) + "\\s*\\(").matcher(implementation);
+            assertThat(declaration.find())
+                .as("package-private ProcurementService operation %s remains inventoried", operation)
+                .isTrue();
+        }
+
+        String boundary = Files.readString(boundaryFile);
+        String allOperations = referencedTestBody(boundary,
+            "everySupplierAndPurchaseOrderServiceOperationRejectsMissingPersistedGrantBeforeAnyDataPlaneAccess");
+        for (String operation : operations) {
+            assertThat(allOperations).contains("service." + operation + "(");
+        }
+        assertThat(allOperations).contains(
+            "assertDenied(",
+            "verifyNoInteractions(fixture.jdbc(),fixture.catalog(),fixture.receiving(),fixture.pos())");
+
+        String exact403 = referencedTestBody(boundary, "assertDenied");
+        assertThat(exact403).contains(
+            "ResponseStatusException.class",
+            "HttpStatus.FORBIDDEN");
+        String noSideEffects = referencedTestBody(boundary, "assertDeniedBeforeCollaborators");
+        assertThat(noSideEffects).contains(
+            "assertDenied(call)",
+            "verifyNoInteractions(fixture.jdbc(),fixture.catalog(),fixture.receiving(),fixture.pos())");
+
+        String independent = referencedTestBody(boundary,
+            "supplierAndPurchaseOrderCommandsRequireEveryPersistedPermissionBeforeDataPlaneAccess");
+        assertThat(independent).contains(
+            "SUPPLIER_VIEW", "SUPPLIER_MANAGE", "PRODUCT_VIEW",
+            "PURCHASE_ORDER_CREATE", "PURCHASE_ORDER_UPDATE",
+            "PURCHASE_ORDER_RECEIVE", "INVENTORY_RECEIVE",
+            "assertDeniedBeforeCollaborators(",
+            "supplierProducts(", "mapSupplierProduct(", "createPurchaseOrder(",
+            "updatePurchaseOrder(", "receivePurchaseOrder(");
+
+        List<String> rows = Files.readAllLines(matrix);
+        String tick = String.valueOf((char) 96);
+        String inventoryRow = Files.readAllLines(inventory).stream()
+            .filter(line -> line.startsWith("| ProcurementService |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing ProcurementService inventory row"));
+        String evidenceRow = rows.stream()
+            .filter(line -> line.startsWith("| " + tick + "EVID-092" + tick))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing EVID-092 evidence row"));
+        String gateAnchor =
+            "ServiceBoundaryMethodInventoryTest#procurementServicePackageMethodsPairExactDenialAndPermissionConjunctionEvidence";
+        assertThat(inventoryRow).contains(gateAnchor);
+        assertThat(evidenceRow).contains(
+            "ProcurementServiceAuthorizationBoundaryTest#everySupplierAndPurchaseOrderServiceOperationRejectsMissingPersistedGrantBeforeAnyDataPlaneAccess",
+            "ProcurementServiceAuthorizationBoundaryTest#supplierAndPurchaseOrderCommandsRequireEveryPersistedPermissionBeforeDataPlaneAccess",
+            gateAnchor);
+        assertThat(rows).anyMatch(line ->
+            line.startsWith("| " + tick + "SVC-092" + tick)
+                && line.contains("ProcurementService")
+                && line.contains("| 0 | " + tick + "EVID-092" + tick));
+    }
+
+
+    @Test
     void customerAccessResolveAndLockPairActorIdentityAndPersistedOwnerGuards() throws Exception {
         Path inventory = locateInventory();
         Path repositoryRoot = inventory.getParent().getParent().getParent();

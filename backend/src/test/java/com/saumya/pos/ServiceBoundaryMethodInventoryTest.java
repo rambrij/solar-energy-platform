@@ -5745,7 +5745,25 @@ class ServiceBoundaryMethodInventoryTest {
             "RUNTIME-BRANCH-RECEIPT", "path(\"quantity\").asLong()).isEqualTo(7L)",
             "path(\"quantity\").asLong()).isEqualTo(2L)",
             "runtime-assigned-session", "runtime-pos-catalogue-tenant-a",
-            "runtime-pos-catalogue-tenant-b", "skuA", "skuB");
+            "runtime-pos-catalogue-tenant-b", "skuA", "skuB",
+            "runtime-branch-a-register-lifecycle", "runtime-branch-b-register-lifecycle",
+            "revokedBranchARegister", "branchBCatalogueWhileBranchARegisterRevoked",
+            "branchACatalogueAfterRegisterRestore",
+            "containsExactly(\"INVENTORY_VIEW\", \"POS_VIEW\")");
+
+        int lifecycleSessionCleanup = persistedTests.indexOf(
+            "DELETE FROM pos_sessions WHERE id IN ('runtime-pos-catalogue-tenant-a','runtime-pos-catalogue-tenant-b','runtime-branch-a-register-lifecycle','runtime-branch-b-register-lifecycle')");
+        int lifecycleRegisterCleanup = persistedTests.indexOf(
+            "DELETE FROM registers WHERE id IN (910910014,910910015)");
+        assertThat(lifecycleSessionCleanup).isGreaterThanOrEqualTo(0);
+        assertThat(lifecycleRegisterCleanup).isGreaterThan(lifecycleSessionCleanup);
+
+        String runtimeMatrix = Files.readString(repositoryRoot.resolve(
+            "backend/src/test/resources/runtime-authorization-matrix.json"));
+        assertThat(runtimeMatrix).contains(
+            "GAP01-POS-CATALOGUE-BRANCH-A-REGISTER-REVOKED-DENIED",
+            "GAP01-POS-CATALOGUE-BRANCH-B-REGISTER-REMAINS-AUTHORIZED",
+            "GAP01-POS-CATALOGUE-BRANCH-A-REGISTER-RESTORED");
 
         assertThat(service).contains(
             "context.requireVendorMembership()",
@@ -5778,7 +5796,7 @@ class ServiceBoundaryMethodInventoryTest {
             assertThat(row).contains(
                 "PosCatalogServiceAuthorizationBoundaryTest#customerActorWithForgedPosViewCannotInvokeSearchOrScanBeforeAnyDataAccess",
                 gate, branchSelector, tenantSelector);
-            assertThat(row).contains("DIRECT DENIAL");
+            assertThat(row).contains("DIRECT DENIAL", "PERSISTED REGISTER LIFECYCLE");
         }
 
         String evidenceRow = matrixLines.stream()

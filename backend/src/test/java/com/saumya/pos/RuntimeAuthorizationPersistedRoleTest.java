@@ -8080,6 +8080,69 @@ class RuntimeAuthorizationPersistedRoleTest {
             "SELECT status FROM purchase_orders WHERE tenant_id=91001 AND branch_id=91001 AND id=?",
             String.class,orderAId)).isEqualTo("ORDERED");
 
+        // Prove each half of the persisted receive permission pair independently.
+        // Each actor retains every other Inventory Manager grant and attempts the
+        // same ordered Branch A PO while sending forged tenant/branch headers.
+        Set<String> withoutPurchaseOrderReceive = new java.util.HashSet<>(inventoryManagerGrants);
+        assertThat(withoutPurchaseOrderReceive.remove("PURCHASE_ORDER_RECEIVE")).isTrue();
+        String procurementWithoutPoReceive = procurementActor(
+            91001L,91001L,"runtime.procurement.no-po-receive@example.test",
+            "RuntimeProcurementNoPoReceive!2026","runtime-procurement-no-po-receive",
+            withoutPurchaseOrderReceive);
+
+        Set<String> withoutInventoryReceive = new java.util.HashSet<>(inventoryManagerGrants);
+        assertThat(withoutInventoryReceive.remove("INVENTORY_RECEIVE")).isTrue();
+        String procurementWithoutInventoryReceive = procurementActor(
+            91001L,91001L,"runtime.procurement.no-inventory-receive@example.test",
+            "RuntimeProcurementNoInventoryReceive!2026","runtime-procurement-no-inventory-receive",
+            withoutInventoryReceive);
+
+        long poAuditBeforeMissingReceiveGrant = db.queryForObject(
+            "SELECT COUNT(*) FROM purchase_order_audit_events WHERE tenant_id=91001 AND purchase_order_id=?",
+            Long.class,orderAId);
+        long poVersionBeforeMissingReceiveGrant = db.queryForObject(
+            "SELECT version FROM purchase_orders WHERE tenant_id=91001 AND branch_id=91001 AND id=?",
+            Long.class,orderAId);
+        Integer branchAStockBeforeMissingReceiveGrant = db.queryForObject(
+            "SELECT COALESCE(MAX(quantity),0) FROM inventory WHERE tenant_id=91001 AND branch_id=91001 AND product_id=929701",
+            Integer.class);
+        String missingReceiveGrantBody = json.writeValueAsString(Map.of(
+            "expectedVersion",ordered.path("version").asLong(),
+            "lineId",lineId,"quantity",1,"reason","Missing one half of procurement receive grant pair"));
+
+        mvc.perform(post("/api/v1/vendor/purchase-orders/" + orderAId + "/receipts")
+                .with(csrf()).header("Authorization","Bearer " + procurementWithoutPoReceive)
+                .header("Idempotency-Key","gap01-procurement-missing-po-receive-001")
+                .header("X-Tenant-ID","91002").header("X-Branch-ID","91003")
+                .contentType(APPLICATION_JSON).content(missingReceiveGrantBody))
+            .andExpect(status().isForbidden());
+
+        mvc.perform(post("/api/v1/vendor/purchase-orders/" + orderAId + "/receipts")
+                .with(csrf()).header("Authorization","Bearer " + procurementWithoutInventoryReceive)
+                .header("Idempotency-Key","gap01-procurement-missing-inventory-receive-001")
+                .header("X-Tenant-ID","91002").header("X-Branch-ID","91003")
+                .contentType(APPLICATION_JSON).content(missingReceiveGrantBody))
+            .andExpect(status().isForbidden());
+
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM inventory_receipts WHERE tenant_id=91001",Long.class))
+            .isEqualTo(receiptsBeforeDeniedReceive);
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM purchase_order_receipt_allocations WHERE tenant_id=91001",Long.class))
+            .isEqualTo(allocationsBeforeDeniedReceive);
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM purchase_order_audit_events WHERE tenant_id=91001 AND purchase_order_id=?",
+            Long.class,orderAId)).isEqualTo(poAuditBeforeMissingReceiveGrant);
+        assertThat(db.queryForObject(
+            "SELECT version FROM purchase_orders WHERE tenant_id=91001 AND branch_id=91001 AND id=?",
+            Long.class,orderAId)).isEqualTo(poVersionBeforeMissingReceiveGrant);
+        assertThat(db.queryForObject(
+            "SELECT status FROM purchase_orders WHERE tenant_id=91001 AND branch_id=91001 AND id=?",
+            String.class,orderAId)).isEqualTo("ORDERED");
+        assertThat(db.queryForObject(
+            "SELECT COALESCE(MAX(quantity),0) FROM inventory WHERE tenant_id=91001 AND branch_id=91001 AND product_id=929701",
+            Integer.class)).isEqualTo(branchAStockBeforeMissingReceiveGrant);
+
         long suppliersBeforeDeniedCreate = db.queryForObject(
             "SELECT COUNT(*) FROM suppliers WHERE tenant_id=91001",Long.class);
         long supplierAuditBeforeDeniedCreate = db.queryForObject(

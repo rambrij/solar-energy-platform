@@ -77,7 +77,9 @@
     "PROCUREMENT_OTHER_BRANCH": "Persisted Inventory Manager in a second branch of the same tenant; suppliers remain tenant-wide while purchase orders remain bound to the authenticated branch.",
     "PROCUREMENT_OTHER_TENANT": "Persisted Inventory Manager in a second tenant; supplier, product and purchase-order selectors must never expose Tenant A resources.",
     "SAME_ROLE_BRANCH_A_VIEW_REGISTER_ASSIGNED": "Persisted Tenant 91001 Branch 91001 employee assigned to the shared branch-viewer role with exactly INVENTORY_VIEW and POS_VIEW, plus active register 910910014 and an OPEN session. Removing this employee's register assignment denies POS catalogue access until it is restored.",
-    "SAME_ROLE_BRANCH_B_VIEW_REGISTER_ASSIGNED": "Persisted Tenant 91001 Branch 91003 employee assigned to the same role ID as the Branch A viewer with exactly INVENTORY_VIEW and POS_VIEW, plus active register 910910015 and an OPEN session. Its POS catalogue remains branch-scoped when Branch A's register assignment is revoked."
+    "SAME_ROLE_BRANCH_B_VIEW_REGISTER_ASSIGNED": "Persisted Tenant 91001 Branch 91003 employee assigned to the same role ID as the Branch A viewer with exactly INVENTORY_VIEW and POS_VIEW, plus active register 910910015 and an OPEN session. Its POS catalogue remains branch-scoped when Branch A's register assignment is revoked.",
+    "PROCUREMENT_WITHOUT_PO_RECEIVE": "Persisted Tenant 91001 Branch 91001 inventory-manager role with every normal Inventory Manager grant except PURCHASE_ORDER_RECEIVE; INVENTORY_RECEIVE remains granted, so purchase-order receipt must still deny.",
+    "PROCUREMENT_WITHOUT_INVENTORY_RECEIVE": "Persisted Tenant 91001 Branch 91001 inventory-manager role with every normal Inventory Manager grant except INVENTORY_RECEIVE; PURCHASE_ORDER_RECEIVE remains granted, so purchase-order receipt must still deny."
   },
   "runtimeScenarios": [
     {
@@ -2923,6 +2925,26 @@
       "expected": 200,
       "test": "RuntimeAuthorizationPersistedRoleTest#persistedRoleIsBoundToSameTenantBranchAndAssignedRegisterResources",
       "assertion": "Restoring Branch A's register assignment restores the original bearer and only its Branch A catalogue quantity (7); the shared role permission set remains exactly INVENTORY_VIEW and POS_VIEW."
+    },
+    {
+      "id": "GAP01-PROC-PO-RECEIVE-MISSING-PO-RECEIVE-GRANT",
+      "actor": "PROCUREMENT_WITHOUT_PO_RECEIVE",
+      "endpoint": "POST /api/v1/vendor/purchase-orders/{id}/receipts",
+      "permission": "PURCHASE_ORDER_RECEIVE+INVENTORY_RECEIVE",
+      "scope": "TENANT_91001_BRANCH_91001_ORDERED_PO_ROLE_RETAINS_INVENTORY_RECEIVE_ONLY_OF_PAIR",
+      "expected": 403,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedSupplierAndPurchaseOrderSelectorsRespectTenantBranchAndRoleOperations",
+      "assertion": "The persisted actor has every Inventory Manager grant except PURCHASE_ORDER_RECEIVE; INVENTORY_RECEIVE remains present. Receipt is denied despite forged tenant/branch headers and no inventory receipt, allocation, purchase-order audit, version or stock change occurs."
+    },
+    {
+      "id": "GAP01-PROC-PO-RECEIVE-MISSING-INVENTORY-RECEIVE-GRANT",
+      "actor": "PROCUREMENT_WITHOUT_INVENTORY_RECEIVE",
+      "endpoint": "POST /api/v1/vendor/purchase-orders/{id}/receipts",
+      "permission": "PURCHASE_ORDER_RECEIVE+INVENTORY_RECEIVE",
+      "scope": "TENANT_91001_BRANCH_91001_ORDERED_PO_ROLE_RETAINS_PURCHASE_ORDER_RECEIVE_ONLY_OF_PAIR",
+      "expected": 403,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedSupplierAndPurchaseOrderSelectorsRespectTenantBranchAndRoleOperations",
+      "assertion": "The persisted actor has every Inventory Manager grant except INVENTORY_RECEIVE; PURCHASE_ORDER_RECEIVE remains present. Receipt is denied despite forged tenant/branch headers and no inventory receipt, allocation, purchase-order audit, version or stock change occurs."
     }
   ],
   "notApplicableResources": [

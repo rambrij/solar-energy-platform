@@ -7723,4 +7723,60 @@ class ServiceBoundaryMethodInventoryTest {
         assertThat(inventoryRow).contains(grantTest, gateAnchor);
     }
 
+
+    @Test
+    void persistedProcurementReceiptActorsProveBothRequiredGrantsIndependently() throws Exception {
+        Path inventory = locateInventory();
+        Path repositoryRoot = inventory.getParent().getParent().getParent();
+        Path testRoot = repositoryRoot.resolve("backend/src/test/java");
+        Path persistedFile = testRoot.resolve(
+            "com/saumya/pos/RuntimeAuthorizationPersistedRoleTest.java");
+        Path runtimeMatrix = repositoryRoot.resolve(
+            "backend/src/test/resources/runtime-authorization-matrix.json");
+        Path gapMatrix = inventory.getParent().resolve("GAP-01_AUTHORIZATION_MATRIX.md");
+        assertThat(persistedFile).isRegularFile();
+        assertThat(runtimeMatrix).isRegularFile();
+        assertThat(gapMatrix).isRegularFile();
+
+        String source = Files.readString(persistedFile);
+        String body = referencedTestBody(source,
+            "persistedSupplierAndPurchaseOrderSelectorsRespectTenantBranchAndRoleOperations");
+        assertThat(body).contains(
+            "new java.util.HashSet<>(inventoryManagerGrants)",
+            "withoutPurchaseOrderReceive.remove(\"PURCHASE_ORDER_RECEIVE\")",
+            "withoutInventoryReceive.remove(\"INVENTORY_RECEIVE\")",
+            "procurementWithoutPoReceive",
+            "procurementWithoutInventoryReceive",
+            "X-Tenant-ID", "X-Branch-ID",
+            "status().isForbidden()",
+            "purchase_order_receipt_allocations",
+            "purchase_order_audit_events",
+            "Missing one half of procurement receive grant pair");
+
+        String scenarios = Files.readString(runtimeMatrix);
+        assertThat(scenarios).contains(
+            "PROCUREMENT_WITHOUT_PO_RECEIVE",
+            "PROCUREMENT_WITHOUT_INVENTORY_RECEIVE",
+            "GAP01-PROC-PO-RECEIVE-MISSING-PO-RECEIVE-GRANT",
+            "GAP01-PROC-PO-RECEIVE-MISSING-INVENTORY-RECEIVE-GRANT");
+
+        List<String> rows = Files.readAllLines(gapMatrix);
+        String tick = String.valueOf((char)96);
+        String evidenceRow = rows.stream()
+            .filter(line -> line.startsWith("| " + tick + "EVID-092" + tick))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing EVID-092"));
+        String firstScenario = "GAP01-PROC-PO-RECEIVE-MISSING-PO-RECEIVE-GRANT";
+        String secondScenario = "GAP01-PROC-PO-RECEIVE-MISSING-INVENTORY-RECEIVE-GRANT";
+        String persistedTest =
+            "RuntimeAuthorizationPersistedRoleTest#persistedSupplierAndPurchaseOrderSelectorsRespectTenantBranchAndRoleOperations";
+        assertThat(evidenceRow).contains(persistedTest);
+        assertThat(rows).anyMatch(line -> line.startsWith("| 72 |") && line.contains(firstScenario));
+        assertThat(rows).anyMatch(line -> line.startsWith("| 73 |") && line.contains(secondScenario));
+
+        String inventoryRow = Files.readAllLines(inventory).stream()
+            .filter(line -> line.startsWith("| ProcurementService |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing ProcurementService inventory row"));
+        assertThat(inventoryRow).contains(persistedTest);
+    }
+
 }

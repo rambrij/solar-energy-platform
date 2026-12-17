@@ -2275,80 +2275,80 @@
       "actor": "PROCUREMENT_VIEW_ONLY",
       "endpoint": "GET /api/v1/vendor/suppliers",
       "permission": "SUPPLIER_VIEW",
-      "scope": "TENANT_91001_SUPPLIER_DIRECTORY_ONLY",
+      "scope": "TENANT_91001_SUPPLIER_DIRECTORY_ONLY_WITH_FORGED_TENANT_91002_BRANCH_91003_HEADERS",
       "expected": 200,
       "test": "RuntimeAuthorizationPersistedRoleTest#persistedSupplierAndPurchaseOrderSelectorsRespectTenantBranchAndRoleOperations",
-      "assertion": "The persisted view-only role sees Tenant A suppliers only; Tenant B suppliers and names are absent from the result."
+      "assertion": "The persisted view-only role sees Tenant A suppliers only despite forged X-Tenant-ID/X-Branch-ID headers selecting Tenant B and Branch B; Tenant B supplier identifiers and names remain absent."
     },
     {
       "id": "GAP01-PROC-SUPPLIER-FOREIGN-TENANT-ID",
       "actor": "PROCUREMENT_VIEW_ONLY",
       "endpoint": "GET /api/v1/vendor/suppliers/{id}",
       "permission": "SUPPLIER_VIEW",
-      "scope": "FOREIGN_TENANT_SUPPLIER_ID_91002",
+      "scope": "FOREIGN_TENANT_91002_SUPPLIER_ID_WITH_FORGED_TENANT_91002_BRANCH_91002_HEADERS",
       "expected": 404,
       "test": "RuntimeAuthorizationPersistedRoleTest#persistedSupplierAndPurchaseOrderSelectorsRespectTenantBranchAndRoleOperations",
-      "assertion": "A Tenant A member cannot resolve a Tenant B supplier by identifier."
+      "assertion": "A Tenant A member receives 404 for a Tenant B supplier identifier even when request headers name Tenant B and its branch."
     },
     {
       "id": "GAP01-PROC-SUPPLIER-CROSS-BRANCH",
       "actor": "PROCUREMENT_OTHER_BRANCH",
       "endpoint": "GET /api/v1/vendor/suppliers/{id}/products",
       "permission": "SUPPLIER_VIEW+PRODUCT_VIEW",
-      "scope": "TENANT_91001_SUPPLIER_MASTER_IS_TENANT_WIDE",
+      "scope": "TENANT_91001_SUPPLIER_MASTER_IS_TENANT_WIDE_WITH_FORGED_TENANT_91002_BRANCH_91002_HEADERS",
       "expected": 200,
       "test": "RuntimeAuthorizationPersistedRoleTest#persistedSupplierAndPurchaseOrderSelectorsRespectTenantBranchAndRoleOperations",
-      "assertion": "Branch B of Tenant A can read the same tenant-owned supplier and mapped SKU; supplier masters are not branch-owned."
+      "assertion": "Branch B of Tenant A can read the same tenant-owned supplier and mapped SKU despite forged Tenant B/Branch B headers; supplier masters are tenant-wide, not branch-owned."
     },
     {
       "id": "GAP01-PROC-SUPPLIER-OTHER-TENANT",
       "actor": "PROCUREMENT_OTHER_TENANT",
       "endpoint": "GET /api/v1/vendor/suppliers/{id}",
       "permission": "SUPPLIER_VIEW",
-      "scope": "TENANT_91002_ACTOR_SELECTS_TENANT_91001_SUPPLIER",
+      "scope": "TENANT_91002_ACTOR_SELECTS_TENANT_91001_SUPPLIER_WITH_FORGED_TENANT_91001_BRANCH_91001_HEADERS",
       "expected": 404,
       "test": "RuntimeAuthorizationPersistedRoleTest#persistedSupplierAndPurchaseOrderSelectorsRespectTenantBranchAndRoleOperations",
-      "assertion": "A Tenant B Inventory Manager cannot resolve a Tenant A supplier."
+      "assertion": "A Tenant B Inventory Manager receives 404 for a Tenant A supplier despite forged headers attempting to select Tenant A."
     },
     {
       "id": "GAP01-PROC-PO-BRANCH-A-LIST",
       "actor": "PROCUREMENT_VIEW_ONLY",
       "endpoint": "GET /api/v1/vendor/purchase-orders",
       "permission": "PURCHASE_ORDER_VIEW",
-      "scope": "TENANT_91001_BRANCH_91001_ONLY",
+      "scope": "TENANT_91001_BRANCH_91001_ONLY_WITH_FORGED_TENANT_91002_BRANCH_91002_HEADERS",
       "expected": 200,
       "test": "RuntimeAuthorizationPersistedRoleTest#persistedSupplierAndPurchaseOrderSelectorsRespectTenantBranchAndRoleOperations",
-      "assertion": "Branch A sees its own PO but no same-tenant Branch B or Tenant B PO identifiers."
+      "assertion": "Branch A sees its own PO but no same-tenant Branch B or Tenant B PO identifiers despite forged headers selecting Tenant B/Branch B."
     },
     {
       "id": "GAP01-PROC-PO-BRANCH-B-SEARCH-COUNT",
       "actor": "PROCUREMENT_VIEW_ONLY",
       "endpoint": "GET /api/v1/vendor/purchase-orders?q={foreignBranchPoNumber}",
       "permission": "PURCHASE_ORDER_VIEW",
-      "scope": "TENANT_91001_BRANCH_91003_SEARCH_AND_COUNT",
+      "scope": "TENANT_91001_BRANCH_91003_SEARCH_AND_COUNT_WITH_FORGED_BRANCH_91003_HEADER",
       "expected": 200,
       "test": "RuntimeAuthorizationPersistedRoleTest#persistedSupplierAndPurchaseOrderSelectorsRespectTenantBranchAndRoleOperations",
-      "assertion": "A Branch A search for a Branch B PO returns totalElements zero and no foreign PO identifiers."
+      "assertion": "A Branch A search for a Branch B PO returns totalElements zero and no foreign PO identifiers even when X-Branch-ID is forged to Branch B."
     },
     {
       "id": "GAP01-PROC-PO-FOREIGN-BRANCH-ID",
       "actor": "PROCUREMENT_VIEW_ONLY",
       "endpoint": "GET /api/v1/vendor/purchase-orders/{id}",
       "permission": "PURCHASE_ORDER_VIEW",
-      "scope": "TENANT_91001_FOREIGN_BRANCH_91003_PO_ID",
+      "scope": "TENANT_91001_FOREIGN_BRANCH_91003_PO_ID_WITH_FORGED_BRANCH_91003_HEADER",
       "expected": 404,
       "test": "RuntimeAuthorizationPersistedRoleTest#persistedSupplierAndPurchaseOrderSelectorsRespectTenantBranchAndRoleOperations",
-      "assertion": "A Tenant A Branch A member receives a non-disclosing 404 for a Branch B purchase order."
+      "assertion": "A Tenant A Branch A member receives a non-disclosing 404 for a Branch B purchase order even when the request header names Branch B."
     },
     {
       "id": "GAP01-PROC-PO-FOREIGN-TENANT-ID",
       "actor": "PROCUREMENT_VIEW_ONLY",
       "endpoint": "GET /api/v1/vendor/purchase-orders/{id}",
       "permission": "PURCHASE_ORDER_VIEW",
-      "scope": "FOREIGN_TENANT_91002_PO_ID",
+      "scope": "FOREIGN_TENANT_91002_PO_ID_WITH_FORGED_TENANT_91002_BRANCH_91002_HEADERS",
       "expected": 404,
       "test": "RuntimeAuthorizationPersistedRoleTest#persistedSupplierAndPurchaseOrderSelectorsRespectTenantBranchAndRoleOperations",
-      "assertion": "A Tenant A actor receives a non-disclosing 404 for a Tenant B purchase order."
+      "assertion": "A Tenant A actor receives a non-disclosing 404 for a Tenant B purchase order even when request headers name Tenant B and its branch."
     },
     {
       "id": "GAP01-PROC-PO-INVENTORY-MANAGER-SELF-APPROVE",
@@ -3101,6 +3101,46 @@
       "expected": 403,
       "test": "RuntimeAuthorizationPersistedRoleTest#persistedEmployeeBranchDirectoryHonoursAlternativeGrantsAndTenantScope",
       "assertion": "A persisted employee with only ROLE_VIEW is denied before the employee branch directory is returned; unrelated role authority does not substitute for an employee administration grant."
+    },
+    {
+      "id": "GAP01-PROC-PO-BRANCH-B-LIST-FORGED-HEADERS",
+      "actor": "PROCUREMENT_OTHER_BRANCH",
+      "endpoint": "GET /api/v1/vendor/purchase-orders",
+      "permission": "PURCHASE_ORDER_VIEW",
+      "scope": "TENANT_91001_BRANCH_91003_ONLY_WITH_FORGED_TENANT_91001_BRANCH_91001_HEADERS",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedSupplierAndPurchaseOrderSelectorsRespectTenantBranchAndRoleOperations",
+      "assertion": "Branch B receives only its own purchase order while X-Tenant-ID/X-Branch-ID are forged to Tenant A Branch A."
+    },
+    {
+      "id": "GAP01-PROC-PO-BRANCH-B-FOREIGN-BRANCH-ID-FORGED-HEADERS",
+      "actor": "PROCUREMENT_OTHER_BRANCH",
+      "endpoint": "GET /api/v1/vendor/purchase-orders/{id}",
+      "permission": "PURCHASE_ORDER_VIEW",
+      "scope": "TENANT_91001_BRANCH_91003_ACTOR_SELECTS_BRANCH_91001_PO_WITH_FORGED_HEADERS",
+      "expected": 404,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedSupplierAndPurchaseOrderSelectorsRespectTenantBranchAndRoleOperations",
+      "assertion": "Branch B cannot resolve a Branch A purchase order even when forged headers select Branch A."
+    },
+    {
+      "id": "GAP01-PROC-PO-TENANT-B-LIST-FORGED-HEADERS",
+      "actor": "PROCUREMENT_OTHER_TENANT",
+      "endpoint": "GET /api/v1/vendor/purchase-orders",
+      "permission": "PURCHASE_ORDER_VIEW",
+      "scope": "TENANT_91002_BRANCH_91002_ONLY_WITH_FORGED_TENANT_91001_BRANCH_91001_HEADERS",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedSupplierAndPurchaseOrderSelectorsRespectTenantBranchAndRoleOperations",
+      "assertion": "Tenant B receives only its own purchase order while forged headers attempt to select Tenant A Branch A."
+    },
+    {
+      "id": "GAP01-PROC-PO-TENANT-B-FOREIGN-TENANT-ID-FORGED-HEADERS",
+      "actor": "PROCUREMENT_OTHER_TENANT",
+      "endpoint": "GET /api/v1/vendor/purchase-orders/{id}",
+      "permission": "PURCHASE_ORDER_VIEW",
+      "scope": "TENANT_91002_BRANCH_91002_ACTOR_SELECTS_TENANT_91001_PO_WITH_FORGED_HEADERS",
+      "expected": 404,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedSupplierAndPurchaseOrderSelectorsRespectTenantBranchAndRoleOperations",
+      "assertion": "Tenant B cannot resolve a Tenant A purchase order even when forged headers select Tenant A Branch A."
     }
   ],
   "notApplicableResources": [

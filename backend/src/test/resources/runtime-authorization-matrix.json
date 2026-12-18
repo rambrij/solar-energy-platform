@@ -3221,6 +3221,46 @@
       "expected": 404,
       "test": "RuntimeAuthorizationPersistedRoleTest#persistedInstallationAssignmentRestrictsSameRolePeersOnListAndIdSelectors",
       "denial": "A Tenant 91002 vendor actor receives non-disclosing 404 for a Tenant 91001 installation ID even when tenant and branch headers name Tenant 91001."
+    },
+    {
+      "id": "GAP01-INSTALLATION-ROLE-REVOKED-LIST-SAME-BEARER",
+      "actor": "SAME_ROLE_ASSIGNED_INSTALLATION",
+      "endpoint": "GET /api/v1/vendor/installations",
+      "permission": "INSTALLATION_VIEW",
+      "scope": "TENANT_91001_ROLE_ASSIGNMENT_REVOKED_SAME_BEARER",
+      "expected": 403,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedInstallationAssignmentRestrictsSameRolePeersOnListAndIdSelectors",
+      "denial": "Removing the employee's persisted role assignment immediately returns 403 to the same pre-issued bearer; a same-role peer remains allowed."
+    },
+    {
+      "id": "GAP01-INSTALLATION-ROLE-REVOKED-DETAIL-SAME-BEARER",
+      "actor": "SAME_ROLE_ASSIGNED_INSTALLATION",
+      "endpoint": "GET /api/v1/vendor/installations/{id}",
+      "permission": "INSTALLATION_VIEW",
+      "scope": "TENANT_91001_ROLE_ASSIGNMENT_REVOKED_SAME_BEARER",
+      "expected": 403,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedInstallationAssignmentRestrictsSameRolePeersOnListAndIdSelectors",
+      "denial": "The same pre-issued bearer receives 403 for installation detail after its persisted role assignment is removed; no role grant changes."
+    },
+    {
+      "id": "GAP01-INSTALLATION-ROLE-RESTORED-LIST-SAME-BEARER",
+      "actor": "SAME_ROLE_ASSIGNED_INSTALLATION",
+      "endpoint": "GET /api/v1/vendor/installations",
+      "permission": "INSTALLATION_VIEW",
+      "scope": "TENANT_91001_ROLE_ASSIGNMENT_RESTORED_SAME_BEARER",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedInstallationAssignmentRestrictsSameRolePeersOnListAndIdSelectors",
+      "assertion": "Restoring the exact persisted employee/role assignment re-enables the same bearer and returns only its assigned installation."
+    },
+    {
+      "id": "GAP01-INSTALLATION-ROLE-RESTORED-DETAIL-SAME-BEARER",
+      "actor": "SAME_ROLE_ASSIGNED_INSTALLATION",
+      "endpoint": "GET /api/v1/vendor/installations/{id}",
+      "permission": "INSTALLATION_VIEW",
+      "scope": "TENANT_91001_ROLE_ASSIGNMENT_RESTORED_SAME_BEARER",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedInstallationAssignmentRestrictsSameRolePeersOnListAndIdSelectors",
+      "assertion": "Restoring the exact persisted employee/role assignment re-enables the same bearer for its assigned installation ID."
     }
   ],
   "notApplicableResources": [

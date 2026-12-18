@@ -1445,6 +1445,76 @@ class RuntimeAuthorizationPersistedRoleTest {
                 .header("Authorization", "Bearer " + peerToken))
             .andExpect(status().isNotFound());
 
+        // Revoking the primary employee's persisted role assignment must
+        // immediately invalidate this already-issued bearer on both selectors.
+        // A same-role peer remains authorized; the exact assignment is restored below.
+        Long primaryRoleBranchId = db.queryForObject("""
+            SELECT branch_id FROM employee_role_assignments
+            WHERE tenant_id=91001 AND username=? AND role_id=? AND active=TRUE
+            """,Long.class,USER,roleId);
+        assertThat(primaryRoleBranchId).isEqualTo(91001L);
+        List<String> installationRolePermissionsBefore = db.queryForList("""
+            SELECT permission FROM vendor_role_permissions
+            WHERE tenant_id=91001 AND role_id=? ORDER BY permission
+            """,String.class,roleId);
+        int removedPrimaryAssignment = db.update("""
+            DELETE FROM employee_role_assignments
+            WHERE tenant_id=91001 AND username=? AND role_id=?
+            """,USER,roleId);
+        assertThat(removedPrimaryAssignment).isEqualTo(1);
+        try {
+            assertThat(db.queryForObject("""
+                SELECT COUNT(*) FROM employee_role_assignments
+                WHERE tenant_id=91001 AND username=? AND role_id=? AND active=TRUE
+                """,Integer.class,USER,roleId)).isZero();
+            mvc.perform(get("/api/v1/vendor/installations")
+                    .header("Authorization","Bearer "+primaryToken))
+                .andExpect(status().isForbidden());
+            mvc.perform(get("/api/v1/vendor/installations/"+primaryJobId)
+                    .header("Authorization","Bearer "+primaryToken))
+                .andExpect(status().isForbidden());
+
+            JsonNode sameRolePeerDuringRevocation = json.readTree(mvc.perform(
+                    get("/api/v1/vendor/installations")
+                        .header("Authorization","Bearer "+peerToken))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+            assertThat(sameRolePeerDuringRevocation).hasSize(1);
+            assertThat(sameRolePeerDuringRevocation.get(0).path("id").asLong())
+                .isEqualTo(peerJobId);
+            mvc.perform(get("/api/v1/vendor/installations/"+peerJobId)
+                    .header("Authorization","Bearer "+peerToken))
+                .andExpect(status().isOk());
+            assertThat(db.queryForObject("""
+                SELECT COUNT(*) FROM employee_role_assignments
+                WHERE tenant_id=91001 AND username=? AND role_id=? AND active=TRUE
+                """,Integer.class,peer,roleId)).isEqualTo(1);
+        } finally {
+            if (db.queryForObject("""
+                SELECT COUNT(*) FROM employee_role_assignments
+                WHERE tenant_id=91001 AND username=? AND role_id=?
+                """,Integer.class,USER,roleId)==0) {
+                int restored = db.update("""
+                    INSERT INTO employee_role_assignments(
+                        tenant_id,branch_id,username,role_id,active,assigned_by
+                    ) VALUES(91001,?,?,?,?,?)
+                    """,primaryRoleBranchId,USER,roleId,true,USER);
+                assertThat(restored).isEqualTo(1);
+            }
+        }
+
+        assertThat(db.queryForList("""
+            SELECT permission FROM vendor_role_permissions
+            WHERE tenant_id=91001 AND role_id=? ORDER BY permission
+            """,String.class,roleId)).containsExactlyElementsOf(installationRolePermissionsBefore);
+        JsonNode restoredRoleList = json.readTree(mvc.perform(get("/api/v1/vendor/installations")
+                .header("Authorization","Bearer "+primaryToken))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(restoredRoleList).hasSize(1);
+        assertThat(restoredRoleList.get(0).path("id").asLong()).isEqualTo(primaryJobId);
+        mvc.perform(get("/api/v1/vendor/installations/"+primaryJobId)
+                .header("Authorization","Bearer "+primaryToken))
+            .andExpect(status().isOk());
+
     }
 
     @Test

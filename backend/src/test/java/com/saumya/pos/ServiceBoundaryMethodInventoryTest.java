@@ -2319,6 +2319,11 @@ class ServiceBoundaryMethodInventoryTest {
             "foreignVendor", "foreignOrderId", "foreignJobId",
             "X-Tenant-ID", "X-Tenant-Id", "X-Branch-ID", "X-Branch-Id",
             "Foreign vendor installation site", "status().isNotFound()");
+        assertThat(persistedTenantSelectors).contains(
+            "removedPrimaryAssignment", "DELETE FROM employee_role_assignments",
+            "sameRolePeerDuringRevocation", "status().isForbidden()",
+            "restoredRoleList", "installationRolePermissionsBefore",
+            "primaryRoleBranchId");
         assertThat(persistedAssignmentLifecycle).contains(
             "managerToken", "INSTALLATION_VIEW", "INSTALLATION_ASSIGN",
             "runtime-installation-assignment-manager", "/assignment",
@@ -2364,7 +2369,8 @@ class ServiceBoundaryMethodInventoryTest {
                         || methodKey.equals("InstallationService#vendorGet")) {
                     assertThat(cells[4]).contains(
                         "RuntimeAuthorizationPersistedRoleTest#persistedInstallationAssignmentRestrictsSameRolePeersOnListAndIdSelectors");
-                    assertThat(classification).contains("PERSISTED CROSS-TENANT FILTER");
+                    assertThat(classification).contains(
+                        "PERSISTED CROSS-TENANT FILTER", "PERSISTED ROLE-REVOCATION LIFECYCLE");
                 }
             } else if (methodKey.equals("InstallationService#customerList")) {
                 assertThat(customerList).contains("service().customerList(");

@@ -157,8 +157,8 @@ class RuntimeAuthorizationPersistedRoleTest {
             db.update("DELETE FROM employee_register_assignments WHERE username=?", username);
             db.update("DELETE FROM employee_role_assignments WHERE username=?", username);
         }
-        db.update("DELETE FROM employees WHERE username IN (?,?)", (Object[]) branchViewerUsers);
-        db.update("DELETE FROM users WHERE username IN (?,?)", (Object[]) branchViewerUsers);
+        db.update("DELETE FROM employees WHERE username IN (?,?,?)", (Object[]) branchViewerUsers);
+        db.update("DELETE FROM users WHERE username IN (?,?,?)", (Object[]) branchViewerUsers);
         db.update("DELETE FROM vendor_role_permissions WHERE role_id IN (SELECT id FROM vendor_roles WHERE tenant_id=91001 AND role_key='runtime-branch-viewer')");
         db.update("DELETE FROM vendor_roles WHERE tenant_id=91001 AND role_key='runtime-branch-viewer'");
         db.update("DELETE FROM vendor_role_permissions WHERE role_id IN (SELECT id FROM vendor_roles WHERE tenant_id=91001 AND role_key='runtime-transfer-branch-viewer')");

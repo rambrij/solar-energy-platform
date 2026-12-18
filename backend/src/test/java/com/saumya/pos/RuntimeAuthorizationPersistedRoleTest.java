@@ -1334,8 +1334,10 @@ class RuntimeAuthorizationPersistedRoleTest {
             .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
         assertThat(primaryList).hasSize(1);
         assertThat(primaryList.get(0).path("id").asLong()).isEqualTo(primaryJobId);
-        assertThat(primaryList.toString()).doesNotContain(Long.toString(foreignJobId),
-            "Foreign vendor installation site");
+        assertThat(primaryList.findValues("id"))
+            .noneMatch(id -> id.asLong() == foreignJobId);
+        assertThat(primaryList.findValuesAsText("siteAddress"))
+            .doesNotContain("Foreign vendor installation site");
 
         JsonNode foreignVendorList = json.readTree(mvc.perform(get("/api/v1/vendor/installations")
                 .header("X-Tenant-ID","91001").header("X-Tenant-Id","91001")
@@ -1344,8 +1346,10 @@ class RuntimeAuthorizationPersistedRoleTest {
             .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
         assertThat(foreignVendorList).hasSize(1);
         assertThat(foreignVendorList.get(0).path("id").asLong()).isEqualTo(foreignJobId);
-        assertThat(foreignVendorList.toString()).doesNotContain(Long.toString(primaryJobId),
-            Long.toString(peerJobId),"Primary employee installation site","Peer employee installation site");
+        assertThat(foreignVendorList.findValues("id"))
+            .noneMatch(id -> id.asLong() == primaryJobId || id.asLong() == peerJobId);
+        assertThat(foreignVendorList.findValuesAsText("siteAddress"))
+            .doesNotContain("Primary employee installation site","Peer employee installation site");
 
         mvc.perform(get("/api/v1/vendor/installations/"+foreignJobId)
                 .header("X-Tenant-ID","91002").header("X-Branch-ID","91002")

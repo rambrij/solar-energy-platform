@@ -85,7 +85,8 @@
     "EMPLOYEE_BRANCH_DIRECTORY_USER_VIEW": "Persisted Tenant 91001 employee with exactly USER_VIEW; the branch directory selector returns all and only tenant 91001 branches.",
     "EMPLOYEE_BRANCH_DIRECTORY_USER_CREATE": "Persisted Tenant 91001 employee with exactly USER_CREATE; the branch directory selector returns all and only tenant 91001 branches.",
     "EMPLOYEE_BRANCH_DIRECTORY_USER_UPDATE": "Persisted Tenant 91001 employee with exactly USER_UPDATE; the branch directory selector returns all and only tenant 91001 branches.",
-    "EMPLOYEE_BRANCH_DIRECTORY_ROLE_VIEW_ONLY": "Persisted Tenant 91001 employee with ROLE_VIEW only; role administration authority must not authorize the employee branch directory."
+    "EMPLOYEE_BRANCH_DIRECTORY_ROLE_VIEW_ONLY": "Persisted Tenant 91001 employee with ROLE_VIEW only; role administration authority must not authorize the employee branch directory.",
+    "WAREHOUSE_TRANSFER_BRANCH_VIEWER": "Persisted Tenant 91001 employee assigned the INVENTORY_VIEW-only role in source Branch 91003; another same-role employee remains assigned in that branch for revocation continuity checks."
   },
   "runtimeScenarios": [
     {
@@ -3261,6 +3262,46 @@
       "expected": 200,
       "test": "RuntimeAuthorizationPersistedRoleTest#persistedInstallationAssignmentRestrictsSameRolePeersOnListAndIdSelectors",
       "assertion": "Restoring the exact persisted employee/role assignment re-enables the same bearer for its assigned installation ID."
+    },
+    {
+      "id": "GAP01-WAREHOUSE-TRANSFER-ROLE-REVOKED-LIST-SAME-BEARER",
+      "actor": "WAREHOUSE_TRANSFER_BRANCH_VIEWER",
+      "endpoint": "GET /api/v1/vendor/inventory/transfers",
+      "permission": "INVENTORY_VIEW",
+      "scope": "TENANT_91001_SOURCE_BRANCH_91003_ROLE_ASSIGNMENT_REVOKED_WITH_FORGED_TENANT_AND_BRANCH_HEADERS",
+      "expected": 403,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedWarehouseTransferSelectorsStayInsideAssignedBranch",
+      "denial": "Removing only the source-branch employee's persisted role assignment immediately denies the same pre-issued bearer before the transfer list is returned."
+    },
+    {
+      "id": "GAP01-WAREHOUSE-TRANSFER-ROLE-REVOKED-DETAIL-SAME-BEARER",
+      "actor": "WAREHOUSE_TRANSFER_BRANCH_VIEWER",
+      "endpoint": "GET /api/v1/vendor/inventory/transfers/{id}",
+      "permission": "INVENTORY_VIEW",
+      "scope": "TENANT_91001_SOURCE_BRANCH_91003_ROLE_ASSIGNMENT_REVOKED_WITH_FORGED_TENANT_AND_BRANCH_HEADERS",
+      "expected": 403,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedWarehouseTransferSelectorsStayInsideAssignedBranch",
+      "denial": "The same pre-issued bearer receives 403 for transfer detail after its source-branch role assignment is removed; same-role source peer and destination branch remain authorized."
+    },
+    {
+      "id": "GAP01-WAREHOUSE-TRANSFER-ROLE-RESTORED-LIST-SAME-BEARER",
+      "actor": "WAREHOUSE_TRANSFER_BRANCH_VIEWER",
+      "endpoint": "GET /api/v1/vendor/inventory/transfers",
+      "permission": "INVENTORY_VIEW",
+      "scope": "TENANT_91001_SOURCE_BRANCH_91003_ROLE_ASSIGNMENT_RESTORED_SAME_BEARER_WITH_FORGED_HEADERS",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedWarehouseTransferSelectorsStayInsideAssignedBranch",
+      "assertion": "Restoring the exact employee/role/branch assignment restores the original bearer; it sees the source/destination transfer, and the role permission rows remain unchanged."
+    },
+    {
+      "id": "GAP01-WAREHOUSE-TRANSFER-ROLE-RESTORED-DETAIL-SAME-BEARER",
+      "actor": "WAREHOUSE_TRANSFER_BRANCH_VIEWER",
+      "endpoint": "GET /api/v1/vendor/inventory/transfers/{id}",
+      "permission": "INVENTORY_VIEW",
+      "scope": "TENANT_91001_SOURCE_BRANCH_91003_ROLE_ASSIGNMENT_RESTORED_SAME_BEARER_WITH_FORGED_HEADERS",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedWarehouseTransferSelectorsStayInsideAssignedBranch",
+      "assertion": "After exact assignment restoration, the original bearer can again read its transfer detail; forged tenant/branch headers do not select a different scope."
     }
   ],
   "notApplicableResources": [

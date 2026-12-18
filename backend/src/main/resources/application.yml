@@ -22,8 +22,11 @@ spring:
         connectionTimeZone: '+00:00'
         forceConnectionTimeZoneToSession: true
   jackson:
+    parser:
+      strict-duplicate-detection: true
     deserialization:
       fail-on-unknown-properties: true
+      fail-on-trailing-tokens: true
 server:
   servlet:
     session:

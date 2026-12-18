@@ -2399,6 +2399,10 @@ class PosTest {
       new org.springframework.security.core.authority.SimpleGrantedAuthority("POS_REPORT_VIEW"))));
  }
 
+ @Test void posRequestsCannotOverrideTrustedSaleContext() throws Exception {
+  PosForgedFieldsScenario.verify(this);
+ }
+
  @Test void posHistoryEnforcesCurrentRegisterAndCashierScope() throws Exception {
   PosHistoryIsolationScenario.verify(this);
  }

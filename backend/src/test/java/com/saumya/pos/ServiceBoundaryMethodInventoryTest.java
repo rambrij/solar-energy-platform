@@ -2267,7 +2267,21 @@ class ServiceBoundaryMethodInventoryTest {
 
         assertThat(vendorDenial)
             .contains("assertThatThrownBy(",
-                "verifyNoInteractions(db,orders,eventOutbox)");
+                "verifyNoInteractions(db,orders,eventOutbox)",
+                "vendorContext(Set.of(\"INSTALLATION_VIEW\"))",
+                "denied(service::eligibleOrders)",
+                "denied(service::eligibleEngineers)",
+                "service.create(new InstallationService.Create(",
+                "service.assign(10,new InstallationService.Assign(",
+                "service.updateStatus(10,",
+                "vendorContext(Set.of(\"INSTALLATION_ASSIGN\"))",
+                "denied(service::vendorList)",
+                "denied(()->service.vendorGet(10))");
+        assertThat(checklistDenial)
+            .contains("getStatusCode().value()).isEqualTo(403)");
+        assertThat(source)
+            .contains("private static void denied(",
+                "error -> assertThat(error.getStatusCode().value()).isEqualTo(403)");
         assertThat(checklistDenial)
             .contains("service().completeChecklistItem(",
                 "assertThatThrownBy(",

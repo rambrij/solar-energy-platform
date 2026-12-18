@@ -45,6 +45,24 @@ class InstallationServiceAuthorizationBoundaryTest {
         assertThatThrownBy(()->service.updateStatus(10,new InstallationService.StatusChange(0,"IN_PROGRESS","Started")))
             .isInstanceOf(ResponseStatusException.class);
         verifyNoInteractions(db,orders,eventOutbox);
+
+        // INSTALLATION_ASSIGN is required independently by eligibility, create and assign.
+        // INSTALLATION_VIEW does not imply assignment authority.
+        vendorContext(Set.of("INSTALLATION_VIEW"));
+        denied(service::eligibleOrders);
+        denied(service::eligibleEngineers);
+        denied(()->service.create(new InstallationService.Create("order-1","Site",
+            clock.instant().plusSeconds(600),"engineer@vendor.test","Missing assignment grant")));
+        denied(()->service.assign(10,new InstallationService.Assign(0,"engineer@vendor.test",
+            clock.instant().plusSeconds(600),"Missing assignment grant")));
+        denied(()->service.updateStatus(10,
+            new InstallationService.StatusChange(0,"IN_PROGRESS","Missing update grant")));
+
+        // INSTALLATION_ASSIGN alone must not grant list or detail visibility.
+        vendorContext(Set.of("INSTALLATION_ASSIGN"));
+        denied(service::vendorList);
+        denied(()->service.vendorGet(10));
+        verifyNoInteractions(db,orders,eventOutbox);
     }
 
     @Test
@@ -52,7 +70,8 @@ class InstallationServiceAuthorizationBoundaryTest {
         vendorContext(Set.of("INSTALLATION_VIEW"));
         assertThatThrownBy(()->service().completeChecklistItem(11,"SITE_READINESS",
             new InstallationService.ChecklistCompletion(0,"Site readiness checked")))
-            .isInstanceOf(ResponseStatusException.class);
+            .isInstanceOfSatisfying(ResponseStatusException.class,
+                error->assertThat(error.getStatusCode().value()).isEqualTo(403));
         verifyNoInteractions(db,orders,eventOutbox);
     }
 
@@ -117,6 +136,11 @@ class InstallationServiceAuthorizationBoundaryTest {
 
         verify(orders).customerPaidOnlineOrderReferences("attacker@example.test");
         verifyNoInteractions(db, eventOutbox);
+    }
+
+    private static void denied(org.assertj.core.api.ThrowableAssert.ThrowingCallable operation) {
+        assertThatThrownBy(operation).isInstanceOfSatisfying(ResponseStatusException.class,
+            error -> assertThat(error.getStatusCode().value()).isEqualTo(403));
     }
 
 }

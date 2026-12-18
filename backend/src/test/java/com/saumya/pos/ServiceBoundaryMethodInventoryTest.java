@@ -2256,6 +2256,8 @@ class ServiceBoundaryMethodInventoryTest {
 
         String vendorDenial = referencedTestBody(
             source, "unrelatedShipmentGrantCannotReadOrMutateInstallationData");
+        String forgedCustomerDenial = referencedTestBody(
+            source, "customerActorWithForgedInstallationPermissionsCannotInvokeVendorMethodsBeforeAnyCollaboratorAccess");
         String checklistDenial = referencedTestBody(
             source, "engineerWithoutInstallationUpdateCannotCompleteChecklistBeforeAnyDatabaseOrOutboxAccess");
         String transitionDenial = referencedTestBody(
@@ -2277,6 +2279,18 @@ class ServiceBoundaryMethodInventoryTest {
                 "vendorContext(Set.of(\"INSTALLATION_ASSIGN\"))",
                 "denied(service::vendorList)",
                 "denied(()->service.vendorGet(10))");
+        assertThat(forgedCustomerDenial)
+            .contains("customer@example.test", "INSTALLATION_VIEW", "INSTALLATION_ASSIGN",
+                "INSTALLATION_UPDATE", "INSTALLATION_COMMISSION",
+                "denied(service::eligibleOrders)",
+                "denied(service::eligibleEngineers)",
+                "denied(service::vendorList)",
+                "denied(()->service.vendorGet(10))",
+                "service.create(new InstallationService.Create(",
+                "service.assign(10, new InstallationService.Assign(",
+                "service.completeChecklistItem(10,",
+                "service.updateStatus(10,",
+                "verifyNoInteractions(db, orders, eventOutbox)");
         assertThat(checklistDenial)
             .contains("getStatusCode().value()).isEqualTo(403)");
         assertThat(source)

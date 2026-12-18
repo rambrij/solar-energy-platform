@@ -66,6 +66,31 @@ class InstallationServiceAuthorizationBoundaryTest {
     }
 
     @Test
+    void customerActorWithForgedInstallationPermissionsCannotInvokeVendorMethodsBeforeAnyCollaboratorAccess() {
+        when(authorization.current()).thenReturn(new AuthorizationContext.Context(
+            "customer@example.test", null, null, null,
+            Set.of("CUSTOMER", "INSTALLATION_VIEW", "INSTALLATION_ASSIGN",
+                "INSTALLATION_UPDATE", "INSTALLATION_COMMISSION"),
+            false, true, false));
+        var service=service();
+
+        denied(service::eligibleOrders);
+        denied(service::eligibleEngineers);
+        denied(service::vendorList);
+        denied(()->service.vendorGet(10));
+        denied(()->service.create(new InstallationService.Create("order-1", "Site",
+            clock.instant().plusSeconds(600), "engineer@vendor.test", "Forged customer grants")));
+        denied(()->service.assign(10, new InstallationService.Assign(0,
+            "engineer@vendor.test", clock.instant().plusSeconds(600), "Forged customer grants")));
+        denied(()->service.completeChecklistItem(10, "SITE_READINESS",
+            new InstallationService.ChecklistCompletion(0, "Forged customer grants")));
+        denied(()->service.updateStatus(10,
+            new InstallationService.StatusChange(0, "IN_PROGRESS", "Forged customer grants")));
+
+        verifyNoInteractions(db, orders, eventOutbox);
+    }
+
+    @Test
     void engineerWithoutInstallationUpdateCannotCompleteChecklistBeforeAnyDatabaseOrOutboxAccess() {
         vendorContext(Set.of("INSTALLATION_VIEW"));
         assertThatThrownBy(()->service().completeChecklistItem(11,"SITE_READINESS",

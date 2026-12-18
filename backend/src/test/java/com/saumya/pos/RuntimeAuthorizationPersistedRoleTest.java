@@ -149,6 +149,7 @@ class RuntimeAuthorizationPersistedRoleTest {
         // @BeforeEach rebuild remains repeatable under both H2 and MySQL foreign keys.
         String[] branchViewerUsers = {
             "runtime.branch.viewer@example.test",
+            "runtime.branch.peer.viewer@example.test",
             "runtime.primary.branch.viewer@example.test"
         };
         for (String username : branchViewerUsers) {

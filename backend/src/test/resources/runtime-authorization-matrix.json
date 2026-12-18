@@ -3181,6 +3181,46 @@
       "expected": 403,
       "test": "RuntimeAuthorizationPersistedRoleTest#persistedEmployeeBranchDirectoryHonoursAlternativeGrantsAndTenantScope",
       "assertion": "ROLE_VIEW alone does not authorize the employee roster; endpoint returns 403 before exposing tenant employees."
+    },
+    {
+      "id": "GAP01-INSTALLATIONS-TENANT-A-LIST-FORGED-HEADERS",
+      "actor": "SAME_ROLE_ASSIGNED_INSTALLATION",
+      "endpoint": "GET /api/v1/vendor/installations",
+      "permission": "INSTALLATION_VIEW",
+      "scope": "TENANT_91001_MEMBERSHIP_DERIVED_DESPITE_FORGED_TENANT_91002_BRANCH_91002",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedInstallationAssignmentRestrictsSameRolePeersOnListAndIdSelectors",
+      "sideEffect": "Tenant 91001 list contains only the authenticated employee's assigned installation; Tenant 91002 installation identifiers and site details are absent."
+    },
+    {
+      "id": "GAP01-INSTALLATIONS-TENANT-B-LIST-FORGED-HEADERS",
+      "actor": "SAME_ROLE_ASSIGNED_INSTALLATION",
+      "endpoint": "GET /api/v1/vendor/installations",
+      "permission": "INSTALLATION_VIEW",
+      "scope": "TENANT_91002_MEMBERSHIP_DERIVED_DESPITE_FORGED_TENANT_91001_BRANCH_91001",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedInstallationAssignmentRestrictsSameRolePeersOnListAndIdSelectors",
+      "sideEffect": "Tenant 91002 list contains only the authenticated employee's assigned installation; Tenant 91001 installation identifiers and site details are absent."
+    },
+    {
+      "id": "GAP01-INSTALLATIONS-TENANT-A-FOREIGN-TENANT-ID",
+      "actor": "SAME_ROLE_ASSIGNED_INSTALLATION",
+      "endpoint": "GET /api/v1/vendor/installations/{id}",
+      "permission": "INSTALLATION_VIEW",
+      "scope": "TENANT_91001_ACTOR_REQUESTS_TENANT_91002_ID_WITH_FORGED_SCOPE_HEADERS",
+      "expected": 404,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedInstallationAssignmentRestrictsSameRolePeersOnListAndIdSelectors",
+      "denial": "A Tenant 91001 vendor actor receives non-disclosing 404 for a Tenant 91002 installation ID even when tenant and branch headers name Tenant 91002."
+    },
+    {
+      "id": "GAP01-INSTALLATIONS-TENANT-B-FOREIGN-TENANT-ID",
+      "actor": "SAME_ROLE_ASSIGNED_INSTALLATION",
+      "endpoint": "GET /api/v1/vendor/installations/{id}",
+      "permission": "INSTALLATION_VIEW",
+      "scope": "TENANT_91002_ACTOR_REQUESTS_TENANT_91001_ID_WITH_FORGED_SCOPE_HEADERS",
+      "expected": 404,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedInstallationAssignmentRestrictsSameRolePeersOnListAndIdSelectors",
+      "denial": "A Tenant 91002 vendor actor receives non-disclosing 404 for a Tenant 91001 installation ID even when tenant and branch headers name Tenant 91001."
     }
   ],
   "notApplicableResources": [

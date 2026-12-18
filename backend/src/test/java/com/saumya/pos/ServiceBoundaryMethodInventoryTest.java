@@ -2313,6 +2313,12 @@ class ServiceBoundaryMethodInventoryTest {
 
         String persistedAssignmentLifecycle = referencedTestBody(
             Files.readString(runtimeFile),"persistedInstallationAssignmentRestrictsSameRolePeersOnListAndIdSelectors");
+        String persistedTenantSelectors = referencedTestBody(
+            Files.readString(runtimeFile),"persistedInstallationAssignmentRestrictsSameRolePeersOnListAndIdSelectors");
+        assertThat(persistedTenantSelectors).contains(
+            "foreignVendor", "foreignOrderId", "foreignJobId",
+            "X-Tenant-ID", "X-Tenant-Id", "X-Branch-ID", "X-Branch-Id",
+            "Foreign vendor installation site", "status().isNotFound()");
         assertThat(persistedAssignmentLifecycle).contains(
             "managerToken", "INSTALLATION_VIEW", "INSTALLATION_ASSIGN",
             "runtime-installation-assignment-manager", "/assignment",
@@ -2354,6 +2360,12 @@ class ServiceBoundaryMethodInventoryTest {
                 assertThat(invoked)
                     .as("%s needs its own linked direct-denial assertion and untouched collaborators", methodKey)
                     .isTrue();
+                if (methodKey.equals("InstallationService#vendorList")
+                        || methodKey.equals("InstallationService#vendorGet")) {
+                    assertThat(cells[4]).contains(
+                        "RuntimeAuthorizationPersistedRoleTest#persistedInstallationAssignmentRestrictsSameRolePeersOnListAndIdSelectors");
+                    assertThat(classification).contains("PERSISTED CROSS-TENANT FILTER");
+                }
             } else if (methodKey.equals("InstallationService#customerList")) {
                 assertThat(customerList).contains("service().customerList(");
                 assertThat(cells[4]).contains(

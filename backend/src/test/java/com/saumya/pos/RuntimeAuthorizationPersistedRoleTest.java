@@ -1282,15 +1282,79 @@ class RuntimeAuthorizationPersistedRoleTest {
             "SELECT id FROM installation_jobs WHERE tenant_id=91001 AND order_id=?",
             Long.class, peerOrderId);
 
+        // A second vendor tenant and minimum INSTALLATION_VIEW actor prove these
+        // selectors derive tenant ownership from persisted membership, not request headers.
+        String foreignVendor = "runtime.installation.foreign@example.test";
+        String foreignVendorPassword = "RuntimeInstallationForeignVendorPassword!2026";
+        long foreignVendorUserId = db.queryForObject(
+            "SELECT COALESCE(MAX(id),0)+1 FROM users", Long.class);
+        db.update("INSERT INTO users(id,username,password_hash,enabled) VALUES(?,?,?,TRUE)",
+            foreignVendorUserId, foreignVendor, passwords.encode(foreignVendorPassword));
+        db.update("INSERT INTO tenants(id,name,slug,legal_name,lifecycle_status) VALUES(91002,'Foreign Installation Tenant','foreign-installation-tenant','Foreign Installation Tenant','ACTIVE')");
+        db.update("INSERT INTO branches(id,tenant_id,name) VALUES(91002,91002,'Foreign Installation Branch')");
+        db.update("INSERT INTO employees(username,tenant_id,branch_id,enabled) VALUES(?,91002,91002,TRUE)",
+            foreignVendor);
+        new com.saumya.pos.isolation.TenantIsolationFixture(db,passwords)
+            .seedEntitlements(91002,foreignVendor);
+        db.update("""
+            INSERT INTO vendor_roles(tenant_id,role_key,display_name,active,created_by,updated_by)
+            VALUES(91002,'runtime-installation-foreign-viewer','Foreign installation VIEW only',TRUE,?,?)
+            """,foreignVendor,foreignVendor);
+        long foreignRoleId = db.queryForObject(
+            "SELECT id FROM vendor_roles WHERE tenant_id=91002 AND role_key='runtime-installation-foreign-viewer'",
+            Long.class);
+        db.update("""
+            INSERT INTO vendor_role_permissions(tenant_id,role_id,permission,created_by)
+            VALUES(91002,?,'INSTALLATION_VIEW',?)
+            """,foreignRoleId,foreignVendor);
+        db.update("""
+            INSERT INTO employee_role_assignments(tenant_id,branch_id,username,role_id,active,assigned_by)
+            VALUES(91002,91002,?,?,TRUE,?)
+            """,foreignVendor,foreignRoleId,foreignVendor);
+
+        String foreignOrderId = UUID.randomUUID().toString();
+        db.update(insertOrder,foreignOrderId,91002L,customerId,
+            "runtime-install-foreign-"+UUID.randomUUID(),"c".repeat(64));
+        db.update(insertJob,foreignOrderId,91002L,"Foreign vendor installation site",
+            scheduled,foreignVendor,foreignVendor,foreignVendor);
+        long foreignJobId = db.queryForObject(
+            "SELECT id FROM installation_jobs WHERE tenant_id=91002 AND order_id=?",
+            Long.class,foreignOrderId);
+
+
         String primaryToken = bearerToken();
         String peerToken = bearerToken(peer, peerPassword);
         String managerToken = bearerToken(manager, managerPassword);
+        String foreignVendorToken = bearerToken(foreignVendor,foreignVendorPassword);
 
         JsonNode primaryList = json.readTree(mvc.perform(get("/api/v1/vendor/installations")
+                .header("X-Tenant-ID","91002").header("X-Tenant-Id","91002")
+                .header("X-Branch-ID","91002").header("X-Branch-Id","91002")
                 .header("Authorization", "Bearer " + primaryToken))
             .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
         assertThat(primaryList).hasSize(1);
         assertThat(primaryList.get(0).path("id").asLong()).isEqualTo(primaryJobId);
+        assertThat(primaryList.toString()).doesNotContain(Long.toString(foreignJobId),
+            "Foreign vendor installation site");
+
+        JsonNode foreignVendorList = json.readTree(mvc.perform(get("/api/v1/vendor/installations")
+                .header("X-Tenant-ID","91001").header("X-Tenant-Id","91001")
+                .header("X-Branch-ID","91001").header("X-Branch-Id","91001")
+                .header("Authorization","Bearer "+foreignVendorToken))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(foreignVendorList).hasSize(1);
+        assertThat(foreignVendorList.get(0).path("id").asLong()).isEqualTo(foreignJobId);
+        assertThat(foreignVendorList.toString()).doesNotContain(Long.toString(primaryJobId),
+            Long.toString(peerJobId),"Primary employee installation site","Peer employee installation site");
+
+        mvc.perform(get("/api/v1/vendor/installations/"+foreignJobId)
+                .header("X-Tenant-ID","91002").header("X-Branch-ID","91002")
+                .header("Authorization","Bearer "+primaryToken))
+            .andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/vendor/installations/"+primaryJobId)
+                .header("X-Tenant-ID","91001").header("X-Branch-ID","91001")
+                .header("Authorization","Bearer "+foreignVendorToken))
+            .andExpect(status().isNotFound());
 
         JsonNode peerList = json.readTree(mvc.perform(get("/api/v1/vendor/installations")
                 .header("Authorization", "Bearer " + peerToken))

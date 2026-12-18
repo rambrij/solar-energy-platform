@@ -380,8 +380,10 @@ class RepositoryTenantAccessAnalysisTest {
         Path draftService = sourceRoot().resolve("com/saumya/pos/checkout/OrderHistoryService.java");
         String draftSource = Files.readString(draftService);
         assertThat(draftSource).contains("retail.scope()")
-            .contains("b.equal(r.get(\"tenantId\"),scope.tenant())")
-            .contains("b.equal(r.get(\"branchId\"),scope.branch())")
+            .contains("criteria.equal(order.get(\"tenantId\"),scope.tenant())")
+            .contains("criteria.equal(order.get(\"branchId\"),scope.branch())")
+            .contains("criteria.equal(session.get(\"viewer\"),scope.cashier())")
+            .contains("criteria.exists(access)")
             .contains("customers.resolve(username)")
             .contains("orders.findAll(filtered(scope,filter)")
             .contains("orders.findOne(scope.and");

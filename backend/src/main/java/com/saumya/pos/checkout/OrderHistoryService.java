@@ -25,6 +25,7 @@ public class OrderHistoryService {
     private final CustomerAccess customers;
     private final PosService retail;
     private final CatalogService catalog;
+    @org.springframework.beans.factory.annotation.Autowired private com.saumya.pos.security.AuthorizationContext authorization;
     @org.springframework.beans.factory.annotation.Autowired private OrderPackageLineRepository packageOrderLines;
     @org.springframework.beans.factory.annotation.Autowired private OrderPackageComponentRepository packageOrderComponents;
     public OrderHistoryService(DraftRepository orders,DraftLineRepository lines,PaymentAttemptRepository paymentAttempts,CustomerAccess customers,PosService retail,CatalogService catalog){
@@ -67,7 +68,25 @@ public class OrderHistoryService {
     private static void bad(String reason){throw new ResponseStatusException(HttpStatus.BAD_REQUEST,reason);}
     private ResponseStatusException missing(){return new ResponseStatusException(HttpStatus.NOT_FOUND,"Order unavailable");}
     private Specification<DraftOrder> customerScope(long customer){return (r,q,b)->b.equal(r.get("customerId"),customer);}
-    private Specification<DraftOrder> branchScope(PosService.Scope scope){return (r,q,b)->b.and(b.equal(r.get("tenantId"),scope.tenant()),b.equal(r.get("branchId"),scope.branch()),b.equal(r.get("channel"),"IN_STORE"));}
+    private Specification<DraftOrder> branchScope(PosService.Scope scope) {
+        boolean supervisor=authorization.current().hasPermission("POS_TENDER_MANUAL_VERIFY");
+        return (order,query,criteria)->{
+            var access=query.subquery(String.class);
+            var session=access.from(PosOrderHistoryAccess.class);
+            access.select(session.get("session")).where(
+                criteria.equal(session.get("session"),order.get("sessionId")),
+                criteria.equal(session.get("tenant"),scope.tenant()),
+                criteria.equal(session.get("branch"),scope.branch()),
+                criteria.equal(session.get("viewer"),scope.cashier()),
+                criteria.equal(session.get("cashier"),order.get("cashier")));
+            var assignedOrder=criteria.and(
+                criteria.equal(order.get("tenantId"),scope.tenant()),
+                criteria.equal(order.get("branchId"),scope.branch()),
+                criteria.equal(order.get("channel"),"IN_STORE"),
+                criteria.exists(access));
+            return supervisor?assignedOrder:criteria.and(assignedOrder,criteria.equal(order.get("cashier"),scope.cashier()));
+        };
+    }
     private Specification<DraftOrder> filtered(Specification<DraftOrder> scope,Filter filter){
         return scope.and((r,q,b)->{
             var predicates=new ArrayList<jakarta.persistence.criteria.Predicate>();

@@ -2399,6 +2399,10 @@ class PosTest {
       new org.springframework.security.core.authority.SimpleGrantedAuthority("POS_REPORT_VIEW"))));
  }
 
+ @Test void posHistoryEnforcesCurrentRegisterAndCashierScope() throws Exception {
+  PosHistoryIsolationScenario.verify(this);
+ }
+
  @Test void salesReportUsesFinalizationDayAndRejectsForeignBranchesAndMissingGrants() throws Exception {
   var draft=as("alice", () -> checkout.pos("alice","report-finalize",posDraft()));
   var today=java.time.LocalDate.now(java.time.ZoneOffset.UTC);var yesterday=today.minusDays(1);

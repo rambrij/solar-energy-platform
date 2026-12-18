@@ -75,6 +75,10 @@ class OrderHistoryServiceTest {
             }
         };
         service = new OrderHistoryService(orders, lines, attempts, customers, retail, catalog);
+        var authorization=org.mockito.Mockito.mock(com.saumya.pos.security.AuthorizationContext.class);
+        var context=new com.saumya.pos.security.AuthorizationContext.Context("username",1L,2L,"1:username",Set.of("POS_VIEW"),false,false,true);
+        org.mockito.Mockito.when(authorization.current()).thenReturn(context);
+        org.springframework.test.util.ReflectionTestUtils.setField(service,"authorization",authorization);
     }
     @Test void rejectsInvalidFilterBoundsBeforeQuery(){
         for(String status:List.of("REFUNDED","unknown"))assertThatThrownBy(()->new OrderHistoryService.Filter(status,"",null,null,0,20)).isInstanceOf(ResponseStatusException.class);

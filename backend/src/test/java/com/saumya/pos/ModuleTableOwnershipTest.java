@@ -166,6 +166,8 @@ class ModuleTableOwnershipTest {
         "catalog.PosCatalogRepository|tenants",
         "checkout.PaymentAttemptRepository|employee_register_assignments",
         "checkout.PaymentAttemptRepository|pos_sessions",
+        "checkout.PosOrderHistoryAccess|employee_register_assignments",
+        "checkout.PosOrderHistoryAccess|pos_sessions",
         "checkout.PaymentAttemptRepository|pos_stock_locations",
         "checkout.PaymentAttemptRepository|registers",
         "fulfillment.ShipmentService|vendor_access_audit_events",

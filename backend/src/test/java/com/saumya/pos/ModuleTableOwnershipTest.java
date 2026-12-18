@@ -153,6 +153,7 @@ class ModuleTableOwnershipTest {
         "procurement.ProcurementService|branches",
         "procurement.ProcurementService|warehouses",
         "inventory.InventoryApprovedReturnRepository|pos_returns",
+        "inventory.InventoryApprovedReturnRepository|pos_return_items",
         "returns.OnlineOrderService|order_items",
         "returns.OnlineOrderService|shipment_events",
         "returns.OnlineOrderService|shipments",

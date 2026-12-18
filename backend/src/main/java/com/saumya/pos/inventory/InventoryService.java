@@ -318,14 +318,20 @@ public class InventoryService {
    throw new ResponseStatusException(HttpStatus.CONFLICT,"Invalid return disposition");
   designatedLocation(tenant,branch);
   if(approvedReturns==null)throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"Approved return scope resolver unavailable");
-  var owner=approvedReturns.approvedOwnerSession(tenant,branch,id)
-      .orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND,"Approved return unavailable"));
+  var owner=approvedReturns.approvedLine(tenant,branch,id,product)
+      .orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND,"Approved return line unavailable"));
+  if(owner.getRequester().equals(context.username()))
+   throw new ResponseStatusException(HttpStatus.FORBIDDEN,"A different employee must inspect the return");
+  if(owner.getQuantity()!=quantity)
+   throw new ResponseStatusException(HttpStatus.CONFLICT,"Disposition quantity must match the approved return line");
   requireOwnerOpenSession(tenant,branch,owner.getRequester(),owner.getSessionId(),context.username());
   var key=new ReturnDisposition.Key(tenant,id,product);
   if(returns.existsById(key))throw new ResponseStatusException(HttpStatus.CONFLICT,"Return stock already recorded");
   var balance=locked(tenant,branch,product);
-  if("RESTOCK".equals(disposition))balance.restock(quantity);
+  if("RESTOCK".equals(disposition)){
+   balance.restock(quantity);
+   changed(tenant,branch,product,balance);
+  }
   returns.save(new ReturnDisposition(tenant,branch,id,product,quantity,disposition,condition,actorName,time));
-  changed(tenant,branch,product,balance);
  }
 }

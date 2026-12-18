@@ -2551,6 +2551,13 @@ class PosTest {
   update("UPDATE inventory SET quantity=0 WHERE tenant_id=1 AND product_id=3");as("manager", () -> returns.inspect(request.id(),inspection));as("manager", () -> returns.inspect(request.id(),inspection));
   assertThat(as("alice",()->stock.atBranch(1,1,1))).isEqualTo(1);assertThat(as("alice",()->stock.atBranch(1,1,3))).isEqualTo(1);assertThat(db.queryForObject("SELECT COUNT(*) FROM inventory_return_dispositions",Integer.class)).isEqualTo(2);assertThat(asScope(a, () -> service.reconciliation(a,session)).expectedCash()).isEqualByComparingTo("180");
  }
+ @Test void returnDispositionLedgerAndSharedStockMatchApprovedLines() throws Exception {
+  PosReturnDispositionScenario.verify(this,user("manager").authorities(List.of(
+      new org.springframework.security.core.authority.SimpleGrantedAuthority("POS_VIEW"),
+      new org.springframework.security.core.authority.SimpleGrantedAuthority("POS_RETURN_VIEW"),
+      new org.springframework.security.core.authority.SimpleGrantedAuthority("POS_RETURN_INSPECT"))));
+ }
+
  @Test void returnWindowAndOriginalPaidPosChannelAreEnforced(){
   configureOnline();enableReturns();var draft=as("alice",()->as("alice", () -> checkout.pos("alice","not-paid-return",posDraft())));assertThatThrownBy(()->as("alice", () -> returns.eligibility(draft.id()))).isInstanceOf(org.springframework.web.server.ResponseStatusException.class);as("alice",()->as("alice", () -> checkout.cancelPos("alice",draft.id(),"Not sold")));
   var online=onlineDraft("online-no-return");assertThatThrownBy(()->as("alice", () -> returns.eligibility(online.id()))).isInstanceOf(org.springframework.web.server.ResponseStatusException.class);asCustomer("customer", () -> checkout.cancelOnline("customer",online.id(),"Cancel hold"));

@@ -70,6 +70,8 @@ public class PaymentCheckoutService {
   var prior=tenders(order).stream().filter(a->key.equals(a.key())).findFirst();if(prior.isPresent()){if(!hash.equals(prior.get().hash()))conflict("Idempotency key already used for a different tender");return summary(order);}
   payable(order,collected(order).signum()>0);var configured=terminalPolicy(order);var confirmed=collected(order);var remaining=order.total().subtract(confirmed);
   if(tenders(order).stream().anyMatch(PaymentAttempt::unresolved))conflict("Reconcile the existing external tender before another payment");
+  if(confirmed.signum()==0&&lines.lines(order.tenant(),id).stream().anyMatch(line->line.manualDiscount().signum()>0))
+   retail.authorize(scope,username,"POS_DISCOUNT_APPLY");
   if(request.appliedAmount().compareTo(remaining)>0||request.appliedAmount().signum()==0&&order.total().signum()!=0)throw new com.saumya.pos.shared.DomainProblem("PAYMENT_TOTAL_MISMATCH","Tender applied amount exceeds the remaining bill or is zero");
   if(!configured.split()&&(confirmed.signum()>0||request.appliedAmount().compareTo(remaining)!=0))conflict("Split tender is disabled for this outlet");
   PaymentAttempt attempt;

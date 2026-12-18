@@ -2402,6 +2402,9 @@ class PosTest {
  @Test void posBillAndCashChangeUseAuthoritativeServerAmounts() throws Exception {
   PosServerBillScenario.verify(this);
  }
+ @Test void revokedDiscountPermissionBlocksCollection() throws Exception {
+  PosDiscountPermissionScenario.verify(this);
+ }
  @Test void posRequestsCannotOverrideTrustedSaleContext() throws Exception {
   PosForgedFieldsScenario.verify(this);
  }

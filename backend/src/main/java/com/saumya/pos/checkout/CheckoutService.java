@@ -443,6 +443,8 @@ public class CheckoutService {
         if(paymentAttempts.findByTenantAndOrder(s.tenant(),id).isPresent())conflict("This draft uses an external payment attempt; recover that payment instead of collecting cash");
         retail.requireOpen(s,order.session());
         if(!"DRAFT".equals(order.status())||!order.expires().isAfter(clock.instant()))conflict("Draft is cancelled or expired; refresh/cancel it before starting another sale");
+        if(stored(order).stream().anyMatch(line->line.manualDiscount().signum()>0))
+            retail.authorize(s,s.cashier(),"POS_DISCOUNT_APPLY");
         if(cash.compareTo(order.total())<0)conflict("Cash received is below amount due");
         var expected=validateHeldLines(s,order);
         var consumed=stock.consume(s.tenant(),id);

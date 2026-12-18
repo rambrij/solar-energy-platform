@@ -24,6 +24,7 @@ class SalesReportServiceTest {
                     return switch(method.getName()) {
                         case "orders" -> orders;
                         case "lines" -> lines;
+                        case "packageLines" -> List.of();
                         case "tenders" -> tenders;
                         default -> throw new AssertionError(method.getName());
                     };
@@ -43,7 +44,7 @@ class SalesReportServiceTest {
     @Test void defaultsToSevenUtcDaysAndServerMembership(){
         var report=service.report("cashier",null,null,null);
         assertThat(report.days()).hasSize(7);assertThat(report.from()).isEqualTo(today.minusDays(6));assertThat(report.to()).isEqualTo(today);assertThat(report.branchId()).isEqualTo(9);
-        assertThat(arguments).containsExactly(7L,9L,"ALL",Instant.parse("2026-11-07T00:00:00Z"),Instant.parse("2026-11-14T00:00:00Z"));assertThat(reads).isEqualTo(3);assertThat(report.totals().sales()).isEqualByComparingTo("0");
+        assertThat(arguments).containsExactly(7L,9L,"ALL",Instant.parse("2026-11-07T00:00:00Z"),Instant.parse("2026-11-14T00:00:00Z"));assertThat(reads).isEqualTo(4);assertThat(report.totals().sales()).isEqualByComparingTo("0");
     }
     @Test void paidTotalsDoNotMultiplyByLinesOrIncludeReservations(){
         orders=List.of(new SalesAggregate(today,"IN_STORE","PAID",1,new BigDecimal("120"),new BigDecimal("150"),new BigDecimal("30"),1),new SalesAggregate(today,"ONLINE","DRAFT",2,new BigDecimal("900"),BigDecimal.ZERO,BigDecimal.ZERO,0),new SalesAggregate(today,"ONLINE","CANCELLED",3,new BigDecimal("700"),BigDecimal.ZERO,BigDecimal.ZERO,0),new SalesAggregate(today,"ONLINE","EXPIRED",4,new BigDecimal("600"),BigDecimal.ZERO,BigDecimal.ZERO,0));

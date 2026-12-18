@@ -34,7 +34,7 @@ public class SalesReportService {
     }
     @PreAuthorize("hasAuthority('POS_VIEW') and hasAuthority('POS_REPORT_VIEW')")
     public Report report(String username,LocalDate requestedFrom,LocalDate requestedTo,String requestedChannel){
-        LocalDate to=requestedTo==null?LocalDate.now(clock):requestedTo;
+        LocalDate to=requestedTo==null?LocalDate.now(clock.withZone(ZoneOffset.UTC)):requestedTo;
         if(to.getYear()<1970||to.getYear()>9998)throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Date is out of range");
         LocalDate from=requestedFrom==null?to.minusDays(6):requestedFrom;
         String channel = requestedChannel == null ? "ALL" : requestedChannel.toUpperCase(Locale.ROOT);
@@ -57,7 +57,8 @@ public class SalesReportService {
                 default -> throw new IllegalStateException("Unsupported recorded order state");
             }
         }
-        for(var row:reports.lines(scope.tenant(),scope.branch(),channel,start,until)){var b=buckets.get(row.day()).get(row.channel());b.tax=b.tax.add(row.tax());b.units+=row.units();b.discounts=b.discounts.add(row.discounts());}
+        for(var row:java.util.stream.Stream.concat(reports.lines(scope.tenant(),scope.branch(),channel,start,until).stream(),
+                reports.packageLines(scope.tenant(),scope.branch(),channel,start,until).stream()).toList()){var b=buckets.get(row.day()).get(row.channel());b.tax=b.tax.add(row.tax());b.units+=row.units();b.discounts=b.discounts.add(row.discounts());}
         var total=new Bucket();var byChannel=new LinkedHashMap<String,Bucket>();for(String name:names)byChannel.put(name,new Bucket());
         var days=new ArrayList<Day>();
         buckets.forEach((day,values)->{var daily=new Bucket();values.forEach((name,b)->{daily.add(b);byChannel.get(name).add(b);});total.add(daily);days.add(new Day(day,daily.view()));});

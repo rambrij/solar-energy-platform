@@ -113,7 +113,9 @@ public class VendorTenantReportService {
             Bucket bucket = daily.get(row.day()).get(row.channel());
             applyOrder(bucket, row);
         }
-        List<SalesLineAggregate> lines = reports.linesForTenant(tenant, fromAt, untilAt);
+        List<SalesLineAggregate> lines = java.util.stream.Stream.concat(
+            reports.linesForTenant(tenant, fromAt, untilAt).stream(),
+            reports.packageLinesForTenant(tenant, fromAt, untilAt).stream()).toList();
         for (SalesLineAggregate row : lines) {
             Bucket bucket = daily.get(row.day()).get(row.channel());
             bucket.tax = bucket.tax.add(zero(row.tax()));

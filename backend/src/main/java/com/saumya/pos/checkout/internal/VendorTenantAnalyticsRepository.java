@@ -39,6 +39,20 @@ public interface VendorTenantAnalyticsRepository extends Repository<DraftOrder, 
         @Param("tenant") long tenant, @Param("fromAt") Instant fromAt, @Param("untilAt") Instant untilAt);
 
     @Query("""
+        select new com.saumya.pos.checkout.internal.SalesLineAggregate(
+          cast(coalesce(o.statusChangedAt,o.createdAt) as LocalDate),o.channel,
+          sum(l.tax),sum(l.quantity))
+        from OrderPackageLine l join DraftOrder o on o.id=l.id.orderId and o.tenantId=l.id.tenantId
+        where o.tenantId=:tenant and o.exchangeReturnId is null
+          and o.status='PAID'
+          and coalesce(o.statusChangedAt,o.createdAt)>=:fromAt
+          and coalesce(o.statusChangedAt,o.createdAt)<:untilAt
+        group by cast(coalesce(o.statusChangedAt,o.createdAt) as LocalDate),o.channel
+        """)
+    List<SalesLineAggregate> packageLinesForTenant(
+        @Param("tenant") long tenant, @Param("fromAt") Instant fromAt, @Param("untilAt") Instant untilAt);
+
+    @Query("""
         select new com.saumya.pos.checkout.internal.VendorTenantOutletAggregate(
           coalesce(o.receiptOutlet,o.channel),o.channel,count(o),
           sum(case when o.status='PAID' then 1 else 0 end),

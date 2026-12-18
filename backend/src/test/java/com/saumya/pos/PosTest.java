@@ -2393,6 +2393,12 @@ class PosTest {
   mvc.perform(get("/api/v1/vendor/pos/reports/sales").with(user("alice").authorities(()->"POS_VIEW",()->"POS_REPORT_VIEW")).param("channel","ONLINE")).andExpect(status().isOk()).andExpect(jsonPath("$.totals.paidOrders").value(0)).andExpect(jsonPath("$.totals.sales").value(0)).andExpect(jsonPath("$.totals.unpaidOrders").value(1)).andExpect(jsonPath("$.channels.length()").value(1));
   assertThat(db.queryForObject("SELECT COUNT(*) FROM orders",Integer.class)).isEqualTo(3);assertThat(db.queryForObject("SELECT reserved FROM inventory WHERE tenant_id=1 AND product_id=1",Integer.class)).isEqualTo(1);
  }
+ @Test void salesReportsReconcilePackagedOnlineSalesAndPosCash() throws Exception {
+  PosSalesReportScenario.verify(this,user("alice").authorities(List.of(
+      new org.springframework.security.core.authority.SimpleGrantedAuthority("POS_VIEW"),
+      new org.springframework.security.core.authority.SimpleGrantedAuthority("POS_REPORT_VIEW"))));
+ }
+
  @Test void salesReportUsesFinalizationDayAndRejectsForeignBranchesAndMissingGrants() throws Exception {
   var draft=as("alice", () -> checkout.pos("alice","report-finalize",posDraft()));
   var today=java.time.LocalDate.now(java.time.ZoneOffset.UTC);var yesterday=today.minusDays(1);

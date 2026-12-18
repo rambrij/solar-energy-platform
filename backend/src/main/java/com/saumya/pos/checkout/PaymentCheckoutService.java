@@ -313,13 +313,14 @@ public class PaymentCheckoutService {
     }
    }
   }
-  if(!stock.consume(order.tenant(),id).equals(expected))throw new IllegalStateException("Reservation does not match sale");
   PosService.Scope ownerScope=new PosService.Scope(order.tenant(),order.stockBranch(),online?"customer:"+order.customer():order.cashier());
   PosService.Scope actorScope=finalizerScope==null?ownerScope:finalizerScope;
   if(actorScope.tenant()!=ownerScope.tenant()||actorScope.branch()!=ownerScope.branch()||(online&&finalizerScope!=null))
    throw new IllegalStateException("Payment finalizer scope does not match sale ownership");
+  // POS takes the outlet lock before stock locks. Online confirmation uses the same order.
+  var allocation=online?retail.allocateReceiptForCustomer(order.tenant(),order.stockBranch(),order.customer(),order.id()):null;
+  if(!stock.consume(order.tenant(),id).equals(expected))throw new IllegalStateException("Reservation does not match sale");
   if(online){
-   var allocation=retail.allocateReceiptForCustomer(order.tenant(),order.stockBranch(),order.customer(),order.id());
    order.payOnline(attempt.method(),attempt.paymentMode(),allocation.invoiceRequired(),clock.instant());
    documents.issue(ownerScope,actorScope,order,allocation,allocation.invoiceRequired(),true);orders.flush();
   } else {

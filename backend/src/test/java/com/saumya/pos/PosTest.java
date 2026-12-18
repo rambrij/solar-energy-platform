@@ -2242,6 +2242,35 @@ class PosTest {
   assertThat(as("alice",()->stock.available(1,1))).isZero();
   assertThat(db.queryForObject("SELECT quantity-reserved FROM inventory WHERE tenant_id=1",Integer.class)).isZero();
  }
+ @Test void lastUnitMovesBetweenPosAndOnlineReservationsAndIssuesOnlyOnce() throws Exception {
+  configureOnline();
+  var cart=asCustomer("customer",()->marketplace.put(100,new CartService.Item(1,1)));
+  var posDraft=as("alice",()->checkout.pos("alice","shared-pos-hold",posDraft()));
+  assertThat(db.queryForObject("SELECT reserved FROM inventory WHERE tenant_id=1 AND branch_id=1 AND product_id=1",Integer.class)).isEqualTo(1);
+  assertThat(as("alice",()->stock.available(1,1))).isZero();
+  var onlineRequest=new CheckoutService.OnlineDraft(cart.id());
+  assertThatThrownBy(()->asCustomer("customer",()->checkout.online("customer","shared-online-hold",onlineRequest)))
+      .isInstanceOfSatisfying(org.springframework.web.server.ResponseStatusException.class,
+          error->assertThat(error.getStatusCode().value()).isEqualTo(409));
+
+  as("alice",()->checkout.cancelPos("alice",posDraft.id(),"Release last unit"));
+  assertThat(as("alice",()->stock.available(1,1))).isEqualTo(1);
+  var online=asCustomer("customer",()->checkout.online("customer","shared-online-hold",onlineRequest));
+  assertThat(as("alice",()->stock.available(1,1))).isZero();
+  assertThatThrownBy(()->as("alice",()->checkout.cashSale("alice","shared-pos-blocked",sale(1,"120"))))
+      .isInstanceOfSatisfying(org.springframework.web.server.ResponseStatusException.class,
+          error->assertThat(error.getStatusCode().value()).isEqualTo(409));
+
+  var attempt=asCustomer("customer",()->payments.start("customer",online.id(),"UPI"));
+  asCustomer("customer",()->payments.confirm("customer",online.id(),attempt.attemptId()));
+  asCustomer("customer",()->payments.confirm("customer",online.id(),attempt.attemptId()));
+  assertThat(db.queryForObject("SELECT quantity FROM inventory WHERE tenant_id=1 AND branch_id=1 AND product_id=1",Integer.class)).isZero();
+  assertThat(db.queryForObject("SELECT reserved FROM inventory WHERE tenant_id=1 AND branch_id=1 AND product_id=1",Integer.class)).isZero();
+  assertThat(db.queryForObject("SELECT COUNT(*) FROM inventory_ledger WHERE tenant_id=1 AND order_id=?",Integer.class,online.id())).isEqualTo(1);
+  assertThat(as("alice",()->stock.available(1,1))).isZero();
+  assertThat(db.queryForObject("SELECT quantity FROM inventory WHERE tenant_id=2 AND branch_id=2 AND product_id=2",Integer.class)).isEqualTo(1);
+ }
+
  @Test void draftHttpSecurityOwnershipAndContextConstraints() throws Exception {
   configureOnline();var cart=asCustomer("customer", () -> marketplace.put(100,new CartService.Item(1,1)));
   String payload="{\"expectedCartId\":\""+cart.id()+"\"}";

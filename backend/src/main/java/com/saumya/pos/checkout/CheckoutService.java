@@ -325,7 +325,8 @@ public class CheckoutService {
         record ProductQuote(CatalogService.ProductInfo product, int quantity) {}
         var quoted = new ArrayList<ProductQuote>();
         var seen = new HashSet<Long>();
-        var requiredStock=new LinkedHashMap<Long,Integer>();
+        // Acquire stock locks in product order even when a package adds components.
+        var requiredStock=new TreeMap<Long,Integer>();
         for(var item:items.stream().sorted(Comparator.comparingLong(Item::productId)).toList()){
             if(!seen.add(item.productId()))conflict("Duplicate product");
             var p=catalogue.lockForSale(tenant,item.productId());

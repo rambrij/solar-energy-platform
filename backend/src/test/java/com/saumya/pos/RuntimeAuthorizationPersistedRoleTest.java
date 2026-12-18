@@ -1005,6 +1005,20 @@ class RuntimeAuthorizationPersistedRoleTest {
             VALUES(91001,91003,?,?,TRUE,?)
             """, branchUser, branchRoleId, USER);
 
+        // A second employee holds the exact same tenant-owned role in the
+        // source branch. Revoking the primary viewer must not affect this peer.
+        String branchPeer = "runtime.branch.peer.viewer@example.test";
+        String branchPeerPassword = "RuntimeBranchPeerPassword!2026";
+        long branchPeerUserId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM users", Long.class);
+        db.update("INSERT INTO users(id,username,password_hash,enabled) VALUES(?,?,?,TRUE)",
+            branchPeerUserId, branchPeer, passwords.encode(branchPeerPassword));
+        db.update("INSERT INTO employees(username,tenant_id,branch_id,enabled) VALUES(?,91001,91003,TRUE)",
+            branchPeer);
+        db.update("""
+            INSERT INTO employee_role_assignments(tenant_id,branch_id,username,role_id,active,assigned_by)
+            VALUES(91001,91003,?,?,TRUE,?)
+            """, branchPeer, branchRoleId, USER);
+
         long productId = 919122L;
         db.update("""
             INSERT INTO products(id,tenant_id,sku,name,price,tax_rate,published,version)
@@ -1021,6 +1035,7 @@ class RuntimeAuthorizationPersistedRoleTest {
 
         String primaryToken = bearerToken();
         String sourceBranchToken = bearerToken(branchUser, branchPassword);
+        String branchPeerToken = bearerToken(branchPeer, branchPeerPassword);
         String destinationBranchToken = bearerToken("runtime.transfer.destination.viewer@example.test", "RuntimeTransferDestinationPassword!2026");
         JsonNode primaryList = json.readTree(mvc.perform(get("/api/v1/vendor/inventory/transfers")
                 .header("Authorization", "Bearer " + primaryToken))
@@ -1048,6 +1063,84 @@ class RuntimeAuthorizationPersistedRoleTest {
                 .header("Authorization", "Bearer " + destinationBranchToken))
             .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
         assertThat(destinationBranchDetail.path("transfer").path("id").asText()).isEqualTo(transferId);
+
+        // Both source-branch employees have the same persisted role. Removing
+        // only the original employee's assignment must deny its already-issued
+        // bearer while preserving the peer and destination branch selectors.
+        List<String> sourceRolePermissionsBefore = db.queryForList("""
+            SELECT permission FROM vendor_role_permissions
+            WHERE tenant_id=91001 AND role_id=? ORDER BY permission
+            """, String.class, branchRoleId);
+        assertThat(sourceRolePermissionsBefore).containsExactly("INVENTORY_VIEW");
+        int removedSourceAssignment = db.update("""
+            DELETE FROM employee_role_assignments
+            WHERE tenant_id=91001 AND branch_id=91003 AND username=? AND role_id=?
+            """, branchUser, branchRoleId);
+        assertThat(removedSourceAssignment).isEqualTo(1);
+        try {
+            mvc.perform(get("/api/v1/vendor/inventory/transfers")
+                    .header("Authorization", "Bearer " + sourceBranchToken)
+                    .header("X-Tenant-ID", "91002").header("X-Branch-ID", "91004"))
+                .andExpect(status().isForbidden());
+            mvc.perform(get("/api/v1/vendor/inventory/transfers/" + transferId)
+                    .header("Authorization", "Bearer " + sourceBranchToken)
+                    .header("X-Tenant-ID", "91002").header("X-Branch-ID", "91004"))
+                .andExpect(status().isForbidden());
+
+            JsonNode peerListDuringRevocation = json.readTree(mvc.perform(
+                    get("/api/v1/vendor/inventory/transfers")
+                        .header("Authorization", "Bearer " + branchPeerToken)
+                        .header("X-Tenant-ID", "91002").header("X-Branch-ID", "91004"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+            assertThat(peerListDuringRevocation.toString()).contains(transferId);
+            mvc.perform(get("/api/v1/vendor/inventory/transfers/" + transferId)
+                    .header("Authorization", "Bearer " + branchPeerToken)
+                    .header("X-Tenant-ID", "91002").header("X-Branch-ID", "91004"))
+                .andExpect(status().isOk());
+
+            JsonNode destinationListDuringRevocation = json.readTree(mvc.perform(
+                    get("/api/v1/vendor/inventory/transfers")
+                        .header("Authorization", "Bearer " + destinationBranchToken)
+                        .header("X-Tenant-ID", "91002").header("X-Branch-ID", "91003"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+            assertThat(destinationListDuringRevocation.toString()).contains(transferId);
+            mvc.perform(get("/api/v1/vendor/inventory/transfers/" + transferId)
+                    .header("Authorization", "Bearer " + destinationBranchToken)
+                    .header("X-Tenant-ID", "91002").header("X-Branch-ID", "91003"))
+                .andExpect(status().isOk());
+        } finally {
+            Integer remainingAssignment = db.queryForObject("""
+                SELECT COUNT(*) FROM employee_role_assignments
+                WHERE tenant_id=91001 AND branch_id=91003 AND username=? AND role_id=?
+                """, Integer.class, branchUser, branchRoleId);
+            if (remainingAssignment == 0) {
+                int restored = db.update("""
+                    INSERT INTO employee_role_assignments(
+                        tenant_id,branch_id,username,role_id,active,assigned_by
+                    ) VALUES(91001,91003,?,?,TRUE,?)
+                    """, branchUser, branchRoleId, USER);
+                assertThat(restored).isEqualTo(1);
+            }
+        }
+
+        assertThat(db.queryForList("""
+            SELECT permission FROM vendor_role_permissions
+            WHERE tenant_id=91001 AND role_id=? ORDER BY permission
+            """, String.class, branchRoleId)).containsExactlyElementsOf(sourceRolePermissionsBefore);
+        assertThat(db.queryForObject("""
+            SELECT COUNT(*) FROM employee_role_assignments
+            WHERE tenant_id=91001 AND branch_id=91003 AND username=? AND role_id=? AND active=TRUE
+            """, Integer.class, branchUser, branchRoleId)).isEqualTo(1);
+        JsonNode sourceListAfterRestoration = json.readTree(mvc.perform(
+                get("/api/v1/vendor/inventory/transfers")
+                    .header("Authorization", "Bearer " + sourceBranchToken)
+                    .header("X-Tenant-ID", "91002").header("X-Branch-ID", "91004"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(sourceListAfterRestoration.toString()).contains(transferId);
+        mvc.perform(get("/api/v1/vendor/inventory/transfers/" + transferId)
+                .header("Authorization", "Bearer " + sourceBranchToken)
+                .header("X-Tenant-ID", "91002").header("X-Branch-ID", "91004"))
+            .andExpect(status().isOk());
 
         assertThat(db.queryForObject(
             "SELECT COUNT(*) FROM inventory_transfers WHERE tenant_id=91001 AND id=?",

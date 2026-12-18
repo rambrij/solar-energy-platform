@@ -2634,8 +2634,11 @@ class PosTest {
    assertThat(as("manager",()->service.reconciliation(new PosService.Scope(1,1,"manager"),paying)).expectedCash())
        .isEqualByComparingTo("200");
    assertThat(db.queryForObject("SELECT COUNT(*) FROM pos_cash_refunds",Integer.class)).isZero();
+   assertThat(db.queryForObject("SELECT COUNT(*) FROM pos_return_events WHERE action='MOCK_REFUND'",Integer.class)).isZero();
    return;
   }
+  String originalMerchant=db.queryForObject("SELECT merchant_account FROM vendor_payment_attempts WHERE id=?",String.class,tender.attemptId());
+  update("UPDATE branches SET upi_merchant_reference='updated-upi',card_merchant_reference='updated-card' WHERE id=1");
   var quote=as("manager",()->refunds.quote(returned.id(),paying,true));
   var command=new com.saumya.pos.returns.CashRefundService.Pay(returned.id(),paying,
       "Simulate on original merchant tender",quote.quoteHash(),"SIMULATE_ORIGINAL_TENDER");
@@ -2647,6 +2650,10 @@ class PosTest {
   assertThat(as("manager",()->refunds.pay("mock-refund-once",command)).id()).isEqualTo(simulated.id());
   assertThat(db.queryForObject("SELECT original_payment_attempt FROM pos_cash_refunds WHERE id=?",
       String.class,simulated.id())).isEqualTo(tender.attemptId());
+  assertThat(db.queryForObject("SELECT p.merchant_account FROM pos_cash_refunds r JOIN vendor_payment_attempts p ON p.tenant_id=r.tenant_id AND p.id=r.original_payment_attempt WHERE r.id=?",
+      String.class,simulated.id())).isEqualTo(originalMerchant).isNotIn("updated-upi","updated-card");
+  assertThat(db.queryForObject("SELECT COUNT(*) FROM pos_return_events WHERE return_id=? AND actor='manager' AND action='MOCK_REFUND'",
+      Integer.class,returned.id())).isEqualTo(1);
   assertThat(as("manager",()->service.reconciliation(new PosService.Scope(1,1,"manager"),paying)).expectedCash())
       .isEqualByComparingTo("200");
   assertThat(as("alice",()->payments.tenderStatus("alice",sale.id())).orderStatus()).isEqualTo("PAID");

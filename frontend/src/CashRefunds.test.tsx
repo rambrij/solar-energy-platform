@@ -20,7 +20,7 @@ it('requires exact server quote and independent cash confirmation before posting
  expect(api).toHaveBeenCalledWith('/refunds',{returnId:'return-1',sessionId:'shift-1',reason:'Goods returned',quoteHash:quote.quoteHash,confirmation:'CASH_HANDED_TO_BUYER'},expect.any(String));expect(sessionStorage.getItem(refundStorageKey)).toBeNull();
 });
 it('preserves exact retry through uncertain response and closed session without offering discard',async()=>{
- vi.mocked(api).mockImplementation(async (_path,body)=>{if(body)throw new Error('Disconnected');return quote;});const view=render(<CashRefunds {...props}/>);await review();fireEvent.click(screen.getByLabelText(/I independently approve/));fireEvent.click(screen.getByText('Approve & record cash handover'));await screen.findByText('Retry same cash refund');
+ vi.mocked(api).mockImplementation(async (_path,body)=>{if(body)return {...paid,amount:100};return quote;});const view=render(<CashRefunds {...props}/>);await review();fireEvent.click(screen.getByLabelText(/I independently approve/));fireEvent.click(screen.getByText('Approve & record cash handover'));await screen.findByText(/Refund acknowledgement does not match/);expect(props.onRecorded).not.toHaveBeenCalled();
  const attempt=JSON.parse(sessionStorage.getItem(refundStorageKey)!);expect(attempt.safeToDiscard).toBe(false);view.unmount();
  vi.mocked(api).mockRejectedValue(new ApiError(403));render(<CashRefunds {...props} session='other-shift' sessionState='CLOSED' disabled/>);fireEvent.click(screen.getByText('Retry same cash refund'));
  await waitFor(()=>expect(api).toHaveBeenLastCalledWith('/refunds',attempt.body,attempt.key));await screen.findByRole('alert');expect(screen.queryByText('Discard rejected refund attempt')).toBeNull();expect(JSON.parse(sessionStorage.getItem(refundStorageKey)!).safeToDiscard).toBe(false);
@@ -31,6 +31,17 @@ it('requires physical no-cash reconciliation to discard a definite first rejecti
 });
 it('recovers paid refund and requires cash reconciliation acknowledgement to unlock',async()=>{
  sessionStorage.setItem(refundStorageKey,JSON.stringify({key:'saved-key',body:{returnId:'return-1',sessionId:'shift-1',reason:'Goods returned',quoteHash:quote.quoteHash,confirmation:'CASH_HANDED_TO_BUYER'},safeToDiscard:false}));vi.mocked(api).mockResolvedValue(paid);render(<CashRefunds {...props} disabled/>);fireEvent.click(screen.getByText('Recover paid refund'));await screen.findByText(/Recorded PAID refund/);expect(sessionStorage.getItem(refundStorageKey)).not.toBeNull();fireEvent.click(screen.getByText('Acknowledge recorded refund & cash reconciliation'));expect(sessionStorage.getItem(refundStorageKey)).toBeNull();expect(props.onRecorded).toHaveBeenCalledWith(paid);
+});
+it('keeps an uncertain mock refund locked if recovery finds a cash payout',async()=>{
+ const body={returnId:'return-1',sessionId:'shift-1',reason:'Goods returned',quoteHash:quote.quoteHash,confirmation:'SIMULATE_ORIGINAL_TENDER'};
+ sessionStorage.setItem(refundStorageKey,JSON.stringify({key:'saved-key',body,safeToDiscard:false}));
+ vi.mocked(api).mockResolvedValue(paid);
+ render(<CashRefunds {...props} disabled/>);
+ fireEvent.click(screen.getByText('Recover paid refund'));
+ await screen.findByText(/Refund record does not match/);
+ expect(screen.queryByText(/Acknowledge recorded refund/)).toBeNull();
+ expect(sessionStorage.getItem(refundStorageKey)).not.toBeNull();
+ expect(props.onRecorded).not.toHaveBeenCalled();
 });
 it('does not offer payout from insufficient drawer funds',async()=>{
  vi.mocked(api).mockResolvedValue({...quote,enoughCash:false,drawerCash:50});render(<CashRefunds {...props}/>);await review();fireEvent.click(screen.getByLabelText(/I independently approve/));expect((screen.getByText('Approve & record cash handover') as HTMLButtonElement).disabled).toBe(true);
@@ -67,7 +78,7 @@ it('does not expose paid-refund recovery without POS_REFUND_VIEW',()=>{
 it('submits an explicitly confirmed mock original-tender refund with no cash handover',async()=>{
  const state=vi.mocked(useSession).getMockImplementation()!();
  vi.mocked(useSession).mockReturnValue({...state,account:{...state.account!,permissions:[...state.account!.permissions,'POS_TENDER_MANUAL_VERIFY']}});
- const simulated={...paid,method:'UPI',status:'MOCK_REFUNDED'};
+ const simulated={...paid,method:'UPI',status:'MOCK_REFUNDED',reason:'Approved simulation'};
  vi.mocked(api).mockImplementation(async (_path,body)=>body?simulated:{...quote,drawerCash:0,message:'MOCK UPI original-tender refund. No funds move.'});
  render(<CashRefunds {...props}/>);
  fireEvent.change(screen.getByLabelText('Inspected return ID'),{target:{value:'return-1'}});

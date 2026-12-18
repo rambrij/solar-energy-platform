@@ -8,7 +8,19 @@ export const refundStorageKey = 'pos-cash-refund-attempt-v1';
 type Line = {productId:number;name:string;quantity:number;net:number;tax:number;amount:number};
 type Quote = {returnId:string;orderId:string;originalReceipt:string;sessionId:string;amount:number;drawerCash:number;enoughCash:boolean;quoteHash:string;items:Line[];message:string};
 export type CashRefundView = {id:string;returnId:string;orderId:string;originalReceipt:string;branchId:string;cashier:string;sessionId:string;amount:number;reason:string;paidAt:string;method:string;status:string;copy:boolean;items:Line[]};
-type Attempt = {key:string;body:{returnId:string;sessionId:string;reason:string;quoteHash:string;confirmation:string};safeToDiscard:boolean};
+type Attempt = {key:string;quote?:Pick<Quote,'orderId'|'originalReceipt'|'amount'>;body:{returnId:string;sessionId:string;reason:string;quoteHash:string;confirmation:string};safeToDiscard:boolean};
+function recordedRefund(value: CashRefundView | null | undefined, returnId: string, attempt?: Attempt): value is CashRefundView {
+ if(!value?.id||value.copy!==false||value.returnId!==returnId||!value.orderId||!value.originalReceipt||
+    !Number.isFinite(value.amount)||value.amount<=0||!Array.isArray(value.items))return false;
+ const cash=value.status==='PAID'&&value.method==='CASH';
+ const mock=value.status==='MOCK_REFUNDED'&&['UPI','CARD'].includes(value.method);
+ if(!cash&&!mock)return false;
+ if(!attempt)return true;
+ const expected=attempt.quote;
+ return value.sessionId===attempt.body.sessionId&&value.reason===attempt.body.reason&&
+   (attempt.body.confirmation==='SIMULATE_ORIGINAL_TENDER'?mock:cash)&&
+   (!expected||(value.orderId===expected.orderId&&value.originalReceipt===expected.originalReceipt&&value.amount===expected.amount));
+}
 type Props = {session:string;sessionState:string;disabled:boolean;onPendingChange:(value:boolean)=>void;onBusyChange:(value:boolean)=>void;onRecorded:(value:CashRefundView)=>void;onExchangeReceipt?:(receipt:Receipt)=>void};
 const money=(value:number)=>Number(value).toFixed(2);
 export default function CashRefunds({session,sessionState,disabled,onPendingChange,onBusyChange,onRecorded,onExchangeReceipt}:Props){
@@ -34,7 +46,20 @@ export default function CashRefunds({session,sessionState,disabled,onPendingChan
  async function load(recover:boolean){
   if(recover&&!canView){setError('POS_REFUND_VIEW permission is required to recover a paid refund.');return;}
   setBusy(true);onBusyChange(true);setError('');setQuote(undefined);setRecovered(undefined);setConfirmed(false);setEstimateOpen(false);
-  try{if(recover)setRecovered(await api(`/refunds/return/${encodeURIComponent(pending?.body.returnId??returned.trim())}`));else setQuote(await api(`/refunds/quote/${encodeURIComponent(returned.trim())}?sessionId=${encodeURIComponent(session)}${simulate?'&simulated=true':''}`));}
+  try{
+   const returnId=pending?.body.returnId??returned.trim();
+   if(recover){
+    const result=await api(`/refunds/return/${encodeURIComponent(returnId)}`);
+    if(!recordedRefund(result,returnId,pending))throw new Error('Refund record does not match this request.');
+    setRecovered(result);
+   }else{
+    const result:Quote=await api(`/refunds/quote/${encodeURIComponent(returnId)}?sessionId=${encodeURIComponent(session)}${simulate?'&simulated=true':''}`);
+    if(result?.returnId!==returnId||result.sessionId!==session||!result.originalReceipt||!result.orderId||
+       !Number.isFinite(result.amount)||result.amount<=0||!Array.isArray(result.items)||!/^[0-9a-f]{64}$/.test(result.quoteHash))
+     throw new Error('Refund quote does not match this return and paying session.');
+    setQuote(result);
+   }
+  }
   catch(e){setError((e as Error).message+' Check permissions, inspected return, branch policy and paying session. No cash was recorded by this lookup.');}
   finally{setBusy(false);onBusyChange(false);}
  }
@@ -42,11 +67,11 @@ export default function CashRefunds({session,sessionState,disabled,onPendingChan
   const mock=pending?pendingMock:simulate;
   if(!canPay||(mock&&!canVerify)){setError('POS_REFUND_APPROVE and POS_REFUND_CASH_RECORD permissions are required to pay or retry a cash refund.');return;}
   if(busy||(!pending&&(!quote||quote.sessionId!==session||sessionState!=='OPEN')))return;
-  const attempt:Attempt=pending??{key:crypto.randomUUID(),body:{returnId:quote!.returnId,sessionId:quote!.sessionId,reason:reason.trim(),quoteHash:quote!.quoteHash,confirmation:mock?'SIMULATE_ORIGINAL_TENDER':'CASH_HANDED_TO_BUYER'},safeToDiscard:false};
+  const attempt:Attempt=pending??{key:crypto.randomUUID(),quote:{orderId:quote!.orderId,originalReceipt:quote!.originalReceipt,amount:quote!.amount},body:{returnId:quote!.returnId,sessionId:quote!.sessionId,reason:reason.trim(),quoteHash:quote!.quoteHash,confirmation:mock?'SIMULATE_ORIGINAL_TENDER':'CASH_HANDED_TO_BUYER'},safeToDiscard:false};
   const wasSafe=!pending||pending.safeToDiscard;
   try{save({...attempt,safeToDiscard:false});}catch{setError('Cannot save retry details. No refund was submitted.');return;}
   setBusy(true);onBusyChange(true);setError('');setRecovered(undefined);
-  try{const result:CashRefundView=await api('/refunds',attempt.body,attempt.key);clear();onRecorded(result);setReason('');}
+  try{const result:CashRefundView=await api('/refunds',attempt.body,attempt.key);if(!recordedRefund(result,attempt.body.returnId,attempt))throw new Error('Refund acknowledgement does not match the saved request.');clear();onRecorded(result);setReason('');}
   catch(e){const definite=e instanceof ApiError&&[400,403,404,409].includes(e.status);if(definite&&wasSafe){try{save({...attempt,safeToDiscard:true});}catch{/* Keep the persisted uncertain attempt. */}}
    setError((e as Error).message+(mock?' No physical funds should move. Retry uses the same simulation command.':' Reconcile the cash handover. Retry uses the exact saved command; do not hand cash over again.'));}
   finally{setBusy(false);onBusyChange(false);}
@@ -61,7 +86,7 @@ export default function CashRefunds({session,sessionState,disabled,onPendingChan
   {estimateOpen&&canEstimate?<ExchangeEstimate key={quote.quoteHash} returnId={quote.returnId} sessionId={session} simulated={simulate} disabled={locked} canReserve={canCancelSale} onReceipt={permissions.includes('POS_RECEIPT_VIEW')?onExchangeReceipt:undefined}/>:<>
   <label>Cash refund reason<input maxLength={250} value={reason} disabled={locked} onChange={e=>setReason(e.target.value)}/></label><label className="checkbox-label"><input type="checkbox" checked={confirmed} disabled={locked} onChange={e=>setConfirmed(e.target.checked)}/>{simulate?'I approve this simulation. No funds will move.':'I independently approve this amount and confirm cash was handed to the buyer once.'}</label><button disabled={locked||!quote.enoughCash||!reason.trim()||!confirmed} onClick={()=>void pay()}>{simulate?'Record mock original-tender refund':'Approve & record cash handover'}</button></>}</div>}
   {pending&&<div className="refund-recovery"><h3>{pending.body.confirmation==='SIMULATE_ORIGINAL_TENDER'?'Resolve saved mock refund':'Resolve saved cash handover'}</h3><p>Return {pending.body.returnId} · Paying session {pending.body.sessionId}. {pendingMock?'No funds should move while the simulation result is reconciled.':'Other cash operations stay locked. Do not hand cash over twice.'}</p>{canPay&&(!pendingMock||canVerify)&&<button disabled={busy} onClick={()=>void pay()}>{pending.body.confirmation==='SIMULATE_ORIGINAL_TENDER'?'Retry same mock refund':'Retry same cash refund'}</button>}{pending.safeToDiscard&&<><label className="checkbox-label"><input type="checkbox" checked={noCash} disabled={busy} onChange={e=>setNoCash(e.target.checked)}/>{pendingMock?'I reconciled the rejected simulation.':'I reconciled the rejection and no cash was handed over.'}</label><button className="secondary" disabled={busy||!noCash} onClick={()=>{clear();setError('');}}>Discard rejected refund attempt</button></>}</div>}
-  <RefundJournal disabled={busy||disabled} requiredReturnId={pending?.body.returnId} onRecovered={row=>{setRecovered(row);setQuote(undefined);if(!pending)setReturned(row.returnId);}}/>
-  {canView&&recovered&&<div className="refund-recovery"><p>Recorded {recovered.status==='MOCK_REFUNDED'?'MOCK':'PAID'} refund {recovered.id}: {money(recovered.amount)}. {recovered.status==='MOCK_REFUNDED'?'Simulation only. No funds moved.':'Reconcile this record with the physical cash handover; do not pay again.'}</p><button disabled={busy||(!pending&&disabled)} onClick={()=>{if(pending&&pending.body.returnId!==recovered.returnId)return;clear();onRecorded(recovered);setRecovered(undefined);}}>{recovered.status==='MOCK_REFUNDED'?'Acknowledge mock refund':'Acknowledge recorded refund & cash reconciliation'}</button></div>}
+  <RefundJournal disabled={busy||disabled} requiredReturnId={pending?.body.returnId} onRecovered={row=>{if(!recordedRefund(row,pending?.body.returnId??row.returnId,pending)){setError('Refund record does not match the saved request.');return;}setRecovered(row);setQuote(undefined);if(!pending)setReturned(row.returnId);}}/>
+  {canView&&recovered&&<div className="refund-recovery"><p>Recorded {recovered.status==='MOCK_REFUNDED'?'MOCK':'PAID'} refund {recovered.id}: {money(recovered.amount)}. {recovered.status==='MOCK_REFUNDED'?'Simulation only. No funds moved.':'Reconcile this record with the physical cash handover; do not pay again.'}</p><button disabled={busy||(!pending&&disabled)} onClick={()=>{if(!recordedRefund(recovered,pending?.body.returnId??returned.trim(),pending)){setError('Refund record does not match the saved request.');return;}clear();onRecorded(recovered);setRecovered(undefined);}}>{recovered.status==='MOCK_REFUNDED'?'Acknowledge mock refund':'Acknowledge recorded refund & cash reconciliation'}</button></div>}
  </section>;
 }

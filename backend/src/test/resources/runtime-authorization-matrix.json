@@ -93,7 +93,9 @@
     "POS_SHIFT_REVIEWER_WRONG_REGISTER": "Persisted same-role reviewer in Tenant 91001 Branch 91001 with the exact reviewer grants but assigned only to register 910910012; cannot review a session on register 910910011.",
     "POS_SHIFT_REVIEWER_UNASSIGNED": "Persisted same-role reviewer in Tenant 91001 Branch 91001 with the exact reviewer grants but no active register assignment; drawer review returns non-disclosing 404.",
     "POS_SHIFT_REVIEWER_OTHER_BRANCH": "Persisted same-role reviewer in Tenant 91001 Branch 91003 with the exact reviewer grants and a Branch 91003 register assignment; cannot select a Branch 91001 drawer.",
-    "PROCUREMENT_SAME_ROLE_OTHER_BRANCH_PEER": "Persisted Tenant 91001 Branch 91003 employee sharing the exact inventory-manager role ID and unchanged grant set of a Branch 91001 peer; supplier selectors remain tenant-wide, while purchase-order selectors remain branch-bound."
+    "PROCUREMENT_SAME_ROLE_OTHER_BRANCH_PEER": "Persisted Tenant 91001 Branch 91003 employee sharing the exact inventory-manager role ID and unchanged grant set of a Branch 91001 peer; supplier selectors remain tenant-wide, while purchase-order selectors remain branch-bound.",
+    "PAYMENT_ACCOUNT_UPDATE_ROLE_REVOKED": "Persisted Tenant 91001 update-only employee with a pre-issued bearer after its only active employee_role_assignments row is revoked; PUT payment-account submission must be denied until exact assignment restoration.",
+    "SAME_ROLE_VENDOR_PAYMENT_ACCOUNT_UPDATE_PEER": "Persisted employee in tenant 91001/branch 91001 assigned the exact same TENANT_PROFILE_UPDATE-only vendor role ID as the payment-account update manager; remains authorized to update its tenant record while the manager assignment is revoked."
   },
   "runtimeScenarios": [
     {
@@ -3489,6 +3491,36 @@
       "expected": 200,
       "test": "RuntimeAuthorizationPersistedRoleTest#persistedSupplierAndPurchaseOrderSelectorsRespectTenantBranchAndRoleOperations",
       "assertion": "Restoring the exact role assignment restores the same pre-issued Branch 91001 bearer to its branch-owned purchase-order selector."
+    },
+    {
+      "id": "GAP01-PAYMENT-ACCOUNT-UPDATE-ROLE-REVOKED-SAME-BEARER",
+      "actor": "PAYMENT_ACCOUNT_UPDATE_ROLE_REVOKED",
+      "endpoint": "PUT /api/v1/vendor/payment-accounts",
+      "permission": "TENANT_PROFILE_UPDATE",
+      "scope": "TENANT_91001_UPDATE_ROLE_ASSIGNMENT_REMOVED_WITH_PREISSUED_BEARER",
+      "expected": 403,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedVendorPaymentAccountListIsTenantScopedAndViewOnlyCannotSubmit",
+      "assertion": "The pre-issued update-only bearer is denied after only its persisted employee-role assignment is removed; account reference, version and event count remain unchanged."
+    },
+    {
+      "id": "GAP01-PAYMENT-ACCOUNT-UPDATE-SAME-ROLE-PEER-CONTINUES",
+      "actor": "SAME_ROLE_VENDOR_PAYMENT_ACCOUNT_UPDATE_PEER",
+      "endpoint": "PUT /api/v1/vendor/payment-accounts",
+      "permission": "TENANT_PROFILE_UPDATE",
+      "scope": "TENANT_91001_UPDATE_ROLE_PEER_ON_IDENTICAL_ROLE_ID_DURING_PRIMARY_REVOCATION",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedVendorPaymentAccountListIsTenantScopedAndViewOnlyCannotSubmit",
+      "assertion": "A same-tenant/branch peer with the identical persisted update-only role ID may submit only Tenant 91001's own merchant-account reference while the primary employee assignment remains revoked; forged Tenant 91002 headers do not redirect the write."
+    },
+    {
+      "id": "GAP01-PAYMENT-ACCOUNT-UPDATE-ROLE-RESTORED-SAME-BEARER",
+      "actor": "PAYMENT_ACCOUNT_UPDATE_ROLE_REVOKED",
+      "endpoint": "PUT /api/v1/vendor/payment-accounts",
+      "permission": "TENANT_PROFILE_UPDATE",
+      "scope": "TENANT_91001_EXACT_UPDATE_ROLE_ASSIGNMENT_RESTORED_WITH_PREISSUED_BEARER",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedVendorPaymentAccountListIsTenantScopedAndViewOnlyCannotSubmit",
+      "assertion": "Restoring the exact persisted role assignment re-enables the original pre-issued bearer; it updates only Tenant 91001's account and appends one tenant-scoped resubmission event without changing role grants."
     }
   ],
   "notApplicableResources": [

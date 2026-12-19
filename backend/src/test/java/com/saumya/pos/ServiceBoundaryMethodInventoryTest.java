@@ -3121,12 +3121,54 @@ class ServiceBoundaryMethodInventoryTest {
         assertThat(persisted).contains(
             "TENANT_PROFILE_UPDATE",
             "paymentManager",
+            "paymentUpdatePeer",
+            "paymentManagerToken",
+            "paymentUpdatePeerToken",
+            "removedPaymentManagerAssignment",
+            "revokedManagerSubmission",
+            "same-role peer update while primary assignment is revoked",
+            "merchant-account-A-PEER-2468",
+            "restored same-bearer update-role lifecycle submission",
             "status().isForbidden()",
             "status().isOk()",
             "X-Tenant-ID",
             "merchant-account-A-NEW-9876",
             "merchant-account-B-SECRET-4321",
             "vendor_payment_account_events");
+
+        Path serviceFile = repositoryRoot.resolve(
+            "backend/src/main/java/com/saumya/pos/checkout/VendorPaymentAccountService.java");
+        Path controllerFile = repositoryRoot.resolve(
+            "backend/src/main/java/com/saumya/pos/checkout/VendorPaymentAccountController.java");
+        assertThat(serviceFile).isRegularFile();
+        assertThat(controllerFile).isRegularFile();
+        String implementation = Files.readString(serviceFile);
+        int submitMethod = implementation.indexOf("public View submit(Submit request)");
+        int submitGuard = implementation.indexOf("var actor=actor(" + String.valueOf((char)34)
+            + "TENANT_PROFILE_UPDATE" + String.valueOf((char)34) + ")",submitMethod);
+        int accountLock = implementation.indexOf(
+            "accounts.lockTenantProvider(actor.tenantId(),provider)",submitMethod);
+        int accountWrite = implementation.indexOf("accounts.saveAndFlush",submitMethod);
+        int eventWrite = implementation.indexOf("events.saveAndFlush",submitMethod);
+        int actorHelper = implementation.indexOf("private AuthorizationContext.Context actor(String permission)");
+        int membershipGuard = implementation.indexOf("actor.requireVendorMembership()",actorHelper);
+        int permissionGuard = implementation.indexOf("actor.requirePermission(permission)",actorHelper);
+        assertThat(submitMethod).isGreaterThanOrEqualTo(0);
+        assertThat(submitGuard).isGreaterThan(submitMethod);
+        assertThat(accountLock).isGreaterThan(submitGuard);
+        assertThat(accountWrite).isGreaterThan(accountLock);
+        assertThat(eventWrite).isGreaterThan(accountWrite);
+        assertThat(membershipGuard).isGreaterThan(actorHelper);
+        assertThat(permissionGuard).isGreaterThan(membershipGuard);
+
+        String controller = Files.readString(controllerFile);
+        assertThat(controller).contains(
+            "@RequestMapping(" + String.valueOf((char)34) + "/api/v1/vendor/payment-accounts"
+                + String.valueOf((char)34) + ")",
+            "@PutMapping",
+            "@PreAuthorize(" + String.valueOf((char)34)
+                + "hasAuthority('TENANT_PROFILE_UPDATE')" + String.valueOf((char)34) + ")",
+            "accounts.submit(");
 
         String runtimeMatrixText = Files.readString(runtimeMatrix);
         assertThat(runtimeMatrixText).contains(

@@ -6033,6 +6033,32 @@ class RuntimeAuthorizationPersistedRoleTest {
             VALUES(91001,91001,?,?,TRUE,?)
             """,paymentManager,paymentManagerRole,paymentManager);
 
+        String paymentUpdatePeer = "runtime.payment.update-peer@example.test";
+        String paymentUpdatePeerPassword = "RuntimePaymentUpdatePeerPassword!2026";
+        long paymentUpdatePeerId = db.queryForObject(
+            "SELECT COALESCE(MAX(id),0)+1 FROM users",Long.class);
+        db.update("INSERT INTO users(id,username,password_hash,enabled) VALUES(?,?,?,TRUE)",
+            paymentUpdatePeerId,paymentUpdatePeer,passwords.encode(paymentUpdatePeerPassword));
+        db.update("INSERT INTO employees(username,tenant_id,branch_id,enabled) VALUES(?,91001,91001,TRUE)",
+            paymentUpdatePeer);
+        new com.saumya.pos.isolation.TenantIsolationFixture(db,passwords)
+            .seedEntitlements(91001,paymentUpdatePeer);
+        db.update("""
+            INSERT INTO employee_role_assignments(tenant_id,branch_id,username,role_id,active,assigned_by)
+            VALUES(91001,91001,?,?,TRUE,?)
+            """,paymentUpdatePeer,paymentManagerRole,paymentUpdatePeer);
+
+        Long paymentManagerAssignedRole = db.queryForObject("""
+            SELECT role_id FROM employee_role_assignments
+            WHERE tenant_id=91001 AND branch_id=91001 AND username=? AND active=TRUE
+            """,Long.class,paymentManager);
+        Long paymentUpdatePeerAssignedRole = db.queryForObject("""
+            SELECT role_id FROM employee_role_assignments
+            WHERE tenant_id=91001 AND branch_id=91001 AND username=? AND active=TRUE
+            """,Long.class,paymentUpdatePeer);
+        assertThat(paymentManagerAssignedRole).isEqualTo(paymentManagerRole);
+        assertThat(paymentUpdatePeerAssignedRole).isEqualTo(paymentManagerRole);
+
         Long ownAccountId = db.queryForObject(
             "SELECT id FROM vendor_payment_accounts WHERE tenant_id=91001 AND provider_key='RUNTIME-GAP-P006'",
             Long.class);
@@ -6172,13 +6198,105 @@ class RuntimeAuthorizationPersistedRoleTest {
             "SELECT COUNT(*) FROM vendor_payment_account_events WHERE tenant_id=91001 AND account_id=?",
             Long.class, ownAccountId)).isEqualTo(ownEventCount);
 
+        String paymentManagerToken = bearerToken(paymentManager,paymentManagerPassword);
+        String paymentUpdatePeerToken = bearerToken(paymentUpdatePeer,paymentUpdatePeerPassword);
+        String paymentManagerAssignedBy = db.queryForObject("""
+            SELECT assigned_by FROM employee_role_assignments
+            WHERE tenant_id=91001 AND branch_id=91001 AND username=? AND role_id=? AND active=TRUE
+            """,String.class,paymentManager,paymentManagerRole);
+        List<String> updateGrantsBeforeRevocation = db.queryForList("""
+            SELECT permission FROM vendor_role_permissions
+            WHERE tenant_id=91001 AND role_id=? ORDER BY permission
+            """,String.class,paymentManagerRole);
+        assertThat(updateGrantsBeforeRevocation).containsExactly("TENANT_PROFILE_UPDATE");
+
+        int removedPaymentManagerAssignment = db.update("""
+            DELETE FROM employee_role_assignments
+            WHERE tenant_id=91001 AND branch_id=91001 AND username=? AND role_id=? AND active=TRUE
+            """,paymentManager,paymentManagerRole);
+        assertThat(removedPaymentManagerAssignment).isEqualTo(1);
+        try {
+            assertThat(db.queryForObject("""
+                SELECT COUNT(*) FROM employee_role_assignments
+                WHERE tenant_id=91001 AND branch_id=91001 AND username=? AND role_id=? AND active=TRUE
+                """,Integer.class,paymentManager,paymentManagerRole)).isZero();
+            assertThat(db.queryForObject("""
+                SELECT COUNT(*) FROM employee_role_assignments
+                WHERE tenant_id=91001 AND branch_id=91001 AND username=? AND role_id=? AND active=TRUE
+                """,Integer.class,paymentUpdatePeer,paymentManagerRole)).isEqualTo(1);
+
+            var revokedManagerSubmission = Map.of(
+                "providerKey","RUNTIME-GAP-P006",
+                "merchantAccountReference","merchant-account-A-DENIED-9876",
+                "expectedVersion",0,
+                "reason","Revoked update-role assignment must deny submission");
+            mvc.perform(put("/api/v1/vendor/payment-accounts").with(csrf())
+                    .header("Authorization","Bearer "+paymentManagerToken)
+                    .header("X-Tenant-ID","91002")
+                    .header("X-Tenant-Id","91002")
+                    .contentType(APPLICATION_JSON).content(json.writeValueAsString(revokedManagerSubmission)))
+                .andExpect(status().isForbidden());
+
+            assertThat(db.queryForObject(
+                "SELECT merchant_account_reference FROM vendor_payment_accounts WHERE tenant_id=91001 AND id=?",
+                String.class,ownAccountId)).isEqualTo("merchant-account-A-SECRET-9876");
+            assertThat(db.queryForObject(
+                "SELECT version FROM vendor_payment_accounts WHERE tenant_id=91001 AND id=?",
+                Long.class,ownAccountId)).isZero();
+            assertThat(db.queryForObject(
+                "SELECT COUNT(*) FROM vendor_payment_account_events WHERE tenant_id=91001 AND account_id=?",
+                Long.class,ownAccountId)).isEqualTo(ownEventCount);
+
+            var peerSubmission = Map.of(
+                "providerKey","RUNTIME-GAP-P006",
+                "merchantAccountReference","merchant-account-A-PEER-2468",
+                "expectedVersion",0,
+                "reason","Same-role peer update while primary assignment is revoked");
+            JsonNode peerSubmitted = json.readTree(mvc.perform(
+                    put("/api/v1/vendor/payment-accounts").with(csrf())
+                        .header("Authorization","Bearer "+paymentUpdatePeerToken)
+                        .header("X-Tenant-ID","91002")
+                        .header("X-Tenant-Id","91002")
+                        .contentType(APPLICATION_JSON).content(json.writeValueAsString(peerSubmission)))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString());
+            assertThat(peerSubmitted.path("providerKey").asText()).isEqualTo("RUNTIME-GAP-P006");
+            assertThat(peerSubmitted.path("maskedMerchantAccountReference").asText()).isEqualTo("••••2468");
+            assertThat(peerSubmitted.path("version").asLong()).isEqualTo(1L);
+            assertThat(peerSubmitted.toString()).doesNotContain("merchant-account-A-PEER-2468");
+            assertThat(db.queryForObject(
+                "SELECT merchant_account_reference FROM vendor_payment_accounts WHERE tenant_id=91001 AND id=?",
+                String.class,ownAccountId)).isEqualTo("merchant-account-A-PEER-2468");
+            assertThat(db.queryForObject(
+                "SELECT version FROM vendor_payment_accounts WHERE tenant_id=91001 AND id=?",
+                Long.class,ownAccountId)).isEqualTo(1L);
+            assertThat(db.queryForObject(
+                "SELECT COUNT(*) FROM vendor_payment_account_events WHERE tenant_id=91001 AND account_id=?",
+                Long.class,ownAccountId)).isEqualTo(ownEventCount+1L);
+            assertThat(db.queryForObject(
+                "SELECT merchant_account_reference FROM vendor_payment_accounts WHERE tenant_id=91002 AND provider_key='RUNTIME-FOREIGN-GAP-P006'",
+                String.class)).isEqualTo("merchant-account-B-SECRET-4321");
+            assertThat(db.queryForObject(
+                "SELECT version FROM vendor_payment_accounts WHERE tenant_id=91002 AND provider_key='RUNTIME-FOREIGN-GAP-P006'",
+                Long.class)).isZero();
+            assertThat(db.queryForObject("""
+                SELECT COUNT(*) FROM vendor_payment_account_events
+                WHERE tenant_id=91002 AND account_id=(SELECT id FROM vendor_payment_accounts WHERE tenant_id=91002 AND provider_key='RUNTIME-FOREIGN-GAP-P006')
+                """,Long.class)).isEqualTo(foreignEventCount);
+        } finally {
+            db.update("""
+                INSERT INTO employee_role_assignments(tenant_id,branch_id,username,role_id,active,assigned_by)
+                VALUES(91001,91001,?,?,TRUE,?)
+                """,paymentManager,paymentManagerRole,paymentManagerAssignedBy);
+        }
+
         var managerSubmission = Map.of(
             "providerKey","RUNTIME-GAP-P006",
             "merchantAccountReference","merchant-account-A-NEW-9876",
-            "expectedVersion",0,
-            "reason","Approved merchant-account update by persisted operator");
+            "expectedVersion",1,
+            "reason","Restored same-bearer update-role lifecycle submission");
         JsonNode submitted = json.readTree(mvc.perform(put("/api/v1/vendor/payment-accounts").with(csrf())
-                .header("Authorization","Bearer "+bearerToken(paymentManager,paymentManagerPassword))
+                .header("Authorization","Bearer "+paymentManagerToken)
                 .header("X-Tenant-ID","91002")
                 .header("X-Tenant-Id","91002")
                 .contentType(APPLICATION_JSON).content(json.writeValueAsString(managerSubmission)))
@@ -6186,15 +6304,19 @@ class RuntimeAuthorizationPersistedRoleTest {
             .andReturn().getResponse().getContentAsString());
         assertThat(submitted.path("providerKey").asText()).isEqualTo("RUNTIME-GAP-P006");
         assertThat(submitted.path("maskedMerchantAccountReference").asText()).isEqualTo("••••9876");
-        assertThat(submitted.path("version").asLong()).isEqualTo(1L);
+        assertThat(submitted.path("version").asLong()).isEqualTo(2L);
         assertThat(submitted.toString()).doesNotContain("merchant-account-A-NEW-9876");
 
+        assertThat(db.queryForObject("""
+            SELECT COUNT(*) FROM employee_role_assignments
+            WHERE tenant_id=91001 AND branch_id=91001 AND username=? AND role_id=? AND active=TRUE
+            """,Integer.class,paymentManager,paymentManagerRole)).isEqualTo(1);
         assertThat(db.queryForObject(
             "SELECT merchant_account_reference FROM vendor_payment_accounts WHERE tenant_id=91001 AND id=?",
             String.class,ownAccountId)).isEqualTo("merchant-account-A-NEW-9876");
         assertThat(db.queryForObject(
             "SELECT version FROM vendor_payment_accounts WHERE tenant_id=91001 AND id=?",
-            Long.class,ownAccountId)).isEqualTo(1L);
+            Long.class,ownAccountId)).isEqualTo(2L);
         assertThat(db.queryForObject(
             "SELECT merchant_account_reference FROM vendor_payment_accounts WHERE tenant_id=91002 AND provider_key='RUNTIME-FOREIGN-GAP-P006'",
             String.class)).isEqualTo("merchant-account-B-SECRET-4321");
@@ -6203,14 +6325,23 @@ class RuntimeAuthorizationPersistedRoleTest {
             Long.class)).isZero();
         assertThat(db.queryForObject(
             "SELECT COUNT(*) FROM vendor_payment_account_events WHERE tenant_id=91001 AND account_id=?",
-            Long.class,ownAccountId)).isEqualTo(ownEventCount+1L);
-        assertThat(db.queryForObject(
-            "SELECT COUNT(*) FROM vendor_payment_account_events WHERE tenant_id=91002 AND account_id=(SELECT id FROM vendor_payment_accounts WHERE tenant_id=91002 AND provider_key='RUNTIME-FOREIGN-GAP-P006')",
-            Long.class)).isEqualTo(foreignEventCount);
+            Long.class,ownAccountId)).isEqualTo(ownEventCount+2L);
         assertThat(db.queryForObject("""
             SELECT COUNT(*) FROM vendor_payment_account_events
             WHERE tenant_id=91001 AND account_id=? AND actor_username=? AND action='SUBMITTED'
+            """,Long.class,ownAccountId,paymentUpdatePeer)).isEqualTo(1L);
+        assertThat(db.queryForObject("""
+            SELECT COUNT(*) FROM vendor_payment_account_events
+            WHERE tenant_id=91001 AND account_id=? AND actor_username=? AND action='RESUBMITTED'
             """,Long.class,ownAccountId,paymentManager)).isEqualTo(1L);
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM vendor_payment_account_events WHERE tenant_id=91002 AND account_id=(SELECT id FROM vendor_payment_accounts WHERE tenant_id=91002 AND provider_key='RUNTIME-FOREIGN-GAP-P006')",
+            Long.class)).isEqualTo(foreignEventCount);
+        List<String> updateGrantsAfterRestoration = db.queryForList("""
+            SELECT permission FROM vendor_role_permissions
+            WHERE tenant_id=91001 AND role_id=? ORDER BY permission
+            """,String.class,paymentManagerRole);
+        assertThat(updateGrantsAfterRestoration).isEqualTo(updateGrantsBeforeRevocation);
     }
 
     @Test

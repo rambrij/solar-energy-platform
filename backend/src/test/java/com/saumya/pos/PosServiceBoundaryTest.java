@@ -247,7 +247,7 @@ class PosServiceBoundaryTest {
         assertThatThrownBy(() -> service.reviewDrawer(scope,"session-1"))
             .isInstanceOfSatisfying(ResponseStatusException.class,
                 error -> assertThat(error.getStatusCode().value()).isEqualTo(403))
-            .hasMessageContaining("Missing required POS operation permission");
+            .hasMessageContaining("Missing required permission: POS_REPORT_VIEW");
         verify(auth).current();
         verifyNoInteractions(db,catalogue);
     }

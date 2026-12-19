@@ -1257,7 +1257,7 @@ class ServiceBoundaryMethodInventoryTest {
             "drawerReviewRequiresReportPermissionBeforeCatalogueOrJdbc");
         assertThat(missingReportGrant).contains(
             "POS_VIEW", "reviewDrawer", "isEqualTo(403)",
-            "Missing required POS operation permission", "verifyNoInteractions(db,catalogue)");
+            "Missing required permission: POS_REPORT_VIEW", "verifyNoInteractions(db,catalogue)");
         String forgedCustomer = referencedTestBody(boundary,
             "customerCannotReviewDrawerWithForgedVendorGrantsBeforeCatalogueOrJdbc");
         assertThat(forgedCustomer).contains(

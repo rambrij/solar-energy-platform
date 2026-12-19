@@ -38,7 +38,7 @@ The backend already maintains a route-level policy matrix at `backend/src/test/r
 | Matrix element | Current count | Meaning |
 |---|---:|---|
 | `actorProfiles` | 60 | Named persisted or negative actor profiles, including Platform, Vendor, Customer, assigned-resource peers, wrong tenant/customer, view-only and no-permission actors |
-| `runtimeScenarios` | 323 | Declared endpoint/actor/resource outcomes with expected status and source test references |
+| `runtimeScenarios` | 327 | Declared endpoint/actor/resource outcomes with expected status and source test references |
 | `operationPolicies` | 304 | One entry per live controller operation (`ControllerSimpleName#JavaMethodName`) with actor, scope, assignment and runtime-test metadata |
 | `actorContextAcceptance` | 18 | Explicit Customer/Vendor/Platform context separation, token-family and actor-marker acceptance cases |
 
@@ -313,6 +313,8 @@ The table below enumerates every persisted-role test currently present in `Runti
 **Additional persisted assigned-visit selector assertion (2026-12-09):** `RuntimeAuthorizationPersistedRoleTest#persistedServiceRequestAndVisitAssignmentsRestrictSameRolePeersOnListAndIdSelectors` now supplies a forged `X-Tenant-ID` on each engineer-visit list/detail request. Both persisted SERVICE_VIEW-only employees still see only their own assigned visit, and each peer visit ID remains a non-disclosing 404. This is a same-tenant assigned-resource selector proof, not the complete INV-SVC-007 cross-product.
 
 **Additional persisted operation-grant proof (2026-12-15):** `PosTest#persistedSupervisorNeedsSeparateManualVerificationGrantForOriginalTenderRefund` creates a paid POS sale with a confirmed UPI/card tender and inspected return using database-backed vendor roles. It removes only `POS_TENDER_MANUAL_VERIFY` from the supervisor while retaining `POS_REFUND_VIEW`, `POS_REFUND_APPROVE` and `POS_REFUND_CASH_RECORD`; both original-tender refund preview and execution return exact 403. Refund rows, return events, PAID order state and drawer cash remain unchanged. This is a persisted operation-grant proof, not a complete route/resource selector cross-product.
+
+| 87 | The persisted payment-account list is tenant-wide but membership-scoped: Tenant 91001's primary employee loses list access immediately when only its persisted role assignment is removed; a same-tenant peer sharing the exact role ID remains authorized, Tenant 91002's minimum TENANT_PROFILE_VIEW employee sees only its own account despite forged headers, and restoring the exact assignment restores the same pre-issued Tenant 91001 bearer without changing role grants. | `RuntimeAuthorizationPersistedRoleTest#persistedVendorPaymentAccountListIsTenantScopedAndViewOnlyCannotSubmit` | `GAP01-PAYMENT-ACCOUNT-TENANT-A-ROLE-REVOKED-SAME-BEARER`; `GAP01-PAYMENT-ACCOUNT-SAME-ROLE-PEER-CONTINUES`; `GAP01-PAYMENT-ACCOUNT-TENANT-B-OWN-ONLY`; `GAP01-PAYMENT-ACCOUNT-TENANT-A-ROLE-RESTORED-SAME-BEARER` |
 
 **What these tests do not prove:** they are persisted examples, not the complete role × actor-domain × tenant × branch × assigned-resource × operation × lifecycle cross-product. The generic route sweeps prove the tested authentication/permission-denial lanes, not every possible wrong actor, resource selector, or positive minimal grant for every route.
 

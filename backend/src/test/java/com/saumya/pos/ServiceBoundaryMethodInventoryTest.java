@@ -8508,6 +8508,24 @@ class ServiceBoundaryMethodInventoryTest {
         int matrixEnd = matrixLines.indexOf("## 6. INV-SVC-008 method-level acceptance rules");
         assertThat(matrixStart).isGreaterThanOrEqualTo(0);
         assertThat(matrixEnd).isGreaterThan(matrixStart);
+        int selectorStart = -1;
+        int selectorRow = -1;
+        int selectorDisclaimer = -1;
+        for (int i = 0; i < matrixLines.size(); i++) {
+            String line = matrixLines.get(i);
+            if (line.contains("Persisted selector evidence matrix")) selectorStart = i;
+            if (line.startsWith("| 87 |")) selectorRow = i;
+            if (line.startsWith("**What these tests do not prove:**")) selectorDisclaimer = i;
+        }
+        assertThat(selectorStart).isGreaterThanOrEqualTo(0);
+        assertThat(selectorRow).isGreaterThan(selectorStart);
+        assertThat(selectorDisclaimer).isGreaterThan(selectorRow);
+        String persistedSelectorRow = matrixLines.get(selectorRow);
+        assertThat(persistedSelectorRow).contains(
+            "GAP01-PAYMENT-ACCOUNT-TENANT-A-ROLE-REVOKED-SAME-BEARER",
+            "GAP01-PAYMENT-ACCOUNT-SAME-ROLE-PEER-CONTINUES",
+            "GAP01-PAYMENT-ACCOUNT-TENANT-B-OWN-ONLY",
+            "GAP01-PAYMENT-ACCOUNT-TENANT-A-ROLE-RESTORED-SAME-BEARER");
         String tick = String.valueOf((char)96);
         String gate = "ServiceBoundaryMethodInventoryTest#vendorPaymentAccountListPairsActorGrantAndPersistedRoleLifecycleEvidence";
         String row = matrixLines.subList(matrixStart,matrixEnd).stream()

@@ -8417,6 +8417,7 @@ class ServiceBoundaryMethodInventoryTest {
         Path persistedFile = repositoryRoot.resolve(
             "backend/src/test/java/com/saumya/pos/RuntimeAuthorizationPersistedRoleTest.java");
         Path matrix = inventory.getParent().resolve("GAP-01_AUTHORIZATION_MATRIX.md");
+        Path runtimeMatrixFile = repositoryRoot.resolve("backend/src/test/resources/runtime-authorization-matrix.json");
         Path serviceFile = productionRoot.resolve("VendorPaymentAccountService.java");
         Path controllerFile = productionRoot.resolve("VendorPaymentAccountController.java");
         Path boundaryFile = testRoot.resolve("VendorPaymentAccountServiceAuthorizationBoundaryTest.java");
@@ -8427,18 +8428,20 @@ class ServiceBoundaryMethodInventoryTest {
         assertThat(positiveFile).isRegularFile();
         assertThat(persistedFile).isRegularFile();
         assertThat(matrix).isRegularFile();
+        assertThat(runtimeMatrixFile).isRegularFile();
 
+        String quote = String.valueOf((char)34);
         String boundary = Files.readString(boundaryFile);
         String wrongActor = referencedTestBody(boundary,
             "customerActorCannotListEvenWithForgedProfileViewPermission");
         String missingGrant = referencedTestBody(boundary,
             "listRequiresTenantProfileViewBeforeReadingAccountRecords");
         assertThat(wrongActor).contains(
-            "Set.of(\\"CUSTOMER\\", \\"TENANT_PROFILE_VIEW\\")",
+            "Set.of(" + quote + "CUSTOMER" + quote + ", " + quote + "TENANT_PROFILE_VIEW" + quote + ")",
             "assertForbidden(service::list)",
             "verifyNoInteractions(accounts, events)");
         assertThat(missingGrant).contains(
-            "Set.of(\\"TENANT_PROFILE_UPDATE\\")",
+            "Set.of(" + quote + "TENANT_PROFILE_UPDATE" + quote + ")",
             "assertForbidden(service::list)",
             "verifyNoInteractions(accounts, events)");
         assertThat(boundary).contains(
@@ -8455,7 +8458,7 @@ class ServiceBoundaryMethodInventoryTest {
         String persisted = referencedTestBody(Files.readString(persistedFile),
             "persistedVendorPaymentAccountListIsTenantScopedAndViewOnlyCannotSubmit");
         assertThat(persisted).contains(
-            "SAME_ROLE_VENDOR_PAYMENT_ACCOUNT_PEER",
+            "String paymentPeer",
             "runtime.payment.peer@example.test",
             "runtime-payment-account-viewer",
             "TENANT_PROFILE_VIEW",
@@ -8470,9 +8473,18 @@ class ServiceBoundaryMethodInventoryTest {
             "grantsAfterRestoration",
             "X-Tenant-ID");
 
+        String runtimeEvidence = Files.readString(runtimeMatrixFile);
+        assertThat(runtimeEvidence).contains(
+            quote + "SAME_ROLE_VENDOR_PAYMENT_ACCOUNT_PEER" + quote,
+            quote + "VENDOR_PAYMENT_ACCOUNT_TENANT_B_VIEW_ONLY" + quote,
+            "GAP01-PAYMENT-ACCOUNT-TENANT-A-ROLE-REVOKED-SAME-BEARER",
+            "GAP01-PAYMENT-ACCOUNT-SAME-ROLE-PEER-CONTINUES",
+            "GAP01-PAYMENT-ACCOUNT-TENANT-B-OWN-ONLY",
+            "GAP01-PAYMENT-ACCOUNT-TENANT-A-ROLE-RESTORED-SAME-BEARER");
+
         String implementation = Files.readString(serviceFile);
         int listMethod = implementation.indexOf("public List<View> list()");
-        int listGuard = implementation.indexOf("var actor=actor(\\"TENANT_PROFILE_VIEW\\")", listMethod);
+        int listGuard = implementation.indexOf("var actor=actor(" + quote + "TENANT_PROFILE_VIEW" + quote + ")", listMethod);
         int scopedQuery = implementation.indexOf(
             "accounts.findTop10ByTenantIdOrderByUpdatedAtDesc(actor.tenantId())", listMethod);
         int actorHelper = implementation.indexOf("private AuthorizationContext.Context actor(String permission)");
@@ -8486,19 +8498,19 @@ class ServiceBoundaryMethodInventoryTest {
 
         String controller = Files.readString(controllerFile);
         assertThat(controller).contains(
-            "@RequestMapping(\\"/api/v1/vendor/payment-accounts\\")",
+            "@RequestMapping(" + quote + "/api/v1/vendor/payment-accounts" + quote + ")",
             "@GetMapping",
-            "@PreAuthorize(\\"hasAuthority('TENANT_PROFILE_VIEW')\\")",
+            "@PreAuthorize(" + quote + "hasAuthority('TENANT_PROFILE_VIEW')" + quote + ")",
             "Object list(){return accounts.list();}");
 
         List<String> matrixLines = Files.readAllLines(matrix);
-        int start = matrixLines.indexOf("## 5. Method-level evidence crosswalk");
-        int end = matrixLines.indexOf("## 6. INV-SVC-008 method-level acceptance rules");
-        assertThat(start).isGreaterThanOrEqualTo(0);
-        assertThat(end).isGreaterThan(start);
+        int matrixStart = matrixLines.indexOf("## 5. Method-level evidence crosswalk");
+        int matrixEnd = matrixLines.indexOf("## 6. INV-SVC-008 method-level acceptance rules");
+        assertThat(matrixStart).isGreaterThanOrEqualTo(0);
+        assertThat(matrixEnd).isGreaterThan(matrixStart);
         String tick = String.valueOf((char)96);
         String gate = "ServiceBoundaryMethodInventoryTest#vendorPaymentAccountListPairsActorGrantAndPersistedRoleLifecycleEvidence";
-        String row = matrixLines.subList(start,end).stream()
+        String row = matrixLines.subList(matrixStart,matrixEnd).stream()
             .filter(line -> line.startsWith("| " + tick + "VendorPaymentAccountService#list" + tick + " |"))
             .findFirst().orElseThrow(() -> new AssertionError("Missing VendorPaymentAccountService#list row"));
         assertThat(row).contains(

@@ -6,6 +6,10 @@ import org.springframework.data.jpa.repository.*;
 public interface DraftRepository extends JpaRepository<DraftOrder,String>, JpaSpecificationExecutor<DraftOrder> {
     Optional<DraftOrder> findByTenantIdAndId(long tenant,String id);
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select d from DraftOrder d where d.tenantId=:tenant and d.branchId=:branch and d.id=:id and d.channel='IN_STORE' and d.status='PAID'")
+    Optional<DraftOrder> lockPaidPosReceipt(long tenant,long branch,String id);
+
     @Lock(LockModeType.PESSIMISTIC_READ)
     @Query("""
         select d from DraftOrder d where d.guestReceiptDigest=:digest

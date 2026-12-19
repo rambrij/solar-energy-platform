@@ -1,7 +1,6 @@
 package com.saumya.pos;
 import com.saumya.pos.checkout.CheckoutReceiptService;
 import com.saumya.pos.checkout.internal.DraftRepository;
-import com.saumya.pos.checkout.internal.DraftOrder;
 import com.saumya.pos.retail.PosService;
 import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.*;
@@ -36,8 +35,8 @@ class CheckoutReceiptServiceTest {
         };
         var orders = (DraftRepository) java.lang.reflect.Proxy.newProxyInstance(
                 DraftRepository.class.getClassLoader(), new Class<?>[] { DraftRepository.class }, (p, m, a) -> {
-                    assertThat(m.getName()).isEqualTo("lock");
-                    assertThat(a).containsExactly(1L, "private-order");
+                    assertThat(m.getName()).isEqualTo("lockPaidPosReceipt");
+                    assertThat(a).containsExactly(1L, 1L, "private-order");
                     return java.util.Optional.empty();
                 }
         );
@@ -48,13 +47,8 @@ class CheckoutReceiptServiceTest {
         var scope = new PosService.Scope(1, 1, "cashier");
         var retail = mock(PosService.class);
         var orders = mock(DraftRepository.class);
-        var order = mock(DraftOrder.class);
         when(retail.scope()).thenReturn(scope);
-        when(orders.lock(1L, "foreign-receipt")).thenReturn(java.util.Optional.of(order));
-        when(order.status()).thenReturn("PAID");
-        when(order.channel()).thenReturn("IN_STORE");
-        when(order.branch()).thenReturn(2L);
-        when(order.cashier()).thenReturn("other-cashier");
+        when(orders.lockPaidPosReceipt(1L, 1L, "foreign-receipt")).thenReturn(java.util.Optional.empty());
         var receipts = new CheckoutReceiptService(orders, null, null, null, null, retail);
         org.springframework.test.util.ReflectionTestUtils.setField(receipts, "em",
                 mock(jakarta.persistence.EntityManager.class));
@@ -62,6 +56,8 @@ class CheckoutReceiptServiceTest {
         assertThatThrownBy(() -> receipts.receipt(scope, "foreign-receipt"))
                 .isInstanceOfSatisfying(org.springframework.web.server.ResponseStatusException.class,
                         error -> assertThat(error.getStatusCode().value()).isEqualTo(404));
+        verify(orders).lockPaidPosReceipt(1L, 1L, "foreign-receipt");
+        verifyNoMoreInteractions(orders);
         verify(retail, never()).authorize(scope, scope.cashier(), "POS_RECEIPT_VIEW", "POS_TENDER_MANUAL_VERIFY");
     }
 }

@@ -32,7 +32,7 @@ public class CheckoutReceiptService {
         retail.authorize(scope,scope.cashier(),"POS_RECEIPT_VIEW");
         retail.requireAssignedRegisterScope(scope,"POS_RECEIPT_VIEW");
         if (scope.tenant() != requested.tenant() || scope.branch() != requested.branch()) throw missing();
-        var order = orders.lock(scope.tenant(), id).orElseThrow(this::missing);
+        var order = orders.lockPaidPosReceipt(scope.tenant(),scope.branch(),id).orElseThrow(this::missing);
         em.refresh(order, jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
   if(!"PAID".equals(order.status())||!"IN_STORE".equals(order.channel())||!Objects.equals(order.branch(),scope.branch()))throw missing();
   if(!scope.cashier().equals(order.cashier()))

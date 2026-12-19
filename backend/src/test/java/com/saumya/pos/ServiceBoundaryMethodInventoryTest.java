@@ -1174,7 +1174,7 @@ class ServiceBoundaryMethodInventoryTest {
                 .isTrue();
         }
 
-        assertThat(checkedRows).isEqualTo(33);
+        assertThat(checkedRows).isEqualTo(34);
         assertThat(required).contains(
             "PosService#scope",
             "PosService#authorize",
@@ -1198,7 +1198,8 @@ class ServiceBoundaryMethodInventoryTest {
             "PosService#lockInventoryOutlet",
             "PosService#allocateReceipt",
             "PosService#allocateReceiptForCustomer",
-            "PosService#draftAudit",
+            "PosService#draftAudit overload 1/2",
+            "PosService#draftAudit overload 2/2",
             "PosService#customerDraftAudit",
             "PosService#closeStatus",
             "PosService#close overload 1/3",
@@ -7947,7 +7948,7 @@ class ServiceBoundaryMethodInventoryTest {
             "java.util.List.of(",
             "\"POS_RECEIPT_VIEW\", \"POS_RECEIPT_REPRINT\"",
             "effectiveGrants.remove(missingPermission)",
-            "fixture.service().reprint(SCOPE, \"receipt-001\")",
+            "fixture.service().reprint(SCOPE, \"receipt-001\", \"Requested copy\")",
             "verifyNoReceiptCollaboratorInteractions(fixture)",
             "requireAssignedRegisterScope",
             "draftAudit");
@@ -7960,7 +7961,7 @@ class ServiceBoundaryMethodInventoryTest {
             "retail.requireAssignedRegisterScope(current,\"POS_RECEIPT_REPRINT\")", method);
         int receiptRead = implementation.indexOf("var receipt=receipt(current,id)", method);
         int auditWrite = implementation.indexOf(
-            "retail.draftAudit(current,\"RECEIPT_REPRINT\",id)", method);
+            "retail.draftAudit(current,\"RECEIPT_REPRINT\",id,reason)", method);
         assertThat(method).isGreaterThanOrEqualTo(0);
         assertThat(authorize).isGreaterThan(method);
         assertThat(register).isGreaterThan(authorize);

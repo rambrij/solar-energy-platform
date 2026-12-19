@@ -2061,6 +2061,16 @@
       "backendOperation": "POST /api/v1/vendor/pos/receipts/{id}/reprint"
     },
     {
+      "id": "pos-guest-receipt-issue",
+      "component": "GuestReceiptAccess.tsx",
+      "trigger": "button",
+      "method": "POST",
+      "endpoint": "/api/v1/vendor/pos/receipts/{id}/guest-code",
+      "permissions": ["POS_RECEIPT_VIEW", "POS_RECEIPT_REPRINT"],
+      "actor": "VENDOR",
+      "backendOperation": "POST /api/v1/vendor/pos/receipts/{id}/guest-code"
+    },
+    {
       "id": "pos-reconciliation",
       "component": "CashDrawer.tsx",
       "trigger": "load",
@@ -4841,6 +4851,12 @@
       "component": "ReceiptPdfCopy.tsx",
       "trigger": "submit",
       "backendOperation": "POST /api/v1/vendor/pos/receipts/{id}/document"
+    },
+    {
+      "id": "pos-guest-receipt-issue",
+      "component": "GuestReceiptAccess.tsx",
+      "trigger": "button",
+      "backendOperation": "POST /api/v1/vendor/pos/receipts/{id}/guest-code"
     },
     {
       "id": "pos-receipt-reprint",

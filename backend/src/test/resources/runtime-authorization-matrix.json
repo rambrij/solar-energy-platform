@@ -4661,6 +4661,18 @@
       "assignment": "RETURN_VIEW_PERMISSION_AND_POS_SCOPE",
       "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest"
     },
+    "GuestReceiptController#issue": {
+      "actor": "VENDOR",
+      "scope": "TENANT_OWNED_PAID_GUEST_RECEIPT",
+      "assignment": "REGISTER_ASSIGNMENT",
+      "runtimeTest": "PosTest#guestReceiptProofRequiresScopedIssuanceAndRotates"
+    },
+    "GuestReceiptController#access": {
+      "actor": "PUBLIC",
+      "scope": "EXACT_PAID_GUEST_RECEIPT_BY_OPAQUE_PROOF",
+      "assignment": "Receipt-specific proof; no customer login or contact lookup",
+      "runtimeTest": "PosTest#guestReceiptProofRequiresScopedIssuanceAndRotates"
+    },
     "SaleReceiptController#receipt": {
       "actor": "VENDOR",
       "scope": "TENANT_OWNED_RECEIPT",

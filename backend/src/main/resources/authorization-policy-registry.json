@@ -447,6 +447,7 @@
     "ReturnAuditController": "VENDOR_POS_RETURN_AUDIT_PERMISSION",
     "ReturnController": "VENDOR_POS_RETURN_PERMISSION",
     "ReturnQueueController": "VENDOR_POS_RETURN_QUEUE_PERMISSION",
+    "GuestReceiptController": "VENDOR_RECEIPT_SCOPE_AND_GUEST_RECEIPT_PROOF",
     "SaleReceiptController": "VENDOR_RECEIPT_SCOPE",
     "SalesReportController": "VENDOR_REPORT_SCOPE",
     "ServiceRequestController": "VENDOR_TENANT_SERVICE_REQUEST_AND_CUSTOMER_ORDER_OWNER_SCOPE_WITH_IMMUTABLE_HISTORY",
@@ -876,6 +877,16 @@
       "scope": "Tenant + assigned branch; policy change audited",
       "ui": "POS > Store settings > discount policy",
       "test": "CatalogPromotionAuthorizationBoundaryTest; PosTest#p006EveryApplicableLiveEndpointExecutesWithMatchingPersistedActor"
+    },
+    {
+      "permission": "POS_RECEIPT_REPRINT",
+      "status": "IMPLEMENTED",
+      "actor": "VENDOR",
+      "endpoint": "POST /api/v1/vendor/pos/receipts/{id}/guest-code",
+      "service": "CheckoutReceiptService",
+      "scope": "Authorized cashier or supervisor in the original receipt scope; paid guest receipts only",
+      "ui": "POS > Sale receipt > Issue guest receipt code",
+      "test": "PosTest#guestReceiptProofRequiresScopedIssuanceAndRotates"
     },
     {
       "permission": "POS_RECEIPT_REPRINT",

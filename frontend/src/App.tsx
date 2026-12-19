@@ -17,6 +17,7 @@ import VendorTenantReports from './VendorTenantReports';
 import { hasIssuedPosReceipt, type Receipt } from './types';
 import SaleReceipt from './SaleReceipt';
 import ReceiptPdfCopy from './ReceiptPdfCopy';
+import {IssueGuestReceiptCode} from './GuestReceiptAccess';
 import BillingBasket,{billEstimate,type SaleDiscounts} from './BillingBasket';
 import {assessCash} from './cashTenderMath';
 import PosCatalogue,{type PosProduct as Product} from './PosCatalogue';
@@ -217,7 +218,7 @@ export default function App() {
       </div></RouteOutlet>{sessionState!=='OPEN'&&<button disabled={refundPending||busy||!!pending||movementPending||closePending||reservedBlocked} onClick={()=>{sessionStorage.removeItem('pos-session-v1');setSession('');setError('');}}>Choose another session</button>}
     </>}
     </>}
-    {receipt && <RouteOutlet id="sale-receipt" mode="pos"><SaleReceipt receipt={receipt} error={receiptError}>{canReprintReceipt&&<><label>Receipt copy reason <input maxLength={250} value={receiptCopyReason} disabled={busy} onChange={event=>setReceiptCopyReason(event.target.value)}/></label><button disabled={busy||!receiptCopyReason.trim()} onClick={()=>void reprintReceipt(receipt,false)}>Reprint copy</button></> }{account?.permissions.includes('POS_RETURN_CREATE') && <button className="secondary" disabled={busy} onClick={()=>startReturn(receipt.id)}>Start a stock return</button>}{canReprintReceipt&&<button className="print-receipt" disabled={busy||!receiptCopyReason.trim()} onClick={()=>void reprintReceipt(receipt,true)}>Print receipt copy</button>}<ReceiptPdfCopy orderId={receipt.id} disabled={busy}/></SaleReceipt></RouteOutlet>}
+    {receipt && <RouteOutlet id="sale-receipt" mode="pos"><SaleReceipt receipt={receipt} error={receiptError}>{canReprintReceipt&&<><label>Receipt copy reason <input maxLength={250} value={receiptCopyReason} disabled={busy} onChange={event=>setReceiptCopyReason(event.target.value)}/></label><button disabled={busy||!receiptCopyReason.trim()} onClick={()=>void reprintReceipt(receipt,false)}>Reprint copy</button></> }{account?.permissions.includes('POS_RETURN_CREATE') && <button className="secondary" disabled={busy} onClick={()=>startReturn(receipt.id)}>Start a stock return</button>}{canReprintReceipt&&<button className="print-receipt" disabled={busy||!receiptCopyReason.trim()} onClick={()=>void reprintReceipt(receipt,true)}>Print receipt copy</button>}{receipt.customer_id==null&&canReprintReceipt&&<IssueGuestReceiptCode key={receipt.id} orderId={receipt.id}/>}<ReceiptPdfCopy orderId={receipt.id} disabled={busy}/></SaleReceipt></RouteOutlet>}
     <RouteOutlet id="order-history" mode="pos"><OrderHistory mode="pos" onReturn={has('POS_RETURN_CREATE')?startReturn:undefined} onReceipt={has('POS_RECEIPT_VIEW')?value=>{displayReceipt(value);navigateWorkspace('pos','sale-receipt');}:undefined}/></RouteOutlet>
     <RouteOutlet id="pos-returns" mode="pos"><PosReturns session={session} sessionState={sessionState} disabled={refundPending||busy||!!pending||movementPending||closePending} initialOrderId={returnOrderId} refundedReturnId={refundReceipt?.returnId} recordedRefundStatus={refundReceipt?.status} onStockChange={()=>{setCatalogueRevision(value=>value+1);}}/></RouteOutlet>
     <RouteOutlet id="cash-refunds" mode="pos"><>

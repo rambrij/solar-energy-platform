@@ -1,6 +1,7 @@
 import App from './App';
 import AuthenticationBoundary, { SessionBootstrap } from './AuthenticationBoundary';
 import CustomerAssociation from './CustomerAssociation';
+import GuestReceiptAccess from './GuestReceiptAccess';
 import CustomerEmailVerification from './CustomerEmailVerification';
 import Marketplace from './Marketplace';
 import PlatformBoundary from './PlatformBoundary';
@@ -17,6 +18,8 @@ export default function AppRouter() {
 
   // This one-shot public flow manages its own CSRF token.
   if (path === '/verify-email') return <WorkspaceErrorBoundary><CustomerEmailVerification /></WorkspaceErrorBoundary>;
+
+  if (path === '/guest-receipt') return <WorkspaceErrorBoundary><GuestReceiptAccess /></WorkspaceErrorBoundary>;
 
   let content;
   if (path === '/platform' || path.startsWith('/platform/')) content = <PlatformBoundary />;

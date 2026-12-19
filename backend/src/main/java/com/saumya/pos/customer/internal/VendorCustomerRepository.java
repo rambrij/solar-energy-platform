@@ -20,8 +20,8 @@ public interface VendorCustomerRepository extends JpaRepository<VendorCustomer,S
             tc.consent,
             tc.provenance
         )
-        from VendorCustomer tc, CustomerProfile cp
-        where cp.id=tc.customer and tc.tenant=:tenant
+        from VendorCustomer tc, CustomerProfile cp, GlobalUser u
+        where cp.id=tc.customer and tc.tenant=:tenant and u.id=cp.userId and u.enabled=true
         order by tc.consent desc, tc.customer desc
         """)
     List<VendorCustomerRelationshipRow> findCustomerRelationships(@Param("tenant") long tenant);

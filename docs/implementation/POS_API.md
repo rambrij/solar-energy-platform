@@ -97,3 +97,9 @@ All endpoints are scoped from authenticated vendor membership. No endpoint accep
 | POST | `/api/v1/vendor/purchase-orders/{id}/receipts` | `PURCHASE_ORDER_RECEIVE + INVENTORY_RECEIVE`; requires `Idempotency-Key` |
 
 Every supplier/PO write requires an audit reason. Supplier edits and status changes include `expectedVersion`; PO edits and transitions include `expectedVersion` and are guarded by a locked row plus a version-checked update. PO lines require an active supplier/product mapping, positive whole quantities and non-negative two-decimal prices. Cancellation is permitted only before the PO is marked Ordered. Receipt requests include `expectedVersion`, `lineId`, `quantity`, `reason`, optional serial numbers and a required `Idempotency-Key`; they validate the exact outstanding quantity and delegate accepted stock to existing inventory receiving. Reusing a receipt key with a different payload is rejected.
+
+## Guest receipt proof
+
+- `POST /api/v1/vendor/pos/receipts/{id}/guest-code` requires receipt-view and reprint permissions plus the original receipt's assignment scope. Returns `{code}` for a paid guest sale and replaces any prior code.
+- `POST /api/v1/marketplace/guest-receipts/access` accepts `{code}` and requires CSRF. No account is required. Valid proof returns a no-store receipt projection containing the original document numbers. Buyer contact, tax identifiers, staff tender attribution and terminal payment references are excluded. Invalid or replaced proof returns 404.
+- Codes contain 32 random bytes and are sent in request bodies. The order stores only a SHA-256 digest. The audit records issuance without the code. Buyers enter the code at `/guest-receipt`. V11 adds a nullable unique digest to existing orders without issuing codes for old receipts.

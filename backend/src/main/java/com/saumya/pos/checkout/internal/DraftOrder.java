@@ -19,6 +19,8 @@ public class DraftOrder {
     @Column(name="cash_received",precision=19,scale=2) private BigDecimal cashReceived;
     @Column(name="change_given",precision=19,scale=2) private BigDecimal changeGiven;
     @Column(name="receipt_number") private Long receiptNumber;
+    @Column(name="guest_receipt_digest",length=64) private String guestReceiptDigest;
+    public void guestReceiptDigest(String digest){guestReceiptDigest=digest;}
     @Column(name="tax_invoice",nullable=false) private boolean taxInvoice;
     @Column(name="payment_method",nullable=false,length=16) private String paymentMethod="CASH";
     @Column(name="payment_mode",nullable=false,length=12) private String paymentMode="CASH";

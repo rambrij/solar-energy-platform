@@ -375,7 +375,7 @@ public class PosService {
             case "REGISTER_CREATE"->"POS_SETTINGS_MANAGE";
             case "DISCOUNT_POLICY_UPDATE"->"POS_DISCOUNT_OVERRIDE";
             case "TERMINAL_TENDER_UNKNOWN","TERMINAL_PROVIDER_RECONCILE"->"POS_TENDER_EXTERNAL_RECORD";
-            case "RECEIPT_REPRINT"->"POS_RECEIPT_REPRINT";
+            case "RECEIPT_REPRINT","GUEST_RECEIPT_CODE_ISSUE"->"POS_RECEIPT_REPRINT";
             case "TERMINAL_TENDER_CONFIRM","TERMINAL_TENDER_FAIL"->"POS_TENDER_MANUAL_VERIFY";
             default->throw new ResponseStatusException(FORBIDDEN,"Unsupported POS audit action");
         };

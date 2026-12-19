@@ -941,6 +941,12 @@ class PosTest {
   assertThat(db.queryForObject("SELECT COUNT(*) FROM vendor_invoices",Integer.class)).isEqualTo(invoicesBeforePdf);
   assertThat(db.queryForObject("SELECT COUNT(*) FROM inventory_ledger",Integer.class)).isEqualTo(inventoryLedgerBeforePdf);
  }
+ @Test void vendorLookupListsOnlyActiveTenantCustomersAndGuestReceiptStaysScoped() throws Exception {
+  PosCustomerLookupScenario.verify(this);
+ }
+ @Test void guestReceiptProofRequiresScopedIssuanceAndRotates() throws Exception {
+  PosCustomerLookupScenario.verifyProof(this);
+ }
  @Test void onlineReceiptCannotExposeGuestPosSale(){configureOnline();String id=(String)as("alice",()->as("alice", () -> checkout.cashSale("alice","receipt-pos-private",sale(1,"120")))).get("id");assertThatThrownBy(()->onlineReceipts.read("customer",id)).isInstanceOf(org.springframework.web.server.ResponseStatusException.class);}
  @Test void onlinePaymentIsDurableVendorOwnedAndConfirmedExactlyOnce(){
   configureOnline();var draft=onlineDraft("online-payment");var started=asCustomer("customer", () -> payments.start("customer",draft.id(),"UPI"));

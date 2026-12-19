@@ -22,7 +22,7 @@ Mutations require the CSRF token returned from `GET /csrf`, sent as `X-XSRF-TOKE
 | `GET /sessions/{id}/drawer-review` | `POS_VIEW` and `POS_REPORT_VIEW` | Read-only supervisor access to the same tenant and branch. Both the reviewer and cashier need current assignments to the shift's register. Returns cashier, register ID and drawer breakdown. Each successful read records `SUPERVISOR_DRAWER_VIEW` with the reviewer and shift ID. |
 | `POST /sales` | `POS_SALE_CREATE`, `POS_TENDER_CASH_RECORD`, `POS_RECEIPT_VIEW` | Checkout body below → receipt with immutable items and optional invoice |
 | `GET /receipts/{id}` | `POS_RECEIPT_VIEW` | Original receipt |
-| `POST /receipts/{id}/reprint` | `POS_RECEIPT_REPRINT` | Empty object → original receipt plus `copy:true`; audit event persisted |
+| `POST /receipts/{id}/reprint` | `POS_RECEIPT_REPRINT` | `{reason}` → original receipt plus `copy:true`; audit stores the authenticated actor and reason |
 
 Checkout requires an `Idempotency-Key` header with 8–80 letters, digits, `_` or `-`:
 

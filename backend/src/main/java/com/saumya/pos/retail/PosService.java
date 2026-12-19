@@ -363,7 +363,6 @@ public class PosService {
         String permission=switch(action){
             case "DRAFT_RESERVE","CUSTOMER_ASSOCIATION_REQUEST"->"POS_SALE_CREATE";
             case "DRAFT_CANCEL"->"POS_SALE_CANCEL";
-            case "RECEIPT_REPRINT"->"POS_RECEIPT_REPRINT";
             case "BUYER_SNAPSHOT_VIEW"->"POS_RECEIPT_VIEW";
             case "REGISTER_CREATE"->"POS_SETTINGS_MANAGE";
             case "DISCOUNT_POLICY_UPDATE"->"POS_DISCOUNT_OVERRIDE";
@@ -372,6 +371,15 @@ public class PosService {
             default->throw new ResponseStatusException(FORBIDDEN,"Unsupported POS audit action");
         };
         authorize(s,s.cashier(),permission);audit(s,action,id);
+    }
+    @Transactional(propagation=org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public void draftAudit(Scope s,String action,String id,String reason){
+        if(!"RECEIPT_REPRINT".equals(action))throw new ResponseStatusException(FORBIDDEN,"Unsupported POS audit action");
+        authorize(s,s.cashier(),"POS_RECEIPT_REPRINT");
+        if(reason==null||reason.isBlank()||reason.length()>250||reason.codePoints().anyMatch(Character::isISOControl))
+            throw new ResponseStatusException(BAD_REQUEST,"Receipt copy reason required (1-250 plain characters)");
+        db.update("INSERT INTO pos_audit(id,tenant_id,actor,action,resource_id,reason) VALUES(?,?,?,?,?,?)",
+            UUID.randomUUID().toString(),s.tenant,s.cashier,action,id,reason.strip());
     }
     @Transactional(propagation=org.springframework.transaction.annotation.Propagation.MANDATORY)
     public void customerDraftAudit(long tenant,long branch,long customer,String action,String id){

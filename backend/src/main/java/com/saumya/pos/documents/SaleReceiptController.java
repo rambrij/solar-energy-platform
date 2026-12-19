@@ -1,8 +1,6 @@
 package com.saumya.pos.documents;
 import com.saumya.pos.retail.PosService;
-import com.saumya.pos.checkout.PaymentCheckoutService;
 import java.security.Principal;
-import java.util.Map;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 @RestController
@@ -16,15 +14,16 @@ public class SaleReceiptController {
         this.receipts = receipts;
     }
     
-    private Map<String, Object> read(String username, String id, boolean copy) {
-        var scope = retail.scope();
-        return copy ? receipts.reprint(scope, id) : receipts.receipt(scope, id);
-    }
+    public record CopyRequest(String reason) {}
     
     @GetMapping("/{id}")
     @PreAuthorize("hasAuthority('POS_RECEIPT_VIEW')")
     public Object receipt(Principal actor, @PathVariable String id) {
-        return read(actor.getName(), id, false);
+        var scope = retail.scope();
+        return receipts.receipt(scope, id);
     }
- @PostMapping("/{id}/reprint") @PreAuthorize("hasAuthority('POS_RECEIPT_REPRINT')") public Object reprint(Principal actor,@PathVariable String id){return read(actor.getName(),id,true);}
+ @PostMapping("/{id}/reprint") @PreAuthorize("hasAuthority('POS_RECEIPT_REPRINT')") public Object reprint(@PathVariable String id,@RequestBody CopyRequest request){
+     var scope = retail.scope();
+     return receipts.reprint(scope, id, request.reason());
+ }
 }

@@ -19,6 +19,8 @@ class PosServiceBoundaryTest {
         assertThatThrownBy(()->service.allocateReceipt(scope)).isInstanceOfSatisfying(ResponseStatusException.class, error -> assertThat(error.getStatusCode().value()).isEqualTo(403));
         assertThatThrownBy(()->service.draftAudit(scope,"DRAFT_RESERVE","draft-1")).isInstanceOfSatisfying(ResponseStatusException.class, error -> assertThat(error.getStatusCode().value()).isEqualTo(403));
         assertThatThrownBy(()->service.draftAudit(scope,"SALE_COMPLETE","draft-1")).isInstanceOfSatisfying(ResponseStatusException.class, error -> assertThat(error.getStatusCode().value()).isEqualTo(403));
+        assertThatThrownBy(()->service.draftAudit(scope,"RECEIPT_REPRINT","receipt-1","Requested copy"))
+            .isInstanceOfSatisfying(ResponseStatusException.class, error -> assertThat(error.getStatusCode().value()).isEqualTo(403));
         verifyNoInteractions(db);
     }
 

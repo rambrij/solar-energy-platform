@@ -105,6 +105,7 @@ test('POS-011, POS-026 and POS-027 recover and reprint the original receipt and 
   const printCopy = receipt.getByRole('button', { name: 'Reprint copy', exact: true });
   const reprint = page.waitForResponse(response =>
     response.url().endsWith(receiptPath + '/reprint') && response.request().method() === 'POST');
+  await receipt.getByLabel("Receipt copy reason").fill("Requested copy");
   await printCopy.click();
   const copied = await reprint;
   expect(copied.status(), await copied.text()).toBe(200);

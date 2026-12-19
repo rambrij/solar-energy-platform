@@ -92,7 +92,7 @@ class ReadOnlyServiceAuthorizationBoundaryTest {
         var requested=new PosService.Scope(7,12,"cashier");
 
         denied(()->service.receipt(requested,"order-1"));
-        denied(()->service.reprint(requested,"order-1"));
+        denied(()->service.reprint(requested,"order-1","Requested copy"));
 
         verifyNoInteractions(orders,lines,invoices,tenders,buyers);
     }

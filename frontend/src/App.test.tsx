@@ -169,8 +169,8 @@ it('prints only after an audited copy response and keeps the saved receipt ident
  let wrongInvoice = true;
  mockBackend(async (path, body, key) => path === '/sales' ? receipt : path === '/receipts/order-1/reprint' ? { ...receipt, copy: true, invoices: wrongInvoice ? [{ ...receipt.invoices[0], invoice_number: 'INV-1-2' }] : receipt.invoices } : original(path, body, key));
  const print = vi.spyOn(window, 'print').mockImplementation(() => {}); render(<App/>); fireEvent.click(await screen.findByText('Add Panel'));visitPos('/vendor/pos/current-sale');await screen.findByLabelText('Cash received'); fireEvent.change(screen.getByLabelText('Cash received'), { target: { value: '100' } }); fireEvent.click(screen.getByText('Complete cash sale'));
- fireEvent.click(await screen.findByText('Print receipt copy')); await screen.findByText(/Reprint response did not match/); expect(print).not.toHaveBeenCalled();
- wrongInvoice = false; fireEvent.click(screen.getByText('Print receipt copy')); await waitFor(() => expect(print).toHaveBeenCalledOnce()); expect(api).toHaveBeenCalledWith('/receipts/order-1/reprint', {}); expect(screen.getByText('COPY · Receipt 1/1')).toBeTruthy();
+ fireEvent.change(await screen.findByLabelText('Receipt copy reason'), { target: { value: 'Requested copy' } }); fireEvent.click(await screen.findByText('Print receipt copy')); await screen.findByText(/Reprint response did not match/); expect(print).not.toHaveBeenCalled();
+ wrongInvoice = false; fireEvent.click(screen.getByText('Print receipt copy')); await waitFor(() => expect(print).toHaveBeenCalledOnce()); expect(api).toHaveBeenCalledWith('/receipts/order-1/reprint', { reason: 'Requested copy' }); expect(screen.getByText('COPY · Receipt 1/1')).toBeTruthy();
 });
 
 it('can finalize an owned reservation after its hold reduces free catalogue stock to zero', async () => {
@@ -203,7 +203,7 @@ it('does not print a denied reprint and clears the old error before a successful
  retailMock(); const receipt = { id: 'order-1', branch_id: 1, receipt_number: 1, total: 99, cash_received: 100, change_given: 1, tax_invoice: false, items: [], invoices: [] };
  const original = vi.mocked(api).getMockImplementation()!; let denied = true;
  mockBackend(async (path, body, key) => { if (path === '/sales') return receipt; if (path === '/receipts/order-1/reprint') { if (denied) throw new ApiError(403); return { ...receipt, copy: true }; } return original(path, body, key); });
- const print = vi.spyOn(window, 'print').mockImplementation(() => {}); render(<App/>); fireEvent.click(await screen.findByText('Add Panel'));visitPos('/vendor/pos/current-sale');await screen.findByLabelText('Cash received'); fireEvent.change(screen.getByLabelText('Cash received'), { target: { value: '100' } }); fireEvent.click(screen.getByText('Complete cash sale')); fireEvent.click(await screen.findByText('Print receipt copy'));
+ const print = vi.spyOn(window, 'print').mockImplementation(() => {}); render(<App/>); fireEvent.click(await screen.findByText('Add Panel'));visitPos('/vendor/pos/current-sale');await screen.findByLabelText('Cash received'); fireEvent.change(screen.getByLabelText('Cash received'), { target: { value: '100' } }); fireEvent.click(screen.getByText('Complete cash sale')); fireEvent.change(await screen.findByLabelText('Receipt copy reason'), { target: { value: 'Requested copy' } }); fireEvent.click(await screen.findByText('Print receipt copy'));
  await screen.findByText('Request failed (403).'); expect(print).not.toHaveBeenCalled(); denied = false; fireEvent.click(screen.getByText('Print receipt copy')); await waitFor(() => expect(print).toHaveBeenCalledOnce()); expect(screen.queryByText('Request failed (403).')).toBeNull();
 });
 

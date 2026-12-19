@@ -298,7 +298,7 @@ test('POS-006, POS-008, POS-009, POS-018 and POS-032 preserve shared pricing, or
     const recoveredOnline = await apiAs(customerPage, customer, onlineReceiptPath);
     expect(recoveredPos.status).toBe(200);
     expect(recoveredPos.body.items).toEqual(paidPos.items);
-    const copy = await apiAs(page, admin, pos + '/receipts/' + paidPos.id + '/reprint', 'POST', {});
+    const copy = await apiAs(page, admin, pos + '/receipts/' + paidPos.id + '/reprint', 'POST', { reason: 'Requested copy' });
     expect(copy.status).toBe(200);
     expect(copy.body.items).toEqual(paidPos.items);
     await page.goto('/vendor/pos/sales-history');

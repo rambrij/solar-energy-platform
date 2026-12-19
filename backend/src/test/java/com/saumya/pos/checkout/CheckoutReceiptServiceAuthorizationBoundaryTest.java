@@ -56,10 +56,10 @@ class CheckoutReceiptServiceAuthorizationBoundaryTest {
         doThrow(forbidden()).when(fixture.retail()).authorize(
             eq(SCOPE), eq(ACTOR), any(String[].class));
 
-        assertForbidden(() -> fixture.service().reprint(SCOPE, "receipt-001"));
+        assertForbidden(() -> fixture.service().reprint(SCOPE, "receipt-001", "Requested copy"));
 
         verifyNoReceiptCollaboratorInteractions(fixture);
-        verify(fixture.retail(), never()).draftAudit(any(), any(), any());
+        verify(fixture.retail(), never()).draftAudit(any(), any(), any(), any());
     }
 
     @Test
@@ -68,10 +68,10 @@ class CheckoutReceiptServiceAuthorizationBoundaryTest {
         doThrow(forbidden()).when(fixture.retail())
             .requireAssignedRegisterScope(SCOPE, "POS_RECEIPT_REPRINT");
 
-        assertForbidden(() -> fixture.service().reprint(SCOPE, "receipt-001"));
+        assertForbidden(() -> fixture.service().reprint(SCOPE, "receipt-001", "Requested copy"));
 
         verifyNoReceiptCollaboratorInteractions(fixture);
-        verify(fixture.retail(), never()).draftAudit(any(), any(), any());
+        verify(fixture.retail(), never()).draftAudit(any(), any(), any(), any());
     }
 
 
@@ -103,13 +103,13 @@ class CheckoutReceiptServiceAuthorizationBoundaryTest {
             }).when(fixture.retail()).authorize(
                 eq(SCOPE), eq(ACTOR), any(String[].class));
 
-            assertForbidden(() -> fixture.service().reprint(SCOPE, "receipt-001"));
+            assertForbidden(() -> fixture.service().reprint(SCOPE, "receipt-001", "Requested copy"));
 
             verify(fixture.retail()).authorize(
                 SCOPE, ACTOR, "POS_RECEIPT_VIEW", "POS_RECEIPT_REPRINT");
             verifyNoReceiptCollaboratorInteractions(fixture);
             verify(fixture.retail(), never()).requireAssignedRegisterScope(any(), any());
-            verify(fixture.retail(), never()).draftAudit(any(), any(), any());
+            verify(fixture.retail(), never()).draftAudit(any(), any(), any(), any());
         }
     }
 

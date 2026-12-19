@@ -41,13 +41,13 @@ public class CheckoutReceiptService {
   var buyer=buyers.snapshot(order.tenant(),id);if(buyer!=null){receipt.put("buyer",buyer);retail.draftAudit(scope,"BUYER_SNAPSHOT_VIEW",id);}return receipt;
  }
  @PreAuthorize("hasAuthority('POS_RECEIPT_VIEW') and hasAuthority('POS_RECEIPT_REPRINT')")
- public Map<String,Object> reprint(PosService.Scope requested,String id){
+ public Map<String,Object> reprint(PosService.Scope requested,String id,String reason){
   var current=retail.scope();
   retail.authorize(current,current.cashier(),"POS_RECEIPT_VIEW","POS_RECEIPT_REPRINT");
   retail.requireAssignedRegisterScope(current,"POS_RECEIPT_REPRINT");
   if(requested==null||requested.tenant()!=current.tenant()||requested.branch()!=current.branch())throw missing();
   var receipt=receipt(current,id);
-  retail.draftAudit(current,"RECEIPT_REPRINT",id);
+  retail.draftAudit(current,"RECEIPT_REPRINT",id,reason);
   receipt.put("copy",true);return receipt;
  }
 }

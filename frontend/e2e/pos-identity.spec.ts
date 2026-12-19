@@ -296,8 +296,8 @@ test('POS-019 through POS-025 cover cashier identity, shift review, reopening an
     await expect(countTill.getByRole('heading', { name: 'My closed shifts' })).toBeVisible();
     await expect(countTill.getByRole('form', { name: 'Supervisor shift reopening' })).toHaveCount(0);
     const receiptPath = pos + '/receipts/' + receipt.body.id + '/reprint';
-    expect((await apiAs(countTill, countToken, receiptPath, 'POST', {})).status).toBe(403);
-    const copy = await apiAs(page, admin, receiptPath, 'POST', {});
+    expect((await apiAs(countTill, countToken, receiptPath, 'POST', { reason: 'Requested copy' })).status).toBe(403);
+    const copy = await apiAs(page, admin, receiptPath, 'POST', { reason: 'Requested copy' });
     expect(copy.status, JSON.stringify(copy.body)).toBe(200);
     expect(copy.body).toMatchObject({ id: receipt.body.id, receipt_number: receipt.body.receipt_number, copy: true });
 

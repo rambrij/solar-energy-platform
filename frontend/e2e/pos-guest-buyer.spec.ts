@@ -84,7 +84,7 @@ test('POS-004 captures optional guest details once and protects the receipt snap
     await page.getByRole('button', { name: 'Open receipt ' + original.receipt_number, exact: true }).click();
     await expect(snapshot.getByText(buyer.taxId, { exact: true })).toBeVisible();
     await expect(snapshot.getByText(/10 Test Lane\s+Solar City/)).toBeVisible();
-    const copy = await apiAs(page, admin, receiptPath + '/reprint', 'POST', {});
+    const copy = await apiAs(page, admin, receiptPath + '/reprint', 'POST', { reason: 'Requested copy' });
     expect(copy.status, JSON.stringify(copy.body)).toBe(200);
     expect(copy.body).toMatchObject({ id: orderId, receipt_number: original.receipt_number, copy: true, buyer });
 

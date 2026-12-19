@@ -93,7 +93,7 @@ class ServiceBoundaryMethodInventoryTest {
             .mapToInt(entry -> entry.methods().size()).sum();
         assertThat(documentedPublicMethodCount)
             .as("overloaded public methods must be counted independently")
-            .isEqualTo(413);
+            .isEqualTo(414);
     }
 
     private static List<String> publicMethods(Class<?> type) {
@@ -255,7 +255,7 @@ class ServiceBoundaryMethodInventoryTest {
             .as("§4 must reconcile every SVC/EVID component row with §9")
             .containsExactlyInAnyOrderEntriesOf(expectedComponents);
 
-        // Check all 413 crosswalk entries by their exact component and evidence
+        // Check all 414 crosswalk entries by their exact component and evidence
         // IDs, not merely by row count and method name.
         Map<String, String> actualMethods = new LinkedHashMap<>();
         var rowPattern = java.util.regex.Pattern.compile(
@@ -276,13 +276,13 @@ class ServiceBoundaryMethodInventoryTest {
                 .isNull();
         }
 
-        assertThat(expectedMethodCount).isEqualTo(413);
+        assertThat(expectedMethodCount).isEqualTo(414);
         assertThat(expectedMethods)
-            .as("§9 must contain exactly 413 public method entries")
-            .hasSize(413);
+            .as("§9 must contain exactly 414 public method entries")
+            .hasSize(414);
         assertThat(actualMethods)
-            .as("§5 must map all 413 methods to the correct SVC/EVID pair")
-            .hasSize(413)
+            .as("§5 must map all 414 methods to the correct SVC/EVID pair")
+            .hasSize(414)
             .containsExactlyInAnyOrderEntriesOf(expectedMethods);
     }
 
@@ -312,7 +312,7 @@ class ServiceBoundaryMethodInventoryTest {
 
         assertThat(rowCount)
             .as("every public method crosswalk row must declare a coverage interpretation")
-            .isEqualTo(413);
+            .isEqualTo(414);
         assertThat(unverifiedCount)
             .as("every public method must have method-specific or source-backed accepted evidence; unverified shared references cannot be counted")
             .isZero();
@@ -5995,7 +5995,7 @@ class ServiceBoundaryMethodInventoryTest {
             "receipts.receipt(scope, id)",
             "@PostMapping(\"/{id}/reprint\")",
             "@PreAuthorize(\"hasAuthority('POS_RECEIPT_REPRINT')\")",
-            "receipts.reprint(scope, id)");
+            "receipts.reprint(scope, id, request.reason())");
         assertThat(receiptDocumentService).contains(
             "@PreAuthorize(\"hasAuthority('POS_VIEW') and hasAuthority('POS_RECEIPT_VIEW') and hasAuthority('POS_RECEIPT_REPRINT')\")",
             "retail.authorize(scope,username,\"POS_VIEW\",\"POS_RECEIPT_VIEW\",\"POS_RECEIPT_REPRINT\")",

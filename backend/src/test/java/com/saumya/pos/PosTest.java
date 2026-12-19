@@ -1217,7 +1217,7 @@ class PosTest {
   assertThat(db.queryForObject("SELECT COUNT(*) FROM orders",Integer.class)).isEqualTo(1);
   assertThatThrownBy(()->as("alice", () -> checkout.cashSale(a.cashier(),"checkout-1",sale(1,"130"))));
   assertThatThrownBy(()->receiptReader.receipt(b,(String)r.get("id")));
-  assertThat(receiptReader.reprint(a,(String)r.get("id")).get("copy")).isEqualTo(true);
+  assertThat(receiptReader.reprint(a,(String)r.get("id"),"Requested copy").get("copy")).isEqualTo(true);
  }
  @Test void forbiddenProductAndUnderpaymentLeaveNoSale(){
   assertThatThrownBy(()->as("alice", () -> checkout.cashSale(a.cashier(),"foreign-1",sale(2,"120"))));
@@ -1233,7 +1233,7 @@ class PosTest {
   assertThat(((List<?>)receipt.get("invoices"))).hasSize(1);
   String id=(String)receipt.get("id");
   for(int copyIndex=0;copyIndex<2;copyIndex++){
-   var copy=receiptReader.reprint(a,id);
+   var copy=receiptReader.reprint(a,id,"Requested copy");
    assertThat(copy.get("copy")).isEqualTo(true);
    assertThat(copy.get("receipt_number")).isEqualTo(receipt.get("receipt_number"));
    assertThat(copy.get("issued_at")).isEqualTo(receipt.get("issued_at"));
@@ -2402,6 +2402,9 @@ class PosTest {
  @Test void posBillAndCashChangeUseAuthoritativeServerAmounts() throws Exception {
   PosServerBillScenario.verify(this);
  }
+ @Test void jsonReceiptCopiesRequireAndAuditReason() throws Exception {
+  PosDiscountPermissionScenario.verifyCopyReason(this);
+ }
  @Test void revokedDiscountPermissionBlocksCollection() throws Exception {
   PosDiscountPermissionScenario.verify(this);
  }
@@ -2447,7 +2450,7 @@ class PosTest {
   var receipt=as("alice", () -> as("alice", () -> checkout.cashSale(a.cashier(),"promotion-cash",sale(1,"100"))));assertThat((BigDecimal)receipt.get("total")).isEqualByComparingTo("99");
   var item=(Map<?,?>)((List<?>)receipt.get("items")).getFirst();assertThat((BigDecimal)item.get("list_price")).isEqualByComparingTo("100");assertThat((BigDecimal)item.get("discount")).isEqualByComparingTo("10");
   as("manager", () -> promotions.approve(1,"manager",1,new com.saumya.pos.catalog.PromotionService.Change(new BigDecimal("20"),"New approved offer")));
-  var copy=as("alice", () -> receiptReader.reprint(a,(String)receipt.get("id")));assertThat((BigDecimal)copy.get("total")).isEqualByComparingTo("99");
+  var copy=as("alice", () -> receiptReader.reprint(a,(String)receipt.get("id"),"Requested copy"));assertThat((BigDecimal)copy.get("total")).isEqualByComparingTo("99");
   mvc.perform(get("/api/v1/vendor/pos/reports/sales").with(user("alice").authorities(()->"POS_VIEW",()->"POS_REPORT_VIEW"))).andExpect(status().isOk()).andExpect(jsonPath("$.totals.discounts").value(10)).andExpect(jsonPath("$.totals.tax").value(9)).andExpect(jsonPath("$.totals.sales").value(99));
  }
  @Test void promotionCommandsEnforceApprovalCsrfInputAndTenantScope() throws Exception {
@@ -3291,7 +3294,7 @@ class PosTest {
  @Test void directReceiptIdentitySurvivesRenamesRetriesAndAuditedCopies() throws Exception {
   var receipt=as("alice", () -> checkout.cashSale(a.cashier(),"identity-cash",sale(1,"120")));String id=(String)receipt.get("id");assertThat(receipt.get("receipt_seller_name")).isEqualTo("Vendor A");assertThat(receipt.get("receipt_outlet_name")).isEqualTo("A");assertThat(receipt.get("issued_at")).isNotNull();
   update("UPDATE tenants SET name='New seller' WHERE id=1");update("UPDATE branches SET name='New outlet' WHERE id=1");
-  for(var copy:List.of(as("alice", () -> checkout.cashSale(a.cashier(),"identity-cash",sale(1,"120"))),receiptReader.reprint(a,id))){assertThat(copy.get("receipt_seller_name")).isEqualTo("Vendor A");assertThat(copy.get("receipt_outlet_name")).isEqualTo("A");assertThat(copy.get("issued_at")).isEqualTo(receipt.get("issued_at"));assertThat(copy.get("receipt_number")).isEqualTo(receipt.get("receipt_number"));}
+  for(var copy:List.of(as("alice", () -> checkout.cashSale(a.cashier(),"identity-cash",sale(1,"120"))),receiptReader.reprint(a,id,"Requested copy"))){assertThat(copy.get("receipt_seller_name")).isEqualTo("Vendor A");assertThat(copy.get("receipt_outlet_name")).isEqualTo("A");assertThat(copy.get("issued_at")).isEqualTo(receipt.get("issued_at"));assertThat(copy.get("receipt_number")).isEqualTo(receipt.get("receipt_number"));}
   mvc.perform(get("/api/v1/vendor/pos/receipts/"+id).with(user("bob").authorities(()->"POS_RECEIPT_VIEW"))).andExpect(status().isNotFound());assertThat(db.queryForObject("SELECT COUNT(*) FROM orders",Integer.class)).isEqualTo(1);assertThat(as("alice",()->stock.atBranch(1,1,1))).isZero();
  }
  @Test void reservedReceiptIdentityIsCapturedAtPaymentAndInvoiceUsesTheSameNames(){
@@ -3322,7 +3325,7 @@ class PosTest {
   assertThat(db.queryForObject("SELECT COUNT(*) FROM pos_audit WHERE tenant_id=1",Integer.class)).isEqualTo(auditBefore);
   assertThat(db.queryForObject("SELECT quantity FROM inventory WHERE tenant_id=1 AND branch_id=1 AND product_id=1",Integer.class)).isEqualTo(stockBefore);
   assertThat(as("alice",()->stock.atBranch(1,1,1))).isEqualTo(stockBefore);assertThat(db.queryForObject("SELECT receipt_sequence FROM branches WHERE id=1",Long.class)).isZero();
-  String id=(String)as("alice", () -> checkout.cashSale(a.cashier(),"identity-legacy",sale(1,"120"))).get("id");update("UPDATE orders SET receipt_seller_name=NULL,receipt_outlet_name=NULL WHERE id=?",id);update("UPDATE tenants SET name='Mutable current seller' WHERE id=1");assertThat(receiptReader.receipt(a,id).get("receipt_seller_name")).isNull();assertThat(receiptReader.reprint(a,id).get("receipt_outlet_name")).isNull();assertThat(db.queryForObject("SELECT receipt_seller_name FROM orders WHERE id=?",String.class,id)).isNull();
+  String id=(String)as("alice", () -> checkout.cashSale(a.cashier(),"identity-legacy",sale(1,"120"))).get("id");update("UPDATE orders SET receipt_seller_name=NULL,receipt_outlet_name=NULL WHERE id=?",id);update("UPDATE tenants SET name='Mutable current seller' WHERE id=1");assertThat(receiptReader.receipt(a,id).get("receipt_seller_name")).isNull();assertThat(receiptReader.reprint(a,id,"Requested copy").get("receipt_outlet_name")).isNull();assertThat(db.queryForObject("SELECT receipt_seller_name FROM orders WHERE id=?",String.class,id)).isNull();
  }
 
  @Test void fastCashUsesCanonicalReservationConsumptionAndRejectsChangedCashRetries(){

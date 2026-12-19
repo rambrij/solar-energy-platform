@@ -77,6 +77,7 @@ export default function App() {
   const [products,setProducts]=useState<Product[]>([]),[session,setSession]=useState(()=>sessionStorage.getItem('pos-session-v1')??'');
   const [cart,setCart]=useState<Record<number,number>>({}),[cash,setCash]=useState(''),[invoice,setInvoice]=useState(false);
   const [receiptError,setReceiptError]=useState('');
+  const [receiptCopyReason,setReceiptCopyReason]=useState('');
   const [error,setError]=useState(''),[operationBusy,setBusy]=useState(false),[receipt,setReceipt]=useState<Receipt>();
   const [scanBusy,setScanBusy]=useState(false);
   const busy=operationBusy||scanBusy;
@@ -154,9 +155,10 @@ export default function App() {
     setCart(previous=>({...previous,[product.id]:Math.min(maximum,(previous[product.id]??0)+1)}));return true;
   }
   async function reprintReceipt(original: Receipt, print: boolean) {
+    if(!receiptCopyReason.trim())return;
     setBusy(true);
     try {
-      const copy = await api(`/receipts/${encodeURIComponent(original.id)}/reprint`, {});
+      const copy = await api(`/receipts/${encodeURIComponent(original.id)}/reprint`, {reason:receiptCopyReason.trim()});
       if (!hasIssuedPosReceipt(copy) || copy.copy !== true || copy.id !== original.id ||
           copy.branch_id !== original.branch_id || copy.receipt_number !== original.receipt_number ||
           copy.issued_at !== original.issued_at || copy.invoices.length !== original.invoices.length ||
@@ -176,7 +178,7 @@ export default function App() {
     }
   }
   useEffect(()=>{if(printRequested&&receipt?.copy){printDocument('sale');setPrintRequested(false);}},[printRequested,receipt]);
-  function displayReceipt(value:Receipt){setReceipt(value);setReceiptError('');navigateWorkspace('pos','sale-receipt');}
+  function displayReceipt(value:Receipt){setReceiptCopyReason('');setReceipt(value);setReceiptError('');navigateWorkspace('pos','sale-receipt');}
   async function checkout() {
     if(!pending&&(invalidCart||!Object.keys(cart).length||!cashReady))return;
     const attempt=pending ?? {key:crypto.randomUUID(),body:{sessionId:session,items:Object.entries(cart).map(([id,quantity])=>({productId:Number(id),quantity})),cashReceived:cash,invoiceRequested:invoice,discounts,...(buyer?{buyer}:{})}};
@@ -215,7 +217,7 @@ export default function App() {
       </div></RouteOutlet>{sessionState!=='OPEN'&&<button disabled={refundPending||busy||!!pending||movementPending||closePending||reservedBlocked} onClick={()=>{sessionStorage.removeItem('pos-session-v1');setSession('');setError('');}}>Choose another session</button>}
     </>}
     </>}
-    {receipt && <RouteOutlet id="sale-receipt" mode="pos"><SaleReceipt receipt={receipt} error={receiptError}>{canReprintReceipt&&<button disabled={busy} onClick={()=>void reprintReceipt(receipt,false)}>Reprint copy</button>}{account?.permissions.includes('POS_RETURN_CREATE') && <button className="secondary" disabled={busy} onClick={()=>startReturn(receipt.id)}>Start a stock return</button>}{canReprintReceipt&&<button className="print-receipt" disabled={busy} onClick={()=>void reprintReceipt(receipt,true)}>Print receipt copy</button>}<ReceiptPdfCopy orderId={receipt.id} disabled={busy}/></SaleReceipt></RouteOutlet>}
+    {receipt && <RouteOutlet id="sale-receipt" mode="pos"><SaleReceipt receipt={receipt} error={receiptError}>{canReprintReceipt&&<><label>Receipt copy reason <input maxLength={250} value={receiptCopyReason} disabled={busy} onChange={event=>setReceiptCopyReason(event.target.value)}/></label><button disabled={busy||!receiptCopyReason.trim()} onClick={()=>void reprintReceipt(receipt,false)}>Reprint copy</button></> }{account?.permissions.includes('POS_RETURN_CREATE') && <button className="secondary" disabled={busy} onClick={()=>startReturn(receipt.id)}>Start a stock return</button>}{canReprintReceipt&&<button className="print-receipt" disabled={busy||!receiptCopyReason.trim()} onClick={()=>void reprintReceipt(receipt,true)}>Print receipt copy</button>}<ReceiptPdfCopy orderId={receipt.id} disabled={busy}/></SaleReceipt></RouteOutlet>}
     <RouteOutlet id="order-history" mode="pos"><OrderHistory mode="pos" onReturn={has('POS_RETURN_CREATE')?startReturn:undefined} onReceipt={has('POS_RECEIPT_VIEW')?value=>{displayReceipt(value);navigateWorkspace('pos','sale-receipt');}:undefined}/></RouteOutlet>
     <RouteOutlet id="pos-returns" mode="pos"><PosReturns session={session} sessionState={sessionState} disabled={refundPending||busy||!!pending||movementPending||closePending} initialOrderId={returnOrderId} refundedReturnId={refundReceipt?.returnId} recordedRefundStatus={refundReceipt?.status} onStockChange={()=>{setCatalogueRevision(value=>value+1);}}/></RouteOutlet>
     <RouteOutlet id="cash-refunds" mode="pos"><>

@@ -721,6 +721,12 @@ class ServiceBoundaryMethodInventoryTest {
                 .isTrue();
         }
 
+        String lifecycleAlternatives = referencedTestBody(source,
+            "releaseAndConsumeAcceptEachDeclaredOperationGrantBeforeOrderLookup");
+        assertThat(lifecycleAlternatives).contains(
+            "POS_SALE_CANCEL", "POS_TENDER_MANUAL_VERIFY", "POS_TENDER_EXTERNAL_RECORD",
+            "POS_SALE_CREATE", "POS_TENDER_EXTERNAL_CONFIRM",
+            "orders.findByTenantIdAndId", "isEqualTo(404)", "verifyNoInteractions(");
         assertThat(checkedRows).isEqualTo(11);
         assertThat(required).contains(
             "InventoryService#available",

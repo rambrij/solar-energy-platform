@@ -3358,7 +3358,7 @@
       "scope": "TENANT_91001_BRANCH_91001_ASSIGNED_REVIEWER_AND_SESSION_OWNER_REGISTER",
       "expected": 200,
       "test": "RuntimeAuthorizationPersistedRoleTest#persistedPosShiftAndDrawerSelectorsStayInsideAssignedTenantBranchAndRegisterResources",
-      "sideEffect": "Authenticated scope and both independent grants; forged tenant/branch headers do not redirect the read. Exactly one scoped SUPERVISOR_DRAWER_VIEW audit is recorded."
+      "assertion": "Authenticated scope and both independent grants; forged tenant/branch headers do not redirect the read. Exactly one scoped SUPERVISOR_DRAWER_VIEW audit is recorded."
     },
     {
       "id": "GAP01-POS-DRAWER-REVIEW-WRONG-REGISTER-404",
@@ -3368,7 +3368,7 @@
       "scope": "SAME_TENANT_BRANCH_DIFFERENT_REGISTER_ASSIGNMENT",
       "expected": 404,
       "test": "RuntimeAuthorizationPersistedRoleTest#persistedPosShiftAndDrawerSelectorsStayInsideAssignedTenantBranchAndRegisterResources",
-      "sideEffect": "Same persisted role and grants but assignment to another register; the session selector remains unavailable and no audit row is written."
+      "assertion": "Same persisted role and grants but assignment to another register; the session selector remains unavailable and no audit row is written."
     },
     {
       "id": "GAP01-POS-DRAWER-REVIEW-UNASSIGNED-404",
@@ -3378,7 +3378,7 @@
       "scope": "SAME_TENANT_BRANCH_WITHOUT_ACTIVE_REGISTER_ASSIGNMENT",
       "expected": 404,
       "test": "RuntimeAuthorizationPersistedRoleTest#persistedPosShiftAndDrawerSelectorsStayInsideAssignedTenantBranchAndRegisterResources",
-      "sideEffect": "Same persisted role and grants without a register assignment; no drawer data or audit row is returned."
+      "assertion": "Same persisted role and grants without a register assignment; no drawer data or audit row is returned."
     },
     {
       "id": "GAP01-POS-DRAWER-REVIEW-OTHER-BRANCH-404",
@@ -3388,7 +3388,7 @@
       "scope": "SAME_TENANT_DIFFERENT_BRANCH_REGISTER_ASSIGNMENT",
       "expected": 404,
       "test": "RuntimeAuthorizationPersistedRoleTest#persistedPosShiftAndDrawerSelectorsStayInsideAssignedTenantBranchAndRegisterResources",
-      "sideEffect": "Same tenant and role but Branch 91003 cannot select Branch 91001's session, despite forged headers."
+      "assertion": "Same tenant and role but Branch 91003 cannot select Branch 91001's session, despite forged headers."
     },
     {
       "id": "GAP01-POS-DRAWER-REVIEW-ROLE-REVOKED-403",
@@ -3398,7 +3398,7 @@
       "scope": "SAME_PREISSUED_BEARER_AFTER_REVIEWER_ROLE_ASSIGNMENT_REMOVAL",
       "expected": 403,
       "test": "RuntimeAuthorizationPersistedRoleTest#persistedPosShiftAndDrawerSelectorsStayInsideAssignedTenantBranchAndRegisterResources",
-      "sideEffect": "The live bearer loses effective POS_VIEW/POS_REPORT_VIEW access when its persisted role assignment is removed."
+      "assertion": "The live bearer loses effective POS_VIEW/POS_REPORT_VIEW access when its persisted role assignment is removed."
     },
     {
       "id": "GAP01-POS-DRAWER-REVIEW-ROLE-RESTORED-200",
@@ -3408,7 +3408,7 @@
       "scope": "SAME_PREISSUED_BEARER_AFTER_EXACT_ROLE_ASSIGNMENT_RESTORATION",
       "expected": 200,
       "test": "RuntimeAuthorizationPersistedRoleTest#persistedPosShiftAndDrawerSelectorsStayInsideAssignedTenantBranchAndRegisterResources",
-      "sideEffect": "Restoring the exact role assignment re-enables the drawer projection without changing role grants."
+      "assertion": "Restoring the exact role assignment re-enables the drawer projection without changing role grants."
     },
     {
       "id": "GAP01-POS-DRAWER-REVIEW-REGISTER-REVOKED-404",
@@ -3418,7 +3418,7 @@
       "scope": "SAME_PREISSUED_BEARER_AFTER_REVIEWER_REGISTER_ASSIGNMENT_REMOVAL",
       "expected": 404,
       "test": "RuntimeAuthorizationPersistedRoleTest#persistedPosShiftAndDrawerSelectorsStayInsideAssignedTenantBranchAndRegisterResources",
-      "sideEffect": "The reviewer retains both permissions but loses access when its exact register assignment is removed."
+      "assertion": "The reviewer retains both permissions but loses access when its exact register assignment is removed."
     },
     {
       "id": "GAP01-POS-DRAWER-REVIEW-REGISTER-RESTORED-200",
@@ -3428,7 +3428,7 @@
       "scope": "SAME_PREISSUED_BEARER_AFTER_EXACT_REGISTER_ASSIGNMENT_RESTORATION",
       "expected": 200,
       "test": "RuntimeAuthorizationPersistedRoleTest#persistedPosShiftAndDrawerSelectorsStayInsideAssignedTenantBranchAndRegisterResources",
-      "sideEffect": "Restoring the exact register assignment restores the drawer projection; only successful reads create scoped audit rows."
+      "assertion": "Restoring the exact register assignment restores the drawer projection; only successful reads create scoped audit rows."
     },
     {
       "id": "GAP01-PROC-SUPPLIER-ROLE-REVOKED-SAME-BEARER-403",
@@ -3436,9 +3436,9 @@
       "endpoint": "GET /api/v1/vendor/suppliers",
       "permission": "SUPPLIER_VIEW",
       "scope": "AUTHENTICATED_TENANT_91001",
-      "expected": "403",
+      "expected": 403,
       "test": "RuntimeAuthorizationPersistedRoleTest#persistedSupplierAndPurchaseOrderSelectorsRespectTenantBranchAndRoleOperations",
-      "sideEffect": "The Branch 91001 manager's existing bearer loses supplier list/detail access when only its employee-role assignment is removed; no supplier or audit data changes."
+      "assertion": "The Branch 91001 manager's existing bearer loses supplier list/detail access when only its employee-role assignment is removed; no supplier or audit data changes."
     },
     {
       "id": "GAP01-PROC-PO-ROLE-REVOKED-SAME-BEARER-403",
@@ -3446,9 +3446,9 @@
       "endpoint": "GET /api/v1/vendor/purchase-orders",
       "permission": "PURCHASE_ORDER_VIEW",
       "scope": "AUTHENTICATED_TENANT_91001_BRANCH_91001",
-      "expected": "403",
+      "expected": 403,
       "test": "RuntimeAuthorizationPersistedRoleTest#persistedSupplierAndPurchaseOrderSelectorsRespectTenantBranchAndRoleOperations",
-      "sideEffect": "The same bearer loses purchase-order list/detail access when only its employee-role assignment is removed; no PO or audit data changes."
+      "assertion": "The same bearer loses purchase-order list/detail access when only its employee-role assignment is removed; no PO or audit data changes."
     },
     {
       "id": "GAP01-PROC-SAME-ROLE-PEER-SUPPLIER-LIST-200",
@@ -3456,9 +3456,9 @@
       "endpoint": "GET /api/v1/vendor/suppliers",
       "permission": "SUPPLIER_VIEW",
       "scope": "AUTHENTICATED_TENANT_91001_TENANT_WIDE",
-      "expected": "200",
+      "expected": 200,
       "test": "RuntimeAuthorizationPersistedRoleTest#persistedSupplierAndPurchaseOrderSelectorsRespectTenantBranchAndRoleOperations",
-      "sideEffect": "The Branch 91003 same-role peer remains authorized for the tenant-wide supplier master while tenant 91002 supplier records remain hidden despite forged headers."
+      "assertion": "The Branch 91003 same-role peer remains authorized for the tenant-wide supplier master while tenant 91002 supplier records remain hidden despite forged headers."
     },
     {
       "id": "GAP01-PROC-SAME-ROLE-PEER-PO-LIST-200",
@@ -3466,9 +3466,9 @@
       "endpoint": "GET /api/v1/vendor/purchase-orders",
       "permission": "PURCHASE_ORDER_VIEW",
       "scope": "AUTHENTICATED_TENANT_91001_BRANCH_91003",
-      "expected": "200",
+      "expected": 200,
       "test": "RuntimeAuthorizationPersistedRoleTest#persistedSupplierAndPurchaseOrderSelectorsRespectTenantBranchAndRoleOperations",
-      "sideEffect": "The Branch 91003 same-role peer remains authorized only for Branch 91003 purchase orders; Branch 91001 and Tenant 91002 orders remain hidden."
+      "assertion": "The Branch 91003 same-role peer remains authorized only for Branch 91003 purchase orders; Branch 91001 and Tenant 91002 orders remain hidden."
     },
     {
       "id": "GAP01-PROC-SUPPLIER-ROLE-RESTORED-SAME-BEARER-200",
@@ -3476,9 +3476,9 @@
       "endpoint": "GET /api/v1/vendor/suppliers",
       "permission": "SUPPLIER_VIEW",
       "scope": "AUTHENTICATED_TENANT_91001",
-      "expected": "200",
+      "expected": 200,
       "test": "RuntimeAuthorizationPersistedRoleTest#persistedSupplierAndPurchaseOrderSelectorsRespectTenantBranchAndRoleOperations",
-      "sideEffect": "Restoring the exact role assignment restores the same pre-issued Branch 91001 bearer to its tenant-wide supplier selector without changing role permission rows."
+      "assertion": "Restoring the exact role assignment restores the same pre-issued Branch 91001 bearer to its tenant-wide supplier selector without changing role permission rows."
     },
     {
       "id": "GAP01-PROC-PO-ROLE-RESTORED-SAME-BEARER-200",
@@ -3486,9 +3486,9 @@
       "endpoint": "GET /api/v1/vendor/purchase-orders",
       "permission": "PURCHASE_ORDER_VIEW",
       "scope": "AUTHENTICATED_TENANT_91001_BRANCH_91001",
-      "expected": "200",
+      "expected": 200,
       "test": "RuntimeAuthorizationPersistedRoleTest#persistedSupplierAndPurchaseOrderSelectorsRespectTenantBranchAndRoleOperations",
-      "sideEffect": "Restoring the exact role assignment restores the same pre-issued Branch 91001 bearer to its branch-owned purchase-order selector."
+      "assertion": "Restoring the exact role assignment restores the same pre-issued Branch 91001 bearer to its branch-owned purchase-order selector."
     }
   ],
   "notApplicableResources": [

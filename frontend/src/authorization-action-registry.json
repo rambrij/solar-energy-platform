@@ -2061,6 +2061,16 @@
       "backendOperation": "POST /api/v1/vendor/pos/receipts/{id}/reprint"
     },
     {
+      "id": "guest-receipt-access",
+      "component": "GuestReceiptAccess.tsx",
+      "trigger": "submit",
+      "method": "POST",
+      "endpoint": "/api/v1/marketplace/guest-receipts/access",
+      "permissions": [],
+      "actor": "PUBLIC",
+      "backendOperation": "POST /api/v1/marketplace/guest-receipts/access"
+    },
+    {
       "id": "pos-guest-receipt-issue",
       "component": "GuestReceiptAccess.tsx",
       "trigger": "button",
@@ -4851,6 +4861,12 @@
       "component": "ReceiptPdfCopy.tsx",
       "trigger": "submit",
       "backendOperation": "POST /api/v1/vendor/pos/receipts/{id}/document"
+    },
+    {
+      "id": "guest-receipt-access",
+      "component": "GuestReceiptAccess.tsx",
+      "trigger": "submit",
+      "backendOperation": "POST /api/v1/marketplace/guest-receipts/access"
     },
     {
       "id": "pos-guest-receipt-issue",

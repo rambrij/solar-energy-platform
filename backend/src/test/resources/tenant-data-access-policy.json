@@ -26,6 +26,11 @@
       "trustedSource": "Scheduled expiry worker processes expired drafts and applies tenant/customer ownership before state transition."
     },
     {
+      "operation": "DraftRepository#lockGuestReceipt",
+      "scope": "EXACT_GUEST_RECEIPT_PROOF",
+      "trustedSource": "Lookup uses the digest of a 32-byte opaque bearer code uniquely bound to a paid in-store guest receipt. The buyer response uses saved receipt facts with no optional buyer or payment-reference fields."
+    },
+    {
       "operation": "EmployeeMembershipRepository#findByUsernameIgnoreCase",
       "scope": "GLOBAL_IDENTITY_MEMBERSHIP_LOOKUP",
       "trustedSource": "Username is globally unique; callers use the returned membership only after tenant/branch checks."

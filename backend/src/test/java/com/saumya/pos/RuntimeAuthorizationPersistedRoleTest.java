@@ -8592,6 +8592,143 @@ class RuntimeAuthorizationPersistedRoleTest {
                 .header("X-Tenant-ID","91001").header("X-Branch-ID","91001"))
             .andExpect(status().isNotFound());
 
+
+        // Rebind the Branch B employee to the exact same persisted role ID as
+        // Branch A. The permission rows are identical; only the employee's active
+        // branch assignment differs. This gives us a real same-role peer control.
+        long managerARoleId = db.queryForObject(
+            "SELECT role_id FROM employee_role_assignments WHERE tenant_id=91001 AND branch_id=91001 AND username=? AND active=TRUE",
+            Long.class,"runtime.procurement.manager.a@example.test");
+        long managerBranchBRoleId = db.queryForObject(
+            "SELECT role_id FROM employee_role_assignments WHERE tenant_id=91001 AND branch_id=91003 AND username=? AND active=TRUE",
+            Long.class,"runtime.procurement.manager.branchb@example.test");
+        List<String> managerARoleGrants = db.queryForList(
+            "SELECT permission FROM vendor_role_permissions WHERE tenant_id=91001 AND role_id=? ORDER BY permission",
+            String.class,managerARoleId);
+        List<String> managerBranchBRoleGrants = db.queryForList(
+            "SELECT permission FROM vendor_role_permissions WHERE tenant_id=91001 AND role_id=? ORDER BY permission",
+            String.class,managerBranchBRoleId);
+        assertThat(managerARoleGrants).containsExactlyElementsOf(managerBranchBRoleGrants);
+        int branchBRoleRebound = db.update("""
+            UPDATE employee_role_assignments SET role_id=?
+            WHERE tenant_id=91001 AND branch_id=91003
+              AND username='runtime.procurement.manager.branchb@example.test'
+              AND role_id=? AND active=TRUE
+            """,managerARoleId,managerBranchBRoleId);
+        assertThat(branchBRoleRebound).isEqualTo(1);
+
+        long supplierAuditBeforeRoleRevocation = db.queryForObject(
+            "SELECT COUNT(*) FROM supplier_audit_events WHERE tenant_id=91001",Long.class);
+        long purchaseOrderAuditBeforeRoleRevocation = db.queryForObject(
+            "SELECT COUNT(*) FROM purchase_order_audit_events WHERE tenant_id=91001",Long.class);
+
+        JsonNode managerASuppliersBeforeRevocation = json.readTree(mvc.perform(
+                get("/api/v1/vendor/suppliers").param("page","0").param("size","100")
+                    .header("Authorization","Bearer " + managerA)
+                    .header("X-Tenant-ID","91002").header("X-Branch-ID","91003"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(managerASuppliersBeforeRevocation.path("items").findValuesAsText("id"))
+            .contains(supplierA).doesNotContain(supplierB);
+        JsonNode managerAOrdersBeforeRevocation = json.readTree(mvc.perform(
+                get("/api/v1/vendor/purchase-orders").param("page","0").param("size","100")
+                    .header("Authorization","Bearer " + managerA)
+                    .header("X-Tenant-ID","91002").header("X-Branch-ID","91003"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(managerAOrdersBeforeRevocation.path("items").findValuesAsText("id"))
+            .contains(orderAId).doesNotContain(orderBranchBId,orderTenantBId);
+
+        int managerARoleRevoked = db.update("""
+            DELETE FROM employee_role_assignments
+            WHERE tenant_id=91001 AND branch_id=91001 AND username=?
+              AND role_id=? AND active=TRUE
+            ""","runtime.procurement.manager.a@example.test",managerARoleId);
+        assertThat(managerARoleRevoked).isEqualTo(1);
+
+        mvc.perform(get("/api/v1/vendor/suppliers")
+                .header("Authorization","Bearer " + managerA)
+                .header("X-Tenant-ID","91002").header("X-Branch-ID","91003"))
+            .andExpect(status().isForbidden());
+        mvc.perform(get("/api/v1/vendor/suppliers/" + supplierA)
+                .header("Authorization","Bearer " + managerA)
+                .header("X-Tenant-ID","91002").header("X-Branch-ID","91003"))
+            .andExpect(status().isForbidden());
+        mvc.perform(get("/api/v1/vendor/purchase-orders")
+                .header("Authorization","Bearer " + managerA)
+                .header("X-Tenant-ID","91002").header("X-Branch-ID","91003"))
+            .andExpect(status().isForbidden());
+        mvc.perform(get("/api/v1/vendor/purchase-orders/" + orderAId)
+                .header("Authorization","Bearer " + managerA)
+                .header("X-Tenant-ID","91002").header("X-Branch-ID","91003"))
+            .andExpect(status().isForbidden());
+
+        JsonNode sameRolePeerSuppliers = json.readTree(mvc.perform(
+                get("/api/v1/vendor/suppliers").param("page","0").param("size","100")
+                    .header("Authorization","Bearer " + managerBranchB)
+                    .header("X-Tenant-ID","91002").header("X-Branch-ID","91001"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(sameRolePeerSuppliers.path("items").findValuesAsText("id"))
+            .contains(supplierA).doesNotContain(supplierB);
+        mvc.perform(get("/api/v1/vendor/suppliers/" + supplierA)
+                .header("Authorization","Bearer " + managerBranchB)
+                .header("X-Tenant-ID","91002").header("X-Branch-ID","91001"))
+            .andExpect(status().isOk());
+
+        JsonNode sameRolePeerOrders = json.readTree(mvc.perform(
+                get("/api/v1/vendor/purchase-orders").param("page","0").param("size","100")
+                    .header("Authorization","Bearer " + managerBranchB)
+                    .header("X-Tenant-ID","91001").header("X-Branch-ID","91001"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(sameRolePeerOrders.path("items").findValuesAsText("id"))
+            .contains(orderBranchBId).doesNotContain(orderAId,orderTenantBId);
+        mvc.perform(get("/api/v1/vendor/purchase-orders/" + orderBranchBId)
+                .header("Authorization","Bearer " + managerBranchB)
+                .header("X-Tenant-ID","91001").header("X-Branch-ID","91001"))
+            .andExpect(status().isOk());
+        mvc.perform(get("/api/v1/vendor/purchase-orders/" + orderAId)
+                .header("Authorization","Bearer " + managerBranchB)
+                .header("X-Tenant-ID","91001").header("X-Branch-ID","91001"))
+            .andExpect(status().isNotFound());
+
+        int managerARoleRestored = db.update("""
+            INSERT INTO employee_role_assignments(tenant_id,branch_id,username,role_id,active,assigned_by)
+            VALUES(91001,91001,?,?,TRUE,?)
+            ""","runtime.procurement.manager.a@example.test",managerARoleId,
+            "runtime.procurement.manager.a@example.test");
+        assertThat(managerARoleRestored).isEqualTo(1);
+
+        JsonNode managerASuppliersAfterRestore = json.readTree(mvc.perform(
+                get("/api/v1/vendor/suppliers").param("page","0").param("size","100")
+                    .header("Authorization","Bearer " + managerA)
+                    .header("X-Tenant-ID","91002").header("X-Branch-ID","91003"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(managerASuppliersAfterRestore.path("items").findValuesAsText("id"))
+            .contains(supplierA).doesNotContain(supplierB);
+        JsonNode managerAOrdersAfterRestore = json.readTree(mvc.perform(
+                get("/api/v1/vendor/purchase-orders").param("page","0").param("size","100")
+                    .header("Authorization","Bearer " + managerA)
+                    .header("X-Tenant-ID","91002").header("X-Branch-ID","91003"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(managerAOrdersAfterRestore.path("items").findValuesAsText("id"))
+            .contains(orderAId).doesNotContain(orderBranchBId,orderTenantBId);
+        mvc.perform(get("/api/v1/vendor/suppliers/" + supplierA)
+                .header("Authorization","Bearer " + managerA)
+                .header("X-Tenant-ID","91002").header("X-Branch-ID","91003"))
+            .andExpect(status().isOk());
+        mvc.perform(get("/api/v1/vendor/purchase-orders/" + orderAId)
+                .header("Authorization","Bearer " + managerA)
+                .header("X-Tenant-ID","91002").header("X-Branch-ID","91003"))
+            .andExpect(status().isOk());
+
+        assertThat(db.queryForList(
+            "SELECT permission FROM vendor_role_permissions WHERE tenant_id=91001 AND role_id=? ORDER BY permission",
+            String.class,managerARoleId)).containsExactlyElementsOf(managerARoleGrants);
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM supplier_audit_events WHERE tenant_id=91001",Long.class))
+            .isEqualTo(supplierAuditBeforeRoleRevocation);
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM purchase_order_audit_events WHERE tenant_id=91001",Long.class))
+            .isEqualTo(purchaseOrderAuditBeforeRoleRevocation);
+
         // Persisted Inventory Manager and Operations Manager grants are deliberately
         // separate. The maker can prepare/submit but cannot approve; the independent
         // Operations Manager can approve/order but cannot create or receive inventory.

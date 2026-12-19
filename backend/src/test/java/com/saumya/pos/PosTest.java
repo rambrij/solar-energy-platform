@@ -1508,6 +1508,9 @@ class PosTest {
  PosService.CashMovement movement(PosService.MovementType type,String amount,String reason) {
   return new PosService.CashMovement(type,new BigDecimal(amount),reason);
  }
+ @Test void drawerReconciliationUsesPhysicalCashOnlyAcrossFullWorkflow() throws Exception {
+  PosDrawerFormulaScenario.verify(this);
+ }
  @Test void drawerFormulaIncludesMovementsWithoutDoubleCountingSales(){
   as("alice", () -> checkout.cashSale(a.cashier(),"drawer-sale",sale(1,"120")));
   var cashIn=movement(PosService.MovementType.CASH_IN,"100"," Extra float ");

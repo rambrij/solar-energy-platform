@@ -298,6 +298,60 @@ class InventoryServiceAuthorizationBoundaryTest {
         verify(balances, never()).activeAvailableAtBranch(92001L, 92002L, 92003L);
     }
 
+
+    @Test
+    void releaseAndConsumeAcceptEachDeclaredOperationGrantBeforeOrderLookup() {
+        // These alternatives permit only the pre-query lifecycle operation. They
+        // do not replace the later persisted order-owner, cashier/register or
+        // OPEN-session checks performed once the tenant-qualified order is found.
+        org.springframework.security.core.context.SecurityContextHolder.clearContext();
+        for (String permission : List.of(
+                "POS_SALE_CANCEL", "POS_TENDER_MANUAL_VERIFY", "POS_TENDER_EXTERNAL_RECORD")) {
+            var balances = mock(InventoryRepository.class);
+            var reservations = mock(ReservationRepository.class);
+            var dispositions = mock(ReturnDispositionRepository.class);
+            var issues = mock(InventoryIssueRepository.class);
+            var events = mock(ApplicationEventPublisher.class);
+            var customers = mock(CustomerAccess.class);
+            var orders = mock(InventoryOrderRepository.class);
+            var approvedReturns = mock(InventoryApprovedReturnRepository.class);
+            when(orders.findByTenantIdAndId(92001L, "permission-probe"))
+                .thenReturn(java.util.Optional.empty());
+            var service = new InventoryService(balances, reservations, dispositions, issues, events,
+                vendorWithPermissions(permission), customers, orders, approvedReturns);
+
+            assertThatThrownBy(() -> service.release(92001L, "permission-probe"))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                    error -> assertThat(error.getStatusCode().value()).isEqualTo(404));
+            verify(orders).findByTenantIdAndId(92001L, "permission-probe");
+            verifyNoInteractions(balances, reservations, dispositions, issues, events,
+                customers, approvedReturns);
+        }
+
+        for (String permission : List.of(
+                "POS_SALE_CREATE", "POS_TENDER_MANUAL_VERIFY", "POS_TENDER_EXTERNAL_CONFIRM")) {
+            var balances = mock(InventoryRepository.class);
+            var reservations = mock(ReservationRepository.class);
+            var dispositions = mock(ReturnDispositionRepository.class);
+            var issues = mock(InventoryIssueRepository.class);
+            var events = mock(ApplicationEventPublisher.class);
+            var customers = mock(CustomerAccess.class);
+            var orders = mock(InventoryOrderRepository.class);
+            var approvedReturns = mock(InventoryApprovedReturnRepository.class);
+            when(orders.findByTenantIdAndId(92001L, "permission-probe"))
+                .thenReturn(java.util.Optional.empty());
+            var service = new InventoryService(balances, reservations, dispositions, issues, events,
+                vendorWithPermissions(permission), customers, orders, approvedReturns);
+
+            assertThatThrownBy(() -> service.consume(92001L, "permission-probe"))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                    error -> assertThat(error.getStatusCode().value()).isEqualTo(404));
+            verify(orders).findByTenantIdAndId(92001L, "permission-probe");
+            verifyNoInteractions(balances, reservations, dispositions, issues, events,
+                customers, approvedReturns);
+        }
+    }
+
     private static AuthorizationContext vendorWithPermissions(String... permissions) {
         var authorization = mock(AuthorizationContext.class);
         when(authorization.current()).thenReturn(new AuthorizationContext.Context(

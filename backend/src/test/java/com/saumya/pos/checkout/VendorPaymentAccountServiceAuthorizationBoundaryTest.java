@@ -14,6 +14,22 @@ import static org.mockito.Mockito.*;
 
 class VendorPaymentAccountServiceAuthorizationBoundaryTest {
     @Test
+    void customerActorCannotListEvenWithForgedProfileViewPermission() {
+        var accounts = mock(VendorPaymentAccountRepository.class);
+        var events = mock(VendorPaymentAccountEventRepository.class);
+        var authorization = mock(AuthorizationContext.class);
+        when(authorization.current()).thenReturn(new AuthorizationContext.Context(
+            "customer@example.test", null, null, null,
+            Set.of("CUSTOMER", "TENANT_PROFILE_VIEW"), false, true, false
+        ));
+        var service = new VendorPaymentAccountService(accounts, events, authorization, Clock.systemUTC());
+
+        assertForbidden(service::list);
+        verify(authorization).current();
+        verifyNoInteractions(accounts, events);
+    }
+
+    @Test
     void listRequiresTenantProfileViewBeforeReadingAccountRecords() {
         var accounts = mock(VendorPaymentAccountRepository.class);
         var events = mock(VendorPaymentAccountEventRepository.class);

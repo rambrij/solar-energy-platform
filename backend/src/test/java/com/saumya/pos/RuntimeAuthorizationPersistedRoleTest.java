@@ -5963,6 +5963,42 @@ class RuntimeAuthorizationPersistedRoleTest {
         db.update("INSERT INTO employees(username,tenant_id,branch_id,enabled) VALUES(?,91002,91002,TRUE)",
             foreignUser);
 
+        String foreignPassword = "RuntimeForeignPaymentPassword!2026";
+        new com.saumya.pos.isolation.TenantIsolationFixture(db,passwords)
+            .seedEntitlements(91002,foreignUser);
+        db.update("""
+            INSERT INTO vendor_roles(tenant_id,role_key,display_name,active,created_by,updated_by)
+            VALUES(91002,'runtime-payment-account-viewer','Payment account TENANT_PROFILE_VIEW only',TRUE,?,?)
+            """,foreignUser,foreignUser);
+        Long foreignRoleId = db.queryForObject(
+            "SELECT id FROM vendor_roles WHERE tenant_id=91002 AND role_key='runtime-payment-account-viewer'",
+            Long.class);
+        db.update("""
+            INSERT INTO vendor_role_permissions(tenant_id,role_id,permission,created_by)
+            VALUES(91002,?,'TENANT_PROFILE_VIEW',?)
+            """,foreignRoleId,foreignUser);
+        db.update("""
+            INSERT INTO employee_role_assignments(tenant_id,branch_id,username,role_id,active,assigned_by)
+            VALUES(91002,91002,?,?,TRUE,?)
+            """,foreignUser,foreignRoleId,foreignUser);
+
+        String paymentPeer = "runtime.payment.peer@example.test";
+        String paymentPeerPassword = "RuntimePaymentPeerPassword!2026";
+        long paymentPeerId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM users",Long.class);
+        db.update("INSERT INTO users(id,username,password_hash,enabled) VALUES(?,?,?,TRUE)",
+            paymentPeerId,paymentPeer,passwords.encode(paymentPeerPassword));
+        db.update("INSERT INTO employees(username,tenant_id,branch_id,enabled) VALUES(?,91001,91001,TRUE)",
+            paymentPeer);
+        new com.saumya.pos.isolation.TenantIsolationFixture(db,passwords)
+            .seedEntitlements(91001,paymentPeer);
+        Long sharedViewRoleId = db.queryForObject(
+            "SELECT id FROM vendor_roles WHERE tenant_id=91001 AND role_key='runtime-matrix-viewer'",
+            Long.class);
+        db.update("""
+            INSERT INTO employee_role_assignments(tenant_id,branch_id,username,role_id,active,assigned_by)
+            VALUES(91001,91001,?,?,TRUE,?)
+            """,paymentPeer,sharedViewRoleId,USER);
+
         db.update("""
             INSERT INTO vendor_payment_accounts
                 (tenant_id,provider_key,merchant_account_reference,status,submitted_by,updated_by,
@@ -6007,8 +6043,12 @@ class RuntimeAuthorizationPersistedRoleTest {
             "SELECT COUNT(*) FROM vendor_payment_account_events WHERE tenant_id=91001 AND account_id=?",
             Long.class, ownAccountId);
 
+        String primaryToken = bearerToken();
+        String peerToken = bearerToken(paymentPeer,paymentPeerPassword);
+        String foreignToken = bearerToken(foreignUser,foreignPassword);
         JsonNode accounts = json.readTree(mvc.perform(get("/api/v1/vendor/payment-accounts")
-                .header("Authorization","Bearer "+bearerToken()))
+                .header("Authorization","Bearer "+primaryToken)
+                .header("X-Tenant-ID","91002"))
             .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
         assertThat(accounts).hasSize(1);
         assertThat(accounts.get(0).path("providerKey").asText()).isEqualTo("RUNTIME-GAP-P006");
@@ -6019,13 +6059,106 @@ class RuntimeAuthorizationPersistedRoleTest {
             .doesNotContain("merchant-account-B-SECRET-4321")
             .doesNotContain("RUNTIME-FOREIGN-GAP-P006");
 
+        JsonNode sameRolePeerAccounts = json.readTree(mvc.perform(get("/api/v1/vendor/payment-accounts")
+                .header("Authorization","Bearer "+peerToken)
+                .header("X-Tenant-ID","91002"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(sameRolePeerAccounts).hasSize(1);
+        assertThat(sameRolePeerAccounts.get(0).path("providerKey").asText()).isEqualTo("RUNTIME-GAP-P006");
+        assertThat(sameRolePeerAccounts.toString())
+            .doesNotContain("RUNTIME-FOREIGN-GAP-P006","merchant-account-B-SECRET-4321");
+
+        JsonNode tenantBAccounts = json.readTree(mvc.perform(get("/api/v1/vendor/payment-accounts")
+                .header("Authorization","Bearer "+foreignToken)
+                .header("X-Tenant-ID","91001")
+                .header("X-Tenant-Id","91001"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(tenantBAccounts).hasSize(1);
+        assertThat(tenantBAccounts.get(0).path("providerKey").asText()).isEqualTo("RUNTIME-FOREIGN-GAP-P006");
+        assertThat(tenantBAccounts.toString())
+            .doesNotContain("RUNTIME-GAP-P006","merchant-account-A-SECRET-9876");
+
+        Long primaryRoleId = db.queryForObject("""
+            SELECT role_id FROM employee_role_assignments
+            WHERE tenant_id=91001 AND branch_id=91001 AND username=? AND active=TRUE
+            """,Long.class,USER);
+        Long peerRoleId = db.queryForObject("""
+            SELECT role_id FROM employee_role_assignments
+            WHERE tenant_id=91001 AND branch_id=91001 AND username=? AND active=TRUE
+            """,Long.class,paymentPeer);
+        assertThat(peerRoleId).isEqualTo(primaryRoleId);
+        String assignedBy = db.queryForObject("""
+            SELECT assigned_by FROM employee_role_assignments
+            WHERE tenant_id=91001 AND branch_id=91001 AND username=? AND role_id=?
+            """,String.class,USER,primaryRoleId);
+        List<String> grantsBeforeRevocation = db.queryForList("""
+            SELECT permission FROM vendor_role_permissions
+            WHERE tenant_id=91001 AND role_id=? ORDER BY permission
+            """,String.class,primaryRoleId);
+        int removedPrimaryAssignment = db.update("""
+            DELETE FROM employee_role_assignments
+            WHERE tenant_id=91001 AND branch_id=91001 AND username=? AND role_id=? AND active=TRUE
+            """,USER,primaryRoleId);
+        assertThat(removedPrimaryAssignment).isEqualTo(1);
+        try {
+            assertThat(db.queryForObject("""
+                SELECT COUNT(*) FROM employee_role_assignments
+                WHERE tenant_id=91001 AND username=? AND role_id=? AND active=TRUE
+                """,Integer.class,USER,primaryRoleId)).isZero();
+
+            mvc.perform(get("/api/v1/vendor/payment-accounts")
+                    .header("Authorization","Bearer "+primaryToken)
+                    .header("X-Tenant-ID","91002")
+                    .header("X-Tenant-Id","91002"))
+                .andExpect(status().isForbidden());
+
+            JsonNode sameRolePeerDuringRevocation = json.readTree(mvc.perform(
+                    get("/api/v1/vendor/payment-accounts")
+                        .header("Authorization","Bearer "+peerToken)
+                        .header("X-Tenant-ID","91002"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+            assertThat(sameRolePeerDuringRevocation).hasSize(1);
+            assertThat(sameRolePeerDuringRevocation.get(0).path("providerKey").asText())
+                .isEqualTo("RUNTIME-GAP-P006");
+            assertThat(sameRolePeerDuringRevocation.toString()).doesNotContain("RUNTIME-FOREIGN-GAP-P006");
+
+            JsonNode tenantBDuringRevocation = json.readTree(mvc.perform(
+                    get("/api/v1/vendor/payment-accounts")
+                        .header("Authorization","Bearer "+foreignToken)
+                        .header("X-Tenant-ID","91001"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+            assertThat(tenantBDuringRevocation).hasSize(1);
+            assertThat(tenantBDuringRevocation.get(0).path("providerKey").asText())
+                .isEqualTo("RUNTIME-FOREIGN-GAP-P006");
+            assertThat(tenantBDuringRevocation.toString()).doesNotContain("RUNTIME-GAP-P006");
+        } finally {
+            db.update("""
+                INSERT INTO employee_role_assignments(tenant_id,branch_id,username,role_id,active,assigned_by)
+                VALUES(91001,91001,?,?,TRUE,?)
+                """,USER,primaryRoleId,assignedBy);
+        }
+
+        JsonNode restoredPrimaryAccounts = json.readTree(mvc.perform(get("/api/v1/vendor/payment-accounts")
+                .header("Authorization","Bearer "+primaryToken)
+                .header("X-Tenant-ID","91002")
+                .header("X-Tenant-Id","91002"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(restoredPrimaryAccounts).hasSize(1);
+        assertThat(restoredPrimaryAccounts.get(0).path("providerKey").asText()).isEqualTo("RUNTIME-GAP-P006");
+        assertThat(restoredPrimaryAccounts.toString()).doesNotContain("RUNTIME-FOREIGN-GAP-P006");
+        List<String> grantsAfterRestoration = db.queryForList("""
+            SELECT permission FROM vendor_role_permissions
+            WHERE tenant_id=91001 AND role_id=? ORDER BY permission
+            """,String.class,primaryRoleId);
+        assertThat(grantsAfterRestoration).isEqualTo(grantsBeforeRevocation);
+
         var deniedUpdate = Map.of(
             "providerKey","RUNTIME-GAP-P006",
             "merchantAccountReference","merchant-account-A-NEW-9876",
             "expectedVersion",0,
             "reason","View-only permission boundary test");
         mvc.perform(put("/api/v1/vendor/payment-accounts").with(csrf())
-                .header("Authorization","Bearer "+bearerToken())
+                .header("Authorization","Bearer "+primaryToken)
                 .contentType(APPLICATION_JSON).content(json.writeValueAsString(deniedUpdate)))
             .andExpect(status().isForbidden());
 

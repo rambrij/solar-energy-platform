@@ -86,7 +86,9 @@
     "EMPLOYEE_BRANCH_DIRECTORY_USER_CREATE": "Persisted Tenant 91001 employee with exactly USER_CREATE; the branch directory selector returns all and only tenant 91001 branches.",
     "EMPLOYEE_BRANCH_DIRECTORY_USER_UPDATE": "Persisted Tenant 91001 employee with exactly USER_UPDATE; the branch directory selector returns all and only tenant 91001 branches.",
     "EMPLOYEE_BRANCH_DIRECTORY_ROLE_VIEW_ONLY": "Persisted Tenant 91001 employee with ROLE_VIEW only; role administration authority must not authorize the employee branch directory.",
-    "WAREHOUSE_TRANSFER_BRANCH_VIEWER": "Persisted Tenant 91001 employee assigned the INVENTORY_VIEW-only role in source Branch 91003; another same-role employee remains assigned in that branch for revocation continuity checks."
+    "WAREHOUSE_TRANSFER_BRANCH_VIEWER": "Persisted Tenant 91001 employee assigned the INVENTORY_VIEW-only role in source Branch 91003; another same-role employee remains assigned in that branch for revocation continuity checks.",
+    "SAME_ROLE_VENDOR_PAYMENT_ACCOUNT_PEER": "Persisted same-tenant employee in tenant 91001 and branch 91001 sharing the exact Vendor Admin view role ID with the primary payment-account actor; continues to read only tenant 91001 payment-account projections while the primary employee assignment is revoked.",
+    "VENDOR_PAYMENT_ACCOUNT_TENANT_B_VIEW_ONLY": "Persisted Vendor B employee in tenant 91002 and branch 91002 with exactly TENANT_PROFILE_VIEW; payment-account list derives tenant only from membership despite forged Tenant A headers."
   },
   "runtimeScenarios": [
     {
@@ -3302,6 +3304,46 @@
       "expected": 200,
       "test": "RuntimeAuthorizationPersistedRoleTest#persistedWarehouseTransferSelectorsStayInsideAssignedBranch",
       "assertion": "After exact assignment restoration, the original bearer can again read its transfer detail; forged tenant/branch headers do not select a different scope."
+    },
+    {
+      "id": "GAP01-PAYMENT-ACCOUNT-TENANT-A-ROLE-REVOKED-SAME-BEARER",
+      "actor": "ROLE_ASSIGNMENT_REVOKED",
+      "endpoint": "GET /api/v1/vendor/payment-accounts",
+      "permission": "TENANT_PROFILE_VIEW",
+      "scope": "PERSISTED_TENANT_91001_PRIMARY_ROLE_ASSIGNMENT_REMOVED",
+      "expected": 403,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedVendorPaymentAccountListIsTenantScopedAndViewOnlyCannotSubmit",
+      "assertion": "The same pre-issued Tenant 91001 bearer receives 403 immediately after only its active employee_role_assignments row is removed; no permission row is changed."
+    },
+    {
+      "id": "GAP01-PAYMENT-ACCOUNT-SAME-ROLE-PEER-CONTINUES",
+      "actor": "SAME_ROLE_VENDOR_PAYMENT_ACCOUNT_PEER",
+      "endpoint": "GET /api/v1/vendor/payment-accounts",
+      "permission": "TENANT_PROFILE_VIEW",
+      "scope": "PERSISTED_TENANT_91001_SAME_ROLE_PEER",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedVendorPaymentAccountListIsTenantScopedAndViewOnlyCannotSubmit",
+      "assertion": "A same-tenant employee sharing the exact role ID continues to read only Tenant 91001's merchant-account projection while the primary employee assignment is revoked."
+    },
+    {
+      "id": "GAP01-PAYMENT-ACCOUNT-TENANT-B-OWN-ONLY",
+      "actor": "VENDOR_PAYMENT_ACCOUNT_TENANT_B_VIEW_ONLY",
+      "endpoint": "GET /api/v1/vendor/payment-accounts",
+      "permission": "TENANT_PROFILE_VIEW",
+      "scope": "PERSISTED_TENANT_91002_MINIMUM_VIEW_ONLY",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedVendorPaymentAccountListIsTenantScopedAndViewOnlyCannotSubmit",
+      "assertion": "A persisted Tenant 91002 employee with only TENANT_PROFILE_VIEW sees only Tenant 91002's account despite forged Tenant 91001 tenant headers."
+    },
+    {
+      "id": "GAP01-PAYMENT-ACCOUNT-TENANT-A-ROLE-RESTORED-SAME-BEARER",
+      "actor": "ROLE_ASSIGNMENT_REVOKED",
+      "endpoint": "GET /api/v1/vendor/payment-accounts",
+      "permission": "TENANT_PROFILE_VIEW",
+      "scope": "PERSISTED_TENANT_91001_PRIMARY_ROLE_ASSIGNMENT_RESTORED",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedVendorPaymentAccountListIsTenantScopedAndViewOnlyCannotSubmit",
+      "assertion": "Restoring the exact Tenant 91001 role assignment restores the original pre-issued bearer; its role permission set is byte-for-byte unchanged."
     }
   ],
   "notApplicableResources": [

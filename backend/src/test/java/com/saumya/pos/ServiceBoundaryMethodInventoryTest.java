@@ -1231,6 +1231,118 @@ class ServiceBoundaryMethodInventoryTest {
     }
 
 
+
+    @Test
+    void posServiceDrawerReviewPairsIndependentGrantsWithPersistedRegisterScope() throws Exception {
+        Path inventory = locateInventory();
+        Path repositoryRoot = inventory.getParent().getParent().getParent();
+        Path testRoot = repositoryRoot.resolve("backend/src/test/java/com/saumya/pos");
+        Path retailRoot = repositoryRoot.resolve("backend/src/main/java/com/saumya/pos/retail");
+        Path boundaryFile = testRoot.resolve("PosServiceBoundaryTest.java");
+        Path persistedFile = testRoot.resolve("RuntimeAuthorizationPersistedRoleTest.java");
+        Path serviceFile = retailRoot.resolve("PosService.java");
+        Path controllerFile = retailRoot.resolve("PosController.java");
+        Path matrix = inventory.getParent().resolve("GAP-01_AUTHORIZATION_MATRIX.md");
+        Path inventoryFile = inventory;
+        Path runtimeMatrixFile = repositoryRoot.resolve("backend/src/test/resources/runtime-authorization-matrix.json");
+        assertThat(boundaryFile).isRegularFile();
+        assertThat(persistedFile).isRegularFile();
+        assertThat(serviceFile).isRegularFile();
+        assertThat(controllerFile).isRegularFile();
+        assertThat(matrix).isRegularFile();
+        assertThat(runtimeMatrixFile).isRegularFile();
+
+        String boundary = Files.readString(boundaryFile);
+        String missingReportGrant = referencedTestBody(boundary,
+            "drawerReviewRequiresReportPermissionBeforeCatalogueOrJdbc");
+        assertThat(missingReportGrant).contains(
+            "POS_VIEW", "reviewDrawer", "isEqualTo(403)",
+            "Missing required POS operation permission", "verifyNoInteractions(db,catalogue)");
+        String forgedCustomer = referencedTestBody(boundary,
+            "customerCannotReviewDrawerWithForgedVendorGrantsBeforeCatalogueOrJdbc");
+        assertThat(forgedCustomer).contains(
+            "CUSTOMER", "POS_VIEW", "POS_REPORT_VIEW", "reviewDrawer",
+            "isEqualTo(403)", "verifyNoInteractions(db,catalogue)");
+        String forgedTenant = referencedTestBody(boundary,
+            "drawerReviewRejectsClientSelectedTenantBeforeCatalogueOrJdbc");
+        assertThat(forgedTenant).contains(
+            "71L", "forgedScope", "reviewDrawer", "isEqualTo(403)",
+            "verifyNoInteractions(db,catalogue)");
+
+        String implementation = Files.readString(serviceFile);
+        int methodStart = implementation.indexOf("public DrawerReview reviewDrawer(");
+        assertThat(methodStart).isGreaterThanOrEqualTo(0);
+        int methodEnd = implementation.indexOf("private Reconciliation reconciliationInternal(", methodStart);
+        assertThat(methodEnd).isGreaterThan(methodStart);
+        String implementationBody = implementation.substring(methodStart, methodEnd);
+        assertInSourceOrder(implementationBody,
+            "reviewDrawer authorizes both grants before scoped data access",
+            "authorize(reviewer,reviewer.cashier(),",
+            "catalogue.requirePosStockLocation(reviewer.tenant(),reviewer.branch())",
+            "JOIN employee_register_assignments assignment",
+            "assignment.register_id=p.register_id",
+            "assignment.username=? AND assignment.active=TRUE",
+            "WHERE p.tenant_id=? AND p.branch_id=? AND p.id=?",
+            "reconciliationInternal(new Scope(reviewer.tenant(),reviewer.branch(),cashier),sessionId)",
+            "audit(reviewer,\"SUPERVISOR_DRAWER_VIEW\",sessionId)");
+
+        String controller = Files.readString(controllerFile);
+        assertThat(controller).contains(
+            "@GetMapping(\"/sessions/{id}/drawer-review\")",
+            "@PreAuthorize(\"hasAuthority('POS_VIEW') and hasAuthority('POS_REPORT_VIEW')\")",
+            "service.reviewDrawer(service.scope(), id)");
+
+        String persisted = referencedTestBody(Files.readString(persistedFile),
+            "persistedPosShiftAndDrawerSelectorsStayInsideAssignedTenantBranchAndRegisterResources");
+        assertThat(persisted).contains(
+            "POS_REPORT_VIEW", "drawerReviewPath", "wrongRegisterToken",
+            "unassignedToken", "branchToken", "roleRevoked", "registerRevoked",
+            "SUPERVISOR_DRAWER_VIEW", ".hasSize(3)",
+            "status().isNotFound()", "status().isForbidden()", "status().isOk()");
+
+        String tick = String.valueOf((char)96);
+        List<String> matrixLines = Files.readAllLines(matrix);
+        int start = matrixLines.indexOf("## 5. Method-level evidence crosswalk");
+        int end = matrixLines.indexOf("## 6. INV-SVC-008 method-level acceptance rules");
+        assertThat(start).isGreaterThanOrEqualTo(0);
+        assertThat(end).isGreaterThan(start);
+        String methodRow = matrixLines.subList(start,end).stream()
+            .filter(line -> line.startsWith("| " + tick + "PosService#reviewDrawer" + tick + " |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing PosService#reviewDrawer crosswalk"));
+        String gate = "ServiceBoundaryMethodInventoryTest#posServiceDrawerReviewPairsIndependentGrantsWithPersistedRegisterScope";
+        assertThat(methodRow).contains(
+            "PosServiceBoundaryTest#drawerReviewRequiresReportPermissionBeforeCatalogueOrJdbc",
+            "PosServiceBoundaryTest#customerCannotReviewDrawerWithForgedVendorGrantsBeforeCatalogueOrJdbc",
+            "RuntimeAuthorizationPersistedRoleTest#persistedPosShiftAndDrawerSelectorsStayInsideAssignedTenantBranchAndRegisterResources",
+            gate, "DIRECT DENIAL");
+        String evidenceRow = matrixLines.stream()
+            .filter(line -> line.startsWith("| " + tick + "EVID-074" + tick + " |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing EVID-074"));
+        assertThat(evidenceRow).contains(
+            "PosServiceBoundaryTest#drawerReviewRequiresReportPermissionBeforeCatalogueOrJdbc",
+            "RuntimeAuthorizationPersistedRoleTest#persistedPosShiftAndDrawerSelectorsStayInsideAssignedTenantBranchAndRegisterResources",
+            gate);
+        String selectorRow = matrixLines.stream().filter(line -> line.startsWith("| 88 |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing persisted drawer-review selector row 88"));
+        assertThat(selectorRow).contains(
+            "GAP01-POS-DRAWER-REVIEW-ASSIGNED-200",
+            "GAP01-POS-DRAWER-REVIEW-WRONG-REGISTER-404",
+            "GAP01-POS-DRAWER-REVIEW-ROLE-REVOKED-403",
+            "GAP01-POS-DRAWER-REVIEW-REGISTER-RESTORED-200");
+
+        String component = Files.readAllLines(inventoryFile).stream()
+            .filter(line -> line.startsWith("| PosService |"))
+            .findFirst().orElseThrow(() -> new AssertionError("Missing PosService inventory row"));
+        assertThat(component).contains(gate,
+            "PosServiceBoundaryTest#drawerReviewRequiresReportPermissionBeforeCatalogueOrJdbc",
+            "RuntimeAuthorizationPersistedRoleTest#persistedPosShiftAndDrawerSelectorsStayInsideAssignedTenantBranchAndRegisterResources");
+
+        String runtimeMatrix = Files.readString(runtimeMatrixFile);
+        assertThat(runtimeMatrix).contains(
+            "\"PosController#reviewDrawer\"",
+            "RuntimeAuthorizationPersistedRoleTest#persistedPosShiftAndDrawerSelectorsStayInsideAssignedTenantBranchAndRegisterResources");
+    }
+
     @Test
     void vendorRoleServiceMethodEvidencePairsIdentityDenialAndNoSideEffects() throws Exception {
         Path inventory = locateInventory();

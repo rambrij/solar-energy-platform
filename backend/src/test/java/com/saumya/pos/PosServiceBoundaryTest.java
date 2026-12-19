@@ -233,4 +233,58 @@ class PosServiceBoundaryTest {
         verify(catalogue, never()).posProducts(anyLong(), anyLong());
     }
 
+
+    @Test
+    void drawerReviewRequiresReportPermissionBeforeCatalogueOrJdbc() {
+        var db=mock(org.springframework.jdbc.core.JdbcTemplate.class);
+        var catalogue=mock(com.saumya.pos.catalog.CatalogService.class);
+        var auth=mock(AuthorizationContext.class);
+        when(auth.current()).thenReturn(new AuthorizationContext.Context(
+            "reviewer",7L,12L,"7:reviewer",java.util.Set.of("POS_VIEW"),false,false,true));
+        var service=new PosService(db,catalogue,auth);
+        var scope=new PosService.Scope(7,12,"reviewer");
+
+        assertThatThrownBy(() -> service.reviewDrawer(scope,"session-1"))
+            .isInstanceOfSatisfying(ResponseStatusException.class,
+                error -> assertThat(error.getStatusCode().value()).isEqualTo(403))
+            .hasMessageContaining("Missing required POS operation permission");
+        verify(auth).current();
+        verifyNoInteractions(db,catalogue);
+    }
+
+    @Test
+    void customerCannotReviewDrawerWithForgedVendorGrantsBeforeCatalogueOrJdbc() {
+        var db=mock(org.springframework.jdbc.core.JdbcTemplate.class);
+        var catalogue=mock(com.saumya.pos.catalog.CatalogService.class);
+        var auth=mock(AuthorizationContext.class);
+        when(auth.current()).thenReturn(new AuthorizationContext.Context(
+            "customer-identity",null,null,null,
+            java.util.Set.of("CUSTOMER","POS_VIEW","POS_REPORT_VIEW"),false,true,false));
+        var service=new PosService(db,catalogue,auth);
+        var scope=new PosService.Scope(7,12,"customer-identity");
+
+        assertThatThrownBy(() -> service.reviewDrawer(scope,"session-1"))
+            .isInstanceOfSatisfying(ResponseStatusException.class,
+                error -> assertThat(error.getStatusCode().value()).isEqualTo(403));
+        verify(auth).current();
+        verifyNoInteractions(db,catalogue);
+    }
+
+    @Test
+    void drawerReviewRejectsClientSelectedTenantBeforeCatalogueOrJdbc() {
+        var db=mock(org.springframework.jdbc.core.JdbcTemplate.class);
+        var catalogue=mock(com.saumya.pos.catalog.CatalogService.class);
+        var auth=mock(AuthorizationContext.class);
+        when(auth.current()).thenReturn(new AuthorizationContext.Context(
+            "reviewer",71L,12L,"71:reviewer",
+            java.util.Set.of("POS_VIEW","POS_REPORT_VIEW"),false,false,true));
+        var service=new PosService(db,catalogue,auth);
+        var forgedScope=new PosService.Scope(7,12,"reviewer");
+
+        assertThatThrownBy(() -> service.reviewDrawer(forgedScope,"session-1"))
+            .isInstanceOfSatisfying(ResponseStatusException.class,
+                error -> assertThat(error.getStatusCode().value()).isEqualTo(403));
+        verify(auth).current();
+        verifyNoInteractions(db,catalogue);
+    }
 }

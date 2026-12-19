@@ -7746,7 +7746,7 @@ class RuntimeAuthorizationPersistedRoleTest {
         long reviewerRoleId = db.queryForObject(
             "SELECT id FROM vendor_roles WHERE tenant_id=91001 AND role_key=?",
             Long.class, roleKey);
-        for (String permission : List.of("POS_VIEW", "POS_SHIFT_VARIANCE_APPROVE")) {
+        for (String permission : List.of("POS_VIEW", "POS_REPORT_VIEW", "POS_SHIFT_VARIANCE_APPROVE")) {
             db.update("""
                 INSERT INTO vendor_role_permissions(tenant_id,role_id,permission,created_by)
                 VALUES(91001,?,?,?)
@@ -7790,6 +7790,7 @@ class RuntimeAuthorizationPersistedRoleTest {
         String wrongRegisterToken = bearerToken(wrongRegisterReviewer, reviewerPassword);
         String unassignedToken = bearerToken(unassignedReviewer, reviewerPassword);
         String branchToken = bearerToken(branchReviewer, reviewerPassword);
+        String drawerReviewPath = "/api/v1/vendor/pos/sessions/" + sessionId + "/drawer-review";
 
         String movementPath = "/api/v1/vendor/pos/sessions/" + sessionId + "/cash-movements";
         String movementKey = "runtime-shift-cash-in-001";
@@ -7809,6 +7810,24 @@ class RuntimeAuthorizationPersistedRoleTest {
         assertThat(preCloseDrawer.path("openingFloat").decimalValue()).isEqualByComparingTo("100.00");
         assertThat(preCloseDrawer.path("cashIn").decimalValue()).isEqualByComparingTo("25.00");
         assertThat(preCloseDrawer.path("expectedCash").decimalValue()).isEqualByComparingTo("125.00");
+
+        JsonNode assignedDrawerReview = json.readTree(mvc.perform(get(drawerReviewPath)
+                .header("Authorization", "Bearer " + reviewerToken)
+                .header("X-Tenant-ID", "91002").header("X-Branch-ID", "91003"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(assignedDrawerReview.path("cashier").asText()).isEqualTo(owner);
+        assertThat(assignedDrawerReview.path("registerId").asLong()).isEqualTo(910910011L);
+        assertThat(assignedDrawerReview.path("drawer").path("expectedCash").decimalValue())
+            .isEqualByComparingTo("125.00");
+        mvc.perform(get(drawerReviewPath).header("Authorization", "Bearer " + wrongRegisterToken)
+                .header("X-Tenant-ID", "91002").header("X-Branch-ID", "91003"))
+            .andExpect(status().isNotFound());
+        mvc.perform(get(drawerReviewPath).header("Authorization", "Bearer " + unassignedToken)
+                .header("X-Tenant-ID", "91002").header("X-Branch-ID", "91003"))
+            .andExpect(status().isNotFound());
+        mvc.perform(get(drawerReviewPath).header("Authorization", "Bearer " + branchToken)
+                .header("X-Tenant-ID", "91002").header("X-Branch-ID", "91001"))
+            .andExpect(status().isNotFound());
 
         String closePath = "/api/v1/vendor/pos/sessions/" + sessionId + "/close";
         String reviewPath = "/api/v1/vendor/pos/sessions/" + sessionId + "/approve-variance";
@@ -7881,11 +7900,17 @@ class RuntimeAuthorizationPersistedRoleTest {
         assertThat(roleRevoked).isEqualTo(1);
         mvc.perform(get(pendingPath).header("Authorization", "Bearer " + reviewerToken))
             .andExpect(status().isForbidden());
+        mvc.perform(get(drawerReviewPath).header("Authorization", "Bearer " + reviewerToken)
+                .header("X-Tenant-ID", "91002").header("X-Branch-ID", "91003"))
+            .andExpect(status().isForbidden());
         int roleRestored = db.update("""
             INSERT INTO employee_role_assignments(tenant_id,branch_id,username,role_id,active,assigned_by)
             VALUES(91001,91001,?,?,TRUE,?)
             """, reviewer, reviewerRoleId, USER);
         assertThat(roleRestored).isEqualTo(1);
+        mvc.perform(get(drawerReviewPath).header("Authorization", "Bearer " + reviewerToken)
+                .header("X-Tenant-ID", "91002").header("X-Branch-ID", "91003"))
+            .andExpect(status().isOk());
 
         int registerRevoked = db.update("""
             DELETE FROM employee_register_assignments
@@ -7894,11 +7919,29 @@ class RuntimeAuthorizationPersistedRoleTest {
         assertThat(registerRevoked).isEqualTo(1);
         mvc.perform(get(pendingPath).header("Authorization", "Bearer " + reviewerToken))
             .andExpect(status().isForbidden());
+        mvc.perform(get(drawerReviewPath).header("Authorization", "Bearer " + reviewerToken)
+                .header("X-Tenant-ID", "91002").header("X-Branch-ID", "91003"))
+            .andExpect(status().isNotFound());
         int registerRestored = db.update("""
             INSERT INTO employee_register_assignments(tenant_id,branch_id,username,register_id,active,assigned_by)
             VALUES(91001,91001,?,910910011,TRUE,?)
             """, reviewer, USER);
         assertThat(registerRestored).isEqualTo(1);
+        mvc.perform(get(drawerReviewPath).header("Authorization", "Bearer " + reviewerToken)
+                .header("X-Tenant-ID", "91002").header("X-Branch-ID", "91003"))
+            .andExpect(status().isOk());
+        var drawerReviewAudits = db.queryForList("""
+            SELECT tenant_id,branch_id,actor,resource_id,session_id
+            FROM pos_audit WHERE action='SUPERVISOR_DRAWER_VIEW' AND resource_id=?
+            ORDER BY created_at,id
+            """, sessionId);
+        assertThat(drawerReviewAudits).hasSize(3).allSatisfy(audit -> {
+            assertThat(((Number)audit.get("tenant_id")).longValue()).isEqualTo(91001L);
+            assertThat(((Number)audit.get("branch_id")).longValue()).isEqualTo(91001L);
+            assertThat(audit.get("actor")).isEqualTo(reviewer);
+            assertThat(audit.get("resource_id")).isEqualTo(sessionId);
+            assertThat(audit.get("session_id")).isEqualTo(sessionId);
+        });
 
         assertThat(db.queryForObject(
             "SELECT COUNT(*) FROM pos_shift_reviews WHERE tenant_id=91001 AND session_id=?",

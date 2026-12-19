@@ -88,7 +88,11 @@
     "EMPLOYEE_BRANCH_DIRECTORY_ROLE_VIEW_ONLY": "Persisted Tenant 91001 employee with ROLE_VIEW only; role administration authority must not authorize the employee branch directory.",
     "WAREHOUSE_TRANSFER_BRANCH_VIEWER": "Persisted Tenant 91001 employee assigned the INVENTORY_VIEW-only role in source Branch 91003; another same-role employee remains assigned in that branch for revocation continuity checks.",
     "SAME_ROLE_VENDOR_PAYMENT_ACCOUNT_PEER": "Persisted same-tenant employee in tenant 91001 and branch 91001 sharing the exact Vendor Admin view role ID with the primary payment-account actor; continues to read only tenant 91001 payment-account projections while the primary employee assignment is revoked.",
-    "VENDOR_PAYMENT_ACCOUNT_TENANT_B_VIEW_ONLY": "Persisted Vendor B employee in tenant 91002 and branch 91002 with exactly TENANT_PROFILE_VIEW; payment-account list derives tenant only from membership despite forged Tenant A headers."
+    "VENDOR_PAYMENT_ACCOUNT_TENANT_B_VIEW_ONLY": "Persisted Vendor B employee in tenant 91002 and branch 91002 with exactly TENANT_PROFILE_VIEW; payment-account list derives tenant only from membership despite forged Tenant A headers.",
+    "POS_SHIFT_REVIEWER": "Persisted Tenant 91001 Branch 91001 employee with POS_VIEW, POS_REPORT_VIEW and POS_SHIFT_VARIANCE_APPROVE assigned to register 910910011; drawer review is read-only and bound to this assigned register and branch.",
+    "POS_SHIFT_REVIEWER_WRONG_REGISTER": "Persisted same-role reviewer in Tenant 91001 Branch 91001 with the exact reviewer grants but assigned only to register 910910012; cannot review a session on register 910910011.",
+    "POS_SHIFT_REVIEWER_UNASSIGNED": "Persisted same-role reviewer in Tenant 91001 Branch 91001 with the exact reviewer grants but no active register assignment; drawer review returns non-disclosing 404.",
+    "POS_SHIFT_REVIEWER_OTHER_BRANCH": "Persisted same-role reviewer in Tenant 91001 Branch 91003 with the exact reviewer grants and a Branch 91003 register assignment; cannot select a Branch 91001 drawer."
   },
   "runtimeScenarios": [
     {
@@ -3344,6 +3348,86 @@
       "expected": 200,
       "test": "RuntimeAuthorizationPersistedRoleTest#persistedVendorPaymentAccountListIsTenantScopedAndViewOnlyCannotSubmit",
       "assertion": "Restoring the exact Tenant 91001 role assignment restores the original pre-issued bearer; its role permission set is byte-for-byte unchanged."
+    },
+    {
+      "id": "GAP01-POS-DRAWER-REVIEW-ASSIGNED-200",
+      "actor": "POS_SHIFT_REVIEWER",
+      "endpoint": "GET /api/v1/vendor/pos/sessions/{id}/drawer-review",
+      "permission": "POS_VIEW+POS_REPORT_VIEW",
+      "scope": "TENANT_91001_BRANCH_91001_ASSIGNED_REVIEWER_AND_SESSION_OWNER_REGISTER",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedPosShiftAndDrawerSelectorsStayInsideAssignedTenantBranchAndRegisterResources",
+      "sideEffect": "Authenticated scope and both independent grants; forged tenant/branch headers do not redirect the read. Exactly one scoped SUPERVISOR_DRAWER_VIEW audit is recorded."
+    },
+    {
+      "id": "GAP01-POS-DRAWER-REVIEW-WRONG-REGISTER-404",
+      "actor": "POS_SHIFT_REVIEWER_WRONG_REGISTER",
+      "endpoint": "GET /api/v1/vendor/pos/sessions/{id}/drawer-review",
+      "permission": "POS_VIEW+POS_REPORT_VIEW",
+      "scope": "SAME_TENANT_BRANCH_DIFFERENT_REGISTER_ASSIGNMENT",
+      "expected": 404,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedPosShiftAndDrawerSelectorsStayInsideAssignedTenantBranchAndRegisterResources",
+      "sideEffect": "Same persisted role and grants but assignment to another register; the session selector remains unavailable and no audit row is written."
+    },
+    {
+      "id": "GAP01-POS-DRAWER-REVIEW-UNASSIGNED-404",
+      "actor": "POS_SHIFT_REVIEWER_UNASSIGNED",
+      "endpoint": "GET /api/v1/vendor/pos/sessions/{id}/drawer-review",
+      "permission": "POS_VIEW+POS_REPORT_VIEW",
+      "scope": "SAME_TENANT_BRANCH_WITHOUT_ACTIVE_REGISTER_ASSIGNMENT",
+      "expected": 404,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedPosShiftAndDrawerSelectorsStayInsideAssignedTenantBranchAndRegisterResources",
+      "sideEffect": "Same persisted role and grants without a register assignment; no drawer data or audit row is returned."
+    },
+    {
+      "id": "GAP01-POS-DRAWER-REVIEW-OTHER-BRANCH-404",
+      "actor": "POS_SHIFT_REVIEWER_OTHER_BRANCH",
+      "endpoint": "GET /api/v1/vendor/pos/sessions/{id}/drawer-review",
+      "permission": "POS_VIEW+POS_REPORT_VIEW",
+      "scope": "SAME_TENANT_DIFFERENT_BRANCH_REGISTER_ASSIGNMENT",
+      "expected": 404,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedPosShiftAndDrawerSelectorsStayInsideAssignedTenantBranchAndRegisterResources",
+      "sideEffect": "Same tenant and role but Branch 91003 cannot select Branch 91001's session, despite forged headers."
+    },
+    {
+      "id": "GAP01-POS-DRAWER-REVIEW-ROLE-REVOKED-403",
+      "actor": "ROLE_ASSIGNMENT_REVOKED",
+      "endpoint": "GET /api/v1/vendor/pos/sessions/{id}/drawer-review",
+      "permission": "POS_VIEW+POS_REPORT_VIEW",
+      "scope": "SAME_PREISSUED_BEARER_AFTER_REVIEWER_ROLE_ASSIGNMENT_REMOVAL",
+      "expected": 403,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedPosShiftAndDrawerSelectorsStayInsideAssignedTenantBranchAndRegisterResources",
+      "sideEffect": "The live bearer loses effective POS_VIEW/POS_REPORT_VIEW access when its persisted role assignment is removed."
+    },
+    {
+      "id": "GAP01-POS-DRAWER-REVIEW-ROLE-RESTORED-200",
+      "actor": "POS_SHIFT_REVIEWER",
+      "endpoint": "GET /api/v1/vendor/pos/sessions/{id}/drawer-review",
+      "permission": "POS_VIEW+POS_REPORT_VIEW",
+      "scope": "SAME_PREISSUED_BEARER_AFTER_EXACT_ROLE_ASSIGNMENT_RESTORATION",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedPosShiftAndDrawerSelectorsStayInsideAssignedTenantBranchAndRegisterResources",
+      "sideEffect": "Restoring the exact role assignment re-enables the drawer projection without changing role grants."
+    },
+    {
+      "id": "GAP01-POS-DRAWER-REVIEW-REGISTER-REVOKED-404",
+      "actor": "POS_SHIFT_REVIEWER",
+      "endpoint": "GET /api/v1/vendor/pos/sessions/{id}/drawer-review",
+      "permission": "POS_VIEW+POS_REPORT_VIEW",
+      "scope": "SAME_PREISSUED_BEARER_AFTER_REVIEWER_REGISTER_ASSIGNMENT_REMOVAL",
+      "expected": 404,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedPosShiftAndDrawerSelectorsStayInsideAssignedTenantBranchAndRegisterResources",
+      "sideEffect": "The reviewer retains both permissions but loses access when its exact register assignment is removed."
+    },
+    {
+      "id": "GAP01-POS-DRAWER-REVIEW-REGISTER-RESTORED-200",
+      "actor": "POS_SHIFT_REVIEWER",
+      "endpoint": "GET /api/v1/vendor/pos/sessions/{id}/drawer-review",
+      "permission": "POS_VIEW+POS_REPORT_VIEW",
+      "scope": "SAME_PREISSUED_BEARER_AFTER_EXACT_REGISTER_ASSIGNMENT_RESTORATION",
+      "expected": 200,
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedPosShiftAndDrawerSelectorsStayInsideAssignedTenantBranchAndRegisterResources",
+      "sideEffect": "Restoring the exact register assignment restores the drawer projection; only successful reads create scoped audit rows."
     }
   ],
   "notApplicableResources": [
@@ -4272,7 +4356,7 @@
       "actor": "VENDOR",
       "scope": "TENANT_BRANCH_REGISTER_SESSION",
       "assignment": "ACTIVE_EMPLOYEE_REGISTER_ASSIGNMENT_AND_SESSION_STATE",
-      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; PosTest#managerDrawerReviewRequiresBothAssignmentsAndAuditsOnlySuccessfulReads"
+      "runtimeTest": "RuntimeAuthorizationEndpointInventoryTest; PosTest#managerDrawerReviewRequiresBothAssignmentsAndAuditsOnlySuccessfulReads; RuntimeAuthorizationPersistedRoleTest#persistedPosShiftAndDrawerSelectorsStayInsideAssignedTenantBranchAndRegisterResources"
     },
     "PosController#sessionDetails": {
       "actor": "VENDOR",

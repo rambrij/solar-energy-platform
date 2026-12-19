@@ -1,1 +1,0 @@
-ALTER TABLE pos_audit ADD COLUMN reason VARCHAR(250) NULL;

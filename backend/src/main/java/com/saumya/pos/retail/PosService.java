@@ -378,8 +378,7 @@ public class PosService {
         authorize(s,s.cashier(),"POS_RECEIPT_REPRINT");
         if(reason==null||reason.isBlank()||reason.length()>250||reason.codePoints().anyMatch(Character::isISOControl))
             throw new ResponseStatusException(BAD_REQUEST,"Receipt copy reason required (1-250 plain characters)");
-        db.update("INSERT INTO pos_audit(id,tenant_id,actor,action,resource_id,reason) VALUES(?,?,?,?,?,?)",
-            UUID.randomUUID().toString(),s.tenant,s.cashier,action,id,reason.strip());
+        audit(s,action,id,reason.strip());
     }
     @Transactional(propagation=org.springframework.transaction.annotation.Propagation.MANDATORY)
     public void customerDraftAudit(long tenant,long branch,long customer,String action,String id){
@@ -586,6 +585,10 @@ public class PosService {
     }
     
     private void audit(Scope s, String action, String id) {
+        audit(s, action, id, "POS action: " + action);
+    }
+
+    private void audit(Scope s, String action, String id, String reason) {
         String correlation = UUID.randomUUID().toString();
         var order = db.queryForList(
                 """
@@ -608,7 +611,7 @@ public class PosService {
                             terminal_reference,amount,reason,correlation_id,before_state,after_state)
                         VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)
                         """, UUID.randomUUID().toString(), s.tenant, s.cashier, action, id, s.branch,
-                session, null, amount, "POS action: " + action, correlation, before, action
+                session, null, amount, reason, correlation, before, action
         );
     }
     

@@ -8453,7 +8453,7 @@ class ServiceBoundaryMethodInventoryTest {
         assertThat(positive).contains(
             "findTop10ByTenantIdOrderByUpdatedAtDesc",
             "maskedMerchantAccountReference",
-            "••••9876");
+            "••••7890");
 
         String persisted = referencedTestBody(Files.readString(persistedFile),
             "persistedVendorPaymentAccountListIsTenantScopedAndViewOnlyCannotSubmit");

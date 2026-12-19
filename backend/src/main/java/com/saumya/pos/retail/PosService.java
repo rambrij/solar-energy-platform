@@ -445,9 +445,12 @@ public class PosService {
         if(!db.queryForList("SELECT order_reference FROM pos_active_drafts WHERE tenant_id=? AND branch_id=? AND cashier=? AND session_id=? FOR UPDATE",s.tenant,s.branch,s.cashier,id).isEmpty())fail("Resolve reserved draft sales before closing the session");
         if(variance.signum()!=0&&normalized==null)throw new ResponseStatusException(BAD_REQUEST,"A variance reason is required");
         String state=variance.signum()==0?"CLOSED":"CLOSING";
+        String closeRequest=requestId==null?UUID.randomUUID().toString():requestId;
         db.update("UPDATE pos_sessions SET state=?,expected_cash=?,counted_cash=?,cash_variance=?,variance_reason=?,close_request_id=?,close_requested_at=CURRENT_TIMESTAMP,reviewed_by=NULL,review_reason=NULL,reviewed_at=NULL,closed_at=CASE WHEN ?='CLOSED' THEN CURRENT_TIMESTAMP ELSE NULL END WHERE tenant_id=? AND id=?",
-            state,expected,counted,variance,normalized,requestId==null?UUID.randomUUID().toString():requestId,state,s.tenant,id);
-        audit(s,state.equals("CLOSED")?"SESSION_CLOSE":"SHIFT_VARIANCE_SUBMIT",id);
+            state,expected,counted,variance,normalized,closeRequest,state,s.tenant,id);
+        writeAudit(s,state.equals("CLOSED")?"SESSION_CLOSE":"SHIFT_VARIANCE_SUBMIT",id,id,
+            shift.get("register_id").toString(),counted,normalized==null?"Drawer count matched expected cash":normalized,
+            closeRequest,"OPEN",state);
         return closeStatus(s,id);
     }
     @Transactional public List<CloseResult> pendingVariances(Scope s) {
@@ -486,7 +489,10 @@ public class PosService {
         }else{
             db.update("UPDATE pos_sessions SET state='OPEN',expected_cash=NULL,counted_cash=NULL,cash_variance=NULL,variance_reason=NULL,close_request_id=NULL,close_requested_at=NULL,reviewed_by=?,review_reason=?,reviewed_at=CURRENT_TIMESTAMP WHERE tenant_id=? AND id=?",s.cashier,normalized,s.tenant,id);
         }
-        audit(s,action==ReviewAction.APPROVE?"SHIFT_VARIANCE_APPROVE":"SHIFT_VARIANCE_RETURN",id);
+        boolean approved=action==ReviewAction.APPROVE;
+        writeAudit(s,approved?"SHIFT_VARIANCE_APPROVE":"SHIFT_VARIANCE_RETURN",id,id,
+            shift.get("register_id").toString(),(BigDecimal)shift.get("counted_cash"),normalized,
+            requestId,"CLOSING",approved?"CLOSED":"OPEN");
         return one("SELECT * FROM pos_shift_reviews WHERE tenant_id=? AND session_id=? AND close_request_id=?",s.tenant,id,requestId);
     }
     @Transactional
@@ -510,13 +516,16 @@ public class PosService {
             return movementView(row);
         }
         if(!"OPEN".equals(shift.get("state"))) fail("Session is closed");
-        if(request.type()!=MovementType.CASH_IN &&
-            request.amount().compareTo(reconciliationInternal(s,sessionId).expectedCash())>0)
+        BigDecimal before=reconciliationInternal(s,sessionId).expectedCash();
+        boolean cashIn=request.type()==MovementType.CASH_IN;
+        if(!cashIn && request.amount().compareTo(before)>0)
             fail("Cash removal exceeds expected drawer cash");
         String id=UUID.randomUUID().toString();
         db.update("INSERT INTO pos_cash_movements(id,tenant_id,branch_id,cashier,session_id,movement_type,amount,reason,idempotency_key) VALUES(?,?,?,?,?,?,?,?,?)",
             id,s.tenant,s.branch,s.cashier,sessionId,request.type().name(),request.amount(),reason,key);
-        audit(s,request.type().name(),id);
+        BigDecimal after=cashIn?before.add(request.amount()):before.subtract(request.amount());
+        writeAudit(s,request.type().name(),id,sessionId,shift.get("register_id").toString(),
+            request.amount(),reason,key,before.toPlainString(),after.toPlainString());
         return movement(s,sessionId,id);
     }
     private Map<String,Object> movementView(Map<String,Object> row) {
@@ -589,7 +598,6 @@ public class PosService {
     }
 
     private void audit(Scope s, String action, String id, String reason) {
-        String correlation = UUID.randomUUID().toString();
         var order = db.queryForList(
                 """
                         SELECT branch_id,session_id,total,status FROM orders WHERE tenant_id=? AND id=?
@@ -605,13 +613,18 @@ public class PosService {
         // Terminal evidence is owned by checkout. Retail audit writes intentionally
         // do not query checkout tables; checkout passes evidence through its own
         // boundary when an operation needs to record it.
+        writeAudit(s,action,id,session,null,amount,reason,UUID.randomUUID().toString(),before,action);
+    }
+
+    private void writeAudit(Scope s,String action,String id,String session,String terminal,BigDecimal amount,
+            String reason,String correlation,String before,String after) {
         db.update(
                 """
                         INSERT INTO pos_audit(id,tenant_id,actor,action,resource_id,branch_id,session_id,
                             terminal_reference,amount,reason,correlation_id,before_state,after_state)
                         VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)
                         """, UUID.randomUUID().toString(), s.tenant, s.cashier, action, id, s.branch,
-                session, null, amount, reason, correlation, before, action
+                session, terminal, amount, reason, correlation, before, after
         );
     }
     

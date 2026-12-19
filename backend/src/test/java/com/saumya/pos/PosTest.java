@@ -1655,6 +1655,9 @@ class PosTest {
   employee(name,1,1);
   return new PosService.Scope(1,1,name);
  }
+ @Test void drawerAndVarianceAuditRetainScopedEvidence() throws Exception {
+  PosDrawerAuditScenario.verify(this);
+ }
  @Test void managerDrawerReviewRequiresBothAssignmentsAndAuditsOnlySuccessfulReads() throws Exception {
   var manager=supervisor("drawer-manager");
   String path="/api/v1/vendor/pos/sessions/"+session+"/drawer-review";

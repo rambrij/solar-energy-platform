@@ -3112,6 +3112,9 @@ class PosTest {
  @Test void posObjectsAndExportsStayWithinAuthenticatedBranch() throws Exception {
   PosBranchAuthorizationScenario.verify(this);
  }
+ @Test void connectedCommercialPosWorkflow() throws Exception {
+  PosCommercialWorkflowScenario.verify(this);
+ }
  @Test void salesCsvExportIsScopedAuditedAndContainsNoBuyerFields() throws Exception {
   as("alice", () -> checkout.cashSale(a.cashier(),"export-sale",sale(1,"120")));String path="/api/v1/vendor/pos/reports/sales/export",body="{\"channel\":\"ALL\",\"reason\":\"Branch review\"}";
   mvc.perform(post(path).with(csrf()).with(user("alice").authorities(()->"POS_VIEW",()->"POS_REPORT_VIEW")).contentType("application/json").content(body)).andExpect(status().isForbidden());

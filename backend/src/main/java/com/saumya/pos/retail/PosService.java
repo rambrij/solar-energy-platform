@@ -423,7 +423,8 @@ public class PosService {
     private CloseResult closeResult(java.sql.ResultSet r,int row) throws java.sql.SQLException {
         return new CloseResult(r.getString("id"),r.getLong("register_id"),r.getString("cashier"),r.getString("state"),
             r.getString("close_request_id"),r.getBigDecimal("expected_cash"),r.getBigDecimal("counted_cash"),
-            r.getBigDecimal("cash_variance"),r.getString("variance_reason"),r.getString("reviewed_by"),r.getString("review_reason"));
+            r.getBigDecimal("cash_variance"),com.saumya.pos.shared.PosDiagnosticText.mask(r.getString("variance_reason")),
+            r.getString("reviewed_by"),com.saumya.pos.shared.PosDiagnosticText.mask(r.getString("review_reason")));
     }
     private CloseResult closeStatusInternal(Scope s,String id) {
         return db.query("SELECT p.* FROM pos_sessions p JOIN employee_register_assignments a ON a.tenant_id=p.tenant_id AND a.branch_id=p.branch_id AND a.username=p.cashier AND a.register_id=p.register_id AND a.active=TRUE WHERE p.tenant_id=? AND p.branch_id=? AND p.cashier=? AND p.id=?",
@@ -491,7 +492,7 @@ public class PosService {
             var decision=previous.getFirst();
             if(!s.cashier.equals(decision.get("reviewer"))||!action.name().equals(decision.get("decision"))||!normalized.equals(decision.get("reason")))
                 fail("This close request already has a different review decision");
-            return decision;
+            return reviewView(decision);
         }
         if(!"CLOSING".equals(shift.get("state"))||!requestId.equals(shift.get("close_request_id")))fail("Close request is no longer awaiting this review");
         db.update("INSERT INTO pos_shift_reviews(id,tenant_id,branch_id,cashier,session_id,close_request_id,reviewer,decision,reason,variance_reason,expected_cash,counted_cash,cash_variance) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
@@ -507,7 +508,14 @@ public class PosService {
         audit(s,approved?"SHIFT_VARIANCE_APPROVE":"SHIFT_VARIANCE_RETURN",id,id,
             shift.get("register_id").toString(),(BigDecimal)shift.get("counted_cash"),normalized,
             requestId,"CLOSING",approved?"CLOSED":"OPEN");
-        return one("SELECT * FROM pos_shift_reviews WHERE tenant_id=? AND session_id=? AND close_request_id=?",s.tenant,id,requestId);
+        return reviewView(one("SELECT * FROM pos_shift_reviews WHERE tenant_id=? AND session_id=? AND close_request_id=?",s.tenant,id,requestId));
+    }
+
+    private Map<String,Object> reviewView(Map<String,Object> row){
+        var view=new LinkedHashMap<>(row);
+        for(String key:List.of("reason","variance_reason"))
+            view.put(key,com.saumya.pos.shared.PosDiagnosticText.mask((String)row.get(key)));
+        return view;
     }
     @Transactional
     public Map<String,Object> cashMovement(Scope s, String sessionId, String key, CashMovement request) {
@@ -540,12 +548,13 @@ public class PosService {
         BigDecimal after=cashIn?before.add(request.amount()):before.subtract(request.amount());
         audit(s,request.type().name(),id,sessionId,shift.get("register_id").toString(),
             request.amount(),reason,key,before.toPlainString(),after.toPlainString());
-        return movement(s,sessionId,id);
+        return movementView(movement(s,sessionId,id));
     }
     private Map<String,Object> movementView(Map<String,Object> row) {
         Map<String,Object> view=new LinkedHashMap<>();
-        for(String field:List.of("id","movement_type","amount","reason","cashier","created_at"))
+        for(String field:List.of("id","movement_type","amount","cashier","created_at"))
             view.put(field,row.get(field));
+        view.put("reason",com.saumya.pos.shared.PosDiagnosticText.mask((String)row.get("reason")));
         return view;
     }
     private Map<String,Object> movement(Scope s,String sessionId,String id) {
@@ -601,7 +610,7 @@ public class PosService {
         BigDecimal expected=opening.add(applied).add(cashIn).subtract(cashOut).subtract(drops).subtract(cashRefunds);
         BigDecimal counted=(BigDecimal)shift.get("counted_cash");
         return new Reconciliation(id,(String)shift.get("state"),opening,received,change,applied,cashIn,cashOut,drops,expected,counted,
-            counted==null?null:counted.subtract(expected),movements,cashRefunds);
+            counted==null?null:counted.subtract(expected),movements.stream().map(this::movementView).toList(),cashRefunds);
     }
     private Map<String,Object> one(String sql,Object...args) {
         return db.queryForList(sql,args).stream().findFirst().orElseThrow(()->new ResponseStatusException(NOT_FOUND,"Resource unavailable"));
@@ -647,7 +656,7 @@ public class PosService {
                             terminal_reference,amount,reason,correlation_id,before_state,after_state)
                         VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)
                         """, UUID.randomUUID().toString(), s.tenant, s.cashier, action, id, s.branch,
-                session, terminal, amount, reason, correlation, before, after
+                session, terminal, amount, com.saumya.pos.shared.PosDiagnosticText.mask(reason), correlation, before, after
         );
     }
     

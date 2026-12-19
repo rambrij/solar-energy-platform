@@ -45,7 +45,7 @@ public class PaymentCheckoutService {
  public record TenderSummary(String orderId,String orderStatus,BigDecimal total,BigDecimal confirmed,BigDecimal remaining,boolean splitEnabled,List<String> availableMethods,List<View> tenders){}
  private List<PaymentAttempt> tenders(DraftOrder order){return attempts.findAllByTenantAndOrderOrderByCreatedAscIdAsc(order.tenant(),order.id());}
  private BigDecimal collected(DraftOrder order){return tenders(order).stream().filter(a->"CONFIRMED".equals(a.state())).map(PaymentAttempt::amount).reduce(BigDecimal.ZERO,BigDecimal::add);}
- private View tenderView(DraftOrder order,PaymentAttempt a,boolean supervisor){return new View(order.id(),a.id(),a.method(),a.state(),a.amount(),a.merchant(),false,"Only confirmed applied amounts count toward the bill.",terminalPolicy(order).enabled(),order.status(),order.cashier(),a.reference(),a.reviewer(),a.reviewedAt(),a.evidence(),a.paymentMode(),a.collectedBy(),a.collectedAt(),a.orderTotal(),a.checkoutUrl(),false,a.currency(),supervisor?a.reason():null);}
+ private View tenderView(DraftOrder order,PaymentAttempt a,boolean supervisor){return new View(order.id(),a.id(),a.method(),a.state(),a.amount(),a.merchant(),false,"Only confirmed applied amounts count toward the bill.",terminalPolicy(order).enabled(),order.status(),order.cashier(),a.reference(),a.reviewer(),a.reviewedAt(),a.evidence(),a.paymentMode(),a.collectedBy(),a.collectedAt(),a.orderTotal(),a.checkoutUrl(),false,a.currency(),supervisor?com.saumya.pos.shared.PosDiagnosticText.mask(a.reason()):null);}
  private TenderSummary summary(DraftOrder order){
   var policy=terminalPolicy(order);
   var methods=new ArrayList<>(List.of("CASH"));

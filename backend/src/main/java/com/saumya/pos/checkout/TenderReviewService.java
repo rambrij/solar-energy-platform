@@ -15,8 +15,8 @@ public class TenderReviewService {
   try{return payments.finalizeVerified(username,order,request.attemptId());}
   catch(ResponseStatusException error){
    if(!error.getStatusCode().is4xxClientError())throw error;
-   log.warn("Tender evidence is confirmed but order finalization is blocked for order={} status={} reason={}",
-       order,error.getStatusCode().value(),error.getReason());
+   log.warn("Tender evidence is confirmed but order finalization is blocked for order={} status={}",
+       evidence.orderId(),error.getStatusCode().value());
    return evidence;
   }
  }

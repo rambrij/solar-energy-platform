@@ -27,6 +27,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest(properties={"spring.datasource.url=${TEST_DB_URL:jdbc:h2:mem:pos;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1}","spring.datasource.username=${TEST_DB_USER:sa}","spring.datasource.password=${TEST_DB_PASSWORD:}","checkout.cleanup-enabled=false","marketplace.multi-vendor-test-fixtures=true"})
 @AutoConfigureMockMvc
+@org.springframework.boot.test.autoconfigure.actuate.observability.AutoConfigureObservability
 @org.springframework.test.context.ActiveProfiles("test")
 @org.springframework.test.context.TestPropertySource(properties={"payments.mock-payment-enabled=true","management.health.mail.enabled=false"})
 @org.springframework.test.context.TestExecutionListeners(listeners=org.springframework.test.context.support.DependencyInjectionTestExecutionListener.class,inheritListeners=false)
@@ -1082,6 +1083,11 @@ class PosTest {
  @org.junit.jupiter.params.provider.CsvSource({"CARD,CONFIRM","UPI,FAIL"})
  void terminalAuditRecordsScopedTenderTransitions(String method,String decision) throws Exception {
   PosTerminalAuditScenario.verify(this,method,decision);
+ }
+ @Test
+ @org.junit.jupiter.api.extension.ExtendWith(org.springframework.boot.test.system.OutputCaptureExtension.class)
+ void posDiagnosticsMaskBuyerIdentifiersAndExcludeCardData(org.springframework.boot.test.system.CapturedOutput logs) throws Exception {
+  PosDiagnosticPrivacyScenario.verify(this,logs);
  }
  @Test void terminalReviewApiRequiresIndependentPermissionCsrfAndSafeEvidence() throws Exception {
   enableTerminal();var draft=as("alice", () -> checkout.pos("alice","terminal-review-api",posDraft()));var attempt=terminal("alice",draft.id(),"CARD");String path="/api/v1/vendor/pos/payments/review/"+draft.id();String body="{\"attemptId\":\""+attempt.attemptId()+"\",\"decision\":\"CONFIRM\",\"reference\":\"terminal-123\",\"evidence\":\"proof-123\",\"reason\":\"Verified original vendor account and full amount\"}";

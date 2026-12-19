@@ -448,7 +448,7 @@ public class PosService {
         String closeRequest=requestId==null?UUID.randomUUID().toString():requestId;
         db.update("UPDATE pos_sessions SET state=?,expected_cash=?,counted_cash=?,cash_variance=?,variance_reason=?,close_request_id=?,close_requested_at=CURRENT_TIMESTAMP,reviewed_by=NULL,review_reason=NULL,reviewed_at=NULL,closed_at=CASE WHEN ?='CLOSED' THEN CURRENT_TIMESTAMP ELSE NULL END WHERE tenant_id=? AND id=?",
             state,expected,counted,variance,normalized,closeRequest,state,s.tenant,id);
-        writeAudit(s,state.equals("CLOSED")?"SESSION_CLOSE":"SHIFT_VARIANCE_SUBMIT",id,id,
+        audit(s,state.equals("CLOSED")?"SESSION_CLOSE":"SHIFT_VARIANCE_SUBMIT",id,id,
             shift.get("register_id").toString(),counted,normalized==null?"Drawer count matched expected cash":normalized,
             closeRequest,"OPEN",state);
         return closeStatus(s,id);
@@ -490,7 +490,7 @@ public class PosService {
             db.update("UPDATE pos_sessions SET state='OPEN',expected_cash=NULL,counted_cash=NULL,cash_variance=NULL,variance_reason=NULL,close_request_id=NULL,close_requested_at=NULL,reviewed_by=?,review_reason=?,reviewed_at=CURRENT_TIMESTAMP WHERE tenant_id=? AND id=?",s.cashier,normalized,s.tenant,id);
         }
         boolean approved=action==ReviewAction.APPROVE;
-        writeAudit(s,approved?"SHIFT_VARIANCE_APPROVE":"SHIFT_VARIANCE_RETURN",id,id,
+        audit(s,approved?"SHIFT_VARIANCE_APPROVE":"SHIFT_VARIANCE_RETURN",id,id,
             shift.get("register_id").toString(),(BigDecimal)shift.get("counted_cash"),normalized,
             requestId,"CLOSING",approved?"CLOSED":"OPEN");
         return one("SELECT * FROM pos_shift_reviews WHERE tenant_id=? AND session_id=? AND close_request_id=?",s.tenant,id,requestId);
@@ -524,7 +524,7 @@ public class PosService {
         db.update("INSERT INTO pos_cash_movements(id,tenant_id,branch_id,cashier,session_id,movement_type,amount,reason,idempotency_key) VALUES(?,?,?,?,?,?,?,?,?)",
             id,s.tenant,s.branch,s.cashier,sessionId,request.type().name(),request.amount(),reason,key);
         BigDecimal after=cashIn?before.add(request.amount()):before.subtract(request.amount());
-        writeAudit(s,request.type().name(),id,sessionId,shift.get("register_id").toString(),
+        audit(s,request.type().name(),id,sessionId,shift.get("register_id").toString(),
             request.amount(),reason,key,before.toPlainString(),after.toPlainString());
         return movement(s,sessionId,id);
     }
@@ -613,10 +613,10 @@ public class PosService {
         // Terminal evidence is owned by checkout. Retail audit writes intentionally
         // do not query checkout tables; checkout passes evidence through its own
         // boundary when an operation needs to record it.
-        writeAudit(s,action,id,session,null,amount,reason,UUID.randomUUID().toString(),before,action);
+        audit(s,action,id,session,null,amount,reason,UUID.randomUUID().toString(),before,action);
     }
 
-    private void writeAudit(Scope s,String action,String id,String session,String terminal,BigDecimal amount,
+    private void audit(Scope s,String action,String id,String session,String terminal,BigDecimal amount,
             String reason,String correlation,String before,String after) {
         db.update(
                 """

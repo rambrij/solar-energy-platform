@@ -7961,7 +7961,7 @@ class ServiceBoundaryMethodInventoryTest {
             "retail.requireAssignedRegisterScope(current,\"POS_RECEIPT_REPRINT\")", method);
         int receiptRead = implementation.indexOf("var receipt=receipt(current,id)", method);
         int auditWrite = implementation.indexOf(
-            "retail.draftAudit(current,\"RECEIPT_REPRINT\",id,reason)", method);
+            "retail.draftAudit(current,\"RECEIPT_REPRINT\",id,new PosService.DraftAuditEvidence(reason))", method);
         assertThat(method).isGreaterThanOrEqualTo(0);
         assertThat(authorize).isGreaterThan(method);
         assertThat(register).isGreaterThan(authorize);

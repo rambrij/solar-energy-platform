@@ -47,7 +47,7 @@ public class CheckoutReceiptService {
   retail.requireAssignedRegisterScope(current,"POS_RECEIPT_REPRINT");
   if(requested==null||requested.tenant()!=current.tenant()||requested.branch()!=current.branch())throw missing();
   var receipt=receipt(current,id);
-  retail.draftAudit(current,"RECEIPT_REPRINT",id,reason);
+  retail.draftAudit(current,"RECEIPT_REPRINT",id,new PosService.DraftAuditEvidence(reason));
   receipt.put("copy",true);return receipt;
  }
 }

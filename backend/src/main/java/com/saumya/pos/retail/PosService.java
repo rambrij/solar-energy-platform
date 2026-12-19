@@ -134,7 +134,8 @@ public class PosService {
         requireCapacityForAnotherShift(s);
         String id=UUID.randomUUID().toString();
         insertOpenSession(s,id,request.registerId,request.openingFloat);
-        audit(s,"SESSION_OPEN",id);
+        audit(s,"SESSION_OPEN",id,id,Long.toString(request.registerId()),request.openingFloat(),
+            "Opened register",id,null,"OPEN");
         return Map.of("id",id);
     }
 
@@ -176,7 +177,7 @@ public class PosService {
         insertOpenSession(s,id,register,request.openingFloat());
         db.update("INSERT INTO vendor_access_audit_events(tenant_id,actor_username,resource_type,resource_id,action,reason,correlation_id) VALUES(?,?,?,?,?,?,?)",
             s.tenant(),s.cashier(),"POS_SESSION",id,"SESSION_REOPENED",reason,correlation);
-        audit(s,"SESSION_REOPEN",id);
+        audit(s,"SESSION_REOPEN",id,id,Long.toString(register),request.openingFloat(),reason,correlation,"CLOSED","OPEN");
         return Map.of("id",id,"previousSessionId",previousSessionId);
     }
 
@@ -349,16 +350,23 @@ public class PosService {
     }
     @Transactional(propagation=org.springframework.transaction.annotation.Propagation.MANDATORY)
     public void draftAudit(Scope s,String action,String id){
+        if("RECEIPT_REPRINT".equals(action))
+            throw new ResponseStatusException(BAD_REQUEST,"Receipt copy reason required");
+        authorizeDraftAudit(s,action);
+        audit(s,action,id);
+    }
+
+    private void authorizeDraftAudit(Scope s,String action){
         if("TENDER_RECORD".equals(action)){
             authorize(s,s.cashier(),"POS_SALE_CREATE");
             var context=authContext.current();
             if(!context.hasAnyPermission("POS_TENDER_CASH_RECORD","POS_TENDER_EXTERNAL_RECORD"))
                 throw new ResponseStatusException(FORBIDDEN,"Tender recording permission required");
-            audit(s,action,id);return;
+            return;
         }
         if("SALE_COMPLETE".equals(action)||"INVOICE_ISSUE".equals(action)){
             authorizeInternalScope(s,"POS_SALE_CREATE","POS_TENDER_MANUAL_VERIFY");
-            audit(s,action,id);return;
+            return;
         }
         String permission=switch(action){
             case "DRAFT_RESERVE","CUSTOMER_ASSOCIATION_REQUEST"->"POS_SALE_CREATE";
@@ -366,19 +374,25 @@ public class PosService {
             case "BUYER_SNAPSHOT_VIEW"->"POS_RECEIPT_VIEW";
             case "REGISTER_CREATE"->"POS_SETTINGS_MANAGE";
             case "DISCOUNT_POLICY_UPDATE"->"POS_DISCOUNT_OVERRIDE";
-            case "TERMINAL_TENDER_UNKNOWN"->"POS_TENDER_EXTERNAL_RECORD";
+            case "TERMINAL_TENDER_UNKNOWN","TERMINAL_PROVIDER_RECONCILE"->"POS_TENDER_EXTERNAL_RECORD";
+            case "RECEIPT_REPRINT"->"POS_RECEIPT_REPRINT";
             case "TERMINAL_TENDER_CONFIRM","TERMINAL_TENDER_FAIL"->"POS_TENDER_MANUAL_VERIFY";
             default->throw new ResponseStatusException(FORBIDDEN,"Unsupported POS audit action");
         };
-        authorize(s,s.cashier(),permission);audit(s,action,id);
+        authorize(s,s.cashier(),permission);
     }
+    public record DraftAuditEvidence(String reason,String reference,BigDecimal amount,
+            String correlationId,String before,String after) {
+        public DraftAuditEvidence(String reason){this(reason,null,null,null,null,null);}
+    }
+
     @Transactional(propagation=org.springframework.transaction.annotation.Propagation.MANDATORY)
-    public void draftAudit(Scope s,String action,String id,String reason){
-        if(!"RECEIPT_REPRINT".equals(action))throw new ResponseStatusException(FORBIDDEN,"Unsupported POS audit action");
-        authorize(s,s.cashier(),"POS_RECEIPT_REPRINT");
-        if(reason==null||reason.isBlank()||reason.length()>250||reason.codePoints().anyMatch(Character::isISOControl))
-            throw new ResponseStatusException(BAD_REQUEST,"Receipt copy reason required (1-250 plain characters)");
-        audit(s,action,id,reason.strip());
+    public void draftAudit(Scope s,String action,String id,DraftAuditEvidence evidence){
+        authorizeDraftAudit(s,action);
+        String reason=evidence.reason();
+        if(reason==null||reason.isBlank()||reason.length()>250||("RECEIPT_REPRINT".equals(action)&&reason.codePoints().anyMatch(Character::isISOControl)))
+            throw new ResponseStatusException(BAD_REQUEST,"POS audit reason required (1-250 plain characters)");
+        audit(s,action,id,evidence);
     }
     @Transactional(propagation=org.springframework.transaction.annotation.Propagation.MANDATORY)
     public void customerDraftAudit(long tenant,long branch,long customer,String action,String id){
@@ -594,26 +608,35 @@ public class PosService {
     }
     
     private void audit(Scope s, String action, String id) {
-        audit(s, action, id, "POS action: " + action);
+        audit(s, action, id, new DraftAuditEvidence("POS action: " + action));
     }
 
-    private void audit(Scope s, String action, String id, String reason) {
+    private void audit(Scope s, String action, String id, DraftAuditEvidence evidence) {
         var order = db.queryForList(
                 """
-                        SELECT branch_id,session_id,total,status FROM orders WHERE tenant_id=? AND id=?
-                        """, s.tenant, id
+                        SELECT session_id,total,status FROM orders
+                        WHERE tenant_id=? AND id=? AND (branch_id=? OR (branch_id IS NULL AND stock_branch_id=?))
+                        """, s.tenant, id, s.branch, s.branch
         ).stream().findFirst().orElse(null);
-        String session = order == null ? ( db.queryForList(
-                "SELECT id,state FROM pos_sessions WHERE tenant_id=? AND branch_id=? AND id=?",
-                s.tenant, s.branch, id
-        ).stream().findFirst().map(row -> id).orElse(null) )
-                : (String) order.get("session_id");
-        BigDecimal amount = order == null ? null : (BigDecimal) order.get("total");
-        String before = order == null ? null : (String) order.get("status");
-        // Terminal evidence is owned by checkout. Retail audit writes intentionally
-        // do not query checkout tables; checkout passes evidence through its own
-        // boundary when an operation needs to record it.
-        audit(s,action,id,session,null,amount,reason,UUID.randomUUID().toString(),before,action);
+        String sessionId=order==null?id:(String)order.get("session_id");
+        var session=db.queryForList(
+            "SELECT id,register_id,state FROM pos_sessions WHERE tenant_id=? AND branch_id=? AND id=?",
+            s.tenant,s.branch,sessionId).stream().findFirst().orElse(null);
+        String state=order!=null?(String)order.get("status"):session!=null?(String)session.get("state"):null;
+        String before=switch(action){
+            case "DRAFT_RESERVE"->null;
+            case "SALE_COMPLETE","DRAFT_CANCEL"->"DRAFT";
+            default->state;
+        };
+        String reference=evidence.reference()!=null?evidence.reference():session==null?null:session.get("register_id").toString();
+        BigDecimal amount=evidence.amount()!=null?evidence.amount():order==null?null:(BigDecimal)order.get("total");
+        String after=switch(action){
+            case "SALE_COMPLETE","INVOICE_ISSUE"->"PAID";
+            default->state;
+        };
+        audit(s,action,id,session==null?null:sessionId,reference,amount,evidence.reason().strip(),
+            evidence.correlationId()==null?UUID.randomUUID().toString():evidence.correlationId(),
+            evidence.before()==null?before:evidence.before(),evidence.after()==null?after:evidence.after());
     }
 
     private void audit(Scope s,String action,String id,String session,String terminal,BigDecimal amount,

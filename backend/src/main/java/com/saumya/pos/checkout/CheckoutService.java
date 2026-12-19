@@ -422,7 +422,7 @@ public class CheckoutService {
         var order = orders.lock(s.tenant(), id).orElseThrow(this::missing);
         owned(s, order);
         if ("DRAFT".equals(order.status())) retail.requireOpen(s,order.session());
-        if (cancel(order, reason)) retail.draftAudit(s, "DRAFT_CANCEL", id);
+        if (cancel(order, reason)) retail.draftAudit(s, "DRAFT_CANCEL", id,new PosService.DraftAuditEvidence(reason));
         return view(order);
     }
     private boolean cancel(DraftOrder order,String reason){if(unresolvedTerminal(order))conflict("Reconcile the terminal payment before cancelling or releasing stock");if("PAID".equals(order.status()))conflict("Paid sales require the return/refund workflow");if("DRAFT".equals(order.status())){stock.release(order.tenant(),order.id());buyers.discardUnpaid(order.tenant(),order.id());order.cancel(reason.strip(),clock.instant());orders.flush();posState(order);return true;}return false;}

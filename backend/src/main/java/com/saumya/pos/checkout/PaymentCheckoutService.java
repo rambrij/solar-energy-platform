@@ -85,7 +85,7 @@ public class PaymentCheckoutService {
    if(request.providerReference()!=null)attempt.recordTerminalReference(request.providerReference());
    attempt.command(key,hash);
   }
-  attempts.saveAndFlush(attempt);if("CASH".equals(attempt.method()))events.publishEvent(new com.saumya.pos.shared.CashTenderRecorded(attempt.id(),order.tenant(),order.branch(),order.session(),id,attempt.cash(),attempt.change()));retail.draftAudit(new PosService.Scope(order.tenant(),order.branch(),username),"TENDER_RECORD",id);
+  attempts.saveAndFlush(attempt);if("CASH".equals(attempt.method()))events.publishEvent(new com.saumya.pos.shared.CashTenderRecorded(attempt.id(),order.tenant(),order.branch(),order.session(),id,attempt.cash(),attempt.change()));auditTender(scope,order,attempt,"TENDER_RECORD","NOT_RECORDED","Recorded "+attempt.method()+" tender");
   if("CASH".equals(request.method())&&collected(order).compareTo(order.total())==0)complete(order,attempt,false);
   return summary(order);
  }
@@ -347,9 +347,10 @@ public class PaymentCheckoutService {
         if ("PENDING_VERIFICATION".equals(a.state())) {
             if (!"DRAFT".equals(order.status())) conflict("Only an unresolved draft tender can be marked unknown");
             retail.requireOpenForTender(new PosService.Scope(order.tenant(), order.branch(), username), order.session(), "POS_TENDER_EXTERNAL_RECORD");
+            String before=a.state();
             a.unknown();
             attempts.flush();
-            retail.draftAudit(new PosService.Scope(order.tenant(), order.branch(), username), "TERMINAL_TENDER_UNKNOWN", id);
+            auditTender(scope,order,a,"TERMINAL_TENDER_UNKNOWN",before,"Terminal outcome unknown");
         }
         return tenderView(order, a, false);
     }
@@ -363,6 +364,7 @@ public class PaymentCheckoutService {
   if (!attempt.terminal() || !attempt.unresolved())
    throw new ResponseStatusException(CONFLICT, "Only an unresolved terminal tender can be reconciled");
   var status = terminalVerifier.verify(attempt, id);
+  String before=attempt.state();
   String reviewer = "system:provider:" + status.providerKey();
   if (status.state() == PosTerminalPaymentGateway.State.UNKNOWN) {
    attempt.unknown();
@@ -376,7 +378,7 @@ public class PaymentCheckoutService {
    }
   }
   attempts.flush();
-  retail.draftAudit(scope, "TERMINAL_PROVIDER_RECONCILE", id);
+  auditTender(scope,order,attempt,"TERMINAL_PROVIDER_RECONCILE",before,"Authenticated provider status");
   if ("CONFIRMED".equals(attempt.state()) && collected(order).compareTo(order.total()) == 0 && "DRAFT".equals(order.status())) {
    payable(order, true);
    complete(order, attempt, false);
@@ -424,6 +426,11 @@ public class PaymentCheckoutService {
   }
   return tenderView(order,a,true);
  }
+ private void auditTender(PosService.Scope scope,DraftOrder order,PaymentAttempt attempt,String action,String before,String reason){
+  retail.draftAudit(scope,action,order.id(),new PosService.DraftAuditEvidence(
+      reason,attempt.reference(),attempt.amount(),attempt.id(),before,attempt.state()));
+ }
+
  public record Review(String attemptId,String decision,String reference,String evidence,String reason){}
  
  public View verifyEvidence(String username, String id, Review request) {
@@ -438,8 +445,11 @@ public class PaymentCheckoutService {
   if(a.amount().compareTo(order.total())>0)conflict("Tender amount does not match the original order");
   if(!a.unresolved()){if(username.equals(a.reviewer())&&reference.equals(a.reference())&&evidence.equals(a.evidence())&&reason.equals(a.reason())&&(("CONFIRM".equals(request.decision())&&"CONFIRMED".equals(a.state()))||("FAIL".equals(request.decision())&&"FAILED".equals(a.state()))))return tenderView(order,a,true);conflict("Tender already has another verification decision");}
   if(!"DRAFT".equals(order.status()))conflict("Tender does not belong to an unresolved draft");
+  String before=a.state();
   if("CONFIRM".equals(request.decision())){a.review(username,request.decision(),reference,evidence,reason,clock.instant().truncatedTo(java.time.temporal.ChronoUnit.SECONDS));}
   else{a.review(username,request.decision(),reference,evidence,reason,clock.instant().truncatedTo(java.time.temporal.ChronoUnit.SECONDS));if(collected(order).signum()==0){stock.release(order.tenant(),id);order.cancel("Terminal payment verified failed: "+reason.substring(0,Math.min(210,reason.length())),clock.instant());orders.flush();}}
-  attempts.flush();retail.draftAudit(scope,"CONFIRM".equals(request.decision())?"TERMINAL_TENDER_CONFIRM":"TERMINAL_TENDER_FAIL",id);return tenderView(order,a,true);
+  attempts.flush();
+  auditTender(scope,order,a,"CONFIRM".equals(request.decision())?"TERMINAL_TENDER_CONFIRM":"TERMINAL_TENDER_FAIL",before,reason);
+  return tenderView(order,a,true);
  }
 }

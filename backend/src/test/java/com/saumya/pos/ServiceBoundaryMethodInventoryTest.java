@@ -8625,9 +8625,9 @@ class ServiceBoundaryMethodInventoryTest {
         int selectorDisclaimer = -1;
         for (int i = 0; i < matrixLines.size(); i++) {
             String line = matrixLines.get(i);
-            if (line.contains("Persisted selector evidence matrix")) selectorStart = i;
-            if (line.startsWith("| 87 |")) selectorRow = i;
-            if (line.startsWith("**What these tests do not prove:**")) selectorDisclaimer = i;
+            if (selectorStart < 0 && line.contains("Persisted selector evidence matrix")) selectorStart = i;
+            if (selectorRow < 0 && line.startsWith("| 87 |")) selectorRow = i;
+            if (selectorDisclaimer < 0 && line.startsWith("**What these tests do not prove:**")) selectorDisclaimer = i;
         }
         assertThat(selectorStart).isGreaterThanOrEqualTo(0);
         assertThat(selectorRow).isGreaterThan(selectorStart);

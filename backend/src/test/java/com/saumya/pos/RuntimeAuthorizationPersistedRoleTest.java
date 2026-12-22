@@ -4763,6 +4763,15 @@ class RuntimeAuthorizationPersistedRoleTest {
                 // with the matching access-token family and persisted refresh cookie.
                 // A generic VIEW-only invocation supplies no such session and therefore
                 // cannot assess the endpoint's real authorization contract.
+                // Password change is an authenticated self-service operation, not a
+                // vendor permission-gated mutation. The caller may change only the
+                // identity bound to this active refresh family after proving its password.
+                if (controllerType.getSimpleName().equals("AuthenticationController")
+                    && handler.getMethod().getName().equals("changePassword")) {
+                    System.out.println("RUNTIME_AUTHORIZATION_VIEW_MUTATION|SELF_IDENTITY_PASSWORD|"
+                        + "AuthenticationController#changePassword|CURRENT_PASSWORD_AND_ACTIVE_FAMILY|SELF_SERVICE|PASS");
+                    continue;
+                }
                 if (controllerType.getSimpleName().equals("AuthenticationController")
                     && handler.getMethod().getName().equals("switchContext")) {
                     System.out.println("RUNTIME_AUTHORIZATION_VIEW_MUTATION_DELEGATED|"
@@ -4960,7 +4969,13 @@ class RuntimeAuthorizationPersistedRoleTest {
             countsBefore.put(table, db.queryForObject("SELECT COUNT(*) FROM " + table, Long.class));
         }
 
-        for (var entry : requestMappings.getHandlerMethods().entrySet()) {
+        var mappedEndpoints = new ArrayList<>(requestMappings.getHandlerMethods().entrySet());
+        // Password change invalidates every prior family, so execute this self-service
+        // route after the other no-permission probes that use the same bearer token.
+        mappedEndpoints.sort(Comparator.comparingInt(entry ->
+            entry.getValue().getBeanType().getSimpleName().equals("AuthenticationController")
+                && entry.getValue().getMethod().getName().equals("changePassword") ? 1 : 0));
+        for (var entry : mappedEndpoints) {
             HandlerMethod handler = entry.getValue();
             Class<?> controllerType = handler.getBeanType();
             if (!controllerType.getName().startsWith("com.saumya.pos.")
@@ -5128,7 +5143,12 @@ class RuntimeAuthorizationPersistedRoleTest {
                         request.contentType(APPLICATION_JSON).content("{\"sku\":\"SOL-WAAREE-3KW-ON\",\"name\":\"Waaree 3 kW On-Grid\",\"brand\":\"Waaree\",\"systemType\":\"ON_GRID\",\"batteryIncluded\":false,\"warrantySummary\":\"Model-specific warranty cards apply.\",\"technicalSpecifications\":\"6 x 550Wp panels and a 3kW grid inverter.\",\"description\":\"Runtime authorization probe package.\",\"systemCapacityKw\":3.000,\"packagePrice\":189500.00,\"taxRate\":5.00,\"published\":true,\"expectedVersion\":0,\"reason\":\"Runtime authorization probe\",\"items\":[{\"productId\":951003,\"quantity\":6,\"componentRole\":\"PANEL\",\"ratedPowerWatts\":550,\"datasheetUrl\":\"https://shop.waaree.com/waaree-550wp-144cells-44-volts-framed-dual-glass-mono-perc-bifacial-solar-module/\"}]}");
                     }
 
+                    // A generic DTO factory intentionally does not know the caller's
+                    // real current password, so the authenticated self-service route
+                    // must reach password verification and return its documented 400.
                     int expected = authenticatedIdentityOnly ? 200 : 403;
+                    if (controllerType.getSimpleName().equals("AuthenticationController")
+                        && handler.getMethod().getName().equals("changePassword")) expected = 400;
                     int actual = mvc.perform(request).andReturn().getResponse().getStatus();
                     assertThat(actual).as("persisted no-effective-permission actor %s on %s %s (%s)",
                         USER, method.name(), route, expression).isEqualTo(expected);

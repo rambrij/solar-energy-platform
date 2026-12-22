@@ -255,7 +255,7 @@ class ServiceBoundaryMethodInventoryTest {
             .as("§4 must reconcile every SVC/EVID component row with §9")
             .containsExactlyInAnyOrderEntriesOf(expectedComponents);
 
-        // Check all 414 crosswalk entries by their exact component and evidence
+        // Check all 416 crosswalk entries by their exact component and evidence
         // IDs, not merely by row count and method name.
         Map<String, String> actualMethods = new LinkedHashMap<>();
         var rowPattern = java.util.regex.Pattern.compile(
@@ -278,10 +278,10 @@ class ServiceBoundaryMethodInventoryTest {
 
         assertThat(expectedMethodCount).isEqualTo(416);
         assertThat(expectedMethods)
-            .as("§9 must contain exactly 414 public method entries")
-            .hasSize(414);
+            .as("§9 must contain exactly 416 public method entries")
+            .hasSize(416);
         assertThat(actualMethods)
-            .as("§5 must map all 414 methods to the correct SVC/EVID pair")
+            .as("§5 must map all 416 methods to the correct SVC/EVID pair")
             .hasSize(414)
             .containsExactlyInAnyOrderEntriesOf(expectedMethods);
     }

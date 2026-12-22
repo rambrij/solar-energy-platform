@@ -29,6 +29,7 @@ public class RefreshSession {
  public String family(){return family;}
  public Instant expires(){return expires;}
  public boolean spent(){return revoked||used!=null;}
+ public boolean consumed(){return used!=null;}
  public boolean mfaVerified(){return mfaVerified;}
  public String actorType(){return actorType;}
  public Long tenantId(){return tenantId;}

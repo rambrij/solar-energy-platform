@@ -25,6 +25,7 @@ public class AuthenticationController {
  }
  public record ContextSelection(@NotNull AuthenticationService.ActorType actorType,@Positive Long tenantId) {}
  public record VerificationToken(@NotBlank @Pattern(regexp="[A-Za-z0-9_-]{43}") String token) {}
+ public record PasswordChange(@NotBlank @Size(max=72) String currentPassword,@NotBlank @Size(min=12,max=72) String newPassword) {}
  public record VerificationEmail(@NotBlank @Email @Size(max=100) String email) {}
  private ResponseCookie cookie(String value,Duration age) {
   return ResponseCookie.from("solar-refresh",value).httpOnly(true).secure(secure).sameSite("Strict").path("/api/v1/auth").maxAge(age).build();
@@ -61,6 +62,10 @@ public class AuthenticationController {
  }
  @PostMapping("/refresh") @PreAuthorize("permitAll()")
  public Object refresh(@CookieValue(name="solar-refresh",required=false) String token) {return response(service.refresh(token));}
+ @PostMapping("/password/change") @PreAuthorize("isAuthenticated()")
+ public Object changePassword(java.security.Principal actor,@Valid @RequestBody PasswordChange request) {
+  return response(service.changePassword(actor.getName(),request.currentPassword(),request.newPassword()));
+ }
  @PostMapping("/context") @PreAuthorize("isAuthenticated()")
  public Object switchContext(java.security.Principal actor,@CookieValue(name="solar-refresh",required=false) String token,
    @Valid @RequestBody ContextSelection selection) {

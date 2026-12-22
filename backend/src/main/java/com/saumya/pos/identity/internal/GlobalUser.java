@@ -37,6 +37,7 @@ public class GlobalUser {
     }
     public void activate(String passwordHash){this.password=passwordHash;this.enabled=true;this.emailVerified=true;}
     public void verifyEmail(){this.emailVerified=true;}
+    public void changePassword(String passwordHash){if(passwordHash==null||passwordHash.isBlank())throw new IllegalArgumentException("Password hash required");this.password=passwordHash;}
     public void enrollPlatformMfa(String encryptedSecret,Instant now,long counter){
         if(encryptedSecret==null||encryptedSecret.isBlank()||now==null||counter<0)throw new IllegalArgumentException("Valid platform MFA material required");
         this.platformMfaSecretEnc=encryptedSecret;this.platformMfaEnrolledAt=now;this.platformMfaLastCounter=counter;

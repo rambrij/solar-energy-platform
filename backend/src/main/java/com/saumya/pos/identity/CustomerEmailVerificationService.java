@@ -13,6 +13,7 @@ import java.util.HexFormat;
 import java.util.Locale;
 import java.util.Optional;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.mail.MailException;
 import org.springframework.mail.SimpleMailMessage;
@@ -30,6 +31,7 @@ import org.springframework.web.server.ResponseStatusException;
  private final JavaMailSender mail;
  private final Clock clock;
  private final String publicUrl,from;
+ @Autowired(required=false) private IdentitySecurityEventRepository securityEvents;
  public CustomerEmailVerificationService(IdentityEmailVerificationTokenRepository tokens,GlobalUserRepository users,
   CustomerRepository customers,JavaMailSender mail,Clock clock,
   @Value("${app.public-url:http://localhost:8080}") String publicUrl,
@@ -64,6 +66,7 @@ import org.springframework.web.server.ResponseStatusException;
   if(!user.enabled()||customers.profileCount(user.username())==0||token.cancelledAt()!=null)throw unavailable();
   if(token.consumedAt()!=null){if(user.emailVerified())return;throw unavailable();}
   if(!token.usableAt(now))throw unavailable();token.consume(now);user.verifyEmail();
+  if(securityEvents!=null)securityEvents.saveAndFlush(new IdentitySecurityEvent(null,user.username(),"SYSTEM","EMAIL_VERIFIED",0,null,"GLOBAL_IDENTITY",user.username(),null,now));
  }
  private Issued issue(GlobalUser user){
   String raw=randomToken();Instant now=clock.instant();

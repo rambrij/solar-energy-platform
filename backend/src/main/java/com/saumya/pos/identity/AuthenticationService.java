@@ -63,6 +63,9 @@ public class AuthenticationService {
  private String normalize(String username){return username==null?"":username.strip().toLowerCase(Locale.ROOT);}
  private String hash(String token){try{return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(token.getBytes(StandardCharsets.UTF_8)));}catch(NoSuchAlgorithmException e){throw new IllegalStateException(e);}}
  private String random(){byte[] bytes=new byte[32];new SecureRandom().nextBytes(bytes);return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);}
+ private void audit(String actorUsername,String subjectUsername,String actorType,String action,Long tenantId,int revokedCount,String resourceType,String resourceId,String reason){
+  if(securityEvents!=null){String type=Set.of("SYSTEM","CUSTOMER","VENDOR","PLATFORM").contains(actorType)?actorType:"SYSTEM";securityEvents.saveAndFlush(new IdentitySecurityEvent(actorUsername,subjectUsername,type,action,revokedCount,tenantId,resourceType,resourceId,reason,clock.instant()));}
+ }
 
  /** Resolve exactly one actor. Customer and vendor grants are never combined. */
  private Account account(String username,boolean mfaVerified,ActorType requested,Long requestedTenant) {
@@ -112,6 +115,7 @@ public class AuthenticationService {
   String refresh=random();
   sessions.saveAndFlush(new RefreshSession(hash(refresh),account.username(),family,
     clock.instant().plusSeconds(604800),mfaVerified,account.actorType().name(),account.tenantId(),account.membershipId()));
+  audit(account.username(),account.username(),account.actorType().name(),"SESSION_ISSUED",account.tenantId(),0,"SESSION_FAMILY",null,null);
   return new Session(jwt.issue(account.username(),family,account.actorType(),account.tenantId(),account.membershipId()),300,account,refresh);
  }
  private Session issue(String username,String family,boolean mfaVerified,ActorType actorType,Long tenantId) {
@@ -154,6 +158,7 @@ public class AuthenticationService {
   long id=counter.allocate();
   GlobalUser user=users.saveAndFlush(new GlobalUser(id,normalized,passwords.encode(password),true,false));
   customers.saveAndFlush(new CustomerProfile(id,id));
+  audit(null,normalized,"SYSTEM","ACCOUNT_REGISTERED",null,0,"GLOBAL_IDENTITY",normalized,"Customer self-registration");
   emailVerification.sendInitial(user);
   return new RegistrationResult(true);
  }
@@ -168,7 +173,12 @@ public class AuthenticationService {
  public Session refresh(String token) {
   if(token==null||!token.matches("[A-Za-z0-9_-]{43}"))throw denied();
   var current=sessions.locked(hash(token)).orElseThrow(this::denied);
-  if(current.spent()||!current.expires().isAfter(clock.instant())){sessions.revoke(current.family());throw denied();}
+  if(current.spent()||!current.expires().isAfter(clock.instant())){
+   int revoked=sessions.revoke(current.family());
+   if(current.consumed())audit(current.username(),current.username(),current.actorType(),"REFRESH_TOKEN_REUSE_DETECTED",current.tenantId(),revoked,"SESSION_FAMILY",null,"A previously consumed refresh credential was presented again");
+   else audit(current.username(),current.username(),current.actorType(),"REFRESH_TOKEN_REJECTED",current.tenantId(),revoked,"SESSION_FAMILY",null,"A revoked or expired refresh credential was presented");
+   throw denied();
+  }
   var user=users.findByUsername(current.username()).filter(u->u.enabled()&&u.emailVerified());
   if(user.isEmpty()){sessions.revoke(current.family());throw denied();}
 
@@ -182,6 +192,33 @@ public class AuthenticationService {
 
   current.consume(clock.instant());
   return issue(active,current.family(),current.mfaVerified());
+ }
+
+ @Transactional(noRollbackFor=ResponseStatusException.class)
+ public Session changePassword(String username,String currentPassword,String newPassword) {
+  var auth=SecurityContextHolder.getContext().getAuthentication();
+  if(auth==null||!auth.isAuthenticated()||!Objects.equals(normalize(username),normalize(auth.getName()))
+      ||!(auth.getDetails() instanceof ActorSessionDetails active))throw denied();
+  if(newPassword==null||newPassword.length()<12||newPassword.getBytes(StandardCharsets.UTF_8).length>72)
+   throw new ResponseStatusException(BAD_REQUEST,"A password of 12 to 72 UTF-8 bytes is required");
+  var user=users.lockedByUsername(normalize(username)).orElseThrow(this::denied);
+  if(!user.enabled()||!user.emailVerified()||currentPassword==null||!passwords.matches(currentPassword,user.password()))throw denied();
+  if(passwords.matches(newPassword,user.password()))throw new ResponseStatusException(BAD_REQUEST,"Choose a password different from the current password");
+  var current=sessions.activeForFamily(active.family(),clock.instant())
+    .filter(s->Objects.equals(s.username(),user.username()))
+    .filter(s->Objects.equals(s.actorType(),active.actorType()))
+    .filter(s->Objects.equals(s.tenantId(),active.tenantId()))
+    .filter(s->Objects.equals(s.membershipId(),active.membershipId()))
+    .orElseThrow(this::denied);
+  ActorType actorType;
+  try{actorType=ActorType.valueOf(active.actorType());}catch(Exception e){throw denied();}
+  Account currentAccount=account(user.username(),current.mfaVerified(),actorType,active.tenantId());
+  if(!Objects.equals(currentAccount.membershipId(),active.membershipId()))throw denied();
+  user.changePassword(passwords.encode(newPassword));
+  int revoked=sessions.revokeByUsername(user.username());
+  Session replacement=issue(currentAccount,UUID.randomUUID().toString(),current.mfaVerified());
+  audit(user.username(),user.username(),actorType.name(),"PASSWORD_CHANGED",currentAccount.tenantId(),revoked,"GLOBAL_IDENTITY",user.username(),null);
+  return replacement;
  }
 
  /**
@@ -213,14 +250,17 @@ public class AuthenticationService {
 
   Account targetAccount=account(username,current.mfaVerified(),target,targetTenantId);
   current.consume(clock.instant());
-  sessions.revoke(current.family());
+  int revoked=sessions.revoke(current.family());
+  audit(username,username,active.actorType(),"ACTOR_CONTEXT_SWITCHED",active.tenantId(),revoked,"SESSION_FAMILY",null,"Actor context changed to "+target.name());
   return issue(targetAccount,UUID.randomUUID().toString(),false);
  }
 
  @Transactional
  public void logout(String token) {
-  if(token!=null&&token.matches("[A-Za-z0-9_-]{43}"))
-   sessions.locked(hash(token)).ifPresent(s->sessions.revoke(s.family()));
+  if(token!=null&&token.matches("[A-Za-z0-9_-]{43}"))sessions.locked(hash(token)).ifPresent(s->{
+   int revoked=sessions.revoke(s.family());
+   audit(s.username(),s.username(),s.actorType(),"LOGOUT",s.tenantId(),revoked,"SESSION_FAMILY",null,null);
+  });
  }
 
  @Transactional(readOnly=true)
@@ -275,7 +315,7 @@ public class AuthenticationService {
   if(customers.resolve(actor).isEmpty())throw denied();
   var user=users.findByUsername(actor).filter(GlobalUser::enabled).orElseThrow(this::denied);
   int revoked=sessions.revokeOtherFamilies(actor,active.family(),clock.instant());
-  securityEvents.saveAndFlush(new IdentitySecurityEvent(user.id(),"CUSTOMER","CUSTOMER_OTHER_SESSIONS_REVOKED",revoked,clock.instant()));
+  audit(actor,actor,"CUSTOMER","OTHER_SESSIONS_REVOKED",null,revoked,"SESSION_FAMILY",null,null);
   return revoked;
  }
 

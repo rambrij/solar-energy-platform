@@ -26,6 +26,7 @@ public class IdentityProvisioningServiceImpl implements IdentityProvisioningServ
     private final GlobalUserRepository users;private final IdentitySequenceRepository sequences;
     private final IdentityInvitationRepository invitations;private final PlatformGrantRepository platform;private final CustomerRepository customers;
     private final PasswordEncoder passwords;private final Clock clock;private final AuthorizationContext authorization;
+    @Autowired(required=false) private IdentitySecurityEventRepository securityEvents;
     public IdentityProvisioningServiceImpl(GlobalUserRepository users,IdentitySequenceRepository sequences,
         IdentityInvitationRepository invitations,PlatformGrantRepository platform,CustomerRepository customers,
         PasswordEncoder passwords,Clock clock){this(users,sequences,invitations,platform,customers,passwords,clock,null);}
@@ -83,6 +84,7 @@ public class IdentityProvisioningServiceImpl implements IdentityProvisioningServ
         var user=users.findByUsername(invitation.username()).orElseThrow(()->new ResponseStatusException(GONE,"Invitation unavailable"));
         if(user.enabled())throw new ResponseStatusException(CONFLICT,"Account has already been activated");
         user.activate(passwords.encode(newPassword));invitation.consume(clock.instant());
+        if(securityEvents!=null)securityEvents.saveAndFlush(new IdentitySecurityEvent(null,user.username(),"SYSTEM","PASSWORD_INITIALIZED",0,null,"GLOBAL_IDENTITY",user.username(),"Vendor invitation accepted",clock.instant()));
     }
     private static String normalize(String value){String s=value==null?"":value.strip().toLowerCase(Locale.ROOT);if(s.length()>100||!s.matches("[^\\s@]+@[^\\s@]+\\.[^\\s@]+"))throw new ResponseStatusException(BAD_REQUEST,"A valid Vendor Admin email is required");return s;}
     private static String randomToken(){byte[] b=new byte[32];new SecureRandom().nextBytes(b);return Base64.getUrlEncoder().withoutPadding().encodeToString(b);}

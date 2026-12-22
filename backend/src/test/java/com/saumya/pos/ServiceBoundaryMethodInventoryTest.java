@@ -93,7 +93,7 @@ class ServiceBoundaryMethodInventoryTest {
             .mapToInt(entry -> entry.methods().size()).sum();
         assertThat(documentedPublicMethodCount)
             .as("overloaded public methods must be counted independently")
-            .isEqualTo(414);
+            .isEqualTo(416);
     }
 
     private static List<String> publicMethods(Class<?> type) {
@@ -276,7 +276,7 @@ class ServiceBoundaryMethodInventoryTest {
                 .isNull();
         }
 
-        assertThat(expectedMethodCount).isEqualTo(414);
+        assertThat(expectedMethodCount).isEqualTo(416);
         assertThat(expectedMethods)
             .as("§9 must contain exactly 414 public method entries")
             .hasSize(414);
@@ -312,7 +312,7 @@ class ServiceBoundaryMethodInventoryTest {
 
         assertThat(rowCount)
             .as("every public method crosswalk row must declare a coverage interpretation")
-            .isEqualTo(414);
+            .isEqualTo(416);
         assertThat(unverifiedCount)
             .as("every public method must have method-specific or source-backed accepted evidence; unverified shared references cannot be counted")
             .isZero();
@@ -6405,6 +6405,9 @@ class ServiceBoundaryMethodInventoryTest {
             "meRejectsAnonymousCallerBeforeIdentityLookup",
             "verifyCustomerEmailDelegatesOpaqueTokenToVerificationService",
             "resendCustomerVerificationDelegatesAddressToEnumerationSafeService",
+            "identitySecurityAuditSearchRejectsVendorBeforeRepositoryRead",
+            "identitySecurityAuditSearchRejectsPlatformWithoutAuditGrantBeforeRepositoryRead",
+            "identitySecurityAuditSearchUsesBoundedPlatformDirectoryAndNormalizesSubjectFilter",
             "verifyNoInteractions(sequence, users, customers, emailVerification)",
             "verifyNoInteractions(customers, users, sessions, securityEvents)",
             "verifyNoInteractions(users, sessions)",
@@ -6423,6 +6426,8 @@ class ServiceBoundaryMethodInventoryTest {
             "public Account me(String username)",
             "public void verifyCustomerEmail(String token){emailVerification.verify(token);}",
             "public void resendCustomerVerification(String email){emailVerification.resend(email);}",
+            "public Session changePassword(String username,String currentPassword,String newPassword)",
+            "public IdentitySecurityEventPage searchIdentitySecurityEvents(String username,int page,int size)",
             "public org.springframework.security.authentication.AbstractAuthenticationToken authenticate(");
 
         assertThat(controller).contains(
@@ -6434,7 +6439,8 @@ class ServiceBoundaryMethodInventoryTest {
             "@PostMapping(\"/context\")", "service.switchContext(actor.getName()",
             "@PostMapping(\"/logout\")", "service.logout(token)",
             "@PostMapping(\"/sessions/revoke-others\")", "service.revokeOtherSessions(actor.getName())",
-            "@GetMapping(\"/me\")", "service.me(actor.getName())");
+            "@GetMapping(\"/me\")", "service.me(actor.getName())",
+            "@PostMapping(\"/password/change\")", "service.changePassword(actor.getName(),request.currentPassword(),request.newPassword())");
         assertThat(security).contains(".jwtAuthenticationConverter(identities::authenticate)");
 
         assertThat(persistedTests).contains(
@@ -6450,12 +6456,15 @@ class ServiceBoundaryMethodInventoryTest {
         List<String> authenticationRows = matrixLines.subList(start, end).stream()
             .filter(line -> line.startsWith("| " + String.valueOf((char)96) + "AuthenticationService#"))
             .toList();
-        assertThat(authenticationRows).hasSize(12);
+        assertThat(authenticationRows).hasSize(14);
         for (String row : authenticationRows) assertThat(row).contains(gate);
         String evidenceRow = matrixLines.stream()
             .filter(line -> line.startsWith("| " + String.valueOf((char)96) + "EVID-054" + String.valueOf((char)96) + " |"))
             .findFirst().orElseThrow(() -> new AssertionError("Missing EVID-054"));
-        assertThat(evidenceRow).contains(gate);
+        assertThat(evidenceRow).contains(gate,
+            "AuthenticationPasswordChangeTest#passwordChangeRequiresCurrentPasswordRevokesOldFamiliesAndIssuesReplacementSession",
+            "AuthenticationServiceMethodBoundaryTest#identitySecurityAuditSearchRejectsVendorBeforeRepositoryRead",
+            "AuthenticationServiceMethodBoundaryTest#identitySecurityAuditSearchUsesBoundedPlatformDirectoryAndNormalizesSubjectFilter");
 
         List<String> inventoryLines = Files.readAllLines(inventory);
         String componentRow = inventoryLines.stream()

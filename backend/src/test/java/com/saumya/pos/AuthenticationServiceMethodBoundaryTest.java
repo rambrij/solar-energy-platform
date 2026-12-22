@@ -16,6 +16,7 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
+import org.springframework.data.domain.PageImpl;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -150,6 +151,40 @@ class AuthenticationServiceMethodBoundaryTest {
         expectStatus(HttpStatus.FORBIDDEN,
             () -> service.revokeOtherSessions("vendor@example.test"));
         verifyNoInteractions(customers, users, sessions, securityEvents);
+    }
+
+    @Test
+    void identitySecurityAuditSearchRejectsVendorBeforeRepositoryRead() {
+        SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken("vendor@example.test","n/a",List.of(
+            new SimpleGrantedAuthority("PLATFORM_AUDIT_VIEW"),
+            new SimpleGrantedAuthority(com.saumya.pos.security.AuthorizationContext.ACTOR_CONTEXT_VENDOR))));
+        expectStatus(HttpStatus.FORBIDDEN,()->service.searchIdentitySecurityEvents(null,0,20));
+        verifyNoInteractions(securityEvents);
+    }
+
+    @Test
+    void identitySecurityAuditSearchRejectsPlatformWithoutAuditGrantBeforeRepositoryRead() {
+        SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken("platform@example.test","n/a",List.of(
+            new SimpleGrantedAuthority("PLATFORM_IDENTITY_MANAGE"),
+            new SimpleGrantedAuthority(com.saumya.pos.security.AuthorizationContext.ACTOR_CONTEXT_PLATFORM))));
+        expectStatus(HttpStatus.FORBIDDEN,()->service.searchIdentitySecurityEvents(null,0,20));
+        verifyNoInteractions(securityEvents);
+    }
+
+    @Test
+    void identitySecurityAuditSearchUsesBoundedPlatformDirectoryAndNormalizesSubjectFilter() {
+        SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken("platform@example.test","n/a",List.of(
+            new SimpleGrantedAuthority("PLATFORM_AUDIT_VIEW"),
+            new SimpleGrantedAuthority(com.saumya.pos.security.AuthorizationContext.ACTOR_CONTEXT_PLATFORM))));
+        when(securityEvents.findBySubjectUsernameOrderByOccurredAtDescIdDesc(
+            eq("admin@example.test"),any(org.springframework.data.domain.Pageable.class)))
+            .thenReturn(new PageImpl<>(List.of()));
+        var page=service.searchIdentitySecurityEvents(" Admin@Example.Test ",0,20);
+        org.assertj.core.api.Assertions.assertThat(page.items()).isEmpty();
+        org.assertj.core.api.Assertions.assertThat(page.page()).isZero();
+        org.assertj.core.api.Assertions.assertThat(page.size()).isEqualTo(20);
+        verify(securityEvents).findBySubjectUsernameOrderByOccurredAtDescIdDesc(
+            eq("admin@example.test"),eq(org.springframework.data.domain.PageRequest.of(0,20)));
     }
 
     @Test

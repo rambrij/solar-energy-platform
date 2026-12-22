@@ -2858,15 +2858,20 @@
     },
     {
       "source": "com/saumya/pos/identity/CustomerEmailVerificationService.java",
-      "scope": "GLOBAL_IDENTITY_VERIFICATION_TOKEN",
-      "trustedSource": "Verification tokens are keyed by a one-time token hash and linked to the persisted global user ID; no tenant business rows are written.",
+      "scope": "GLOBAL_IDENTITY_VERIFICATION_AND_AUDIT",
+      "trustedSource": "Verification tokens are keyed by a one-time token hash and linked to the persisted global user ID; successful verification writes a separate identity-security audit event for that same global identity.",
       "evidence": [
         "new IdentityEmailVerificationToken(hash(raw),user.id()",
-        "tokens.saveAndFlush(token)"
+        "tokens.saveAndFlush(token)",
+        "securityEvents.saveAndFlush(new IdentitySecurityEvent(null,user.username(),\"SYSTEM\",\"EMAIL_VERIFIED\""
       ],
       "calls": [
         {
           "call": "tokens.saveAndFlush",
+          "expectedCallCount": 1
+        },
+        {
+          "call": "securityEvents.saveAndFlush",
           "expectedCallCount": 1
         }
       ]
@@ -2892,7 +2897,8 @@
       "trustedSource": "The provisioning service creates the global user by globally unique username, then issues a single-use invitation addressed to that same identity.",
       "evidence": [
         "sequences.locked()",
-        "invitations.saveAndFlush(new IdentityInvitation(hash(token),username"
+        "invitations.saveAndFlush(new IdentityInvitation(hash(token),username",
+        "securityEvents.saveAndFlush(new IdentitySecurityEvent(null,user.username(),\"SYSTEM\",\"PASSWORD_INITIALIZED\""
       ],
       "calls": [
         {
@@ -2901,6 +2907,10 @@
         },
         {
           "call": "invitations.saveAndFlush",
+          "expectedCallCount": 1
+        },
+        {
+          "call": "securityEvents.saveAndFlush",
           "expectedCallCount": 1
         }
       ]

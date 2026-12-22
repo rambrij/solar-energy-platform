@@ -11,5 +11,8 @@ public class BuyerDetailsService {
  String fingerprint(BuyerDetailsPolicy.Input input){return policy.fingerprint(input);}
  @Transactional(propagation=Propagation.MANDATORY) void capture(long tenant,String order,BuyerDetailsPolicy.Input input,boolean required){var value=policy.normalize(input,required);if(value!=null)snapshots.saveAndFlush(new BuyerSnapshot(tenant,order,value.name(),value.contact(),value.taxId(),value.address(),clock.instant()));}
  BuyerDetailsPolicy.Input snapshot(long tenant,String id){return snapshots.findById(new BuyerSnapshot.Key(tenant,id)).map(row->new BuyerDetailsPolicy.Input(row.name(),row.contact(),row.taxId(),row.address())).orElse(null);}
+ void requireInvoiceSnapshot(long tenant,String id){
+  policy.normalize(snapshot(tenant,id),true);
+ }
  @Transactional(propagation=Propagation.MANDATORY) void discardUnpaid(long tenant,String id){snapshots.deleteById(new BuyerSnapshot.Key(tenant,id));}
 }

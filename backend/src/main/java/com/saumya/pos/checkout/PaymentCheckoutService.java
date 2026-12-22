@@ -183,6 +183,9 @@ public class PaymentCheckoutService {
   if("IN_STORE".equals(order.channel())){
    if(reviewerScope==null)retail.requireOpen(new PosService.Scope(order.tenant(),order.branch(),order.cashier()),order.session());
    else retail.requireOpenForPaymentReview(reviewerScope,order.cashier(),order.session());
+   var outlet=terminalPolicy(order);
+   if(outlet.buyerDetailsRequired()&&(outlet.invoiceRequired()||order.invoiceRequested()))
+    buyers.requireInvoiceSnapshot(order.tenant(),order.id());
   }
   else if(catalogue.onlineBranch(order.tenant())!=order.stockBranch())conflict("Vendor stock location changed");
   for(var line:lines.lines(order.tenant(),order.id())){

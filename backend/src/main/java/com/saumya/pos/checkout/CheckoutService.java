@@ -446,6 +446,9 @@ public class CheckoutService {
         if(stored(order).stream().anyMatch(line->line.manualDiscount().signum()>0))
             retail.authorize(s,s.cashier(),"POS_DISCOUNT_APPLY");
         if(cash.compareTo(order.total())<0)conflict("Cash received is below amount due");
+        var config=terminalPolicies.find(s.tenant(),s.branch()).orElseThrow(this::missing);
+        if(config.buyerDetailsRequired()&&(config.invoiceRequired()||order.invoiceRequested()))
+            buyers.requireInvoiceSnapshot(s.tenant(),id);
         var expected=validateHeldLines(s,order);
         var consumed=stock.consume(s.tenant(),id);
         if(consumed.isEmpty()||!consumed.equals(expected))throw new IllegalStateException("Reservation does not match draft snapshots");

@@ -315,6 +315,9 @@ class PosTest {
   mvc.perform(get("/api/v1/vendor/pos/receipts/"+id).with(user("alice").authorities(()->"POS_VIEW"))).andExpect(status().isForbidden());assertThat(db.queryForObject("SELECT COUNT(*) FROM pos_audit WHERE action='BUYER_SNAPSHOT_VIEW'",Integer.class)).isEqualTo(2);assertThat(db.queryForList("SELECT * FROM pos_audit").toString()).doesNotContain("private-contact","PRIVATE-TAX");
   assertThatThrownBy(()->as("alice", () -> as("alice", () -> checkout.cashSale("alice","guest-buyer",new CheckoutService.CashSale(session,List.of(new CheckoutService.Item(1,1)),new BigDecimal("120"),false,null,new com.saumya.pos.checkout.BuyerDetailsPolicy.Input("Changed buyer",null,null,null)))))).hasMessageContaining("different draft request");assertThat(db.queryForObject("SELECT name FROM order_buyer_snapshots",String.class)).isEqualTo("Private walk-in buyer");
  }
+ @Test void receiptAndInvoicePolicyIsRevalidatedBeforeCollection() throws Exception {
+  PosDocumentPolicyScenario.verify(this);
+ }
  @Test void approvedInvoiceBuyerRequirementDoesNotRequireGuestContactOrRegistration(){
   update("UPDATE inventory SET quantity=4 WHERE tenant_id=1 AND product_id=1");update("UPDATE branches SET buyer_details_required=TRUE WHERE id=1");as("alice", () -> checkout.cashSale("alice","ordinary-guest",sale(1,"120")));
   assertThatThrownBy(()->as("alice", () -> checkout.cashSale("alice","invoice-no-buyer",new CheckoutService.CashSale(session,List.of(new CheckoutService.Item(1,1)),new BigDecimal("120"),true,null,null)))).hasMessageContaining("Buyer name and address");assertThat(db.queryForObject("SELECT COUNT(*) FROM orders",Integer.class)).isEqualTo(1);

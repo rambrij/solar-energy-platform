@@ -7,6 +7,7 @@ import com.saumya.pos.security.VendorMembershipAccess;
 import com.saumya.pos.security.VendorMembershipResolver;
 import java.time.*;
 import java.util.*;
+import org.springframework.data.domain.PageRequest;
 import java.nio.charset.StandardCharsets;
 import java.security.*;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -63,6 +64,9 @@ public class AuthenticationService {
  private String normalize(String username){return username==null?"":username.strip().toLowerCase(Locale.ROOT);}
  private String hash(String token){try{return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(token.getBytes(StandardCharsets.UTF_8)));}catch(NoSuchAlgorithmException e){throw new IllegalStateException(e);}}
  private String random(){byte[] bytes=new byte[32];new SecureRandom().nextBytes(bytes);return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);}
+ public record IdentitySecurityEventView(long id,String actorUsername,String subjectUsername,String actorType,String action,int revokedRefreshTokenCount,
+   Long tenantId,String resourceType,String resourceId,String outcome,String reason,Instant occurredAt) {}
+ public record IdentitySecurityEventPage(int page,int size,long totalElements,int totalPages,List<IdentitySecurityEventView> items) {}
  private void audit(String actorUsername,String subjectUsername,String actorType,String action,Long tenantId,int revokedCount,String resourceType,String resourceId,String reason){
   if(securityEvents!=null){String type=Set.of("SYSTEM","CUSTOMER","VENDOR","PLATFORM").contains(actorType)?actorType:"SYSTEM";securityEvents.saveAndFlush(new IdentitySecurityEvent(actorUsername,subjectUsername,type,action,revokedCount,tenantId,resourceType,resourceId,reason,clock.instant()));}
  }
@@ -219,6 +223,19 @@ public class AuthenticationService {
   Session replacement=issue(currentAccount,UUID.randomUUID().toString(),current.mfaVerified());
   audit(user.username(),user.username(),actorType.name(),"PASSWORD_CHANGED",currentAccount.tenantId(),revoked,"GLOBAL_IDENTITY",user.username(),null);
   return replacement;
+ }
+
+ @Transactional(readOnly=true)
+ public IdentitySecurityEventPage searchIdentitySecurityEvents(String username,int page,int size){
+  com.saumya.pos.security.PlatformAuthorization.require("PLATFORM_AUDIT_VIEW",null);
+  String subject=username==null?null:normalize(username);
+  if(page<0||page>10000||size<1||size>100||(subject!=null&&!subject.matches("[^\\s@]+@[^\\s@]+\\.[^\\s@]+")))
+   throw new ResponseStatusException(BAD_REQUEST,"Invalid identity-audit filter or pagination");
+  var result=subject==null?securityEvents.findAllByOrderByOccurredAtDescIdDesc(PageRequest.of(page,size)):
+   securityEvents.findBySubjectUsernameOrderByOccurredAtDescIdDesc(subject,PageRequest.of(page,size));
+  return new IdentitySecurityEventPage(page,size,result.getTotalElements(),result.getTotalPages(),result.getContent().stream()
+   .map(e->new IdentitySecurityEventView(e.id(),e.actorUsername(),e.subjectUsername(),e.actorType(),e.action(),e.revokedRefreshTokenCount(),
+     e.tenantId(),e.resourceType(),e.resourceId(),e.outcome(),e.reason(),e.occurredAt())).toList());
  }
 
  /**

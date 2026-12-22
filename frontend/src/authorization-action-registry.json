@@ -2076,7 +2076,10 @@
       "trigger": "button",
       "method": "POST",
       "endpoint": "/api/v1/vendor/pos/receipts/{id}/guest-code",
-      "permissions": ["POS_RECEIPT_VIEW", "POS_RECEIPT_REPRINT"],
+      "permissions": [
+        "POS_RECEIPT_VIEW",
+        "POS_RECEIPT_REPRINT"
+      ],
       "actor": "VENDOR",
       "backendOperation": "POST /api/v1/vendor/pos/receipts/{id}/guest-code"
     },
@@ -4445,6 +4448,18 @@
       ],
       "actor": "VENDOR",
       "backendOperation": "POST /api/v1/vendor/purchase-orders/{id}/receipts"
+    },
+    {
+      "id": "platform-identity-security-audit-list",
+      "component": "PlatformApp.tsx",
+      "trigger": "load",
+      "method": "GET",
+      "endpoint": "/api/v1/platform/identity-security-events",
+      "permissions": [
+        "PLATFORM_AUDIT_VIEW"
+      ],
+      "actor": "PLATFORM",
+      "backendOperation": "GET /api/v1/platform/identity-security-events"
     }
   ],
   "buttons": [

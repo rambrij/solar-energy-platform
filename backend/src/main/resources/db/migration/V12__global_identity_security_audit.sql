@@ -16,9 +16,6 @@ CREATE TABLE identity_security_audit_events (
  KEY ix_identity_security_subject_time (subject_username,occurred_at,id),
  KEY ix_identity_security_actor_time (actor_username,occurred_at,id),
  KEY ix_identity_security_tenant_time (tenant_id,occurred_at,id),
- CONSTRAINT fk_identity_security_actor FOREIGN KEY (actor_username) REFERENCES users(username),
- CONSTRAINT fk_identity_security_subject FOREIGN KEY (subject_username) REFERENCES users(username),
- CONSTRAINT fk_identity_security_tenant FOREIGN KEY (tenant_id) REFERENCES tenants(id),
  CONSTRAINT chk_identity_security_actor_type CHECK (actor_type IN ('SYSTEM','CUSTOMER','VENDOR','PLATFORM')),
  CONSTRAINT chk_identity_security_outcome CHECK (outcome IN ('SUCCESS','DENIED','FAILURE')),
  CONSTRAINT chk_identity_security_revoked_count CHECK (revoked_refresh_token_count>=0)
@@ -29,6 +26,6 @@ INSERT INTO identity_security_audit_events (
 SELECT u.username,u.username,e.actor_type,e.action,e.revoked_refresh_token_count,'SESSION_FAMILY','SUCCESS',
  'Migrated from the customer session-revocation audit ledger',e.occurred_at
 FROM identity_security_events e JOIN users u ON u.id=e.user_id;
-DROP TABLE identity_security_events;
-/*!80000 CREATE TRIGGER trg_identity_security_audit_no_update BEFORE UPDATE ON identity_security_audit_events FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Identity security audit events are immutable' */;
-/*!80000 CREATE TRIGGER trg_identity_security_audit_no_delete BEFORE DELETE ON identity_security_audit_events FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Identity security audit events cannot be deleted' */;
+-- Keep the original customer-only table for an additive compatibility period.
+-- New writes use identity_security_audit_events; existing rows were copied above.
+-- The new ledger intentionally has no user/tenant foreign keys, so history survives account removal.

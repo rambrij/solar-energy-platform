@@ -61,6 +61,11 @@
       "trustedSource": "SHA-256 token hash from one-time invitation token; expiry and single-use state are checked by service."
     },
     {
+      "operation": "IdentitySecurityEventRepository#findAllByOrderByOccurredAtDescIdDesc",
+      "scope": "PLATFORM_IDENTITY_SECURITY_AUDIT_DIRECTORY",
+      "trustedSource": "AuthenticationService.searchIdentitySecurityEvents requires an explicit Platform actor and PLATFORM_AUDIT_VIEW before bounded pagination of identity security history; the projection contains audit metadata only and has no live user or tenant foreign keys."
+    },
+    {
       "operation": "IdentitySequenceRepository#locked",
       "scope": "GLOBAL_IDENTITY_SEQUENCE",
       "trustedSource": "Server-owned identity sequence row."

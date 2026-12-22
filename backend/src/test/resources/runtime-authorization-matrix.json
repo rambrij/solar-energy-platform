@@ -5512,6 +5512,18 @@
       "scope": "AUTHENTICATED_TENANT_AND_ACTIVE_BRANCH; TENANT_QUALIFIED_SUPPLIER_PRODUCT_WAREHOUSE_PURCHASE_ORDER_AND_RECEIPT",
       "assignment": "PERSISTED_PURCHASE_ORDER_OPERATION_PERMISSION; MAKER_CHECKER_APPROVAL; RECEIPT_REQUIRES_INVENTORY_RECEIVE",
       "runtimeTest": "ProcurementControllerAuthorizationBoundaryTest; ProcurementServiceAuthorizationBoundaryTest; ProcurementServiceLifecycleTest; RuntimeAuthorizationEndpointInventoryTest; RuntimeAuthorizationPersistedRoleTest#persistedActiveNoPermissionActorGetsRuntimeDenialForEveryProtectedHttpEndpoint; RuntimeAuthorizationPersistedRoleTest#persistedSupplierAndPurchaseOrderSelectorsRespectTenantBranchAndRoleOperations; ProcurementServiceAuthorizationBoundaryTest#everySupplierAndPurchaseOrderServiceOperationRejectsMissingPersistedGrantBeforeAnyDataPlaneAccess; ProcurementServiceAuthorizationBoundaryTest#supplierAndPurchaseOrderCommandsRequireEveryPersistedPermissionBeforeDataPlaneAccess"
+    },
+    "AuthenticationController#changePassword": {
+      "actor": "AUTHENTICATION",
+      "scope": "AUTHENTICATED_GLOBAL_IDENTITY_SELF_AND_ACTIVE_REFRESH_FAMILY",
+      "assignment": "CURRENT_PASSWORD_VERIFIED; SAME_ACTOR_CONTEXT_PRESERVED; ALL_OLD_REFRESH_FAMILIES_REVOKED; NEW_REFRESH_FAMILY_ISSUED",
+      "runtimeTest": "AuthenticationPasswordChangeTest; RuntimeAuthorizationEndpointInventoryTest"
+    },
+    "IdentitySecurityAuditController#search": {
+      "actor": "PLATFORM",
+      "scope": "GLOBAL_IDENTITY_SECURITY_AUDIT_DIRECTORY",
+      "assignment": "PLATFORM_ACTOR_AND_PLATFORM_AUDIT_VIEW_REQUIRED; PAGINATED; USERNAME_FILTER_IS_AUDIT_SUBJECT_NOT_TENANT_SCOPE",
+      "runtimeTest": "AuthenticationServiceMethodBoundaryTest; RuntimeAuthorizationEndpointInventoryTest"
     }
   },
   "operationPolicyKey": "ControllerSimpleName#JavaMethodName"

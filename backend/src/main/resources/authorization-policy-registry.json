@@ -472,7 +472,8 @@
     "OnlineOrderController": "Customer-owned delivered paid online orders; authenticated tenant-scoped vendor review and return-window configuration; no refunds or inventory mutations",
     "ServiceSlaEscalationController": "VENDOR_TENANT_SERVICE_SLA_ESCALATION_POLICY_AND_ACKNOWLEDGEMENT_SCOPE",
     "VendorCustomerPurchaseHistoryController": "VENDOR_CUSTOMER_PURCHASE_HISTORY_SCOPE; existing consented relationship under active tenant; CUSTOMER_RELATION_VIEW and POS_REPORT_VIEW",
-    "ProcurementController": "VENDOR_TENANT_SUPPLIER_AND_PURCHASE_ORDER_SCOPE; server-derived tenant/branch/actor; persisted operation permissions; independent approval; receipt delegated to inventory receiving"
+    "ProcurementController": "VENDOR_TENANT_SUPPLIER_AND_PURCHASE_ORDER_SCOPE; server-derived tenant/branch/actor; persisted operation permissions; independent approval; receipt delegated to inventory receiving",
+    "IdentitySecurityAuditController": "PLATFORM_AUDIT_VIEW"
   },
   "customerPermissions": [
     "CUSTOMER"

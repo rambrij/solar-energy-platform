@@ -115,8 +115,8 @@ jobs:
           retention-days: 30
 
   browser-e2e:
-    # Browser acceptance is intentionally disabled to keep routine CI shorter.
-    if: ${{ false }}
+    # Opt in explicitly for the full browser suite; a skipped job is not acceptance evidence.
+    if: ${{ vars.RUN_BROWSER_E2E == 'true' }}
     name: Browser E2E (Playwright / MySQL 8.4)
     needs: [backend, frontend]
     runs-on: ubuntu-24.04
@@ -316,4 +316,3 @@ jobs:
       - name: Stop and remove disposable E2E stack
         if: always()
         run: docker compose -f docker-compose.yml -f docker-compose.e2e.yml -p solar-e2e down -v
-

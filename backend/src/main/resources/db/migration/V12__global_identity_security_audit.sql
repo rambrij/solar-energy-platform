@@ -26,6 +26,6 @@ INSERT INTO identity_security_audit_events (
 SELECT u.username,u.username,e.actor_type,e.action,e.revoked_refresh_token_count,'SESSION_FAMILY','SUCCESS',
  'Migrated from the customer session-revocation audit ledger',e.occurred_at
 FROM identity_security_events e JOIN users u ON u.id=e.user_id;
--- Keep the original customer-only table for an additive compatibility period.
--- New writes use identity_security_audit_events; existing rows were copied above.
--- The new ledger intentionally has no user/tenant foreign keys, so history survives account removal.
+-- Preserve the original customer-only history in the unified ledger, then remove the obsolete table.
+DROP TABLE identity_security_events;
+-- No foreign keys are added: historical audit evidence must survive user and tenant lifecycle changes.

@@ -12,7 +12,7 @@ Run `docker compose up --build` for local development. The browser E2E workflow 
 docker compose -f docker-compose.yml -f docker-compose.e2e.yml up --build
 ```
 
-Run backend and frontend suites with Maven and npm as documented in the root README. The GitHub Actions workflow `.github/workflows/pos-tests.yml` runs backend H2 and MySQL 8.4 validation and frontend checks on each push/PR. Browser E2E is opt-in: set the repository Actions variable `RUN_BROWSER_E2E` to `true`; a skipped browser job is not acceptance evidence.
+Run backend and frontend suites with Maven and npm as documented in the root README. The GitHub Actions workflow `.github/workflows/pos-tests.yml` runs backend H2 and MySQL 8.4 validation and frontend checks on each push/PR. Browser E2E runs automatically on `feature/commercial-mvp-pos-implementation`; other branches and pull-request refs can opt in by setting the repository Actions variable `RUN_BROWSER_E2E` to `true`. A skipped browser job is not acceptance evidence.
 
 A green disposable CI run is not production data cleanliness, deployment approval or a substitute for manual release checks.
 

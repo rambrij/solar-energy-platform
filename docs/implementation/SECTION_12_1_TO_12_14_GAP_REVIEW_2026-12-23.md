@@ -73,7 +73,7 @@ These are preservation constraints, not claims of live-provider production readi
 - **GAP-07:** automated accessibility checks exist, but manual keyboard-only/screen-reader review and named Product/QA sign-off are unverified.
 - **GAP-08:** CI MySQL backup/restore smoke does not certify production load, capacity, 99.9% availability, 15-minute RPO, 4-hour RTO or quarterly disaster-recovery rehearsal.
 - **GAP-09/GAP-10:** paid-sale void/reversal, above-cap discount exceptions, tax invoice/credit-note conditions, buyer-data retention and refund/legal conditions require Product Owner, Finance, Tax, Legal and privacy decisions. Do not infer policy in code.
-- Browser E2E had been unintentionally hard-disabled in the workflow despite documentation claiming an opt-in variable. This workflow defect is corrected in the review commit below. A skipped E2E job is never a pass.
+- Browser E2E had been unintentionally hard-disabled in the workflow despite documentation claiming an opt-in variable. The gate is corrected and the requested feature branch now runs the full browser journey automatically; other refs retain the explicit `RUN_BROWSER_E2E=true` opt-in. A skipped E2E job is never a pass.
 
 ## 4. Changes made in this review
 
@@ -84,10 +84,10 @@ File changed: `.github/workflows/pos-tests.yml`
 The prior workflow contained `if: ${{ false }}` for `browser-e2e`, which prevented the documented repository variable from enabling the browser suite. It now uses:
 
 ```yaml
-if: ${{ vars.RUN_BROWSER_E2E == 'true' }}
+if: ${{ vars.RUN_BROWSER_E2E == 'true' || github.ref == 'refs/heads/feature/commercial-mvp-pos-implementation' }}
 ```
 
-The existing Playwright/MySQL 8.4 steps, setup, browser installation, tests, artifact upload and teardown were retained. The ordinary backend H2, backend MySQL 8.4 and frontend jobs remain unconditional. Set the GitHub Actions repository variable `RUN_BROWSER_E2E` to the string `true` to run Browser E2E.
+The existing Playwright/MySQL 8.4 steps, setup, browser installation, tests, artifact upload and teardown were retained. The ordinary backend H2, backend MySQL 8.4 and frontend jobs remain unconditional. Browser E2E now runs automatically on `feature/commercial-mvp-pos-implementation`; other branches and pull-request refs can run it by setting the GitHub Actions repository variable `RUN_BROWSER_E2E` to the string `true`.
 
 No production payment, WhatsApp, authorization, POS, schema or financial business rule was changed in this fix.
 
@@ -110,9 +110,16 @@ This run verifies the predecessor commit only, not the workflow correction commi
 Commit: `b00d6149126180782a13eb3c11271c2d3954c5e2`  
 Workflow run: [#4308](https://github.com/rambrij/solar-energy-platform/actions/runs/51148986209)
 
-The run was still in progress when this review document was prepared. It must be inspected to completion before treating backend/frontend checks as passing. Browser E2E remains conditional and will be skipped unless the repository variable is explicitly set to `true`.
+The run was cancelled by the subsequent review-document push under the workflow's `cancel-in-progress` concurrency policy. The frontend job completed successfully; backend suites were interrupted and the runtime report generator correctly rejected incomplete evidence. This run is not counted as a pass or a product-test failure.
 
-No local Maven/npm execution is claimed. No E2E pass is claimed from a skipped job.
+### Review/documentation candidate
+
+Commit: `fc335e927c3162bec0a46267175a9a97ec0099e6`  
+Workflow run: [#4310](https://github.com/rambrij/solar-energy-platform/actions/runs/51149392150)
+
+At the time the feature-branch browser trigger was prepared, frontend tests and production build had passed, and the complete H2 lane had passed. MySQL 8.4 had passed the focused P0-06 acceptance step but its full suite remained in progress; its final result is not claimed here. A subsequent branch commit will supersede that in-progress run, so the final candidate must be judged from its own run.
+
+No local Maven/npm execution is claimed. No Browser E2E pass is claimed until the final feature-branch run completes that job successfully.
 
 ## 6. POS Section 12.15 regression boundary
 

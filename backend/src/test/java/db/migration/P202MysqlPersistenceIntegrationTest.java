@@ -31,10 +31,10 @@ class P202MysqlPersistenceIntegrationTest {
             flyway.validate();
             
             var applied = Arrays.stream(flyway.info().applied()).toList();
-            assertThat(applied).hasSize(11);
+            assertThat(applied).hasSize(12);
             assertThat(applied.get(0).getScript()).isEqualTo("V1__base_schema.sql");
             assertThat(applied.get(0).getVersion().getVersion()).isEqualTo("1");
-            assertThat(applied.getLast().getScript()).isEqualTo("V11__guest_receipt_proof.sql");
+            assertThat(applied.getLast().getScript()).isEqualTo("V12__global_identity_security_audit.sql");
             
             // A second application startup must be a no-op and validation must
             // still pass with the exact same applied migrations.
@@ -42,7 +42,7 @@ class P202MysqlPersistenceIntegrationTest {
             flyway.validate();
             assertThat(Arrays.stream(flyway.info().applied())
                     .map(migration -> migration.getVersion().getVersion()).toList())
-                    .containsExactly("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11");
+                    .containsExactly("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12");
         });
     }
 
@@ -70,7 +70,7 @@ class P202MysqlPersistenceIntegrationTest {
                     INSERT INTO order_items(tenant_id,order_id,product_id,name,quantity,price,tax_rate,tax,total,list_price)
                     VALUES(998001,'legacy-online',998003,'Saved legacy panel',1,10,0,0,10,10)
                     """);
-            assertThat(flyway(url, user, password, schema).migrate().migrationsExecuted).isEqualTo(7);
+            assertThat(flyway(url, user, password, schema).migrate().migrationsExecuted).isEqualTo(8);
             assertThat(db.queryForObject("""
                     SELECT COUNT(*) FROM orders
                     WHERE id='legacy-online' AND tenant_id=998001 AND customer_id=998002
@@ -220,7 +220,7 @@ class P202MysqlPersistenceIntegrationTest {
             // tenant_id is also an optional actor-context column on platform-owned
             // audit and refresh-token rows. Keep those explicitly classified rather
             // than incorrectly requiring NOT NULL on them.
-            Set<String> optionalScopeTables = Set.of("platform_audit_events", "identity_refresh_tokens", "integration_outbox", "integration_inbox");
+            Set<String> optionalScopeTables = Set.of("platform_audit_events", "identity_security_audit_events", "identity_refresh_tokens", "integration_outbox", "integration_inbox");
             Set<String> classifiedTables = new HashSet<>(expectedTenantTables);
             classifiedTables.addAll(optionalScopeTables);
             assertThat(discovered).containsExactlyInAnyOrderElementsOf(classifiedTables);

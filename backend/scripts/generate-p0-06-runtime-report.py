@@ -264,6 +264,12 @@ def build() -> int:
             row["missing_permission_expected"] = no_permission.get("expected_status", "")
             row["missing_permission_actual"] = no_permission.get("actual_status", "")
             row["missing_permission_result"] = no_permission.get("result", "")
+        # Identity-only endpoints such as self-service password change are
+        # authenticated but do not have a vendor VIEW permission to probe.
+        # Preserve their explicit runtime NOT_APPLICABLE evidence instead of
+        # treating the intentionally omitted VIEW probe as missing coverage.
+        if row.get("view_mutation_actual") == "NOT_APPLICABLE" or row.get("view_mutation_evidence") == "NOT_APPLICABLE":
+            row["view_mutation_result"] = "NOT_APPLICABLE"
         if row.get("missing_permission_result") == "DELEGATED_TO_P0_07":
             p007_results = actor_context_route_results.get(key, [])
             if p007_results and all(result == "PASS" for result in p007_results):
@@ -319,6 +325,7 @@ def build() -> int:
     view_pass = sum(row.get("view_mutation_result") == "PASS" for row in live_endpoint_rows)
     view_fail = sum(row.get("view_mutation_result") == "FAIL" for row in live_endpoint_rows)
     view_delegated = sum(row.get("view_mutation_result") == "DELEGATED_TO_P0_07" for row in live_endpoint_rows)
+    view_not_applicable = sum(row.get("view_mutation_result") == "NOT_APPLICABLE" for row in live_endpoint_rows)
     view_unexecuted = sum(row.get("view_mutation_result") == "NOT_EXECUTED" for row in live_endpoint_rows)
     missing_permission_pass = sum(row.get("result") == "PASS" for row in missing_permission_rows)
     missing_permission_fail = sum(row.get("result") == "FAIL" for row in missing_permission_rows)
@@ -349,6 +356,7 @@ def build() -> int:
         "viewMutationRouteRowsFailed": view_fail,
         "viewMutationRouteRowsNotExecuted": view_unexecuted,
         "viewMutationRouteRowsDelegatedToP007": view_delegated,
+        "viewMutationRouteRowsNotApplicable": view_not_applicable,
         "p007ActorContextAcceptanceDeclared": len(actor_context_acceptance),
         "p007ActorContextAcceptancePassed": p007_acceptance_pass,
         "p007ActorContextAcceptanceFailed": p007_acceptance_fail,

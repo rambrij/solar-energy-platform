@@ -1378,6 +1378,8 @@ class PosTest {
   var admin = user("bob").authorities(()->"POS_VIEW", ()->"POS_SETTINGS_MANAGE");
   update("DELETE FROM employee_register_assignments WHERE tenant_id=2 AND username='bob'");
   update("DELETE FROM registers WHERE tenant_id=2");
+  String cashierName="setup-cashier@vendor.test";
+  employee(cashierName,2,2);
   update("UPDATE pos_stock_locations SET active=FALSE WHERE tenant_id=2 AND branch_id=2");
 
   mvc.perform(post(path).with(admin).with(csrf()).contentType("application/json").content(create))
@@ -1401,11 +1403,39 @@ class PosTest {
       .contentType("application/json").content(open)).andExpect(status().isNotFound());
   assertThat(db.queryForObject("SELECT COUNT(*) FROM pos_sessions WHERE tenant_id=2", Integer.class)).isZero();
 
-  assignRegister("bob",2,2,register);
-  mvc.perform(post("/api/v1/vendor/pos/sessions").with(cashier).with(csrf())
+  var setupAdmin=bearer("bob","StaffPasswordForTests");
+  var realCashier=bearer(cashierName,"StaffPasswordForTests");
+  String assignment="/api/v1/vendor/employees/"+cashierName+"/registers";
+  String grant=json.writeValueAsString(Map.of("registerIds",List.of(register),"reason","Assign first till"));
+  update("UPDATE pos_stock_locations SET active=FALSE WHERE tenant_id=2 AND branch_id=2");
+  mvc.perform(put(assignment).with(setupAdmin).with(csrf()).contentType("application/json").content(grant))
+      .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("POS_STOCK_LOCATION_REQUIRED"));
+  assertThat(db.queryForObject("SELECT COUNT(*) FROM employee_register_assignments WHERE tenant_id=2 AND active=TRUE",Integer.class)).isZero();
+  update("UPDATE pos_stock_locations SET active=TRUE WHERE tenant_id=2 AND branch_id=2");
+  mvc.perform(put(assignment).with(setupAdmin).with(csrf()).contentType("application/json")
+      .content("{\"registerIds\":[1],\"reason\":\"Foreign register\"}")).andExpect(status().isNotFound());
+  mvc.perform(put(assignment).with(setupAdmin).with(csrf()).contentType("application/json").content(grant))
+      .andExpect(status().isOk()).andExpect(jsonPath("$.branchId").value(2))
+      .andExpect(jsonPath("$.registerIds[0]").value(register));
+  mvc.perform(get("/api/v1/vendor/pos/settings").with(realCashier).header("X-Branch-Id","1"))
+      .andExpect(status().isOk()).andExpect(jsonPath("$.branch").value(2));
+  mvc.perform(post("/api/v1/vendor/pos/sessions").with(realCashier).with(csrf())
       .contentType("application/json").content(open)).andExpect(status().isOk());
-  assertThat(db.queryForObject("SELECT branch_id FROM pos_sessions WHERE tenant_id=2 AND cashier='bob'",
-      Long.class)).isEqualTo(2L);
+  assertThat(db.queryForObject("SELECT branch_id FROM pos_sessions WHERE tenant_id=2 AND cashier=?",
+      Long.class,cashierName)).isEqualTo(2L);
+  String opened=db.queryForObject("SELECT id FROM pos_sessions WHERE tenant_id=2 AND cashier=?",String.class,cashierName);
+  mvc.perform(post("/api/v1/vendor/pos/sales").with(realCashier).with(csrf())
+      .header("Idempotency-Key","setup-first-sale").header("X-Branch-Id","1").contentType("application/json")
+      .content(json.writeValueAsString(Map.of("sessionId",opened,"cashReceived",100,"items",List.of(Map.of("productId",2,"quantity",1))))))
+      .andExpect(status().isOk()).andExpect(jsonPath("$.branch_id").value(2));
+  assertThat(db.queryForObject("SELECT quantity FROM inventory WHERE tenant_id=2 AND branch_id=2 AND product_id=2",Integer.class)).isZero();
+  assertThat(db.queryForObject("SELECT quantity FROM inventory WHERE tenant_id=1 AND branch_id=1 AND product_id=1",Integer.class)).isEqualTo(1);
+  mvc.perform(post("/api/v1/vendor/pos/sessions/"+opened+"/close").with(realCashier).with(csrf())
+      .contentType("application/json").content("{\"countedCash\":100}")).andExpect(status().isOk());
+  update("UPDATE pos_stock_locations SET active=FALSE WHERE tenant_id=2 AND branch_id=2");
+  mvc.perform(put(assignment).with(setupAdmin).with(csrf()).contentType("application/json")
+      .content("{\"registerIds\":[],\"reason\":\"Revoke till access\"}"))
+      .andExpect(status().isOk()).andExpect(jsonPath("$.registerIds").isEmpty());
  }
 
  @Test void inventoryReservationConsumeAndReleaseRecheckLiveSessionAndRegisterAssignment(){

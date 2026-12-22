@@ -213,6 +213,11 @@ public class VendorRoleService {
         if(selected.size()>100)throw new ResponseStatusException(BAD_REQUEST,"At most 100 registers may be assigned");
         for(long id:selected)if(!Boolean.TRUE.equals(db.queryForObject("SELECT COUNT(*)>0 FROM registers WHERE tenant_id=? AND branch_id=? AND id=?",Boolean.class,c.tenantId(),branch,id)))
             throw new ResponseStatusException(NOT_FOUND,"Register unavailable in employee branch");
+        if(!selected.isEmpty()&&db.queryForObject(
+            "SELECT COUNT(*) FROM pos_stock_locations WHERE tenant_id=? AND branch_id=? AND active=TRUE",
+            Integer.class,c.tenantId(),branch)!=1)
+            throw new com.saumya.pos.shared.DomainProblem(FORBIDDEN,"POS_STOCK_LOCATION_REQUIRED",
+                "Branch has no active designated stock location");
         var previousRegisters=db.queryForList("SELECT register_id FROM employee_register_assignments WHERE tenant_id=? AND username=? AND active=TRUE",Long.class,c.tenantId(),subject);
         db.update("UPDATE employee_register_assignments SET active=FALSE,revoked_by=?,revoked_at=CURRENT_TIMESTAMP WHERE tenant_id=? AND username=? AND active=TRUE",
             c.username(),c.tenantId(),subject);

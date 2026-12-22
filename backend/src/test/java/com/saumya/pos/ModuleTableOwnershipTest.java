@@ -182,6 +182,7 @@ class ModuleTableOwnershipTest {
         "membership.VendorRoleService|branches",
         "membership.VendorRoleService|employee_register_assignments",
         "membership.VendorRoleService|registers",
+        "membership.VendorRoleService|pos_stock_locations",
         "membership.VendorRoleService|vendor_access_audit_events",
         "retail.PosService|orders",
         "retail.PosService|pos_cash_refunds",

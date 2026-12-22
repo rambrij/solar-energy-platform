@@ -12,6 +12,12 @@ Run `docker compose up --build` for local development. The browser E2E workflow 
 docker compose -f docker-compose.yml -f docker-compose.e2e.yml up --build
 ```
 
-Run backend and frontend suites with Maven and npm as documented in the root README. The GitHub Actions workflow `.github/workflows/pos-tests.yml` runs backend H2 and MySQL 8.4 validation, frontend checks and Playwright browser E2E.
+Run backend and frontend suites with Maven and npm as documented in the root README. The GitHub Actions workflow `.github/workflows/pos-tests.yml` runs backend H2 and MySQL 8.4 validation and frontend checks on each push/PR. Browser E2E is opt-in: set the repository Actions variable `RUN_BROWSER_E2E` to `true`; a skipped browser job is not acceptance evidence.
 
 A green disposable CI run is not production data cleanliness, deployment approval or a substitute for manual release checks.
+
+## Current SRS/HLD review
+
+- [Sections 12.1–12.14 Functional Gap Review (2026-12-23)](./SECTION_12_1_TO_12_14_GAP_REVIEW_2026-12-23.md) — requirement-wise implementation evidence, known gaps, mock-only integration boundaries, GAP-01 status and exact-candidate validation status.
+- [Commercial MVP Releases A–D status](./COMMERCIAL_MVP_RELEASE_STATUS_2026-12-16.md) — consolidated release acceptance and operational approval register.
+- [P0-07 Actor Context Separation](./P0_07_ACTOR_CONTEXT_SEPARATION.md) — explicit Customer/Vendor/Platform context invariants.

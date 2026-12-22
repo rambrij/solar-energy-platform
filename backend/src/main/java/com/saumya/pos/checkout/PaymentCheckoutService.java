@@ -82,7 +82,7 @@ public class PaymentCheckoutService {
    if(request.cashReceived()!=null)throw new ResponseStatusException(BAD_REQUEST,"External tender cannot contain cash received");
    if(!terminalAvailable(configured,request.method()))conflict("This outlet does not offer the selected vendor terminal method");
    attempt=PaymentAttempt.terminal(order.tenant(),id,request.method(),terminalRules.token(configured.merchant(request.method()),80),request.appliedAmount(),order.total(),configured.currency(),clock.instant());
-   if(request.providerReference()!=null)attempt.recordTerminalReference(request.providerReference());
+   if(request.providerReference()!=null)attempt.recordTerminalReference(terminalRules.token(request.providerReference(),80));
    attempt.command(key,hash);
   }
   attempts.saveAndFlush(attempt);if("CASH".equals(attempt.method()))events.publishEvent(new com.saumya.pos.shared.CashTenderRecorded(attempt.id(),order.tenant(),order.branch(),order.session(),id,attempt.cash(),attempt.change()));auditTender(scope,order,attempt,"TENDER_RECORD","NOT_RECORDED","Recorded "+attempt.method()+" tender");
@@ -419,7 +419,11 @@ public class PaymentCheckoutService {
  public View finalizeVerified(String username, String id, String attemptId) {
   var scope = retail.scope();retail.authorize(scope,username,"POS_TENDER_MANUAL_VERIFY");
   var order = supervisorOrder(scope,id,false);
+  terminalRules.independent(order.cashier(),scope.cashier());
   var a = tenders(order).stream().filter(t -> t.id().equals(attemptId)).findFirst().orElseThrow(this::missing);
+  if(!a.terminal()||!"CONFIRMED".equals(a.state()))conflict("A confirmed terminal attempt is required");
+  if(!scope.cashier().equals(a.reviewer()))
+   throw new ResponseStatusException(FORBIDDEN,"Only the supervisor who verified the tender can finalize this review");
   if (!"PAID".equals(order.status()) && collected(order).compareTo(order.total()) == 0) {
    payable(order, true, scope);
    complete(order, a, false, scope);

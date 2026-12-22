@@ -3,6 +3,7 @@ package com.saumya.pos;
 import java.math.BigDecimal;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -48,6 +49,7 @@ final class PosTerminalAuditScenario {
 
     static void verify(PosTest fixture, String method, String decision) throws Exception {
         fixture.enableTerminal();
+        fixture.supervisor("backup-reviewer");
         var cashier = fixture.bearer("alice", "StaffPasswordForTests");
         var manager = fixture.bearer("manager", "StaffPasswordForTests");
         var draft = fixture.mvc.perform(post(POS + "/drafts").with(csrf()).with(cashier)
@@ -58,18 +60,48 @@ final class PosTerminalAuditScenario {
             .andExpect(status().isOk()).andReturn();
         String id = fixture.json.readTree(draft.getResponse().getContentAsString()).get("id").asText();
         String tenders = POS + "/sales/" + id + "/tenders";
+        fixture.mvc.perform(post(tenders).with(csrf()).with(cashier)
+            .header("Idempotency-Key", "reject-card-like-reference").contentType("application/json")
+            .content("""
+                {"method":"%s","appliedAmount":110,"providerReference":"4111111111111111"}
+                """.formatted(method)))
+            .andExpect(status().isBadRequest());
+        assertThat(fixture.db.queryForObject("SELECT COUNT(*) FROM vendor_payment_attempts WHERE order_id=?",Integer.class,id))
+            .isZero();
         var tender = fixture.mvc.perform(post(tenders).with(csrf()).with(cashier)
             .header("Idempotency-Key", "audit-tender-record").contentType("application/json")
             .content("""
-                {"method":"%s","appliedAmount":110}
+                {"method":"%s","appliedAmount":110,"providerReference":"mock-terminal-237"}
                 """.formatted(method)))
-            .andExpect(status().isOk()).andReturn();
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.tenders[0].state").value("PENDING_VERIFICATION"))
+            .andExpect(jsonPath("$.tenders[0].reference").value("mock-terminal-237")).andReturn();
+        fixture.mvc.perform(post(tenders).with(csrf()).with(cashier)
+            .header("Idempotency-Key", "forged-terminal-confirmation").contentType("application/json")
+            .content("""
+                {"method":"%s","appliedAmount":110,"reference":"cashier-entered","state":"CONFIRMED"}
+                """.formatted(method)))
+            .andExpect(status().isBadRequest());
         String attemptId = fixture.json.readTree(tender.getResponse().getContentAsString())
             .at("/tenders/0/attemptId").asText();
         for (int retry=0; retry<2; retry++) {
             fixture.mvc.perform(post(tenders + "/" + attemptId + "/unknown").with(csrf()).with(cashier))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.state").value("UNKNOWN_RECONCILIATION_REQUIRED"));
         }
+
+        fixture.mvc.perform(post(POS + "/sales/" + id + "/finalize").with(csrf()).with(cashier)
+            .header("Idempotency-Key", "unknown-finalize")).andExpect(status().isConflict());
+        fixture.mvc.perform(post(tenders).with(csrf()).with(cashier)
+            .header("Idempotency-Key", "unknown-second-charge").contentType("application/json")
+            .content("""
+                {"method":"%s","appliedAmount":110}
+                """.formatted(method))).andExpect(status().isConflict());
+        assertThat(fixture.db.queryForObject("SELECT COUNT(*) FROM vendor_payment_attempts WHERE order_id=?",Integer.class,id))
+            .isEqualTo(1);
+        assertThat(fixture.db.queryForObject("SELECT state FROM stock_reservations WHERE order_id=?",String.class,id))
+            .isEqualTo("HELD");
+        assertThatThrownBy(()->fixture.as("manager",()->fixture.payments.finalizeVerified("manager",id,attemptId)))
+            .hasMessageContaining("confirmed terminal attempt");
 
         String review = POS + "/payments/review/" + id;
         String body = """
@@ -84,6 +116,19 @@ final class PosTerminalAuditScenario {
             fixture.mvc.perform(post(review).with(csrf()).with(manager)
                 .contentType("application/json").content(body))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.state").value(finalState));
+        }
+
+        fixture.mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(review).with(manager))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.state").value(finalState))
+            .andExpect(jsonPath("$.reviewedBy").value("manager"))
+            .andExpect(jsonPath("$.evidenceReference").value("mock-reconciliation-237"))
+            .andExpect(jsonPath("$.reviewReason").value("Checked the mock terminal record"))
+            .andExpect(jsonPath("$.reviewedAt").isNotEmpty());
+        if (confirmed) {
+            assertThatThrownBy(()->fixture.as("alice",()->fixture.payments.finalizeVerified("alice",id,attemptId)))
+                .hasMessageContaining("different authorized supervisor");
+            assertThatThrownBy(()->fixture.as("backup-reviewer",()->fixture.payments.finalizeVerified("backup-reviewer",id,attemptId)))
+                .hasMessageContaining("supervisor who verified");
         }
 
         var rows = fixture.db.queryForList("""

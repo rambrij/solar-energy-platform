@@ -1,0 +1,159 @@
+# SRS/HLD §12.1–§12.14 — Functional Gap Review
+
+**Review date:** 2026-12-23  
+**Repository:** `rambrij/solar-energy-platform`  
+**Branch:** `feature/commercial-mvp-pos-implementation`  
+**Reviewed baseline:** `3da842a140d82dc9798305113ba9a70ba1d4ac32`  
+**Review authority:** Product Requirements v2.0 and SRS/HLD v2.0 from this branch  
+**Disposition:** **PARTIAL — NOT RELEASE-ACCEPTANCE COMPLETE**
+
+## 1. Decision and method
+
+The two source-of-truth documents were read from the requested branch. The repository tree at the reviewed baseline contains 1,104 tracked files, a Spring Boot/Java backend, React/TypeScript frontend, 12 production Flyway migrations (V1–V12), backend tests and frontend tests. The codebase already implements most of the domain workflows; this is not a greenfield implementation.
+
+A requirement is not marked PASS merely because a screen, endpoint, class, migration or test reference exists. This review distinguishes:
+
+- **Implemented / evidence present:** relevant production module and focused automated tests are present in the branch.
+- **Partial / acceptance open:** implementation exists, but complete requirement-by-requirement authorization, persistence, integration or user-journey evidence is not established.
+- **Blocked by approved restriction or external decision:** code must remain fail-closed until the explicit constraint or approval is resolved.
+
+This is a source-and-test-inventory review plus hosted-CI evidence review. No local checkout or local test execution was possible in this environment; exact-candidate GitHub Actions evidence is recorded below.
+
+## 2. Requirement-wise status
+
+| SRS/HLD section | Requirement coverage observed in the branch | Status and remaining gap |
+|---|---|---|
+| **12.1 Identity and session (IAM-001–008)** | Global identity, registration and email verification, Spring Security, JWT, refresh-session persistence/rotation, actor-context resolution, password change, Platform MFA/TOTP, membership revalidation and identity security events are implemented in the identity/security modules. Relevant evidence includes `identity/AuthenticationController`, `AuthenticationService`, `JwtService`, `CustomerEmailVerificationService`, `PlatformMfaService`, and tests `AuthenticationServiceTest`, `AuthenticationActorContextTest`, `JwtServiceTest`, `PlatformMfaTest`, `CustomerEmailVerificationServiceTest` and `AuthenticationPasswordChangeTest`. | **Implemented / acceptance evidence partial.** P0-07 actor separation exists, but full service-method/actor/resource selector proof remains part of GAP-01. Confirm mobile verification policy/availability and end-to-end browser cookie/CSRF journeys before marking all IAM criteria accepted. |
+| **12.2 Platform and vendor lifecycle (TEN-001–007)** | Platform tenant provisioning, Vendor Admin invitation/membership, tenant profile and lifecycle services, active/suspended/closed state handling, marketplace selection and platform/vendor audit modules exist. Evidence includes `platform/PlatformAdminService`, `tenant/TenantLifecycleService`, `tenant/VendorTenantProfileService`, `platform/PlatformMarketplaceSelection`, `membership/MembershipService` and associated lifecycle/authorization tests. | **Implemented / acceptance partial.** Reconfirm every lifecycle transition, controlled non-cascading close and financial/audit retention against the complete persisted-role matrix. The single platform-selected online vendor policy is present and must remain server-enforced. |
+| **12.3 Subscription plans and entitlements (SUB-001–011)** | Versioned plan and plan-version records, monthly/quarterly/yearly intervals, entitlement limits, subscription snapshots/history, lifecycle transitions, grace and expiry jobs, separate subscription invoices/payments and entitlement checks exist. Evidence includes `SubscriptionPlanServiceImpl`, `TenantSubscriptionServiceImpl`, `TenantEntitlementPolicy`, `MockSubscriptionBillingJob`, subscription repositories and focused subscription tests. | **Partial.** Subscription lifecycle and entitlement implementation exists, but complete capacity-denial/RFC 9457/UI evidence and append-only audit verification for every plan/price/subscription mutation must be proven. Billing collection is intentionally **mock-only** under this task's restriction; do not activate a live subscription processor. |
+| **12.4 Global customer and vendor CRM (CUS-001–007)** | Global customer identity/profile, customer-owned order history across sellers, vendor-private relationship/CRM notes and scoped customer association/query services exist. Evidence includes `identity/CustomerProfileService`, `customer/VendorCustomerService`, `VendorCustomerCrmService`, `VendorAccessAuditService`, `OrderHistoryService` and customer/CRM/tenant selector tests. | **Partial.** Core separation is present; exhaustive cross-tenant list/search/count/detail/export and same-role peer selector proof is included in the outstanding GAP-01 scope. Historical customer access must not re-enable shopping with a non-selected seller. |
+| **12.5 Vendor catalogue and pricing (CAT-001–006)** | Tenant-owned categories, products, solar packages, publication state, images/object storage, promotion/discount policy, stock projections and catalog change/audit events exist. Evidence includes `catalog/CatalogService`, `ProductAdminService`, `SolarPackageService`, `ProductImageService`, `DiscountPolicyService`, `PromotionService`, `MinioObjectStorage` and catalogue authorization/selected-seller tests. | **Implemented / acceptance partial.** The selected-seller public projection and tenant boundaries are implemented. Reconcile every catalog write, tenant SKU uniqueness, price/tax/discount audit and image/document access path against the DB ownership and service-boundary inventories. |
+| **12.6 Enquiry, lead and quotation (CRM-001–006)** | Selected-seller enquiry intake, tenant-owned lead/assignment, quotation revisions/lines, customer acceptance, quotation-to-order conversion, quotation documents and audit history exist. Evidence includes `MarketplaceEnquiryService`, `QuotationService`, `VendorSiteSurveyService`, `QuotationDocumentService` and their authorization/lifecycle tests. | **Implemented / acceptance partial.** Preserve single-seller routing and immutable revision snapshots. Complete persisted assigned-resource/actor selector coverage and idempotent conversion proof remain within GAP-01. |
+| **12.7 Cart and checkout (MKT-001–010)** | Customer-bound single-tenant product/package cart, selected-seller validation, archive/history/restore eligibility, server-side checkout revalidation, order snapshots, idempotency and stock reservation/release are implemented. Evidence includes `cart/CartService`, `checkout/CheckoutService`, `DraftRecoveryService`, `DraftExpiryJob`, composite ownership migrations and cart/checkout/tenant isolation tests. | **Implemented / acceptance partial.** Continue to prohibit client-selected vendor switching and mixed-tenant carts. Full concurrent checkout/reservation recovery and all persisted cart/order selector combinations need exact-candidate evidence. |
+| **12.8 Vendor-direct order payment (PAY-001–011)** | Vendor-owned payment account and payment attempt records, provider adapter boundary, merchant-context validation, mock adapter and a fail-closed live adapter selector exist. `PaymentPolicy` rejects enabled simulation unless all active profiles are explicitly local/test; `MockVendorPaymentAdapter` is disabled unless explicitly configured. `LiveVendorPaymentAdapter` returns service unavailable when no matching live connector is configured. | **Blocked for real collection; mock-only implementation present.** No verified live PSP connector/webhook approval is evidenced. Do not add platform custody, payout, commission, pooled funds or split settlement. Any eventual live provider requires written jurisdiction/account/product approval, signed webhook/replay, merchant identity, refund and reconciliation evidence. |
+| **12.9 Subscription payment (SUBPAY-001–005)** | Subscription-specific invoice/payment entities, repositories, mock billing job and reminder path are separate from vendor order/payment records. Mock billing is explicitly opt-in and its constructor fails closed outside local/test profiles. | **Blocked for real collection; mock-only implementation present.** Keep subscription payment configuration, IDs, invoices and reconciliation separate from customer orders. A live platform processor is not implemented or authorized by this task. |
+| **12.10 Order, invoice, fulfilment and returns (ORD/FIN/SHP/RET)** | Shared vendor-owned orders, invoice snapshots/register, shipment/tracking, return/refund lifecycle, customer/vendor history and receipt/document services exist. Evidence includes checkout/order history, `VendorInvoiceRegisterService`, `ShipmentService`, return/refund services, document renderers and tenant ownership migrations/tests. | **Partial.** Retain immutable financial history and original-payment/tenant ownership. Legal tax-invoice/credit-note triggers, retention and paid-sale reversal policy require approved legal/tax/product decisions; they must not be guessed. POS basic returns remain POS-originated only and split refunds remain blocked. |
+| **12.11 Inventory, branches and warehouses (INV-001–006)** | Tenant-owned inventory balances, immutable movement/reservation/issue/receipt operations, warehouse transfers, serialized assets and shared online/POS stock services exist. Evidence includes `InventoryService`, `WarehouseInventoryService`, `StockReceivingService`, serial tracking services, V1–V12 migrations and tenant DML/metadata tests. | **Implemented / acceptance partial.** Branch/resource selectors and many concurrency cases are tested. The recorded GAP-02 composite-FK evidence is historical and must be revalidated whenever the schema changes; exhaustive negative DML coverage for every tenant table remains distinct from metadata coverage. |
+| **12.12 Installation, warranty and service (OPS-001–006)** | Installation, assignment/checklist, warranty coverage/claims, service request/visit/SLA and customer-owned cross-vendor views exist. Evidence includes `InstallationService`, `WarrantyService`, `WarrantyClaimService`, `ServiceRequestService`, `ServiceVisitService`, SLA jobs and authorization/lifecycle tests. | **Implemented / acceptance partial.** Ensure assigned-engineer and customer ownership checks remain server-side across every list/detail/mutation and lifecycle state. GAP-01's complete role/assignment matrix remains open. |
+| **12.13 Notifications, documents and CMS (NTF/DOC/CMS)** | Spring Mail notification paths, Mailpit/local configuration, a mock SMS/WhatsApp provider, OpenPDF document renderers, object-storage port/MinIO adapter and tenant-owned storefront/content paths exist. `MessagingConfiguration` permits mock messaging only when the active profile is local/test and excludes production; mock output is explicitly `SIMULATED`. | **Partial; real SMS/WhatsApp intentionally blocked.** Keep mocks disabled in production. Verify every document key/metadata authorization and customer proof path. Production S3 configuration, operational mail delivery and content publishing require deployment-level validation. |
+| **12.14 Reporting and audit (RPT-001–003, AUD-001–004)** | Vendor/customer/platform report services, export audit, identity security events, platform audit, vendor access audit, return/receipt/quotation/payment event trails and subscription event records exist. Evidence includes `VendorTenantReportService`, `SalesReportService`, `ReportExportService`, `PlatformAuditServiceImpl`, `VendorAccessAuditService`, `IdentitySecurityAuditController` and their tests. | **Partial.** Report ownership scopes exist, but complete aggregate privacy/tenant isolation and append-only plan + plan-price + subscription before/after audit evidence need explicit acceptance proof. Platform audit and vendor audit access must remain separate. |
+
+**Interpretation:** Every section above has relevant implementation in the codebase; none is certified as fully acceptance-complete by this review. The highest cross-cutting blocker is GAP-01, not a lack of broad domain modules.
+
+## 3. Cross-cutting gaps and approved boundaries
+
+### 3.1 GAP-01 — open authorization acceptance
+
+`docs/security/GAP-01_AUTHORIZATION_MATRIX.md` currently records 92 managed component rows and 416 public business-method entries, with 585 distinct linked test-method references. The document explicitly says link resolution is traceability, not proof of assertion quality.
+
+- INV-SVC-007 remains **IN PROGRESS**: persisted actor × role × tenant × branch × assigned-resource × selector × operation × lifecycle coverage is a set of partial slices, not a complete cross-product.
+- INV-SVC-008 remains **IN PROGRESS**: exact direct-denial/no-side-effect or reviewed trusted-caller evidence is not complete for every public service method.
+- The 60 actor profiles, 327 runtime scenarios, 304 controller operation policies and 18 actor-context scenarios provide valuable coverage, but do not establish all of the service/resource-level acceptance conditions.
+- Do not close GAP-01 by weakening guards, adding broad permissions, relying only on controller tests, or treating evidence links as positive verification.
+
+### 3.2 Required financial and integration invariants
+
+Verified source checks on this branch establish the following existing controls:
+
+1. Vendor order-payment mock is disabled by default and fails closed unless the active profiles are exclusively local/test and the mock feature is explicitly enabled.
+2. SMS/WhatsApp mock is opt-in, emits `SIMULATED`, and fails application configuration when enabled outside local/test or with a production profile.
+3. Subscription billing mock is a distinct opt-in local/test path using subscription invoice/payment records; it is not customer-order payment.
+4. No matching live vendor PSP connector means the live adapter fails closed; it does not fall back to simulated success.
+5. Customer purchase payments settle vendor-direct; platform custody, pooling, split transfers, commission and payout ledger remain prohibited.
+6. Split refunds remain blocked. No change in this delivery enables split refunds.
+7. The platform-selected active online vendor remains server-derived; unselected tenants remain POS-only.
+
+These are preservation constraints, not claims of live-provider production readiness.
+
+### 3.3 Remaining approval and operational blockers
+
+- **GAP-03/04:** live vendor-direct PSP and live platform subscription processor require provider/jurisdiction/account approvals, signed integration evidence, credentials and reconciliation tests. Production activation is not part of this mock-only task.
+- **GAP-05:** real SMS/WhatsApp requires provider, consent/template and compliance approval; do not turn on a live integration here.
+- **GAP-06:** GitHub branch protection was disabled in branch metadata at review time (`protected=false`). Repository-admin rulesets/required-check enforcement are required; a source commit cannot establish that governance control.
+- **GAP-07:** automated accessibility checks exist, but manual keyboard-only/screen-reader review and named Product/QA sign-off are unverified.
+- **GAP-08:** CI MySQL backup/restore smoke does not certify production load, capacity, 99.9% availability, 15-minute RPO, 4-hour RTO or quarterly disaster-recovery rehearsal.
+- **GAP-09/GAP-10:** paid-sale void/reversal, above-cap discount exceptions, tax invoice/credit-note conditions, buyer-data retention and refund/legal conditions require Product Owner, Finance, Tax, Legal and privacy decisions. Do not infer policy in code.
+- Browser E2E had been unintentionally hard-disabled in the workflow despite documentation claiming an opt-in variable. This workflow defect is corrected in the review commit below. A skipped E2E job is never a pass.
+
+## 4. Changes made in this review
+
+### CI browser-E2E gate correction
+
+File changed: `.github/workflows/pos-tests.yml`
+
+The prior workflow contained `if: ${{ false }}` for `browser-e2e`, which prevented the documented repository variable from enabling the browser suite. It now uses:
+
+```yaml
+if: ${{ vars.RUN_BROWSER_E2E == 'true' }}
+```
+
+The existing Playwright/MySQL 8.4 steps, setup, browser installation, tests, artifact upload and teardown were retained. The ordinary backend H2, backend MySQL 8.4 and frontend jobs remain unconditional. Set the GitHub Actions repository variable `RUN_BROWSER_E2E` to the string `true` to run Browser E2E.
+
+No production payment, WhatsApp, authorization, POS, schema or financial business rule was changed in this fix.
+
+## 5. Exact-candidate CI evidence
+
+### Previous exact branch head
+
+At `3da842a140d82dc9798305113ba9a70ba1d4ac32`, hosted run [#4307](https://github.com/rambrij/solar-energy-platform/actions/runs/51146369164) completed successfully:
+
+- Backend H2: success.
+- Backend MySQL 8.4: success.
+- Frontend: 93 test files passed; authorization registry verified (53 frontend routes, 70 backend controllers, 98 permission identifiers); TypeScript check and production Vite build passed.
+- MySQL 8.4 backup/restore step: success.
+- Browser E2E: skipped.
+
+This run verifies the predecessor commit only, not the workflow correction commit.
+
+### Workflow correction candidate
+
+Commit: `b00d6149126180782a13eb3c11271c2d3954c5e2`  
+Workflow run: [#4308](https://github.com/rambrij/solar-energy-platform/actions/runs/51148986209)
+
+The run was still in progress when this review document was prepared. It must be inspected to completion before treating backend/frontend checks as passing. Browser E2E remains conditional and will be skipped unless the repository variable is explicitly set to `true`.
+
+No local Maven/npm execution is claimed. No E2E pass is claimed from a skipped job.
+
+## 6. POS Section 12.15 regression boundary
+
+The workflow correction does not alter POS services or the production application. POS remains on the same shared order, inventory, pricing/tax, payment-attempt, receipt, refund and reporting services. The codebase has dedicated POS authorization, cashier/session, tender, cash-drawer, receipt, return/refund, inventory and reporting tests, plus Playwright journeys. Nevertheless, Section 12.15 acceptance remains **PARTIAL** until Browser E2E executes and passes on an exact candidate and unresolved tax/reversal/provider approvals are closed. Split refunds stay blocked.
+
+## 7. Files and evidence reviewed
+
+Authoritative sources:
+- `saumya-solar-energy-solution-requirements.md`
+- `saumya-solar-production-ready-srs-hld.md`
+
+Core implementation and test evidence:
+- `backend/src/main/java/com/saumya/pos/identity/`
+- `backend/src/main/java/com/saumya/pos/tenant/`
+- `backend/src/main/java/com/saumya/pos/platform/`
+- `backend/src/main/java/com/saumya/pos/membership/`
+- `backend/src/main/java/com/saumya/pos/subscription/`
+- `backend/src/main/java/com/saumya/pos/customer/`
+- `backend/src/main/java/com/saumya/pos/catalog/`
+- `backend/src/main/java/com/saumya/pos/cart/`
+- `backend/src/main/java/com/saumya/pos/checkout/`
+- `backend/src/main/java/com/saumya/pos/inventory/`
+- `backend/src/main/java/com/saumya/pos/marketplace/`
+- `backend/src/main/java/com/saumya/pos/installation/`
+- `backend/src/main/java/com/saumya/pos/service/`
+- `backend/src/main/java/com/saumya/pos/warranty/`
+- `backend/src/main/java/com/saumya/pos/notification/`
+- `backend/src/main/java/com/saumya/pos/documents/`
+- `backend/src/main/java/com/saumya/pos/reporting/`
+- `backend/src/main/resources/db/migration/V1__base_schema.sql` through `V12__global_identity_security_audit.sql`
+- `backend/src/test/java/com/saumya/pos/` and module-specific tests
+- `frontend/src/` and `frontend/e2e/`
+- `docs/security/GAP-01_AUTHORIZATION_MATRIX.md`
+- `docs/security/SERVICE_BOUNDARY_AUTHORIZATION_INVENTORY.md`
+- `docs/security/P2-01_BROWSER_E2E_COVERAGE.md`
+- `docs/implementation/COMMERCIAL_MVP_RELEASE_STATUS_2026-12-16.md`
+- `docs/implementation/P0_07_ACTOR_CONTEXT_SEPARATION.md`
+- `docs/operations/PERFORMANCE_AND_RECOVERY_ACCEPTANCE.md`
+
+## 8. Final disposition
+
+**Do not certify Sections 12.1–12.14 as complete yet.** The existing codebase is substantial and implements the principal functional verticals, but the repository's own acceptance inventories correctly retain GAP-01 and external/operational blockers. This review fixes one concrete CI gate defect and records the status without weakening any security, tenant, payment or POS boundary.
+
+Next engineering acceptance target: complete INV-SVC-007 and INV-SVC-008 method/resource evidence without changing authorization semantics; then run the restored Browser E2E gate and close manual/operational approval dependencies before release certification.

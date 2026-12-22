@@ -5450,6 +5450,12 @@
       "component": "PurchaseOrderManagement.tsx",
       "trigger": "submit",
       "backendOperation": "POST /api/v1/vendor/purchase-orders/{id}/receipts"
+    },
+    {
+      "id": "auth-password-change",
+      "component": "CustomerProfile.tsx",
+      "trigger": "submit",
+      "backendOperation": "POST /api/v1/auth/password/change"
     }
   ],
   "dynamicRouteParameters": {

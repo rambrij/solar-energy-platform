@@ -3166,6 +3166,39 @@ class PosTest {
   assertThat(as("alice",()->stock.atBranch(1,1,1))).isZero();assertThat(db.queryForObject("SELECT COUNT(*) FROM vendor_invoices",Integer.class)).isZero();
   draftExpiry.runBatch();asScope(a, () -> service.close(a,session,new BigDecimal("50")));mvc.perform(get(path).with(user("alice").authorities(()->"POS_VIEW"))).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("EXPIRED"));assertThat(as("alice",()->stock.atBranch(1,1,1))).isEqualTo(1);
  }
+ @Test void concurrentPaidSalesAllocateSequentialReceiptsAndReplayWithoutTakingANumber() throws Exception {
+  update("UPDATE inventory SET quantity=2 WHERE tenant_id=1 AND branch_id=1 AND product_id=1");
+  var cashier=bearer("alice","StaffPasswordForTests");
+  String path="/api/v1/vendor/pos/sales";
+  String body=json.writeValueAsString(Map.of("sessionId",session,"items",List.of(Map.of("productId",1,"quantity",1)),
+      "cashReceived",120,"invoiceRequested",true));
+  java.util.function.Function<String,Callable<com.fasterxml.jackson.databind.JsonNode>> sale=key->()->{
+   var response=mvc.perform(post(path).with(csrf()).with(cashier).header("Idempotency-Key",key)
+       .contentType("application/json").content(body)).andExpect(status().isOk()).andReturn().getResponse();
+   return json.readTree(response.getContentAsString());
+  };
+  try(var pool=Executors.newFixedThreadPool(2)){
+   var results=pool.invokeAll(List.of(sale.apply("receipt-sequence-a"),sale.apply("receipt-sequence-b")));
+   var first=results.get(0).get();
+   var second=results.get(1).get();
+   assertThat(List.of(first.path("receipt_number").asLong(),second.path("receipt_number").asLong()))
+       .containsExactlyInAnyOrder(1L,2L);
+   assertThat(first.path("id").asText()).isNotEqualTo(second.path("id").asText());
+   assertThat(sale.apply("receipt-sequence-a").call().path("receipt_number")).isEqualTo(first.path("receipt_number"));
+   assertThat(sale.apply("receipt-sequence-b").call().path("receipt_number")).isEqualTo(second.path("receipt_number"));
+   for(var receipt:List.of(first,second)){
+    mvc.perform(get("/api/v1/vendor/pos/receipts/"+receipt.path("id").asText()).with(cashier))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.receipt_number").value(receipt.path("receipt_number").asInt()));
+   }
+  }
+  assertThat(db.queryForList("SELECT receipt_number FROM orders WHERE tenant_id=1 AND branch_id=1 ORDER BY receipt_number",Long.class))
+      .containsExactly(1L,2L);
+  assertThat(db.queryForObject("SELECT receipt_sequence FROM branches WHERE id=1",Long.class)).isEqualTo(2L);
+  assertThat(db.queryForObject("SELECT receipt_sequence FROM branches WHERE id=2",Long.class)).isZero();
+  assertThat(db.queryForObject("SELECT COUNT(*) FROM vendor_invoices",Integer.class)).isEqualTo(2);
+  assertThat(db.queryForObject("SELECT COUNT(*) FROM inventory_ledger",Integer.class)).isEqualTo(2);
+ }
+
  @Test void paidDraftReferenceRecoveryNeverCreatesAnotherReceiptOrSale() throws Exception {
   var draft=as("alice", () -> checkout.pos("alice","recover-paid-draft",posDraft()));as("alice", () -> checkout.finalizeCash("alice",draft.id(),new BigDecimal("120")));asScope(a, () -> service.close(a,session,new BigDecimal("160")));
   for(int i=0;i<2;i++)mvc.perform(get("/api/v1/vendor/pos/drafts/"+draft.id()).with(user("alice").authorities(()->"POS_VIEW"))).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("PAID")).andExpect(jsonPath("$.expired").value(false));

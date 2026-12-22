@@ -134,6 +134,47 @@ it('preserves a sale key after an uncertain failure and does not claim completio
  const calls=vi.mocked(api).mock.calls.filter(c=>c[0]==='/sales');expect(calls[0][2]).toBe(calls[1][2]);expect(calls[0][1]).toEqual(calls[1][1]);
 });
 
+it('recovers the receipt after reload without saving buyer details or resubmitting a sale',async()=>{
+ retailMock();
+ const original=vi.mocked(api).getMockImplementation()!;
+ const receipt={id:'committed-order',branch_id:1,receipt_number:1,total:99,cash_received:100,change_given:1,tax_invoice:false,invoices:[],items:[]};
+ let receiptAvailable=false;
+ mockBackend(async(path,body,key)=>{
+  if(path!=='/sales')return original(path,body,key);
+  if((body as {receiptRecoveryOnly?:boolean}).receiptRecoveryOnly){
+   if(!receiptAvailable)throw new ApiError(404);
+   return receipt;
+  }
+  throw new Error('Connection lost after checkout');
+ });
+ const view=render(<App/>);
+ fireEvent.click(await screen.findByText('Add Panel'));
+ visitPos('/vendor/pos/current-sale');
+ fireEvent.change(await screen.findByLabelText('Cash received'),{target:{value:'100'}});
+ fireEvent.click(screen.getByLabelText('Include buyer details supplied for this sale'));
+ fireEvent.change(screen.getByLabelText('Buyer name'),{target:{value:'Private Buyer'}});
+ fireEvent.click(screen.getByText('Complete cash sale'));
+ await screen.findByText(/Sale outcome is unconfirmed/);
+ expect(screen.queryByLabelText('Sale receipt')).toBeNull();
+ const saved=JSON.parse(sessionStorage.getItem('pos-attempt-v1')!);
+ expect(saved.body).toMatchObject({receiptRecoveryOnly:true});
+ expect(saved.body).not.toHaveProperty('buyer');
+ expect(sessionStorage.getItem('pos-attempt-v1')).not.toContain('Private Buyer');
+
+ view.unmount();
+ render(<App/>);
+ fireEvent.click(await screen.findByText('Check saved sale receipt'));
+ await screen.findByText(/No receipt was confirmed/);
+ expect(screen.queryByLabelText('Sale receipt')).toBeNull();
+ expect(JSON.parse(sessionStorage.getItem('pos-attempt-v1')!)).toEqual(saved);
+ receiptAvailable=true;
+ fireEvent.click(screen.getByText('Check saved sale receipt'));
+ expect(await screen.findByRole('heading',{name:'Receipt 1/1'})).toBeTruthy();
+ expect(api).toHaveBeenCalledWith('/sales',saved.body,saved.key);
+ expect(vi.mocked(api).mock.calls.filter(([path,body])=>path==='/sales'&&!(body as {receiptRecoveryOnly?:boolean}).receiptRecoveryOnly)).toHaveLength(1);
+ expect(sessionStorage.getItem('pos-attempt-v1')).toBeNull();
+});
+
 function retailMock() {
  sessionStorage.setItem('pos-session-v1', 'session');
  const products = [{ id: 1, name: 'Panel', sku: 'P1', barcode: '123', price: 90, list_price: 100, tax_rate: 10, quantity: 2 }];

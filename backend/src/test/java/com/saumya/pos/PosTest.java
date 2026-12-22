@@ -315,6 +315,33 @@ class PosTest {
   mvc.perform(get("/api/v1/vendor/pos/receipts/"+id).with(user("alice").authorities(()->"POS_VIEW"))).andExpect(status().isForbidden());assertThat(db.queryForObject("SELECT COUNT(*) FROM pos_audit WHERE action='BUYER_SNAPSHOT_VIEW'",Integer.class)).isEqualTo(2);assertThat(db.queryForList("SELECT * FROM pos_audit").toString()).doesNotContain("private-contact","PRIVATE-TAX");
   assertThatThrownBy(()->as("alice", () -> as("alice", () -> checkout.cashSale("alice","guest-buyer",new CheckoutService.CashSale(session,List.of(new CheckoutService.Item(1,1)),new BigDecimal("120"),false,null,new com.saumya.pos.checkout.BuyerDetailsPolicy.Input("Changed buyer",null,null,null)))))).hasMessageContaining("different draft request");assertThat(db.queryForObject("SELECT name FROM order_buyer_snapshots",String.class)).isEqualTo("Private walk-in buyer");
  }
+ @Test void committedCashSaleCanRecoverAfterBuyerDetailsAreDiscarded() throws Exception {
+  var cashier=bearer("alice","StaffPasswordForTests");
+  String path="/api/v1/vendor/pos/sales";
+  String key="lost-response-guest";
+  String body=json.writeValueAsString(Map.of("sessionId",session,"items",List.of(Map.of("productId",1,"quantity",1)),"cashReceived",120));
+  String recovery=body.substring(0,body.length()-1)+",\"receiptRecoveryOnly\":true}";
+  mvc.perform(post(path).with(csrf()).with(cashier).header("Idempotency-Key",key)
+      .contentType("application/json").content(recovery)).andExpect(status().isNotFound());
+  assertThat(db.queryForObject("SELECT COUNT(*) FROM orders",Integer.class)).isZero();
+
+  String original=body.substring(0,body.length()-1)+",\"buyer\":{\"name\":\"Walk-in buyer\",\"address\":\"Buyer street\"}}";
+  mvc.perform(post(path).with(csrf()).with(cashier).header("Idempotency-Key",key)
+      .contentType("application/json").content(original)).andExpect(status().isOk());
+  String order=db.queryForObject("SELECT id FROM orders",String.class);
+  // Simulate a response lost after commit. The restarted client has only the safe saved body.
+  for(int replay=0;replay<2;replay++)
+   mvc.perform(post(path).with(csrf()).with(cashier).header("Idempotency-Key",key)
+       .contentType("application/json").content(recovery)).andExpect(status().isOk())
+       .andExpect(jsonPath("$.id").value(order)).andExpect(jsonPath("$.receipt_number").value(1));
+  mvc.perform(post(path).with(csrf()).with(bearer("bob","StaffPasswordForTests")).header("Idempotency-Key",key)
+      .contentType("application/json").content(recovery)).andExpect(status().isNotFound());
+  mvc.perform(post(path).with(csrf()).with(cashier).header("Idempotency-Key",key)
+      .contentType("application/json").content(recovery.replace(session,"other-shift"))).andExpect(status().isNotFound());
+  for(String table:List.of("orders","vendor_payment_attempts","inventory_ledger","pos_drawer_tenders"))
+   assertThat(db.queryForObject("SELECT COUNT(*) FROM "+table,Integer.class)).isEqualTo(1);
+ }
+
  @Test void receiptAndInvoicePolicyIsRevalidatedBeforeCollection() throws Exception {
   PosDocumentPolicyScenario.verify(this);
  }

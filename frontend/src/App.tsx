@@ -106,7 +106,10 @@ export default function App() {
   });
   function persistSaleRetry(attempt:{key:string;body:Record<string,unknown>}){
     const safeBody={...attempt.body};
-    delete safeBody.buyer;
+    if(safeBody.buyer){
+      safeBody.receiptRecoveryOnly=true;
+      delete safeBody.buyer;
+    }
     try{sessionStorage.setItem('pos-attempt-v1',JSON.stringify({key:attempt.key,body:safeBody}));return true;}
     catch{return false;}
   }
@@ -201,7 +204,9 @@ export default function App() {
         sessionStorage.removeItem('pos-attempt-v1');setPending(undefined);
         setError(e.message+' Sale rejected. Check the session, stock and cash amounts before trying again.');
       } else {
-        setError('Sale outcome is unconfirmed. Retry uses the same sale key. Do not collect cash again.');
+        setError((attempt.body as {receiptRecoveryOnly?:boolean}).receiptRecoveryOnly
+          ? 'No receipt was confirmed for this saved sale. Check again or ask a supervisor to reconcile it. Do not collect cash again.'
+          : 'Sale outcome is unconfirmed. Retry uses the same sale key. Do not collect cash again.');
       }
     }finally{setBusy(false);}
   }
@@ -211,7 +216,7 @@ export default function App() {
     {checkingSession ? <section><p role="status">Checking saved cashier session…</p>{sessionCheckFailed&&<button onClick={()=>setCheckRevision(value=>value+1)}>Retry session check</button>}</section> : !session ? <SessionStart onSession={activateSession} requiredSessionId={(pending?.body as {sessionId?:string}|undefined)?.sessionId}/> : <>
       <div className="checkout-grid"><RouteOutlet id="checkout" mode="pos"><PosCatalogue key={session} locked={saleLocked} canCreateSale={canCreateSale} quantities={cart} revision={catalogueRevision} onProducts={refreshProducts} onPromotionHistory={canViewPromotionHistory?id=>{setPromotionProduct(id);navigateWorkspace('pos','promotion-history');}:undefined} onAdd={addProduct} onBusyChange={setScanBusy}/></RouteOutlet>
       <RouteOutlet id="current-sale" mode="pos" aliases={["reserved-pos-checkout"]}><section id="current-sale" className="sale-panel retail-bill-panel" aria-labelledby="sale-title"><div className="section-heading"><h2 id="sale-title">Current sale</h2><span className="badge">{Object.values(cart).reduce((sum, q) => sum + q, 0)} items</span></div>{!Object.keys(cart).length && <div className="empty-state"><p>Your next solar sale starts here.</p><small>Add products from the catalogue.</small></div>}<BillingBasket products={products} cart={cart} locked={saleLocked} onQuantity={(id,q)=>setCart(value=>({...value,[id]:q}))} onRemove={id=>{setDiscounts(value=>({...value,linePercent:Object.fromEntries(Object.entries(value.linePercent).filter(([key])=>key!==String(id)))}));setCart(value=>Object.fromEntries(Object.entries(value).filter(([key])=>key!==String(id))));setProducts(value=>value.filter(product=>product.id!==id));}} cash={cash} onCash={setCash} invoice={invoice} onInvoice={setInvoice} discounts={discounts} onDiscounts={canApplyDiscount?setDiscounts:undefined}/><BuyerDetailsForm value={buyer} locked={saleLocked} onChange={setBuyer}/>
-      {canCompleteCashSale&&<button disabled={refundPending||busy||movementPending||closePending||reservedBlocked||(!pending&&(sessionState!=='OPEN'||invalidCart||!Object.keys(cart).length||!cashReady))} onClick={checkout}>{busy?'Checking sale…':pending?'Retry same sale':'Complete cash sale'}</button>}
+      {canCompleteCashSale&&<button disabled={refundPending||busy||movementPending||closePending||reservedBlocked||(!pending&&(sessionState!=='OPEN'||invalidCart||!Object.keys(cart).length||!cashReady))} onClick={checkout}>{busy?'Checking sale…':pending?((pending.body as {receiptRecoveryOnly?:boolean}).receiptRecoveryOnly?'Check saved sale receipt':'Retry same sale'):'Complete cash sale'}</button>}
       <ReservedDrafts key={`drafts-${session}`} mode="pos" session={session} createDisabled={invalidCart||!canCreateSale} items={Object.entries(cart).map(([id,quantity])=>({productId:Number(id),quantity}))} invoiceRequested={invoice} discounts={discounts} buyer={buyer} disabled={refundPending||busy||!!pending||movementPending||closePending||sessionState!=='OPEN'} onBlocked={setReservedBlocked} onDraftCreated={()=>setBuyer(undefined)} onReceipt={(value,finalized)=>{displayReceipt(value);if(finalized){setDiscounts({linePercent:{},billPercent:0,reason:''});setBuyer(undefined);setCart({});setProducts([]);setCash('');setDrawerRevision(value=>value+1);}}} onStockChange={()=>{setCatalogueRevision(value=>value+1);}}/>
       </section></RouteOutlet></div><RouteOutlet id="register" mode="pos"><div className="operations-grid" id="register"><CashDrawer key={session} session={session} revision={drawerRevision} disabled={refundPending||busy||!!pending||closePending} readOnly={sessionState!=='OPEN'} onPendingChange={setMovementPending} onBusyChange={setBusy}/>
       <ShiftClose key={`close-${session}`} session={session} disabled={refundPending||busy||!!pending||movementPending||reservedBlocked} onStateChange={setSessionState} onPendingChange={setClosePending} onBusyChange={setBusy}/>

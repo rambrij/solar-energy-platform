@@ -66,10 +66,14 @@ public class CheckoutService {
     public record CashSale(@NotBlank String sessionId,@NotEmpty @Size(max=100) List<@Valid Item> items,
             @NotNull @DecimalMin("0.00") @Digits(integer=12,fraction=2) BigDecimal cashReceived,
             boolean invoiceRequested,SaleDiscountService.Request discounts,@Valid BuyerDetailsPolicy.Input buyer,
-            @com.fasterxml.jackson.annotation.JsonIgnore ExchangeSettlement exchangeSettlement) {
+            @com.fasterxml.jackson.annotation.JsonIgnore ExchangeSettlement exchangeSettlement,boolean receiptRecoveryOnly) {
         public CashSale(String sessionId,List<Item> items,BigDecimal cashReceived,boolean invoiceRequested,
                 SaleDiscountService.Request discounts,BuyerDetailsPolicy.Input buyer){
-            this(sessionId,items,cashReceived,invoiceRequested,discounts,buyer,null);
+            this(sessionId,items,cashReceived,invoiceRequested,discounts,buyer,null,false);
+        }
+        public CashSale(String sessionId,List<Item> items,BigDecimal cashReceived,boolean invoiceRequested,
+                SaleDiscountService.Request discounts,BuyerDetailsPolicy.Input buyer,ExchangeSettlement exchangeSettlement){
+            this(sessionId,items,cashReceived,invoiceRequested,discounts,buyer,exchangeSettlement,false);
         }
     }
     public record Cash(@NotNull @DecimalMin("0.00") @Digits(integer=12,fraction=2) BigDecimal cashReceived) {}
@@ -171,8 +175,18 @@ public class CheckoutService {
         retail.lockOutlet(scope);
         if(request.exchangeSettlement()!=null)
             return settleExchange(scope,request.sessionId(),request.exchangeSettlement());
+        if(request.receiptRecoveryOnly())
+            return recoverCashReceipt(scope,clientKey,request);
         var draft=reservePos(scope,clientKey,new PosDraft(request.sessionId(),request.items(),request.invoiceRequested(),request.discounts(),request.buyer()),"POS_CASH","|CASH|"+request.cashReceived().setScale(2).toPlainString());
         return finalizeOwnedCash(scope,draft.id(),request.cashReceived());
+    }
+    private Map<String,Object> recoverCashReceipt(PosService.Scope scope,String clientKey,CashSale request){
+        String saleKey=key("POS_CASH:"+scope.cashier(),clientKey);
+        var order=orders.findByTenantIdAndKey(scope.tenant(),saleKey).orElseThrow(this::missing);
+        owned(scope,order);
+        if(!Objects.equals(order.session(),request.sessionId())||!"PAID".equals(order.status())
+                ||request.cashReceived().compareTo(order.cash())!=0)throw missing();
+        return receipts.receipt(scope,order.id());
     }
     private Map<String,Object> settleExchange(PosService.Scope scope,String session,ExchangeSettlement settlement){
         retail.authorize(scope,scope.cashier(),"POS_VIEW","POS_REFUND_VIEW","POS_REFUND_APPROVE","POS_REFUND_CASH_RECORD");

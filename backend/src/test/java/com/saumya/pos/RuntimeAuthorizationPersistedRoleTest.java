@@ -1364,7 +1364,7 @@ class RuntimeAuthorizationPersistedRoleTest {
             VALUES(?,?,?,?,'ASSIGNED',?,?,?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,0)
             """;
         java.sql.Timestamp scheduled = java.sql.Timestamp.from(
-            Instant.parse("2026-12-20T10:00:00Z"));
+            Instant.now().plus(1, java.time.temporal.ChronoUnit.DAYS));
         db.update(insertJob, primaryOrderId, 91001L, "Primary employee installation site",
             scheduled, USER, USER, USER);
         db.update(insertJob, peerOrderId, 91001L, "Peer employee installation site",

@@ -1,6 +1,6 @@
 import {act,renderHook,waitFor} from '@testing-library/react';
 import {afterEach,beforeEach,describe,expect,it,vi} from 'vitest';
-import {authenticatedFetch,refreshVendorEntitlements,restoreSession,resendCustomerEmailVerification,signIn,signOut,switchActorContext,useSession,verifyCustomerEmail,type ActorType} from './session';
+import {authenticatedFetch,changePassword,refreshVendorEntitlements,restoreSession,resendCustomerEmailVerification,signIn,signOut,switchActorContext,useSession,verifyCustomerEmail,type ActorType} from './session';
 
 function response(body:unknown,status=200){
  return {ok:status>=200&&status<300,status,json:vi.fn().mockResolvedValue(body)} as unknown as Response;
@@ -66,6 +66,32 @@ describe('canonical authenticated session snapshot',()=>{
   fetchMock.mockResolvedValueOnce(response({token:'csrf-resend'})).mockResolvedValueOnce(response({accepted:true},202));
   await resendCustomerEmailVerification('buyer@example.test');
   expect(fetchMock.mock.calls.at(-1)?.[0]).toBe('/api/v1/auth/email-verification/resend');
+ });
+
+ it('changes the password through CSRF-protected auth and adopts the replacement access token',async()=>{
+  const fetchMock=vi.mocked(fetch);loginSequence(fetchMock,account('CUSTOMER',['CUSTOMER'],null));
+  await signIn('actor@example.test','safe-test-password');
+  const next=account('CUSTOMER',['CUSTOMER'],null);
+  fetchMock.mockResolvedValueOnce(response({token:'csrf-password'}))
+   .mockResolvedValueOnce(response({accessToken:'replacement-access-token',account:next}))
+   .mockResolvedValueOnce(authMe(next));
+  const {result}=renderHook(()=>useSession());
+  await act(async()=>{await changePassword('CurrentPassword2026!','ReplacementPassword2026!');});
+  expect(result.current.status).toBe('authenticated');expect(result.current.account).toEqual(next);
+  expect(fetchMock.mock.calls[3][0]).toBe('/api/v1/auth/csrf');
+  expect(fetchMock.mock.calls[4][0]).toBe('/api/v1/auth/password/change');
+  expect(JSON.parse(String(fetchMock.mock.calls[4][1]?.body))).toEqual({currentPassword:'CurrentPassword2026!',newPassword:'ReplacementPassword2026!'});
+  expect((fetchMock.mock.calls[4][1]?.headers as Record<string,string>).Authorization).toBe('Bearer access-token');
+  expect((fetchMock.mock.calls[5][1]?.headers as Record<string,string>).Authorization).toBe('Bearer replacement-access-token');
+ });
+
+ it('preserves the current authenticated session when the current password is rejected',async()=>{
+  const fetchMock=vi.mocked(fetch);loginSequence(fetchMock,account('CUSTOMER',['CUSTOMER'],null));
+  await signIn('actor@example.test','safe-test-password');
+  fetchMock.mockResolvedValueOnce(response({token:'csrf-password'})).mockResolvedValueOnce(response({detail:'Current password is incorrect'},400));
+  const {result}=renderHook(()=>useSession());
+  await act(async()=>{await expect(changePassword('wrong-password','ReplacementPassword2026!')).rejects.toThrow('Current password is incorrect');});
+  expect(result.current.status).toBe('authenticated');expect(result.current.account?.actorType).toBe('CUSTOMER');
  });
 
  it('uses one refresh-derived snapshot for all permission consumers without another fetch',async()=>{

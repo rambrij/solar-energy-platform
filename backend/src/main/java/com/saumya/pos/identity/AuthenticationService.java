@@ -206,7 +206,8 @@ public class AuthenticationService {
   if(newPassword==null||newPassword.length()<12||newPassword.getBytes(StandardCharsets.UTF_8).length>72)
    throw new ResponseStatusException(BAD_REQUEST,"A password of 12 to 72 UTF-8 bytes is required");
   var user=users.lockedByUsername(normalize(username)).orElseThrow(this::denied);
-  if(!user.enabled()||!user.emailVerified()||currentPassword==null||!passwords.matches(currentPassword,user.password()))throw denied();
+  if(!user.enabled()||!user.emailVerified())throw denied();
+  if(currentPassword==null||!passwords.matches(currentPassword,user.password()))throw new ResponseStatusException(BAD_REQUEST,"Current password is incorrect");
   if(passwords.matches(newPassword,user.password()))throw new ResponseStatusException(BAD_REQUEST,"Choose a password different from the current password");
   var current=sessions.activeForFamily(active.family(),clock.instant())
     .filter(s->Objects.equals(s.username(),user.username()))

@@ -1,6 +1,7 @@
 import {useEffect,useState} from 'react';
 import ModalDialog from './ModalDialog';
 import {marketplaceApi} from './marketplaceApi';
+import {changePassword} from './session';
 
 type Profile={id:number;displayName:string|null;email:string};
 export default function CustomerProfile({onDisplayNameSaved}: {onDisplayNameSaved?: (name: string | null) => void}){
@@ -29,7 +30,34 @@ export default function CustomerProfile({onDisplayNameSaved}: {onDisplayNameSave
    <button disabled={busy||saving}>{saving?'Saving…':'Save profile'}</button>
    <button type="button" className="secondary" disabled={busy||saving} onClick={()=>{setName(profile.displayName??'');setNotice('Changes discarded.');}}>Discard changes</button>
   </form>}
+  <CustomerPasswordChange/>
   <CustomerSessionSecurity/>
+ </section>;
+}
+
+
+function CustomerPasswordChange(){
+ const [currentPassword,setCurrentPassword]=useState(''),[newPassword,setNewPassword]=useState(''),[confirmation,setConfirmation]=useState('');
+ const [busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
+ async function submit(event:React.FormEvent){
+  event.preventDefault();setError('');setNotice('');
+  if(newPassword!==confirmation){setError('The new password and confirmation do not match.');return;}
+  if(newPassword.length<12||newPassword.length>72){setError('Use a new password between 12 and 72 characters.');return;}
+  setBusy(true);
+  try{await changePassword(currentPassword,newPassword);setCurrentPassword('');setNewPassword('');setConfirmation('');setNotice('Password updated. Other active sessions were signed out.');}
+  catch{setError('Password was not changed. Check your current password and try again.');}
+  finally{setBusy(false);}
+ }
+ return <section aria-labelledby="customer-password-title" className="customer-password-change">
+  <h2 id="customer-password-title">Change password</h2>
+  <p>Changing your password signs out your other active sessions. This device remains signed in.</p>
+  {notice&&<p role="status">{notice}</p>}{error&&<p role="alert">{error}</p>}
+  <form onSubmit={submit}>
+   <label>Current password<input type="password" autoComplete="current-password" required maxLength={72} value={currentPassword} disabled={busy} onChange={event=>setCurrentPassword(event.target.value)}/></label>
+   <label>New password<input type="password" autoComplete="new-password" required minLength={12} maxLength={72} value={newPassword} disabled={busy} onChange={event=>setNewPassword(event.target.value)}/></label>
+   <label>Confirm new password<input type="password" autoComplete="new-password" required minLength={12} maxLength={72} value={confirmation} disabled={busy} onChange={event=>setConfirmation(event.target.value)}/></label>
+   <button disabled={busy||!currentPassword||!newPassword||!confirmation}>{busy?'Updating…':'Update password'}</button>
+  </form>
  </section>;
 }
 

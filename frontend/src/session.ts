@@ -84,7 +84,9 @@ async function authRequest(path:string,body:unknown,authenticated=false){
      ?'The selected workspace context is no longer available.'
      :path==='/register'
       ?'Registration unavailable. Use a valid email and a password of at least 12 characters.'
-      :'Sign-in unavailable. Check your credentials and connection.';
+      :path==='/password/change'
+       ?'Password could not be changed. Verify your current password and try again.'
+       :'Sign-in unavailable. Check your credentials and connection.';
   throw new AuthError(response.status,typeof problem.detail==='string'?problem.detail:message);
  }
  return response.json();
@@ -277,6 +279,33 @@ export async function switchActorContext(actorType:Exclude<ActorType,'PLATFORM'>
   return account;
  }catch(error){
   publishFailure(error,current);
+  throw error;
+ }
+}
+
+
+export async function changePassword(currentPassword:string,newPassword:string){
+ const current=++generation;
+ const previous=snapshot.account;
+ if(!token||!previous)throw new AuthError(401,'Sign in before changing your password.');
+ const pendingRefresh=refreshTask;
+ publish('loading',null,null,true);
+ try{
+  if(pendingRefresh)await pendingRefresh;
+  if(current!==generation)throw Error('Password change superseded');
+  const value=await authRequest('/password/change',{currentPassword,newPassword},true);
+  if(current!==generation)throw Error('Password change superseded');
+  if(typeof value.accessToken!=='string'||!value.accessToken)throw new Error('The password-change response did not contain a replacement access token.');
+  token=value.accessToken;
+  const account=await loadAuthoritativeAccount();
+  if(current!==generation)throw Error('Password change superseded');
+  if(account.username!==previous.username||account.actorType!==previous.actorType||account.tenantId!==previous.tenantId||account.membershipId!==previous.membershipId)
+   throw new AuthError(403,'The active identity context changed during the password update.');
+  publish('authenticated',account);
+  return account;
+ }catch(error){
+  if(isAuthenticationRejection(error))publishFailure(error,current);
+  else if(current===generation)publish('authenticated',previous,asError(error));
   throw error;
  }
 }

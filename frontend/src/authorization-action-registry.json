@@ -4460,6 +4460,16 @@
       ],
       "actor": "PLATFORM",
       "backendOperation": "GET /api/v1/platform/identity-security-events"
+    },
+    {
+      "id": "auth-password-change",
+      "component": "CustomerProfile.tsx",
+      "trigger": "submit",
+      "actor": "SESSION",
+      "permissions": [],
+      "method": "POST",
+      "endpoint": "/api/v1/auth/password/change",
+      "backendOperation": "POST /api/v1/auth/password/change"
     }
   ],
   "buttons": [
@@ -5748,6 +5758,10 @@
     {
       "path": "/email-verification/resend",
       "action": "auth-email-verification-resend"
+    },
+    {
+      "path": "/password/change",
+      "action": "auth-password-change"
     }
   ],
   "transportEndpoints": [

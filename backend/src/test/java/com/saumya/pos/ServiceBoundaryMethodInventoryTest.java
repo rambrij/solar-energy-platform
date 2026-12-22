@@ -282,7 +282,7 @@ class ServiceBoundaryMethodInventoryTest {
             .hasSize(416);
         assertThat(actualMethods)
             .as("§5 must map all 416 methods to the correct SVC/EVID pair")
-            .hasSize(414)
+            .hasSize(416)
             .containsExactlyInAnyOrderEntriesOf(expectedMethods);
     }
 

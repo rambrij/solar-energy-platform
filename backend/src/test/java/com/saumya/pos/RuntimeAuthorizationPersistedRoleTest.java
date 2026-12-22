@@ -4759,10 +4759,6 @@ class RuntimeAuthorizationPersistedRoleTest {
                 assertThat(policy).as("mapped mutation has a policy: %s#%s",
                     controllerType.getSimpleName(), handler.getMethod().getName()).isNotNull();
                 if (policy.value().contains("permitAll()")) continue;
-                // This authenticated-only endpoint is tested end-to-end by P0-07
-                // with the matching access-token family and persisted refresh cookie.
-                // A generic VIEW-only invocation supplies no such session and therefore
-                // cannot assess the endpoint's real authorization contract.
                 // Password change is an authenticated self-service operation, not a
                 // vendor permission-gated mutation. The caller may change only the
                 // identity bound to this active refresh family after proving its password.
@@ -4772,6 +4768,8 @@ class RuntimeAuthorizationPersistedRoleTest {
                         + "AuthenticationController#changePassword|CURRENT_PASSWORD_AND_ACTIVE_FAMILY|SELF_SERVICE|PASS");
                     continue;
                 }
+                // Context switching is separately exercised by P0-07 with a real
+                // access-token family, dual identity and persisted refresh cookie.
                 if (controllerType.getSimpleName().equals("AuthenticationController")
                     && handler.getMethod().getName().equals("switchContext")) {
                     System.out.println("RUNTIME_AUTHORIZATION_VIEW_MUTATION_DELEGATED|"
@@ -4948,6 +4946,7 @@ class RuntimeAuthorizationPersistedRoleTest {
         String token = bearerToken();
 
         List<String> report = new ArrayList<>();
+        String replacementAccessToken = null;
         report.add("method,route,controller,operation,expected_status,actual_status,result,actor");
         int denied = 0;
         int identitySelf = 0;
@@ -5135,6 +5134,16 @@ class RuntimeAuthorizationPersistedRoleTest {
                         }
                     }
 
+                    // Password change is a self-only action. Exercise it with this
+                    // persisted actor's own current credential; the route is sorted last
+                    // because success revokes the prior bearer family.
+                    if (controllerType.getSimpleName().equals("AuthenticationController")
+                        && handler.getMethod().getName().equals("changePassword")) {
+                        request.contentType(APPLICATION_JSON).content("""
+                            {"currentPassword":"RuntimeMatrixPassword!2026",
+                             "newPassword":"RuntimeMatrixReplacementPassword!2026"}
+                            """);
+                    }
                     // Bean Validation runs before method security. Keep this probe valid
                     // so a malformed datasheet URL cannot mask the expected authorization denial.
                     if (controllerType.getSimpleName().equals("SolarPackageController")
@@ -5143,13 +5152,14 @@ class RuntimeAuthorizationPersistedRoleTest {
                         request.contentType(APPLICATION_JSON).content("{\"sku\":\"SOL-WAAREE-3KW-ON\",\"name\":\"Waaree 3 kW On-Grid\",\"brand\":\"Waaree\",\"systemType\":\"ON_GRID\",\"batteryIncluded\":false,\"warrantySummary\":\"Model-specific warranty cards apply.\",\"technicalSpecifications\":\"6 x 550Wp panels and a 3kW grid inverter.\",\"description\":\"Runtime authorization probe package.\",\"systemCapacityKw\":3.000,\"packagePrice\":189500.00,\"taxRate\":5.00,\"published\":true,\"expectedVersion\":0,\"reason\":\"Runtime authorization probe\",\"items\":[{\"productId\":951003,\"quantity\":6,\"componentRole\":\"PANEL\",\"ratedPowerWatts\":550,\"datasheetUrl\":\"https://shop.waaree.com/waaree-550wp-144cells-44-volts-framed-dual-glass-mono-perc-bifacial-solar-module/\"}]}");
                     }
 
-                    // A generic DTO factory intentionally does not know the caller's
-                    // real current password, so the authenticated self-service route
-                    // must reach password verification and return its documented 400.
                     int expected = authenticatedIdentityOnly ? 200 : 403;
+                    var responseResult = mvc.perform(request).andReturn();
+                    int actual = responseResult.getResponse().getStatus();
                     if (controllerType.getSimpleName().equals("AuthenticationController")
-                        && handler.getMethod().getName().equals("changePassword")) expected = 400;
-                    int actual = mvc.perform(request).andReturn().getResponse().getStatus();
+                        && handler.getMethod().getName().equals("changePassword") && actual == 200) {
+                        replacementAccessToken = json.readTree(responseResult.getResponse().getContentAsString())
+                            .path("accessToken").asText(null);
+                    }
                     assertThat(actual).as("persisted no-effective-permission actor %s on %s %s (%s)",
                         USER, method.name(), route, expression).isEqualTo(expected);
                     String result = "PASS";
@@ -5164,6 +5174,18 @@ class RuntimeAuthorizationPersistedRoleTest {
             }
         }
 
+        assertThat(replacementAccessToken).as("successful self-service password change returns a replacement bearer")
+            .isNotBlank();
+        mvc.perform(get("/api/v1/auth/me").header("Authorization", "Bearer " + token))
+            .andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/v1/auth/me").header("Authorization", "Bearer " + replacementAccessToken))
+            .andExpect(status().isOk());
+        assertThat(passwords.matches("RuntimeMatrixReplacementPassword!2026",
+            db.queryForObject("SELECT password_hash FROM users WHERE username=?", String.class, USER))).isTrue();
+        assertThat(db.queryForObject("""
+            SELECT COUNT(*) FROM identity_security_audit_events
+            WHERE subject_username=? AND action='PASSWORD_CHANGED'
+            """, Long.class, USER)).isGreaterThan(0L);
         assertThat(denied).as("every permission-protected mapped endpoint denies the persisted no-permission actor")
             .isGreaterThan(100);
         for (String table : protectedTables) {

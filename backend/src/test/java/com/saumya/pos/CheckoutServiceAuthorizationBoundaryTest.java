@@ -143,7 +143,7 @@ class CheckoutServiceAuthorizationBoundaryTest {
             101L, "Solar panel", 1, BigDecimal.TEN, BigDecimal.TEN,
             BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.TEN);
         assertThatThrownBy(() -> f.service().fromAcceptedQuotation(
-                7L, 77L, 9001L, BigDecimal.TEN, List.of(snapshot), null))
+                7L, 77L, 9001L, BigDecimal.TEN, List.of(snapshot), null, null))
             .isInstanceOfSatisfying(ResponseStatusException.class, error ->
                 assertThat(error.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN));
 

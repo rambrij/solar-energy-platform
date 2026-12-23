@@ -2099,59 +2099,7 @@ class PosTest {
  }
 
  @Test void customerQuotationDecisionCreatesOnlyOneDraftAndCannotBeReversed() throws Exception {
-  customers();
-  update("UPDATE users SET username='quote-owner@example.test' WHERE id=100");
-  var customer=bearer("quote-owner@example.test","CustomerPassword");
-  var vendor=bearer("alice","StaffPasswordForTests");
-  var json=new com.fasterxml.jackson.databind.ObjectMapper();
-  var receipt=mvc.perform(post("/api/v1/marketplace/vendors/vendor-1/enquiries").with(customer).with(csrf())
-      .contentType("application/json").content("""
-       {"contactName":"Buyer","contactEmail":"quote-owner@example.test","productId":1,
-        "message":"Get a Quotation","consent":true,"linkToAccount":true}
-       """)).andExpect(status().isCreated()).andReturn().getResponse();
-  long leadId=json.readTree(receipt.getContentAsString()).path("id").asLong();
-  var offer=mvc.perform(post("/api/v1/vendor/quotations").with(vendor).contentType("application/json")
-      .content("""
-       {"enquiryId":%d,"items":[{"productId":1,"quantity":1}],"validityDays":10,"reason":"Customer request"}
-       """.formatted(leadId))).andExpect(status().isOk()).andReturn().getResponse();
-  long quoteId=json.readTree(offer.getContentAsString()).path("id").asLong();
-  String decisions="/api/v1/customer/quotations/"+quoteId+"/revisions/1/decision";
-  mvc.perform(post(decisions).with(bearer("other-customer","OtherPassword")).contentType("application/json")
-      .content("{\"accept\":true}")).andExpect(status().isNotFound());
-  mvc.perform(post(decisions).with(customer).contentType("application/json")
-      .content("{\"accept\":false,\"reason\":\"Please revise the terms\"}"))
-   .andExpect(status().isOk()).andExpect(jsonPath("$.quotation.revisions[0].status").value("REJECTED"));
-  mvc.perform(post("/api/v1/vendor/quotations/"+quoteId+"/revisions").with(vendor).contentType("application/json")
-      .content("""
-       {"items":[{"productId":1,"quantity":1}],"validityDays":10,"reason":"Revised terms"}
-       """)).andExpect(status().isOk()).andExpect(jsonPath("$.revisions[1].status").value("SENT"));
-  mvc.perform(post(decisions).with(customer).contentType("application/json").content("{\"accept\":true}"))
-   .andExpect(status().isConflict());
-  decisions="/api/v1/customer/quotations/"+quoteId+"/revisions/2/decision";
-  var converted=mvc.perform(post(decisions).with(customer).contentType("application/json").content("""
-   {"accept":true,"deliveryAddress":"12 Solar Park\\n411001"}
-   """))
-   .andExpect(status().isOk()).andExpect(jsonPath("$.quotation.status").value("CONVERTED"))
-   .andExpect(jsonPath("$.order.status").value("DRAFT")).andReturn().getResponse();
-  String orderId=json.readTree(converted.getContentAsString()).path("order").path("id").asText();
-  mvc.perform(post(decisions).with(customer).contentType("application/json").content("{\"accept\":true}"))
-   .andExpect(status().isOk()).andExpect(jsonPath("$.order.id").value(orderId));
-  mvc.perform(post(decisions).with(customer).contentType("application/json")
-      .content("{\"accept\":false,\"reason\":\"Changed my mind\"}")).andExpect(status().isConflict());
-  mvc.perform(get("/api/v1/vendor/quotations").with(vendor)).andExpect(status().isOk())
-   .andExpect(jsonPath("$[0].convertedOrderId").value(orderId))
-   .andExpect(jsonPath("$[0].revisions[1].status").value("ACCEPTED"));
-  assertThat(db.queryForObject("SELECT address FROM order_buyer_snapshots WHERE tenant_id=1 AND order_id=?",
-      String.class,orderId)).isEqualTo("12 Solar Park\n411001");
-  String payment="/api/v1/customer/checkout/drafts/"+orderId+"/payment";
-  var started=mvc.perform(post(payment).with(customer).contentType("application/json")
-      .content("{\"method\":\"UPI\"}")).andExpect(status().isOk()).andReturn().getResponse();
-  String attemptId=json.readTree(started.getContentAsString()).path("attemptId").asText();
-  mvc.perform(post(payment+"/mock-confirm").with(customer).contentType("application/json")
-      .content("{\"attemptId\":\""+attemptId+"\"}")).andExpect(status().isOk())
-   .andExpect(jsonPath("$.state").value("CONFIRMED"));
-  mvc.perform(get("/api/v1/customer/orders/"+orderId).with(customer)).andExpect(status().isOk())
-   .andExpect(jsonPath("$.order.status").value("PAID"));
+  QuotationAcceptanceScenario.verify(this);
  }
 
  @Test void onlineMarketplaceExposesOnlyThePlatformSelectedSellerWhileOtherVendorsRetainPosAccess() throws Exception {

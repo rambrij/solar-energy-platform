@@ -246,7 +246,7 @@ public class QuotationService {
                 lines.findAllByTenantIdAndRevisionIdOrderByLineNumber(tenant,revision.id()).stream()
                 .map(line->new CheckoutService.QuotationLineSnapshot(line.productId(),line.productNameSnapshot(),
                     line.quantity(),line.listPrice(),line.unitPrice(),line.discountPercent(),line.taxRate(),
-                    line.taxAmount(),line.lineTotal())).toList(),null);
+                    line.taxAmount(),line.lineTotal())).toList(),null,quote.convertedOrderId());
             if(!Objects.equals(existingOrder.id(),quote.convertedOrderId()))
                 throw new IllegalStateException("Quotation conversion idempotency key returned a different order");
             return new CustomerDecision(view(quote),existingOrder);
@@ -270,7 +270,7 @@ public class QuotationService {
             lines.findAllByTenantIdAndRevisionIdOrderByLineNumber(tenant,revision.id()).stream()
                 .map(line->new CheckoutService.QuotationLineSnapshot(line.productId(),line.productNameSnapshot(),
                     line.quantity(),line.listPrice(),line.unitPrice(),line.discountPercent(),line.taxRate(),
-                    line.taxAmount(),line.lineTotal())).toList(),deliveryAddress);
+                    line.taxAmount(),line.lineTotal())).toList(),deliveryAddress,null);
         quote.converted(order.id(),now);
         audit.save(new QuotationAuditEvent(tenant,quote.id(),revision.id(),"CUSTOMER",username,
             customer,"QUOTATION_ACCEPTED_AND_CONVERTED", "Customer accepted the current quotation revision",now));

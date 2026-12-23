@@ -102,13 +102,14 @@ public class CheckoutService {
         return vendorPaymentAccounts.findByTenantIdAndProviderKey(order.tenant(),onlinePaymentAdapter.providerKey())
             .filter(account->"VERIFIED".equals(account.status())&&account.merchantAccountReference()!=null&&account.merchantAccountReference().length()<=80).isPresent();
     }
-    private Draft view(DraftOrder order){
+    private Draft view(DraftOrder order){return view(order,stored(order));}
+    private Draft view(DraftOrder order,List<DraftLine> savedLines){
         boolean expired=recoveryPolicy.expired(order.status(),order.expires(),clock.instant());
         boolean paymentAvailable=("ONLINE".equals(order.channel())?onlinePaymentAvailable(order)
             :terminalPolicies.find(order.tenant(),order.branch()).map(BranchPolicyService.Policy::enabled).orElse(false))
             &&!expired&&"DRAFT".equals(order.status())&&order.exchangeReturnId()==null;
         return new Draft(order.id(),catalogue.vendor(order.tenant()).name(),order.channel(),order.status(),
-            order.expires(),order.total(),stored(order).stream().map(l->new Line(l.product(),l.name(),l.quantity(),
+            order.expires(),order.total(),savedLines.stream().map(l->new Line(l.product(),l.name(),l.quantity(),
             l.price(),l.rate(),l.tax(),l.total(),l.listPrice(),l.discount(),l.description())).toList(),paymentAvailable,
             order.exchangeReturnId()==null?recoveryPolicy.message(order.status(),expired):"Exchange replacement reservation",
             order.session(),expired,packageLines(order),order.exchangeReturnId());
@@ -249,7 +250,7 @@ public class CheckoutService {
      * Caller must be the same authenticated global customer whose identity accepted the quote.
      */
     public Draft fromAcceptedQuotation(long tenant,long customer,long quotationId,
-            BigDecimal quotedTotal,List<QuotationLineSnapshot> snapshots,String deliveryAddress){
+            BigDecimal quotedTotal,List<QuotationLineSnapshot> snapshots,String deliveryAddress,String convertedOrderId){
         var authentication=org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
         if(authentication==null||!authentication.isAuthenticated())
             throw new ResponseStatusException(UNAUTHORIZED,"Authenticated customer required");
@@ -268,6 +269,14 @@ public class CheckoutService {
                 .append(line.unitPrice()).append(':').append(line.taxRate()).append(':')
                 .append(line.tax()).append(':').append(line.total()).append(':').append(line.name()));
         String requestHash=sha(fingerprint.toString());
+        if(convertedOrderId!=null){
+            // Identity resolution may have started a repeatable-read snapshot before another accept committed.
+            var existing=orders.lock(tenant,convertedOrderId).orElseThrow(this::missing);
+            if(!Objects.equals(existing.customer(),customer)||!"ONLINE".equals(existing.channel()))
+                throw missing();
+            if(!requestHash.equals(existing.hash()))conflict("Idempotency key already used for a different draft request");
+            return view(existing,lines.lockedLines(tenant,existing.id()));
+        }
         var prior=orders.findByTenantIdAndKey(tenant,orderKey);
         if(prior.isPresent()){
             DraftOrder existing=prior.get();

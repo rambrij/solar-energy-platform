@@ -911,6 +911,66 @@ class PosTest {
   assertThat(as("alice", () -> receiptReader.receipt(a,draft.id()))).isEqualTo(receipt);
   assertThat(db.queryForObject("SELECT COUNT(*) FROM inventory_ledger",Integer.class)).isEqualTo(1);
  }
+ @Test void paidSaleCannotBeVoidedThroughDraftCancellation() throws Exception {
+  var cashier=bearer("alice","StaffPasswordForTests");
+  supervisor("void-supervisor");
+  var manager=bearer("void-supervisor","StaffPasswordForTests");
+  String saleBody=json.writeValueAsString(Map.of("sessionId",session,"items",List.of(Map.of("productId",1,"quantity",1)),
+      "cashReceived",120,"invoiceRequested",true));
+  var receipt=mvc.perform(post("/api/v1/vendor/pos/sales").with(csrf()).with(cashier)
+      .header("Idempotency-Key","paid-void-check").contentType("application/json").content(saleBody))
+      .andExpect(status().isOk()).andExpect(jsonPath("$.receipt_number").value(1)).andReturn().getResponse();
+  String id=json.readTree(receipt.getContentAsString()).path("id").asText();
+  String cancel="/api/v1/vendor/pos/drafts/"+id+"/cancel";
+  String reason=json.writeValueAsString(Map.of("reason","Requested paid void"));
+  int attemptsBefore=db.queryForObject("SELECT COUNT(*) FROM vendor_payment_attempts",Integer.class);
+  mvc.perform(post(cancel).with(csrf()).with(cashier).contentType("application/json").content(reason))
+      .andExpect(status().isConflict()).andExpect(jsonPath("$.detail").value("Paid sales require the return/refund workflow"));
+  mvc.perform(post(cancel).with(csrf()).with(manager).contentType("application/json").content(reason))
+      .andExpect(status().isNotFound());
+  mvc.perform(get("/api/v1/vendor/pos/receipts/"+id).with(cashier))
+      .andExpect(status().isOk()).andExpect(jsonPath("$.receipt_number").value(1));
+  assertThat(db.queryForObject("SELECT status FROM orders WHERE id=?",String.class,id)).isEqualTo("PAID");
+  assertThat(db.queryForObject("SELECT COUNT(*) FROM vendor_payment_attempts",Integer.class)).isEqualTo(attemptsBefore);
+  assertThat(db.queryForObject("SELECT COUNT(*) FROM pos_cash_refunds",Integer.class)).isZero();
+  assertThat(db.queryForObject("SELECT COUNT(*) FROM vendor_invoices",Integer.class)).isEqualTo(1);
+  assertThat(db.queryForObject("SELECT COUNT(*) FROM inventory_ledger",Integer.class)).isEqualTo(1);
+  assertThat(db.queryForObject("SELECT quantity FROM inventory WHERE tenant_id=1 AND branch_id=1 AND product_id=1",Integer.class)).isZero();
+  assertThat(db.queryForObject("SELECT COUNT(*) FROM pos_audit WHERE action='DRAFT_CANCEL'",Integer.class)).isZero();
+  assertThat(asScope(a,()->service.reconciliation(a,session)).expectedCash()).isEqualByComparingTo("160");
+ }
+
+ @Test void combinedDiscountAboveApprovedCapIsDeniedEvenWithSupervisorPermissions() throws Exception {
+  update("INSERT INTO catalog_discount_policy VALUES(1,20)");
+  var cashier=bearer("alice","StaffPasswordForTests");
+  update("INSERT INTO registers VALUES(3,1,1)");
+  var managerScope=supervisor("discount-supervisor");
+  assignRegister("discount-supervisor",1,1,3);
+  var manager=bearer("discount-supervisor","StaffPasswordForTests");
+  String managerSession=(String)asScope(managerScope,()->service.open(managerScope,new PosService.OpenSession(3,BigDecimal.ZERO))).get("id");
+  String salePath="/api/v1/vendor/pos/sales";
+  String draftPath="/api/v1/vendor/pos/drafts";
+  var items=List.of(Map.of("productId",1,"quantity",1));
+  // Each percentage is below 20%. Applied together, the effective discount is 27.75%.
+  var discount=Map.of("linePercent",Map.of("1",15),"billPercent",15,"reason","Requested exception");
+  mvc.perform(post(draftPath).with(csrf()).with(cashier).header("Idempotency-Key","above-cap-draft")
+      .contentType("application/json").content(json.writeValueAsString(Map.of("sessionId",session,"items",items,"discounts",discount))))
+      .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("DISCOUNT_LIMIT_EXCEEDED"));
+  mvc.perform(post(salePath).with(csrf()).with(manager).header("Idempotency-Key","above-cap-cash")
+      .contentType("application/json").content(json.writeValueAsString(Map.of("sessionId",managerSession,"items",items,"cashReceived",120,"discounts",discount))))
+      .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("DISCOUNT_LIMIT_EXCEEDED"));
+  for(String table:List.of("orders","stock_reservations","vendor_payment_attempts","inventory_ledger","vendor_invoices")){
+   assertThat(db.queryForObject("SELECT COUNT(*) FROM "+table,Integer.class)).as(table).isZero();
+  }
+  assertThat(asScope(managerScope,()->service.reconciliation(managerScope,managerSession)).expectedCash()).isZero();
+  var allowed=Map.of("billPercent",20,"reason","Approved discount at configured cap");
+  mvc.perform(post(salePath).with(csrf()).with(manager).header("Idempotency-Key","at-cap-cash")
+      .contentType("application/json").content(json.writeValueAsString(Map.of("sessionId",managerSession,"items",items,"cashReceived",90,"discounts",allowed))))
+      .andExpect(status().isOk()).andExpect(jsonPath("$.total").value(88)).andExpect(jsonPath("$.receipt_number").value(1));
+  assertThat(db.queryForObject("SELECT discount_reason FROM orders",String.class)).isEqualTo("Approved discount at configured cap");
+  assertThat(asScope(managerScope,()->service.reconciliation(managerScope,managerSession)).expectedCash()).isEqualByComparingTo("88");
+ }
+
  @Test void cashierDiscountIsAuthorizedAndStoredBeforePayment() throws Exception {
   update("INSERT INTO catalog_discount_policy VALUES(1,20)");
   String body="{\"sessionId\":\""+session+"\",\"items\":[{\"productId\":1,\"quantity\":1}],\"invoiceRequested\":false,\"discounts\":{\"linePercent\":{\"1\":10},\"billPercent\":10,\"reason\":\"Approved sale\"}}";

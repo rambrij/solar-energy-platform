@@ -439,7 +439,7 @@ public class CheckoutService {
         if (cancel(order, reason)) retail.draftAudit(s, "DRAFT_CANCEL", id,new PosService.DraftAuditEvidence(reason));
         return view(order);
     }
-    private boolean cancel(DraftOrder order,String reason){if(unresolvedTerminal(order))conflict("Reconcile the terminal payment before cancelling or releasing stock");if("PAID".equals(order.status()))conflict("Paid sales require the return/refund workflow");if("DRAFT".equals(order.status())){stock.release(order.tenant(),order.id());buyers.discardUnpaid(order.tenant(),order.id());order.cancel(reason.strip(),clock.instant());orders.flush();posState(order);return true;}return false;}
+    private boolean cancel(DraftOrder order,String reason){if("PAID".equals(order.status()))conflict("Paid sales require the return/refund workflow");if(unresolvedTerminal(order))conflict("Reconcile the terminal payment before cancelling or releasing stock");if("DRAFT".equals(order.status())){stock.release(order.tenant(),order.id());buyers.discardUnpaid(order.tenant(),order.id());order.cancel(reason.strip(),clock.instant());orders.flush();posState(order);return true;}return false;}
     
     private boolean unresolvedTerminal(DraftOrder order) {
         return paymentAttempts.findAllByTenantAndOrderOrderByCreatedAscIdAsc(order.tenant(), order.id()).stream().anyMatch(a -> a.unresolved() || "CONFIRMED".equals(a.state()));

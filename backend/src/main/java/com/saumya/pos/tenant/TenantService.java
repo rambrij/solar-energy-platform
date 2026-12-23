@@ -22,7 +22,13 @@ public class TenantService implements TenantLifecycleService {
     @Override public TenantSummary create(Registration r){requirePlatform("PLATFORM_TENANT_CREATE");String slug=slug(r.slug());if(tenants.findBySlug(slug).isPresent())throw new ResponseStatusException(CONFLICT,"Store slug already exists");String name=required(r.name(),160,"Display name"),legal=required(r.legalName(),180,"Legal name"),admin=email(r.initialVendorAdminUsername());long id=sequences.locked().orElseThrow(()->new IllegalStateException("Tenant sequence unavailable")).allocate();var now=clock.instant();return view(tenants.saveAndFlush(new Tenant(id,slug,name,legal,emailOptional(r.contactEmail()),optional(r.contactPhone(),30),optional(r.taxIdentifier(),40),optional(r.address(),500),admin,r.termsAccepted()?now:null,now)));}
     @Override public TenantSummary updateProfile(long id,ProfileUpdate r){requirePlatform("PLATFORM_TENANT_UPDATE");var t=requiredTenant(id);var now=clock.instant();try{t.updateProfile(required(r.name(),160,"Display name"),required(r.legalName(),180,"Legal name"),emailOptional(r.contactEmail()),optional(r.contactPhone(),30),optional(r.taxIdentifier(),40),optional(r.address(),500),now);if(r.termsAccepted())t.recordTermsAcceptance(now);}catch(IllegalStateException e){throw new ResponseStatusException(CONFLICT,e.getMessage());}return view(t);}
     @Override public TenantSummary transition(long id,TenantStatus target){requirePlatform(switch(target){case SUSPENDED->"PLATFORM_TENANT_SUSPEND";case CLOSED->"PLATFORM_TENANT_CLOSE";case ACTIVE->"PLATFORM_TENANT_REACTIVATE";default->"PLATFORM_TENANT_UPDATE";});var t=requiredTenant(id);try{t.transitionTo(target,clock.instant());}catch(IllegalStateException e){throw new ResponseStatusException(CONFLICT,e.getMessage());}return view(t);}
-    @Override public TenantSummary assignOnlineBranch(long id,long branch){requirePlatform("PLATFORM_TENANT_UPDATE");var t=requiredTenant(id);t.assignOnlineBranch(branch,clock.instant());return view(t);}
+    @Override public TenantSummary assignOnlineBranch(long id,long branch){requirePlatform("PLATFORM_TENANT_CREATE");
+        var tenant=requiredTenant(id);
+        if(tenant.lifecycleStatus()!=TenantStatus.PENDING || tenant.onlineBranchId()!=null)
+            throw new ResponseStatusException(CONFLICT,"An initial branch can only be assigned during tenant onboarding");
+        tenant.assignOnlineBranch(branch,clock.instant());
+        return view(tenant);
+    }
     @Override @Transactional(readOnly=true) public TenantSummary get(long id){return view(requiredTenant(id));}
     @Override @Transactional(readOnly=true) public Optional<TenantSummary> findBySlug(String s){return tenants.findBySlug(slug(s)).map(TenantService::view);}
     @Override @Transactional(readOnly=true) public Optional<TenantSummary> selectedOnlineVendor(){

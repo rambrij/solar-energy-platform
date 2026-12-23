@@ -4600,6 +4600,15 @@ class PosTest {
 
  }
 
+ @Test void platformTenantLifecyclePreservesPaidRecordsAndAuditsOnlyActualTransitions() throws Exception {
+  var transaction=transactions.getTransaction(new org.springframework.transaction.support.DefaultTransactionDefinition());
+  try {
+   PlatformTenantLifecycleScenario.verify(this);
+  } finally {
+   transactions.rollback(transaction);
+  }
+ }
+
  @Test void p102ProvisionedTemplatesEnforceRuntimeScopes() throws Exception {
   String admin="p102-admin@example.test";
   update("INSERT INTO users(id,username,password_hash,enabled) VALUES(10050,?,?,TRUE)",admin,encoder.encode("StaffPasswordForTests"));

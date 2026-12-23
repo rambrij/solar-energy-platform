@@ -73,7 +73,9 @@ public class PlatformAdminService {
         require(actor,permission);
         if(reason==null||reason.isBlank()||reason.strip().length()>500)throw new ResponseStatusException(BAD_REQUEST,"A lifecycle reason is required");
         var before=tenants.get(id);var result=tenants.transition(id,target);
-        audit.record(actor,"TENANT_"+before.lifecycleStatus()+"_TO_"+target,"TENANT",Long.toString(id),id,reason.strip(),correlation);return result;
+        if(!before.lifecycleStatus().equals(result.lifecycleStatus()))
+            audit.record(actor,"TENANT_"+before.lifecycleStatus()+"_TO_"+target,"TENANT",Long.toString(id),id,reason.strip(),correlation);
+        return result;
     }
     @Transactional(readOnly=true) public TenantLifecycleService.DirectoryPage tenants(String query,TenantStatus status,int page,int size){
         require("PLATFORM_TENANT_VIEW");return tenants.search(query,status,page,size);

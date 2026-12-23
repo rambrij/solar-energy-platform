@@ -46,6 +46,10 @@ This assessment is not a claim that every public service method, selector or lif
 
 **Browser E2E status: PENDING / NOT EXECUTED.**
 
+**Current CI override (2026-12-23):** Browser E2E is intentionally disabled on all refs at the user's request (`if: ${{ false }}`) to reduce CI runtime. The backend H2/MySQL 8.4 and frontend lanes remain enabled. This supersedes the historical opt-in policy described below. The workflow run on commit `98f7545b392837e4f89722373fc1539436d20085` contains no Browser E2E job; this means **NOT EXECUTED**, not PASS. Re-enable and pass the suite before release certification.
+
+**Historical policy at the 2026-12-16 snapshot (superseded):**
+
 The `browser-e2e` job in [pos-tests.yml](../../.github/workflows/pos-tests.yml) now has an explicit opt-in condition:
 
 ```yaml

@@ -3,13 +3,13 @@
 **Review date:** 2026-12-23  
 **Repository:** `rambrij/solar-energy-platform`  
 **Branch:** `feature/commercial-mvp-pos-implementation`  
-**Reviewed baseline:** `3da842a140d82dc9798305113ba9a70ba1d4ac32`  
+**Reviewed baseline:** `f42d23969432c626139ea42b103b55e5d33a98f3` (functional review baseline; CI-only follow-up is documented below)  
 **Review authority:** Product Requirements v2.0 and SRS/HLD v2.0 from this branch  
 **Disposition:** **PARTIAL — NOT RELEASE-ACCEPTANCE COMPLETE**
 
 ## 1. Decision and method
 
-The two source-of-truth documents were read from the requested branch. The repository tree at the reviewed baseline contains 1,104 tracked files, a Spring Boot/Java backend, React/TypeScript frontend, 12 production Flyway migrations (V1–V13), backend tests and frontend tests. The codebase already implements most of the domain workflows; this is not a greenfield implementation.
+The two source-of-truth documents were read from the requested branch. The repository tree at the reviewed baseline contains 1,216 tracked paths, a Spring Boot/Java backend, React/TypeScript frontend, 13 production Flyway migrations (V1–V13), backend tests and frontend tests. The codebase already implements most of the domain workflows; this is not a greenfield implementation.
 
 A requirement is not marked PASS merely because a screen, endpoint, class, migration or test reference exists. This review distinguishes:
 
@@ -73,7 +73,7 @@ These are preservation constraints, not claims of live-provider production readi
 - **GAP-07:** automated accessibility checks exist, but manual keyboard-only/screen-reader review and named Product/QA sign-off are unverified.
 - **GAP-08:** CI MySQL backup/restore smoke does not certify production load, capacity, 99.9% availability, 15-minute RPO, 4-hour RTO or quarterly disaster-recovery rehearsal.
 - **GAP-09/GAP-10:** paid-sale void/reversal, above-cap discount exceptions, tax invoice/credit-note conditions, buyer-data retention and refund/legal conditions require Product Owner, Finance, Tax, Legal and privacy decisions. Do not infer policy in code.
-- Browser E2E had been unintentionally hard-disabled in the workflow despite documentation claiming an opt-in variable. The gate is corrected and the requested feature branch now runs the full browser journey automatically; other refs retain the explicit `RUN_BROWSER_E2E=true` opt-in. A skipped E2E job is never a pass.
+- Browser E2E (Playwright / MySQL 8.4) is intentionally disabled on all refs at the user's request to reduce hosted CI runtime (`if: ${{ false }}`). Backend H2, backend MySQL 8.4, MySQL backup/restore and frontend tests/build remain enabled. The browser suite is classified as **NOT EXECUTED / SKIPPED**, never as passing; it must be re-enabled and pass on an exact candidate before browser-dependent acceptance is certified.
 
 ## 4. Changes made in this review
 
@@ -88,7 +88,7 @@ The existing audit records captured actor, action, resource, tenant, reason, cor
 - Platform audit search and the protected subscription event response expose the new fields under their existing platform permission checks.
 - Duplicate controller-level metadata-only audit writes were removed; mutation services own the authoritative events.
 
-### CI browser-E2E gate correction
+### CI browser-E2E gate history (superseded by the user-requested disable below)
 
 File changed: `.github/workflows/pos-tests.yml`
 
@@ -101,6 +101,14 @@ if: ${{ vars.RUN_BROWSER_E2E == 'true' || github.ref == 'refs/heads/feature/comm
 The existing Playwright/MySQL 8.4 steps, setup, browser installation, tests, artifact upload and teardown were retained. The ordinary backend H2, backend MySQL 8.4 and frontend jobs remain unconditional. Browser E2E now runs automatically on `feature/commercial-mvp-pos-implementation`; other branches and pull-request refs can run it by setting the GitHub Actions repository variable `RUN_BROWSER_E2E` to the string `true`.
 
 No production payment, WhatsApp, authorization, POS, schema or financial business rule was changed in this fix.
+
+### User-requested Browser E2E runtime reduction — 2026-12-23
+
+The preceding branch-head run [#4323](https://github.com/rambrij/solar-energy-platform/actions/runs/51262105296), on `f42d23969432c626139ea42b103b55e5d33a98f3`, completed backend H2, backend MySQL 8.4 (including the MySQL backup/restore smoke), and frontend tests/build successfully. Its Browser E2E (Playwright / MySQL 8.4) job failed specifically during **Run browser authorization journeys**; environment setup and seeded application readiness had succeeded. This is an observed failure, not a pass, and is not represented as fixed by disabling the job.
+
+The workflow now uses `if: ${{ false }}` for the complete `browser-e2e` job. This prevents the Playwright browser installation, disposable MySQL 8.4 stack and browser journeys from running. The Playwright tests and configuration remain in the repository. Backend H2/MySQL 8.4 suites, the MySQL backup/restore smoke and frontend tests/build remain enabled. The disable is a runtime policy only: Browser E2E and dependent POS §12.15 browser acceptance are **NOT EXECUTED** until explicitly re-enabled and passed on an exact candidate.
+
+
 
 ## 5. Exact-candidate CI evidence
 
@@ -134,7 +142,7 @@ No local Maven/npm execution is claimed. No Browser E2E pass is claimed until th
 
 ## 6. POS Section 12.15 regression boundary
 
-The workflow correction does not alter POS services or the production application. POS remains on the same shared order, inventory, pricing/tax, payment-attempt, receipt, refund and reporting services. The codebase has dedicated POS authorization, cashier/session, tender, cash-drawer, receipt, return/refund, inventory and reporting tests, plus Playwright journeys. Nevertheless, Section 12.15 acceptance remains **PARTIAL** until Browser E2E executes and passes on an exact candidate and unresolved tax/reversal/provider approvals are closed. Split refunds stay blocked.
+The workflow-only change does not alter POS services or the production application. POS remains on the same shared order, inventory, pricing/tax, payment-attempt, receipt, refund and reporting services. The codebase has dedicated POS authorization, cashier/session, tender, cash-drawer, receipt, return/refund, inventory and reporting tests, plus Playwright journeys. Section 12.15 acceptance remains **PARTIAL**: Browser E2E is intentionally skipped and browser journeys are **NOT EXECUTED**; unresolved tax/reversal/provider approvals also remain open. Split refunds stay blocked.
 
 ## 7. Files and evidence reviewed
 
@@ -172,6 +180,6 @@ Core implementation and test evidence:
 
 ## 8. Final disposition
 
-**Do not certify Sections 12.1–12.14 as complete yet.** The existing codebase is substantial and implements the principal functional verticals, but the repository's own acceptance inventories correctly retain GAP-01 and external/operational blockers. This review fixes one concrete CI gate defect and records the status without weakening any security, tenant, payment or POS boundary.
+**Do not certify Sections 12.1–12.14 as complete yet.** The existing codebase is substantial and implements the principal functional verticals, but the repository's own acceptance inventories correctly retain GAP-01 and external/operational blockers. This review records the existing implementation and acceptance evidence, includes the latest persisted same-role service-assignment revocation/restoration coverage, and documents the requested CI-only Browser E2E disable without weakening any security, tenant, payment or POS boundary.
 
 AUD-004 before/after snapshots are now implemented in the existing append-only audit stores. The next engineering acceptance target remains INV-SVC-007 and INV-SVC-008 method/resource evidence without changing authorization semantics, followed by remaining RPT aggregate-privacy, manual accessibility and operational approval evidence.

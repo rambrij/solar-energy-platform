@@ -420,6 +420,41 @@ class PosTest {
   assertThat(db.queryForObject("SELECT COUNT(*) FROM inventory_receipts",Integer.class)).isZero();assertThat(as("alice",()->stock.atBranch(1,1,1))).isEqualTo(2147483646L);assertThat(db.queryForObject("SELECT available FROM catalog_stock WHERE tenant_id=1 AND branch_id=1 AND product_id=1",Integer.class)).isEqualTo(2147483646);
  }
  String productBody(String sku,String barcode,long version,boolean published,String price,Long category){return "{\"sku\":\""+sku+"\",\"barcode\":\""+barcode+"\",\"name\":\"New panel\",\"price\":"+price+",\"taxRate\":10,\"published\":"+published+",\"categoryId\":"+category+",\"expectedVersion\":"+version+",\"reason\":\"Approved catalogue change\"}";}
+ @Test void discountLimitAuditRecordsTheSavedValueWithoutCrossTenantWrites() throws Exception {
+  String path="/api/v1/vendor/pos/discount-policy";
+  var owner=bearer("alice","StaffPasswordForTests");
+  var foreign=bearer("bob","StaffPasswordForTests");
+  mvc.perform(post(path).with(csrf()).with(owner).contentType("application/json").content("{\"maximumPercent\":12.50}"))
+      .andExpect(status().isOk());
+  mvc.perform(post(path).with(csrf()).with(owner).contentType("application/json").content("{\"maximumPercent\":17.25}"))
+      .andExpect(status().isOk());
+  mvc.perform(get(path).with(owner)).andExpect(status().isOk()).andExpect(jsonPath("$.maximumPercent").value(17.25));
+  mvc.perform(get(path).with(foreign)).andExpect(status().isOk()).andExpect(jsonPath("$.maximumPercent").value(0));
+  assertThat(db.queryForList("SELECT after_state FROM pos_audit WHERE tenant_id=1 AND branch_id=1 AND actor='alice' AND action='DISCOUNT_POLICY_UPDATE'",String.class))
+      .containsExactlyInAnyOrder("maximumPercent=12.5","maximumPercent=17.25");
+  assertThat(db.queryForObject("SELECT COUNT(*) FROM pos_audit WHERE tenant_id=2 AND action='DISCOUNT_POLICY_UPDATE'",Integer.class)).isZero();
+ }
+
+ @Test void skuUniquenessIsTenantLocalAndProductTaxChangesAreAudited() throws Exception {
+  String path="/api/v1/vendor/products";
+  var sellerA=bearer("alice","StaffPasswordForTests");
+  var sellerB=bearer("bob","StaffPasswordForTests");
+  String sameSku=productBody("P1","tenant-b-barcode",0,true,"100",null);
+  mvc.perform(post(path).with(csrf()).with(sellerA).contentType("application/json").content(sameSku))
+      .andExpect(status().isConflict());
+  mvc.perform(post(path).with(csrf()).with(sellerB).contentType("application/json").content(sameSku))
+      .andExpect(status().isOk());
+  assertThat(db.queryForList("SELECT tenant_id FROM products WHERE sku='P1' ORDER BY tenant_id",Long.class))
+      .containsExactly(1L,2L);
+  String update=productBody("P1","123",0,true,"123.45",null).replace("\"taxRate\":10","\"taxRate\":18.25");
+  mvc.perform(put(path+"/1").with(csrf()).with(sellerA).contentType("application/json").content(update))
+      .andExpect(status().isOk()).andExpect(jsonPath("$.price").value(123.45)).andExpect(jsonPath("$.taxRate").value(18.25));
+  assertThat(db.queryForObject("SELECT before_state FROM catalog_change_events WHERE tenant_id=1 AND resource_id=1 AND action='PRODUCT_UPDATE'",String.class))
+      .contains("price=100.00","taxRate=10.00");
+  assertThat(db.queryForObject("SELECT after_state FROM catalog_change_events WHERE tenant_id=1 AND resource_id=1 AND action='PRODUCT_UPDATE'",String.class))
+      .contains("price=123.45","taxRate=18.25");
+ }
+
  @Test void productManagementIsTenantScopedAuditedAndVersioned()throws Exception{
   String path="/api/v1/vendor/products",body=productBody("P-NEW","new-barcode",0,true,"125.50",null);
   mvc.perform(post(path).with(csrf()).with(user("alice").authorities(()->"PRODUCT_VIEW")).contentType("application/json").content(body)).andExpect(status().isForbidden());

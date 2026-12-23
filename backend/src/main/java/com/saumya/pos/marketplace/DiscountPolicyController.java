@@ -26,7 +26,9 @@ public class DiscountPolicyController {
  public Policy configure(@Valid @RequestBody Policy request) {
   var scope = retail.scope();
   policies.configure(scope.tenant(), request.maximumPercent());
-  retail.draftAudit(scope, "DISCOUNT_POLICY_UPDATE", Long.toString(scope.tenant()));
+  String savedLimit = request.maximumPercent().stripTrailingZeros().toPlainString();
+  retail.draftAudit(scope, "DISCOUNT_POLICY_UPDATE", Long.toString(scope.tenant()),
+      new PosService.DraftAuditEvidence("Discount limit updated", null, null, null, null, "maximumPercent="+savedLimit));
   return request;
  }
 }

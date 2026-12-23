@@ -68,7 +68,7 @@ public class ProductImageController {
     @GetMapping("/api/v1/vendor/products/{productId}/images/{imageId}")
     @PreAuthorize("hasAuthority('PRODUCT_VIEW')")
     public ResponseEntity<byte[]> readVendor(@PathVariable long productId,@PathVariable String imageId){
-        return response(service.vendorImage(productId,imageId));
+        return response(service.vendorImage(productId,imageId),CacheControl.noStore());
     }
 
     @DeleteMapping("/api/v1/vendor/products/{productId}/images/{imageId}")
@@ -88,12 +88,12 @@ public class ProductImageController {
     @GetMapping("/api/v1/marketplace/vendors/{slug}/products/{productId}/images/{imageId}")
     @PreAuthorize("permitAll()")
     public ResponseEntity<byte[]> readPublic(@PathVariable String slug,@PathVariable long productId,@PathVariable String imageId){
-        return response(service.publicImage(slug,productId,imageId));
+        return response(service.publicImage(slug,productId,imageId),CacheControl.noCache().cachePublic());
     }
 
-    private static ResponseEntity<byte[]> response(ProductImageService.ImageContent image){
+    private static ResponseEntity<byte[]> response(ProductImageService.ImageContent image,CacheControl cacheControl){
         return ResponseEntity.ok().contentType(MediaType.parseMediaType(image.contentType()))
-            .cacheControl(CacheControl.maxAge(java.time.Duration.ofMinutes(5)).cachePublic())
+            .cacheControl(cacheControl)
             .header("X-Content-Type-Options","nosniff")
             .body(image.content());
     }

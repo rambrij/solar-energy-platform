@@ -1909,6 +1909,135 @@ class RuntimeAuthorizationPersistedRoleTest {
             "SELECT COUNT(*) FROM service_visits WHERE tenant_id=91001 AND id=? AND assigned_to=?",
             Long.class, primaryVisitId, USER)).isEqualTo(1L);
 
+        // Phase 4: revoke only the primary employee's persisted SERVICE_VIEW role assignment.
+        // The already-issued bearer loses both service resource selectors immediately;
+        // the peer sharing the same role ID continues to see only its assigned resources.
+        Long primaryRoleBranchId=db.queryForObject("""
+            SELECT branch_id FROM employee_role_assignments
+            WHERE tenant_id=91001 AND username=? AND role_id=? AND active=TRUE
+            """,Long.class,USER,roleId);
+        String primaryRoleAssignedBy=db.queryForObject("""
+            SELECT assigned_by FROM employee_role_assignments
+            WHERE tenant_id=91001 AND username=? AND role_id=? AND active=TRUE
+            """,String.class,USER,roleId);
+        assertThat(primaryRoleBranchId).isEqualTo(91001L);
+        List<String> serviceRolePermissionsBefore=db.queryForList("""
+            SELECT permission FROM vendor_role_permissions
+            WHERE tenant_id=91001 AND role_id=? ORDER BY permission
+            """,String.class,roleId);
+        int removedRoleAssignment=db.update("""
+            DELETE FROM employee_role_assignments
+            WHERE tenant_id=91001 AND branch_id=? AND username=? AND role_id=? AND active=TRUE
+            """,primaryRoleBranchId,USER,roleId);
+        assertThat(removedRoleAssignment).isEqualTo(1);
+        try {
+            assertThat(db.queryForObject("""
+                SELECT COUNT(*) FROM employee_role_assignments
+                WHERE tenant_id=91001 AND username=? AND role_id=? AND active=TRUE
+                """,Integer.class,USER,roleId)).isZero();
+
+            mvc.perform(get(requestListUrl).header("Authorization","Bearer "+primaryToken)
+                    .header("X-Tenant-ID","99999").header("X-Branch-ID","99998"))
+                .andExpect(status().isForbidden());
+            mvc.perform(get(requestPrimaryUrl).header("Authorization","Bearer "+primaryToken)
+                    .header("X-Tenant-ID","99999").header("X-Branch-ID","99998"))
+                .andExpect(status().isForbidden());
+            mvc.perform(get(visitListUrl).header("Authorization","Bearer "+primaryToken)
+                    .header("X-Tenant-ID","99999").header("X-Branch-ID","99998"))
+                .andExpect(status().isForbidden());
+            mvc.perform(get(visitPrimaryUrl).header("Authorization","Bearer "+primaryToken)
+                    .header("X-Tenant-ID","99999").header("X-Branch-ID","99998"))
+                .andExpect(status().isForbidden());
+
+            JsonNode peerRequestsDuringRoleRevocation=json.readTree(mvc.perform(get(requestListUrl)
+                    .header("Authorization","Bearer "+peerToken)
+                    .header("X-Tenant-ID","99999").header("X-Branch-ID","99998"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+            assertThat(peerRequestsDuringRoleRevocation).hasSize(1);
+            assertThat(peerRequestsDuringRoleRevocation.get(0).path("id").asLong()).isEqualTo(peerRequestId);
+            JsonNode peerVisitsDuringRoleRevocation=json.readTree(mvc.perform(get(visitListUrl)
+                    .header("Authorization","Bearer "+peerToken)
+                    .header("X-Tenant-ID","99999").header("X-Branch-ID","99998"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+            assertThat(peerVisitsDuringRoleRevocation).hasSize(1);
+            assertThat(peerVisitsDuringRoleRevocation.get(0).path("id").asLong()).isEqualTo(peerVisitId);
+            mvc.perform(get(requestListUrl+"/"+peerRequestId).header("Authorization","Bearer "+peerToken)
+                    .header("X-Tenant-ID","99999").header("X-Branch-ID","99998"))
+                .andExpect(status().isOk());
+            mvc.perform(get(visitListUrl+"/"+peerVisitId).header("Authorization","Bearer "+peerToken)
+                    .header("X-Tenant-ID","99999").header("X-Branch-ID","99998"))
+                .andExpect(status().isOk());
+            mvc.perform(get(requestPrimaryUrl).header("Authorization","Bearer "+peerToken)
+                    .header("X-Tenant-ID","99999").header("X-Branch-ID","99998"))
+                .andExpect(status().isNotFound());
+            mvc.perform(get(visitPrimaryUrl).header("Authorization","Bearer "+peerToken)
+                    .header("X-Tenant-ID","99999").header("X-Branch-ID","99998"))
+                .andExpect(status().isNotFound());
+
+            assertThat(db.queryForObject(
+                "SELECT COUNT(*) FROM service_requests WHERE tenant_id=91001",Long.class))
+                .isEqualTo(requestCountBeforeAssignmentLifecycle);
+            assertThat(db.queryForObject(
+                "SELECT COUNT(*) FROM service_visits WHERE tenant_id=91001",Long.class))
+                .isEqualTo(visitCountBeforeAssignmentLifecycle);
+            assertThat(db.queryForList("""
+                SELECT permission FROM vendor_role_permissions
+                WHERE tenant_id=91001 AND role_id=? ORDER BY permission
+                """,String.class,roleId)).containsExactlyElementsOf(serviceRolePermissionsBefore);
+        } finally {
+            if(db.queryForObject("""
+                SELECT COUNT(*) FROM employee_role_assignments
+                WHERE tenant_id=91001 AND username=? AND role_id=?
+                """,Integer.class,USER,roleId)==0){
+                int restoredRoleAssignment=db.update("""
+                    INSERT INTO employee_role_assignments(
+                        tenant_id,branch_id,username,role_id,active,assigned_by
+                    ) VALUES(91001,?,?,?,?,?)
+                    """,primaryRoleBranchId,USER,roleId,true,primaryRoleAssignedBy);
+                assertThat(restoredRoleAssignment).isEqualTo(1);
+            }
+        }
+
+        assertThat(db.queryForObject("""
+            SELECT COUNT(*) FROM employee_role_assignments
+            WHERE tenant_id=91001 AND username=? AND role_id=? AND active=TRUE
+            """,Integer.class,USER,roleId)).isEqualTo(1);
+        assertThat(db.queryForList("""
+            SELECT permission FROM vendor_role_permissions
+            WHERE tenant_id=91001 AND role_id=? ORDER BY permission
+            """,String.class,roleId)).containsExactlyElementsOf(serviceRolePermissionsBefore);
+
+        JsonNode primaryRequestsAfterRoleRestore=json.readTree(mvc.perform(get(requestListUrl)
+                .header("Authorization","Bearer "+primaryToken)
+                .header("X-Tenant-ID","99999").header("X-Branch-ID","99998"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(primaryRequestsAfterRoleRestore).hasSize(1);
+        assertThat(primaryRequestsAfterRoleRestore.get(0).path("id").asLong()).isEqualTo(primaryRequestId);
+        JsonNode primaryVisitsAfterRoleRestore=json.readTree(mvc.perform(get(visitListUrl)
+                .header("Authorization","Bearer "+primaryToken)
+                .header("X-Tenant-ID","99999").header("X-Branch-ID","99998"))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(primaryVisitsAfterRoleRestore).hasSize(1);
+        assertThat(primaryVisitsAfterRoleRestore.get(0).path("id").asLong()).isEqualTo(primaryVisitId);
+        mvc.perform(get(requestPrimaryUrl).header("Authorization","Bearer "+primaryToken)
+                .header("X-Tenant-ID","99999").header("X-Branch-ID","99998"))
+            .andExpect(status().isOk());
+        mvc.perform(get(visitPrimaryUrl).header("Authorization","Bearer "+primaryToken)
+                .header("X-Tenant-ID","99999").header("X-Branch-ID","99998"))
+            .andExpect(status().isOk());
+        mvc.perform(get(requestPrimaryUrl).header("Authorization","Bearer "+peerToken)
+                .header("X-Tenant-ID","99999").header("X-Branch-ID","99998"))
+            .andExpect(status().isNotFound());
+        mvc.perform(get(visitPrimaryUrl).header("Authorization","Bearer "+peerToken)
+                .header("X-Tenant-ID","99999").header("X-Branch-ID","99998"))
+            .andExpect(status().isNotFound());
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM service_requests WHERE tenant_id=91001",Long.class))
+            .isEqualTo(requestCountBeforeAssignmentLifecycle);
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM service_visits WHERE tenant_id=91001",Long.class))
+            .isEqualTo(visitCountBeforeAssignmentLifecycle);
+
     }
 
 

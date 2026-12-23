@@ -3521,6 +3521,94 @@
       "expected": 200,
       "test": "RuntimeAuthorizationPersistedRoleTest#persistedVendorPaymentAccountListIsTenantScopedAndViewOnlyCannotSubmit",
       "assertion": "Restoring the exact persisted role assignment re-enables the original pre-issued bearer; it updates only Tenant 91001's account and appends one tenant-scoped resubmission event without changing role grants."
+    },
+    {
+      "id": "GAP01-SERVICE-REQUEST-ROLE-REVOKED-LIST-403",
+      "actor": "SAME_ROLE_ASSIGNED_SERVICE_REQUEST",
+      "endpoint": "GET /api/v1/vendor/service-requests",
+      "permission": "SERVICE_VIEW",
+      "scope": "PERSISTED_SERVICE_VIEW_ROLE_ASSIGNMENT_REVOKED_TO_EXISTING_BEARER_LIST",
+      "expected": 403,
+      "assertion": "The pre-issued primary bearer is denied with 403 on the service-request list immediately after only its active employee-role assignment is removed; the same-role peer retains its own assigned request.",
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedServiceRequestAndVisitAssignmentsRestrictSameRolePeersOnListAndIdSelectors",
+      "sideEffect": "Read-only selectors leave service-request/service-visit row counts and role-permission rows unchanged; exact role assignment is restored in finally."
+    },
+    {
+      "id": "GAP01-SERVICE-REQUEST-ROLE-REVOKED-DETAIL-403",
+      "actor": "SAME_ROLE_ASSIGNED_SERVICE_REQUEST",
+      "endpoint": "GET /api/v1/vendor/service-requests/{id}",
+      "permission": "SERVICE_VIEW",
+      "scope": "PERSISTED_SERVICE_VIEW_ROLE_ASSIGNMENT_REVOKED_TO_EXISTING_BEARER_DETAIL",
+      "expected": 403,
+      "assertion": "The pre-issued primary bearer is denied with 403 on the service-request ID selector immediately after only its active employee-role assignment is removed; the same-role peer remains scoped to its assigned request.",
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedServiceRequestAndVisitAssignmentsRestrictSameRolePeersOnListAndIdSelectors",
+      "sideEffect": "Read-only selectors leave service-request/service-visit row counts and role-permission rows unchanged; exact role assignment is restored in finally."
+    },
+    {
+      "id": "GAP01-SERVICE-REQUEST-ROLE-RESTORED-LIST-200",
+      "actor": "SAME_ROLE_ASSIGNED_SERVICE_REQUEST",
+      "endpoint": "GET /api/v1/vendor/service-requests",
+      "permission": "SERVICE_VIEW",
+      "scope": "PERSISTED_SERVICE_VIEW_ROLE_ASSIGNMENT_RESTORED_TO_EXISTING_BEARER_LIST",
+      "expected": 200,
+      "assertion": "Restoring the exact employee-role assignment restores the same pre-issued primary bearer to the service-request list; the peer still sees only its own request.",
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedServiceRequestAndVisitAssignmentsRestrictSameRolePeersOnListAndIdSelectors",
+      "sideEffect": "Read-only selectors leave service-request/service-visit row counts and role-permission rows unchanged; exact role assignment is restored in finally."
+    },
+    {
+      "id": "GAP01-SERVICE-REQUEST-ROLE-RESTORED-DETAIL-200",
+      "actor": "SAME_ROLE_ASSIGNED_SERVICE_REQUEST",
+      "endpoint": "GET /api/v1/vendor/service-requests/{id}",
+      "permission": "SERVICE_VIEW",
+      "scope": "PERSISTED_SERVICE_VIEW_ROLE_ASSIGNMENT_RESTORED_TO_EXISTING_BEARER_DETAIL",
+      "expected": 200,
+      "assertion": "Restoring the exact employee-role assignment restores the same pre-issued primary bearer to its service-request detail; the peer receives 404 for that primary request.",
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedServiceRequestAndVisitAssignmentsRestrictSameRolePeersOnListAndIdSelectors",
+      "sideEffect": "Read-only selectors leave service-request/service-visit row counts and role-permission rows unchanged; exact role assignment is restored in finally."
+    },
+    {
+      "id": "GAP01-SERVICE-VISIT-ROLE-REVOKED-LIST-403",
+      "actor": "SAME_ROLE_ASSIGNED_SERVICE_VISIT",
+      "endpoint": "GET /api/v1/vendor/service-visits",
+      "permission": "SERVICE_VIEW",
+      "scope": "PERSISTED_SERVICE_VIEW_ROLE_ASSIGNMENT_REVOKED_TO_EXISTING_BEARER_LIST",
+      "expected": 403,
+      "assertion": "The pre-issued primary bearer is denied with 403 on the service-visit list immediately after only its active employee-role assignment is removed; the same-role peer retains its own assigned visit.",
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedServiceRequestAndVisitAssignmentsRestrictSameRolePeersOnListAndIdSelectors",
+      "sideEffect": "Read-only selectors leave service-request/service-visit row counts and role-permission rows unchanged; exact role assignment is restored in finally."
+    },
+    {
+      "id": "GAP01-SERVICE-VISIT-ROLE-REVOKED-DETAIL-403",
+      "actor": "SAME_ROLE_ASSIGNED_SERVICE_VISIT",
+      "endpoint": "GET /api/v1/vendor/service-visits/{id}",
+      "permission": "SERVICE_VIEW",
+      "scope": "PERSISTED_SERVICE_VIEW_ROLE_ASSIGNMENT_REVOKED_TO_EXISTING_BEARER_DETAIL",
+      "expected": 403,
+      "assertion": "The pre-issued primary bearer is denied with 403 on the service-visit ID selector immediately after only its active employee-role assignment is removed; the same-role peer remains scoped to its assigned visit.",
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedServiceRequestAndVisitAssignmentsRestrictSameRolePeersOnListAndIdSelectors",
+      "sideEffect": "Read-only selectors leave service-request/service-visit row counts and role-permission rows unchanged; exact role assignment is restored in finally."
+    },
+    {
+      "id": "GAP01-SERVICE-VISIT-ROLE-RESTORED-LIST-200",
+      "actor": "SAME_ROLE_ASSIGNED_SERVICE_VISIT",
+      "endpoint": "GET /api/v1/vendor/service-visits",
+      "permission": "SERVICE_VIEW",
+      "scope": "PERSISTED_SERVICE_VIEW_ROLE_ASSIGNMENT_RESTORED_TO_EXISTING_BEARER_LIST",
+      "expected": 200,
+      "assertion": "Restoring the exact employee-role assignment restores the same pre-issued primary bearer to the service-visit list; the peer still sees only its own visit.",
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedServiceRequestAndVisitAssignmentsRestrictSameRolePeersOnListAndIdSelectors",
+      "sideEffect": "Read-only selectors leave service-request/service-visit row counts and role-permission rows unchanged; exact role assignment is restored in finally."
+    },
+    {
+      "id": "GAP01-SERVICE-VISIT-ROLE-RESTORED-DETAIL-200",
+      "actor": "SAME_ROLE_ASSIGNED_SERVICE_VISIT",
+      "endpoint": "GET /api/v1/vendor/service-visits/{id}",
+      "permission": "SERVICE_VIEW",
+      "scope": "PERSISTED_SERVICE_VIEW_ROLE_ASSIGNMENT_RESTORED_TO_EXISTING_BEARER_DETAIL",
+      "expected": 200,
+      "assertion": "Restoring the exact employee-role assignment restores the same pre-issued primary bearer to its service-visit detail; the peer receives 404 for that primary visit.",
+      "test": "RuntimeAuthorizationPersistedRoleTest#persistedServiceRequestAndVisitAssignmentsRestrictSameRolePeersOnListAndIdSelectors",
+      "sideEffect": "Read-only selectors leave service-request/service-visit row counts and role-permission rows unchanged; exact role assignment is restored in finally."
     }
   ],
   "notApplicableResources": [

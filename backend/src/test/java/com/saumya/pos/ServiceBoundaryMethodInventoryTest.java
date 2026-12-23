@@ -2155,6 +2155,18 @@ class ServiceBoundaryMethodInventoryTest {
             "requestCountBeforeAssignmentLifecycle", "visitCountBeforeAssignmentLifecycle",
             "doesNotContain(Long.toString(primaryRequestId))",
             "doesNotContain(Long.toString(primaryVisitId))");
+        assertThat(lifecycle).contains(
+            "DELETE FROM employee_role_assignments",
+            "primaryRoleBranchId",
+            "primaryRoleAssignedBy",
+            "serviceRolePermissionsBefore",
+            "finally",
+            "status().isForbidden()",
+            "status().isOk()",
+            "peerRequestsDuringRoleRevocation",
+            "peerVisitsDuringRoleRevocation",
+            "primaryRequestsAfterRoleRestore",
+            "primaryVisitsAfterRoleRestore");
 
         String matrixText = Files.readString(runtimeMatrix);
         var parsed = new com.fasterxml.jackson.databind.ObjectMapper().readTree(matrixText);
@@ -2166,7 +2178,15 @@ class ServiceBoundaryMethodInventoryTest {
             Map.entry("GAP01-SERVICE-VISIT-OUTSIDE-PEER-SCOPE-404", 404),
             Map.entry("GAP01-SERVICE-VISIT-TRANSFERRED-OLD-OWNER-404", 404),
             Map.entry("GAP01-SERVICE-VISIT-TRANSFERRED-NEW-OWNER-200", 200),
-            Map.entry("GAP01-SERVICE-VISIT-RESTORED-OWNER-200", 200));
+            Map.entry("GAP01-SERVICE-VISIT-RESTORED-OWNER-200", 200),
+            Map.entry("GAP01-SERVICE-REQUEST-ROLE-REVOKED-LIST-403", 403),
+            Map.entry("GAP01-SERVICE-REQUEST-ROLE-REVOKED-DETAIL-403", 403),
+            Map.entry("GAP01-SERVICE-REQUEST-ROLE-RESTORED-LIST-200", 200),
+            Map.entry("GAP01-SERVICE-REQUEST-ROLE-RESTORED-DETAIL-200", 200),
+            Map.entry("GAP01-SERVICE-VISIT-ROLE-REVOKED-LIST-403", 403),
+            Map.entry("GAP01-SERVICE-VISIT-ROLE-REVOKED-DETAIL-403", 403),
+            Map.entry("GAP01-SERVICE-VISIT-ROLE-RESTORED-LIST-200", 200),
+            Map.entry("GAP01-SERVICE-VISIT-ROLE-RESTORED-DETAIL-200", 200));
         Set<String> found = new TreeSet<>();
         for (var scenario : parsed.path("runtimeScenarios")) {
             String id = scenario.path("id").asText();
@@ -2188,13 +2208,21 @@ class ServiceBoundaryMethodInventoryTest {
             "GAP01-SERVICE-REQUEST-OUTSIDE-PEER-SCOPE-404",
             "GAP01-SERVICE-REQUEST-TRANSFERRED-OLD-OWNER-404",
             "GAP01-SERVICE-REQUEST-TRANSFERRED-NEW-OWNER-200",
-            "GAP01-SERVICE-REQUEST-RESTORED-OWNER-200");
+            "GAP01-SERVICE-REQUEST-RESTORED-OWNER-200",
+            "GAP01-SERVICE-REQUEST-ROLE-REVOKED-LIST-403",
+            "GAP01-SERVICE-REQUEST-ROLE-REVOKED-DETAIL-403",
+            "GAP01-SERVICE-REQUEST-ROLE-RESTORED-LIST-200",
+            "GAP01-SERVICE-REQUEST-ROLE-RESTORED-DETAIL-200");
         assertThat(visitScenario).contains(
             "persistedServiceRequestAndVisitAssignmentsRestrictSameRolePeersOnListAndIdSelectors",
             "GAP01-SERVICE-VISIT-OUTSIDE-PEER-SCOPE-404",
             "GAP01-SERVICE-VISIT-TRANSFERRED-OLD-OWNER-404",
             "GAP01-SERVICE-VISIT-TRANSFERRED-NEW-OWNER-200",
-            "GAP01-SERVICE-VISIT-RESTORED-OWNER-200");
+            "GAP01-SERVICE-VISIT-RESTORED-OWNER-200",
+            "GAP01-SERVICE-VISIT-ROLE-REVOKED-LIST-403",
+            "GAP01-SERVICE-VISIT-ROLE-REVOKED-DETAIL-403",
+            "GAP01-SERVICE-VISIT-ROLE-RESTORED-LIST-200",
+            "GAP01-SERVICE-VISIT-ROLE-RESTORED-DETAIL-200");
 
         String backtick = String.valueOf((char) 96);
         for (String method : List.of(

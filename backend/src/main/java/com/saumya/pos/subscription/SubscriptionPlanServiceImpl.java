@@ -56,7 +56,6 @@ public class SubscriptionPlanServiceImpl implements SubscriptionPlanService {
         PlanView before=view(plan);
         int next=plan.currentVersion()+1;var now=clock.instant();
         versions.saveAndFlush(version(id,next,input,actor,now));plan.currentVersion(next,required(input.displayName(),120,"Display name"),now);
-        plans.saveAndFlush(plan);
         PlanView after=view(plan);
         auditChange(actor,"SUBSCRIPTION_PLAN_VERSION_CREATED",before,after,
             "Plan version "+(next-1)+" replaced by version "+next,correlation);

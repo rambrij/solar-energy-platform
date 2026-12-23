@@ -43,7 +43,8 @@ class DiscountPolicyTrustedCallerInventoryTest {
             "@PostMapping",
             "@PreAuthorize(\"hasAuthority('POS_DISCOUNT_OVERRIDE')\")",
             "policies.configure(scope.tenant(), request.maximumPercent())",
-            "retail.draftAudit(scope, \"DISCOUNT_POLICY_UPDATE\", Long.toString(scope.tenant()))");
+            "retail.draftAudit(scope, \"DISCOUNT_POLICY_UPDATE\", Long.toString(scope.tenant()),",
+            "\"maximumPercent=\"+savedLimit");
         int configureCall = controller.indexOf("policies.configure(");
         assertThat(configureCall).isGreaterThan(0);
         assertThat(configureCall).isLessThan(controller.indexOf("retail.draftAudit(", configureCall));

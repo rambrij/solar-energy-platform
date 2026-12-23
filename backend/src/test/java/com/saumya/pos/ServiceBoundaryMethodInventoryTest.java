@@ -3626,7 +3626,7 @@ class ServiceBoundaryMethodInventoryTest {
             "@GetMapping(\"/api/v1/marketplace/vendors/{slug}/products/{productId}/images/{imageId}\")",
             "@PreAuthorize(\"permitAll()\")",
             "public ResponseEntity<byte[]> readPublic(",
-            "return response(service.publicImage(slug,productId,imageId));");
+            "return response(service.publicImage(slug,productId,imageId),CacheControl.noCache().cachePublic());");
 
         List<String> rows = Files.readAllLines(matrix);
         int start = rows.indexOf("## 5. Method-level evidence crosswalk");

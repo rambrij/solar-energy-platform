@@ -33,7 +33,6 @@ class SubscriptionGraceExpiryJob {
         for (var subscription : due) {
             String beforeState=subscription.auditSnapshot();
             if (!subscription.expireGraceAt(now)) continue;
-            subscriptions.saveAndFlush(subscription);
             events.save(new SubscriptionEvent(
                 subscription.tenantId(), subscription.id(), "GRACE_PERIOD", "SUSPENDED",
                 SYSTEM_ACTOR, "Subscription grace period expired without payment",beforeState,

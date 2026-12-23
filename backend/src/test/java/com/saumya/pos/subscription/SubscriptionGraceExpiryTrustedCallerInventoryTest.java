@@ -55,19 +55,23 @@ class SubscriptionGraceExpiryTrustedCallerInventoryTest {
             "private static final String SYSTEM_ACTOR = \"system:subscription-grace-expiry\";",
             "findTop100ByStatusAndGraceUntilLessThanEqualOrderByGraceUntilAscIdAsc(",
             "\"GRACE_PERIOD\", now",
+            "String beforeState=subscription.auditSnapshot();",
             "if (!subscription.expireGraceAt(now)) continue;",
             "events.save(new SubscriptionEvent(",
-            "SYSTEM_ACTOR, \"Subscription grace period expired without payment\", now)");
+            "SYSTEM_ACTOR, \"Subscription grace period expired without payment\",beforeState,",
+            "subscription.auditSnapshot(),\"subscription-grace-expiry:\"+subscription.id()+\":\"+subscription.graceUntil(),now));");
 
         int scheduled = source.indexOf("@Scheduled(");
         int transactional = source.indexOf("@Transactional", scheduled);
         int selection = source.indexOf("subscriptions.findTop100ByStatusAndGraceUntilLessThanEqualOrderByGraceUntilAscIdAsc(");
+        int before = source.indexOf("String beforeState=subscription.auditSnapshot();");
         int transition = source.indexOf("subscription.expireGraceAt(now)");
         int event = source.indexOf("events.save(new SubscriptionEvent(");
         assertThat(scheduled).isGreaterThanOrEqualTo(0);
         assertThat(transactional).isGreaterThan(scheduled);
         assertThat(selection).isGreaterThan(transactional);
-        assertThat(transition).isGreaterThan(selection);
+        assertThat(before).isGreaterThan(selection);
+        assertThat(transition).isGreaterThan(before);
         assertThat(event).isGreaterThan(transition);
     }
 

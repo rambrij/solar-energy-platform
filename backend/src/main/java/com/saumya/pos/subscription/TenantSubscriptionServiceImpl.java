@@ -80,7 +80,7 @@ public class TenantSubscriptionServiceImpl implements TenantSubscriptionService 
         if(!administrativeTransitions(old).contains(next))throw new ResponseStatusException(CONFLICT,"Invalid subscription transition: "+old+" -> "+next);
         int grace=planVersion(entity.planId(),entity.planVersion()).graceDays();var now=clock.instant();
         String changeReason=required(reason),beforeState=entity.auditSnapshot();
-        entity.transition(next,now,grace);subscriptions.saveAndFlush(entity);
+        entity.transition(next,now,grace);
         String afterState=entity.auditSnapshot();
         events.saveAndFlush(new SubscriptionEvent(entity.tenantId(),entity.id(),old,next,actor,changeReason,
             beforeState,afterState,correlationId,now));

@@ -104,7 +104,7 @@ class MockSubscriptionBillingJob {
         if(plan.trialEligible()&&plan.price().signum()==0){
             if(initial&&!subscription.periodEnd().isBefore(today)){
                 String before=subscription.auditSnapshot();
-                subscription.transition("ACTIVE",now,0);subscriptions.saveAndFlush(subscription);
+                subscription.transition("ACTIVE",now,0);
                 event(subscription,"PENDING","ACTIVE","Free trial started",before,subscription.auditSnapshot(),
                     "subscription-mock-billing:"+subscriptionId+":trial-start:"+subscription.periodStart(),now);
             }else if(subscription.periodEnd().isBefore(today)){

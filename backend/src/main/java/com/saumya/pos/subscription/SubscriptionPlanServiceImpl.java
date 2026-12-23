@@ -45,7 +45,6 @@ public class SubscriptionPlanServiceImpl implements SubscriptionPlanService {
         if(plans.findByPlanKey(key).isPresent())throw new ResponseStatusException(CONFLICT,"Plan key already exists");
         var now=clock.instant();var plan=plans.saveAndFlush(new SubscriptionPlan(key,required(input.displayName(),120,"Display name"),now));
         versions.saveAndFlush(version(plan.id(),1,input,actor,now));plan.currentVersion(1,input.displayName().strip(),now);
-        plans.saveAndFlush(plan);
         PlanView result=view(plan);
         auditChange(actor,"SUBSCRIPTION_PLAN_CREATED",null,result,"Plan version 1 created",correlation);
         return result;
@@ -68,7 +67,7 @@ public class SubscriptionPlanServiceImpl implements SubscriptionPlanService {
         var plan=plans.findById(id).orElseThrow(()->new ResponseStatusException(NOT_FOUND,"Subscription plan unavailable"));
         PlanView before=view(plan);
         if(plan.active()==active)return before;
-        plan.active(active,clock.instant());plans.saveAndFlush(plan);
+        plan.active(active,clock.instant());
         PlanView after=view(plan);
         auditChange(actor,active?"SUBSCRIPTION_PLAN_ENABLED":"SUBSCRIPTION_PLAN_DISABLED",before,after,
             "Plan availability changed",correlation);

@@ -4613,6 +4613,15 @@ class PosTest {
   SubscriptionLifecycleScenario.verifyInvalidAuditMetadata(this);
  }
 
+ @Test void globalCustomerCrmKeepsVendorRecordsPrivateAcrossStorefrontChanges() throws Exception {
+  var transaction=transactions.getTransaction(new org.springframework.transaction.support.DefaultTransactionDefinition());
+  try {
+   CustomerCrmLifecycleScenario.verify(this);
+  } finally {
+   transactions.rollback(transaction);
+  }
+ }
+
  @Test void platformTenantLifecyclePreservesPaidRecordsAndAuditsOnlyActualTransitions() throws Exception {
   var transaction=transactions.getTransaction(new org.springframework.transaction.support.DefaultTransactionDefinition());
   try {

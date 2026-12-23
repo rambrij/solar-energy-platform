@@ -8,10 +8,18 @@ import org.springframework.data.repository.query.Param;
 public interface VendorCustomerRepository extends JpaRepository<VendorCustomer,String> {
     boolean existsByTenantAndCustomer(long tenant,long customer);
 
-    @Query("select tc.customer from VendorCustomer tc where tc.tenant=:tenant and tc.id=:relationshipId")
+    String ACTIVE_RELATIONSHIP = """
+        from VendorCustomer tc, CustomerProfile cp, GlobalUser u
+        where tc.tenant=:tenant and tc.id=:relationshipId
+          and cp.id=tc.customer and u.id=cp.userId and u.enabled=true
+        """;
+
+    @Query("select tc.customer " + ACTIVE_RELATIONSHIP)
     java.util.Optional<Long> findCustomerIdForTenantAndId(
         @Param("tenant") long tenant, @Param("relationshipId") String relationshipId);
-    boolean existsByTenantAndId(long tenant,String relationshipId);
+
+    @Query("select case when count(tc)>0 then true else false end " + ACTIVE_RELATIONSHIP)
+    boolean existsByTenantAndId(@Param("tenant") long tenant,@Param("relationshipId") String relationshipId);
 
     @Query("""
         select new com.saumya.pos.customer.internal.VendorCustomerRelationshipRow(

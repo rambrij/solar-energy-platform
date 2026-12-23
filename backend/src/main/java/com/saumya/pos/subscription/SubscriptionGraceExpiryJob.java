@@ -31,10 +31,13 @@ class SubscriptionGraceExpiryJob {
         var due = subscriptions.findTop100ByStatusAndGraceUntilLessThanEqualOrderByGraceUntilAscIdAsc(
             "GRACE_PERIOD", now);
         for (var subscription : due) {
+            String beforeState=subscription.auditSnapshot();
             if (!subscription.expireGraceAt(now)) continue;
+            subscriptions.saveAndFlush(subscription);
             events.save(new SubscriptionEvent(
                 subscription.tenantId(), subscription.id(), "GRACE_PERIOD", "SUSPENDED",
-                SYSTEM_ACTOR, "Subscription grace period expired without payment", now));
+                SYSTEM_ACTOR, "Subscription grace period expired without payment",beforeState,
+                subscription.auditSnapshot(),"subscription-grace-expiry:"+subscription.id()+":"+subscription.graceUntil(),now));
         }
     }
 }

@@ -18,6 +18,7 @@ public class TenantSubscriptionServiceImpl implements TenantSubscriptionService 
     private final SubscriptionPlanVersionRepository versions;private final SubscriptionEventRepository events;
     private final SubscriptionInvoiceRepository invoices;private final SubscriptionPaymentRepository payments;
     private final TenantLifecycleService tenants;private final ObjectMapper json;private final Clock clock;
+    private final com.saumya.pos.shared.PlatformAuditPort platformAudit;
     @org.springframework.beans.factory.annotation.Autowired private com.saumya.pos.security.AuthorizationContext authorization;
     private void requirePlatform(String actor,String permission){
         if(authorization==null)throw new ResponseStatusException(UNAUTHORIZED,"Platform authorization context unavailable");
@@ -31,12 +32,23 @@ public class TenantSubscriptionServiceImpl implements TenantSubscriptionService 
         if(!context.isPlatformUser())throw new ResponseStatusException(FORBIDDEN,"Platform identity required");
         context.requirePermission("PLATFORM_SUBSCRIPTION_VIEW");
     }
+    @org.springframework.beans.factory.annotation.Autowired
+    public TenantSubscriptionServiceImpl(TenantSubscriptionRepository subscriptions,SubscriptionPlanRepository plans,
+        SubscriptionPlanVersionRepository versions,SubscriptionEventRepository events,SubscriptionInvoiceRepository invoices,
+        SubscriptionPaymentRepository payments,TenantLifecycleService tenants,ObjectMapper json,Clock clock,
+        com.saumya.pos.shared.PlatformAuditPort platformAudit){
+        this.subscriptions=subscriptions;this.plans=plans;this.versions=versions;this.events=events;this.invoices=invoices;
+        this.payments=payments;this.tenants=tenants;this.json=json;this.clock=clock;this.platformAudit=platformAudit;
+    }
     public TenantSubscriptionServiceImpl(TenantSubscriptionRepository subscriptions,SubscriptionPlanRepository plans,
         SubscriptionPlanVersionRepository versions,SubscriptionEventRepository events,SubscriptionInvoiceRepository invoices,
         SubscriptionPaymentRepository payments,TenantLifecycleService tenants,ObjectMapper json,Clock clock){
-        this.subscriptions=subscriptions;this.plans=plans;this.versions=versions;this.events=events;this.invoices=invoices;this.payments=payments;this.tenants=tenants;this.json=json;this.clock=clock;
+        this(subscriptions,plans,versions,events,invoices,payments,tenants,json,clock,null);
     }
     @Override public SubscriptionView create(SubscriptionInput input,String actor){
+        return create(input,actor,null);
+    }
+    @Override public SubscriptionView create(SubscriptionInput input,String actor,String correlationId){
         requirePlatform(actor,"PLATFORM_SUBSCRIPTION_ADJUST");
         var tenant=tenants.get(input.tenantId());
         if("CLOSED".equals(tenant.lifecycleStatus()))throw new ResponseStatusException(CONFLICT,"Closed tenants cannot receive subscriptions");
@@ -53,10 +65,18 @@ public class TenantSubscriptionServiceImpl implements TenantSubscriptionService 
             &&!input.periodStart().isAfter(today)&&!periodEnd.isBefore(today);
         if(currentFreeTrial)entity.transition("ACTIVE",now,0);
         subscriptions.saveAndFlush(entity);
-        events.saveAndFlush(new SubscriptionEvent(input.tenantId(),entity.id(),null,entity.status(),actor,reason,now));
-        return view(entity);
+        String afterState=entity.auditSnapshot();
+        events.saveAndFlush(new SubscriptionEvent(input.tenantId(),entity.id(),null,entity.status(),actor,reason,
+            null,afterState,correlationId,now));
+        SubscriptionView result=view(entity);
+        if(platformAudit!=null)platformAudit.recordChange(actor,"TENANT_SUBSCRIPTION_CREATED","TENANT_SUBSCRIPTION",
+            Long.toString(entity.id()),input.tenantId(),reason,correlationId,null,afterState);
+        return result;
     }
     @Override public SubscriptionView transition(long id,String target,String reason,String actor,Long expectedVersion){
+        return transition(id,target,reason,actor,expectedVersion,null);
+    }
+    @Override public SubscriptionView transition(long id,String target,String reason,String actor,Long expectedVersion,String correlationId){
         requirePlatform(actor,"PLATFORM_SUBSCRIPTION_ADJUST");
         var entity=subscriptions.findById(id).orElseThrow(()->new ResponseStatusException(NOT_FOUND,"Tenant subscription unavailable"));
         if(expectedVersion!=null&&entity.version()!=expectedVersion)
@@ -65,7 +85,13 @@ public class TenantSubscriptionServiceImpl implements TenantSubscriptionService 
         if("ACTIVE".equals(next))throw new ResponseStatusException(CONFLICT,"Subscription reactivation requires a verified platform payment event; manual status changes cannot mark an invoice paid");
         if(!administrativeTransitions(old).contains(next))throw new ResponseStatusException(CONFLICT,"Invalid subscription transition: "+old+" -> "+next);
         int grace=planVersion(entity.planId(),entity.planVersion()).graceDays();var now=clock.instant();
-        entity.transition(next,now,grace);events.saveAndFlush(new SubscriptionEvent(entity.tenantId(),entity.id(),old,next,actor,required(reason),now));
+        String changeReason=required(reason),beforeState=entity.auditSnapshot();
+        entity.transition(next,now,grace);subscriptions.saveAndFlush(entity);
+        String afterState=entity.auditSnapshot();
+        events.saveAndFlush(new SubscriptionEvent(entity.tenantId(),entity.id(),old,next,actor,changeReason,
+            beforeState,afterState,correlationId,now));
+        if(platformAudit!=null)platformAudit.recordChange(actor,"TENANT_SUBSCRIPTION_STATUS_CHANGED","TENANT_SUBSCRIPTION",
+            Long.toString(entity.id()),entity.tenantId(),changeReason,correlationId,beforeState,afterState);
         return view(entity);
     }
     @Override @Transactional(readOnly=true) public List<SubscriptionView> forTenant(long tenantId){requireRead();tenants.get(tenantId);return subscriptions.findByTenantIdOrderByCreatedAtDescIdDesc(tenantId).stream().map(this::view).toList();}
@@ -81,7 +107,9 @@ public class TenantSubscriptionServiceImpl implements TenantSubscriptionService 
     @Override @Transactional(readOnly=true) public List<SubscriptionEventView> events(long subscriptionId){
         requireRead();
         subscriptions.findById(subscriptionId).orElseThrow(()->new ResponseStatusException(NOT_FOUND,"Tenant subscription unavailable"));
-        return events.findBySubscriptionIdOrderByOccurredAtDescIdDesc(subscriptionId).stream().map(e->new SubscriptionEventView(e.id(),e.oldStatus(),e.newStatus(),e.actor(),e.reason(),e.occurredAt())).toList();
+        return events.findBySubscriptionIdOrderByOccurredAtDescIdDesc(subscriptionId).stream()
+            .map(e->new SubscriptionEventView(e.id(),e.oldStatus(),e.newStatus(),e.actor(),e.reason(),e.occurredAt(),
+                e.beforeState(),e.afterState(),e.correlationId())).toList();
     }
     @Override @Transactional(readOnly=true) public BillingHistory billingHistory(long subscriptionId){
         requireRead();

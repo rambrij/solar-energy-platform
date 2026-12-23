@@ -27,7 +27,8 @@ class SubscriptionPlanServiceTest {
         var saved=new ArrayList<SubscriptionPlanVersion>();
         when(versions.saveAndFlush(any())).thenAnswer(inv->{var v=(SubscriptionPlanVersion)inv.getArgument(0);saved.add(v);return v;});
         when(versions.findByPlanIdOrderByVersionDesc(1L)).thenAnswer(inv->{var all=new ArrayList<SubscriptionPlanVersion>();all.addAll(saved);all.add(old);return all;});
-        var service=new SubscriptionPlanServiceImpl(plans,versions,Clock.fixed(now,ZoneOffset.UTC),new ObjectMapper());
+        var audit=mock(com.saumya.pos.shared.PlatformAuditPort.class);
+        var service=new SubscriptionPlanServiceImpl(plans,versions,Clock.fixed(now,ZoneOffset.UTC),new ObjectMapper(),audit);
         var auth=mock(AuthorizationContext.class);when(auth.current()).thenReturn(new AuthorizationContext.Context("platform-admin", null, null, null, Set.of("PLATFORM_PLAN_MANAGE","PLATFORM_SUBSCRIPTION_VIEW"), true, false, false));
         ReflectionTestUtils.setField(service,"authorization",auth);
         var result=service.revise(1,input("999"),"platform-admin","corr");
@@ -35,6 +36,12 @@ class SubscriptionPlanServiceTest {
         assertThat(old.version()).isEqualTo(1);assertThat(old.price()).isEqualByComparingTo("799");
         assertThat(result.versions()).extracting(SubscriptionPlanService.PlanVersionView::version).containsExactly(2,1);
         assertThat(result.versions()).extracting(SubscriptionPlanService.PlanVersionView::trialEligible).containsExactly(true,false);
+        var before=ArgumentCaptor.forClass(String.class);
+        var after=ArgumentCaptor.forClass(String.class);
+        verify(audit).recordChange(eq("platform-admin"),eq("SUBSCRIPTION_PLAN_VERSION_CREATED"),eq("SUBSCRIPTION_PLAN"),
+            eq("1"),isNull(),eq("Plan version 1 replaced by version 2"),eq("corr"),before.capture(),after.capture());
+        assertThat(before.getValue()).contains("\"price\":799");
+        assertThat(after.getValue()).contains("\"price\":999");
     }
     @Test void rejectsUnknownOrNonBooleanFeatureEntitlements(){
         var service=new SubscriptionPlanServiceImpl(plans,versions,Clock.systemUTC(),new ObjectMapper());

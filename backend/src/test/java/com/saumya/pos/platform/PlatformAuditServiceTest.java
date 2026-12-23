@@ -88,6 +88,24 @@ class PlatformAuditServiceTest {
         verifyNoInteractions(repository);
     }
 
+    @Test void recordsBeforeAndAfterSnapshotsWithTheExistingPlanManagementBoundary(){
+        Instant now=Instant.parse("2026-12-23T03:00:00Z");
+        when(repository.saveAndFlush(any())).thenAnswer(inv->inv.getArgument(0));
+        SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken("platform@example.test","n/a",
+            java.util.List.of(new SimpleGrantedAuthority("PLATFORM_PLAN_MANAGE"),
+                new SimpleGrantedAuthority(com.saumya.pos.security.AuthorizationContext.ACTOR_CONTEXT_PLATFORM))));
+        var service=new PlatformAuditServiceImpl(repository,Clock.fixed(now,ZoneOffset.UTC));
+        service.recordChange("platform@example.test","SUBSCRIPTION_PLAN_VERSION_CREATED","SUBSCRIPTION_PLAN","44",null,
+            "Annual price revision","plan-44-v2","{\"currentVersion\":1,\"price\":799}",
+            "{\"currentVersion\":2,\"price\":999}");
+        var captured=ArgumentCaptor.forClass(PlatformAuditEvent.class);
+        verify(repository).saveAndFlush(captured.capture());
+        assertThat(captured.getValue().beforeState()).contains("\"price\":799");
+        assertThat(captured.getValue().afterState()).contains("\"price\":999");
+        assertThat(captured.getValue().correlationId()).isEqualTo("plan-44-v2");
+        assertThat(captured.getValue().occurredAt()).isEqualTo(now);
+    }
+
     @Test void auditSearchRequiresPlatformAuditPermission(){
         SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken("vendor","n/a",
             java.util.List.of(new SimpleGrantedAuthority("VENDOR_AUDIT_VIEW"),new SimpleGrantedAuthority(com.saumya.pos.security.AuthorizationContext.ACTOR_CONTEXT_VENDOR))));

@@ -42,4 +42,39 @@ public class TenantSubscription {
     }
 
     public LocalDate billingAnchor(){return billingAnchor==null?periodStart:billingAnchor;}
+
+    /** Complete secret-free state snapshot for append-only subscription audit events. */
+    public String auditSnapshot(){
+        return "{"
+            +"\"id\":"+id
+            +",\"tenantId\":"+tenantId
+            +",\"planId\":"+planId
+            +",\"planVersion\":"+planVersion
+            +",\"status\":"+quoted(status)
+            +",\"periodStart\":"+quoted(periodStart.toString())
+            +",\"periodEnd\":"+quoted(periodEnd.toString())
+            +",\"billingAnchor\":"+quoted(billingAnchor().toString())
+            +",\"graceUntil\":"+(graceUntil==null?"null":quoted(graceUntil.toString()))
+            +",\"termsSnapshot\":"+(termsSnapshot==null?"null":termsSnapshot)
+            +",\"createdAt\":"+quoted(createdAt.toString())
+            +",\"updatedAt\":"+quoted(updatedAt.toString())
+            +",\"version\":"+version
+            +"}";
+    }
+
+    private static String quoted(String value){
+        StringBuilder out=new StringBuilder(value.length()+2).append('"');
+        for(int i=0;i<value.length();i++){
+            char c=value.charAt(i);
+            switch(c){
+                case '"' -> out.append("\\\"");
+                case '\\' -> out.append("\\\\");
+                case '\n' -> out.append("\\n");
+                case '\r' -> out.append("\\r");
+                case '\t' -> out.append("\\t");
+                default -> {if(c<0x20)out.append(String.format("\\u%04x",(int)c));else out.append(c);}
+            }
+        }
+        return out.append('"').toString();
+    }
 }

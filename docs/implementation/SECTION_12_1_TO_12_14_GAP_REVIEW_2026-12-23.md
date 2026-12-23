@@ -36,7 +36,7 @@ This is a source-and-test-inventory review plus hosted-CI evidence review. No lo
 | **12.11 Inventory, branches and warehouses (INV-001–006)** | Tenant-owned inventory balances, immutable movement/reservation/issue/receipt operations, warehouse transfers, serialized assets and shared online/POS stock services exist. Evidence includes `InventoryService`, `WarehouseInventoryService`, `StockReceivingService`, serial tracking services, V1–V12 migrations and tenant DML/metadata tests. | **Implemented / acceptance partial.** Branch/resource selectors and many concurrency cases are tested. The recorded GAP-02 composite-FK evidence is historical and must be revalidated whenever the schema changes; exhaustive negative DML coverage for every tenant table remains distinct from metadata coverage. |
 | **12.12 Installation, warranty and service (OPS-001–006)** | Installation, assignment/checklist, warranty coverage/claims, service request/visit/SLA and customer-owned cross-vendor views exist. Evidence includes `InstallationService`, `WarrantyService`, `WarrantyClaimService`, `ServiceRequestService`, `ServiceVisitService`, SLA jobs and authorization/lifecycle tests. | **Implemented / acceptance partial.** Ensure assigned-engineer and customer ownership checks remain server-side across every list/detail/mutation and lifecycle state. GAP-01's complete role/assignment matrix remains open. |
 | **12.13 Notifications, documents and CMS (NTF/DOC/CMS)** | Spring Mail notification paths, Mailpit/local configuration, a mock SMS/WhatsApp provider, OpenPDF document renderers, object-storage port/MinIO adapter and tenant-owned storefront/content paths exist. `MessagingConfiguration` permits mock messaging only when the active profile is local/test and excludes production; mock output is explicitly `SIMULATED`. | **Partial; real SMS/WhatsApp intentionally blocked.** Keep mocks disabled in production. Verify every document key/metadata authorization and customer proof path. Production S3 configuration, operational mail delivery and content publishing require deployment-level validation. |
-| **12.14 Reporting and audit (RPT-001–003, AUD-001–004)** | Vendor/customer/platform report services, export audit, identity security events, platform audit, vendor access audit, return/receipt/quotation/payment event trails and subscription event records exist. Evidence includes `VendorTenantReportService`, `SalesReportService`, `ReportExportService`, `PlatformAuditServiceImpl`, `VendorAccessAuditService`, `IdentitySecurityAuditController` and their tests. | **Partial.** Report ownership scopes exist, but complete aggregate privacy/tenant isolation and append-only plan + plan-price + subscription before/after audit evidence need explicit acceptance proof. Platform audit and vendor audit access must remain separate. |
+| **12.14 Reporting and audit (RPT-001–003, AUD-001–004)** | Vendor/customer/platform report services, export audit, identity security events, platform audit, vendor access audit, return/receipt/quotation/payment event trails and subscription event records exist. New AUD-004 evidence adds before/after snapshots for plan creation, plan-price revisions, plan activation changes, tenant-subscription creation/status changes, and system-generated billing/grace transitions. | **Partial.** AUD-004 snapshot persistence is implemented by additive migration V13 and focused tests. RPT-001–003 aggregate privacy, tenant isolation and export acceptance still need the remaining authorization matrix and runtime evidence. Platform audit and vendor audit access remain separate. |
 
 **Interpretation:** Every section above has relevant implementation in the codebase; none is certified as fully acceptance-complete by this review. The highest cross-cutting blocker is GAP-01, not a lack of broad domain modules.
 
@@ -76,6 +76,17 @@ These are preservation constraints, not claims of live-provider production readi
 - Browser E2E had been unintentionally hard-disabled in the workflow despite documentation claiming an opt-in variable. The gate is corrected and the requested feature branch now runs the full browser journey automatically; other refs retain the explicit `RUN_BROWSER_E2E=true` opt-in. A skipped E2E job is never a pass.
 
 ## 4. Changes made in this review
+
+### AUD-004 — append-only plan and subscription snapshots
+
+The existing audit records captured actor, action, resource, tenant, reason, correlation and time but did not retain before/after state. This slice extends the current platform audit and tenant-linked subscription event stores without creating a parallel ledger.
+
+- Additive migration `V13__append_only_subscription_audit_snapshots.sql` adds before/after snapshots to platform audit events, and snapshots plus correlation IDs to subscription events.
+- Plan creation, price-version changes and plan activation/deactivation capture the full versioned plan state in `SubscriptionPlanServiceImpl`.
+- Tenant subscription creation and administrative status transitions capture the full before/after subscription state in `TenantSubscriptionServiceImpl`.
+- Mock billing and grace-expiry jobs record before/after state, explicit system actor, and deterministic correlation ID.
+- Platform audit search and the protected subscription event response expose the new fields under their existing platform permission checks.
+- Duplicate controller-level metadata-only audit writes were removed; mutation services own the authoritative events.
 
 ### CI browser-E2E gate correction
 
@@ -149,7 +160,7 @@ Core implementation and test evidence:
 - `backend/src/main/java/com/saumya/pos/notification/`
 - `backend/src/main/java/com/saumya/pos/documents/`
 - `backend/src/main/java/com/saumya/pos/reporting/`
-- `backend/src/main/resources/db/migration/V1__base_schema.sql` through `V12__global_identity_security_audit.sql`
+- `backend/src/main/resources/db/migration/V1__base_schema.sql` through `V13__append_only_subscription_audit_snapshots.sql`
 - `backend/src/test/java/com/saumya/pos/` and module-specific tests
 - `frontend/src/` and `frontend/e2e/`
 - `docs/security/GAP-01_AUTHORIZATION_MATRIX.md`
@@ -163,4 +174,4 @@ Core implementation and test evidence:
 
 **Do not certify Sections 12.1–12.14 as complete yet.** The existing codebase is substantial and implements the principal functional verticals, but the repository's own acceptance inventories correctly retain GAP-01 and external/operational blockers. This review fixes one concrete CI gate defect and records the status without weakening any security, tenant, payment or POS boundary.
 
-Next engineering acceptance target: complete INV-SVC-007 and INV-SVC-008 method/resource evidence without changing authorization semantics; then run the restored Browser E2E gate and close manual/operational approval dependencies before release certification.
+AUD-004 before/after snapshots are now implemented in the existing append-only audit stores. The next engineering acceptance target remains INV-SVC-007 and INV-SVC-008 method/resource evidence without changing authorization semantics, followed by remaining RPT aggregate-privacy, manual accessibility and operational approval evidence.

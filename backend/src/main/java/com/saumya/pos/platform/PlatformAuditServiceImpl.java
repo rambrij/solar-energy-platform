@@ -10,6 +10,7 @@ import static org.springframework.http.HttpStatus.*;
 
 @Service @Transactional
 public class PlatformAuditServiceImpl implements PlatformAuditService {
+    private static final int MAX_SNAPSHOT_LENGTH=60_000;
     private final PlatformAuditRepository repository; private final Clock clock;
     public PlatformAuditServiceImpl(PlatformAuditRepository repository,Clock clock){this.repository=repository;this.clock=clock;}
     private String writePermission(String action){
@@ -27,8 +28,23 @@ public class PlatformAuditServiceImpl implements PlatformAuditService {
         throw new ResponseStatusException(FORBIDDEN,"Unsupported platform audit action");
     }
     @Override public void record(String actor,String action,String type,String resourceId,Long tenantId,String reason,String correlationId){
+        write(actor,action,type,resourceId,tenantId,reason,correlationId,null,null);
+    }
+    @Override public void recordChange(String actor,String action,String type,String resourceId,Long tenantId,
+        String reason,String correlationId,String beforeState,String afterState){
+        if(afterState==null||afterState.isBlank()||afterState.length()>MAX_SNAPSHOT_LENGTH
+            ||(beforeState!=null&&beforeState.length()>MAX_SNAPSHOT_LENGTH))
+            throw new ResponseStatusException(BAD_REQUEST,"Valid bounded before/after audit snapshots are required");
+        write(actor,action,type,resourceId,tenantId,reason,correlationId,beforeState,afterState);
+    }
+    private void write(String actor,String action,String type,String resourceId,Long tenantId,String reason,
+        String correlationId,String beforeState,String afterState){
+        String correlation=correlationId==null||correlationId.isBlank()?null:correlationId.strip();
+        if(correlation!=null&&(correlation.length()>100||correlation.contains("\n")||correlation.contains("\r")))
+            throw new ResponseStatusException(BAD_REQUEST,"Correlation ID must be at most 100 characters and single-line");
         PlatformAuthorization.require(writePermission(action),actor);
-        repository.saveAndFlush(new PlatformAuditEvent(actor,action,type,resourceId,tenantId,reason,"SUCCESS",correlationId,clock.instant()));
+        repository.saveAndFlush(new PlatformAuditEvent(actor,action,type,resourceId,tenantId,reason,"SUCCESS",
+            correlation,beforeState,afterState,clock.instant()));
     }
     @Override @Transactional(readOnly=true) public AuditPage search(int page,int size,Long tenantId){
         PlatformAuthorization.require("PLATFORM_AUDIT_VIEW",null);
@@ -36,6 +52,7 @@ public class PlatformAuditServiceImpl implements PlatformAuditService {
         var result=tenantId==null?repository.findAllByOrderByOccurredAtDescIdDesc(PageRequest.of(page,size)):
             repository.findByTenantIdOrderByOccurredAtDescIdDesc(tenantId,PageRequest.of(page,size));
         return new AuditPage(page,size,result.getTotalElements(),result.getTotalPages(),result.getContent().stream()
-            .map(e->new AuditEntry(e.id(),e.actor(),e.action(),e.resourceType(),e.resourceId(),e.tenantId(),e.reason(),e.outcome(),e.correlationId(),e.occurredAt())).toList());
+            .map(e->new AuditEntry(e.id(),e.actor(),e.action(),e.resourceType(),e.resourceId(),e.tenantId(),e.reason(),
+                e.outcome(),e.correlationId(),e.occurredAt(),e.beforeState(),e.afterState())).toList());
     }
 }

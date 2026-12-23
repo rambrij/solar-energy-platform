@@ -114,6 +114,13 @@ class SubscriptionGraceExpiryPersistenceTest {
             WHERE e.tenant_id=987601 AND e.subscription_id=987604
               AND e.old_status='GRACE_PERIOD' AND e.new_status='SUSPENDED' AND u.enabled=FALSE
             """, String.class)).containsExactly("system:subscription-grace-expiry");
+        var expiryAudit=db.queryForMap("""
+            SELECT before_state,after_state,correlation_id FROM subscription_events
+            WHERE tenant_id=987601 AND subscription_id=987604 AND old_status='GRACE_PERIOD' AND new_status='SUSPENDED'
+            """);
+        assertThat((String)expiryAudit.get("before_state")).contains("\"status\":\"GRACE_PERIOD\"");
+        assertThat((String)expiryAudit.get("after_state")).contains("\"status\":\"SUSPENDED\"");
+        assertThat((String)expiryAudit.get("correlation_id")).startsWith("subscription-grace-expiry:987604:");
     }
 
     @Test void mockBillingIssuesOneInvoiceRetriesAfterBackoffAndReactivatesOnlyAnActiveTenant(){
@@ -163,6 +170,16 @@ class SubscriptionGraceExpiryPersistenceTest {
             .containsExactly("PAID");
         assertThat(db.queryForObject("SELECT billing_period_end FROM tenant_subscriptions WHERE id=987612",java.time.LocalDate.class))
             .isEqualTo(java.time.LocalDate.parse("2026-02-28"));
+        var lifecycleSnapshots=db.queryForList("""
+            SELECT before_state,after_state,correlation_id FROM subscription_events
+            WHERE tenant_id=987610 AND subscription_id=987612 ORDER BY id
+            """);
+        assertThat(lifecycleSnapshots).hasSizeGreaterThanOrEqualTo(4);
+        assertThat(lifecycleSnapshots).allSatisfy(row->{
+            assertThat((String)row.get("before_state")).isNotBlank();
+            assertThat((String)row.get("after_state")).isNotBlank();
+            assertThat((String)row.get("correlation_id")).isNotBlank();
+        });
     }
 
     private MockSubscriptionBillingJob billing(String outcome,Instant now,TenantLifecycleService tenants,MockSubscriptionBillingReminder mail){

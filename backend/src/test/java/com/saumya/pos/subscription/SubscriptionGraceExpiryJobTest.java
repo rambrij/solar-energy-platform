@@ -40,6 +40,9 @@ class SubscriptionGraceExpiryJobTest {
         assertThat(saved.getValue().oldStatus()).isEqualTo("GRACE_PERIOD");
         assertThat(saved.getValue().newStatus()).isEqualTo("SUSPENDED");
         assertThat(saved.getValue().actor()).isEqualTo("system:subscription-grace-expiry");
+        assertThat(saved.getValue().beforeState()).contains("\"status\":\"GRACE_PERIOD\"");
+        assertThat(saved.getValue().afterState()).contains("\"status\":\"SUSPENDED\"");
+        assertThat(saved.getValue().correlationId()).startsWith("subscription-grace-expiry:11:");
     }
 
     private static TenantSubscription subscription(long id, Instant now) {

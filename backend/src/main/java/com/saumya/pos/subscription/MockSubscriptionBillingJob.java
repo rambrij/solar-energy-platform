@@ -103,12 +103,15 @@ class MockSubscriptionBillingJob {
         var plan=versions.findById(key).orElseThrow();
         if(plan.trialEligible()&&plan.price().signum()==0){
             if(initial&&!subscription.periodEnd().isBefore(today)){
-                subscription.transition("ACTIVE",now,0);
-                event(subscription,"PENDING","ACTIVE","Free trial started",now);
+                String before=subscription.auditSnapshot();
+                subscription.transition("ACTIVE",now,0);subscriptions.saveAndFlush(subscription);
+                event(subscription,"PENDING","ACTIVE","Free trial started",before,subscription.auditSnapshot(),
+                    "subscription-mock-billing:"+subscriptionId+":trial-start:"+subscription.periodStart(),now);
             }else if(subscription.periodEnd().isBefore(today)){
-                String prior=subscription.status();
-                subscription.transition("EXPIRED",now,0);
-                event(subscription,prior,"EXPIRED","Free trial ended",now);
+                String prior=subscription.status(),before=subscription.auditSnapshot();
+                subscription.transition("EXPIRED",now,0);subscriptions.saveAndFlush(subscription);
+                event(subscription,prior,"EXPIRED","Free trial ended",before,subscription.auditSnapshot(),
+                    "subscription-mock-billing:"+subscriptionId+":trial-expired:"+subscription.periodEnd(),now);
             }
             return;
         }
@@ -123,15 +126,21 @@ class MockSubscriptionBillingJob {
         String prior=subscription.status();
         if(successful){
             invoice.markMockPaid();
-            subscription.renewMockPeriod(invoice.periodStart(),invoice.periodEnd(),now);
-            event(subscription,prior,"ACTIVE","Mock payment confirmed for "+invoice.invoiceNumber(),now);
+            String before=subscription.auditSnapshot();
+            subscription.renewMockPeriod(invoice.periodStart(),invoice.periodEnd(),now);subscriptions.saveAndFlush(subscription);
+            event(subscription,prior,"ACTIVE","Mock payment confirmed for "+invoice.invoiceNumber(),before,
+                subscription.auditSnapshot(),"subscription-mock-billing:"+subscriptionId+":"+invoice.id()+":"+attempt+":paid",now);
         }else{
             invoice.scheduleMockRetry(attempt==maxAttempts?null:now.plusSeconds(retrySeconds*(1L<<(attempt-1))));
             if("ACTIVE".equals(prior)||"PENDING".equals(prior)){
-                subscription.transition("PAST_DUE",now,0);
-                event(subscription,prior,"PAST_DUE","Mock payment failed for "+invoice.invoiceNumber(),now);
-                subscription.transition("GRACE_PERIOD",now,plan.graceDays());
-                event(subscription,"PAST_DUE","GRACE_PERIOD","Grace started for "+invoice.invoiceNumber(),now);
+                String beforePastDue=subscription.auditSnapshot();
+                subscription.transition("PAST_DUE",now,0);subscriptions.saveAndFlush(subscription);
+                event(subscription,prior,"PAST_DUE","Mock payment failed for "+invoice.invoiceNumber(),beforePastDue,
+                    subscription.auditSnapshot(),"subscription-mock-billing:"+subscriptionId+":"+invoice.id()+":"+attempt+":past-due",now);
+                String beforeGrace=subscription.auditSnapshot();
+                subscription.transition("GRACE_PERIOD",now,plan.graceDays());subscriptions.saveAndFlush(subscription);
+                event(subscription,"PAST_DUE","GRACE_PERIOD","Grace started for "+invoice.invoiceNumber(),beforeGrace,
+                    subscription.auditSnapshot(),"subscription-mock-billing:"+subscriptionId+":"+invoice.id()+":"+attempt+":grace",now);
                 var tenant=tenants.get(tenantId);
                 reminder.afterCommit(tenant.contactEmail()==null?tenant.initialVendorAdminUsername():tenant.contactEmail(),
                     invoice.invoiceNumber(),subscription.graceUntil());
@@ -146,7 +155,9 @@ class MockSubscriptionBillingJob {
             INVOICE_PREFIX+subscription.id()+"-"+start,start,end,plan.currency(),subscription.termsSnapshot(),plan.price(),now));
     }
 
-    private void event(TenantSubscription subscription,String prior,String next,String reason,Instant now){
-        events.save(new SubscriptionEvent(subscription.tenantId(),subscription.id(),prior,next,ACTOR,reason,now));
+    private void event(TenantSubscription subscription,String prior,String next,String reason,String beforeState,
+                       String afterState,String correlationId,Instant now){
+        events.save(new SubscriptionEvent(subscription.tenantId(),subscription.id(),prior,next,ACTOR,reason,
+            beforeState,afterState,correlationId,now));
     }
 }

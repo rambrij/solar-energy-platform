@@ -115,8 +115,9 @@ jobs:
           retention-days: 30
 
   browser-e2e:
-    # Run browser acceptance on the requested implementation branch; other refs can opt in with the repository variable.
-    if: ${{ vars.RUN_BROWSER_E2E == 'true' || github.ref == 'refs/heads/feature/commercial-mvp-pos-implementation' }}
+    # Intentionally disabled per request to reduce hosted CI runtime.
+    # This is NOT an E2E pass; re-enable and pass the browser suite before release acceptance.
+    if: ${{ false }}
     name: Browser E2E (Playwright / MySQL 8.4)
     needs: [backend, frontend]
     runs-on: ubuntu-24.04

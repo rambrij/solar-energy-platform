@@ -105,6 +105,28 @@ it('keeps POS navigation in the sidebar without a duplicate top navigation link'
   const sections=within(screen.getByRole('navigation', { name: 'Workspace sections' }));
   expect(sections.getByRole('link', { name: 'Cashier Session' }).getAttribute('href')).toBe('/vendor/pos');
 });
+it('shows procurement destinations only to vendor actors with supplier or purchase-order grants', async () => {
+  window.history.replaceState({}, '', '/vendor/pos/suppliers');
+  grantPermissions(['SUPPLIER_VIEW', 'PURCHASE_ORDER_VIEW']);
+  render(<Shell mode="pos"><section><h2>Supplier directory</h2></section></Shell>);
+
+  const sections = within(await screen.findByRole('navigation', { name: 'Workspace sections' }));
+  const procurement = sections.getByRole('button', { name: /Procurement/ });
+  expect(procurement.getAttribute('aria-expanded')).toBe('true');
+  expect(sections.getByRole('link', { name: 'Suppliers' }).getAttribute('href')).toBe('/vendor/pos/suppliers');
+  expect(sections.getByRole('link', { name: 'Purchase Orders' }).getAttribute('href')).toBe('/vendor/pos/purchase-orders');
+});
+
+it('does not expose procurement destinations to a vendor actor without procurement grants', async () => {
+  window.history.replaceState({}, '', '/vendor/pos');
+  grantPermissions(['POS_VIEW']);
+  render(<Shell mode="pos"><section><h2>Cashier session</h2></section></Shell>);
+
+  const sections = within(await screen.findByRole('navigation', { name: 'Workspace sections' }));
+  expect(sections.queryByRole('link', { name: 'Suppliers' })).toBeNull();
+  expect(sections.queryByRole('link', { name: 'Purchase Orders' })).toBeNull();
+});
+
 it('shows authenticated vendor and branch labels in the POS workspace bar',async()=>{
   window.history.replaceState({}, '', '/vendor/pos');
   grantPermissions(posPermissions);

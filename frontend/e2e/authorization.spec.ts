@@ -963,8 +963,10 @@ test('Vendor Admin and Accountant: invoice register is tenant-scoped and loads t
   await page.getByRole('button', { name: 'Load invoice register' }).click();
   await expect(page.getByText(new RegExp(from))).toBeVisible();
   await expect(page.locator('.report-scope')).toContainText('All channels');
-  await expect(page.getByRole('heading', { name: /No issued invoices in this period/ })
-    .or(page.getByRole('columnheader', { name: 'Invoice' }))).toBeVisible();
+  // The empty state is rendered alongside the table header. Assert the
+  // intentional empty-state heading directly instead of a strict-mode union
+  // that matches both the heading and the "Invoice" column header.
+  await expect(page.getByRole('heading', { name: /No issued invoices in this period/ })).toBeVisible();
 
   await page.getByRole('button', { name: 'Sign out' }).click();
   const accountantToken = await signIn(page, demo.accountant.username, demo.accountant.password);

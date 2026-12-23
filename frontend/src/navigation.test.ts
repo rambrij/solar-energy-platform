@@ -27,6 +27,8 @@ it('resolves current workspace paths only', () => {
   expect(resolveWorkspaceRoute('pos', '/vendor/pos')).toBe('checkout');
   expect(resolveWorkspaceRoute('pos', '/vendor/pos/products')).toBe('product-management');
   expect(resolveWorkspaceRoute('pos', '/vendor/customers')).toBe('vendor-customer-crm');
+  expect(resolveWorkspaceRoute('pos', '/vendor/pos/suppliers')).toBe('supplier-management');
+  expect(resolveWorkspaceRoute('pos', '/vendor/pos/purchase-orders')).toBe('purchase-order-management');
   expect(resolveWorkspaceRoute('pos', '/vendor/shipments')).toBe('shipment-management');
   expect(resolveWorkspaceRoute('pos', '/vendor')).toBe('not-found');
   expect(resolveWorkspaceRoute('online', '/customer/cart')).toBe('customer-cart');

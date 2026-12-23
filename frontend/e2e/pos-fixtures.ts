@@ -25,6 +25,14 @@ export async function openWorkspaceLink(page: Page, label: string): Promise<void
   }
   await expect(navigation).toBeVisible();
   const link = navigation.getByRole('link', { name: label, exact: true });
+  if (!(await link.isVisible().catch(() => false))) {
+    // Workspace links are grouped into independently collapsed sections.
+    // Open the owning section before asserting the destination is available.
+    const group = link.locator('xpath=ancestor::div[contains(@class, "workspace-menu-group")]').first();
+    const toggle = group.getByRole('button');
+    await expect(toggle).toBeVisible();
+    if (await toggle.getAttribute('aria-expanded') !== 'true') await toggle.click();
+  }
   await expect(link).toBeVisible();
   await link.click();
 }

@@ -266,9 +266,9 @@ test('P3-01 POS cashier can complete a sale using the keyboard and access the re
   // covered by the form journeys below and is unstable across mobile emulation.
   await menuToggle.focus();
   await expect(menuToggle).toBeFocused();
-  // Space activates a focused button on key release, after the drawer's
-  // focus-management effect has moved focus into the opened navigation.
-  await menuToggle.press('Space');
+  // Enter activates a focused native button and is supported consistently
+  // across the Chromium, Firefox and WebKit keyboard test environments.
+  await page.keyboard.press('Enter');
   // The accessible name changes to "Close workspace menu" when the drawer opens;
   // use the stable control locator for its expanded-state assertion.
   await expect(page.locator('button.workspace-menu-toggle')).toHaveAttribute('aria-expanded','true');

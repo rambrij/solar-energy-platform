@@ -70,8 +70,9 @@ class TenantSubscriptionServiceAuthorizationTest {
         var authorization=mock(AuthorizationContext.class);
         when(authorization.current()).thenReturn(new AuthorizationContext.Context(
             "platform",null,null,null,java.util.Set.of("PLATFORM_SUBSCRIPTION_ADJUST"),true,false,false));
-        var service=new TenantSubscriptionServiceImpl(subscriptions,plans,versions,events,invoices,
-            payments,tenants,new ObjectMapper(),clock);
+        var platformAudit=mock(com.saumya.pos.shared.PlatformAuditPort.class);
+        var service=new TenantSubscriptionServiceImpl(subscriptions,plans,versions,events,invoices,payments,
+            tenants,new ObjectMapper(),clock,platformAudit);
         ReflectionTestUtils.setField(service,"authorization",authorization);
         var input=new TenantSubscriptionService.SubscriptionInput(7L,1L,java.time.LocalDate.now(clock),
             null,"Approved assignment",true,1);
@@ -83,6 +84,16 @@ class TenantSubscriptionServiceAuthorizationTest {
             org.assertj.core.api.Assertions.assertThat(result.status()).isEqualTo(price.signum()==0?"ACTIVE":"PENDING");
         }
         verifyNoInteractions(invoices,payments);
+        var eventRows=org.mockito.ArgumentCaptor.forClass(SubscriptionEvent.class);
+        verify(events,times(2)).saveAndFlush(eventRows.capture());
+        assertThat(eventRows.getAllValues()).allSatisfy(event->{
+            assertThat(event.beforeState()).isNull();
+            assertThat(event.afterState()).contains("\"tenantId\":7");
+        });
+        var afterRows=org.mockito.ArgumentCaptor.forClass(String.class);
+        verify(platformAudit,times(2)).recordChange(eq("platform"),eq("TENANT_SUBSCRIPTION_CREATED"),
+            eq("TENANT_SUBSCRIPTION"),eq("42"),eq(7L),eq("Approved assignment"),isNull(),isNull(),afterRows.capture());
+        assertThat(afterRows.getAllValues()).allSatisfy(snapshot->assertThat(snapshot).contains("\"planId\":1"));
     }
 
     @Test

@@ -2,6 +2,7 @@ package com.saumya.pos.identity;
 
 import java.time.Duration;
 import java.util.*;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import org.springframework.core.env.Environment;
@@ -27,12 +28,12 @@ public class AuthenticationController {
  public record VerificationToken(@NotBlank @Pattern(regexp="[A-Za-z0-9_-]{43}") String token) {}
  public record PasswordChange(@NotBlank @Size(max=72) String currentPassword,@NotBlank @Size(min=12,max=72) String newPassword) {}
  public record VerificationEmail(@NotBlank @Email @Size(max=100) String email) {}
- private ResponseCookie cookie(String value,Duration age) {
-  return ResponseCookie.from("solar-refresh",value).httpOnly(true).secure(secure).sameSite("Strict").path("/api/v1/auth").maxAge(age).build();
+ private ResponseCookie cookie(String value,Duration age,HttpServletRequest request) {
+  return ResponseCookie.from("solar-refresh",value).httpOnly(true).secure(secure || request.isSecure()).sameSite("Strict").path("/api/v1/auth").maxAge(age).build();
  }
- private ResponseEntity<?> response(AuthenticationService.Session session) {
+ private ResponseEntity<?> response(AuthenticationService.Session session,HttpServletRequest request) {
   return ResponseEntity.ok().header(HttpHeaders.CACHE_CONTROL,"no-store")
-    .header(HttpHeaders.SET_COOKIE,cookie(session.refreshToken(),Duration.ofDays(7)).toString())
+    .header(HttpHeaders.SET_COOKIE,cookie(session.refreshToken(),Duration.ofDays(7),request).toString())
     .body(Map.of("accessToken",session.accessToken(),"expiresIn",session.expiresIn(),"account",session.account()));
  }
  @GetMapping("/csrf") @PreAuthorize("permitAll()")
@@ -40,8 +41,8 @@ public class AuthenticationController {
   return ResponseEntity.ok().header(HttpHeaders.CACHE_CONTROL,"no-store").body(Map.of("token",token.getToken()));
  }
  @PostMapping("/login") @PreAuthorize("permitAll()")
- public Object login(@Valid @RequestBody Credentials credentials) {
-  return response(service.login(credentials.username(),credentials.password(),credentials.totpCode(),credentials.actorType(),credentials.tenantId()));
+ public Object login(@Valid @RequestBody Credentials credentials,HttpServletRequest request) {
+  return response(service.login(credentials.username(),credentials.password(),credentials.totpCode(),credentials.actorType(),credentials.tenantId()),request);
  }
  @PostMapping("/register") @PreAuthorize("permitAll()")
  public Object register(@Valid @RequestBody Credentials credentials) {
@@ -61,21 +62,21 @@ public class AuthenticationController {
     .body(Map.of("accepted",true,"message","If this account needs verification, an email will be sent."));
  }
  @PostMapping("/refresh") @PreAuthorize("permitAll()")
- public Object refresh(@CookieValue(name="solar-refresh",required=false) String token) {return response(service.refresh(token));}
+ public Object refresh(@CookieValue(name="solar-refresh",required=false) String token,HttpServletRequest request) {return response(service.refresh(token),request);}
  @PostMapping("/password/change") @PreAuthorize("isAuthenticated()")
- public Object changePassword(java.security.Principal actor,@Valid @RequestBody PasswordChange request) {
-  return response(service.changePassword(actor.getName(),request.currentPassword(),request.newPassword()));
+ public Object changePassword(java.security.Principal actor,@Valid @RequestBody PasswordChange request,HttpServletRequest servletRequest) {
+  return response(service.changePassword(actor.getName(),request.currentPassword(),request.newPassword()),servletRequest);
  }
  @PostMapping("/context") @PreAuthorize("isAuthenticated()")
  public Object switchContext(java.security.Principal actor,@CookieValue(name="solar-refresh",required=false) String token,
-   @Valid @RequestBody ContextSelection selection) {
-  return response(service.switchContext(actor.getName(),token,selection.actorType(),selection.tenantId()));
+   @Valid @RequestBody ContextSelection selection,HttpServletRequest request) {
+  return response(service.switchContext(actor.getName(),token,selection.actorType(),selection.tenantId()),request);
  }
  @PostMapping("/logout") @PreAuthorize("permitAll()")
- public Object logout(@CookieValue(name="solar-refresh",required=false) String token) {
+ public Object logout(@CookieValue(name="solar-refresh",required=false) String token,HttpServletRequest request) {
   service.logout(token);
   return ResponseEntity.ok().cacheControl(CacheControl.noStore())
-    .header(HttpHeaders.SET_COOKIE,cookie("",Duration.ZERO).toString()).body(Map.of("loggedOut",true));
+    .header(HttpHeaders.SET_COOKIE,cookie("",Duration.ZERO,request).toString()).body(Map.of("loggedOut",true));
  }
  @PostMapping("/sessions/revoke-others") @PreAuthorize("hasAuthority('CUSTOMER')")
  public Object revokeCustomerOtherSessions(java.security.Principal actor) {

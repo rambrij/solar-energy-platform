@@ -516,6 +516,50 @@ class PosTest {
   long register=as("alice", () -> branchPolicies.createRegister("alice","New till approved"));assertThat(db.queryForObject("SELECT tenant_id FROM registers WHERE id=?",Long.class,register)).isEqualTo(1L);
   assertThat(as("bob", () -> branchPolicies.current("bob")).name()).isEqualTo("B");assertThat(db.queryForObject("SELECT COUNT(*) FROM branch_settings_events",Integer.class)).isEqualTo(2);
  }
+ @Test void httpsSessionCookiesRequireRealCsrfTokensForRefreshAndLogout() throws Exception {
+  customers();
+  String auth="/api/v1/auth";
+  var csrfResponse=mvc.perform(get(auth+"/csrf").secure(true)).andExpect(status().isOk()).andReturn().getResponse();
+  var csrfCookie=csrfResponse.getCookie("XSRF-TOKEN");
+  assertThat(csrfCookie).isNotNull();
+  String csrfToken=json.readTree(csrfResponse.getContentAsString()).path("token").asText();
+  var login=mvc.perform(post(auth+"/login").secure(true).cookie(csrfCookie).header("X-XSRF-TOKEN",csrfToken)
+      .contentType("application/json").content(json.writeValueAsString(Map.of("username","customer","password","CustomerPassword"))))
+      .andExpect(status().isOk()).andExpect(header().string("Cache-Control","no-store"))
+      .andExpect(jsonPath("$.refreshToken").doesNotExist()).andReturn().getResponse();
+  var refresh=login.getCookie("solar-refresh");
+  assertThat(refresh).isNotNull();
+  assertThat(refresh.isHttpOnly()).isTrue();
+  assertThat(refresh.getSecure()).isTrue();
+  assertThat(refresh.getPath()).isEqualTo(auth);
+  assertThat(login.getHeaders("Set-Cookie")).anySatisfy(cookie -> assertThat(cookie).startsWith("solar-refresh=").contains("SameSite=Strict"));
+  csrfResponse=mvc.perform(get(auth+"/csrf").secure(true)).andExpect(status().isOk()).andReturn().getResponse();
+  csrfCookie=csrfResponse.getCookie("XSRF-TOKEN");
+  csrfToken=json.readTree(csrfResponse.getContentAsString()).path("token").asText();
+  mvc.perform(post(auth+"/refresh").secure(true).cookie(refresh,csrfCookie)).andExpect(status().isForbidden());
+  mvc.perform(post(auth+"/refresh").secure(true).cookie(refresh,csrfCookie).header("X-XSRF-TOKEN","wrong"))
+      .andExpect(status().isForbidden());
+  var rotated=mvc.perform(post(auth+"/refresh").secure(true).cookie(refresh,csrfCookie).header("X-XSRF-TOKEN",csrfToken))
+      .andExpect(status().isOk()).andExpect(jsonPath("$.refreshToken").doesNotExist()).andReturn().getResponse();
+  var next=rotated.getCookie("solar-refresh");
+  assertThat(next).isNotNull();
+  assertThat(next.getValue()).isNotEqualTo(refresh.getValue());
+  assertThat(next.getSecure()).isTrue();
+  String access=json.readTree(rotated.getContentAsString()).path("accessToken").asText();
+  mvc.perform(post(auth+"/logout").secure(true).cookie(next,csrfCookie)).andExpect(status().isForbidden());
+  mvc.perform(get(auth+"/me").secure(true).header("Authorization","Bearer "+access)).andExpect(status().isOk());
+  var logout=mvc.perform(post(auth+"/logout").secure(true).cookie(next,csrfCookie).header("X-XSRF-TOKEN",csrfToken))
+      .andExpect(status().isOk()).andReturn().getResponse();
+  var cleared=logout.getCookie("solar-refresh");
+  assertThat(cleared).isNotNull();
+  assertThat(cleared.getMaxAge()).isZero();
+  assertThat(cleared.getSecure()).isTrue();
+  assertThat(cleared.getPath()).isEqualTo(auth);
+  mvc.perform(get(auth+"/me").secure(true).header("Authorization","Bearer "+access)).andExpect(status().isUnauthorized());
+  mvc.perform(post(auth+"/refresh").secure(true).cookie(next,csrfCookie).header("X-XSRF-TOKEN",csrfToken))
+      .andExpect(status().isUnauthorized());
+ }
+
  @Test void jwtRefreshRotationDetectsReuseAndRevokesTheWholeFamily() throws Exception {
   customers();var first=authentication.login("customer","CustomerPassword");assertThat(first.refreshToken()).hasSize(43);assertThat(first.accessToken()).contains(".");
   assertThat(db.queryForObject("SELECT COUNT(*) FROM identity_refresh_tokens WHERE token_hash=?",Integer.class,first.refreshToken())).isZero();

@@ -24,12 +24,15 @@ export async function openWorkspaceLink(page: Page, label: string): Promise<void
     if (await toggle.isVisible().catch(() => false)) await toggle.click();
   }
   await expect(navigation).toBeVisible();
-  const link = navigation.getByRole('link', { name: label, exact: true });
+  // Query the DOM link rather than the accessibility tree first: links inside
+  // a collapsed navigation group are intentionally hidden and omitted from
+  // getByRole until their parent group is expanded.
+  const link = navigation.locator('a').filter({ hasText: label }).first();
   if (!(await link.isVisible().catch(() => false))) {
-    // Workspace links are grouped into independently collapsed sections.
-    // Open the owning section before asserting the destination is available.
-    const group = link.locator('xpath=ancestor::div[contains(@class, "workspace-menu-group")]').first();
-    const toggle = group.getByRole('button');
+    const group = link.locator(
+      'xpath=ancestor::div[contains(concat(" ", normalize-space(@class), " "), " workspace-menu-group ")]'
+    ).first();
+    const toggle = group.locator('button.workspace-menu-group-toggle');
     await expect(toggle).toBeVisible();
     if (await toggle.getAttribute('aria-expanded') !== 'true') await toggle.click();
   }

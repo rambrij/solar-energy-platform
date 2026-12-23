@@ -45,6 +45,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
@@ -2359,6 +2360,40 @@ class RuntimeAuthorizationPersistedRoleTest {
             "SELECT id FROM warranty_claims WHERE tenant_id=91001 AND claim_key=?",
             Long.class, unassignedClaimKey);
 
+        // A separate least-privilege manager can transfer assignments but cannot
+        // read claims merely because it has SERVICE_ASSIGN.
+        String assignmentManager = "runtime.warranty-claim.manager@example.test";
+        String managerPassword = "RuntimeWarrantyClaimManagerPassword!2026";
+        long managerUserId = db.queryForObject("SELECT COALESCE(MAX(id),0)+1 FROM users", Long.class);
+        db.update("INSERT INTO users(id,username,password_hash,enabled) VALUES(?,?,?,TRUE)",
+            managerUserId, assignmentManager, passwords.encode(managerPassword));
+        db.update("INSERT INTO employees(username,tenant_id,branch_id,enabled) VALUES(?,91001,91001,TRUE)",
+            assignmentManager);
+        new com.saumya.pos.isolation.TenantIsolationFixture(db,passwords)
+            .seedEntitlements(91001,assignmentManager);
+        db.update("""
+            INSERT INTO vendor_roles(tenant_id,role_key,display_name,active,created_by,updated_by)
+            VALUES(91001,'runtime-warranty-claim-assigner','Runtime warranty claim assignment only',TRUE,?,?)
+            """,assignmentManager,assignmentManager);
+        long managerRoleId=db.queryForObject(
+            "SELECT id FROM vendor_roles WHERE tenant_id=91001 AND role_key='runtime-warranty-claim-assigner'",
+            Long.class);
+        db.update("""
+            INSERT INTO vendor_role_permissions(tenant_id,role_id,permission,created_by)
+            VALUES(91001,?,'SERVICE_ASSIGN',?)
+            """,managerRoleId,assignmentManager);
+        db.update("""
+            INSERT INTO employee_role_assignments(tenant_id,branch_id,username,role_id,active,assigned_by)
+            VALUES(91001,91001,?,?,TRUE,?)
+            """,assignmentManager,managerRoleId,USER);
+        assertThat(db.queryForList(
+            "SELECT permission FROM vendor_role_permissions WHERE tenant_id=91001 AND role_id=?",
+            String.class,managerRoleId)).containsExactly("SERVICE_ASSIGN");
+        assertThat(db.queryForObject("""
+            SELECT COUNT(*) FROM vendor_role_permissions
+            WHERE tenant_id=91001 AND role_id=? AND permission='SERVICE_VIEW'
+            """,Long.class,managerRoleId)).isZero();
+
         String primaryToken = bearerToken();
         String peerToken = bearerToken(peer, peerPassword);
 
@@ -2392,6 +2427,81 @@ class RuntimeAuthorizationPersistedRoleTest {
             .andExpect(status().isNotFound());
         mvc.perform(get("/api/v1/vendor/warranty-claims/" + unassignedClaimId)
                 .header("Authorization", "Bearer " + peerToken))
+            .andExpect(status().isNotFound());
+
+        String managerToken=bearerToken(assignmentManager,managerPassword);
+        mvc.perform(get("/api/v1/vendor/warranty-claims")
+                .header("Authorization","Bearer "+managerToken))
+            .andExpect(status().isForbidden());
+        long eventsBeforeDeniedAssignment=db.queryForObject(
+            "SELECT COUNT(*) FROM warranty_claim_events WHERE tenant_id=91001 AND claim_id=?",
+            Long.class,primaryClaimId);
+        // A view-only peer cannot invoke the mutation route, and the denial must
+        // happen before changing the assignment, optimistic version or history.
+        mvc.perform(patch("/api/v1/vendor/warranty-claims/" + primaryClaimId + "/assignment").with(csrf())
+                .header("Authorization","Bearer "+primaryToken)
+                .contentType(APPLICATION_JSON)
+                .content(json.writeValueAsBytes(Map.of("expectedVersion",0,"assignedTo",peer,
+                    "reason","View-only assignment denial probe"))))
+            .andExpect(status().isForbidden());
+        assertThat(db.queryForObject("SELECT assigned_to FROM warranty_claims WHERE tenant_id=91001 AND id=?",
+            String.class,primaryClaimId)).isEqualTo(USER);
+        assertThat(db.queryForObject("SELECT version FROM warranty_claims WHERE tenant_id=91001 AND id=?",
+            Long.class,primaryClaimId)).isZero();
+        assertThat(db.queryForObject(
+            "SELECT COUNT(*) FROM warranty_claim_events WHERE tenant_id=91001 AND claim_id=?",
+            Long.class,primaryClaimId)).isEqualTo(eventsBeforeDeniedAssignment);
+
+        JsonNode transferred=json.readTree(mvc.perform(patch(
+                "/api/v1/vendor/warranty-claims/" + primaryClaimId + "/assignment").with(csrf())
+                .header("Authorization","Bearer "+managerToken)
+                .contentType(APPLICATION_JSON)
+                .content(json.writeValueAsBytes(Map.of("expectedVersion",0,"assignedTo",peer,
+                    "reason","Persisted same-role assignment transfer"))))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(transferred.path("assignedTo").asText()).isEqualTo(peer);
+        assertThat(transferred.path("version").asLong()).isEqualTo(1L);
+
+        JsonNode primaryAfterTransfer=json.readTree(mvc.perform(get("/api/v1/vendor/warranty-claims")
+                .header("Authorization","Bearer "+primaryToken))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(primaryAfterTransfer).isEmpty();
+        mvc.perform(get("/api/v1/vendor/warranty-claims/" + primaryClaimId)
+                .header("Authorization","Bearer "+primaryToken))
+            .andExpect(status().isNotFound());
+        JsonNode peerAfterTransfer=json.readTree(mvc.perform(get("/api/v1/vendor/warranty-claims")
+                .header("Authorization","Bearer "+peerToken))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(peerAfterTransfer).hasSize(2);
+        mvc.perform(get("/api/v1/vendor/warranty-claims/" + primaryClaimId)
+                .header("Authorization","Bearer "+peerToken))
+            .andExpect(status().isOk());
+
+        JsonNode restored=json.readTree(mvc.perform(patch(
+                "/api/v1/vendor/warranty-claims/" + primaryClaimId + "/assignment").with(csrf())
+                .header("Authorization","Bearer "+managerToken)
+                .contentType(APPLICATION_JSON)
+                .content(json.writeValueAsBytes(Map.of("expectedVersion",1,"assignedTo",USER,
+                    "reason","Restore original assignee for same-bearer probe"))))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(restored.path("assignedTo").asText()).isEqualTo(USER);
+        assertThat(restored.path("version").asLong()).isEqualTo(2L);
+
+        JsonNode primaryAfterRestore=json.readTree(mvc.perform(get("/api/v1/vendor/warranty-claims")
+                .header("Authorization","Bearer "+primaryToken))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(primaryAfterRestore).hasSize(1);
+        assertThat(primaryAfterRestore.get(0).path("id").asLong()).isEqualTo(primaryClaimId);
+        JsonNode peerAfterRestore=json.readTree(mvc.perform(get("/api/v1/vendor/warranty-claims")
+                .header("Authorization","Bearer "+peerToken))
+            .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(peerAfterRestore).hasSize(1);
+        assertThat(peerAfterRestore.get(0).path("id").asLong()).isEqualTo(peerClaimId);
+        mvc.perform(get("/api/v1/vendor/warranty-claims/" + primaryClaimId)
+                .header("Authorization","Bearer "+primaryToken))
+            .andExpect(status().isOk());
+        mvc.perform(get("/api/v1/vendor/warranty-claims/" + primaryClaimId)
+                .header("Authorization","Bearer "+peerToken))
             .andExpect(status().isNotFound());
     }
 

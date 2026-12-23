@@ -18,6 +18,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 import static org.springframework.http.HttpStatus.*;
@@ -129,6 +130,8 @@ public class CheckoutService {
         return delivery;
     }
 
+    // A retry waiting on the customer lock must see the first request's committed order and cart.
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public Draft online(String username,String clientKey,OnlineDraft request){
         retail.authorizeCustomer(username);
         long customer=customers.resolve(username);customers.lock(customer);

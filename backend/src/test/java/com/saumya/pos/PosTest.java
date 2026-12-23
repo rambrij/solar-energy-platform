@@ -2300,6 +2300,10 @@ class PosTest {
   assertThat(db.queryForObject("SELECT COUNT(*) FROM order_buyer_snapshots WHERE tenant_id=? AND order_id=?",
       Integer.class,1L,draft.id())).isZero();
  }
+ @Test void onlineCheckoutRetriesShareOneReservationAndCompetingCustomersCannotOversell() throws Exception {
+  OnlineCheckoutRetryScenario.verify(this);
+ }
+
  @Test void onlineDraftReservesCanonicalStockAndCancelReleasesExactlyOnce(){
   configureOnline();var draft=onlineDraft("online-hold1");
   assertThat(draft.channel()).isEqualTo("ONLINE");assertThat(draft.status()).isEqualTo("DRAFT");assertThat(draft.paymentAvailable()).isTrue();

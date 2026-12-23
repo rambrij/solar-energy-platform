@@ -27,12 +27,9 @@ public class PlatformAuditServiceImpl implements PlatformAuditService {
         if("PLATFORM_MFA_ENROLLMENT_ISSUED".equals(action))return "PLATFORM_IDENTITY_MANAGE";
         throw new ResponseStatusException(FORBIDDEN,"Unsupported platform audit action");
     }
-    @Override public void record(String actor,String action,String type,String resourceId,Long tenantId,String reason,String correlationId){
-        write(actor,action,type,resourceId,tenantId,reason,correlationId,null,null);
-    }
-    @Override public void recordChange(String actor,String action,String type,String resourceId,Long tenantId,
-        String reason,String correlationId,String beforeState,String afterState){
-        if(afterState==null||afterState.isBlank()||afterState.length()>MAX_SNAPSHOT_LENGTH
+    @Override public void record(String actor,String action,String type,String resourceId,Long tenantId,String reason,
+        String correlationId,String beforeState,String afterState){
+        if(afterState!=null&&(afterState.isBlank()||afterState.length()>MAX_SNAPSHOT_LENGTH)
             ||(beforeState!=null&&beforeState.length()>MAX_SNAPSHOT_LENGTH))
             throw new ResponseStatusException(BAD_REQUEST,"Valid bounded before/after audit snapshots are required");
         write(actor,action,type,resourceId,tenantId,reason,correlationId,beforeState,afterState);

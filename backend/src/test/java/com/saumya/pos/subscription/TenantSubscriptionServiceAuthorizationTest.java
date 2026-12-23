@@ -32,8 +32,8 @@ class TenantSubscriptionServiceAuthorizationTest {
             payments,tenants,new ObjectMapper(),Clock.systemUTC());
         ReflectionTestUtils.setField(service,"authorization",authorization);
 
-        denied(()->service.create(null,"vendor"));
-        denied(()->service.transition(1L,"CANCELLED","reason","vendor",0L));
+        denied(()->service.create(null,"vendor",null));
+        denied(()->service.transition(1L,"CANCELLED","reason","vendor",0L,null));
         denied(()->service.forTenant(7L));
         denied(service::all);
         denied(()->service.events(1L));
@@ -80,7 +80,7 @@ class TenantSubscriptionServiceAuthorizationTest {
             var version=new SubscriptionPlanVersion(1L,1,price,"INR","MONTHLY",1,512,1,0,
                 "{\"features\":{\"POS\":true}}",true,0,"{}","Trial","platform",now);
             when(versions.findById(any(SubscriptionPlanVersion.Key.class))).thenReturn(java.util.Optional.of(version));
-            var result=service.create(input,"platform");
+            var result=service.create(input,"platform",null);
             org.assertj.core.api.Assertions.assertThat(result.status()).isEqualTo(price.signum()==0?"ACTIVE":"PENDING");
         }
         verifyNoInteractions(invoices,payments);
@@ -146,7 +146,7 @@ class TenantSubscriptionServiceAuthorizationTest {
         var service=new TenantSubscriptionServiceImpl(subscriptions,null,null,events,null,null,null,null,Clock.systemUTC());
         ReflectionTestUtils.setField(service,"authorization",authorization);
 
-        assertThatThrownBy(()->service.transition(1L,"SUSPENDED","reason","platform",2L))
+        assertThatThrownBy(()->service.transition(1L,"SUSPENDED","reason","platform",2L,null))
             .isInstanceOf(ResponseStatusException.class)
             .hasFieldOrPropertyWithValue("status",HttpStatus.CONFLICT);
         verify(subscription).version();
@@ -170,8 +170,8 @@ class TenantSubscriptionServiceAuthorizationTest {
             payments,tenants,new ObjectMapper(),Clock.systemUTC());
         ReflectionTestUtils.setField(service,"authorization",authorization);
 
-        denied(()->service.create(null,"platform"));
-        denied(()->service.transition(1L,"CANCELLED","Reason","platform",0L));
+        denied(()->service.create(null,"platform",null));
+        denied(()->service.transition(1L,"CANCELLED","Reason","platform",0L,null));
 
         verify(authorization,times(2)).current();
         verifyNoMoreInteractions(authorization);

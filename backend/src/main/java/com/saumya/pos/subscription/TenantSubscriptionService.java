@@ -18,12 +18,8 @@ public interface TenantSubscriptionService {
         java.math.BigDecimal amount,String currency,String status,Instant createdAt,Instant confirmedAt) {}
     record BillingHistory(List<InvoiceView> invoices,List<PaymentView> payments) {}
     record StatusCount(String status,long count) {}
-    SubscriptionView create(SubscriptionInput input,String actor);
-    default SubscriptionView create(SubscriptionInput input,String actor,String correlationId){return create(input,actor);}
-    SubscriptionView transition(long subscriptionId,String nextStatus,String reason,String actor,Long expectedVersion);
-    default SubscriptionView transition(long subscriptionId,String nextStatus,String reason,String actor,Long expectedVersion,String correlationId){
-        return transition(subscriptionId,nextStatus,reason,actor,expectedVersion);
-    }
+    SubscriptionView create(SubscriptionInput input,String actor,String correlationId);
+    SubscriptionView transition(long subscriptionId,String nextStatus,String reason,String actor,Long expectedVersion,String correlationId);
     List<SubscriptionView> forTenant(long tenantId);
     List<SubscriptionView> all();
     List<StatusCount> statusCounts();

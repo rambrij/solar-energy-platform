@@ -45,9 +45,6 @@ public class TenantSubscriptionServiceImpl implements TenantSubscriptionService 
         SubscriptionPaymentRepository payments,TenantLifecycleService tenants,ObjectMapper json,Clock clock){
         this(subscriptions,plans,versions,events,invoices,payments,tenants,json,clock,null);
     }
-    @Override public SubscriptionView create(SubscriptionInput input,String actor){
-        return create(input,actor,null);
-    }
     @Override public SubscriptionView create(SubscriptionInput input,String actor,String correlationId){
         requirePlatform(actor,"PLATFORM_SUBSCRIPTION_ADJUST");
         var tenant=tenants.get(input.tenantId());
@@ -72,9 +69,6 @@ public class TenantSubscriptionServiceImpl implements TenantSubscriptionService 
         if(platformAudit!=null)platformAudit.recordChange(actor,"TENANT_SUBSCRIPTION_CREATED","TENANT_SUBSCRIPTION",
             Long.toString(entity.id()),input.tenantId(),reason,correlationId,null,afterState);
         return result;
-    }
-    @Override public SubscriptionView transition(long id,String target,String reason,String actor,Long expectedVersion){
-        return transition(id,target,reason,actor,expectedVersion,null);
     }
     @Override public SubscriptionView transition(long id,String target,String reason,String actor,Long expectedVersion,String correlationId){
         requirePlatform(actor,"PLATFORM_SUBSCRIPTION_ADJUST");

@@ -66,7 +66,7 @@ class SubscriptionGraceExpiryPersistenceTest {
         org.springframework.test.util.ReflectionTestUtils.setField(service,"authorization",auth);
 
         var result=service.create(new TenantSubscriptionService.SubscriptionInput(987620,987621,
-            java.time.LocalDate.parse("2026-11-24"),null,"Trial eligibility snapshot",true,1),"system:subscription-mock-billing");
+            java.time.LocalDate.parse("2026-11-24"),null,"Trial eligibility snapshot",true,1),"system:subscription-mock-billing",null);
 
         assertThat(result.status()).isEqualTo("PENDING");
         String stored=db.queryForObject("SELECT terms_snapshot FROM tenant_subscriptions WHERE id=?",String.class,result.id());

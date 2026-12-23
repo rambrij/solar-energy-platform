@@ -4609,8 +4609,8 @@ class PosTest {
   }
  }
 
- @Test void subscriptionMutationsRollBackWhenPlatformAuditRejectsThem() throws Exception {
-  SubscriptionLifecycleScenario.verifyAuditRollback(this);
+ @Test void invalidSubscriptionAuditMetadataLeavesStateAndHistoryUnchanged() throws Exception {
+  SubscriptionLifecycleScenario.verifyInvalidAuditMetadata(this);
  }
 
  @Test void platformTenantLifecyclePreservesPaidRecordsAndAuditsOnlyActualTransitions() throws Exception {

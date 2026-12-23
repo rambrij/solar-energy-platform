@@ -92,7 +92,7 @@ final class SubscriptionLifecycleScenario {
   assertThat(fixture.db.queryForObject("SELECT COUNT(*) FROM warehouses WHERE tenant_id=2",Integer.class)).isZero();
  }
 
- static void verifyAuditRollback(PosTest fixture) throws Exception {
+ static void verifyInvalidAuditMetadata(PosTest fixture) throws Exception {
   var platform=user("alice").authorities(()->"ACTOR_CONTEXT_PLATFORM",()->"PLATFORM_SUBSCRIPTION_ADJUST");
   long existing=fixture.db.queryForObject("SELECT id FROM tenant_subscriptions WHERE tenant_id=1",Long.class);
   long plan=fixture.db.queryForObject("SELECT plan_id FROM tenant_subscriptions WHERE id=?",Long.class,existing);
@@ -101,7 +101,8 @@ final class SubscriptionLifecycleScenario {
   String cancel=fixture.json.writeValueAsString(Map.of("status","CANCELLED","reason","Audit must accept cancellation"));
   var eventsBefore=fixture.db.queryForObject("SELECT COUNT(*) FROM subscription_events WHERE tenant_id=1",Integer.class);
   fixture.mvc.perform(post(status).with(csrf()).with(platform).header("X-Correlation-ID",correlation)
-      .contentType("application/json").content(cancel)).andExpect(status().isBadRequest());
+      .contentType("application/json").content(cancel)).andExpect(status().isBadRequest())
+      .andExpect(jsonPath("$.detail").value("Correlation ID must be at most 100 characters and single-line"));
   assertThat(fixture.db.queryForObject("SELECT status FROM tenant_subscriptions WHERE id=?",String.class,existing)).isEqualTo("ACTIVE");
   assertThat(fixture.db.queryForObject("SELECT COUNT(*) FROM subscription_events WHERE tenant_id=1",Integer.class)).isEqualTo(eventsBefore);
 
@@ -109,7 +110,8 @@ final class SubscriptionLifecycleScenario {
   String assign=fixture.json.writeValueAsString(Map.of("planId",plan,"periodStart","2026-11-22",
       "usePlanInterval",true,"reason","Audit must accept creation"));
   fixture.mvc.perform(post(ASSIGN).with(csrf()).with(platform).header("X-Correlation-ID",correlation)
-      .contentType("application/json").content(assign)).andExpect(status().isBadRequest());
+      .contentType("application/json").content(assign)).andExpect(status().isBadRequest())
+      .andExpect(jsonPath("$.detail").value("Correlation ID must be at most 100 characters and single-line"));
   assertThat(fixture.db.queryForObject("SELECT COUNT(*) FROM tenant_subscriptions WHERE tenant_id=1",Integer.class)).isEqualTo(1);
   assertThat(fixture.db.queryForObject("SELECT COUNT(*) FROM subscription_events WHERE tenant_id=1",Integer.class)).isEqualTo(eventsBefore);
  }

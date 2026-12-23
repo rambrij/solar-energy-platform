@@ -13,6 +13,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import java.time.LocalDate;
 import org.springframework.http.HttpStatus;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.security.access.prepost.PreAuthorize;
 
@@ -31,12 +32,14 @@ public class PlatformTenantSubscriptionController {
     @GetMapping("/subscriptions") @PreAuthorize("hasAuthority('PLATFORM_SUBSCRIPTION_VIEW')") public Object list(@RequestParam(required=false) Long tenantId){
         actor("PLATFORM_SUBSCRIPTION_VIEW");return tenantId==null?subscriptions.all():subscriptions.forTenant(tenantId);
     }
+    @Transactional
     @PostMapping("/tenants/{tenantId}/subscription") @PreAuthorize("hasAuthority('PLATFORM_SUBSCRIPTION_ADJUST')") public Object create(@PathVariable long tenantId,@Valid @RequestBody CreateSubscription body,
         @RequestHeader(value="X-Correlation-ID",required=false) String correlation){
         String user=actor("PLATFORM_SUBSCRIPTION_ADJUST");
         return subscriptions.create(new TenantSubscriptionService.SubscriptionInput(
             tenantId,body.planId(),body.periodStart(),body.periodEnd(),body.reason(),body.usePlanInterval(),body.expectedPlanVersion()),user,correlation);
     }
+    @Transactional
     @PostMapping("/subscriptions/{id}/status") @PreAuthorize("hasAuthority('PLATFORM_SUBSCRIPTION_ADJUST')") public Object change(@PathVariable long id,@Valid @RequestBody ChangeStatus body,
         @RequestHeader(value="X-Correlation-ID",required=false) String correlation){
         String user=actor("PLATFORM_SUBSCRIPTION_ADJUST");

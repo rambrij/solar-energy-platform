@@ -4600,6 +4600,19 @@ class PosTest {
 
  }
 
+ @Test void subscriptionPlansAndHistoryAreVersionedAndAudited() throws Exception {
+  var transaction=transactions.getTransaction(new org.springframework.transaction.support.DefaultTransactionDefinition());
+  try {
+   SubscriptionLifecycleScenario.verifyPlanHistory(this);
+  } finally {
+   transactions.rollback(transaction);
+  }
+ }
+
+ @Test void subscriptionMutationsRollBackWhenPlatformAuditRejectsThem() throws Exception {
+  SubscriptionLifecycleScenario.verifyAuditRollback(this);
+ }
+
  @Test void platformTenantLifecyclePreservesPaidRecordsAndAuditsOnlyActualTransitions() throws Exception {
   var transaction=transactions.getTransaction(new org.springframework.transaction.support.DefaultTransactionDefinition());
   try {

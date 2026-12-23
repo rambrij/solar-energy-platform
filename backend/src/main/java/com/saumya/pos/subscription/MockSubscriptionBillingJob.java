@@ -109,7 +109,7 @@ class MockSubscriptionBillingJob {
                     "subscription-mock-billing:"+subscriptionId+":trial-start:"+subscription.periodStart(),now);
             }else if(subscription.periodEnd().isBefore(today)){
                 String prior=subscription.status(),before=subscription.auditSnapshot();
-                subscription.transition("EXPIRED",now,0);subscriptions.saveAndFlush(subscription);
+                subscription.transition("EXPIRED",now,0);
                 event(subscription,prior,"EXPIRED","Free trial ended",before,subscription.auditSnapshot(),
                     "subscription-mock-billing:"+subscriptionId+":trial-expired:"+subscription.periodEnd(),now);
             }
@@ -127,18 +127,18 @@ class MockSubscriptionBillingJob {
         if(successful){
             invoice.markMockPaid();
             String before=subscription.auditSnapshot();
-            subscription.renewMockPeriod(invoice.periodStart(),invoice.periodEnd(),now);subscriptions.saveAndFlush(subscription);
+            subscription.renewMockPeriod(invoice.periodStart(),invoice.periodEnd(),now);
             event(subscription,prior,"ACTIVE","Mock payment confirmed for "+invoice.invoiceNumber(),before,
                 subscription.auditSnapshot(),"subscription-mock-billing:"+subscriptionId+":"+invoice.id()+":"+attempt+":paid",now);
         }else{
             invoice.scheduleMockRetry(attempt==maxAttempts?null:now.plusSeconds(retrySeconds*(1L<<(attempt-1))));
             if("ACTIVE".equals(prior)||"PENDING".equals(prior)){
                 String beforePastDue=subscription.auditSnapshot();
-                subscription.transition("PAST_DUE",now,0);subscriptions.saveAndFlush(subscription);
+                subscription.transition("PAST_DUE",now,0);
                 event(subscription,prior,"PAST_DUE","Mock payment failed for "+invoice.invoiceNumber(),beforePastDue,
                     subscription.auditSnapshot(),"subscription-mock-billing:"+subscriptionId+":"+invoice.id()+":"+attempt+":past-due",now);
                 String beforeGrace=subscription.auditSnapshot();
-                subscription.transition("GRACE_PERIOD",now,plan.graceDays());subscriptions.saveAndFlush(subscription);
+                subscription.transition("GRACE_PERIOD",now,plan.graceDays());
                 event(subscription,"PAST_DUE","GRACE_PERIOD","Grace started for "+invoice.invoiceNumber(),beforeGrace,
                     subscription.auditSnapshot(),"subscription-mock-billing:"+subscriptionId+":"+invoice.id()+":"+attempt+":grace",now);
                 var tenant=tenants.get(tenantId);
